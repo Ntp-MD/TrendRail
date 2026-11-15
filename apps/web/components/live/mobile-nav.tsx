@@ -4,6 +4,8 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useRef } from "react";
 
+import { useT } from "@/components/i18n/language-provider";
+
 const ITEMS = [
   { href: "/live", label: "ภาพรวม" },
   { href: "/live/items", label: "รายการ" },
@@ -35,6 +37,7 @@ function LockIcon() {
 }
 
 export function MobileNav({ writable = true }: { writable?: boolean }) {
+  const t = useT();
   const path = usePathname();
   const search = useSearchParams();
   const navRef = useRef<HTMLElement>(null);
@@ -64,7 +67,7 @@ export function MobileNav({ writable = true }: { writable?: boolean }) {
           className={path === item.href ? "active" : undefined}
           aria-current={path === item.href ? "page" : undefined}
         >
-          {item.label}
+          {t(item.label)}
         </Link>
       ))}
       {LOCKED.map((item) => (
@@ -79,7 +82,7 @@ export function MobileNav({ writable = true }: { writable?: boolean }) {
           className={path === "/live/settings" ? "active" : undefined}
           aria-current={path === "/live/settings" ? "page" : undefined}
         >
-          ตั้งค่า
+          {t("ตั้งค่า")}
         </Link>
       ) : null}
     </nav>

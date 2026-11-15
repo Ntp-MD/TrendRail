@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { signOut } from "@/app/auth/actions";
 import { BrandLogo } from "@/components/brand-logo";
+import { useT } from "@/components/i18n/language-provider";
 import { PatchNotes } from "@/components/live/patch-notes";
 
 const ITEMS = [
@@ -52,6 +53,7 @@ export function Sidebar({
   writable?: boolean;
   clientSummary?: boolean;
 }) {
+  const t = useT();
   const path = usePathname();
   const search = useSearchParams();
   // Keep the research scope when moving between sections.
@@ -85,7 +87,7 @@ export function Sidebar({
             >
               <path d={item.icon} />
             </svg>
-            {item.label}
+            {t(item.label)}
             {item.href === "/live/sources" && <span className="badge-n">{counts.sources}</span>}
             {item.href === "/live/items" && <span className="badge-n">{counts.items}</span>}
             {item.href === "/live/archive" && <span className="badge-n">{counts.archive}</span>}
@@ -101,7 +103,8 @@ export function Sidebar({
           >
             <path d="M3 11l18-5-5 18-2.5-7.5L3 11z" />
           </svg>
-          โฆษณา<span className="badge-n">{counts.ads}</span>
+          {t("โฆษณา")}
+          <span className="badge-n">{counts.ads}</span>
         </Link>
         {LOCKED.map((item) => (
           <span key={item.label} className="locked" aria-disabled="true" title="Coming soon">
@@ -145,7 +148,7 @@ export function Sidebar({
             >
               <path d={item.icon} />
             </svg>
-            {item.label}
+            {t(item.label)}
             {item.href === "/live/sources" && <span className="badge-n">{counts.sources}</span>}
             {item.href === "/live/archive" && <span className="badge-n">{counts.archive}</span>}
           </Link>
@@ -167,27 +170,27 @@ export function Sidebar({
               <circle cx="12" cy="12" r="3" />
               <path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87 2 2 0 1 1-2.83 2.83 1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1.03 1.56 2 2 0 1 1-4 0 1.7 1.7 0 0 0-1.03-1.56 1.7 1.7 0 0 0-1.87.34 2 2 0 1 1-2.83-2.83 1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.56-1.03 2 2 0 1 1 0-4 1.7 1.7 0 0 0 1.56-1.03 1.7 1.7 0 0 0-.34-1.87 2 2 0 1 1 2.83-2.83 1.7 1.7 0 0 0 1.87.34 1.7 1.7 0 0 0 1.03-1.56 2 2 0 1 1 4 0 1.7 1.7 0 0 0 1.03 1.56 1.7 1.7 0 0 0 1.87-.34 2 2 0 1 1 2.83 2.83 1.7 1.7 0 0 0-.34 1.87 1.7 1.7 0 0 0 1.56 1.03 2 2 0 1 1 0 4 1.7 1.7 0 0 0-1.56 1.03z" />
             </svg>
-            ตั้งค่า
+            {t("ตั้งค่า")}
           </Link>
         ) : null}
       </nav>
       <div className="help-card ver-card">
         <div className="ver-top">
-          <span className="ver-label">เวอร์ชัน</span>
+          <span className="ver-label">{t("เวอร์ชัน")}</span>
           <span className="ver-num">0.7</span>
         </div>
-        <div className="ver-date">15 พ.ย. 2026</div>
+        <div className="ver-date">{t("15 พ.ย. 2026")}</div>
         <PatchNotes />
         {writable ? (
           <form action={signOut}>
             <button className="btn btn-ghost" type="submit" style={{ width: "100%", marginTop: 8 }}>
-              ออกจากระบบ
+              {t("ออกจากระบบ")}
             </button>
           </form>
         ) : null}
         {clientSummary ? (
           <Link className="ver-legal" href="/live/summary" target="_blank" rel="noopener">
-            หน้าสรุปสำหรับลูกค้า →
+            {t("หน้าสรุปสำหรับลูกค้า →")}
           </Link>
         ) : null}
         <Link className="ver-legal" href="/privacy">

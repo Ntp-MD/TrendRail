@@ -3505,3 +3505,23 @@
   margin-top: 12px;
   font-size: 13px;
 }
+
+/* Language switch (EN default, TH persisted in a cookie). */
+.lang-toggle {
+  min-width: 40px;
+  min-height: 34px;
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel-2);
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.lang-toggle:hover { border-color: var(--line-2); }
+.lang-toggle-compact { min-width: 34px; padding: 4px 7px; }
+@media (max-width: 600px) {
+  .lang-toggle { min-height: 44px; }
+}

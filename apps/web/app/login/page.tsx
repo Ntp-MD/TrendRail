@@ -3,6 +3,8 @@ import { redirect } from "next/navigation";
 import { signOut } from "@/app/auth/actions";
 import { BrandLogo } from "@/components/brand-logo";
 import { CookieNotice } from "@/components/cookie-notice";
+import { T } from "@/components/i18n/language-provider";
+import { LanguageToggle } from "@/components/i18n/language-toggle";
 import { PasswordInput } from "@/components/login/password-input";
 import { DEFAULT_NEXT, loginPath, safeNext } from "@/lib/auth/next";
 import { canAccess } from "@/lib/auth/owner";
@@ -234,9 +236,11 @@ export default async function LoginPage({
             )}
 
             <div className="login-demo">
-              <span className="login-demo-label">ยังไม่พร้อมเข้าสู่ระบบ?</span>
+              <span className="login-demo-label">
+                <T th="ยังไม่พร้อมเข้าสู่ระบบ?" /> <LanguageToggle compact />
+              </span>
               <Link className="login-demo-link" href={mockupUrl}>
-                ดู mockup <span aria-hidden="true">→</span>
+                <T th="ดู mockup" /> <span aria-hidden="true">→</span>
               </Link>
             </div>
 

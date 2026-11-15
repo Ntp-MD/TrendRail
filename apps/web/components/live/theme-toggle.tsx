@@ -2,11 +2,13 @@
 
 import { useEffect, useState } from "react";
 
+import { THEME_STORAGE_KEY } from "@/lib/theme";
+
 export function ThemeToggle() {
   const [dark, setDark] = useState(false);
 
   useEffect(() => {
-    const saved = localStorage.getItem("theme");
+    const saved = localStorage.getItem(THEME_STORAGE_KEY);
     const isDark = saved === "dark";
     setDark(isDark);
     document.documentElement.dataset.theme = isDark ? "dark" : "light";
@@ -16,7 +18,7 @@ export function ThemeToggle() {
     const next = !dark;
     setDark(next);
     document.documentElement.dataset.theme = next ? "dark" : "light";
-    localStorage.setItem("theme", next ? "dark" : "light");
+    localStorage.setItem(THEME_STORAGE_KEY, next ? "dark" : "light");
   }
 
   return (

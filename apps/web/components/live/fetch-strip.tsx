@@ -1,4 +1,5 @@
 import { enqueueFetch } from "@/app/live/actions";
+import { T } from "@/components/i18n/language-provider";
 import type { Profile } from "@/lib/types";
 
 import { SourceIcon } from "./source-icon";
@@ -11,16 +12,24 @@ export function FetchStrip({
   enabled?: boolean;
 }) {
   if (!enabled) {
-    return <div className="status">โหมดอ่านอย่างเดียว — ปุ่มค้นหาและแก้ไขถูกปิดไว้</div>;
+    return (
+      <div className="status">
+        <T th="โหมดอ่านอย่างเดียว — ปุ่มค้นหาและแก้ไขถูกปิดไว้" />
+      </div>
+    );
   }
 
   return (
     <div className="fetch-strip">
       <form className="fetch-main" action={enqueueFetch}>
         <div className="field">
-          <label htmlFor="profileSel">โปรไฟล์</label>
+          <label htmlFor="profileSel">
+            <T th="โปรไฟล์" />
+          </label>
           <select id="profileSel" name="profile" defaultValue="">
-            <option value="">Keyword ใหม่</option>
+            <option value="">
+              <T th="Keyword ใหม่" />
+            </option>
             {profiles.map((profile) => (
               <option key={profile.id ?? profile.name} value={profile.id}>
                 {profile.name}
@@ -36,7 +45,9 @@ export function FetchStrip({
           <span className="field-label">Sources</span>
           <details className="src-pop">
             <summary>
-              <span style={{ whiteSpace: "nowrap" }}>เลือกช่องทาง</span>
+              <span style={{ whiteSpace: "nowrap" }}>
+                <T th="เลือกช่องทาง" />
+              </span>
               <svg
                 viewBox="0 0 24 24"
                 fill="none"
@@ -61,7 +72,9 @@ export function FetchStrip({
                 <input type="checkbox" name="src" value="gnews" />
                 <SourceIcon source="gnews" />
                 <span className="src-main">
-                  <span className="src-name">ข่าว (GNews)</span>
+                  <span className="src-name">
+                    <T th="ข่าว (GNews)" />
+                  </span>
                   <span className="src-detail">news.google.com/rss · RSS</span>
                 </span>
               </label>
@@ -102,12 +115,24 @@ export function FetchStrip({
         <div className="field">
           <label htmlFor="freshDays">Fresh</label>
           <select id="freshDays" name="fresh" defaultValue="30">
-            <option value="1">1 วัน</option>
-            <option value="3">3 วัน</option>
-            <option value="7">7 วัน</option>
-            <option value="15">15 วัน</option>
-            <option value="30">30 วัน</option>
-            <option value="0">ทั้งหมด</option>
+            <option value="1">
+              <T th="1 วัน" />
+            </option>
+            <option value="3">
+              <T th="3 วัน" />
+            </option>
+            <option value="7">
+              <T th="7 วัน" />
+            </option>
+            <option value="15">
+              <T th="15 วัน" />
+            </option>
+            <option value="30">
+              <T th="30 วัน" />
+            </option>
+            <option value="0">
+              <T th="ทั้งหมด" />
+            </option>
           </select>
         </div>
         <button className="btn btn-primary fetch-btn" type="submit">

@@ -1,5 +1,5 @@
 import Link from "next/link";
-
+import { T } from "@/components/i18n/language-provider";
 import { Bars, LineChart } from "@/components/live/charts";
 import { ContextBar } from "@/components/live/context-bar";
 import { formatScore, ItemRows } from "@/components/live/item-rows";
@@ -7,6 +7,8 @@ import { JobStatus } from "@/components/live/job-status";
 import { NewSinceVisit } from "@/components/live/new-since";
 import { getSummary, sourceLabel } from "@/lib/data/live";
 import { resolveScope } from "@/lib/data/scope";
+import { tr } from "@/lib/i18n";
+import { getLang } from "@/lib/i18n-server";
 
 export const dynamic = "force-dynamic";
 
@@ -24,6 +26,7 @@ export default async function OverviewPage({
   }>;
 }) {
   const sp = await searchParams;
+  const lang = await getLang();
   const platform = sp.platform ?? "all";
   const job = sp.job;
   const scope = await resolveScope({
@@ -110,11 +113,19 @@ export default async function OverviewPage({
 
   return (
     <section className="page active" id="page-overview">
-      <h2 className="visually-hidden">ภาพรวม</h2>
+      <h2 className="visually-hidden">
+        <T th="ภาพรวม" />
+      </h2>
       {job ? <JobStatus jobId={Number(job)} /> : null}
-      {sp.error === "keyword" ? <div className="status err">กรุณาพิมพ์ keyword ก่อนกดค้นหา</div> : null}
+      {sp.error === "keyword" ? (
+        <div className="status err">
+          <T th="กรุณาพิมพ์ keyword ก่อนกดค้นหา" />
+        </div>
+      ) : null}
       {sp.error === "jobs_table" ? (
-        <div className="status err">ยังไม่มีตาราง jobs — ให้รัน migration 20261111000000_jobs.sql</div>
+        <div className="status err">
+          <T th="ยังไม่มีตาราง jobs — ให้รัน migration 20261111000000_jobs.sql" />
+        </div>
       ) : null}
 
       <ContextBar action="/live" scope={scope} keywordOptions={keywordOptions} total={data.total} />
@@ -139,13 +150,13 @@ export default async function OverviewPage({
 
       <div className="snapshot-stats">
         <span className="snapshot-stat">
-          <b>{data.total.toLocaleString("en-US")}</b> รายการ
+          <b>{data.total.toLocaleString("en-US")}</b> <T th="รายการ" />
         </span>
         <span className="snapshot-stat">
-          <b>{data.keywords.toLocaleString("en-US")}</b> คีย์เวิร์ด
+          <b>{data.keywords.toLocaleString("en-US")}</b> <T th="คีย์เวิร์ด" />
         </span>
         <span className="snapshot-stat">
-          <b>{sources.length}</b> แหล่งข่าว
+          <b>{sources.length}</b> <T th="แหล่งข่าว" />
         </span>
         <span className="snapshot-stat">
           ยอดวิวรวม <b>{compact(data.metrics.views)}</b>
@@ -159,16 +170,16 @@ export default async function OverviewPage({
           <div className="tbl-head">
             <h3>
               รายการเด่น ({top.length} จาก {data.total.toLocaleString("en-US")}
-              {data.sampled ? " · ตัวอย่าง" : ""})
+              {data.sampled ? ` · ${tr(lang, "ตัวอย่าง")}` : ""})
             </h3>
-            <div className="tbl-tabs" role="tablist" aria-label="รายการเด่นตามแหล่งข่าว">
+            <div className="tbl-tabs" role="tablist" aria-label={tr(lang, "รายการเด่น")}>
               <Link
                 href={platformHref("all")}
                 className={platform === "all" ? "active" : ""}
                 role="tab"
                 aria-selected={platform === "all"}
               >
-                ทั้งหมด
+                <T th="ทั้งหมด" />
               </Link>
               {sources.map(([source]) => (
                 <Link
@@ -194,20 +205,24 @@ export default async function OverviewPage({
             {top.length ? (
               <ItemRows items={top} withSignal={false} />
             ) : (
-              <div className="empty">ยังไม่มีข้อมูลในขอบเขตนี้ — ลองขยายช่วงเวลาหรือล้างตัวกรอง</div>
+              <div className="empty">
+                <T th="ยังไม่มีข้อมูลในขอบเขตนี้ — ลองขยายช่วงเวลาหรือล้างตัวกรอง" />
+              </div>
             )}
           </div>
         </div>
         <div className="side-stack">
           <div className="card">
             <div className="card-head">
-              <h3>คำยอดนิยม</h3>
+              <h3>
+                <T th="คำยอดนิยม" />
+              </h3>
               <Link
                 className="btn btn-ghost"
                 href={termsHref}
                 style={{ padding: "6px 12px", fontSize: 12 }}
               >
-                ดูทั้งหมด →
+                <T th="ดูทั้งหมด →" />
               </Link>
             </div>
             <div className="terms">
@@ -219,13 +234,17 @@ export default async function OverviewPage({
                   </span>
                 ))
               ) : (
-                <div className="empty">ยังไม่มีคำที่พบบ่อยในขอบเขตนี้</div>
+                <div className="empty">
+                  <T th="ยังไม่มีคำที่พบบ่อยในขอบเขตนี้" />
+                </div>
               )}
             </div>
           </div>
           <div className="card">
             <div className="card-head">
-              <h3>ไอเดียจากรายการจริง</h3>
+              <h3>
+                <T th="ไอเดียจากรายการจริง" />
+              </h3>
               <Link
                 className="btn btn-ghost"
                 href={ideasHref}
@@ -247,7 +266,9 @@ export default async function OverviewPage({
                   </li>
                 ))
               ) : (
-                <li className="empty">ยังไม่มีรายการให้ต่อยอด</li>
+                <li className="empty">
+                  <T th="ยังไม่มีรายการให้ต่อยอด" />
+                </li>
               )}
             </ul>
           </div>
@@ -257,7 +278,9 @@ export default async function OverviewPage({
       <div className="mid">
         <div className="card chart-card">
           <div className="card-head">
-            <h3>จำนวนรายการตามแหล่งข่าว</h3>
+            <h3>
+              <T th="จำนวนรายการตามแหล่งข่าว" />
+            </h3>
             <span className="chart-note">
               {data.total.toLocaleString("en-US")} รายการ · {compact(data.metrics.views)} วิว ·{" "}
               {compact(data.metrics.plays)} เพลย์ · {compact(data.metrics.likes)} ไลก์
@@ -268,17 +291,25 @@ export default async function OverviewPage({
         <div className="mid-side">
           <div className="card inv">
             <div className="label">
-              <span>ยอดวิวรวม</span>
+              <span>
+                <T th="ยอดวิวรวม" />
+              </span>
             </div>
             <div className="amount">{compact(data.metrics.views)}</div>
-            <div className="sub">จากรายการวิดีโอในขอบเขตนี้</div>
+            <div className="sub">
+              <T th="จากรายการวิดีโอในขอบเขตนี้" />
+            </div>
           </div>
           <div className="card inv">
             <div className="label">
-              <span>คำยอดนิยม</span>
+              <span>
+                <T th="คำยอดนิยม" />
+              </span>
             </div>
             <div className="amount">{data.topTerms.length} คำ</div>
-            <div className="sub">หลังตัด stopwords</div>
+            <div className="sub">
+              <T th="หลังตัด stopwords" />
+            </div>
           </div>
         </div>
       </div>
@@ -286,7 +317,9 @@ export default async function OverviewPage({
       <div className="extra">
         <div className="card">
           <div className="card-head">
-            <h3>การกระจายของ Reach</h3>
+            <h3>
+              <T th="การกระจายของ Reach" />
+            </h3>
             <span className="chart-note">
               {scores.length
                 ? data.sampled
@@ -301,11 +334,15 @@ export default async function OverviewPage({
           <div className="metric-grid" style={{ marginTop: 12 }}>
             <div className="m">
               <b>{high.toLocaleString("en-US")}</b>
-              <span>Reach สูงสุด</span>
+              <span>
+                <T th="Reach สูงสุด" />
+              </span>
             </div>
             <div className="m">
               <b>{low.toLocaleString("en-US")}</b>
-              <span>Reach ต่ำสุด</span>
+              <span>
+                <T th="Reach ต่ำสุด" />
+              </span>
             </div>
           </div>
         </div>

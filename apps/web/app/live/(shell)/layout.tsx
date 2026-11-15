@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 
+import { LanguageToggle } from "@/components/i18n/language-toggle";
 import { FetchStrip } from "@/components/live/fetch-strip";
 import { Freshness } from "@/components/live/freshness";
 import { JobIndicator } from "@/components/live/job-indicator";
@@ -98,6 +99,7 @@ export default async function LiveLayout({ children }: { children: ReactNode }) 
               ) : null}
               <JobIndicator writable={writable} />
               <Freshness at={updatedAt} />
+              <LanguageToggle compact />
               <ThemeToggle />
               <UserMenu
                 mode={variant === "prod" ? "prod" : "public"}
