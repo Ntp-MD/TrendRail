@@ -3741,3 +3741,6 @@
 @media (max-width: 600px) {
   .login-topbar { top: 12px; right: 12px; }
 }
+
+.google-signin-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.login-provider-note { margin: 8px 0 0; color: var(--muted); font-size: 12px; line-height: 1.4; text-align: center; }

@@ -31,6 +31,7 @@ export default async function LoginPage({
 
   const { error, next, reset } = await searchParams;
   const target = safeNext(next);
+  const googleEnabled = process.env.GOOGLE_LOGIN_ENABLED === "1";
   const mockupUrl = process.env.NEXT_PUBLIC_MOCKUP_URL ?? "https://trendrail-mockup.vercel.app";
 
   // Old bookmarks such as /login?next=%2Flive should land on the clean /login.
@@ -182,7 +183,16 @@ export default async function LoginPage({
 
             <form action={signInWithGoogle} className="login-form">
               <input type="hidden" name="next" value={target} />
-              <button className="google-signin-btn" type="submit">
+              <button
+                className="google-signin-btn"
+                type="submit"
+                disabled={!googleEnabled}
+                title={
+                  googleEnabled
+                    ? undefined
+                    : "Google sign-in is temporarily unavailable. Use your password."
+                }
+              >
                 <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
                   <path
                     fill="#4285F4"
@@ -203,6 +213,11 @@ export default async function LoginPage({
                 </svg>
                 Continue with Google
               </button>
+              {!googleEnabled ? (
+                <p className="login-provider-note">
+                  Google sign-in is temporarily unavailable. Please use your password.
+                </p>
+              ) : null}
             </form>
 
             <details className="login-reset">

@@ -23,6 +23,14 @@ export async function signInWithGoogle(form: FormData): Promise<void> {
   if (variant !== "prod") redirect(variant === "mockup" ? "/" : "/live");
 
   const next = safeNext(form.get("next"));
+  if (process.env.GOOGLE_LOGIN_ENABLED !== "1") {
+    redirect(
+      loginPath({
+        error: "Google sign-in is temporarily unavailable. Use your password.",
+        next,
+      }),
+    );
+  }
   const requestHeaders = await headers();
   const callback = new URL(`${siteUrl(requestHeaders)}/auth/callback`);
   if (next !== DEFAULT_NEXT) callback.searchParams.set("next", next);

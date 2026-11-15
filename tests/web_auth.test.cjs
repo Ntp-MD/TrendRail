@@ -61,6 +61,7 @@ const config = [
   "ALLOW_INVITED_USERS",
   "INVITED_EMAILS",
   "WORKSPACES_ENABLED",
+  "GOOGLE_LOGIN_ENABLED",
 ];
 const initial = Object.fromEntries(config.map((key) => [key, process.env[key]]));
 test.after(() => {
@@ -274,8 +275,28 @@ test("invite callback only skips membership for the bound verified email", async
   assert.equal(signedOut, 1);
 });
 
+test("Google sign-in is disabled unless explicitly enabled", async () => {
+  process.env.SUPABASE_USER_ID = "owner-id";
+  const { signInWithGoogle } = load("apps/web/app/login/actions.ts", {
+    "next/headers": { headers: async () => new Headers() },
+    "next/navigation": {
+      redirect: (url) => {
+        throw new Error(`REDIRECT:${url}`);
+      },
+    },
+    "@/lib/auth/next": next,
+    "@/lib/auth/owner": owner,
+    "@/lib/supabase/ssr": { createSupabaseServerClient: async () => ({ auth: {} }) },
+    "@/lib/variant": { appVariant: () => "prod" },
+  });
+  delete process.env.GOOGLE_LOGIN_ENABLED;
+  const form = new FormData();
+  await assert.rejects(signInWithGoogle(form), /temporarily\+unavailable|temporarily unavailable/);
+});
+
 test("Google sign-in starts the PKCE flow with a safe callback", async () => {
   process.env.SUPABASE_USER_ID = "owner-id";
+  process.env.GOOGLE_LOGIN_ENABLED = "1";
   process.env.NEXT_PUBLIC_SITE_URL = "https://example.test";
   let options;
   const auth = {
