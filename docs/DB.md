@@ -106,3 +106,26 @@ The collector framework writes canonical rows first, then the `items` projection
 - Realtime is off by default; enable it only for `items` if another device must see fetches live.
 - Trash purge: `pg_cron` job at the bottom of the migration (commented).
 - Local single-user mode: `user_id` defaults to `auth.uid()`, so no code change is needed once auth is added.
+
+## Workspaces (draft migration, not applied)
+
+`supabase/migrations/20261115000000_workspaces.sql` is **review-ready but not applied**. It
+adds `workspaces`, `workspace_roles`, `workspace_members`, `workspace_invites`, and
+`account_invites`; adds a backfilled `workspace_id` to `items`, `profiles`, `keyword_stats`,
+`source_status`, `collector_records`, `collector_item_links`, `collector_state`, and `jobs`;
+rewrites RLS to membership/permission policies; and enforces the 3-owned / 2-shared account
+limits plus single-owner triggers.
+
+Apply it only with a fresh backup and a matching Phase 2 app deploy. The legacy `user_id`
+columns stay for a compatibility window, but these writers must change in the same release:
+
+- `items` upsert conflict target becomes `(workspace_id, keyword, canonical_url)`.
+- `profiles`, `keyword_stats`, `source_status`, collector tables and `jobs` writes must set
+  `workspace_id` explicitly (service role does not call `auth.uid()`).
+- The legacy `v_keyword_totals` and global `live_*` views are unchanged; use
+  `v_workspace_keyword_totals` and Phase 5 share links instead.
+- Thumbnail storage remains under the old `user_id` path until a later workspace-scoped
+  storage phase.
+
+Preflight/post-check SQL is at the bottom of the migration; the rollback is a restore from the
+pre-apply backup.

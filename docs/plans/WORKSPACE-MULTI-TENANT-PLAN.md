@@ -252,11 +252,14 @@ production Supabase project requires a fresh backup and a short owner-approved a
 ## 11. Implementation status
 
 - **Phase 0:** complete (decisions D1–D7 locked, plan updated 2026-11-15).
-- **Phase 1 (started):** permission catalog/default roles, account workspace limits, share
+- **Phase 1 (in review):** permission catalog/default roles, account workspace limits, share
   expiry/download helpers and opaque-token hashing landed with unit tests
-  (`apps/web/lib/workspaces/*`, `tests/workspace_foundation.test.cjs`). Next: the append-only
-  migration + backfill script for the existing owner data and RLS helper functions. Nothing is
-  applied to production until the backup + apply window is approved.
+  (`apps/web/lib/workspaces/*`, `tests/workspace_foundation.test.cjs`). The draft append-only
+  migration (`supabase/migrations/20261115000000_workspaces.sql`) now contains the tables,
+  backfill, RLS/permission helpers, owner/member guards, limits triggers, indexes, and pre/post
+  checks, with a static migration guard (`tests/workspace_migration.test.cjs`). Next: review
+  and rehearse the migration, then apply only after a fresh backup + owner-approved window and
+  in the same release as the Phase 2 app code.
 - Phase 2+ follow the table in section 9.
 
 ## 12. Explicitly out of scope
