@@ -48,8 +48,7 @@ const WORKSPACE_ERRORS: Record<string, string> = {
   "limit-owned": "ใช้ workspace ที่คุณเป็นเจ้าของครบ 3/3 แล้ว — เก็บถาวร workspace เก่าก่อน",
   "limit-shared": "คุณเป็นสมาชิก workspace ของคนอื่นครบ 2/2 แล้ว",
   name: "กรุณากรอกชื่อ workspace",
-  "last-workspace":
-    "นี่คือ workspace สุดท้ายของคุณ — สร้างหรือเข้าร่วม workspace อื่นก่อนจึงจะเก็บถาวรได้",
+  "last-workspace": "นี่คือ workspace สุดท้ายของคุณ — สร้างหรือเข้าร่วม workspace อื่นก่อนจึงจะเก็บถาวรได้",
   auth: "ไม่พบ account ที่ login อยู่",
   workspace: "ทำรายการ workspace ไม่สำเร็จ กรุณาลองใหม่",
 };

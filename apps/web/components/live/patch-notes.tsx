@@ -66,12 +66,14 @@ export function PatchNotes() {
                   <p className="tl-note">UX plan ครบ 6 เฟส: research workspace ที่อ่านง่ายและซื่อตรงขึ้น</p>
                   <ul className="tl-list">
                     <li>
-                      ตัวเลขเป็น Reach ตามหน่วยจริง + freshness ทุกหน้า + English-first พร้อมปุ่มสลับภาษา + Source แบบภาษาคน
+                      ตัวเลขเป็น Reach ตามหน่วยจริง + freshness ทุกหน้า + English-first พร้อมปุ่มสลับภาษา +
+                      Source แบบภาษาคน
                     </li>
                     <li>Context bar (โปรไฟล์/คีย์เวิร์ด/ช่วงวัน) และหน้าแรกเป็น Research snapshot</li>
                     <li>Terms เทียบช่วงก่อน (ใหม่/กำลังมา), Ideas แนบ format, Items กรองคีย์เวิร์ดตรงตัว</li>
                     <li>
-                      ลิงก์สรุปสำหรับลูกค้า /share/&lt;token&gt; แบบ read-only (กำหนดคีย์เวิร์ด/อายุ/ดาวน์โหลดได้ และ revoke ได้)
+                      ลิงก์สรุปสำหรับลูกค้า /share/&lt;token&gt; แบบ read-only (กำหนดคีย์เวิร์ด/อายุ/ดาวน์โหลดได้
+                      และ revoke ได้)
                     </li>
                     <li>แถบสถานะงานทุกหน้า + ยกเลิกได้ + toast สรุปผลพร้อมลิงก์กลับขอบเขต</li>
                     <li>

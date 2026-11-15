@@ -193,12 +193,5 @@ async function handleRequest(request: NextRequest, requestId: string) {
 }
 
 export const config = {
-  matcher: [
-    "/",
-    "/live",
-    "/live/:path*",
-    "/api/:path*",
-    "/join/:path*",
-    "/share/:path*",
-  ],
+  matcher: ["/", "/live", "/live/:path*", "/api/:path*", "/join/:path*", "/share/:path*"],
 };

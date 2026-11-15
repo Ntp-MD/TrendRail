@@ -13,6 +13,7 @@ import {
   acceptWorkspaceInvite,
   createAccountInvite,
   createWorkspaceInvite,
+  revokeAccountInvite as revokeAccountInviteRow,
 } from "@/lib/workspaces/invites";
 import { workspaceSlotState } from "@/lib/workspaces/limits";
 import {
@@ -22,7 +23,6 @@ import {
   type WorkspacePermission,
 } from "@/lib/workspaces/permissions";
 import { WORKSPACE_COOKIE } from "@/lib/workspaces/selection";
-import { revokeAccountInvite as revokeAccountInviteRow } from "@/lib/workspaces/invites";
 import { createWorkspaceShare, revokeWorkspaceShare } from "@/lib/workspaces/shares";
 import { normalizeKeywordScope } from "@/lib/workspaces/shares-core";
 

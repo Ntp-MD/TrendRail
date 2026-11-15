@@ -129,8 +129,8 @@ export default async function LoginPage({
 
             {reset ? (
               <div className="login-alert login-alert-ok" role="status">
-                If that email has an account, a password reset link is on its way. Open it on
-                this device, then set a new password in Settings.
+                If that email has an account, a password reset link is on its way. Open it on this
+                device, then set a new password in Settings.
               </div>
             ) : null}
             {error ? (
