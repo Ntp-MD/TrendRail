@@ -3746,3 +3746,5 @@
 .login-provider-note { margin: 8px 0 0; color: var(--muted); font-size: 12px; line-height: 1.4; text-align: center; }
 
 .login-google-lock { width: 14px; height: 14px; flex: none; color: var(--muted); }
+
+.src-note { margin: 4px 2px 0; color: var(--muted); font-size: 10.5px; line-height: 1.4; }

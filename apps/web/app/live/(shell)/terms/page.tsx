@@ -4,6 +4,8 @@ import { ContextBar } from "@/components/live/context-bar";
 import { getSummary } from "@/lib/data/live";
 import { resolveScope } from "@/lib/data/scope";
 import { termTrends } from "@/lib/data/top-terms";
+import { tr } from "@/lib/i18n";
+import { getLang } from "@/lib/i18n-server";
 
 export const dynamic = "force-dynamic";
 
@@ -21,6 +23,7 @@ export default async function TermsPage({
   }>;
 }) {
   const sp = await searchParams;
+  const lang = await getLang();
   const scope = await resolveScope({
     keyword: sp.keyword ?? sp.q,
     profile: sp.profile,
@@ -71,7 +74,9 @@ export default async function TermsPage({
 
   return (
     <section className="page active" id="page-terms">
-      <h2 className="visually-hidden">คำยอดนิยม</h2>
+      <h2 className="visually-hidden">
+        <T th="คำยอดนิยม" />
+      </h2>
       <ContextBar
         action="/live/terms"
         scope={scope}
@@ -84,29 +89,34 @@ export default async function TermsPage({
           <input key={name} type="hidden" name={name} value={value} />
         ))}
         <label>
-          ค้นหาในคำ
-          <input type="search" name="term" defaultValue={term} placeholder="กรองคำ/คีย์เวิร์ด…" />
+          <T th="ค้นหาในคำ" />
+          <input
+            type="search"
+            name="term"
+            defaultValue={term}
+            placeholder={tr(lang, "กรองคำ/คีย์เวิร์ด…")}
+          />
         </label>
         <button className="btn btn-primary" type="submit">
-          กรอง
+          <T th="กรอง" />
         </button>
         <Link className="btn btn-ghost" href={`/live/terms${scopeQuery ? `?${scopeQuery}` : ""}`}>
-          ล้าง
+          <T th="ล้าง" />
         </Link>
       </form>
       <div className="card">
         <div className="card-head">
           <h3>
             <T th="คำยอดนิยม" /> · {data.items.length.toLocaleString("en-US")} <T th="รายการ" />
-            {scope.days ? ` · ช่วง ${scope.days} วัน` : ""}
-            {needle ? ` · ตรงกัน ${terms.length} คำ` : ""}
+            {scope.days ? ` · ${tr(lang, "ช่วง")} ${scope.days} ${tr(lang, "วัน")}` : ""}
+            {needle ? ` · ${tr(lang, "ตรงกัน")} ${terms.length} ${tr(lang, "คำ")}` : ""}
           </h3>
           <span className="chart-note">
             {comparable
-              ? "เทียบกับช่วงก่อนหน้าที่ความยาวเท่ากัน"
+              ? tr(lang, "เทียบกับช่วงก่อนหน้าที่ความยาวเท่ากัน")
               : scope.days
-                ? "ยังไม่มีข้อมูลช่วงก่อนหน้าให้เทียบ"
-                : "เลือกช่วง 7 หรือ 30 วันเพื่อดูคำใหม่/กำลังมา"}
+                ? tr(lang, "ยังไม่มีข้อมูลช่วงก่อนหน้าให้เทียบ")
+                : tr(lang, "เลือกช่วง 7 หรือ 30 วันเพื่อดูคำใหม่/กำลังมา")}
           </span>
         </div>
         <div className="terms">
@@ -115,17 +125,21 @@ export default async function TermsPage({
               <span
                 className="term"
                 key={row.word}
-                title={`${row.count} ครั้ง · ก่อนหน้า ${row.previous}`}
+                title={`${row.count} ${tr(lang, "ครั้ง")} · ${tr(lang, "ก่อนหน้า")} ${row.previous}`}
               >
                 {row.word}
                 <b>{row.count}</b>
                 {comparable && STATUS_LABEL[row.status] ? (
-                  <span className={`trend-badge ${row.status}`}>{STATUS_LABEL[row.status]}</span>
+                  <span className={`trend-badge ${row.status}`}>
+                    {tr(lang, STATUS_LABEL[row.status])}
+                  </span>
                 ) : null}
               </span>
             ))
           ) : (
-            <div className="empty">ไม่พบคำที่ตรงกับ “{term}”</div>
+            <div className="empty">
+              {tr(lang, "ไม่พบคำที่ตรงกับ")} “{term}”
+            </div>
           )}
         </div>
       </div>
@@ -134,7 +148,9 @@ export default async function TermsPage({
           <h3>
             <T th="คีย์เวิร์ด" />
           </h3>
-          <span className="chart-note">{keywords.length} คีย์เวิร์ด</span>
+          <span className="chart-note">
+            {keywords.length} <T th="คีย์เวิร์ด" />
+          </span>
         </div>
         <div className="terms">
           {keywords.length ? (
@@ -145,7 +161,9 @@ export default async function TermsPage({
               </span>
             ))
           ) : (
-            <div className="empty">ไม่พบคีย์เวิร์ดที่ตรงกับ “{term}”</div>
+            <div className="empty">
+              {tr(lang, "ไม่พบคีย์เวิร์ดที่ตรงกับ")} “{term}”
+            </div>
           )}
         </div>
       </div>

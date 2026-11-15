@@ -1,10 +1,13 @@
 import { T } from "@/components/i18n/language-provider";
 import { ItemRows } from "@/components/live/item-rows";
 import { queryItems } from "@/lib/data/items-query";
+import { tr, trTemplate } from "@/lib/i18n";
+import { getLang } from "@/lib/i18n-server";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdsPage() {
+  const lang = await getLang();
   const [fb, tt] = await Promise.all([
     queryItems({ source: "fbads", pageSize: 100 }),
     queryItems({ source: "ttads", pageSize: 100 }),
@@ -18,10 +21,10 @@ export default async function AdsPage() {
   const ageHours = latest ? Math.max(0, Math.round((Date.now() - latest) / 3_600_000)) : null;
   const ageLabel =
     ageHours === null
-      ? "ไม่มีข้อมูลเวลา"
+      ? tr(lang, "ไม่มีข้อมูลเวลา")
       : ageHours < 24
-        ? `${ageHours} ชม.ก่อน`
-        : `${Math.round(ageHours / 24)} วันก่อน`;
+        ? trTemplate(lang, "{hours} ชม.ก่อน", { hours: String(ageHours) })
+        : trTemplate(lang, "{days} วันก่อน", { days: String(Math.round(ageHours / 24)) });
   const stale = ageHours !== null && ageHours > 48;
 
   return (
@@ -40,15 +43,19 @@ export default async function AdsPage() {
         </div>
         {total ? (
           <p className={`ad-note${stale ? " stale" : ""}`}>
-            <b>{stale ? "ข้อมูลโฆษณาอาจเก่า" : "โฆษณาเก็บแบบ manual"}</b>
+            <b>
+              <T th={stale ? "ข้อมูลโฆษณาอาจเก่า" : "โฆษณาเก็บแบบ manual"} />
+            </b>
             {" · "}
-            บันทึกล่าสุด {ageLabel} — ปิดการเก็บอัตโนมัติแล้ว ให้กด Search Now บน prod (FB Ads / TikTok Ads)
-            เพื่ออัปเดต ส่วนโหมด live เป็นอ่านอย่างเดียว
+            <T th="บันทึกล่าสุด" /> {ageLabel} —{" "}
+            <T th="ปิดการเก็บอัตโนมัติแล้ว ให้กด Search Now บน prod (FB Ads / TikTok Ads) เพื่ออัปเดต ส่วนโหมด live เป็นอ่านอย่างเดียว" />
           </p>
         ) : null}
         {stale ? (
           <details className="ads-gate">
-            <summary>ดูข้อมูลโฆษณาเก่า {total.toLocaleString("en-US")} รายการ</summary>
+            <summary>
+              <T th="ดูข้อมูลโฆษณาเก่า" /> {total.toLocaleString("en-US")} <T th="รายการ" />
+            </summary>
             <div className="tbl-scroll" style={{ marginTop: 10 }}>
               <ItemRows items={[...fb.items, ...tt.items]} />
             </div>
@@ -58,7 +65,9 @@ export default async function AdsPage() {
             {total ? (
               <ItemRows items={[...fb.items, ...tt.items]} />
             ) : (
-              <div className="empty">ยังไม่มีโฆษณาที่เก็บไว้</div>
+              <div className="empty">
+                <T th="ยังไม่มีโฆษณาที่เก็บไว้" />
+              </div>
             )}
           </div>
         )}
