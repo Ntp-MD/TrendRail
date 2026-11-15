@@ -374,6 +374,7 @@ test("cancelJob requests cancellation for the owner's active job", async () => {
         auth: { updateUser: async () => ({ error: null }) },
       }),
     },
+    "@/lib/toast": { flashToast: async () => {} },
     "@/lib/workspaces/scoped": {
       writeScope: async () => ({ workspaceId: null, ownerId: "owner-id" }),
       requireWorkspacePermission: async () => {},
@@ -417,6 +418,7 @@ test("cancelJob rejects invalid ids before touching the database", async () => {
         auth: { updateUser: async () => ({ error: null }) },
       }),
     },
+    "@/lib/toast": { flashToast: async () => {} },
     "@/lib/workspaces/scoped": {
       writeScope: async () => ({ workspaceId: null, ownerId: "owner-id" }),
       requireWorkspacePermission: async () => {},
@@ -452,6 +454,7 @@ test("cancelJob is blocked on read-only deployments", async () => {
         auth: { updateUser: async () => ({ error: null }) },
       }),
     },
+    "@/lib/toast": { flashToast: async () => {} },
     "@/lib/workspaces/scoped": {
       writeScope: async () => ({ workspaceId: null, ownerId: "owner-id" }),
       requireWorkspacePermission: async () => {},

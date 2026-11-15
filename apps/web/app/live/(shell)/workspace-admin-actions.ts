@@ -25,6 +25,7 @@ import {
 import { WORKSPACE_COOKIE } from "@/lib/workspaces/selection";
 import { createWorkspaceShare, revokeWorkspaceShare } from "@/lib/workspaces/shares";
 import { normalizeKeywordScope } from "@/lib/workspaces/shares-core";
+import { flashToast } from "@/lib/toast";
 
 async function workspaceContext(): Promise<
   WorkspaceContext & { workspace: NonNullable<WorkspaceContext["workspace"]> }
@@ -72,6 +73,7 @@ export async function createWorkspaceRole(form: FormData): Promise<void> {
     is_system: false,
   });
   if (error) throw new Error(error.message);
+  await flashToast("Role created");
   revalidatePath("/live/settings");
 }
 
@@ -94,6 +96,7 @@ export async function deleteWorkspaceRole(form: FormData): Promise<void> {
     .eq("id", id)
     .eq("workspace_id", context.workspace.workspaceId);
   if (error) throw new Error(error.message);
+  await flashToast("Role deleted");
   revalidatePath("/live/settings");
 }
 
@@ -110,6 +113,7 @@ export async function inviteWorkspaceMember(form: FormData): Promise<void> {
     days: days(form),
     createdBy: context.accountId ?? context.workspace.ownerId,
   });
+  await flashToast("Workspace invite created");
   revalidatePath("/live/settings");
   redirect(`/live/settings?workspaceInvite=${encodeURIComponent(token)}`);
 }
@@ -126,6 +130,7 @@ export async function revokeWorkspaceInvite(form: FormData): Promise<void> {
     .eq("workspace_id", context.workspace.workspaceId)
     .is("used_at", null);
   if (error) throw new Error(error.message);
+  await flashToast("Invite revoked");
   revalidatePath("/live/settings");
 }
 
@@ -153,6 +158,7 @@ export async function removeWorkspaceMember(form: FormData): Promise<void> {
     .eq("workspace_id", context.workspace.workspaceId)
     .eq("user_id", userId);
   if (error) throw new Error(error.message);
+  await flashToast("Member removed");
   revalidatePath("/live/settings");
 }
 
@@ -182,6 +188,7 @@ export async function changeWorkspaceMemberRole(form: FormData): Promise<void> {
     .eq("user_id", userId)
     .eq("is_owner", false);
   if (error) throw new Error(error.message);
+  await flashToast("Member role updated");
   revalidatePath("/live/settings");
 }
 
@@ -197,6 +204,7 @@ export async function createShareLink(form: FormData): Promise<void> {
     allowDownloads,
     createdBy: context.accountId ?? context.workspace.ownerId,
   });
+  await flashToast("Share link created");
   revalidatePath("/live/settings");
   redirect(`/live/settings?shareLink=${encodeURIComponent(token)}`);
 }
@@ -207,6 +215,7 @@ export async function revokeShareLink(form: FormData): Promise<void> {
   const id = text(form, "id");
   if (!id) return;
   await revokeWorkspaceShare(context.workspace.workspaceId, id);
+  await flashToast("Share link revoked");
   revalidatePath("/live/settings");
 }
 
@@ -216,6 +225,7 @@ export async function inviteAccount(form: FormData): Promise<void> {
     days: days(form),
     createdBy: user.id,
   });
+  await flashToast("Account invite created");
   revalidatePath("/live/settings");
   redirect(`/live/settings?accountInvite=${encodeURIComponent(token)}`);
 }
@@ -225,6 +235,7 @@ export async function revokeAccountInviteAction(form: FormData): Promise<void> {
   const id = text(form, "id");
   if (!id) return;
   await revokeAccountInviteRow(id);
+  await flashToast("Account invite revoked");
   revalidatePath("/live/settings");
 }
 
@@ -272,6 +283,7 @@ export async function createOwnedWorkspace(form: FormData): Promise<void> {
     sameSite: "lax",
     maxAge: 60 * 60 * 24 * 365,
   });
+  await flashToast("Workspace created");
   revalidatePath("/live", "layout");
   redirect("/live");
 }
@@ -295,6 +307,7 @@ export async function leaveWorkspace(form: FormData): Promise<void> {
     const store = await cookies();
     store.delete(WORKSPACE_COOKIE);
   }
+  await flashToast("You left the workspace");
   revalidatePath("/live", "layout");
   redirect("/live/settings");
 }
@@ -318,6 +331,7 @@ export async function archiveOwnedWorkspace(form: FormData): Promise<void> {
     const store = await cookies();
     store.delete(WORKSPACE_COOKIE);
   }
+  await flashToast("Workspace archived");
   revalidatePath("/live", "layout");
   redirect("/live/settings?workspaceArchived=1");
 }
@@ -336,6 +350,7 @@ export async function restoreOwnedWorkspace(form: FormData): Promise<void> {
   } catch (error) {
     redirect(`/live/settings?workspaceError=${limitCode(error)}`);
   }
+  await flashToast("Workspace restored");
   revalidatePath("/live", "layout");
   redirect("/live/settings?workspaceRestored=1");
 }
@@ -351,6 +366,7 @@ export async function acceptInviteFromLink(form: FormData): Promise<void> {
   } = await supabase.auth.getUser();
   if (!user?.email) throw new Error("login required");
   await acceptWorkspaceInvite({ token, userId: user.id, email: user.email });
+  await flashToast("Workspace joined");
   revalidatePath("/live", "layout");
   redirect("/live");
 }

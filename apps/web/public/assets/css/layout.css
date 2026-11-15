@@ -2651,6 +2651,58 @@
   background: var(--line);
 }
 
+/* The invite-only note reuses .chart-note, which is nowrap for chart legends; it has to wrap. */
+.login-card .chart-note {
+  margin: 14px 0 0;
+  white-space: normal;
+  line-height: 1.55;
+}
+
+.login-reset {
+  margin-top: 14px;
+}
+
+.login-reset > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  list-style: none;
+  color: var(--blue-dark);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.login-reset > summary::-webkit-details-marker {
+  display: none;
+}
+
+.login-reset > summary::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(-45deg);
+  transition: transform 0.16s ease;
+}
+
+.login-reset[open] > summary::before {
+  transform: rotate(45deg);
+}
+
+.login-reset > summary:hover {
+  color: var(--blue);
+}
+
+.login-reset .login-form {
+  margin-top: 12px;
+}
+
+[data-theme="dark"] .login-reset > summary {
+  color: #4ade80;
+}
+
 .login-alt {
   display: flex;
   align-items: center;
@@ -2738,6 +2790,13 @@
   .login-brand {
     gap: 20px;
     padding: 24px;
+  }
+
+  /* 761-900px: the brand cookie slot is hidden and the fixed bar has no body padding yet. */
+  @media (min-width: 761px) {
+    body:has(.cookie-notice) .login-main {
+      padding-bottom: 96px;
+    }
   }
 
   .login-brand-copy {
@@ -3604,3 +3663,31 @@
 .workspace-create .btn { min-height: 34px; padding: 6px 10px; font-size: 12px; }
 .workspace-limit { margin: 4px 6px; color: var(--muted); font-size: 12px; }
 .workspace-manage { display: block; margin: 8px 6px 2px; color: var(--link); font-size: 12px; }
+
+/* Server-action toast (one-shot flash cookie rendered by the shell). */
+.toast {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 80;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: min(420px, calc(100vw - 32px));
+  padding: 12px 14px;
+  border: 1px solid var(--line-2);
+  border-radius: 10px;
+  background: var(--panel);
+  color: var(--text);
+  box-shadow: var(--shadow-lg, 0 16px 40px rgba(0, 0, 0, 0.2));
+  font-size: 13px;
+  animation: toast-in 180ms ease-out;
+}
+.toast-icon { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--green-soft, #d9f2e5); color: var(--green); font-weight: 700; flex: none; }
+.toast-error .toast-icon { background: var(--red-soft, #fde2e1); color: var(--red); }
+.toast-info .toast-icon { background: var(--blue-soft, #e2ecff); color: var(--blue, var(--link)); }
+.toast-message { flex: 1; line-height: 1.4; }
+.toast-close { border: 0; background: transparent; color: var(--muted); font-size: 18px; line-height: 1; cursor: pointer; padding: 2px 4px; }
+@keyframes toast-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+@media (prefers-reduced-motion: reduce) { .toast { animation: none; } }
+@media (max-width: 600px) { .toast { left: 16px; right: 16px; bottom: 16px; } }

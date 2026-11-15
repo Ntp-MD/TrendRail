@@ -7,6 +7,7 @@ import { createFetchJob } from "@/lib/data/jobs";
 import { logEvent } from "@/lib/log-event";
 import { assertWritable } from "@/lib/variant";
 import { requireWorkspacePermission } from "@/lib/workspaces/scoped";
+import { flashToast } from "@/lib/toast";
 
 export async function enqueueFetch(form: FormData): Promise<void> {
   assertWritable();
@@ -32,6 +33,7 @@ export async function enqueueFetch(form: FormData): Promise<void> {
     hasKeyword: Boolean(q),
     hasProfile: Boolean(profile),
   });
+  await flashToast("Collect queued");
   revalidatePath("/live");
   redirect(`/live?job=${id}`);
 }

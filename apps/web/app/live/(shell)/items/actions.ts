@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { assertWritable } from "@/lib/variant";
 import { requireWorkspacePermission, writeScope } from "@/lib/workspaces/scoped";
+import { flashToast } from "@/lib/toast";
 
 function text(form: FormData, key: string): string {
   return String(form.get(key) ?? "").trim();
@@ -45,6 +46,7 @@ export async function createItem(form: FormData): Promise<void> {
     );
   if (error) throw new Error(error.message);
 
+  await flashToast("Item created");
   revalidatePath("/live");
   revalidatePath("/live/items");
   redirect("/live/items");
@@ -60,6 +62,7 @@ export async function archiveItem(id: string): Promise<void> {
     .eq("id", id)
     .eq(scope.workspaceId ? "workspace_id" : "user_id", scope.workspaceId ?? scope.ownerId);
   if (error) throw new Error(error.message);
+  await flashToast("Item archived");
   revalidatePath("/live");
   revalidatePath("/live/items");
   revalidatePath("/live/archive");
@@ -75,6 +78,7 @@ export async function restoreItem(id: string): Promise<void> {
     .eq("id", id)
     .eq(scope.workspaceId ? "workspace_id" : "user_id", scope.workspaceId ?? scope.ownerId);
   if (error) throw new Error(error.message);
+  await flashToast("Item restored");
   revalidatePath("/live");
   revalidatePath("/live/archive");
   revalidatePath("/live/trash");
@@ -90,6 +94,7 @@ export async function deleteItem(id: string): Promise<void> {
     .eq("id", id)
     .eq(scope.workspaceId ? "workspace_id" : "user_id", scope.workspaceId ?? scope.ownerId);
   if (error) throw new Error(error.message);
+  await flashToast("Item moved to trash");
   revalidatePath("/live");
   revalidatePath("/live/items");
   revalidatePath("/live/archive");
@@ -106,6 +111,7 @@ export async function purgeItem(id: string): Promise<void> {
     .eq("id", id)
     .eq(scope.workspaceId ? "workspace_id" : "user_id", scope.workspaceId ?? scope.ownerId);
   if (error) throw new Error(error.message);
+  await flashToast("Item deleted permanently");
   revalidatePath("/live/trash");
 }
 
@@ -125,6 +131,7 @@ export async function updateItem(id: string, form: FormData): Promise<void> {
     .eq("id", id)
     .eq(scope.workspaceId ? "workspace_id" : "user_id", scope.workspaceId ?? scope.ownerId);
   if (error) throw new Error(error.message);
+  await flashToast("Item updated");
   revalidatePath("/live/items");
   redirect("/live/items");
 }
@@ -145,6 +152,7 @@ export async function bulkArchive(form: FormData): Promise<void> {
     .in("id", list)
     .eq(scope.workspaceId ? "workspace_id" : "user_id", scope.workspaceId ?? scope.ownerId);
   if (error) throw new Error(error.message);
+  await flashToast("Selected items archived");
   revalidatePath("/live");
   revalidatePath("/live/items");
   revalidatePath("/live/archive");
@@ -162,6 +170,7 @@ export async function bulkDelete(form: FormData): Promise<void> {
     .in("id", list)
     .eq(scope.workspaceId ? "workspace_id" : "user_id", scope.workspaceId ?? scope.ownerId);
   if (error) throw new Error(error.message);
+  await flashToast("Selected items moved to trash");
   revalidatePath("/live");
   revalidatePath("/live/items");
   revalidatePath("/live/trash");
@@ -180,6 +189,7 @@ export async function bulkMove(form: FormData): Promise<void> {
     .in("id", list)
     .eq(scope.workspaceId ? "workspace_id" : "user_id", scope.workspaceId ?? scope.ownerId);
   if (error) throw new Error(error.message);
+  await flashToast("Selected items moved");
   revalidatePath("/live");
   revalidatePath("/live/items");
 }

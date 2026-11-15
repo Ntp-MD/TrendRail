@@ -7,6 +7,7 @@ import { createRefreshJob } from "@/lib/data/jobs";
 import { logEvent } from "@/lib/log-event";
 import { assertWritable } from "@/lib/variant";
 import { requireWorkspacePermission } from "@/lib/workspaces/scoped";
+import { flashToast } from "@/lib/toast";
 
 export async function enqueueRefresh(form: FormData): Promise<void> {
   assertWritable();
@@ -19,6 +20,7 @@ export async function enqueueRefresh(form: FormData): Promise<void> {
     redirect("/live/items?error=jobs_table");
   }
   logEvent("refresh_started", { hasKeyword: Boolean(q) });
+  await flashToast("Refresh queued");
   revalidatePath("/live/items");
   redirect(`/live/items?job=${id}`);
 }

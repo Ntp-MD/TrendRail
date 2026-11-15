@@ -8,6 +8,7 @@ import { supabaseAdmin } from "@/lib/supabase/server";
 import { createSupabaseServerClient } from "@/lib/supabase/ssr";
 import { assertWritable } from "@/lib/variant";
 import { requireWorkspacePermission, writeScope } from "@/lib/workspaces/scoped";
+import { flashToast } from "@/lib/toast";
 
 /** Collectors the worker should run from this button; same list the worker schedules. */
 function collectConnectors(): string[] {
@@ -34,6 +35,7 @@ export async function updateOwnPassword(form: FormData): Promise<void> {
   const supabase = await createSupabaseServerClient();
   const { error } = await supabase.auth.updateUser({ password });
   if (error) redirect("/live/settings?passwordError=update");
+  await flashToast("Password updated");
   revalidatePath("/live/settings");
   redirect("/live/settings?passwordSet=1");
 }
@@ -59,6 +61,7 @@ export async function createProfile(form: FormData): Promise<void> {
       },
     );
   if (error) throw new Error(error.message);
+  await flashToast("Profile saved");
   revalidatePath("/live", "layout");
   revalidatePath("/live/settings");
 }
@@ -73,6 +76,7 @@ export async function deleteProfile(id: string): Promise<void> {
     .eq("id", id)
     .eq(scope.workspaceId ? "workspace_id" : "user_id", scope.workspaceId ?? scope.ownerId);
   if (error) throw new Error(error.message);
+  await flashToast("Profile deleted");
   revalidatePath("/live", "layout");
   revalidatePath("/live/settings");
 }
@@ -105,6 +109,7 @@ export async function collectProfile(id: string): Promise<void> {
     }
   }
   await Promise.all(jobs);
+  await flashToast("Collect queued");
   logEvent("collect_started", {
     kind: "collect",
     keywords: keywords.length,
@@ -128,6 +133,7 @@ export async function cancelJob(form: FormData): Promise<void> {
     .eq("kind", "collect")
     .in("status", ["queued", "running"]);
   if (error) throw new Error(error.message);
+  await flashToast("Cancellation requested");
   revalidatePath("/live/settings");
   redirect(`/live/settings?cancel=${id}`);
 }
@@ -147,6 +153,7 @@ export async function cancelActiveJob(form: FormData): Promise<void> {
     .eq("kind", "collect")
     .in("status", ["queued", "running"]);
   if (error) throw new Error(error.message);
+  await flashToast("Cancellation requested");
   revalidatePath("/live", "layout");
 }
 
@@ -180,6 +187,7 @@ export async function pruneOld(form: FormData): Promise<void> {
     .in("source", ["youtube", "gnews", "tiktok"])
     .eq(scope.workspaceId ? "workspace_id" : "user_id", scope.workspaceId ?? scope.ownerId);
   if (error) throw new Error(error.message);
+  await flashToast("Old items pruned");
   revalidatePath("/live");
   revalidatePath("/live/items");
   revalidatePath("/live/settings");
@@ -225,6 +233,7 @@ export async function importItems(form: FormData): Promise<void> {
         : "user_id,keyword,canonical_url",
     });
   if (error) throw new Error(error.message);
+  await flashToast("Items imported");
   revalidatePath("/live");
   revalidatePath("/live/items");
   revalidatePath("/live/settings");

@@ -9,6 +9,7 @@ import { MobileNav } from "@/components/live/mobile-nav";
 import { PageTitle } from "@/components/live/page-title";
 import { Sidebar } from "@/components/live/sidebar";
 import { ThemeToggle } from "@/components/live/theme-toggle";
+import { ToastHost } from "@/components/live/toast-host";
 import { UserMenu } from "@/components/live/user-menu";
 import { WorkspaceSwitcher } from "@/components/live/workspace-switcher";
 import { getCounts } from "@/lib/data/counts";
@@ -17,6 +18,7 @@ import { listProfiles } from "@/lib/data/live";
 import { createSupabaseServerClient } from "@/lib/supabase/ssr";
 import type { Profile } from "@/lib/types";
 import { appVariant, isWritable } from "@/lib/variant";
+import { readToast } from "@/lib/toast";
 import { getWorkspaceContext } from "@/lib/workspaces/context";
 import { workspaceSlotState } from "@/lib/workspaces/limits";
 
@@ -69,6 +71,7 @@ export default async function LiveLayout({ children }: { children: ReactNode }) 
     // Freshness is optional: the shell still renders without it.
   }
 
+  const toast = await readToast();
   const workspaceContext = await getWorkspaceContext();
   const workspaceSlots = workspaceSlotState({
     owned: workspaceContext.memberships.filter((membership) => membership.isOwner).length,
@@ -117,6 +120,7 @@ export default async function LiveLayout({ children }: { children: ReactNode }) 
           </div>
           <MobileNav writable={writable} />
           <FetchStrip profiles={profiles} enabled={writable} />
+          <ToastHost toast={toast} />
           <div id="live-content">{children}</div>
         </div>
       </div>
