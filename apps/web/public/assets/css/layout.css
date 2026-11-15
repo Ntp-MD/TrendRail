@@ -2792,13 +2792,6 @@
     padding: 24px;
   }
 
-  /* 761-900px: the brand cookie slot is hidden and the fixed bar has no body padding yet. */
-  @media (min-width: 761px) {
-    body:has(.cookie-notice) .login-main {
-      padding-bottom: 96px;
-    }
-  }
-
   .login-brand-copy {
     margin-top: 4px;
   }
@@ -2824,6 +2817,14 @@
 
   .login-card {
     max-width: 520px;
+  }
+}
+
+/* The fixed cookie bar is visible on these widths (the brand slot is hidden) but the page
+   has no body padding yet, so leave room for it under the login column. */
+@media (min-width: 761px) and (max-width: 900px) {
+  body:has(.cookie-notice) .login-main {
+    padding-bottom: 96px;
   }
 }
 
@@ -3691,3 +3692,38 @@
 @keyframes toast-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
 @media (prefers-reduced-motion: reduce) { .toast { animation: none; } }
 @media (max-width: 600px) { .toast { left: 16px; right: 16px; bottom: 16px; } }
+
+/* First-login onboarding dialog. */
+.onboarding-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(12, 16, 24, 0.55);
+  animation: onboarding-fade 160ms ease-out;
+}
+.onboarding-dialog {
+  width: min(520px, 100%);
+  max-height: calc(100vh - 40px);
+  overflow: auto;
+  padding: 22px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--panel);
+  color: var(--text);
+  box-shadow: var(--shadow-lg, 0 24px 70px rgba(0, 0, 0, 0.28));
+}
+.onboarding-eyebrow { color: var(--green); font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+.onboarding-dialog h2 { margin: 4px 0 4px; font-size: 20px; }
+.onboarding-copy { margin: 0 0 14px; color: var(--muted); font-size: 13px; }
+.onboarding-steps { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.onboarding-steps li { display: grid; grid-template-columns: 26px 1fr; gap: 10px; align-items: start; }
+.onboarding-num { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--green-soft, #d9f2e5); color: var(--green); font-size: 12px; font-weight: 700; }
+.onboarding-steps b { font-size: 13px; }
+.onboarding-steps p { margin: 2px 0 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
+.onboarding-note { margin: 14px 0 0; padding: 10px; border-radius: 8px; background: var(--panel-2); color: var(--muted); font-size: 12px; line-height: 1.5; }
+.onboarding-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
+@keyframes onboarding-fade { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .onboarding-backdrop { animation: none; } }

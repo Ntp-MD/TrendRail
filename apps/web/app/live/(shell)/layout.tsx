@@ -6,6 +6,7 @@ import { FetchStrip } from "@/components/live/fetch-strip";
 import { Freshness } from "@/components/live/freshness";
 import { JobIndicator } from "@/components/live/job-indicator";
 import { MobileNav } from "@/components/live/mobile-nav";
+import { Onboarding } from "@/components/live/onboarding";
 import { PageTitle } from "@/components/live/page-title";
 import { Sidebar } from "@/components/live/sidebar";
 import { ThemeToggle } from "@/components/live/theme-toggle";
@@ -31,6 +32,7 @@ export default async function LiveLayout({ children }: { children: ReactNode }) 
 
   let accountName = "";
   let accountEmail = "";
+  let accountId: string | null = null;
   if (variant === "prod") {
     try {
       const supabase = await createSupabaseServerClient();
@@ -44,6 +46,7 @@ export default async function LiveLayout({ children }: { children: ReactNode }) 
         user?.email?.split("@")[0] ||
         "Account";
       accountEmail = user?.email ?? "";
+      accountId = user?.id ?? null;
     } catch {
       // Auth is guarded by the proxy; keep the shell usable if lookup fails.
     }
@@ -121,6 +124,7 @@ export default async function LiveLayout({ children }: { children: ReactNode }) 
           <MobileNav writable={writable} />
           <FetchStrip profiles={profiles} enabled={writable} />
           <ToastHost toast={toast} />
+          <Onboarding accountId={accountId ?? workspaceContext.accountId} />
           <div id="live-content">{children}</div>
         </div>
       </div>
