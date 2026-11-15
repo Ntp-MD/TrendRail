@@ -2,12 +2,10 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-
-import { createSupabaseServerClient } from "@/lib/supabase/ssr";
-
 import { createCollectJob } from "@/lib/data/jobs";
 import { logEvent } from "@/lib/log-event";
 import { supabaseAdmin } from "@/lib/supabase/server";
+import { createSupabaseServerClient } from "@/lib/supabase/ssr";
 import { assertWritable } from "@/lib/variant";
 import { requireWorkspacePermission, writeScope } from "@/lib/workspaces/scoped";
 
