@@ -135,8 +135,9 @@ reads are scoped to the cookie-selected workspace, the shell shows a workspace s
 missing membership fails closed instead of reading all rows, invited accounts pass the proxy
 only with an active membership, and item/profile writes include `workspace_id` with
 permission checks. Settings now includes member/role management, workspace-invite and account-invite link
-generation (`/live/join/[token]` and `/join/[token]`), plus a workspace manager: create (3
-owned cap), archive (frees the slot) and restore. Tokens are stored hashed, email-locked,
+generation (`/live/join/[token]` and `/join/[token]`; account signup lands on `/welcome`
+until a workspace invite is accepted), plus a workspace manager: create (3 owned cap),
+archive (frees the slot) and restore. Tokens are stored hashed, email-locked,
 expire in 3/7/15/30 days and are single-use. Client sharing uses `public.workspace_shares` (draft migration
 `20261115000100_workspace_shares.sql`): hashed token, workspace, optional `keyword_scope`,
 `expires_at`, `allow_downloads`, revoke/view counters. Only the service role reads it; the

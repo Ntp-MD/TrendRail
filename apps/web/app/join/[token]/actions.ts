@@ -36,5 +36,7 @@ export async function completeAccountSignup(form: FormData): Promise<void> {
   });
   if (signInError) redirect(`/login?password=1&error=${encodeURIComponent(signInError.message)}`);
 
-  redirect("/live");
+  // A new account has no workspace membership yet; /live would 403 until the owner
+  // sends a workspace invite. Landing on /welcome explains the next step.
+  redirect("/welcome");
 }

@@ -79,7 +79,8 @@ async function handleRequest(request: NextRequest, requestId: string) {
       pathname === "/share" ||
       pathname.startsWith("/share/") ||
       pathname === "/join" ||
-      pathname.startsWith("/join/"))
+      pathname.startsWith("/join/") ||
+      pathname === "/welcome")
   ) {
     return NextResponse.redirect(new URL("/", request.url));
   }
@@ -92,7 +93,7 @@ async function handleRequest(request: NextRequest, requestId: string) {
       return NextResponse.redirect(new URL("/retired", request.url));
     }
     if (pathname === "/") return NextResponse.redirect(new URL("/live", request.url));
-    if (pathname === "/join" || pathname.startsWith("/join/")) {
+    if (pathname === "/join" || pathname.startsWith("/join/") || pathname === "/welcome") {
       return NextResponse.redirect(new URL("/live", request.url));
     }
     if (
@@ -193,5 +194,13 @@ async function handleRequest(request: NextRequest, requestId: string) {
 }
 
 export const config = {
-  matcher: ["/", "/live", "/live/:path*", "/api/:path*", "/join/:path*", "/share/:path*"],
+  matcher: [
+    "/",
+    "/live",
+    "/live/:path*",
+    "/api/:path*",
+    "/join/:path*",
+    "/share/:path*",
+    "/welcome",
+  ],
 };

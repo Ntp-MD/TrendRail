@@ -272,9 +272,10 @@ production Supabase project requires a fresh backup and a short owner-approved a
 - **Phase 3 (flag-gated, in progress):** Settings now has members/roles/custom-role
   management and workspace/account invite generation, `/live/join/[token]` accepts an existing
   account's workspace invite, and `/join/[token]` handles the email-locked invite-only signup.
-  Pure invite-state tests and proxy tests for the public join path are in place. Remaining:
-  invite UI/admin flow tests, current-actor audit (created_by), and the owner-only/platform
-  owner review before enabling the flag.
+  Pure invite-state tests and proxy tests for the public join path are in place. Account
+  signup lands on `/welcome` (a fresh account has no membership yet), then the owner sends a
+  separate workspace invite. Remaining: invite UI/admin flow tests, current-actor audit
+  (created_by), and the owner-only/platform owner review before enabling the flag.
 - **Phase 4 (flag-gated, starting):** Settings now has a workspace manager with the live
   **3 owned / 2 shared** usage summary, safe create (slot-checked, sets the active cookie),
   archive (frees the owner slot immediately), and restore (blocked at the cap). Workspace
