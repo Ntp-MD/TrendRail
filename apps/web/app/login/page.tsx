@@ -7,7 +7,6 @@ import { T } from "@/components/i18n/language-provider";
 import { LanguageToggle } from "@/components/i18n/language-toggle";
 import { ThemeToggle } from "@/components/live/theme-toggle";
 import { PasswordInput } from "@/components/login/password-input";
-import { Hint } from "@/components/ui/hint";
 import { canAppAccess } from "@/lib/auth/app-access";
 import { DEFAULT_NEXT, loginPath, safeNext } from "@/lib/auth/next";
 import { createSupabaseServerClient } from "@/lib/supabase/ssr";
@@ -128,10 +127,7 @@ export default async function LoginPage({
             <div className="login-card-head">
               <span className="login-eyebrow">Owner access</span>
               <h2 id="login-title">Sign in to TrendRail</h2>
-              <p>
-                Sign in with your password.{" "}
-                <Hint text="ใช้รหัสผ่านที่ตั้งไว้ตอนรับ invite; magic-link login ถูกปิดแล้ว และบัญชีใหม่ต้องมี invite จากเจ้าของเท่านั้น" />
-              </p>
+              <p>Sign in with your password.</p>
             </div>
 
             {reset ? (
@@ -229,8 +225,7 @@ export default async function LoginPage({
               </button>
               {!googleEnabled ? (
                 <p className="login-provider-note">
-                  Temporarily disabled.{" "}
-                  <Hint text="Google OAuth ปิดชั่วคราวจนกว่าจะยืนยันโดเมนกับ Google; ใช้รหัสผ่านแทน" />
+                  Temporarily disabled. Use your password.
                 </p>
               ) : null}
             </form>
@@ -248,10 +243,7 @@ export default async function LoginPage({
               </form>
             </details>
 
-            <p className="chart-note">
-              New here? Ask the owner for an invite.{" "}
-              <Hint text="บัญชีสร้างได้เฉพาะผ่านลิงก์ invite จากเจ้าของ; เปิดลิงก์เพื่อยืนยันอีเมลและตั้งรหัสผ่าน" />
-            </p>
+            <p className="chart-note">New here? Ask the owner for an invite.</p>
 
             <div className="login-demo">
               <span className="login-demo-label">
