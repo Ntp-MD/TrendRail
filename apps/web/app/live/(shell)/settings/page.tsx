@@ -26,6 +26,9 @@ export default async function SettingsPage({
     error?: string;
     workspaceInvite?: string;
     accountInvite?: string;
+    workspaceError?: string;
+    workspaceArchived?: string;
+    workspaceRestored?: string;
   }>;
 }) {
   const sp = await searchParams;
@@ -95,9 +98,14 @@ export default async function SettingsPage({
       {workspaceContext.enabled && workspaceContext.workspace ? (
         <WorkspaceAdmin
           workspace={workspaceContext.workspace}
+          memberships={workspaceContext.memberships}
+          accountId={workspaceContext.accountId}
           platformOwner={isOwner(accountId)}
           generatedWorkspaceInvite={sp.workspaceInvite}
           generatedAccountInvite={sp.accountInvite}
+          workspaceError={sp.workspaceError}
+          workspaceArchived={sp.workspaceArchived}
+          workspaceRestored={sp.workspaceRestored}
         />
       ) : null}
 

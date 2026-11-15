@@ -1,6 +1,9 @@
 "use server";
 
+import { randomUUID } from "node:crypto";
+
 import { revalidatePath } from "next/cache";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { requirePlatformOwner } from "@/lib/auth/platform";
@@ -11,12 +14,14 @@ import {
   createAccountInvite,
   createWorkspaceInvite,
 } from "@/lib/workspaces/invites";
+import { workspaceSlotState } from "@/lib/workspaces/limits";
 import {
   can,
   normalizeRoleName,
   sanitizePermissions,
   type WorkspacePermission,
 } from "@/lib/workspaces/permissions";
+import { WORKSPACE_COOKIE } from "@/lib/workspaces/selection";
 
 async function workspaceContext(): Promise<
   WorkspaceContext & { workspace: NonNullable<WorkspaceContext["workspace"]> }
@@ -100,7 +105,7 @@ export async function inviteWorkspaceMember(form: FormData): Promise<void> {
     roleId,
     email: email || undefined,
     days: days(form),
-    createdBy: context.workspace.ownerId,
+    createdBy: context.accountId ?? context.workspace.ownerId,
   });
   revalidatePath("/live/settings");
   redirect(`/live/settings?workspaceInvite=${encodeURIComponent(token)}`);
@@ -187,6 +192,91 @@ export async function inviteAccount(form: FormData): Promise<void> {
   });
   revalidatePath("/live/settings");
   redirect(`/live/settings?accountInvite=${encodeURIComponent(token)}`);
+}
+
+function limitCode(error: unknown): string {
+  const message = error instanceof Error ? error.message : "";
+  if (message.includes("workspace_limit_owned")) return "limit-owned";
+  if (message.includes("workspace_limit_shared")) return "limit-shared";
+  return "workspace";
+}
+
+export async function createOwnedWorkspace(form: FormData): Promise<void> {
+  const context = await workspaceContext();
+  if (!context.accountId) redirect("/live/settings?workspaceError=auth");
+  const name = text(form, "name");
+  if (!name) redirect("/live/settings?workspaceError=name");
+
+  const slots = workspaceSlotState({
+    owned: context.memberships.filter((membership) => membership.isOwner).length,
+    shared: context.memberships.filter((membership) => !membership.isOwner).length,
+  });
+  if (!slots.canCreateOwned) redirect("/live/settings?workspaceError=limit-owned");
+
+  let workspaceId: string | null = null;
+  try {
+    const { data, error } = await supabaseAdmin()
+      .from("workspaces")
+      .insert({
+        name: name.slice(0, 80),
+        slug: `workspace-${randomUUID()}`,
+        owner_id: context.accountId,
+      })
+      .select("id")
+      .single();
+    if (error) throw new Error(error.message);
+    workspaceId = (data as { id: string }).id;
+  } catch (error) {
+    redirect(`/live/settings?workspaceError=${limitCode(error)}`);
+  }
+
+  if (!workspaceId) redirect("/live/settings?workspaceError=workspace");
+  const store = await cookies();
+  store.set(WORKSPACE_COOKIE, workspaceId, {
+    path: "/",
+    httpOnly: true,
+    sameSite: "lax",
+    maxAge: 60 * 60 * 24 * 365,
+  });
+  revalidatePath("/live", "layout");
+  redirect("/live");
+}
+
+export async function archiveOwnedWorkspace(form: FormData): Promise<void> {
+  const context = await workspaceContext();
+  const id = text(form, "id");
+  if (!context.accountId || !id) return;
+  const { error } = await supabaseAdmin()
+    .from("workspaces")
+    .update({ deleted_at: new Date().toISOString() })
+    .eq("id", id)
+    .eq("owner_id", context.accountId);
+  if (error) throw new Error(error.message);
+
+  if (id === context.workspace.workspaceId) {
+    const store = await cookies();
+    store.delete(WORKSPACE_COOKIE);
+  }
+  revalidatePath("/live", "layout");
+  redirect("/live/settings?workspaceArchived=1");
+}
+
+export async function restoreOwnedWorkspace(form: FormData): Promise<void> {
+  const context = await workspaceContext();
+  const id = text(form, "id");
+  if (!context.accountId || !id) return;
+  try {
+    const { error } = await supabaseAdmin()
+      .from("workspaces")
+      .update({ deleted_at: null })
+      .eq("id", id)
+      .eq("owner_id", context.accountId);
+    if (error) throw new Error(error.message);
+  } catch (error) {
+    redirect(`/live/settings?workspaceError=${limitCode(error)}`);
+  }
+  revalidatePath("/live", "layout");
+  redirect("/live/settings?workspaceRestored=1");
 }
 
 /** Accept a workspace invite for the signed-in account (used by /live/join/[token]). */

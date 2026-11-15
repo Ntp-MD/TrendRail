@@ -50,6 +50,36 @@ type InviteQueryRow = {
   workspace_roles: { name: string } | null;
 };
 
+export type AccountWorkspaceRow = {
+  id: string;
+  name: string;
+  createdAt: string;
+  archivedAt: string | null;
+};
+
+/** Owned workspaces including archived ones, for the workspace manager + slot usage. */
+export async function listAccountWorkspaces(accountId: string): Promise<AccountWorkspaceRow[]> {
+  const { data, error } = await supabaseAdmin()
+    .from("workspaces")
+    .select("id,name,created_at,deleted_at")
+    .eq("owner_id", accountId)
+    .order("created_at");
+  if (error) throw new Error(`account workspaces: ${error.message}`);
+  return (
+    (data ?? []) as unknown as {
+      id: string;
+      name: string;
+      created_at: string;
+      deleted_at: string | null;
+    }[]
+  ).map((row) => ({
+    id: row.id,
+    name: row.name,
+    createdAt: row.created_at,
+    archivedAt: row.deleted_at,
+  }));
+}
+
 export async function listWorkspaceRoles(workspaceId: string): Promise<WorkspaceRoleRow[]> {
   const { data, error } = await supabaseAdmin()
     .from("workspace_roles")

@@ -274,7 +274,12 @@ production Supabase project requires a fresh backup and a short owner-approved a
   Pure invite-state tests and proxy tests for the public join path are in place. Remaining:
   invite UI/admin flow tests, current-actor audit (created_by), and the owner-only/platform
   owner review before enabling the flag.
-- Phase 4+ follow the table in section 9.
+- **Phase 4 (flag-gated, starting):** Settings now has a workspace manager with the live
+  **3 owned / 2 shared** usage summary, safe create (slot-checked, sets the active cookie),
+  archive (frees the owner slot immediately), and restore (blocked at the cap). Workspace
+  invite `created_by` now records the acting account instead of the owner. Still to do:
+  collector/worker `workspace_id` propagation and the SQL-limit error path in the worker.
+- Phase 5+ follow the table in section 9.
 
 ## 12. Explicitly out of scope
 

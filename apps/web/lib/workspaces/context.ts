@@ -15,11 +15,18 @@ import {
 export type WorkspaceContext = {
   /** Feature flag + prod variant. */
   enabled: boolean;
+  /** Signed-in account id (null in legacy/disabled mode or when auth is unavailable). */
+  accountId: string | null;
   workspace: WorkspaceMembership | null;
   memberships: WorkspaceMembership[];
 };
 
-const EMPTY: WorkspaceContext = { enabled: false, workspace: null, memberships: [] };
+const EMPTY: WorkspaceContext = {
+  enabled: false,
+  accountId: null,
+  workspace: null,
+  memberships: [],
+};
 
 /** Workspaces are opt-in until the migration + app code land together. */
 export function workspacesEnabled(): boolean {
@@ -63,7 +70,7 @@ export const getWorkspaceContext = cache(async (): Promise<WorkspaceContext> => 
     const {
       data: { user },
     } = await auth.auth.getUser();
-    if (!user) return { enabled: true, workspace: null, memberships: [] };
+    if (!user) return { enabled: true, accountId: null, workspace: null, memberships: [] };
 
     // Dynamic import keeps the service-role client out of the module graph when the flag
     // is off (and out of live/mockup bundles).
@@ -75,7 +82,7 @@ export const getWorkspaceContext = cache(async (): Promise<WorkspaceContext> => 
       )
       .eq("user_id", user.id)
       .eq("status", "active");
-    if (error) return { enabled: true, workspace: null, memberships: [] };
+    if (error) return { enabled: true, accountId: user.id, workspace: null, memberships: [] };
 
     const memberships = ((data ?? []) as unknown as MembershipRow[])
       .map(toMembership)
@@ -83,12 +90,13 @@ export const getWorkspaceContext = cache(async (): Promise<WorkspaceContext> => 
     const cookieValue = (await cookies()).get(WORKSPACE_COOKIE)?.value ?? null;
     return {
       enabled: true,
+      accountId: user.id,
       workspace: selectMembership(memberships, cookieValue),
       memberships,
     };
   } catch {
     // Schema not applied yet or Supabase unavailable: fail closed for data helpers.
-    return { enabled: true, workspace: null, memberships: [] };
+    return { enabled: true, accountId: null, workspace: null, memberships: [] };
   }
 });
 

@@ -1,15 +1,20 @@
 import Link from "next/link";
 
 import {
+  archiveOwnedWorkspace,
   changeWorkspaceMemberRole,
+  createOwnedWorkspace,
   createWorkspaceRole,
   deleteWorkspaceRole,
   inviteAccount,
   inviteWorkspaceMember,
   removeWorkspaceMember,
+  restoreOwnedWorkspace,
   revokeWorkspaceInvite,
 } from "@/app/live/(shell)/workspace-admin-actions";
+import { workspaceSlotState } from "@/lib/workspaces/limits";
 import {
+  listAccountWorkspaces,
   listPendingWorkspaceInvites,
   listWorkspaceMembers,
   listWorkspaceRoles,
@@ -32,26 +37,135 @@ const DAY_OPTIONS = SHARE_EXPIRY_DAYS.map((days) => (
   </option>
 ));
 
+const WORKSPACE_ERRORS: Record<string, string> = {
+  "limit-owned": "ใช้ workspace ที่คุณเป็นเจ้าของครบ 3/3 แล้ว — เก็บถาวร workspace เก่าก่อน",
+  "limit-shared": "คุณเป็นสมาชิก workspace ของคนอื่นครบ 2/2 แล้ว",
+  name: "กรุณากรอกชื่อ workspace",
+  auth: "ไม่พบ account ที่ login อยู่",
+  workspace: "ทำรายการ workspace ไม่สำเร็จ กรุณาลองใหม่",
+};
+
 export async function WorkspaceAdmin({
   workspace,
+  memberships,
+  accountId,
   platformOwner,
   generatedWorkspaceInvite,
   generatedAccountInvite,
+  workspaceError,
+  workspaceArchived,
+  workspaceRestored,
 }: {
   workspace: WorkspaceMembership;
+  memberships: WorkspaceMembership[];
+  accountId: string | null;
   platformOwner: boolean;
   generatedWorkspaceInvite?: string;
   generatedAccountInvite?: string;
+  workspaceError?: string;
+  workspaceArchived?: string;
+  workspaceRestored?: string;
 }) {
-  const [roles, members, invites] = await Promise.all([
+  const [roles, members, invites, owned] = await Promise.all([
     listWorkspaceRoles(workspace.workspaceId),
     listWorkspaceMembers(workspace.workspaceId),
     listPendingWorkspaceInvites(workspace.workspaceId),
+    accountId
+      ? listAccountWorkspaces(accountId)
+      : Promise.resolve([] as Awaited<ReturnType<typeof listAccountWorkspaces>>),
   ]);
   const canManageMembers = workspace.isOwner || workspace.roleName === "admin";
+  const slots = workspaceSlotState({
+    owned: memberships.filter((membership) => membership.isOwner).length,
+    shared: memberships.filter((membership) => !membership.isOwner).length,
+  });
+  const archived = owned.filter((entry) => entry.archivedAt);
 
   return (
     <>
+      <div className="card" style={{ marginTop: 12 }} id="workspace-manager">
+        <div className="card-head">
+          <h3>Workspaces</h3>
+          <span className="chart-note">{slots.summary}</span>
+        </div>
+        {workspaceError ? (
+          <p className="chart-note">
+            {WORKSPACE_ERRORS[workspaceError] ?? WORKSPACE_ERRORS.workspace}
+          </p>
+        ) : null}
+        {workspaceArchived ? <p className="chart-note">เก็บ workspace เข้าคลังแล้ว</p> : null}
+        {workspaceRestored ? <p className="chart-note">กู้ workspace กลับมาแล้ว</p> : null}
+
+        <div className="tbl-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Workspace</th>
+                <th scope="col">บทบาท</th>
+                <th scope="col">สถานะ</th>
+              </tr>
+            </thead>
+            <tbody>
+              {memberships.map((membership) => (
+                <tr key={membership.workspaceId}>
+                  <td>{membership.name}</td>
+                  <td>{membership.isOwner ? "owner" : (membership.roleName ?? "member")}</td>
+                  <td>
+                    {membership.workspaceId === workspace.workspaceId ? "กำลังใช้งาน" : ""}
+                    {membership.isOwner ? (
+                      <form action={archiveOwnedWorkspace} className="inline-form">
+                        <input type="hidden" name="id" value={membership.workspaceId} />
+                        <button className="mini-btn danger" type="submit">
+                          เก็บถาวร
+                        </button>
+                      </form>
+                    ) : null}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+
+        {archived.length ? (
+          <div className="workspace-sub">
+            <b>Workspace ที่เก็บถาวร</b>
+            <ul className="latest-list">
+              {archived.map((entry) => (
+                <li key={entry.id}>
+                  <span>{entry.name}</span>
+                  <form action={restoreOwnedWorkspace}>
+                    <input type="hidden" name="id" value={entry.id} />
+                    <button className="mini-btn" type="submit">
+                      กู้คืน
+                    </button>
+                  </form>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+
+        {slots.canCreateOwned ? (
+          <form action={createOwnedWorkspace} className="workspace-form">
+            <b>
+              สร้าง workspace ใหม่ ({slots.owned}/{slots.owned + slots.ownedRemaining})
+            </b>
+            <label>
+              ชื่อ workspace
+              <input name="name" required maxLength={80} placeholder="เช่น ITOPPLUS" />
+            </label>
+            <button className="btn btn-primary" type="submit">
+              สร้าง workspace
+            </button>
+          </form>
+        ) : (
+          <p className="chart-note">
+            ใช้ workspace ที่คุณเป็นเจ้าของครบ 3/3 แล้ว — เก็บถาวร workspace เก่าก่อนจึงจะสร้างใหม่ได้
+          </p>
+        )}
+      </div>
+
       <div className="card" style={{ marginTop: 12 }} id="workspace-members">
         <div className="card-head">
           <h3>Workspace members</h3>
