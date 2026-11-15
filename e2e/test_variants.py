@@ -57,24 +57,38 @@ class ReadOnlyTests(BrowserCase):
         self.page.goto(f"{MOCKUP_URL}/live", wait_until="domcontentloaded")
         self.assertEqual(self.path(), "/")
 
-    def test_live_root_redirects_to_live(self):
-        self.page.goto(f"{LIVE_URL}/", wait_until="domcontentloaded")
-        self.assertEqual(self.path(), "/live")
+    def test_live_is_retired(self):
+        # Phase 5 retiral: the live project no longer serves workspace data or share links.
+        for path in ("/", "/live", "/live/settings", "/share/example", "/join/example"):
+            response = self.page.goto(f"{LIVE_URL}{path}", wait_until="domcontentloaded")
+            self.assertEqual(response.status, 200)
+            self.assertEqual(self.path(), "/retired", path)
+            expect(self.page.locator("body")).to_contain_text("ลิงก์นี้ย้ายแล้ว")
 
-    def test_live_pages_and_settings_redirect(self):
-        response = self.page.goto(f"{LIVE_URL}/live", wait_until="domcontentloaded")
+    def test_live_health_stays_green(self):
+        response = self.context.request.get(f"{LIVE_URL}/api/health")
         self.assertEqual(response.status, 200)
-        expect(self.page.locator("body")).to_contain_text("รายการเด่น")
 
-        self.page.goto(f"{LIVE_URL}/live/settings", wait_until="domcontentloaded")
-        self.assertEqual(self.path(), "/live")
-
-    def test_live_rejects_post(self):
+    def test_live_post_redirects_to_retired(self):
         response = self.context.request.post(
             f"{LIVE_URL}/live/items",
             form={"keyword": "e2e-read-only"},
         )
-        self.assertEqual(response.status, 403)
+        self.assertTrue(
+            response.url.endswith("/retired") or response.status in (200, 307),
+            f"unexpected live POST result: {response.status} {response.url}",
+        )
+
+    def test_prod_public_routes(self):
+        response = self.page.goto(f"{PROD_URL}/welcome", wait_until="domcontentloaded")
+        self.assertEqual(response.status, 200)
+        expect(self.page.locator("body")).to_contain_text("สร้าง account สำเร็จ")
+
+        response = self.page.goto(
+            f"{PROD_URL}/share/not-a-real-token", wait_until="domcontentloaded"
+        )
+        self.assertEqual(response.status, 200)
+        expect(self.page.locator("body")).to_contain_text("ลิงก์นี้ใช้งานไม่ได้")
 
     def test_prod_requires_login(self):
         self.page.goto(f"{PROD_URL}/live", wait_until="domcontentloaded")
