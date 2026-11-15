@@ -22,3 +22,9 @@ apps/worker/dist/
 *.tsbuildinfo
 
 .vercel
+# never commit secrets or ad-hoc env copies (.env.example stays tracked)
+.env*
+!.env.example
+# local Playwright CLI logs and generated screenshots
+.playwright-cli/
+/output/
