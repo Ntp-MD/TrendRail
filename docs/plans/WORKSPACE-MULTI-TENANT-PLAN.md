@@ -1,8 +1,9 @@
 # Workspace multi-tenant plan
 
-Status: **decisions approved 2026-11-15; Phase 1 implementation starting**. No schema
-migration is applied to production until the owner approves the backup + apply window; all
-work lands as reviewable migration/code first. Follow [AGENTS.md](../../AGENTS.md).
+Status: **phases 1–5 implemented locally 2026-11-15 behind `WORKSPACES_ENABLED=0`; not
+applied or deployed.** The owner-approved backup + apply window is still required; use the
+[apply checklist](WORKSPACE-APPLY-CHECKLIST.md) when that window opens. Follow
+[AGENTS.md](../../AGENTS.md).
 
 ## 1. Goal
 
@@ -292,7 +293,14 @@ production Supabase project requires a fresh backup and a short owner-approved a
   redirects them on live/mockup. The live retiral switch (`LIVE_RETIRED=1` + `/retired`
   landing) is implemented but not activated. Still to do: deployed end-to-end smoke after the
   migration/apply and turning the switch on.
-- Phase 6 follows the table in section 9.
+- **Phase 6 (hardening, owner-gated):** added `scripts/verify_workspaces.py --strict`
+  (read-only post-migration invariants: null workspace ids, owner/shared caps, single owner,
+  owner-only permissions, hashed tokens) with unit tests, and the
+  [apply/go-live checklist](WORKSPACE-APPLY-CHECKLIST.md) covering backup, preflight,
+  migration order, two-account smoke, share-link/limit checks, live retiral and rollback.
+  The deployed E2E/smoke steps remain blocked on the owner-approved backup + apply window.
+- **No migration has been applied and no workspace feature has been deployed.** The code is
+  complete locally behind `WORKSPACES_ENABLED=0`; `LIVE_RETIRED=0`.
 
 ## 12. Explicitly out of scope
 
