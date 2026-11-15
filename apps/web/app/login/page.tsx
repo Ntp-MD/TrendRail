@@ -224,9 +224,7 @@ export default async function LoginPage({
                 ) : null}
               </button>
               {!googleEnabled ? (
-                <p className="login-provider-note">
-                  Temporarily disabled. Use your password.
-                </p>
+                <p className="login-provider-note">Temporarily disabled. Use your password.</p>
               ) : null}
             </form>
 
