@@ -3327,3 +3327,22 @@
     left: 12px;
   }
 }
+
+/* Phase 6 UX: planned badges in the demo, nav focus visibility. Tokens only. */
+.planned-chip {
+  margin-left: 6px;
+  padding: 1px 7px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+.nav a:focus-visible,
+.mobile-nav a:focus-visible {
+  outline: 2px solid var(--link);
+  outline-offset: 2px;
+  border-radius: 8px;
+}

@@ -8,7 +8,11 @@ import { PatchNotes } from "@/components/live/patch-notes";
 
 const ITEMS = [
   { href: "/live", label: "ภาพรวม", icon: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z" },
-  { href: "/live/sources", label: "แหล่งข่าว", icon: "M4 7h16M4 7v13h16V7M4 7l2-4h12l2 4" },
+  {
+    href: "/live/items",
+    label: "รายการทั้งหมด",
+    icon: "M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01",
+  },
   {
     href: "/live/terms",
     label: "คำยอดนิยม",
@@ -19,12 +23,12 @@ const ITEMS = [
     label: "ไอเดียคอนเทนต์",
     icon: "M12 3a6 6 0 0 0-3 11v3h6v-3a6 6 0 0 0-3-11zM9 21h6",
   },
-  {
-    href: "/live/items",
-    label: "รายการทั้งหมด",
-    icon: "M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01",
-  },
+];
+
+/** Library/health pages sit below the daily research flow. */
+const LIBRARY = [
   { href: "/live/archive", label: "คลังเก็บ", icon: "M3 4h18v5H3zM5 9v10h14V9M10 13h4" },
+  { href: "/live/sources", label: "แหล่งข่าว", icon: "M4 7h16M4 7v13h16V7M4 7l2-4h12l2 4" },
 ];
 
 // Only the two roadmap menus stay as locked teasers (owner decision 2026-11-14).
@@ -42,9 +46,11 @@ const LOCKED = [
 export function Sidebar({
   counts,
   writable = true,
+  clientSummary = false,
 }: {
   counts: { items: number; sources: number; archive: number; ads: number };
   writable?: boolean;
+  clientSummary?: boolean;
 }) {
   const path = usePathname();
   const search = useSearchParams();
@@ -68,6 +74,7 @@ export function Sidebar({
             key={item.href}
             href={withScope(item.href)}
             className={path === item.href ? "active" : ""}
+            aria-current={path === item.href ? "page" : undefined}
           >
             <svg
               viewBox="0 0 24 24"
@@ -122,8 +129,34 @@ export function Sidebar({
           </span>
         ))}
         <hr className="divider" />
+        {LIBRARY.map((item) => (
+          <Link
+            key={item.href}
+            href={withScope(item.href)}
+            className={path === item.href ? "active" : ""}
+            aria-current={path === item.href ? "page" : undefined}
+          >
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              aria-hidden="true"
+            >
+              <path d={item.icon} />
+            </svg>
+            {item.label}
+            {item.href === "/live/sources" && <span className="badge-n">{counts.sources}</span>}
+            {item.href === "/live/archive" && <span className="badge-n">{counts.archive}</span>}
+          </Link>
+        ))}
+        <hr className="divider" />
         {writable ? (
-          <Link href="/live/settings" className={path === "/live/settings" ? "active" : ""}>
+          <Link
+            href="/live/settings"
+            className={path === "/live/settings" ? "active" : ""}
+            aria-current={path === "/live/settings" ? "page" : undefined}
+          >
             <svg
               viewBox="0 0 24 24"
               fill="none"
@@ -141,7 +174,7 @@ export function Sidebar({
       <div className="help-card ver-card">
         <div className="ver-top">
           <span className="ver-label">เวอร์ชัน</span>
-          <span className="ver-num">1.0</span>
+          <span className="ver-num">1.1</span>
         </div>
         <div className="ver-date">15 พ.ย. 2026</div>
         <PatchNotes />
@@ -151,6 +184,11 @@ export function Sidebar({
               ออกจากระบบ
             </button>
           </form>
+        ) : null}
+        {clientSummary ? (
+          <Link className="ver-legal" href="/live/summary" target="_blank" rel="noopener">
+            หน้าสรุปสำหรับลูกค้า →
+          </Link>
         ) : null}
         <Link className="ver-legal" href="/privacy">
           Privacy &amp; cookies

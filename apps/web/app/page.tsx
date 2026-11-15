@@ -16,7 +16,9 @@ import {
 } from "@/lib/mock/fixtures";
 import { appVariant } from "@/lib/variant";
 
-const VIEWS = [
+// `planned` marks demo-only views that are not shipped in the live app; the locked
+// Content Calendar / Reports entries keep their existing teaser behaviour.
+const VIEWS: { key: string; label: string; planned?: boolean }[] = [
   { key: "overview", label: "Overview" },
   { key: "sources", label: "Sources" },
   { key: "terms", label: "Top Terms" },
@@ -24,12 +26,12 @@ const VIEWS = [
   { key: "items", label: "All Items" },
   { key: "archive", label: "Archive" },
   { key: "ads", label: "Ads Manager" },
-  { key: "crm", label: "CRM / Leads" },
-  { key: "competitors", label: "Competitors" },
+  { key: "crm", label: "CRM / Leads", planned: true },
+  { key: "competitors", label: "Competitors", planned: true },
   { key: "calendar", label: "Content Calendar" },
-  { key: "tasks", label: "Tasks" },
+  { key: "tasks", label: "Tasks", planned: true },
   { key: "reports", label: "Reports" },
-  { key: "goals", label: "Goal Tracker" },
+  { key: "goals", label: "Goal Tracker", planned: true },
   { key: "settings", label: "Settings" },
 ];
 
@@ -513,6 +515,7 @@ export default async function MockPage({
                 key={item.key}
                 href={`/?view=${item.key}`}
                 className={view === item.key ? "active" : ""}
+                aria-current={view === item.key ? "page" : undefined}
               >
                 <svg
                   viewBox="0 0 24 24"
@@ -524,6 +527,11 @@ export default async function MockPage({
                   <path d={ICONS[item.key]} />
                 </svg>
                 {item.label}
+                {item.planned && (
+                  <span className="planned-chip" title="Planned — ยังไม่เปิดใช้ในแอปจริง">
+                    Planned
+                  </span>
+                )}
                 {item.key === "items" && <span className="badge-n">{items.length}</span>}
                 {item.key === "sources" && <span className="badge-n">{sources.length}</span>}
               </Link>
@@ -557,8 +565,13 @@ export default async function MockPage({
 
           <nav className="mobile-nav" aria-label="Mobile">
             {VIEWS.map((item) => (
-              <Link key={item.key} href={`/?view=${item.key}`}>
+              <Link
+                key={item.key}
+                href={`/?view=${item.key}`}
+                aria-current={view === item.key ? "page" : undefined}
+              >
                 {item.label}
+                {item.planned && <span className="planned-chip">Planned</span>}
               </Link>
             ))}
           </nav>

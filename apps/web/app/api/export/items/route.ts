@@ -1,4 +1,5 @@
 import { queryItems, type SortKey } from "@/lib/data/items-query";
+import { logEvent } from "@/lib/log-event";
 import type { Item } from "@/lib/types";
 
 const SORTS: SortKey[] = ["score", "published", "created_at", "source", "title"];
@@ -42,6 +43,7 @@ export async function GET(request: Request) {
     if (!chunk.items.length || items.length >= chunk.total) break;
   }
 
+  logEvent("export_items", { rows: items.length, hasKeyword: Boolean(keyword), source, from, to });
   const header = [
     "keyword",
     "source",

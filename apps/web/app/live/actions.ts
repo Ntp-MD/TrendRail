@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { createFetchJob } from "@/lib/data/jobs";
+import { logEvent } from "@/lib/log-event";
 import { assertWritable } from "@/lib/variant";
 
 export async function enqueueFetch(form: FormData): Promise<void> {
@@ -24,6 +25,11 @@ export async function enqueueFetch(form: FormData): Promise<void> {
   } catch {
     redirect("/live?error=jobs_table");
   }
+  logEvent("collect_started", {
+    kind: "fetch",
+    hasKeyword: Boolean(q),
+    hasProfile: Boolean(profile),
+  });
   revalidatePath("/live");
   redirect(`/live?job=${id}`);
 }

@@ -1,8 +1,9 @@
 # UX improvement plan
 
-Status: **draft for review, 2026-11-15**. This file is the plan only; no product code changes
-land until the plan is approved and each phase is separately green-lit. Follow
-[AGENTS.md](../../AGENTS.md) for approval and verification rules.
+Status: **implemented 2026-11-15 (v1.1)**. All six phases shipped as separate commits with
+their own tests, typecheck/build and screenshot checks; the decision defaults D1–D5/D7 were
+approved by the owner before Phase 1. Follow [AGENTS.md](../../AGENTS.md) for future changes;
+this file now records what shipped and what was deliberately left out.
 
 **Explicitly out of scope: the locked-menu feature.** The **Content Calendar** and **Reports**
 entries, their styling, visibility, ordering, and roadmap are not touched by any item below.
@@ -203,6 +204,13 @@ helpers are pure and tested; Settings keeps the job history.
 | P5.3 | Result toast/summary with counts and a link to the affected scope | user sees what happened without hunting query params | S |
 
 ### Phase 6 — Structure, demo, accessibility, mobile
+
+**Status: implemented 2026-11-15 in v1.1.** Delivered P6.1–P6.5: nav ordered by the research
+flow with a library divider (locked menus untouched), a live-only client-summary link, the
+mockup labels only the unshipped demo views as Planned, accessibility fixes (`aria-current`,
+chart alt text, nav focus rings, reduced motion), the mobile nav follows the new order, and
+lightweight JSON usage events (`collect_started`, `refresh_started`, `export_items`,
+`export_analysis`, `client_summary_view`) log without cookies or IPs.
 
 | ID | Change | Acceptance | Size |
 |---|---|---|---|

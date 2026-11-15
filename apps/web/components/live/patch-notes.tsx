@@ -44,7 +44,7 @@ export function PatchNotes() {
                   <div className="loading-title" id="notesTitle">
                     บันทึกการอัปเดต
                   </div>
-                  <div className="loading-sub">TrendRail 1.0 · 15 พ.ย. 2026</div>
+                  <div className="loading-sub">TrendRail 1.1 · 15 พ.ย. 2026</div>
                 </div>
                 <button
                   className="btn btn-ghost notes-close"
@@ -59,9 +59,27 @@ export function PatchNotes() {
               <ol className="timeline">
                 <li className="tl-item current">
                   <div className="tl-top">
-                    <b>1.0</b>
+                    <b>1.1</b>
                     <span className="tl-date">15 พ.ย. 2026</span>
                     <span className="pill pill-green">current</span>
+                  </div>
+                  <p className="tl-note">Phase 6: จัดเมนูตามงาน demo ตรงความจริง และ accessibility</p>
+                  <ul className="tl-list">
+                    <li>
+                      เมนูใหม่: ภาพรวม → รายการ → คำยอดนิยม → ไอเดีย → โฆษณา → คลังเก็บ → แหล่งข่าว → ตั้งค่า
+                    </li>
+                    <li>โหมด live มีลิงก์ “หน้าสรุปสำหรับลูกค้า” ท้ายเมนู (ไม่แตะเมนูล็อก)</li>
+                    <li>Mockup ติดป้าย Planned เฉพาะ CRM/Competitors/Tasks/Goal Tracker</li>
+                    <li>เพิ่ม aria-current, alt text ของกราฟ, focus ring ของเมนู และ reduce-motion</li>
+                    <li>
+                      เริ่มเก็บตัวเลขการใช้งานแบบไม่ระบุตัวตนใน log: collect/refresh/export/client summary
+                    </li>
+                  </ul>
+                </li>
+                <li className="tl-item">
+                  <div className="tl-top">
+                    <b>1.0</b>
+                    <span className="tl-date">15 พ.ย. 2026</span>
                   </div>
                   <p className="tl-note">Phase 5: เห็นสถานะงานเก็บข้อมูลได้ทุกหน้า</p>
                   <ul className="tl-list">

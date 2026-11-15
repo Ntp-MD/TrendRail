@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { ClientActions } from "@/components/summary/client-actions";
 import { parseClientScope } from "@/lib/data/client-scope-config";
 import { getSummary, sourceLabel } from "@/lib/data/live";
+import { logEvent } from "@/lib/log-event";
 import type { Item } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -57,6 +58,7 @@ export default async function ClientSummaryPage() {
     );
   }
 
+  logEvent("client_summary_view", { keywords: scope.keywords.length, days: scope.days });
   const data = await getSummary({ keywords: scope.keywords, days: scope.days });
   const latestAt = data.items.reduce<string | null>((latest, item) => {
     const value = item.created_at ?? null;

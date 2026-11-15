@@ -280,6 +280,7 @@ test("cancelJob requests cancellation for the owner's active job", async () => {
       },
     },
     "@/lib/data/jobs": { createCollectJob: async () => 1 },
+    "@/lib/log-event": { logEvent: () => {} },
     "@/lib/supabase/server": {
       supabaseAdmin: () => ({
         from: (table) => {
@@ -313,6 +314,7 @@ test("cancelJob rejects invalid ids before touching the database", async () => {
       },
     },
     "@/lib/data/jobs": { createCollectJob: async () => 1 },
+    "@/lib/log-event": { logEvent: () => {} },
     "@/lib/supabase/server": {
       supabaseAdmin: () => ({
         from: (table) => {
@@ -338,6 +340,7 @@ test("cancelJob is blocked on read-only deployments", async () => {
       },
     },
     "@/lib/data/jobs": { createCollectJob: async () => 1 },
+    "@/lib/log-event": { logEvent: () => {} },
     "@/lib/supabase/server": {
       supabaseAdmin: () => {
         throw new Error("should not touch the database");

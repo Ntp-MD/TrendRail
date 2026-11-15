@@ -10,6 +10,7 @@ import {
   collectAnalysisRows,
 } from "@/lib/data/analysis-export";
 import { queryItems, type SortKey } from "@/lib/data/items-query";
+import { logEvent } from "@/lib/log-event";
 
 const SORTS: SortKey[] = ["score", "published", "created_at", "source", "title"];
 
@@ -58,6 +59,11 @@ export async function GET(request: Request) {
   const sp = new URL(request.url).searchParams;
   const scope = scopeFrom(sp);
   const exportedAt = new Date().toISOString();
+  logEvent("export_analysis", {
+    format: sp.get("format") === "guide" ? "guide" : "csv",
+    hasKeyword: Boolean(scope.keyword),
+    source: scope.source,
+  });
 
   if (sp.get("format") === "guide") {
     // The guide reports the current filter count only; the CSV states its own row count.

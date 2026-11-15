@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { createCollectJob } from "@/lib/data/jobs";
+import { logEvent } from "@/lib/log-event";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { assertWritable } from "@/lib/variant";
 
@@ -86,6 +87,11 @@ export async function collectProfile(id: string): Promise<void> {
     }
   }
   await Promise.all(jobs);
+  logEvent("collect_started", {
+    kind: "collect",
+    keywords: keywords.length,
+    connectors: connectors.length,
+  });
   revalidatePath("/live/settings");
   redirect(`/live/settings?collect=${jobs.length}`);
 }

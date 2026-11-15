@@ -72,7 +72,7 @@ export function Bars({ share }: { share: [string, number][] }) {
   const max = Math.max(1, ...share.map(([, value]) => value));
   if (!share.length) return <div className="empty">No data yet</div>;
   return (
-    <div className="bars">
+    <div className="bars" role="img" aria-label="จำนวนรายการตามแหล่งข่าว">
       {share.map(([source, value], index) => (
         <div className="bar-col" key={source}>
           <div className="bar-val">{value.toLocaleString("en-US")}</div>

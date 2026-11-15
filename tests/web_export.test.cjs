@@ -74,7 +74,7 @@ test("CSV escapes quotes, newlines, commas, and formulas", () => {
       item({
         title: 'He said "hi",\nthen left',
         url: "https://example.test/a,b",
-        author: "=HYPERLINK(\"https://evil.test\")",
+        author: '=HYPERLINK("https://evil.test")',
       }),
     ],
     { scope, exportedAt: "2026-11-14T07:05:00.000Z", rows: 1, matching: 1, truncated: false },
@@ -87,13 +87,16 @@ test("CSV escapes quotes, newlines, commas, and formulas", () => {
 });
 
 test("CSV keeps unknown metric values unknown", () => {
-  const csv = lib.analysisCsv([item({ metric: "none", views: null, created_at: "", published: "" })], {
-    scope,
-    exportedAt: "2026-11-14T07:05:00.000Z",
-    rows: 1,
-    matching: 1,
-    truncated: false,
-  });
+  const csv = lib.analysisCsv(
+    [item({ metric: "none", views: null, created_at: "", published: "" })],
+    {
+      scope,
+      exportedAt: "2026-11-14T07:05:00.000Z",
+      rows: 1,
+      matching: 1,
+      truncated: false,
+    },
+  );
   const row = csv.split("\r\n")[1];
   assert.match(row, /"none","","",""/);
 });
@@ -159,7 +162,12 @@ test("filenames carry the timestamp and included row count", () => {
   };
   assert.equal(lib.analysisFilename(ctx), "trendrail-analysis-20261114T070500Z-324rows.csv");
   assert.equal(
-    lib.analysisGuideFilename({ scope, generatedAt: ctx.exportedAt, matching: 324, truncated: false }),
+    lib.analysisGuideFilename({
+      scope,
+      generatedAt: ctx.exportedAt,
+      matching: 324,
+      truncated: false,
+    }),
     "trendrail-analysis-guide-20261114T070500Z.md",
   );
 });
@@ -207,10 +215,7 @@ test("paging stops at the reported total and at the row cap", async () => {
   assert.equal(single.truncated, false);
 
   calls.length = 0;
-  const capped = await lib.collectAnalysisRows(
-    page([item({ id: "a" }), item({ id: "b" })], 5),
-    4,
-  );
+  const capped = await lib.collectAnalysisRows(page([item({ id: "a" }), item({ id: "b" })], 5), 4);
   assert.deepEqual(calls, [1, 2]);
   assert.equal(capped.items.length, 4);
   assert.equal(capped.truncated, true);
@@ -234,6 +239,7 @@ test("route returns paged CSV with export metadata and filters", async () => {
   const { GET } = load("apps/web/app/api/export/analysis/route.ts", {
     "@/lib/data/items-query": { queryItems },
     "@/lib/data/analysis-export": lib,
+    "@/lib/log-event": { logEvent: () => {} },
   });
   const response = await GET(
     new Request("https://example.test/api/export/analysis?q=SEO&source=youtube&sort=evil&dir=asc"),
@@ -263,6 +269,7 @@ test("route handles an empty filtered result", async () => {
   const { GET } = load("apps/web/app/api/export/analysis/route.ts", {
     "@/lib/data/items-query": { queryItems },
     "@/lib/data/analysis-export": lib,
+    "@/lib/log-event": { logEvent: () => {} },
   });
   const response = await GET(new Request("https://example.test/api/export/analysis?q=nomatch"));
   assert.equal(response.headers.get("x-trendrail-export-rows"), "0");
@@ -281,6 +288,7 @@ test("route returns a guide without downloading rows", async () => {
   const { GET } = load("apps/web/app/api/export/analysis/route.ts", {
     "@/lib/data/items-query": { queryItems },
     "@/lib/data/analysis-export": lib,
+    "@/lib/log-event": { logEvent: () => {} },
   });
   const response = await GET(
     new Request("https://example.test/api/export/analysis?format=guide&from=2026-11-01"),
@@ -300,10 +308,16 @@ test("route returns a guide without downloading rows", async () => {
 });
 
 test("guide flags a scope above the row cap", async () => {
-  const queryItems = async () => ({ items: [item()], total: lib.ANALYSIS_MAX_ROWS + 1, page: 1, pages: 2 });
+  const queryItems = async () => ({
+    items: [item()],
+    total: lib.ANALYSIS_MAX_ROWS + 1,
+    page: 1,
+    pages: 2,
+  });
   const { GET } = load("apps/web/app/api/export/analysis/route.ts", {
     "@/lib/data/items-query": { queryItems },
     "@/lib/data/analysis-export": lib,
+    "@/lib/log-event": { logEvent: () => {} },
   });
   const response = await GET(new Request("https://example.test/api/export/analysis?format=guide"));
   assert.equal(response.headers.get("x-trendrail-export-truncated"), "1");

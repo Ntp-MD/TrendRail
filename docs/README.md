@@ -1,6 +1,6 @@
 # TrendRail docs
 
-Last updated: 2026-11-14. Code is the source of truth; this folder tracks active reference,
+Last updated: 2026-11-15. Code is the source of truth; this folder tracks active reference,
 the remaining plan, post-cutover checks, and notes.
 
 ## Current reference
@@ -31,7 +31,7 @@ Supabase Google-provider configuration, and end-to-end OAuth verification are pe
 |---|---|
 | [plans/COLLECTOR-INTEGRATION-PLAN.md](plans/COLLECTOR-INTEGRATION-PLAN.md) | **Open collector work.** GNews collects live (source health ok) and the lineage migration is applied; auto search/collect was removed by owner decision (manual-only). GDELT quality rules shipped but the provider throttles this network (429), so its live sample is pending. Then: Render (different workspace), backups/restore drill, monitoring window, next source |
 | [plans/USER-DASHBOARD-SETTINGS-PLAN.md](plans/USER-DASHBOARD-SETTINGS-PLAN.md) | **Implemented 2026-11-13.** Only the menu decisions remain: editing scope, public/mock confirmation, duplicate sign-out, deployment check |
-| [plans/UX-IMPROVEMENT-PLAN.md](plans/UX-IMPROVEMENT-PLAN.md) | **Phases 1–5 shipped 2026-11-15 (v1.0); phase 6 approved and in progress.** Honest Reach metrics and freshness, context bar and research-snapshot home, keyword-scoped flows, client summary, job feedback, navigation/mockup/accessibility polish. Locked-menu feature explicitly excluded |
+| [plans/UX-IMPROVEMENT-PLAN.md](plans/UX-IMPROVEMENT-PLAN.md) | **All six phases shipped 2026-11-15 (v1.1).** Honest Reach metrics and freshness, context bar and research-snapshot home, keyword-scoped flows with trends, standalone client summary (env whitelist), global job feedback, navigation/mockup/accessibility polish and JSON usage events. Locked-menu feature explicitly excluded |
 
 Deployed to Vercel on 2026-11-14: the AI analysis export, cancel control, source health
 (including owner-only reject counters), and job progress. The live export smoke passed, and

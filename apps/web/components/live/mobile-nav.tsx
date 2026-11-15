@@ -6,12 +6,12 @@ import { useEffect, useRef } from "react";
 
 const ITEMS = [
   { href: "/live", label: "ภาพรวม" },
-  { href: "/live/sources", label: "แหล่งข่าว" },
+  { href: "/live/items", label: "รายการ" },
   { href: "/live/terms", label: "คำยอดนิยม" },
   { href: "/live/ideas", label: "ไอเดีย" },
-  { href: "/live/items", label: "รายการ" },
-  { href: "/live/archive", label: "คลังเก็บ" },
   { href: "/live/ads", label: "โฆษณา" },
+  { href: "/live/archive", label: "คลังเก็บ" },
+  { href: "/live/sources", label: "แหล่งข่าว" },
 ];
 
 // Same roadmap teasers as the desktop sidebar (owner decision 2026-11-14).

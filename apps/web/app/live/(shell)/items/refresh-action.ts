@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { createRefreshJob } from "@/lib/data/jobs";
+import { logEvent } from "@/lib/log-event";
 import { assertWritable } from "@/lib/variant";
 
 export async function enqueueRefresh(form: FormData): Promise<void> {
@@ -15,6 +16,7 @@ export async function enqueueRefresh(form: FormData): Promise<void> {
   } catch {
     redirect("/live/items?error=jobs_table");
   }
+  logEvent("refresh_started", { hasKeyword: Boolean(q) });
   revalidatePath("/live/items");
   redirect(`/live/items?job=${id}`);
 }
