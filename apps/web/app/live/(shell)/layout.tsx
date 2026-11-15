@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 
 import { FetchStrip } from "@/components/live/fetch-strip";
 import { Freshness } from "@/components/live/freshness";
+import { JobIndicator } from "@/components/live/job-indicator";
 import { MobileNav } from "@/components/live/mobile-nav";
 import { PageTitle } from "@/components/live/page-title";
 import { Sidebar } from "@/components/live/sidebar";
@@ -80,6 +81,7 @@ export default async function LiveLayout({ children }: { children: ReactNode }) 
           <div className="topbar">
             <PageTitle />
             <div className="top-actions">
+              <JobIndicator writable={writable} />
               <Freshness at={updatedAt} />
               <ThemeToggle />
               <UserMenu

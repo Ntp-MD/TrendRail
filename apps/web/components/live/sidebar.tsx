@@ -141,7 +141,7 @@ export function Sidebar({
       <div className="help-card ver-card">
         <div className="ver-top">
           <span className="ver-label">เวอร์ชัน</span>
-          <span className="ver-num">0.9</span>
+          <span className="ver-num">1.0</span>
         </div>
         <div className="ver-date">15 พ.ย. 2026</div>
         <PatchNotes />

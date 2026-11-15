@@ -106,6 +106,22 @@ export async function cancelJob(form: FormData): Promise<void> {
   redirect(`/live/settings?cancel=${id}`);
 }
 
+/** Cancel from the shell indicator: updates in place instead of redirecting to Settings. */
+export async function cancelActiveJob(form: FormData): Promise<void> {
+  assertWritable();
+  const id = Number(form.get("id"));
+  if (!Number.isInteger(id) || id < 1) return;
+  const { error } = await supabaseAdmin()
+    .from("jobs")
+    .update({ cancel_requested: true })
+    .eq("id", id)
+    .eq("user_id", userId())
+    .eq("kind", "collect")
+    .in("status", ["queued", "running"]);
+  if (error) throw new Error(error.message);
+  revalidatePath("/live", "layout");
+}
+
 type ImportItem = {
   keyword?: string;
   source?: string;

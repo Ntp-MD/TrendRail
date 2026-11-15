@@ -50,7 +50,7 @@ export function JobStatus({ jobId }: { jobId: number }) {
         : "";
   const cancelHint =
     job.status === "queued" || job.status === "running"
-      ? "Cancel from Settings → Recent collect jobs."
+      ? "ยกเลิกได้จากแถบด้านบนหรือ Settings → ประวัติงานเก็บข้อมูล"
       : "";
 
   return (

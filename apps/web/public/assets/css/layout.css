@@ -3243,3 +3243,87 @@
   color: var(--link);
   font-weight: 600;
 }
+
+/* Phase 5 UX: shell job indicator + completion toast. Tokens only. */
+.job-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel-2);
+  color: var(--text);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.job-chip i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--yellow);
+  animation: job-pulse 1.2s ease-in-out infinite;
+}
+.job-chip form {
+  display: inline;
+}
+.job-chip-cancel {
+  padding: 0 0 0 4px;
+  border: 0;
+  background: none;
+  color: var(--link);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.job-toast {
+  position: fixed;
+  right: 18px;
+  bottom: 18px;
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: min(92vw, 430px);
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+  box-shadow: var(--shadow-lg);
+  color: var(--text);
+  font-size: 12.5px;
+}
+.job-toast a {
+  color: var(--link);
+  font-weight: 700;
+  text-decoration: underline;
+}
+.job-toast button {
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 13px;
+  cursor: pointer;
+}
+@keyframes job-pulse {
+  0%,
+  100% {
+    opacity: 0.4;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .job-chip i {
+    animation: none;
+  }
+}
+@media (max-width: 600px) {
+  .job-toast {
+    right: 12px;
+    bottom: 12px;
+    left: 12px;
+  }
+}

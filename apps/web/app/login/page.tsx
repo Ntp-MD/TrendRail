@@ -112,7 +112,7 @@ export default async function LoginPage({
           </div>
           <div className="login-brand-bottom">
             <div className="login-brand-foot">
-              <span>TrendRail 0.9</span>
+              <span>TrendRail 1.0</span>
               <span>Owner console</span>
             </div>
             <CookieNotice variant="brand" />

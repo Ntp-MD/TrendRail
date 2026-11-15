@@ -190,6 +190,12 @@ needed and the plan pauses for it.
 
 ### Phase 5 — Collection feedback anywhere
 
+**Status: implemented 2026-11-15 in v1.0.** Delivered P5.1–P5.3: a shell-wide
+`JobIndicator` (prod only) discovers queued/running jobs from `/api/jobs/active`, polls
+`/api/jobs/[id]` every 2.5 s, shows a progress chip with an inline cancel for collect jobs,
+and raises a completion/error/cancel toast with a link back to the affected scope. The
+helpers are pure and tested; Settings keeps the job history.
+
 | ID | Change | Acceptance | Size |
 |---|---|---|---|
 | P5.1 | Global job indicator in the shell (queued/running/done/error, progress) with a link to details | progress visible on every page while a job runs | M |

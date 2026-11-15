@@ -46,12 +46,22 @@ async function createJob(
   return Number((data as { id: number }).id);
 }
 
+export type JobSummary = {
+  id: number;
+  kind: string;
+  status: string;
+  progress: number;
+  total: number;
+  error: string | null;
+  payload: { q?: string; keyword?: string } | null;
+};
+
 export async function getJob(id: number) {
   const db = supabaseAdmin();
   const [{ data, error }, worker] = await Promise.all([
     db
       .from("jobs")
-      .select("id,status,progress,total,error,created_at,started_at,finished_at")
+      .select("id,kind,status,progress,total,error,payload,created_at,started_at,finished_at")
       .eq("id", id)
       .maybeSingle(),
     db.from("worker_status").select("last_seen").eq("id", 1).maybeSingle(),
@@ -66,6 +76,22 @@ export async function getJob(id: number) {
       online: Boolean(lastSeen && Date.now() - Date.parse(lastSeen) < 30_000),
     },
   };
+}
+
+/** Latest queued/running job for the shell indicator (owner only). */
+export async function getActiveJob(): Promise<JobSummary | null> {
+  const userId = process.env.SUPABASE_USER_ID;
+  if (!userId) return null;
+  const { data, error } = await supabaseAdmin()
+    .from("jobs")
+    .select("id,kind,status,progress,total,error,payload")
+    .eq("user_id", userId)
+    .in("status", ["queued", "running"])
+    .order("created_at", { ascending: true })
+    .limit(1)
+    .maybeSingle();
+  if (error || !data) return null;
+  return data as JobSummary;
 }
 
 export type CollectJob = {

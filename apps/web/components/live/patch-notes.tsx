@@ -44,7 +44,7 @@ export function PatchNotes() {
                   <div className="loading-title" id="notesTitle">
                     บันทึกการอัปเดต
                   </div>
-                  <div className="loading-sub">TrendRail 0.9 · 15 พ.ย. 2026</div>
+                  <div className="loading-sub">TrendRail 1.0 · 15 พ.ย. 2026</div>
                 </div>
                 <button
                   className="btn btn-ghost notes-close"
@@ -59,9 +59,22 @@ export function PatchNotes() {
               <ol className="timeline">
                 <li className="tl-item current">
                   <div className="tl-top">
-                    <b>0.9</b>
+                    <b>1.0</b>
                     <span className="tl-date">15 พ.ย. 2026</span>
                     <span className="pill pill-green">current</span>
+                  </div>
+                  <p className="tl-note">Phase 5: เห็นสถานะงานเก็บข้อมูลได้ทุกหน้า</p>
+                  <ul className="tl-list">
+                    <li>แถบสถานะงานบน topbar แสดงรอคิว/กำลังเก็บ/ความคืบหน้า ทุกหน้าในโหมด prod</li>
+                    <li>ยกเลิกงาน collect ได้จากแถบสถานะโดยตรง (ไม่ต้องไป Settings)</li>
+                    <li>เมื่อจบงานมี toast สรุปผลพร้อมลิงก์กลับไปยังขอบเขตที่เก็บ</li>
+                    <li>หน้า Settings ยังเป็นประวัติการทำงานเหมือนเดิม</li>
+                  </ul>
+                </li>
+                <li className="tl-item">
+                  <div className="tl-top">
+                    <b>0.9</b>
+                    <span className="tl-date">15 พ.ย. 2026</span>
                   </div>
                   <p className="tl-note">Phase 4: หน้าสรุปสำหรับลูกค้าแบบ read-only</p>
                   <ul className="tl-list">
