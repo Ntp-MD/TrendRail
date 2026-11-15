@@ -268,7 +268,13 @@ production Supabase project requires a fresh backup and a short owner-approved a
   allowlist when the flag is on. Still missing for Phase 2 closure: a workspace-switcher
   request-level test, job/API permission polish, and the collector/worker scoping that lands
   in Phase 4. The flag stays `0` until the migration is applied and the remaining code is ready.
-- Phase 3+ follow the table in section 9.
+- **Phase 3 (flag-gated, in progress):** Settings now has members/roles/custom-role
+  management and workspace/account invite generation, `/live/join/[token]` accepts an existing
+  account's workspace invite, and `/join/[token]` handles the email-locked invite-only signup.
+  Pure invite-state tests and proxy tests for the public join path are in place. Remaining:
+  invite UI/admin flow tests, current-actor audit (created_by), and the owner-only/platform
+  owner review before enabling the flag.
+- Phase 4+ follow the table in section 9.
 
 ## 12. Explicitly out of scope
 

@@ -1,8 +1,10 @@
+import { WorkspaceAdmin } from "@/components/live/workspace-admin";
 import { isOwner } from "@/lib/auth/owner";
 import { getCounts } from "@/lib/data/counts";
 import { type CollectJob, listCollectJobs } from "@/lib/data/jobs";
 import { getSummary, sourceLabel } from "@/lib/data/live";
 import { createSupabaseServerClient } from "@/lib/supabase/ssr";
+import { getWorkspaceContext } from "@/lib/workspaces/context";
 
 import {
   cancelJob,
@@ -18,10 +20,17 @@ export const dynamic = "force-dynamic";
 export default async function SettingsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ collect?: string; cancel?: string; error?: string }>;
+  searchParams: Promise<{
+    collect?: string;
+    cancel?: string;
+    error?: string;
+    workspaceInvite?: string;
+    accountInvite?: string;
+  }>;
 }) {
   const sp = await searchParams;
   const [summary, counts] = await Promise.all([getSummary(), getCounts()]);
+  const workspaceContext = await getWorkspaceContext();
 
   let jobs: CollectJob[] = [];
   let jobsUnavailable = false;
@@ -82,6 +91,15 @@ export default async function SettingsPage({
             : "Invited members share this workspace and its data."}
         </p>
       </div>
+
+      {workspaceContext.enabled && workspaceContext.workspace ? (
+        <WorkspaceAdmin
+          workspace={workspaceContext.workspace}
+          platformOwner={isOwner(accountId)}
+          generatedWorkspaceInvite={sp.workspaceInvite}
+          generatedAccountInvite={sp.accountInvite}
+        />
+      ) : null}
 
       <div className="card" style={{ marginTop: 12 }}>
         <div className="card-head">

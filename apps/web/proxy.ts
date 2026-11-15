@@ -72,18 +72,27 @@ async function handleRequest(request: NextRequest, requestId: string) {
 
   if (
     app === "mockup" &&
-    (pathname === "/live" || pathname.startsWith("/live/") || pathname.startsWith("/api/"))
+    (pathname === "/live" ||
+      pathname.startsWith("/live/") ||
+      pathname.startsWith("/api/") ||
+      pathname === "/join" ||
+      pathname.startsWith("/join/"))
   ) {
     return NextResponse.redirect(new URL("/", request.url));
   }
 
   if (app === "live") {
     if (pathname === "/") return NextResponse.redirect(new URL("/live", request.url));
+    if (pathname === "/join" || pathname.startsWith("/join/")) {
+      return NextResponse.redirect(new URL("/live", request.url));
+    }
     if (
       pathname === "/live/settings" ||
       pathname.startsWith("/live/settings/") ||
       pathname === "/live/trash" ||
       pathname.startsWith("/live/trash/") ||
+      pathname === "/live/join" ||
+      pathname.startsWith("/live/join/") ||
       /^\/live\/items\/[^/]+\/edit\/?$/.test(pathname)
     ) {
       return NextResponse.redirect(new URL("/live", request.url));
@@ -157,7 +166,9 @@ async function handleRequest(request: NextRequest, requestId: string) {
     return NextResponse.redirect(login);
   }
 
-  if (!(await canAccessAccount(user.id, user.email))) {
+  // Invited accounts are not members yet, so the invite acceptance page itself must be
+  // reachable; the page/action verifies the token and email lock.
+  if (!pathname.startsWith("/live/join/") && !(await canAccessAccount(user.id, user.email))) {
     return new NextResponse("Access is limited to workspace members", { status: 403 });
   }
 
@@ -165,5 +176,5 @@ async function handleRequest(request: NextRequest, requestId: string) {
 }
 
 export const config = {
-  matcher: ["/", "/live", "/live/:path*", "/api/:path*"],
+  matcher: ["/", "/live", "/live/:path*", "/api/:path*", "/join/:path*"],
 };

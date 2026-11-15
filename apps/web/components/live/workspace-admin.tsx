@@ -1,0 +1,288 @@
+import Link from "next/link";
+
+import {
+  changeWorkspaceMemberRole,
+  createWorkspaceRole,
+  deleteWorkspaceRole,
+  inviteAccount,
+  inviteWorkspaceMember,
+  removeWorkspaceMember,
+  revokeWorkspaceInvite,
+} from "@/app/live/(shell)/workspace-admin-actions";
+import {
+  listPendingWorkspaceInvites,
+  listWorkspaceMembers,
+  listWorkspaceRoles,
+} from "@/lib/workspaces/members";
+import {
+  OWNER_ONLY_PERMISSIONS,
+  WORKSPACE_PERMISSIONS,
+  type WorkspacePermission,
+} from "@/lib/workspaces/permissions";
+import type { WorkspaceMembership } from "@/lib/workspaces/selection";
+import { SHARE_EXPIRY_DAYS } from "@/lib/workspaces/share";
+
+const DELEGABLE = WORKSPACE_PERMISSIONS.filter(
+  (permission) => !(OWNER_ONLY_PERMISSIONS as readonly WorkspacePermission[]).includes(permission),
+);
+
+const DAY_OPTIONS = SHARE_EXPIRY_DAYS.map((days) => (
+  <option key={days} value={days}>
+    {days} วัน
+  </option>
+));
+
+export async function WorkspaceAdmin({
+  workspace,
+  platformOwner,
+  generatedWorkspaceInvite,
+  generatedAccountInvite,
+}: {
+  workspace: WorkspaceMembership;
+  platformOwner: boolean;
+  generatedWorkspaceInvite?: string;
+  generatedAccountInvite?: string;
+}) {
+  const [roles, members, invites] = await Promise.all([
+    listWorkspaceRoles(workspace.workspaceId),
+    listWorkspaceMembers(workspace.workspaceId),
+    listPendingWorkspaceInvites(workspace.workspaceId),
+  ]);
+  const canManageMembers = workspace.isOwner || workspace.roleName === "admin";
+
+  return (
+    <>
+      <div className="card" style={{ marginTop: 12 }} id="workspace-members">
+        <div className="card-head">
+          <h3>Workspace members</h3>
+          <span className="chart-note">
+            {members.length} คน · {workspace.name}
+          </span>
+        </div>
+
+        {generatedWorkspaceInvite ? (
+          <div className="invite-link">
+            <b>ลิงก์เชิญ workspace (ใช้ได้ครั้งเดียว)</b>
+            <input
+              readOnly
+              value={`/live/join/${generatedWorkspaceInvite}`}
+              aria-label="workspace invite link"
+            />
+          </div>
+        ) : null}
+
+        <div className="tbl-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">สมาชิก</th>
+                <th scope="col">บทบาท</th>
+                {canManageMembers ? <th scope="col">จัดการ</th> : null}
+              </tr>
+            </thead>
+            <tbody>
+              {members.map((member) => (
+                <tr key={member.userId}>
+                  <td>
+                    {member.email || member.userId.slice(0, 8)}
+                    {member.isOwner ? " · owner" : ""}
+                  </td>
+                  <td>
+                    {member.isOwner ? (
+                      "owner"
+                    ) : canManageMembers && member.roleId ? (
+                      <form action={changeWorkspaceMemberRole} className="inline-form">
+                        <input type="hidden" name="userId" value={member.userId} />
+                        <select name="roleId" defaultValue={member.roleId} aria-label="role">
+                          {roles.map((role) => (
+                            <option key={role.id} value={role.id}>
+                              {role.name}
+                            </option>
+                          ))}
+                        </select>
+                        <button className="mini-btn" type="submit">
+                          บันทึก
+                        </button>
+                      </form>
+                    ) : (
+                      member.roleName
+                    )}
+                  </td>
+                  {canManageMembers ? (
+                    <td>
+                      {member.isOwner ? null : (
+                        <form action={removeWorkspaceMember}>
+                          <input type="hidden" name="userId" value={member.userId} />
+                          <button className="mini-btn danger" type="submit">
+                            ลบ
+                          </button>
+                        </form>
+                      )}
+                    </td>
+                  ) : null}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+
+        {canManageMembers ? (
+          <form action={inviteWorkspaceMember} className="workspace-form">
+            <b>เชิญสมาชิก (account ต้องมีอยู่แล้ว)</b>
+            <label>
+              อีเมล (เว้นว่าง = ลิงก์เปิด)
+              <input name="email" type="email" placeholder="member@example.com" />
+            </label>
+            <label>
+              บทบาท
+              <select
+                name="roleId"
+                required
+                defaultValue={roles.find((role) => !role.isSystem)?.id}
+              >
+                {roles.map((role) => (
+                  <option key={role.id} value={role.id}>
+                    {role.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              อายุลิงก์
+              <select name="days" defaultValue="7">
+                {DAY_OPTIONS}
+              </select>
+            </label>
+            <button className="btn btn-primary" type="submit">
+              สร้างลิงก์เชิญ
+            </button>
+          </form>
+        ) : null}
+
+        {invites.length ? (
+          <div className="workspace-sub">
+            <b>คำเชิญที่ยังไม่ถูกใช้</b>
+            <ul className="latest-list">
+              {invites.map((invite) => (
+                <li key={invite.id}>
+                  <span>
+                    {invite.roleName}
+                    {invite.email ? ` · ${invite.email}` : " · ลิงก์เปิด"}
+                    {` · หมดอายุ ${new Date(invite.expiresAt).toLocaleDateString("th-TH")}`}
+                  </span>
+                  <form action={revokeWorkspaceInvite}>
+                    <input type="hidden" name="id" value={invite.id} />
+                    <button className="mini-btn danger" type="submit">
+                      ยกเลิกคำเชิญ
+                    </button>
+                  </form>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+      </div>
+
+      <div className="card" style={{ marginTop: 12 }} id="workspace-roles">
+        <div className="card-head">
+          <h3>Roles</h3>
+          <span className="chart-note">owner-only actions ถูกกันไว้</span>
+        </div>
+        <div className="tbl-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">ชื่อ role</th>
+                <th scope="col">สิทธิ์</th>
+                {workspace.isOwner ? <th scope="col">จัดการ</th> : null}
+              </tr>
+            </thead>
+            <tbody>
+              {roles.map((role) => (
+                <tr key={role.id}>
+                  <td>{role.name}</td>
+                  <td className="role-perms">{role.permissions.join(", ")}</td>
+                  {workspace.isOwner ? (
+                    <td>
+                      {role.isSystem ? (
+                        <span className="chart-note">system</span>
+                      ) : (
+                        <form action={deleteWorkspaceRole}>
+                          <input type="hidden" name="id" value={role.id} />
+                          <button className="mini-btn danger" type="submit">
+                            ลบ
+                          </button>
+                        </form>
+                      )}
+                    </td>
+                  ) : null}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+
+        {workspace.isOwner ? (
+          <details className="workspace-form">
+            <summary className="btn btn-ghost">+ สร้าง custom role</summary>
+            <form action={createWorkspaceRole}>
+              <label>
+                ชื่อ role
+                <input name="name" required maxLength={32} placeholder="เช่น analyst" />
+              </label>
+              <div className="perm-grid">
+                {DELEGABLE.map((permission) => (
+                  <label key={permission} className="perm-option">
+                    <input type="checkbox" name="permissions" value={permission} />
+                    {permission}
+                  </label>
+                ))}
+              </div>
+              <button className="btn btn-primary" type="submit">
+                สร้าง role
+              </button>
+            </form>
+          </details>
+        ) : null}
+      </div>
+
+      {platformOwner ? (
+        <div className="card" style={{ marginTop: 12 }} id="account-invites">
+          <div className="card-head">
+            <h3>Account invites</h3>
+            <span className="chart-note">invite-only signup · owner only</span>
+          </div>
+          {generatedAccountInvite ? (
+            <div className="invite-link">
+              <b>ลิงก์สมัคร account (email-locked, ใช้ได้ครั้งเดียว)</b>
+              <input
+                readOnly
+                value={`/join/${generatedAccountInvite}`}
+                aria-label="account invite link"
+              />
+            </div>
+          ) : null}
+          <form action={inviteAccount} className="workspace-form">
+            <label>
+              อีเมลผู้รับ
+              <input name="email" type="email" required placeholder="new-member@example.com" />
+            </label>
+            <label>
+              อายุลิงก์
+              <select name="days" defaultValue="7">
+                {DAY_OPTIONS}
+              </select>
+            </label>
+            <button className="btn btn-primary" type="submit">
+              สร้างลิงก์สมัคร
+            </button>
+          </form>
+          <p className="chart-note">
+            ผู้รับเปิดลิงก์ → ตั้งรหัสผ่าน → ระบบสร้าง account และพาเข้า workspace (ต้องมี invite เท่านั้น) ·{" "}
+            <Link href="/login?password=1">ไปหน้า login</Link>
+          </p>
+        </div>
+      ) : null}
+    </>
+  );
+}

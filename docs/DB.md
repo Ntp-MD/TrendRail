@@ -134,5 +134,7 @@ Application support is behind `WORKSPACES_ENABLED=1` (prod only, default `0`). W
 reads are scoped to the cookie-selected workspace, the shell shows a workspace switcher, a
 missing membership fails closed instead of reading all rows, invited accounts pass the proxy
 only with an active membership, and item/profile writes include `workspace_id` with
-permission checks. Collector/worker and invite/role UI still need the later phases; keep the
-flag `0` until the migration and that code land.
+permission checks. Settings now includes member/role management plus workspace-invite and account-invite link
+generation (`/live/join/[token]` and `/join/[token]`); tokens are stored hashed, email-locked,
+expire in 3/7/15/30 days and are single-use. Collector/worker scoping still needs Phase 4;
+keep the flag `0` until the migration and that code land.

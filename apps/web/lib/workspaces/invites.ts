@@ -1,0 +1,187 @@
+import "server-only";
+
+import { supabaseAdmin } from "@/lib/supabase/server";
+import {
+  inviteExpiryAt,
+  inviteMatchesEmail,
+  inviteState,
+  isValidEmail,
+  normalizeEmail,
+} from "@/lib/workspaces/invites-core";
+import { createOpaqueToken, hashOpaqueToken, isOpaqueToken } from "@/lib/workspaces/tokens";
+
+type WorkspaceInviteLookup = {
+  id: string;
+  workspace_id: string;
+  role_id: string;
+  email: string | null;
+  expires_at: string;
+  used_at: string | null;
+  revoked_at: string | null;
+  workspaces: { name: string; deleted_at: string | null } | null;
+  workspace_roles: { name: string } | null;
+};
+
+type AccountInviteLookup = {
+  id: string;
+  email: string;
+  expires_at: string;
+  used_at: string | null;
+  revoked_at: string | null;
+};
+
+export async function createWorkspaceInvite(input: {
+  workspaceId: string;
+  roleId: string;
+  email?: string;
+  days: number;
+  createdBy: string;
+}): Promise<string> {
+  const db = supabaseAdmin();
+  const { data: role, error: roleError } = await db
+    .from("workspace_roles")
+    .select("id")
+    .eq("id", input.roleId)
+    .eq("workspace_id", input.workspaceId)
+    .maybeSingle();
+  if (roleError || !role) throw new Error("role does not belong to this workspace");
+
+  const expiresAt = inviteExpiryAt(input.days);
+  if (!expiresAt) throw new Error("invalid invite expiry");
+  const email = input.email ? normalizeEmail(input.email) : null;
+  if (email && !isValidEmail(email)) throw new Error("invalid invite email");
+
+  const { token, tokenHash } = createOpaqueToken();
+  const { error } = await db.from("workspace_invites").insert({
+    workspace_id: input.workspaceId,
+    role_id: input.roleId,
+    token_hash: tokenHash,
+    email,
+    created_by: input.createdBy,
+    expires_at: expiresAt,
+  });
+  if (error) throw new Error(error.message);
+  return token;
+}
+
+export async function lookupWorkspaceInvite(token: string): Promise<{
+  state: ReturnType<typeof inviteState>;
+  workspaceId: string;
+  workspaceName: string;
+  roleName: string;
+  email: string | null;
+} | null> {
+  if (!isOpaqueToken(token)) return null;
+  const { data, error } = await supabaseAdmin()
+    .from("workspace_invites")
+    .select(
+      "id,workspace_id,role_id,email,expires_at,used_at,revoked_at,workspaces(name,deleted_at),workspace_roles(name)",
+    )
+    .eq("token_hash", hashOpaqueToken(token))
+    .maybeSingle();
+  if (error || !data) return null;
+  const invite = data as unknown as WorkspaceInviteLookup;
+  if (!invite.workspaces || invite.workspaces.deleted_at) return null;
+  return {
+    state: inviteState(invite),
+    workspaceId: invite.workspace_id,
+    workspaceName: invite.workspaces.name,
+    roleName: invite.workspace_roles?.name ?? "viewer",
+    email: invite.email,
+  };
+}
+
+/** Consume a workspace invite for the signed-in account (returns the workspace id). */
+export async function acceptWorkspaceInvite(input: {
+  token: string;
+  userId: string;
+  email: string;
+}): Promise<string> {
+  if (!isOpaqueToken(input.token)) throw new Error("invalid invite");
+  const db = supabaseAdmin();
+  const { data, error } = await db
+    .from("workspace_invites")
+    .select(
+      "id,workspace_id,role_id,email,expires_at,used_at,revoked_at,workspaces(name,deleted_at),workspace_roles(name)",
+    )
+    .eq("token_hash", hashOpaqueToken(input.token))
+    .maybeSingle();
+  if (error || !data) throw new Error("invite not found");
+  const invite = data as unknown as WorkspaceInviteLookup;
+  if (!invite.workspaces || invite.workspaces.deleted_at) throw new Error("workspace unavailable");
+  if (inviteState(invite) !== "valid") throw new Error("invite expired or used");
+  if (!inviteMatchesEmail(invite, input.email)) throw new Error("invite email mismatch");
+
+  const { error: memberError } = await db.from("workspace_members").insert({
+    workspace_id: invite.workspace_id,
+    user_id: input.userId,
+    role_id: invite.role_id,
+    is_owner: false,
+    status: "active",
+  });
+  if (memberError) throw new Error(memberError.message);
+
+  await db
+    .from("workspace_invites")
+    .update({ used_at: new Date().toISOString() })
+    .eq("id", invite.id)
+    .is("used_at", null);
+  return invite.workspace_id;
+}
+
+export async function createAccountInvite(input: {
+  email: string;
+  days: number;
+  createdBy: string;
+}): Promise<string> {
+  const email = normalizeEmail(input.email);
+  if (!isValidEmail(email)) throw new Error("invalid account email");
+  const expiresAt = inviteExpiryAt(input.days);
+  if (!expiresAt) throw new Error("invalid invite expiry");
+  const { token, tokenHash } = createOpaqueToken();
+  const { error } = await supabaseAdmin().from("account_invites").insert({
+    token_hash: tokenHash,
+    email,
+    created_by: input.createdBy,
+    expires_at: expiresAt,
+  });
+  if (error) throw new Error(error.message);
+  return token;
+}
+
+export async function lookupAccountInvite(token: string): Promise<{
+  state: ReturnType<typeof inviteState>;
+  email: string;
+} | null> {
+  if (!isOpaqueToken(token)) return null;
+  const { data, error } = await supabaseAdmin()
+    .from("account_invites")
+    .select("id,email,expires_at,used_at,revoked_at")
+    .eq("token_hash", hashOpaqueToken(token))
+    .maybeSingle();
+  if (error || !data) return null;
+  const invite = data as AccountInviteLookup;
+  return { state: inviteState(invite), email: invite.email };
+}
+
+/** Mark an account invite consumed after the invited account is created. */
+export async function consumeAccountInvite(token: string, email: string): Promise<void> {
+  if (!isOpaqueToken(token)) throw new Error("invalid invite");
+  const normalized = normalizeEmail(email);
+  const db = supabaseAdmin();
+  const { data, error } = await db
+    .from("account_invites")
+    .select("id,email,expires_at,used_at,revoked_at")
+    .eq("token_hash", hashOpaqueToken(token))
+    .maybeSingle();
+  if (error || !data) throw new Error("invite not found");
+  const invite = data as AccountInviteLookup;
+  if (inviteState(invite) !== "valid") throw new Error("invite expired or used");
+  if (normalizeEmail(invite.email) !== normalized) throw new Error("invite email mismatch");
+  const { error: updateError } = await db
+    .from("account_invites")
+    .update({ used_at: new Date().toISOString() })
+    .eq("id", invite.id)
+    .is("used_at", null);
+  if (updateError) throw new Error(updateError.message);
+}

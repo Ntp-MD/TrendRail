@@ -3433,3 +3433,75 @@
     min-height: 44px;
   }
 }
+
+/* Workspace admin (members/roles/invites) */
+.workspace-form {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+  max-width: 540px;
+}
+.workspace-form label {
+  display: grid;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.workspace-form input,
+.workspace-form select {
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--input-bg);
+  color: var(--text);
+  font: inherit;
+}
+.invite-link {
+  display: grid;
+  gap: 6px;
+  margin: 10px 0;
+  padding: 10px;
+  border: 1px dashed var(--line-2);
+  border-radius: var(--radius);
+  background: var(--panel-2);
+  font-size: 12px;
+}
+.invite-link input {
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--input-bg);
+  color: var(--text);
+  font-family: ui-monospace, monospace;
+  font-size: 12px;
+}
+.inline-form {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.role-perms {
+  max-width: 420px;
+  color: var(--muted);
+  font-size: 11px;
+}
+.perm-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 6px;
+}
+.perm-option {
+  display: flex !important;
+  grid-template-columns: none;
+  align-items: center;
+  gap: 6px;
+  color: var(--text);
+  font-size: 12px;
+}
+.workspace-sub {
+  margin-top: 12px;
+  font-size: 13px;
+}
