@@ -3727,3 +3727,17 @@
 .onboarding-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
 @keyframes onboarding-fade { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .onboarding-backdrop { animation: none; } }
+
+/* Login starts with the same theme switch as the app shell. */
+.login-topbar {
+  position: fixed;
+  top: 18px;
+  right: 20px;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+@media (max-width: 600px) {
+  .login-topbar { top: 12px; right: 12px; }
+}

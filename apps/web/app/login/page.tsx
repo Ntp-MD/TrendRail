@@ -5,6 +5,7 @@ import { BrandLogo } from "@/components/brand-logo";
 import { CookieNotice } from "@/components/cookie-notice";
 import { T } from "@/components/i18n/language-provider";
 import { LanguageToggle } from "@/components/i18n/language-toggle";
+import { ThemeToggle } from "@/components/live/theme-toggle";
 import { PasswordInput } from "@/components/login/password-input";
 import { canAppAccess } from "@/lib/auth/app-access";
 import { DEFAULT_NEXT, loginPath, safeNext } from "@/lib/auth/next";
@@ -50,6 +51,10 @@ export default async function LoginPage({
       <link rel="stylesheet" href="/assets/css/component.css" />
       <link rel="stylesheet" href="/assets/css/layout.css" />
       <link rel="stylesheet" href="/assets/css/demo.css" />
+      <div className="login-topbar">
+        <LanguageToggle compact />
+        <ThemeToggle />
+      </div>
       <main className="login-shell">
         <section className="login-brand" aria-labelledby="login-brand-title">
           <div className="login-wordmark">
