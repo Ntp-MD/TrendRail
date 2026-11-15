@@ -1,7 +1,7 @@
 # TrendRail docs
 
-Last updated: 2026-11-15. Code is the source of truth; this folder tracks active reference,
-the remaining plan, post-cutover checks, and notes.
+Last updated: 2026-11-15. Code is the source of truth; `docs/plans/` is empty because every
+plan is closed. Open owner/ops actions live in the root README collector list and the notes.
 
 ## Current reference
 
@@ -15,68 +15,54 @@ the remaining plan, post-cutover checks, and notes.
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Target topology, module split, data model, performance, serving, phased roadmap (proposal) |
 | [Favicon (120×120 PNG)](brand/trendrail-favicon-120.png) | Square train-and-rail mark for Next.js and legacy pages |
 | [Favicon square master](brand/trendrail-favicon-square.png) | 1254×1254 source artwork |
-| [Logo master](brand/logo-master.png) | Source artwork for the header logo used by the web and legacy apps |
-| [Dark-mode logo icon](brand/logo-icon-dark.png) | Transparent square icon with an off-white mark and green accents for dark surfaces |
+| [Logo master](brand/trendrail-master.png) | 2172×724 light-background logo; source for `apps/web/public/assets/trendrail-logo.png` and `legacy/assets/trendrail-logo.png` |
+| [Dark-surface logo](brand/trendrail-for-darkmode.png) | 866×288 white/green logo for dark panels, the OG share card, and `trendrail-logo-dark.png` in the web and legacy apps |
 | [Favicon source](brand/fav.png) | Earlier favicon export kept for reference |
 | [Earlier symbol explorations](brand/trendrail-highspeed-logo-concepts.html) | Superseded concept study |
 | [Earlier full logo board](brand/trendrail-full-logo-concepts-16x10.png) | Ten options; the logo master above is selected |
 | [Earlier train logo board](brand/trendrail-train-logo-concepts.png) | Concept board kept for reference |
 | [Unselected vector studies](brand/trendrail-logo-train-t.svg) and [logo trace](brand/trendrail-logo.svg) | Drafts kept for reference; not used by the app |
 
-## Remaining work
+## Current state
 
-Google owner sign-in and owner-only authorization are implemented locally. Deployment,
-Supabase Google-provider configuration, and end-to-end OAuth verification are pending.
+Production (2026-11-15): workspace multi-tenant schema + RLS applied and deployed
+(`WORKSPACES_ENABLED=1`); invite-only auth (owner password/Google login, owner-generated
+single-use account invites, Supabase OTP verification, personal empty workspace); prod
+`/share/[token]` client links; `trendrail-live` retired (`LIVE_RETIRED=1` → `/retired`);
+English-first UI with EN/TH toggle for shell/login/home.
 
-| Plan | What is left |
-|---|---|
-| [plans/COLLECTOR-INTEGRATION-PLAN.md](plans/COLLECTOR-INTEGRATION-PLAN.md) | **Open collector work.** GNews collects live (source health ok) and the lineage migration is applied; auto search/collect was removed by owner decision (manual-only). GDELT quality rules shipped but the provider throttles this network (429), so its live sample is pending. Then: Render (different workspace), backups/restore drill, monitoring window, next source |
-| [plans/USER-DASHBOARD-SETTINGS-PLAN.md](plans/USER-DASHBOARD-SETTINGS-PLAN.md) | **Implemented 2026-11-13.** Only the menu decisions remain: editing scope, public/mock confirmation, duplicate sign-out, deployment check |
-| [plans/WORKSPACE-MULTI-TENANT-PLAN.md](plans/WORKSPACE-MULTI-TENANT-PLAN.md) | **Decisions approved 2026-11-15; Phase 1 migration in review, Phase 2 flag-gated context/writes done, Phase 3 flag-gated roles/members/invite links in place, **Applied and deployed 2026-11-15:** migrations + verified backup, prod `WORKSPACES_ENABLED=1`, live retired, deployed smoke passed. Remaining follow-up: backend API per-request scope for legacy fetch/refresh; see [apply checklist](plans/WORKSPACE-APPLY-CHECKLIST.md).** Account → workspace → single owner + custom-role members; account limits 3 owned / 2 shared; invite-only email-locked accounts; revocable 3/7/15/30-day client share links with download toggle; global live bucket retired. Permission/limit/share foundations + static migration guard tests landed; `supabase/migrations/20261115000000_workspaces.sql` is drafted but **not applied** |
-| [plans/UX-IMPROVEMENT-PLAN.md](plans/UX-IMPROVEMENT-PLAN.md) | **All six phases shipped 2026-11-15 (v0.7).** Honest Reach metrics and freshness, context bar and research-snapshot home, keyword-scoped flows with trends, standalone client summary (env whitelist), global job feedback, navigation/mockup/accessibility polish and JSON usage events. Locked-menu feature explicitly excluded |
+All previous plans are closed and deleted (folder intentionally empty): UX improvement, user
+menu/settings, collector integration, workspace multi-tenant, workspace apply checklist, and
+invite-only auth. Their durable decisions are in `DEPLOY.md`, `DB.md`, `AGENTS.md`, the root
+README, and the security notes.
 
-Deployed to Vercel on 2026-11-14: the AI analysis export, cancel control, source health
-(including owner-only reject counters), and job progress. The live export smoke passed, and
-the worker pipeline was exercised with a local fixture (cancel at 2/4, normal at 4/4). The
-collector path now also runs against Supabase with a live provider: GNews ran through the
-worker → gate → `items` several times (SEO and Digital Marketing, later nvidia; live active
-333 → 357) with source health `ok`, and cancellation was verified at 2/4 with no writes.
-`items.record_id` now carries collector lineage (33 linked rows). GDELT still returns `429`
-for new queries from this network, so its live sample review is pending. Collector writes are
-enabled (`COLLECTOR_WRITE_ENABLED=1`); `COLLECT_CONNECTORS` selects what the Collect button
-runs. Collection is manual-only: no scheduler and no `scheduled` job mode. See the collector
-plan for details.
+### Open owner/ops actions (not plan files)
 
-UI/UX pass v0.4–0.5 (2026-11-14/15): the topbar names the current page, the mobile nav
-scrolls and highlights the active page, locked menus (Calendar, Reports) are clearly
-disabled, Content Ideas uses collected items instead of templates, Sources shows readable
-status and relative time, the cookie banner/tables/KPI grid follow the CSS token system on
-phones, dark mode was checked with real screenshots, the Score distribution chart has
-axis labels, Top Terms segments Thai words (Intl.Segmenter + Thai stopwords), mobile item
-rows show their Edit/Archive/Delete actions, and Ads Manager states that ads are manual-only
-with the last saved time.
+- Collector: GDELT still returns 429; GNews is the live provider. GDELT retry command,
+  GNews feed-term rights, next-source policy, Render `social-tracker-api` suspension,
+  Supabase backup/restore drill, monitoring window and local worker restart are listed in the
+  root [README](../README.md#collector-framework).
+- Auth: Supabase Auth must keep "Allow new users to sign up" ON for invite OTP, with SMTP /
+  rate limits and `/auth/callback*` redirect allowlist configured; magic link must be opened in
+  the same browser that requested it (PKCE). Set the owner password and verify password/Google
+  login before signing out. Run one real disposable-inbox invite E2E.
+- Workspace residuals accepted/deferred: share-link rate limiting/passcode, thumbnail storage
+  still under legacy `user_id`, optional `?workspace=` URL state, automated two-account E2E.
+- UI: remaining research pages are Thai; batch-2 translation is pending.
 
 ## Post-cutover
 
-Migration completed 2026-11-11:
-- Vercel production deployed; legacy redirects return 307 → `/live`; GitHub Pages disabled (404)
-- Vercel variants: `mockup` (fixtures), `prod` (writes), `live` (read-only, same Supabase) — see `docs/DEPLOY.md`
-- Phase 3/4 parity done: quick dates, page size, select-all, archive/terms search,
-  `Refresh views` without a keyword
-- Rollback: git tag `pre-next-migration` and the previous Vercel deployment
-- Open ops actions (Render API, monitoring window, restore drill) are tracked in the
-  collector plan, not duplicated here.
-
-Collector progress: framework, persistence, the GDELT and GNews adapters, and the Supabase
-write/cancel paths are implemented; GNews runs live while GDELT's public API throttles new
-queries from this network (see the collector plan). The next source is undecided; Hacker News
-was removed on 2026-11-12.
+Migration completed 2026-11-11: Vercel prod deployed, legacy redirects 307 → `/live`, GitHub
+Pages disabled. Current variants: `mockup` (fixtures), `prod` (data/writes), `live` (retired
+notice). Rollback points: git tag `pre-next-migration`, the previous prod deployment, and the
+verified logical backups under `data/backups/`. Collector operators are manual-only; no
+scheduler. Applied migration order and restore/rollback steps are in `DEPLOY.md`.
 
 ## Reference input
 
 | Document | Use |
 |---|---|
-| [reference/public_data_collector_agent_integration_guide.md](reference/public_data_collector_agent_integration_guide.md) | External collector guide; input to the remaining plan |
+| [reference/public_data_collector_agent_integration_guide.md](reference/public_data_collector_agent_integration_guide.md) | External collector guide; historical input to the closed collector plan |
 
 ## Notes
 
@@ -94,8 +80,7 @@ docs/
   DB.md
   DEPLOY.md
   DESIGN.md
-  plans/       COLLECTOR-INTEGRATION-PLAN.md, USER-DASHBOARD-SETTINGS-PLAN.md,
-               UX-IMPROVEMENT-PLAN.md
+  plans/       (empty — every plan closed 2026-11-15)
   reference/   public_data_collector_agent_integration_guide.md
   notes/       SECURITY-AND-PROJECT-HEALTH.md, STRUCTURE-AUDIT.md
 ```

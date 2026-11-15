@@ -37,6 +37,7 @@ npm run build:worker
 # Tests / checks
 python -m unittest discover -s tests
 python -m py_compile backend/server.py backend/db.py backend/pw_login.py
+python scripts/verify_workspaces.py --strict     # read-only Supabase workspace checks
 npx tsc --noEmit -p apps/web/tsconfig.json
 npm run typecheck             # worker
 
@@ -55,13 +56,25 @@ python backend/pw_login.py facebook
 
 - **Keep routes separate.** `/` is mock only: no Supabase, no worker, no network calls.
   `/live` is real data. Never merge them.
-- **Vercel variants:** `mockup` has no Supabase env and serves `/` only; `live` is read-only
-  and blocks non-GET; only `prod` may write. Never copy the service key into `mockup`.
-- **Prod auth:** only `prod` requires a Supabase Auth magic-link session. Do not add a bypass
-  to `/live` or `/api`; `mockup` and `live` stay public. Invite-only access is opt-in via
-  `ALLOW_INVITED_USERS` + `INVITED_EMAILS`; it is off by default and remains owner-only.
-- **Live DB reads:** `live` uses `LIVE_READ_ANON=1` with the `live_items` /
-  `live_source_status` views and the publishable key. Never add the service role key to `live`.
+- **Vercel variants:** `mockup` has no Supabase env and serves `/` only; `live` is retired
+  (`LIVE_RETIRED=1` → `/retired`, `/api/health` stays `200`); only `prod` serves data and writes.
+  Never copy the service key into `mockup` or `live`.
+- **Prod auth:** only `prod` requires login; `mockup` stays public and `live` is retired. Sign-in
+  is password or Google; **magic-link login is disabled** (Supabase magic links are only for
+  account-invite email verification; password reset goes through `/login` → Forgot password?).
+  Access is workspace membership: the platform owner (`SUPABASE_USER_ID`) always passes, every
+  other account needs an active membership in a non-archived workspace when
+  `WORKSPACES_ENABLED=1`. Do not add a bypass. `ALLOW_INVITED_USERS` / `INVITED_EMAILS` are
+  legacy, not the member gate — do not reintroduce them.
+- **Invite-only account creation:** only the platform owner generates account invites (Settings).
+  A link is open/single-use, the first email binds it, Supabase emails a verification link, and
+  `/join/<token>/complete` sets the password and provisions one empty personal workspace.
+  Workspace invites are for existing accounts and require owner or `members.manage`.
+- **Workspace isolation:** every data row is scoped by `workspace_id`; RLS and app queries must
+  fail closed on a missing membership. Keep workspace `service_role` access server/worker-only.
+- **Client sharing:** prod `/share/[token]` (revocable, hashed token, 3/7/15/30 days, optional
+  keyword scope, optional CSV). `LIVE_READ_ANON`, `live_*` views, `/live/summary` and
+  `LIVE_CLIENT_*` are rollback-only; the live project is retired.
 - **Service role key stays server/worker side.** Never expose it to the browser, never prefix
   with `NEXT_PUBLIC_`, never commit `.env.local`.
 - **No Playwright in serverless.** Vercel cannot run collectors; the worker runs locally.
@@ -104,8 +117,9 @@ Run the checks that match the change; all must pass before claiming done.
 6. Manual smoke for UI/API changes:
    - `python backend/server.py` → `/`, `/live/`, `/api/status`
    - `npm run dev` → `/live`, filters, CRUD, archive/trash, no console errors
-   - Variant smoke: `mockup` `/` 200 and `/live` → `/`; `live` `/` → `/live`, `/live` 200,
-     `POST /live/items` 403; `prod` full UI and writes
+   - Variant smoke: `mockup` `/` 200 and `/live` → `/`; `live` (with `LIVE_RETIRED=1`)
+     `/` → `/retired`, `/api/health` 200; `prod` full UI and writes, and public
+     `/share/[token]` + `/join/[token]` reachable without a session
 7. Docs-only changes: verify relative links resolve.
 
 If a check fails, report it. Never claim done with a failing check.
@@ -124,7 +138,7 @@ If a check fails, report it. Never claim done with a failing check.
 | `backend/db.py` | Supabase PostgREST/Storage adapter |
 | `backend/pw_login.py` | One-time headed login for TikTok/FB sessions |
 | `legacy/` | Static mock + live pages, CSS, icons, logo |
-| `supabase/migrations/` | Schema, RLS, storage bucket, items lineage |
+| `supabase/migrations/` | Applied schema/RLS: init, jobs, collectors, items lineage, workspaces, shares, invite auth (append-only) |
 | `scripts/import_to_supabase.py` | One-time JSON/thumbnail import |
 | `scripts/capture_baseline.py` | Parity screenshots of legacy pages |
 | `scripts/backup_supabase.py` | Logical PostgREST backup to ignored `data/backups/` |
@@ -132,7 +146,7 @@ If a check fails, report it. Never claim done with a failing check.
 | `scripts/check_health.py` | Deployed health check used by the GitHub workflow |
 | `tests/` | Python unittest suite + Node fixture/contract tests |
 | `e2e/` | Read-only Playwright variant tests (CI only) |
-| `Dockerfile`, `render.yaml` | Legacy Render deployment; the service may still run (see plan) |
+| `Dockerfile`, `render.yaml` | Legacy Render deployment; do not expose publicly (no API auth, reaches every workspace) |
 | `docs/` | DB, architecture, deploy, design, plans, reference, notes (index: `docs/README.md`) |
 
 ## 7. Report

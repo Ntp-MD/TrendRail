@@ -7,7 +7,7 @@ teams collect results by keyword, review their sources, and organize material fo
 
 > Proprietary software. All rights reserved.
 
-[View the live dashboard](https://trendrail-live.vercel.app) ·
+[Open the dashboard](https://trendrail.vercel.app) ·
 [Explore the mockup](https://trendrail-mockup.vercel.app) ·
 [Documentation](docs/README.md)
 
@@ -17,7 +17,8 @@ teams collect results by keyword, review their sources, and organize material fo
   Center through the existing collectors.
 - **Review:** search and filter stored items by text, source, and date; inspect source links and metrics.
 - **Organize:** manage items, archive or restore them, and export data as CSV or JSON.
-- **Share:** use the public read-only dashboard or the separate mockup with sample data.
+- **Share:** send read-only client share links scoped to a workspace or keyword set, or
+  explore the separate mockup with sample data.
 
 Collection runs through a local worker and Python API; source availability and login
 requirements vary. The mockup uses fixtures and does not connect to production data.
@@ -112,7 +113,12 @@ URLs default to the Vercel deployments; override with `E2E_MOCKUP_URL`, `E2E_LIV
 `backend/collectors/` keeps the registry, per-provider adapters, quality gate, dry-run
 writing, targeted persistence, and the Python worker. Enabled keyword connectors are
 `gnews_search` (Google News RSS, live) and `gdelt_doc` (approved; the provider currently
-throttles this network with HTTP 429). Other connectors stay disabled.
+throttles this network with HTTP 429). Other connectors stay disabled. GNews runs through
+the worker → quality gate → `items`; the deployed prod app reports **357 active items**
+(2026-11-15). Collector rows are workspace-scoped since
+`20261115000000_workspaces.sql`. Collector tables are included in the logical backup:
+`scripts/backup_supabase.py` writes them with the other app tables, and the manual dumps
+under `data/backups/` are the current restore point.
 
 ```bash
 python -m backend.collectors.dry_run --connector gnews_search --keyword SEO --limit 20 --show-sample 5
@@ -122,6 +128,36 @@ Collections are manual-only — no scheduler and no `scheduled` job mode. Option
 `COLLECTOR_WRITE_ENABLED=1` to allow writes, `COLLECT_CONNECTORS` for what the Collect button
 enqueues. `20261113000000_collector_sources.sql` adds `gdelt` to the item/source checks and
 `20261114000000_items_lineage.sql` adds `items.record_id` / `keyword_key`.
+
+### Open collector/ops items (2026-11-15)
+
+- **GDELT live sample — pending provider throttle.** The public API still returns
+  `429 Too Many Requests` from this network (rechecked 2026-11-15), so the 50–100-record
+  live sample review is pending. When it answers:
+  `python -m backend.collectors.dry_run --connector gdelt_doc --keyword <keyword> --limit 100 --show-sample 20`,
+  review the sample under `data/reports/`, then add `gdelt_doc` to `COLLECT_CONNECTORS`
+  (`gnews_search,gdelt_doc`) and restart the worker.
+- **GNews feed terms — owner confirmation.** It collects under `rights: existing`, but the
+  Google News RSS terms are personal, non-commercial use only; the owner should confirm that
+  relying on it remains acceptable for the product.
+- **Next source — owner decision.** GDELT is the only approved new connector; the next
+  candidate and its order are undecided (Bluesky, Google Trends Thailand, YouTube channel
+  feeds, Wikimedia, Mastodon, RSSHub, Common Crawl, data.go.th, Jetstream). Also decide
+  whether the Playwright ad collectors keep their current behavior.
+- **Suspend the old Render API — owner action.** `https://social-tracker-api.onrender.com/`
+  still returns 200 (2026-11-15) and runs under a different Render workspace than the
+  available API key. Suspend it from the owning workspace; do not suspend `Mod-Vite`.
+- **Supabase backups and restore drill — owner action.** The Supabase project lists no
+  platform backups and PITR is off, so the manual logical dumps are the only restore point.
+  Run the quarterly drill by loading a `data/backups/backup-<stamp>/` into a scratch project
+  and checking it with `scripts/check_health.py` and the read-only E2E tests.
+- **Monitoring — owner action.** The `Health` workflow is scheduled every 30 minutes but
+  GitHub ran it with 4–8-hour gaps (still true on 2026-11-15); keep watching through the
+  planned 2026-11-18 window.
+- **Restart the local workers — owner action.** After the 2026-11-15 workspace rollout,
+  start `python -m backend.collectors.worker` and the legacy Node worker. Prod health showed
+  the collector worker stale since 2026-11-14 15:08 UTC, and scoped jobs need the current
+  code.
 
 ## Observability
 
@@ -142,15 +178,17 @@ Copy `.env.example` to `.env.local` for the Python side. The Next app reads its 
 |---|---|---|---|
 | `mockup` | `https://trendrail-mockup.vercel.app` | full static mock data | no |
 | `prod` | `https://trendrail.vercel.app` | Supabase | yes |
-| `live` | `https://trendrail-live.vercel.app` | same Supabase | no (read-only) |
+| `live` | `https://trendrail-live.vercel.app` | same Supabase | no — **retired 2026-11-15**: serves `/retired` (`LIVE_RETIRED=1`); `/api/health` still returns 200 |
 
-The same codebase runs all three; `APP_VARIANT` selects behavior. See
+The same codebase runs all three; `APP_VARIANT` selects behavior. The public `live` project
+is retired, so read-only access now goes through workspace share links. See
 [docs/DEPLOY.md](docs/DEPLOY.md).
 
 ## Docs
 
 Start at [docs/README.md](docs/README.md). Working rules are in [AGENTS.md](AGENTS.md).
-Active backlog and remaining plan: [docs/plans/COLLECTOR-INTEGRATION-PLAN.md](docs/plans/COLLECTOR-INTEGRATION-PLAN.md).
+Open collector/ops items are listed under [Collector framework](#collector-framework). All
+previous plans are closed; `docs/plans/` is intentionally empty.
 
 ## License
 

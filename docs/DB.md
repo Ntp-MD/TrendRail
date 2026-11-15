@@ -1,8 +1,8 @@
 # Database (Supabase)
 
-> **Current mode:** `backend/server.py` uses `backend/db.py` when `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` + `SUPABASE_USER_ID` are set; otherwise it uses local `data/*.json`. The browser never gets the service key. Static `/live` cannot read these tables directly because RLS requires `authenticated` - that needs Supabase Auth + anon key (not implemented yet), or the hosted API.
+> **Current mode:** `backend/server.py` uses `backend/db.py` when `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` + `SUPABASE_USER_ID` are set; otherwise it uses local `data/*.json`. The browser never gets the service key. The Next app reads/writes through the service role on the server; access is gated by workspace membership, not by `auth.uid()` RLS from the browser. The Python API scopes each request with `X-TrendRail-Workspace` (see Workspaces below).
 >
-> Schema: `supabase/migrations/20261110000000_init.sql`. Apply it in the Supabase SQL editor (or `supabase db push`). Postgres 15, RLS on every table (`user_id = auth.uid()`).
+> Schema is append-only under `supabase/migrations/`. Applied through 2026-11-15: `…_init` → `…_jobs` → `…_live_read_views` → `…_collectors` → `…_collector_sources` → `…_items_lineage` → `20261115000000_workspaces.sql` → `20261115000100_workspace_shares.sql` → `20261115000200_invite_auth.sql`. Postgres 15, RLS on every table; data-table policies check workspace membership/permission.
 
 ## Mapping from `data/*.json`
 
@@ -21,21 +21,23 @@ Dropped on purpose: `created` (empty string in old data; use `published` / `crea
 ## Dedup / upsert
 
 ```sql
-insert into items (keyword, source, url, canonical_url, title, body, author, channel_url, score, metric, views, published, asset_path)
-values (:keyword, :source, :url, :canonical_url, :title, :body, :author, :channel_url, :score, :metric, :views, :published, :asset_path)
-on conflict (user_id, keyword, canonical_url) do update
+insert into items (workspace_id, keyword, source, url, canonical_url, title, body, author, channel_url, score, metric, views, published, asset_path)
+values (:workspace_id, :keyword, :source, :url, :canonical_url, :title, :body, :author, :channel_url, :score, :metric, :views, :published, :asset_path)
+on conflict (workspace_id, keyword, canonical_url) do update
 set title = excluded.title, body = excluded.body, author = excluded.author,
     channel_url = excluded.channel_url, score = excluded.score, metric = excluded.metric,
     views = excluded.views, published = excluded.published, asset_path = excluded.asset_path,
     updated_at = now();
 ```
 
-Soft delete instead of moving rows:
+The legacy owner-mode key `(user_id, keyword, canonical_url)` remains only when no workspace is
+set (`backend/db.py` `scope_conflict`). Soft delete instead of moving rows (RLS now authorizes
+through workspace membership/permission, not `user_id = auth.uid()`):
 
 ```sql
-update items set archived_at = now() where user_id = auth.uid() and id = :id;  -- archive
-update items set deleted_at = now() where user_id = auth.uid() and id = :id;   -- trash
-update items set archived_at = null where id = :id;                             -- restore
+update items set archived_at = now() where workspace_id = :workspace_id and id = :id;  -- archive
+update items set deleted_at = now() where workspace_id = :workspace_id and id = :id;   -- trash
+update items set archived_at = null where workspace_id = :workspace_id and id = :id;   -- restore
 ```
 
 ## Queries the dashboard needs
@@ -85,10 +87,10 @@ The collector framework writes canonical rows first, then the `items` projection
 
 | Table | Role |
 |---|---|
-| `collector_records` | Canonical provider record; unique `(user_id, source, source_item_id)` |
+| `collector_records` | Canonical provider record; unique `(workspace_id, source, source_item_id)` |
 | `collector_item_links` | Record ↔ keyword item link; unique `(record_id, item_id)` |
-| `collector_state` | Cursor, health, counters per owner/connector/scope |
-| `source_status` | Last run per source (owner + public live view) |
+| `collector_state` | Cursor, health, counters per workspace/connector/scope |
+| `source_status` | Last run per source, per workspace |
 
 `supabase/migrations/20261114000000_items_lineage.sql` is applied:
 
@@ -97,56 +99,59 @@ The collector framework writes canonical rows first, then the `items` projection
 - `items.record_id` references `collector_records(id)`; the collector projection fills it
   on insert and repairs null lineage for linked rows on the next run
   (`python scripts/backfill_record_ids.py` for old rows).
-- The unique `(user_id, keyword_key, canonical_url)` index is still disabled: five legacy
-  pairs use `Nvidia` and `nvidia` for the same URL and need a data decision first.
+- The generated `items.keyword_key` index stays `(user_id, keyword_key)` legacy; the workspace
+  migration added the enforced `(workspace_id, keyword, canonical_url)` unique constraint.
+  `keyword` is still display-cased, so the older `Nvidia`/`nvidia` decision applies only to
+  legacy rows.
 
 ## Notes
 
 - Fetcher (Python `services/sources.py` / Playwright) should use the service role key; the browser client uses anon key and RLS.
 - Realtime is off by default; enable it only for `items` if another device must see fetches live.
 - Trash purge: `pg_cron` job at the bottom of the migration (commented).
-- Local single-user mode: `user_id` defaults to `auth.uid()`, so no code change is needed once auth is added.
+- Owner-mode fallback (`user_id`-only rows) exists only when no workspace is set; all prod data is workspace-scoped.
 
-## Workspaces (draft migration, not applied)
+## Workspaces (applied 2026-11-15)
 
-`supabase/migrations/20261115000000_workspaces.sql` is **review-ready but not applied**. It
-adds `workspaces`, `workspace_roles`, `workspace_members`, `workspace_invites`, and
-`account_invites`; adds a backfilled `workspace_id` to `items`, `profiles`, `keyword_stats`,
-`source_status`, `collector_records`, `collector_item_links`, `collector_state`, and `jobs`;
-rewrites RLS to membership/permission policies; and enforces the 3-owned / 2-shared account
-limits plus single-owner triggers.
+Migrations applied in order: `20261115000000_workspaces.sql` (workspace tables/backfill/RLS/
+limits), `20261115000100_workspace_shares.sql` (client share links), and
+`20261115000200_invite_auth.sql` (account-invite email binding/claim columns). Prod runs
+`WORKSPACES_ENABLED=1`; `trendrail-live` runs `LIVE_RETIRED=1`.
+`python scripts/verify_workspaces.py --strict` passes. The pre-apply backup is
+`data/backups/backup-20261115T100645Z` (9/9 checksums); take a fresh backup before any re-apply —
+rollback is a restore from that backup, not an SQL down-migration.
 
-Apply it only with a fresh backup and a matching Phase 2 app deploy. The legacy `user_id`
-columns stay for a compatibility window, but these writers must change in the same release:
+Core tables: `workspaces` (single immutable owner, `deleted_at` = archive),
+`workspace_roles` (custom roles; owner-only permissions are rejected), `workspace_members`
+(one owner row, unique owner index), `workspace_invites`, `account_invites`, and
+`workspace_shares`. Every data table (`items`, `profiles`, `keyword_stats`, `source_status`,
+`collector_records`, `collector_item_links`, `collector_state`, `jobs`) has a backfilled
+`workspace_id NOT NULL`; the legacy `user_id` columns stay for the compatibility window.
 
-- `items` upsert conflict target becomes `(workspace_id, keyword, canonical_url)`.
-- `profiles`, `keyword_stats`, `source_status`, collector tables and `jobs` writes must set
-  `workspace_id` explicitly (service role does not call `auth.uid()`).
-- The legacy `v_keyword_totals` and global `live_*` views are unchanged; use
-  `v_workspace_keyword_totals` and Phase 5 share links instead.
-- Thumbnail storage remains under the old `user_id` path until a later workspace-scoped
-  storage phase.
+- Limits are enforced transactionally in SQL: 3 owned active workspaces and 2 shared
+  memberships per account; archive frees the owner slot, restore fails at the cap; pending
+  invites do not count. Archive/restore is the only deletion in v1.
+- RLS: reads require workspace membership; writes require the matching permission
+  (`is_workspace_member` / `has_workspace_permission`). `service_role` keeps worker/server
+  access; `account_invites` is service-role-only.
+- Account invites: `email` is nullable until the first claimant binds it; `claimed_by` /
+  `claimed_at` are set with `used_at` in one conditional update. Tokens are stored as sha256
+  hashes; expiry 3/7/15/30 days. Workspace invites share the same token/expiry rules and lock
+  to an email only when one is supplied.
+- Client sharing uses `workspace_shares`: hashed token, workspace, optional `keyword_scope`,
+  `expires_at`, `allow_downloads`, `revoked_at`, view counter. Only the service role reads it;
+  prod `/share/[token]` and `/api/share/[token]/export` resolve the token. The old
+  `/live/summary` + `LIVE_CLIENT_*` path is retired/rollback-only.
+- App support: cookie-selected workspace context, shell switcher plus create, member/role and
+  workspace-invite management, account-invite generation/revoke (platform owner only),
+  workspace manager (create/archive/restore/leave), and share links. A missing membership
+  fails closed. `ALLOW_INVITED_USERS` / `INVITED_EMAILS` are legacy and not the member gate.
 
-Preflight/post-check SQL is at the bottom of the migration; the rollback is a restore from the
-pre-apply backup.
-
-Application support is behind `WORKSPACES_ENABLED=1` (prod only, default `0`). When enabled,
-reads are scoped to the cookie-selected workspace, the shell shows a workspace switcher, a
-missing membership fails closed instead of reading all rows, invited accounts pass the proxy
-only with an active membership, and item/profile writes include `workspace_id` with
-permission checks. Settings now includes member/role management, workspace-invite and account-invite link
-generation (`/live/join/[token]` and `/join/[token]`; account signup lands on `/welcome`
-until a workspace invite is accepted), plus a workspace manager: create (3 owned cap),
-archive (frees the slot) and restore. Tokens are stored hashed, email-locked,
-expire in 3/7/15/30 days and are single-use. Client sharing uses `public.workspace_shares` (draft migration
-`20261115000100_workspace_shares.sql`): hashed token, workspace, optional `keyword_scope`,
-`expires_at`, `allow_downloads`, revoke/view counters. Only the service role reads it; the
-prod `/share/[token]` + `/api/share/[token]/export` routes resolve the token. `LIVE_RETIRED=1`
-turns the live project into the `/retired` notice after share links go live.
-
-Collector/worker `workspace_id` scoping is partially in:
-`backend/db.py` exposes `workspace_id()/workspace_filter()/scope_conflict()` (legacy mode when
+Collector/worker scoping is complete: `backend/db.py` keeps the active workspace in a request
+`ContextVar` (`workspace_id()/workspace_filter()/scope_conflict()`, legacy owner mode when
 unset), `backend/collectors/store.py` scopes rows/filters/upserts, the Python collector worker
-sets the scope from the claimed job, and the legacy TS worker forwards `workspace_id` to the
-local API. The backend API must still adopt the scope per request before enabling fetch/refresh
-under workspaces. Keep the flag `0` until the migration and that code land.
+applies the claimed job's `workspace_id`, the Python API adopts `X-TrendRail-Workspace` per
+request (`parse_request`), and the TS worker forwards the job's `workspace_id` as that header.
+The legacy static UI sends no header, so it stays in legacy owner scope — use prod for
+workspace data. Thumbnail storage remains under the legacy `user_id` storage path until a
+workspace-scoped storage phase.
