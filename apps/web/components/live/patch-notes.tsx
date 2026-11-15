@@ -44,7 +44,7 @@ export function PatchNotes() {
                   <div className="loading-title" id="notesTitle">
                     บันทึกการอัปเดต
                   </div>
-                  <div className="loading-sub">TrendRail 0.8 · 15 พ.ย. 2026</div>
+                  <div className="loading-sub">TrendRail 0.9 · 15 พ.ย. 2026</div>
                 </div>
                 <button
                   className="btn btn-ghost notes-close"
@@ -59,9 +59,22 @@ export function PatchNotes() {
               <ol className="timeline">
                 <li className="tl-item current">
                   <div className="tl-top">
-                    <b>0.8</b>
+                    <b>0.9</b>
                     <span className="tl-date">15 พ.ย. 2026</span>
                     <span className="pill pill-green">current</span>
+                  </div>
+                  <p className="tl-note">Phase 4: หน้าสรุปสำหรับลูกค้าแบบ read-only</p>
+                  <ul className="tl-list">
+                    <li>เพิ่ม /live/summary แยกจาก shell ของเจ้าของ ไม่มีเมนูหรือปุ่มแก้ไข</li>
+                    <li>จำกัดขอบเขตด้วย LIVE_CLIENT_KEYWORDS (ไม่มี schema ใหม่) และตั้งชื่อ/ช่วงวันได้</li>
+                    <li>มีไฮไลต์, คำที่พูดถึง, ไอเดียต่อยอด, ปุ่มพิมพ์/PDF และคัดลอกลิงก์</li>
+                    <li>ถ้ายังไม่ตั้งค่า whitelist หน้าจะแจ้งเตือนแทนการแสดงข้อมูลทั้งหมด</li>
+                  </ul>
+                </li>
+                <li className="tl-item">
+                  <div className="tl-top">
+                    <b>0.8</b>
+                    <span className="tl-date">15 พ.ย. 2026</span>
                   </div>
                   <p className="tl-note">Phase 3: ขอบเขตการค้นหาไหลตามทุกหน้า พร้อมเทรนด์คำและไอเดีย</p>
                   <ul className="tl-list">

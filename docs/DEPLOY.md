@@ -37,7 +37,7 @@ All three projects use root directory `apps/web`, framework Next.js, and deploym
 |---|---|---|
 | `trendrail-mockup` | `mockup` | none |
 | `trendrail` | `prod` (Production), `live` (Preview) | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_USER_ID`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `NEXT_PUBLIC_SITE_URL` |
-| `trendrail-live` | `live` | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `LIVE_READ_ANON=1` |
+| `trendrail-live` | `live` | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `LIVE_READ_ANON=1`, optional `LIVE_CLIENT_NAME` / `LIVE_CLIENT_KEYWORDS` / `LIVE_CLIENT_DAYS` |
 
 Vercel cannot run Playwright or the Python collectors; Search Now uses the local worker (prod only).
 - Legacy redirects: `/dashboard-live.html`, `/dashboard.html`, `/app/dashboard.html` → 307 `/live`.
@@ -61,8 +61,18 @@ The `live` deployment does not use the service role key.
    - `LIVE_READ_ANON=1`
    - `NEXT_PUBLIC_SUPABASE_URL`
    - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+   - Optionally `LIVE_CLIENT_NAME`, `LIVE_CLIENT_KEYWORDS` (comma-separated), `LIVE_CLIENT_DAYS`
    - Remove `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, and `SUPABASE_USER_ID`
 3. Redeploy `trendrail-live`.
+
+### Public client summary
+
+`/live/summary` is a standalone, read-only summary for one client: no owner shell, no Settings,
+print/PDF and copy-link actions. It reads the same anon `live_*` views and is limited to the
+comma-separated `LIVE_CLIENT_KEYWORDS` whitelist; `LIVE_CLIENT_DAYS` (default 30, `0` = all
+time) sets the window and `LIVE_CLIENT_NAME` sets the label. With no whitelist the route shows
+a setup notice instead of any data, so an unconfigured deployment cannot expose everything.
+This needs only Vercel env vars — no schema, RLS, or storage change.
 
 `live_items` exposes active + archived content without `user_id` or trash; `live_source_status`
 exposes source health. Both are select-only for `anon`, so a code bypass still cannot write.

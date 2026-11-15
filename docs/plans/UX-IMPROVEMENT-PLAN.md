@@ -171,6 +171,12 @@ sidebar/mobile nav links that preserve keyword/range/profile.
 
 ### Phase 4 — Client view for `live`
 
+**Status: implemented 2026-11-15 in v0.9.** Delivered P4.1–P4.4: the live shell moved into
+an `(shell)` route group so `/live/summary` renders standalone; the client scope comes from
+`LIVE_CLIENT_KEYWORDS` / `LIVE_CLIENT_NAME` / `LIVE_CLIENT_DAYS` (Vercel env, no schema) and
+shows a setup notice when unset; the page has print/PDF and copy-link actions, `robots:noindex`,
+and a print stylesheet. Live stays anon `live_*` reads only.
+
 | ID | Change | Acceptance | Size |
 |---|---|---|---|
 | P4.1 | Scope model for client view: keyword whitelist from owner-managed config (no schema) or optional approved table | client sees only agreed keywords; no personal identity, no owner diagnostics | M |

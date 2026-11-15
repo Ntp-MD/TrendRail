@@ -39,7 +39,15 @@ class Response {
 
 const next = load("apps/web/lib/auth/next.ts");
 const owner = load("apps/web/lib/auth/owner.ts");
-const config = ["APP_VARIANT", "SUPABASE_USER_ID", "NEXT_PUBLIC_SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_ANON_KEY", "NEXT_PUBLIC_SITE_URL", "ALLOW_INVITED_USERS", "INVITED_EMAILS"];
+const config = [
+  "APP_VARIANT",
+  "SUPABASE_USER_ID",
+  "NEXT_PUBLIC_SUPABASE_URL",
+  "NEXT_PUBLIC_SUPABASE_ANON_KEY",
+  "NEXT_PUBLIC_SITE_URL",
+  "ALLOW_INVITED_USERS",
+  "INVITED_EMAILS",
+];
 const initial = Object.fromEntries(config.map((key) => [key, process.env[key]]));
 test.after(() => {
   for (const key of config) {
@@ -49,7 +57,13 @@ test.after(() => {
 });
 
 function request(url, method = "GET") {
-  return { nextUrl: new URL(url), url, method, headers: new Headers(), cookies: { getAll: () => [], set() {} } };
+  return {
+    nextUrl: new URL(url),
+    url,
+    method,
+    headers: new Headers(),
+    cookies: { getAll: () => [], set() {} },
+  };
 }
 
 test("prod allows the configured owner only and preserves variant boundaries", async () => {
@@ -60,7 +74,11 @@ test("prod allows the configured owner only and preserves variant boundaries", a
   let user = { id: "owner-id" };
   const { proxy } = load("apps/web/proxy.ts", {
     "next/server": { NextResponse: Response },
-    "@supabase/ssr": { createServerClient: () => ({ auth: { getUser: async () => ({ data: { user }, error: null }) } }) },
+    "@supabase/ssr": {
+      createServerClient: () => ({
+        auth: { getUser: async () => ({ data: { user }, error: null }) },
+      }),
+    },
     "@/lib/auth/next": next,
     "@/lib/auth/owner": owner,
   });
@@ -92,7 +110,11 @@ test("invite mode allows listed emails only", async () => {
   let user = { id: "invited-id", email: "invited@example.test" };
   const { proxy } = load("apps/web/proxy.ts", {
     "next/server": { NextResponse: Response },
-    "@supabase/ssr": { createServerClient: () => ({ auth: { getUser: async () => ({ data: { user }, error: null }) } }) },
+    "@supabase/ssr": {
+      createServerClient: () => ({
+        auth: { getUser: async () => ({ data: { user }, error: null }) },
+      }),
+    },
     "@/lib/auth/next": next,
     "@/lib/auth/owner": owner,
   });
@@ -113,7 +135,10 @@ test("callback keeps owner sessions and signs out other accounts", async () => {
   const auth = {
     exchangeCodeForSession: async () => ({ data: { user }, error: null }),
     verifyOtp: async () => ({ data: { user }, error: null }),
-    signOut: async (options) => { signedOut += 1; signOutScope = options.scope; },
+    signOut: async (options) => {
+      signedOut += 1;
+      signOutScope = options.scope;
+    },
   };
   const { GET } = load("apps/web/app/auth/callback/route.ts", {
     "next/server": { NextResponse: Response },
@@ -121,7 +146,9 @@ test("callback keeps owner sessions and signs out other accounts", async () => {
     "@/lib/auth/owner": owner,
     "@/lib/supabase/ssr": { createSupabaseServerClient: async () => ({ auth }) },
   });
-  const good = await GET(request("https://example.test/auth/callback?code=valid&next=%2Flive%2Fitems"));
+  const good = await GET(
+    request("https://example.test/auth/callback?code=valid&next=%2Flive%2Fitems"),
+  );
   assert.equal(good.location, "https://example.test/live/items");
   assert.equal(signedOut, 0);
   user = { id: "other-id" };
@@ -130,7 +157,9 @@ test("callback keeps owner sessions and signs out other accounts", async () => {
   assert.match(new URL(denied.location).searchParams.get("error"), /does not have access/);
   assert.equal(signedOut, 1);
   assert.equal(signOutScope, "local");
-  const otp = await GET(request("https://example.test/auth/callback?token_hash=valid&type=magiclink"));
+  const otp = await GET(
+    request("https://example.test/auth/callback?token_hash=valid&type=magiclink"),
+  );
   assert.equal(new URL(otp.location).pathname, "/login");
   assert.equal(signedOut, 2);
 });
@@ -161,13 +190,19 @@ test("Google sign-in starts the PKCE flow with a safe callback", async () => {
   process.env.SUPABASE_USER_ID = "owner-id";
   process.env.NEXT_PUBLIC_SITE_URL = "https://example.test";
   let options;
-  const auth = { signInWithOAuth: async (value) => {
-    options = value;
-    return { data: { url: "https://provider.example/authorize" }, error: null };
-  } };
+  const auth = {
+    signInWithOAuth: async (value) => {
+      options = value;
+      return { data: { url: "https://provider.example/authorize" }, error: null };
+    },
+  };
   const { signInWithGoogle } = load("apps/web/app/login/actions.ts", {
     "next/headers": { headers: async () => new Headers() },
-    "next/navigation": { redirect: (url) => { throw new Error(`REDIRECT:${url}`); } },
+    "next/navigation": {
+      redirect: (url) => {
+        throw new Error(`REDIRECT:${url}`);
+      },
+    },
     "@/lib/auth/next": next,
     "@/lib/auth/owner": owner,
     "@/lib/supabase/ssr": { createSupabaseServerClient: async () => ({ auth }) },
@@ -192,11 +227,18 @@ test("password sign-in rejects non-owner accounts and clears the session", async
   let signOutScope;
   const auth = {
     signInWithPassword: async () => ({ data: { user }, error: null }),
-    signOut: async (options) => { signedOut += 1; signOutScope = options.scope; },
+    signOut: async (options) => {
+      signedOut += 1;
+      signOutScope = options.scope;
+    },
   };
   const { signInWithPassword } = load("apps/web/app/login/actions.ts", {
     "next/headers": { headers: async () => new Headers() },
-    "next/navigation": { redirect: (url) => { throw new Error(`REDIRECT:${url}`); } },
+    "next/navigation": {
+      redirect: (url) => {
+        throw new Error(`REDIRECT:${url}`);
+      },
+    },
     "@/lib/auth/next": next,
     "@/lib/auth/owner": owner,
     "@/lib/supabase/ssr": { createSupabaseServerClient: async () => ({ auth }) },
@@ -230,7 +272,7 @@ test("cancelJob requests cancellation for the owner's active job", async () => {
       return { error: null };
     },
   };
-  const { cancelJob } = load("apps/web/app/live/settings/actions.ts", {
+  const { cancelJob } = load("apps/web/app/live/(shell)/settings/actions.ts", {
     "next/cache": { revalidatePath: () => {} },
     "next/navigation": {
       redirect: (url) => {
@@ -263,7 +305,7 @@ test("cancelJob requests cancellation for the owner's active job", async () => {
 
 test("cancelJob rejects invalid ids before touching the database", async () => {
   const calls = [];
-  const { cancelJob } = load("apps/web/app/live/settings/actions.ts", {
+  const { cancelJob } = load("apps/web/app/live/(shell)/settings/actions.ts", {
     "next/cache": { revalidatePath: () => {} },
     "next/navigation": {
       redirect: (url) => {
@@ -288,7 +330,7 @@ test("cancelJob rejects invalid ids before touching the database", async () => {
 });
 
 test("cancelJob is blocked on read-only deployments", async () => {
-  const { cancelJob } = load("apps/web/app/live/settings/actions.ts", {
+  const { cancelJob } = load("apps/web/app/live/(shell)/settings/actions.ts", {
     "next/cache": { revalidatePath: () => {} },
     "next/navigation": {
       redirect: (url) => {

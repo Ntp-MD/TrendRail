@@ -1,0 +1,250 @@
+/* Client summary: standalone read-only page. Tokens only; print-friendly. */
+body {
+  background: var(--bg);
+}
+
+.client-shell {
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 32px 24px 56px;
+}
+
+.client-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.client-brand {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.client-logo {
+  color: var(--text);
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.client-for {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.client-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.client-meta {
+  margin: 0 0 20px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+
+.client-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.client-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel);
+}
+
+.client-stat b {
+  color: var(--text);
+  font-size: 24px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+
+.client-stat span {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.client-card {
+  padding: 18px 20px;
+  margin-bottom: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel);
+}
+
+.client-card-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.client-card-head h2 {
+  margin: 0;
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.client-card-head span {
+  color: var(--muted);
+  font-size: 11.5px;
+}
+
+.client-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.client-list li {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel-2);
+}
+
+.client-list a {
+  color: var(--text);
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.client-list a:hover {
+  color: var(--link);
+}
+
+.client-list span {
+  color: var(--muted);
+  font-size: 11.5px;
+}
+
+.client-list-compact li {
+  padding: 8px 10px;
+}
+
+.client-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: 16px;
+}
+
+.client-terms {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.client-term {
+  padding: 6px 11px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel-2);
+  color: var(--text);
+  font-size: 12px;
+}
+
+.client-term b {
+  color: var(--muted);
+  margin-left: 4px;
+}
+
+.client-footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 24px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 11.5px;
+}
+
+.client-footer a {
+  color: var(--muted);
+  text-decoration: underline;
+}
+
+.client-empty {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+
+.client-empty code {
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: var(--panel-2);
+  font-size: 11.5px;
+}
+
+.client-empty h1 {
+  margin: 0 0 8px;
+  color: var(--text);
+  font-size: 18px;
+}
+
+@media (max-width: 720px) {
+  .client-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .client-columns {
+    grid-template-columns: 1fr;
+  }
+  .client-shell {
+    padding: 20px 16px 40px;
+  }
+}
+
+@media print {
+  .cookie-notice,
+  .client-actions,
+  .client-print-hide {
+    display: none !important;
+  }
+  body {
+    background: #fff;
+  }
+  .client-shell {
+    max-width: none;
+    padding: 0;
+  }
+  .client-card,
+  .client-stat {
+    break-inside: avoid;
+    border-color: #d6d3d1;
+  }
+  .client-list li {
+    break-inside: avoid;
+  }
+  .client-footer {
+    margin-top: 16px;
+  }
+}

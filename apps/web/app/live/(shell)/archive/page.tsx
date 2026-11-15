@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { deleteItem, restoreItem } from "@/app/live/items/actions";
+import { deleteItem, restoreItem } from "@/app/live/(shell)/items/actions";
 import { ItemRows } from "@/components/live/item-rows";
 import { countArchived, queryItems } from "@/lib/data/items-query";
 import { sourceLabel } from "@/lib/data/live";
