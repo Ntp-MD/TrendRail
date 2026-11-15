@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 
+import { BrandLogo } from "@/components/brand-logo";
 import { ClientActions } from "@/components/summary/client-actions";
 import { getSummary, sourceLabel } from "@/lib/data/live";
 import type { Item } from "@/lib/types";
@@ -43,11 +45,33 @@ function Unavailable({ message }: { message: string }) {
   return (
     <>
       {STYLES}
-      <main className="client-shell">
-        <div className="client-card client-empty">
-          <h1>ลิงก์นี้ใช้งานไม่ได้</h1>
-          <p>{message}</p>
-        </div>
+      <main className="notice-shell">
+        <Link className="notice-brand" href="/">
+          <BrandLogo />
+        </Link>
+        <section className="card notice-card">
+          <span className="notice-icon" aria-hidden="true">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.5 1.5" />
+              <path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7L12 19" />
+            </svg>
+          </span>
+          <span className="notice-eyebrow">Client share</span>
+          <h1 className="notice-title">ลิงก์นี้ใช้งานไม่ได้</h1>
+          <p className="notice-copy">{message}</p>
+          <div className="notice-actions">
+            <Link className="btn btn-ghost" href="/">
+              กลับหน้าแรก
+            </Link>
+          </div>
+        </section>
       </main>
     </>
   );
@@ -60,7 +84,7 @@ export default async function WorkspaceSharePage({
 }) {
   const { token } = await params;
   const share = await lookupWorkspaceShare(token);
-  if (!share || share.state !== "valid") {
+  if (share?.state !== "valid") {
     return (
       <Unavailable
         message={

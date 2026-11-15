@@ -52,10 +52,6 @@ export default async function LoginPage({
       <link rel="stylesheet" href="/assets/css/component.css" />
       <link rel="stylesheet" href="/assets/css/layout.css" />
       <link rel="stylesheet" href="/assets/css/demo.css" />
-      <div className="login-topbar">
-        <LanguageToggle compact />
-        <ThemeToggle />
-      </div>
       <main className="login-shell">
         <section className="login-brand" aria-labelledby="login-brand-title">
           <div className="login-wordmark">
@@ -123,6 +119,10 @@ export default async function LoginPage({
         </section>
 
         <section className="login-main" aria-labelledby="login-title">
+          <div className="login-topbar">
+            <LanguageToggle compact />
+            <ThemeToggle />
+          </div>
           <div className="card login-card">
             <div className="login-card-head">
               <span className="login-eyebrow">Owner access</span>

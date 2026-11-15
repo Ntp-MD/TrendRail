@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { BrandLogo } from "@/components/brand-logo";
 import { lookupAccountInvite } from "@/lib/workspaces/invites";
 
 import { sendAccountInviteLink } from "./actions";
@@ -31,59 +32,78 @@ export default async function JoinAccountPage({
   const invalid = invite?.state !== "valid";
 
   return (
-    <main className="client-shell">
+    <>
       <link rel="stylesheet" href="/assets/css/variables.css" />
       <link rel="stylesheet" href="/assets/css/base.css" />
       <link rel="stylesheet" href="/assets/css/component.css" />
       <link rel="stylesheet" href="/assets/css/layout.css" />
-      <link rel="stylesheet" href="/assets/css/summary.css" />
-      <div className="client-card">
-        <h1>เข้าร่วม TrendRail</h1>
-        {invalid ? (
-          <p className="client-empty">ลิงก์เชิญนี้ไม่ถูกต้อง หมดอายุ หรือถูกใช้ไปแล้ว</p>
-        ) : sent ? (
-          <>
-            <p className="client-empty">
-              ส่งลิงก์ยืนยันไปที่ <b>{email ?? invite.email}</b> แล้ว กรุณาเปิดอีเมลและกดลิงก์เพื่อยืนยันตัวตน
-            </p>
-            <p className="client-empty">
-              ลิงก์เชิญนี้ใช้ได้กับอีเมลนี้เท่านั้น — หลังยืนยันแล้วคุณจะได้ workspace ว่างของตัวเอง
-            </p>
-            <p className="client-empty">
-              <Link href="/login">← กลับหน้า login</Link>
-            </p>
-          </>
-        ) : (
-          <>
-            <p className="client-empty">
-              TrendRail เปิดรับเฉพาะผู้ที่ได้รับ invite จากเจ้าของเท่านั้น กรอกอีเมลเพื่อรับลิงก์ยืนยันตัวตน (magic link)
-            </p>
-            {error ? <p className="client-empty">{ERRORS[error] ?? "เกิดข้อผิดพลาด"}</p> : null}
-            <form action={sendAccountInviteLink} className="workspace-form">
-              <input type="hidden" name="token" value={token} />
-              <label>
-                อีเมลของคุณ
-                <input
-                  name="email"
-                  type="email"
-                  required
-                  autoComplete="email"
-                  defaultValue={invite.email ?? ""}
-                  readOnly={Boolean(invite.email)}
-                  placeholder="you@gmail.com"
-                />
-              </label>
-              <button className="btn btn-primary" type="submit">
-                ส่งลิงก์ยืนยันไปที่อีเมล
-              </button>
-            </form>
-            <p className="chart-note">ลิงก์เชิญหนึ่งลิงก์ใช้ได้กับหนึ่งอีเมลเท่านั้น และใช้ได้ครั้งเดียว</p>
-          </>
-        )}
-        <p className="client-empty">
-          มี account แล้ว? <Link href="/login">เข้าสู่ระบบ</Link>
-        </p>
-      </div>
-    </main>
+      <main className="notice-shell">
+        <Link className="notice-brand" href="/">
+          <BrandLogo />
+        </Link>
+        <section className="card notice-card">
+          <span className="notice-eyebrow">Account invite</span>
+          <h1 className="notice-title">เข้าร่วม TrendRail</h1>
+          {invalid ? (
+            <>
+              <p className="notice-copy">ลิงก์เชิญนี้ไม่ถูกต้อง หมดอายุ หรือถูกใช้ไปแล้ว</p>
+              <div className="notice-actions">
+                <Link className="btn btn-ghost" href="/login">
+                  ไปที่หน้าเข้าสู่ระบบ
+                </Link>
+              </div>
+            </>
+          ) : sent ? (
+            <>
+              <p className="notice-copy">
+                ส่งลิงก์ยืนยันไปที่ <b>{email ?? invite.email}</b> แล้ว กรุณาเปิดอีเมลและกดลิงก์ เพื่อยืนยันตัวตน
+              </p>
+              <p className="notice-copy">
+                ลิงก์เชิญนี้ใช้ได้กับอีเมลนี้เท่านั้น — หลังยืนยันแล้วคุณจะได้ workspace ว่างของตัวเอง
+              </p>
+              <div className="notice-actions">
+                <Link className="btn btn-ghost" href="/login">
+                  กลับหน้าเข้าสู่ระบบ
+                </Link>
+              </div>
+            </>
+          ) : (
+            <>
+              <p className="notice-copy">
+                TrendRail เปิดรับเฉพาะผู้ที่ได้รับ invite จากเจ้าของเท่านั้น กรอกอีเมลเพื่อรับลิงก์ยืนยันตัวตน (magic
+                link)
+              </p>
+              {error ? (
+                <div className="login-alert login-alert-err" role="alert">
+                  {ERRORS[error] ?? "เกิดข้อผิดพลาด"}
+                </div>
+              ) : null}
+              <form action={sendAccountInviteLink} className="workspace-form">
+                <input type="hidden" name="token" value={token} />
+                <label>
+                  อีเมลของคุณ
+                  <input
+                    name="email"
+                    type="email"
+                    required
+                    autoComplete="email"
+                    defaultValue={invite.email ?? ""}
+                    readOnly={Boolean(invite.email)}
+                    placeholder="you@gmail.com"
+                  />
+                </label>
+                <button className="btn btn-primary" type="submit">
+                  ส่งลิงก์ยืนยันไปที่อีเมล
+                </button>
+              </form>
+              <p className="notice-copy">ลิงก์เชิญหนึ่งลิงก์ใช้ได้กับหนึ่งอีเมลเท่านั้น และใช้ได้ครั้งเดียว</p>
+            </>
+          )}
+          <p className="notice-copy">
+            มี account แล้ว? <Link href="/login">เข้าสู่ระบบ</Link>
+          </p>
+        </section>
+      </main>
+    </>
   );
 }

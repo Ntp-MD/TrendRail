@@ -1,31 +1,57 @@
+import Link from "next/link";
+
+import { BrandLogo } from "@/components/brand-logo";
+
+export const metadata = {
+  title: "TrendRail — หน้า Live เดิมปิดให้บริการแล้ว",
+  robots: { index: false, follow: false },
+};
+
 export default function RetiredPage() {
   return (
-    <main className="client-shell">
+    <>
       <link rel="stylesheet" href="/assets/css/variables.css" />
       <link rel="stylesheet" href="/assets/css/base.css" />
       <link rel="stylesheet" href="/assets/css/component.css" />
-      <link rel="stylesheet" href="/assets/css/summary.css" />
-      <div className="client-card">
-        <h1>ลิงก์สรุปแบบเดิมปิดให้บริการแล้ว</h1>
-        <p className="client-empty">
-          หน้า public summary เดิมบน <code>trendrail-live.vercel.app</code> ถูกปิดแล้ว —
-          ลิงก์สรุปสำหรับลูกค้าตอนนี้เป็น <b>ลิงก์เฉพาะราย</b> ที่เจ้าของ workspace สร้างจาก TrendRail prod
-        </p>
-        <p className="client-empty">
-          <b>ถ้าคุณเป็นเจ้าของ workspace:</b> เข้า{" "}
-          <a href="https://trendrail.vercel.app/live/settings">
-            trendrail.vercel.app/live/settings
-          </a>{" "}
-          → หัวข้อ <b>Client share links</b> → เลือกคีย์เวิร์ด/อายุลิงก์/เปิด-ปิด CSV → คัดลอกลิงก์{" "}
-          <code>/share/...</code> ส่งให้ลูกค้า (revoke ได้ทุกเมื่อ)
-        </p>
-        <p className="client-empty">
-          <b>ถ้าคุณเป็นลูกค้า:</b> กรุณาขอลิงก์ใหม่จากเจ้าของ workspace — ลิงก์เก่าไม่สามารถเปิดได้แล้ว
-        </p>
-        <p className="client-empty">
-          <a href="https://trendrail.vercel.app">เปิด TrendRail prod</a>
-        </p>
-      </div>
-    </main>
+      <link rel="stylesheet" href="/assets/css/layout.css" />
+      <main className="notice-shell">
+        <Link className="notice-brand" href="https://trendrail.vercel.app">
+          <BrandLogo />
+        </Link>
+        <section className="card notice-card">
+          <span className="notice-icon" aria-hidden="true">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <path d="M3 6h18M3 12h18M3 18h18" />
+              <path d="m9 9 3 3-3 3" />
+            </svg>
+          </span>
+          <span className="notice-eyebrow">TrendRail live</span>
+          <h1 className="notice-title">หน้า public summary แบบเดิมปิดให้บริการแล้ว</h1>
+          <p className="notice-copy">
+            ลิงก์สรุปสำหรับลูกค้าตอนนี้เป็นลิงก์เฉพาะรายจาก workspace ใน TrendRail prod — สร้างได้ที่{" "}
+            <b>Settings → Client share links</b> โดยเลือกคีย์เวิร์ด กำหนดอายุ 3–30 วัน เปิด/ปิดการ ดาวน์โหลด
+            CSV และยกเลิกได้ทุกเมื่อ
+          </p>
+          <p className="notice-copy">
+            ถ้าคุณเป็นลูกค้า กรุณาขอลิงก์ใหม่จากเจ้าของ workspace — ลิงก์เดิมใช้เปิดไม่ได้แล้ว
+          </p>
+          <div className="notice-actions">
+            <a className="btn btn-primary" href="https://trendrail.vercel.app">
+              เปิด TrendRail
+            </a>
+            <a className="btn btn-ghost" href="https://trendrail.vercel.app/live/settings">
+              ไปที่ Settings
+            </a>
+          </div>
+        </section>
+      </main>
+    </>
   );
 }
