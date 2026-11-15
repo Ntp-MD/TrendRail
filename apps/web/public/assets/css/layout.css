@@ -3905,3 +3905,26 @@
   .topbar { gap: 8px 10px; }
   .topbar .freshness { display: none; }
 }
+/* Mobile dropdowns: anchor the workspace panel inside the viewport instead of
+   hanging off the left edge when the trigger sits near the left. */
+@media (max-width: 640px) {
+  .workspace-menu { position: static; }
+  .workspace-panel {
+    position: fixed;
+    top: 60px;
+    left: 12px;
+    right: 12px;
+    width: auto;
+    max-height: min(72vh, 520px);
+    overflow: auto;
+  }
+  .user-menu-panel {
+    position: fixed;
+    top: 60px;
+    left: 12px;
+    right: 12px;
+    width: auto;
+    max-height: min(72vh, 520px);
+    overflow: auto;
+  }
+}

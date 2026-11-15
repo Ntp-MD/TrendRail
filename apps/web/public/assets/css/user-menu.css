@@ -189,3 +189,16 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Mobile: keep the account menu inside the viewport (trigger sits at the right edge). */
+@media (max-width: 640px) {
+  .user-menu-panel {
+    position: fixed;
+    top: 60px;
+    left: 12px;
+    right: 12px;
+    width: auto;
+    max-height: min(72vh, 520px);
+    overflow: auto;
+  }
+}
