@@ -63,7 +63,7 @@ class ReadOnlyTests(BrowserCase):
             response = self.page.goto(f"{LIVE_URL}{path}", wait_until="domcontentloaded")
             self.assertEqual(response.status, 200)
             self.assertEqual(self.path(), "/retired", path)
-            expect(self.page.locator("body")).to_contain_text("ลิงก์นี้ย้ายแล้ว")
+            expect(self.page.locator("body")).to_contain_text("ลิงก์สรุปแบบเดิมปิดให้บริการแล้ว")
 
     def test_live_health_stays_green(self):
         response = self.context.request.get(f"{LIVE_URL}/api/health")
