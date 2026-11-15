@@ -15,7 +15,7 @@ function storageKey(accountId: string): string {
 export function Onboarding({ accountId }: { accountId: string | null }) {
   const t = useT();
   const [open, setOpen] = useState(false);
-  const primary = useRef<HTMLButtonElement>(null);
+  const dialog = useRef<HTMLElement>(null);
 
   useEffect(() => {
     if (!accountId) return;
@@ -28,7 +28,9 @@ export function Onboarding({ accountId }: { accountId: string | null }) {
 
   useEffect(() => {
     if (!open) return;
-    primary.current?.focus();
+    // Focus the dialog itself so assistive tech announces the heading and the box does not
+    // scroll down to the primary button (which clipped the title).
+    dialog.current?.focus({ preventScroll: true });
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") dismiss();
     };
@@ -52,6 +54,8 @@ export function Onboarding({ accountId }: { accountId: string | null }) {
   return (
     <div className="onboarding-backdrop">
       <section
+        ref={dialog}
+        tabIndex={-1}
         className="onboarding-dialog"
         role="dialog"
         aria-modal="true"
@@ -78,19 +82,13 @@ export function Onboarding({ accountId }: { accountId: string | null }) {
           </li>
         </ol>
 
-        <p className="onboarding-note">
-          {t("สร้าง workspace และแชร์ข้อมูลกับทีม/ลูกค้าได้จากที่เดียว")}
-        </p>
+        <p className="onboarding-note">{t("สร้าง workspace และแชร์ข้อมูลกับทีม/ลูกค้าได้จากที่เดียว")}</p>
 
         <div className="onboarding-actions">
-          <Link
-            className="btn btn-ghost"
-            href="/live/settings#workspace-manager"
-            onClick={dismiss}
-          >
+          <Link className="btn btn-ghost" href="/live/settings#workspace-manager" onClick={dismiss}>
             {t("ไปที่ Settings")}
           </Link>
-          <button ref={primary} className="btn btn-primary" type="button" onClick={dismiss}>
+          <button className="btn btn-primary" type="button" onClick={dismiss}>
             {t("เริ่มใช้งาน")}
           </button>
         </div>

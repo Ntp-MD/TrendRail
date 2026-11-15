@@ -34,13 +34,13 @@ export const EN: Record<string, string> = {
   "สร้าง workspace": "Create a workspace",
   "ใช้เมนู workspace ด้านบนเพื่อสลับ หรือสร้าง workspace ใหม่":
     "Use the workspace menu in the top bar to switch or create a new workspace.",
-  "เชิญสมาชิก": "Invite members",
+  เชิญสมาชิก: "Invite members",
   "ไปที่ Settings → Workspace members เพื่อสร้างลิงก์เชิญ (ต้องมี account อยู่แล้ว)":
     "Open Settings → Workspace members to create an invite link (the account must already exist).",
   "สร้าง workspace และแชร์ข้อมูลกับทีม/ลูกค้าได้จากที่เดียว":
     "Create workspaces and share research with your team or clients from one place.",
   "ไปที่ Settings": "Open Settings",
-  "เริ่มใช้งาน": "Get started",
+  เริ่มใช้งาน: "Get started",
   เวอร์ชัน: "Version",
   ออกจากระบบ: "Sign out",
   "หน้าสรุปสำหรับลูกค้า →": "Client summary →",
