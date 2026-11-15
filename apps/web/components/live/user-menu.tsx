@@ -80,6 +80,7 @@ export function UserMenu({
         type="button"
         aria-expanded={open}
         aria-controls="user-menu-panel"
+        aria-label={`Account menu for ${displayName}`}
         onClick={() => setOpen((value) => !value)}
       >
         <span className="avatar">{initialsFor(displayName, email)}</span>

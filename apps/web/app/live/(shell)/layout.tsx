@@ -86,7 +86,7 @@ export default async function LiveLayout({ children }: { children: ReactNode }) 
         Skip to content
       </a>
       <div className="app">
-        <Sidebar counts={counts} writable={writable} clientSummary={variant === "live"} />
+        <Sidebar counts={counts} writable={writable} />
         <div className="main" id="top">
           <div className="topbar">
             <PageTitle />

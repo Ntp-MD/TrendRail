@@ -63,7 +63,7 @@ export function MobileNav({ writable = true }: { writable?: boolean }) {
       {ITEMS.map((item) => (
         <Link
           key={item.href}
-          href={withScope(item.href)}
+          href={item.href === "/live/ads" ? item.href : withScope(item.href)}
           className={path === item.href ? "active" : undefined}
           aria-current={path === item.href ? "page" : undefined}
         >

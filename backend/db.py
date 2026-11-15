@@ -18,6 +18,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import uuid
+from contextvars import ContextVar
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -67,17 +68,22 @@ def user_id() -> str:
     return os.environ.get("SUPABASE_USER_ID") or ""
 
 
+_UNSET = object()
+_WORKSPACE_CTX: ContextVar[object] = ContextVar("trendrail_workspace", default=_UNSET)
+
+
 def workspace_id() -> str | None:
-    """Active workspace for collector/worker writes (None keeps the legacy owner mode)."""
-    value = (os.environ.get("SUPABASE_WORKSPACE_ID") or "").strip()
-    return value or None
+    """Active workspace for this thread/request (None keeps legacy owner mode)."""
+    value = _WORKSPACE_CTX.get()
+    if value is not _UNSET:
+        return str(value) if value else None
+    legacy = (os.environ.get("SUPABASE_WORKSPACE_ID") or "").strip()
+    return legacy or None
 
 
 def set_workspace_id(value: str | None) -> None:
-    if value:
-        os.environ["SUPABASE_WORKSPACE_ID"] = str(value)
-    else:
-        os.environ.pop("SUPABASE_WORKSPACE_ID", None)
+    """Set the workspace for the current request/thread; contextvars isolate threads."""
+    _WORKSPACE_CTX.set(str(value) if value else None)
 
 
 def workspace_filter() -> str:

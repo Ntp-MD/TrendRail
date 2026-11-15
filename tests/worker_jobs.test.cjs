@@ -40,7 +40,11 @@ function job(over = {}) {
 function deps({ response, requests = [], patches = [], collectorWrites = true, maxAttempts = 3 } = {}) {
   return {
     fetch: async (url, init) => {
-      requests.push({ url, body: init?.body ? JSON.parse(init.body) : null });
+      requests.push({
+        url,
+        body: init?.body ? JSON.parse(init.body) : null,
+        headers: init?.headers ?? {},
+      });
       return response;
     },
     patch: async (id, body) => {
@@ -76,6 +80,20 @@ test("collect jobs send the job id and the write switch", async () => {
   assert.equal(patches[0].body.progress, 4);
   assert.equal(patches[0].body.total, 4);
   assert.equal(patches[0].body.lease_owner, null);
+});
+
+test("workspace jobs send the workspace header and scope", async () => {
+  const requests = [];
+  await runner.runJob(
+    job({ workspace_id: "11111111-1111-1111-1111-111111111111" }),
+    1,
+    deps({ response: ok({}), requests }),
+  );
+  assert.equal(
+    requests[0].headers["X-TrendRail-Workspace"],
+    "11111111-1111-1111-1111-111111111111",
+  );
+  assert.equal(requests[0].body.workspace_id, "11111111-1111-1111-1111-111111111111");
 });
 
 test("dry runs keep dry_run true when writes are disabled", async () => {

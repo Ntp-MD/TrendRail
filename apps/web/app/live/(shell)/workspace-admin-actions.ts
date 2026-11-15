@@ -22,6 +22,7 @@ import {
   type WorkspacePermission,
 } from "@/lib/workspaces/permissions";
 import { WORKSPACE_COOKIE } from "@/lib/workspaces/selection";
+import { revokeAccountInvite as revokeAccountInviteRow } from "@/lib/workspaces/invites";
 import { createWorkspaceShare, revokeWorkspaceShare } from "@/lib/workspaces/shares";
 import { normalizeKeywordScope } from "@/lib/workspaces/shares-core";
 
@@ -219,6 +220,14 @@ export async function inviteAccount(form: FormData): Promise<void> {
   redirect(`/live/settings?accountInvite=${encodeURIComponent(token)}`);
 }
 
+export async function revokeAccountInviteAction(form: FormData): Promise<void> {
+  await requirePlatformOwner();
+  const id = text(form, "id");
+  if (!id) return;
+  await revokeAccountInviteRow(id);
+  revalidatePath("/live/settings");
+}
+
 function limitCode(error: unknown): string {
   const message = error instanceof Error ? error.message : "";
   if (message.includes("workspace_limit_owned")) return "limit-owned";
@@ -267,10 +276,37 @@ export async function createOwnedWorkspace(form: FormData): Promise<void> {
   redirect("/live");
 }
 
+export async function leaveWorkspace(form: FormData): Promise<void> {
+  const context = await workspaceContext();
+  const id = text(form, "id");
+  if (!context.accountId || !id) return;
+  const membership = context.memberships.find((entry) => entry.workspaceId === id);
+  if (!membership || membership.isOwner) return;
+
+  const { error } = await supabaseAdmin()
+    .from("workspace_members")
+    .delete()
+    .eq("workspace_id", id)
+    .eq("user_id", context.accountId)
+    .eq("is_owner", false);
+  if (error) throw new Error(error.message);
+
+  if (id === context.workspace.workspaceId) {
+    const store = await cookies();
+    store.delete(WORKSPACE_COOKIE);
+  }
+  revalidatePath("/live", "layout");
+  redirect("/live/settings");
+}
+
 export async function archiveOwnedWorkspace(form: FormData): Promise<void> {
   const context = await workspaceContext();
   const id = text(form, "id");
   if (!context.accountId || !id) return;
+  // Never archive the only active membership: the shell would have no workspace to render.
+  if (context.memberships.length <= 1) {
+    redirect("/live/settings?workspaceError=last-workspace");
+  }
   const { error } = await supabaseAdmin()
     .from("workspaces")
     .update({ deleted_at: new Date().toISOString() })

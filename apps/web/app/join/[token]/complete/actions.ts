@@ -5,7 +5,10 @@ import { redirect } from "next/navigation";
 import { createSupabaseServerClient } from "@/lib/supabase/ssr";
 import { claimAccountInvite, lookupAccountInvite } from "@/lib/workspaces/invites";
 import { normalizeEmail } from "@/lib/workspaces/invites-core";
-import { ensurePersonalWorkspace } from "@/lib/workspaces/personal-workspace";
+import {
+  ensurePersonalWorkspace,
+  hasActiveOwnedWorkspace,
+} from "@/lib/workspaces/personal-workspace";
 
 /** Verified-session step: set a password, claim the single-use invite, provision the bucket. */
 export async function completeAccountInvite(form: FormData): Promise<void> {
@@ -25,6 +28,9 @@ export async function completeAccountInvite(form: FormData): Promise<void> {
   if (!invite.email || normalizeEmail(invite.email) !== normalizeEmail(user.email)) {
     redirect(`/join/${token}?error=bound`);
   }
+  // Account invites create a personal bucket; an account that already owns one must not
+  // silently consume the invite or get a second bucket from this flow.
+  if (await hasActiveOwnedWorkspace(user.id)) redirect(`/join/${token}?error=has-workspace`);
   if (password.length < 8) redirect(`${back}?error=password`);
   if (password !== confirm) redirect(`${back}?error=confirm`);
 

@@ -9,11 +9,14 @@ import {
   deleteWorkspaceRole,
   inviteAccount,
   inviteWorkspaceMember,
+  leaveWorkspace,
   removeWorkspaceMember,
   restoreOwnedWorkspace,
+  revokeAccountInviteAction,
   revokeShareLink,
   revokeWorkspaceInvite,
 } from "@/app/live/(shell)/workspace-admin-actions";
+import { listAccountInvites } from "@/lib/workspaces/invites";
 import { workspaceSlotState } from "@/lib/workspaces/limits";
 import {
   listAccountWorkspaces,
@@ -45,6 +48,8 @@ const WORKSPACE_ERRORS: Record<string, string> = {
   "limit-owned": "ใช้ workspace ที่คุณเป็นเจ้าของครบ 3/3 แล้ว — เก็บถาวร workspace เก่าก่อน",
   "limit-shared": "คุณเป็นสมาชิก workspace ของคนอื่นครบ 2/2 แล้ว",
   name: "กรุณากรอกชื่อ workspace",
+  "last-workspace":
+    "นี่คือ workspace สุดท้ายของคุณ — สร้างหรือเข้าร่วม workspace อื่นก่อนจึงจะเก็บถาวรได้",
   auth: "ไม่พบ account ที่ login อยู่",
   workspace: "ทำรายการ workspace ไม่สำเร็จ กรุณาลองใหม่",
 };
@@ -73,7 +78,11 @@ export async function WorkspaceAdmin({
   workspaceRestored?: string;
 }) {
   const canManageShares = workspace.isOwner || workspace.permissions.includes("sharing.manage");
-  const [roles, members, invites, owned, shares] = await Promise.all([
+  const siteBase = (process.env.NEXT_PUBLIC_SITE_URL ?? "https://trendrail.vercel.app").replace(
+    /\/$/,
+    "",
+  );
+  const [roles, members, invites, owned, shares, accountInvites] = await Promise.all([
     listWorkspaceRoles(workspace.workspaceId),
     listWorkspaceMembers(workspace.workspaceId),
     listPendingWorkspaceInvites(workspace.workspaceId),
@@ -81,6 +90,7 @@ export async function WorkspaceAdmin({
       ? listAccountWorkspaces(accountId)
       : Promise.resolve([] as Awaited<ReturnType<typeof listAccountWorkspaces>>),
     canManageShares ? listWorkspaceShares(workspace.workspaceId) : Promise.resolve([]),
+    platformOwner ? listAccountInvites() : Promise.resolve([]),
   ]);
   const canManageMembers = workspace.isOwner || workspace.permissions.includes("members.manage");
   const slots = workspaceSlotState({
@@ -127,7 +137,14 @@ export async function WorkspaceAdmin({
                           เก็บถาวร
                         </button>
                       </form>
-                    ) : null}
+                    ) : (
+                      <form action={leaveWorkspace} className="inline-form">
+                        <input type="hidden" name="id" value={membership.workspaceId} />
+                        <button className="mini-btn danger" type="submit">
+                          Leave
+                        </button>
+                      </form>
+                    )}
                   </td>
                 </tr>
               ))}
@@ -187,7 +204,7 @@ export async function WorkspaceAdmin({
             <b>ลิงก์เชิญ workspace (ใช้ได้ครั้งเดียว)</b>
             <input
               readOnly
-              value={`/live/join/${generatedWorkspaceInvite}`}
+              value={`${siteBase}/live/join/${generatedWorkspaceInvite}`}
               aria-label="workspace invite link"
             />
           </div>
@@ -314,7 +331,11 @@ export async function WorkspaceAdmin({
           {shareLink ? (
             <div className="invite-link">
               <b>ลิงก์แชร์ลูกค้า (แสดงครั้งเดียว)</b>
-              <input readOnly value={`/share/${shareLink}`} aria-label="client share link" />
+              <input
+                readOnly
+                value={`${siteBase}/share/${shareLink}`}
+                aria-label="client share link"
+              />
             </div>
           ) : null}
           {shares.length ? (
@@ -435,7 +456,7 @@ export async function WorkspaceAdmin({
               <b>ลิงก์สมัคร account (หนึ่งอีเมล หนึ่งครั้ง)</b>
               <input
                 readOnly
-                value={`/join/${generatedAccountInvite}`}
+                value={`${siteBase}/join/${generatedAccountInvite}`}
                 aria-label="account invite link"
               />
             </div>
@@ -451,6 +472,27 @@ export async function WorkspaceAdmin({
               สร้างลิงก์สมัคร
             </button>
           </form>
+          {accountInvites.length ? (
+            <div className="workspace-sub">
+              <b>Account invites ที่ยังไม่ถูกใช้</b>
+              <ul className="latest-list">
+                {accountInvites.map((invite) => (
+                  <li key={invite.id}>
+                    <span>
+                      {invite.email ?? "Open link (first email binds)"} · expires{" "}
+                      {new Date(invite.expiresAt).toLocaleDateString("en-US")}
+                    </span>
+                    <form action={revokeAccountInviteAction}>
+                      <input type="hidden" name="id" value={invite.id} />
+                      <button className="mini-btn danger" type="submit">
+                        Revoke
+                      </button>
+                    </form>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
           <p className="chart-note">
             สร้างใหม่ทีละคน: ผู้รับเปิดลิงก์ → กรอกอีเมล → กด magic link ยืนยัน → ตั้งรหัสผ่าน → ได้ workspace
             ว่างของตัวเอง · <Link href="/login">ไปหน้า login</Link>

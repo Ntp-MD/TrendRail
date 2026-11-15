@@ -15,6 +15,7 @@ const ERRORS: Record<string, string> = {
   password: "รหัสผ่านต้องยาวอย่างน้อย 8 ตัวอักษร",
   confirm: "รหัสผ่านทั้งสองช่องไม่ตรงกัน",
   claimed: "ลิงก์เชิญนี้ถูกใช้ไปแล้ว",
+  "has-workspace": "อีเมลนี้มี workspace ของตัวเองแล้ว — ไม่สามารถใช้ account invite ซ้ำได้",
 };
 
 export default async function JoinAccountPage({

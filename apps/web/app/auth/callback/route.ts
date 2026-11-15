@@ -3,6 +3,13 @@ import { NextResponse } from "next/server";
 import { canAppAccess } from "@/lib/auth/app-access";
 import { loginPath, safeNext } from "@/lib/auth/next";
 import { createSupabaseServerClient } from "@/lib/supabase/ssr";
+import { lookupAccountInvite } from "@/lib/workspaces/invites";
+import { normalizeEmail } from "@/lib/workspaces/invites-core";
+
+function inviteTokenFromNext(next: string): string | null {
+  const match = /^\/join\/([A-Za-z0-9_-]+)\/complete$/.exec(next);
+  return match?.[1] ?? null;
+}
 
 export async function GET(request: Request) {
   const url = new URL(request.url);
@@ -26,16 +33,31 @@ export async function GET(request: Request) {
   const { data, error } = code
     ? await supabase.auth.exchangeCodeForSession(code)
     : await supabase.auth.verifyOtp({ token_hash: tokenHash!, type: otpType as "magiclink" });
+  const inviteToken = inviteTokenFromNext(next);
   if (error) {
-    return NextResponse.redirect(
-      new URL(loginPath({ error: "This login link is invalid or expired.", next }), url.origin),
-    );
+    const target = inviteToken
+      ? new URL(`/join/${inviteToken}?error=session`, url.origin)
+      : new URL(loginPath({ error: "This login link is invalid or expired.", next }), url.origin);
+    return NextResponse.redirect(target);
   }
 
-  // Invite completion happens before the account has a workspace; the complete page checks
-  // the invite/email binding itself.
-  const inviteCompletion = next.startsWith("/join/") && next.endsWith("/complete");
-  if (!inviteCompletion && !(await canAppAccess(data.user?.id, data.user?.email))) {
+  // Invite completion happens before the account has a workspace. Verify that this session's
+  // verified email is the one bound to the invite before skipping the membership gate.
+  if (inviteToken) {
+    const invite = await lookupAccountInvite(inviteToken);
+    const email = data.user?.email ?? "";
+    if (
+      invite?.state !== "valid" ||
+      !invite.email ||
+      normalizeEmail(invite.email) !== normalizeEmail(email)
+    ) {
+      await supabase.auth.signOut({ scope: "local" });
+      return NextResponse.redirect(new URL(`/join/${inviteToken}?error=bound`, url.origin));
+    }
+    return NextResponse.redirect(new URL(next, url.origin));
+  }
+
+  if (!(await canAppAccess(data.user?.id, data.user?.email))) {
     await supabase.auth.signOut({ scope: "local" });
     return NextResponse.redirect(
       new URL(loginPath({ error: "This account does not have access.", next }), url.origin),

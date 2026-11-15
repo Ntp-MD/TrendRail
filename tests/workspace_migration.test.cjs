@@ -11,10 +11,19 @@ function has(pattern) {
   assert.match(sql, pattern);
 }
 
-test("migration is marked draft and non-destructive", () => {
-  has(/DRAFT for review/i);
+test("migration is non-destructive", () => {
   assert.doesNotMatch(sql, /drop\s+table\s+public\.(items|profiles|jobs|collector_records)/i);
   has(/restore from the pre-migration backup/i);
+});
+
+test("invite-auth migration adds nullable email and claim columns", () => {
+  const inviteSql = fs.readFileSync(
+    path.resolve(__dirname, "..", "supabase/migrations/20261115000200_invite_auth.sql"),
+    "utf8",
+  );
+  assert.match(inviteSql, /alter table public\.account_invites alter column email drop not null/i);
+  assert.match(inviteSql, /claimed_by uuid references auth\.users/i);
+  assert.match(inviteSql, /claimed_at timestamptz/i);
 });
 
 test("core workspace tables and invite tables exist", () => {

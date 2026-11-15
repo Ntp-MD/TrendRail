@@ -8,6 +8,18 @@ import { supabaseAdmin } from "@/lib/supabase/server";
  * Give a verified new account its own empty data bucket. Idempotent: an account that already
  * owns an active workspace is not given a second one by an invite completion.
  */
+export async function hasActiveOwnedWorkspace(userId: string): Promise<boolean> {
+  const { data, error } = await supabaseAdmin()
+    .from("workspaces")
+    .select("id")
+    .eq("owner_id", userId)
+    .is("deleted_at", null)
+    .limit(1)
+    .maybeSingle();
+  if (error) throw new Error(`workspace lookup: ${error.message}`);
+  return Boolean(data);
+}
+
 export async function ensurePersonalWorkspace(
   userId: string,
   name = "My workspace",

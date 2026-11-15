@@ -51,7 +51,10 @@ export async function runJob(job: JobLike, attempts: number, deps: RunnerDeps): 
     if (!endpoint) throw new Error(`unknown job kind: ${job.kind}`);
     const res = await deps.fetch(`${deps.api}${endpoint}`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        ...(job.workspace_id ? { "X-TrendRail-Workspace": job.workspace_id } : {}),
+      },
       body: JSON.stringify(body),
     });
     if (!res.ok) throw new Error(`fetch ${res.status}: ${(await res.text()).slice(0, 200)}`);

@@ -4,7 +4,11 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { createSupabaseServerClient } from "@/lib/supabase/ssr";
-import { bindAccountInviteEmail, lookupAccountInvite } from "@/lib/workspaces/invites";
+import {
+  bindAccountInviteEmail,
+  lookupAccountInvite,
+  releaseAccountInviteEmail,
+} from "@/lib/workspaces/invites";
 import { isValidEmail, normalizeEmail } from "@/lib/workspaces/invites-core";
 
 function siteUrl(requestHeaders: Headers): string {
@@ -27,6 +31,7 @@ export async function sendAccountInviteLink(form: FormData): Promise<void> {
 
   const invite = await lookupAccountInvite(token);
   if (invite?.state !== "valid") redirect(`${back}?error=invalid`);
+  const wasOpen = !invite.email;
   const email = normalizeEmail(invite.email ?? rawEmail);
   if (!isValidEmail(email)) redirect(`${back}?error=email`);
   if (invite.email && normalizeEmail(invite.email) !== email) {
@@ -53,6 +58,7 @@ export async function sendAccountInviteLink(form: FormData): Promise<void> {
   });
   if (error) {
     console.error("invite signInWithOtp failed:", error.message);
+    if (wasOpen) await releaseAccountInviteEmail(token, email);
     redirect(`${back}?error=send`);
   }
 

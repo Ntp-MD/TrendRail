@@ -55,6 +55,14 @@ class Handler(BaseHTTPRequestHandler):
         self.request_id = uuid.uuid4().hex[:12]
         super().handle_one_request()
 
+    def parse_request(self) -> bool:
+        # Headers exist only after parse_request; setting the context any later leaks the
+        # previous request's workspace on keep-alive connections.
+        ok = super().parse_request()
+        if ok:
+            db.set_workspace_id(self.headers.get("X-TrendRail-Workspace"))
+        return ok
+
     def log_message(self, fmt: str, *args) -> None:
         print(
             json.dumps(
@@ -73,7 +81,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(204)
         _cors(self)
         self.send_header("Access-Control-Allow-Methods", "GET,POST,PUT,DELETE,OPTIONS")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type, X-TrendRail-Workspace")
         self.send_header("Content-Length", "0")
         self.end_headers()
 

@@ -11,7 +11,7 @@ import { DEFAULT_NEXT, loginPath, safeNext } from "@/lib/auth/next";
 import { createSupabaseServerClient } from "@/lib/supabase/ssr";
 import { appVariant } from "@/lib/variant";
 
-import { signInWithGoogle, signInWithPassword } from "./actions";
+import { requestPasswordReset, signInWithGoogle, signInWithPassword } from "./actions";
 
 export const dynamic = "force-dynamic";
 
@@ -23,12 +23,12 @@ export const metadata = {
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string; next?: string }>;
+  searchParams: Promise<{ error?: string; next?: string; reset?: string }>;
 }) {
   const variant = appVariant();
   if (variant !== "prod") redirect(variant === "mockup" ? "/" : "/live");
 
-  const { error, next } = await searchParams;
+  const { error, next, reset } = await searchParams;
   const target = safeNext(next);
   const mockupUrl = process.env.NEXT_PUBLIC_MOCKUP_URL ?? "https://trendrail-mockup.vercel.app";
 
@@ -127,6 +127,12 @@ export default async function LoginPage({
               </p>
             </div>
 
+            {reset ? (
+              <div className="login-alert login-alert-ok" role="status">
+                If that email has an account, a password reset link is on its way. Open it on
+                this device, then set a new password in Settings.
+              </div>
+            ) : null}
             {error ? (
               <div className="login-alert login-alert-err" role="alert">
                 {error}
@@ -193,6 +199,19 @@ export default async function LoginPage({
                 Continue with Google
               </button>
             </form>
+
+            <details className="login-reset">
+              <summary>Forgot password?</summary>
+              <form action={requestPasswordReset} className="login-form">
+                <label>
+                  Email
+                  <input name="email" type="email" autoComplete="email" required />
+                </label>
+                <button className="btn btn-ghost" type="submit">
+                  Send password reset link
+                </button>
+              </form>
+            </details>
 
             <p className="chart-note">
               New here? Account creation is invite-only. Ask the owner for your personal invite

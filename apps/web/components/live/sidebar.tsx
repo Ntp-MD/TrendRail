@@ -47,11 +47,9 @@ const LOCKED = [
 export function Sidebar({
   counts,
   writable = true,
-  clientSummary = false,
 }: {
   counts: { items: number; sources: number; archive: number; ads: number };
   writable?: boolean;
-  clientSummary?: boolean;
 }) {
   const t = useT();
   const path = usePathname();
@@ -93,7 +91,7 @@ export function Sidebar({
             {item.href === "/live/archive" && <span className="badge-n">{counts.archive}</span>}
           </Link>
         ))}
-        <Link href={withScope("/live/ads")}>
+        <Link href="/live/ads">
           <svg
             viewBox="0 0 24 24"
             fill="none"
@@ -187,11 +185,6 @@ export function Sidebar({
               {t("ออกจากระบบ")}
             </button>
           </form>
-        ) : null}
-        {clientSummary ? (
-          <Link className="ver-legal" href="/live/summary" target="_blank" rel="noopener">
-            {t("หน้าสรุปสำหรับลูกค้า →")}
-          </Link>
         ) : null}
         <Link className="ver-legal" href="/privacy">
           Privacy &amp; cookies

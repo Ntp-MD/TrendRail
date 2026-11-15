@@ -68,7 +68,14 @@ export default async function SettingsPage({
     // The layout/proxy already guards this page; keep the section read-only.
   }
 
-  const ownerLabel = isOwner(accountId) ? "Owner" : accountEmail !== "—" ? "Invited member" : "—";
+  const workspaceRole = workspaceContext.workspace
+    ? workspaceContext.workspace.isOwner
+      ? "Workspace owner"
+      : (workspaceContext.workspace.roleName ?? "Member")
+    : null;
+  const ownerLabel = isOwner(accountId)
+    ? "Owner"
+    : (workspaceRole ?? (accountEmail !== "—" ? "Invited member" : "—"));
 
   return (
     <section className="page active" id="page-settings">

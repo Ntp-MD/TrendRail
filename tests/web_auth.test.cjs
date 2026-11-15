@@ -21,6 +21,12 @@ function load(relativePath, mocks = {}) {
     if (id === "@/lib/auth/app-access") {
       return { canAppAccess: async (userId, email) => owner.canAccess(userId, email) };
     }
+    if (id === "@/lib/workspaces/invites") {
+      return { lookupAccountInvite: async () => null };
+    }
+    if (id === "@/lib/workspaces/invites-core") {
+      return { normalizeEmail: (value) => String(value).trim().toLowerCase() };
+    }
     return require(id);
   };
   loaded._compile(compiled, filename);
@@ -226,6 +232,46 @@ test("invite mode lets an allowlisted callback through", async () => {
   assert.equal(response.location, "https://example.test/live");
   delete process.env.ALLOW_INVITED_USERS;
   delete process.env.INVITED_EMAILS;
+});
+
+test("invite callback only skips membership for the bound verified email", async () => {
+  process.env.SUPABASE_USER_ID = "owner-id";
+  let user = { id: "invite-id", email: "invitee@example.test" };
+  let signedOut = 0;
+  const auth = {
+    exchangeCodeForSession: async () => ({ data: { user }, error: null }),
+    verifyOtp: async () => ({ data: { user }, error: null }),
+    signOut: async () => {
+      signedOut += 1;
+    },
+  };
+  let boundEmail = "invitee@example.test";
+  const { GET } = load("apps/web/app/auth/callback/route.ts", {
+    "next/server": { NextResponse: Response },
+    "@/lib/auth/next": next,
+    "@/lib/auth/owner": owner,
+    "@/lib/supabase/ssr": { createSupabaseServerClient: async () => ({ auth }) },
+    "@/lib/workspaces/invites": {
+      lookupAccountInvite: async () => ({
+        state: "valid",
+        email: boundEmail,
+        claimedBy: null,
+      }),
+    },
+  });
+  const nextPath = encodeURIComponent("/join/token123/complete");
+  const ok = await GET(
+    request(`https://example.test/auth/callback?code=valid&next=${nextPath}`),
+  );
+  assert.equal(ok.location, "https://example.test/join/token123/complete");
+  assert.equal(signedOut, 0);
+
+  boundEmail = "other@example.test";
+  const mismatch = await GET(
+    request(`https://example.test/auth/callback?code=valid&next=${nextPath}`),
+  );
+  assert.equal(new URL(mismatch.location).searchParams.get("error"), "bound");
+  assert.equal(signedOut, 1);
 });
 
 test("Google sign-in starts the PKCE flow with a safe callback", async () => {

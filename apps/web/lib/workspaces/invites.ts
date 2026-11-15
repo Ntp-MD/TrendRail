@@ -201,6 +201,58 @@ export async function bindAccountInviteEmail(token: string, rawEmail: string): P
   return email;
 }
 
+export type PendingAccountInvite = {
+  id: string;
+  email: string | null;
+  expiresAt: string;
+  createdAt: string;
+};
+
+/** Platform owner view of account invites that can still be revoked. */
+export async function listAccountInvites(): Promise<PendingAccountInvite[]> {
+  const { data, error } = await supabaseAdmin()
+    .from("account_invites")
+    .select("id,email,expires_at,created_at")
+    .is("used_at", null)
+    .is("revoked_at", null)
+    .order("created_at", { ascending: false });
+  if (error) throw new Error(`account invites: ${error.message}`);
+  return (
+    (data ?? []) as unknown as {
+      id: string;
+      email: string | null;
+      expires_at: string;
+      created_at: string;
+    }[]
+  ).map((row) => ({
+    id: row.id,
+    email: row.email,
+    expiresAt: row.expires_at,
+    createdAt: row.created_at,
+  }));
+}
+
+export async function revokeAccountInvite(id: string): Promise<void> {
+  const { error } = await supabaseAdmin()
+    .from("account_invites")
+    .update({ revoked_at: new Date().toISOString() })
+    .eq("id", id)
+    .is("used_at", null);
+  if (error) throw new Error(error.message);
+}
+
+/** Undo a failed first bind so a typo'd email does not consume the invite forever. */
+export async function releaseAccountInviteEmail(token: string, rawEmail: string): Promise<void> {
+  const email = normalizeEmail(rawEmail);
+  if (!isOpaqueToken(token)) return;
+  await supabaseAdmin()
+    .from("account_invites")
+    .update({ email: null })
+    .eq("token_hash", hashOpaqueToken(token))
+    .eq("email", email)
+    .is("used_at", null);
+}
+
 /** One shot: mark the invite used for the verified session email. Returns the invite id. */
 export async function claimAccountInvite(input: {
   token: string;

@@ -16,58 +16,6 @@ function color(source: string, index: number): string {
   return `var(${token})`;
 }
 
-export function Donut({ share }: { share: [string, number][] }) {
-  const total = share.reduce((sum, [, value]) => sum + value, 0);
-  const radius = 52;
-  const circumference = 2 * Math.PI * radius;
-  let offset = 0;
-
-  return (
-    <div>
-      <div className="donut-wrap">
-        <svg className="donut" viewBox="0 0 140 140" role="img" aria-label="สัดส่วนรายการตามแหล่งข่าว">
-          <circle cx="70" cy="70" r={radius} fill="none" stroke="var(--line-2)" strokeWidth="16" />
-          {total > 0 &&
-            share.map(([source, value], index) => {
-              const length = (value / total) * circumference;
-              const dash = `${length} ${circumference - length}`;
-              const el = (
-                <circle
-                  key={source}
-                  cx="70"
-                  cy="70"
-                  r={radius}
-                  fill="none"
-                  stroke={color(source, index)}
-                  strokeWidth="16"
-                  strokeDasharray={dash}
-                  strokeDashoffset={-offset}
-                  transform="rotate(-90 70 70)"
-                />
-              );
-              offset += length;
-              return el;
-            })}
-        </svg>
-        <div className="kpi-vals">
-          <div className="big">{total.toLocaleString("en-US")}</div>
-          <div className="delta">
-            <small>สัดส่วนรายการตามแหล่งข่าว</small>
-          </div>
-        </div>
-      </div>
-      <div className="donut-legend">
-        {share.map(([source, value], index) => (
-          <span key={source} className="legend-item">
-            <i style={{ background: color(source, index) }} />
-            {sourceLabel(source)} {total ? Math.round((value / total) * 100) : 0}%
-          </span>
-        ))}
-      </div>
-    </div>
-  );
-}
-
 export function Bars({ share }: { share: [string, number][] }) {
   const max = Math.max(1, ...share.map(([, value]) => value));
   if (!share.length) return <div className="empty">No data yet</div>;

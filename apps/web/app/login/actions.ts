@@ -49,6 +49,28 @@ export async function signInWithGoogle(form: FormData): Promise<void> {
   redirect(data.url);
 }
 
+export async function requestPasswordReset(form: FormData): Promise<void> {
+  const email = String(form.get("email") ?? "")
+    .trim()
+    .toLowerCase();
+  if (!email.includes("@")) {
+    redirect(loginPath({ error: "Enter a valid email address." }));
+  }
+
+  const requestHeaders = await headers();
+  const callback = new URL(`${siteUrl(requestHeaders)}/auth/callback`);
+  callback.searchParams.set("next", "/live/settings");
+  const supabase = await createSupabaseServerClient();
+  const { error } = await supabase.auth.resetPasswordForEmail(email, {
+    redirectTo: callback.toString(),
+  });
+  if (error) {
+    console.error("resetPasswordForEmail failed:", error.message);
+    redirect(loginPath({ error: "Could not send the reset link. Try again." }));
+  }
+  redirect(loginPath({ reset: true }));
+}
+
 export async function signInWithPassword(form: FormData): Promise<void> {
   const email = String(form.get("email") ?? "")
     .trim()
