@@ -19,7 +19,9 @@ class WorkspaceScopeTest(unittest.TestCase):
     def test_legacy_owner_mode_has_no_filter_and_old_conflict_key(self) -> None:
         self.assertIsNone(db.workspace_id())
         self.assertEqual(db.workspace_filter(), "")
-        self.assertEqual(db.scope_conflict("user_id,keyword,canonical_url"), "user_id,keyword,canonical_url")
+        self.assertEqual(
+            db.scope_conflict("user_id,keyword,canonical_url"), "user_id,keyword,canonical_url"
+        )
 
     def test_workspace_mode_scopes_filters_and_conflict_keys(self) -> None:
         db.set_workspace_id("11111111-1111-1111-1111-111111111111")
