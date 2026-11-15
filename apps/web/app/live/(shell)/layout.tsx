@@ -16,9 +16,9 @@ import { getCounts } from "@/lib/data/counts";
 import { latestItemAt } from "@/lib/data/freshness";
 import { listProfiles } from "@/lib/data/live";
 import { createSupabaseServerClient } from "@/lib/supabase/ssr";
+import { readToast } from "@/lib/toast";
 import type { Profile } from "@/lib/types";
 import { appVariant, isWritable } from "@/lib/variant";
-import { readToast } from "@/lib/toast";
 import { getWorkspaceContext } from "@/lib/workspaces/context";
 import { workspaceSlotState } from "@/lib/workspaces/limits";
 

@@ -6,9 +6,9 @@ import { createCollectJob } from "@/lib/data/jobs";
 import { logEvent } from "@/lib/log-event";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { createSupabaseServerClient } from "@/lib/supabase/ssr";
+import { flashToast } from "@/lib/toast";
 import { assertWritable } from "@/lib/variant";
 import { requireWorkspacePermission, writeScope } from "@/lib/workspaces/scoped";
-import { flashToast } from "@/lib/toast";
 
 /** Collectors the worker should run from this button; same list the worker schedules. */
 function collectConnectors(): string[] {

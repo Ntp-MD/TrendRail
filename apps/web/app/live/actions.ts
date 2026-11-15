@@ -5,9 +5,9 @@ import { redirect } from "next/navigation";
 
 import { createFetchJob } from "@/lib/data/jobs";
 import { logEvent } from "@/lib/log-event";
+import { flashToast } from "@/lib/toast";
 import { assertWritable } from "@/lib/variant";
 import { requireWorkspacePermission } from "@/lib/workspaces/scoped";
-import { flashToast } from "@/lib/toast";
 
 export async function enqueueFetch(form: FormData): Promise<void> {
   assertWritable();

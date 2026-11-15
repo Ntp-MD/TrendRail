@@ -8,6 +8,7 @@ import { redirect } from "next/navigation";
 
 import { requirePlatformOwner } from "@/lib/auth/platform";
 import { supabaseAdmin } from "@/lib/supabase/server";
+import { flashToast } from "@/lib/toast";
 import { getWorkspaceContext, type WorkspaceContext } from "@/lib/workspaces/context";
 import {
   acceptWorkspaceInvite,
@@ -25,7 +26,6 @@ import {
 import { WORKSPACE_COOKIE } from "@/lib/workspaces/selection";
 import { createWorkspaceShare, revokeWorkspaceShare } from "@/lib/workspaces/shares";
 import { normalizeKeywordScope } from "@/lib/workspaces/shares-core";
-import { flashToast } from "@/lib/toast";
 
 async function workspaceContext(): Promise<
   WorkspaceContext & { workspace: NonNullable<WorkspaceContext["workspace"]> }
