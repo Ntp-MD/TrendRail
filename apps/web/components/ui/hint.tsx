@@ -7,8 +7,8 @@ export function Hint({ text }: { text: string }) {
   const t = useT();
   const label = t(text);
   return (
-    <span className="hint" tabIndex={0} role="note" aria-label={label} data-hint={label}>
+    <button className="hint" type="button" aria-label={label} data-hint={label}>
       ?
-    </span>
+    </button>
   );
 }
