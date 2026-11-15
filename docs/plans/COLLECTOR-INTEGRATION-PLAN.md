@@ -83,7 +83,7 @@ and its approval list. Status history lives here instead of a separate notes fil
 ### C. Known gaps in shipped collector work
 
 5. **Source health — implemented and deployed.**
-   [`sources/page.tsx`](../../apps/web/app/live/(shell)/sources/page.tsx) lists configured sources
+   [`sources/page.tsx`](../../apps/web/app/live/%28shell%29/sources/page.tsx) lists configured sources
    even with zero items and labels OK, empty, rate-limited, blocked, parsing, error, not-run,
    and stale (older than 48 hours). The count is the last run's written records. In `prod`
    the owner also sees latest-run accepted/rejected totals and reasons, summed across keyword

@@ -30,10 +30,10 @@ Account (auth user)
 | D2 | Roles | **Custom roles per workspace**, from a fixed permission catalog |
 | D3 | Workspace owner | **Exactly one owner** per workspace |
 | D4 | Client sharing | See recommendation in section 6 |
-| D5 | Quota/billing | See recommendation in section 7 |
+| D5 | Quota/billing | **No paid plan in v1.** Per-account hard limits: **3 owned workspaces** and **2 memberships in other accounts' workspaces** (own workspaces do not count) |
 | D6 | Invite system | Owner can **generate an invite link, then copy/send it**; accounts are invite-only |
 
-## 3. Recommended answers for D4 and D5
+## 3. D4 recommendation and D5 decision
 
 ### D4 — Sharing (recommended: revocable share links + optional viewer membership)
 
@@ -54,14 +54,31 @@ Security requirements for share links: random token (stored hashed), single work
 scope, optional expiry, revocable, `noindex`, rate-limited, no write paths, no owner
 diagnostics. Print/PDF stays.
 
-### D5 — Quota/billing (recommended: billing at account, usage metering and limits at workspace)
+### D5 — Limits (decided: no paid plan; account-level workspace caps)
 
-- The **account** owns the subscription/credits and pays.
-- Each **workspace** has its own limits and counters: items stored, collect runs per day,
-  members, storage/asset bytes, share links.
-- One owner can have several workspaces; limits are enforced per workspace so one bucket
-  cannot starve another. A pooled/team plan can come later without changing the data model.
-- Keep enforcement server-side (worker + API), show usage in Settings per workspace.
+No subscription or payment integration in v1. Limits are per **account**, not per seat:
+
+| Limit | Value | Counting rule |
+|---|---|---|
+| Owned workspaces | **3** | workspaces where `owner_id = account` and `deleted_at is null` |
+| Memberships in other accounts' workspaces | **2** | active `workspace_members` rows where the workspace owner is someone else |
+| Memberships in own workspaces | not limited by the 2 | an owner is implicit owner-member of their own workspaces |
+
+So one account can be in at most **5 workspaces total** (3 owned + 2 invited). Used slots are
+freed when a workspace is archived/deleted or when the account leaves/is removed from an
+invited workspace.
+
+Enforcement rules:
+
+- Creating the 4th owned workspace returns a clear “3/3 workspaces used” message.
+- Accepting a third membership in someone else's workspace returns “2/2 shared workspaces
+  used”; the invite stays valid until it expires/revoked, and the user can leave another
+  workspace then retry.
+- Enforce in the database transaction (function/trigger) that creates a workspace or accepts
+  an invite, not only in the UI, so two concurrent requests cannot exceed the caps.
+- v1 limits are config constants (`MAX_OWNED_WORKSPACES=3`, `MAX_MEMBER_WORKSPACES=2`) with
+  a future per-account override table; no billing changes are needed to move later.
+- Settings shows usage (“2/3 owned · 1/2 shared”) and the reason a create/invite is blocked.
 
 ## 4. Roles and permissions (custom roles, fixed catalog)
 
@@ -116,12 +133,17 @@ Existing data tables gain `workspace_id uuid not null references workspaces(id)`
 Unique keys become workspace-scoped, e.g. the intended
 `(workspace_id, keyword_key, canonical_url)` and `(workspace_id, keyword)` for profiles.
 
-RLS helpers:
+RLS/limit helpers:
 
 ```
 is_workspace_member(workspace_id uuid) returns bool   -- security definer, stable
 has_workspace_permission(workspace_id uuid, permission text) returns bool
+assert_account_workspace_limits(user_id uuid)         -- called transactionally by the
+                                                      -- workspace-create and invite-accept RPCs
 ```
+
+Limits are enforced in SQL (table counts inside the create/accept transaction), so concurrent
+requests cannot exceed the 3-owned / 2-shared caps. No extra limit table is required in v1.
 
 Every workspace table policy: members can `select`; write policies require the matching
 permission; owner bypasses through membership role. `service_role` keeps worker/server
@@ -176,7 +198,9 @@ Needed because signup is invite-only and workspace invites require an existing a
 5. **Exports/live**: exports scoped to the active workspace; share route replaces the global
    client summary env whitelist.
 6. **Tests**: unit tests for permissions/token parsing; SQL/RLS isolation tests with two
-   accounts and two workspaces (read/write must fail cross-workspace); E2E two-account smoke.
+   accounts and two workspaces (read/write must fail cross-workspace); limit tests (4th owned
+   workspace and 3rd shared membership rejected, leaving/archive frees a slot, concurrent
+   create/accept cannot exceed the cap); E2E two-account smoke.
 
 ## 9. Migration and rollout phases
 
@@ -186,7 +210,7 @@ Needed because signup is invite-only and workspace invites require an existing a
 | 1 | Migration: new tables + `workspace_id` nullable, backfill default workspace per existing owner, indexes, RLS helpers; backup first | backfill counts match; rollback rehearsal done |
 | 2 | Enforce `workspace_id NOT NULL`, switch RLS; deploy new app reading workspace context | owner sees identical data; no 500s; two-workspace isolation tests pass |
 | 3 | Members/roles UI + workspace invites + account invites/signup | invite → accept → correct role; revoke works |
-| 4 | Collectors/worker scoping + usage metering and limits | jobs visible only in their workspace; quota blocks enforced |
+| 4 | Collectors/worker scoping + account limits enforcement | jobs visible only in their workspace; 4th owned workspace and 3rd shared membership are rejected transactionally |
 | 5 | Share links + client view migration; decide `live` fate | token link works/revokes; old env path still works until switched |
 | 6 | Hardening: audit, rate limits, exports, docs, rollout | security checklist + E2E green |
 
@@ -201,7 +225,8 @@ verified. This plan does not authorize a migration yet.
 2. Do we need workspace **delete/transfer/export** in v1, or owner-only “archive workspace”
    first?
 3. Share links: need passcode, expiry default, and whether client can download CSV/PDF in v1.
-4. Billing: is there an actual paid plan now, or are quotas just manual limits for the owner?
+4. Does archiving a workspace immediately free the owner's 3-slot allowance, or only permanent
+   deletion? (Recommendation: archiving frees the slot, restoring is blocked while at the cap.)
 5. What happens to the current `live` deployment and `LIVE_CLIENT_*` env config after share
    links ship?
 6. Custom roles: any permissions that must stay owner-only besides delete/transfer/billing?
