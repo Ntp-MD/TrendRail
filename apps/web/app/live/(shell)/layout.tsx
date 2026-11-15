@@ -18,6 +18,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/ssr";
 import type { Profile } from "@/lib/types";
 import { appVariant, isWritable } from "@/lib/variant";
 import { getWorkspaceContext } from "@/lib/workspaces/context";
+import { workspaceSlotState } from "@/lib/workspaces/limits";
 
 export const dynamic = "force-dynamic";
 
@@ -69,6 +70,10 @@ export default async function LiveLayout({ children }: { children: ReactNode }) 
   }
 
   const workspaceContext = await getWorkspaceContext();
+  const workspaceSlots = workspaceSlotState({
+    owned: workspaceContext.memberships.filter((membership) => membership.isOwner).length,
+    shared: workspaceContext.memberships.filter((membership) => !membership.isOwner).length,
+  });
 
   return (
     <>
@@ -90,6 +95,8 @@ export default async function LiveLayout({ children }: { children: ReactNode }) 
                 <WorkspaceSwitcher
                   memberships={workspaceContext.memberships}
                   activeId={workspaceContext.workspace.workspaceId}
+                  canCreate={workspaceSlots.canCreateOwned}
+                  summary={workspaceSlots.summary}
                 />
               ) : null}
               {workspaceContext.enabled && !workspaceContext.workspace ? (

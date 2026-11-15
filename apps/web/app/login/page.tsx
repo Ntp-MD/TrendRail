@@ -6,12 +6,12 @@ import { CookieNotice } from "@/components/cookie-notice";
 import { T } from "@/components/i18n/language-provider";
 import { LanguageToggle } from "@/components/i18n/language-toggle";
 import { PasswordInput } from "@/components/login/password-input";
+import { canAppAccess } from "@/lib/auth/app-access";
 import { DEFAULT_NEXT, loginPath, safeNext } from "@/lib/auth/next";
-import { canAccess } from "@/lib/auth/owner";
 import { createSupabaseServerClient } from "@/lib/supabase/ssr";
 import { appVariant } from "@/lib/variant";
 
-import { signInWithEmail, signInWithGoogle, signInWithPassword } from "./actions";
+import { signInWithGoogle, signInWithPassword } from "./actions";
 
 export const dynamic = "force-dynamic";
 
@@ -23,31 +23,25 @@ export const metadata = {
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ sent?: string; error?: string; next?: string; password?: string }>;
+  searchParams: Promise<{ error?: string; next?: string }>;
 }) {
   const variant = appVariant();
   if (variant !== "prod") redirect(variant === "mockup" ? "/" : "/live");
 
-  const { sent, error, next, password } = await searchParams;
+  const { error, next } = await searchParams;
   const target = safeNext(next);
   const mockupUrl = process.env.NEXT_PUBLIC_MOCKUP_URL ?? "https://trendrail-mockup.vercel.app";
 
   // Old bookmarks such as /login?next=%2Flive should land on the clean /login.
   if (next && target === DEFAULT_NEXT) {
-    redirect(
-      loginPath({
-        sent: Boolean(sent),
-        error,
-        password: Boolean(password),
-      }),
-    );
+    redirect(loginPath({ error }));
   }
 
   const supabase = await createSupabaseServerClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (canAccess(user?.id, user?.email)) redirect(target);
+  if (await canAppAccess(user?.id, user?.email)) redirect(target);
 
   return (
     <>
@@ -109,7 +103,7 @@ export default async function LoginPage({
                 >
                   <path d="M20 6 9 17l-5-5" />
                 </svg>
-                Magic-link access with password fallback
+                Invite-only accounts · password or Google sign-in
               </li>
             </ul>
           </div>
@@ -128,17 +122,11 @@ export default async function LoginPage({
               <span className="login-eyebrow">Owner access</span>
               <h2 id="login-title">Sign in to TrendRail</h2>
               <p>
-                {password
-                  ? "Continue with Google, or use the owner email and password."
-                  : "Continue with Google, or use the owner email. We send a one-time link — no password is stored."}
+                Sign in with your password or Google. New accounts are created only through an
+                invite link from the owner — magic-link login is disabled.
               </p>
             </div>
 
-            {sent ? (
-              <div className="login-alert login-alert-ok" role="status">
-                Check your inbox. The link expires shortly.
-              </div>
-            ) : null}
             {error ? (
               <div className="login-alert login-alert-err" role="alert">
                 {error}
@@ -156,45 +144,26 @@ export default async function LoginPage({
               </div>
             ) : null}
 
-            {password ? (
-              <form action={signInWithPassword} className="login-form">
-                <input type="hidden" name="next" value={target} />
-                <label>
-                  Owner email
-                  <input
-                    name="email"
-                    type="email"
-                    autoComplete="email"
-                    placeholder="owner@email.com"
-                    required
-                  />
-                </label>
-                <label htmlFor="login-password">
-                  Password
-                  <PasswordInput id="login-password" />
-                </label>
-                <button className="btn btn-primary" type="submit">
-                  Sign in with password
-                </button>
-              </form>
-            ) : (
-              <form action={signInWithEmail} className="login-form">
-                <input type="hidden" name="next" value={target} />
-                <label>
-                  Owner email
-                  <input
-                    name="email"
-                    type="email"
-                    autoComplete="email"
-                    placeholder="owner@email.com"
-                    required
-                  />
-                </label>
-                <button className="btn btn-primary" type="submit">
-                  Send magic link
-                </button>
-              </form>
-            )}
+            <form action={signInWithPassword} className="login-form">
+              <input type="hidden" name="next" value={target} />
+              <label>
+                Email
+                <input
+                  name="email"
+                  type="email"
+                  autoComplete="email"
+                  placeholder="you@email.com"
+                  required
+                />
+              </label>
+              <label htmlFor="login-password">
+                Password
+                <PasswordInput id="login-password" />
+              </label>
+              <button className="btn btn-primary" type="submit">
+                Sign in with password
+              </button>
+            </form>
 
             <div className="login-divider">
               <span>or</span>
@@ -225,15 +194,10 @@ export default async function LoginPage({
               </button>
             </form>
 
-            {password ? (
-              <Link className="login-alt" href={loginPath({ next: target })}>
-                Use a magic link instead
-              </Link>
-            ) : (
-              <Link className="login-alt" href={loginPath({ password: true, next: target })}>
-                Use a password instead
-              </Link>
-            )}
+            <p className="chart-note">
+              New here? Account creation is invite-only. Ask the owner for your personal invite
+              link, then open it to verify your email.
+            </p>
 
             <div className="login-demo">
               <span className="login-demo-label">

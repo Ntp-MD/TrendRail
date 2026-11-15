@@ -41,6 +41,18 @@ export function inviteMatchesEmail(invite: InviteInvitation, email: string): boo
   return normalizeEmail(invite.email) === normalizeEmail(email);
 }
 
+/** An open invite accepts one email; a bound invite accepts only the same email. */
+export function canBindInviteEmail(invite: InviteInvitation, rawEmail: string): boolean {
+  if (inviteState(invite) !== "valid") return false;
+  if (!invite.email) return isValidEmail(rawEmail);
+  return normalizeEmail(invite.email) === normalizeEmail(rawEmail);
+}
+
+/** Used/expired/revoked or a different bound email cannot claim. */
+export function canClaimInvite(invite: InviteInvitation, rawEmail: string): boolean {
+  return inviteState(invite) === "valid" && inviteMatchesEmail(invite, rawEmail);
+}
+
 export function inviteExpiryLabel(days: InviteExpiryDays): string {
   return `${days} วัน`;
 }

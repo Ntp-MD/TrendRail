@@ -82,7 +82,7 @@ export async function WorkspaceAdmin({
       : Promise.resolve([] as Awaited<ReturnType<typeof listAccountWorkspaces>>),
     canManageShares ? listWorkspaceShares(workspace.workspaceId) : Promise.resolve([]),
   ]);
-  const canManageMembers = workspace.isOwner || workspace.roleName === "admin";
+  const canManageMembers = workspace.isOwner || workspace.permissions.includes("members.manage");
   const slots = workspaceSlotState({
     owned: memberships.filter((membership) => membership.isOwner).length,
     shared: memberships.filter((membership) => !membership.isOwner).length,
@@ -428,11 +428,11 @@ export async function WorkspaceAdmin({
         <div className="card" style={{ marginTop: 12 }} id="account-invites">
           <div className="card-head">
             <h3>Account invites</h3>
-            <span className="chart-note">invite-only signup · owner only</span>
+            <span className="chart-note">owner only · one link per person</span>
           </div>
           {generatedAccountInvite ? (
             <div className="invite-link">
-              <b>ลิงก์สมัคร account (email-locked, ใช้ได้ครั้งเดียว)</b>
+              <b>ลิงก์สมัคร account (หนึ่งอีเมล หนึ่งครั้ง)</b>
               <input
                 readOnly
                 value={`/join/${generatedAccountInvite}`}
@@ -441,10 +441,6 @@ export async function WorkspaceAdmin({
             </div>
           ) : null}
           <form action={inviteAccount} className="workspace-form">
-            <label>
-              อีเมลผู้รับ
-              <input name="email" type="email" required placeholder="new-member@example.com" />
-            </label>
             <label>
               อายุลิงก์
               <select name="days" defaultValue="7">
@@ -456,8 +452,8 @@ export async function WorkspaceAdmin({
             </button>
           </form>
           <p className="chart-note">
-            ผู้รับเปิดลิงก์ → ตั้งรหัสผ่าน → ระบบสร้าง account และพาเข้า workspace (ต้องมี invite เท่านั้น) ·{" "}
-            <Link href="/login?password=1">ไปหน้า login</Link>
+            สร้างใหม่ทีละคน: ผู้รับเปิดลิงก์ → กรอกอีเมล → กด magic link ยืนยัน → ตั้งรหัสผ่าน → ได้ workspace
+            ว่างของตัวเอง · <Link href="/login">ไปหน้า login</Link>
           </p>
         </div>
       ) : null}

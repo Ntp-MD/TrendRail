@@ -13,6 +13,7 @@ import {
   deleteProfile,
   importItems,
   pruneOld,
+  updateOwnPassword,
 } from "./actions";
 
 export const dynamic = "force-dynamic";
@@ -30,6 +31,8 @@ export default async function SettingsPage({
     workspaceError?: string;
     workspaceArchived?: string;
     workspaceRestored?: string;
+    passwordSet?: string;
+    passwordError?: string;
   }>;
 }) {
   const sp = await searchParams;
@@ -94,6 +97,48 @@ export default async function SettingsPage({
             ? "You own this workspace and its data."
             : "Invited members share this workspace and its data."}
         </p>
+      </div>
+
+      <div className="card" style={{ marginTop: 12 }} id="password">
+        <div className="card-head">
+          <h3>Sign-in password</h3>
+          <span className="chart-note">magic-link login is disabled</span>
+        </div>
+        {sp.passwordSet ? <p className="chart-note">Password updated.</p> : null}
+        {sp.passwordError ? (
+          <p className="chart-note">
+            {sp.passwordError === "confirm"
+              ? "Passwords do not match."
+              : sp.passwordError === "length"
+                ? "Use at least 8 characters."
+                : "Could not update the password. Try again."}
+          </p>
+        ) : null}
+        <form action={updateOwnPassword} className="workspace-form">
+          <label>
+            New password
+            <input
+              name="password"
+              type="password"
+              required
+              minLength={8}
+              autoComplete="new-password"
+            />
+          </label>
+          <label>
+            Confirm password
+            <input
+              name="confirm"
+              type="password"
+              required
+              minLength={8}
+              autoComplete="new-password"
+            />
+          </label>
+          <button className="btn btn-primary" type="submit">
+            Save password
+          </button>
+        </form>
       </div>
 
       {workspaceContext.enabled && workspaceContext.workspace ? (

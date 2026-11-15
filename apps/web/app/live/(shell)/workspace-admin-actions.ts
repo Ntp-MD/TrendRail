@@ -211,9 +211,7 @@ export async function revokeShareLink(form: FormData): Promise<void> {
 
 export async function inviteAccount(form: FormData): Promise<void> {
   const user = await requirePlatformOwner();
-  const email = text(form, "email");
   const token = await createAccountInvite({
-    email,
     days: days(form),
     createdBy: user.id,
   });

@@ -3,6 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
+import { createSupabaseServerClient } from "@/lib/supabase/ssr";
+
 import { createCollectJob } from "@/lib/data/jobs";
 import { logEvent } from "@/lib/log-event";
 import { supabaseAdmin } from "@/lib/supabase/server";
@@ -22,6 +24,20 @@ function list(value: FormDataEntryValue | null): string[] {
     .split(",")
     .map((part) => part.trim())
     .filter(Boolean);
+}
+
+/** Set/replace the signed-in account password (magic-link login is disabled). */
+export async function updateOwnPassword(form: FormData): Promise<void> {
+  const password = String(form.get("password") ?? "");
+  const confirm = String(form.get("confirm") ?? "");
+  if (password.length < 8) redirect("/live/settings?passwordError=length");
+  if (password !== confirm) redirect("/live/settings?passwordError=confirm");
+
+  const supabase = await createSupabaseServerClient();
+  const { error } = await supabase.auth.updateUser({ password });
+  if (error) redirect("/live/settings?passwordError=update");
+  revalidatePath("/live/settings");
+  redirect("/live/settings?passwordSet=1");
 }
 
 export async function createProfile(form: FormData): Promise<void> {

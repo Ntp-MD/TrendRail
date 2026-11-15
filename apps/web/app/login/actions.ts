@@ -3,8 +3,8 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
+import { canAppAccess } from "@/lib/auth/app-access";
 import { DEFAULT_NEXT, loginPath, safeNext } from "@/lib/auth/next";
-import { canAccess } from "@/lib/auth/owner";
 import { createSupabaseServerClient } from "@/lib/supabase/ssr";
 import { appVariant } from "@/lib/variant";
 
@@ -49,36 +49,6 @@ export async function signInWithGoogle(form: FormData): Promise<void> {
   redirect(data.url);
 }
 
-export async function signInWithEmail(form: FormData): Promise<void> {
-  const email = String(form.get("email") ?? "")
-    .trim()
-    .toLowerCase();
-  const next = safeNext(form.get("next"));
-
-  if (!email.includes("@")) {
-    redirect(loginPath({ error: "Enter a valid email address.", next }));
-  }
-
-  const requestHeaders = await headers();
-  const supabase = await createSupabaseServerClient();
-  const callback = new URL(`${siteUrl(requestHeaders)}/auth/callback`);
-  if (next !== DEFAULT_NEXT) callback.searchParams.set("next", next);
-  const { error } = await supabase.auth.signInWithOtp({
-    email,
-    options: {
-      shouldCreateUser: false,
-      emailRedirectTo: callback.toString(),
-    },
-  });
-
-  if (error) {
-    console.error("signInWithOtp failed:", error.message);
-    redirect(loginPath({ error: "Could not send the magic link. Try again.", next }));
-  }
-
-  redirect(loginPath({ sent: true, next }));
-}
-
 export async function signInWithPassword(form: FormData): Promise<void> {
   const email = String(form.get("email") ?? "")
     .trim()
@@ -98,7 +68,7 @@ export async function signInWithPassword(form: FormData): Promise<void> {
     redirect(loginPath({ error: "Invalid email or password.", password: true, next }));
   }
 
-  if (!canAccess(data.user?.id, data.user?.email)) {
+  if (!(await canAppAccess(data.user?.id, data.user?.email))) {
     await supabase.auth.signOut({ scope: "local" });
     redirect(
       loginPath({

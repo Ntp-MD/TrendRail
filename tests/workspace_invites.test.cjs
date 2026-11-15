@@ -55,6 +55,21 @@ test("email lock works for both open and locked invites", () => {
   );
 });
 
+test("open invites bind one email; bound invites accept only that email", () => {
+  const open = invite();
+  assert.equal(core.canBindInviteEmail(open, "member@example.test"), true);
+  assert.equal(core.canBindInviteEmail(open, "not-email"), false);
+  assert.equal(core.canClaimInvite(open, "member@example.test"), true);
+
+  const bound = invite({ email: "Bound@Example.Test" });
+  assert.equal(core.canBindInviteEmail(bound, "bound@example.test"), true);
+  assert.equal(core.canBindInviteEmail(bound, "other@example.test"), false);
+  assert.equal(core.canClaimInvite(bound, "BOUND@example.test"), true);
+  assert.equal(core.canClaimInvite(bound, "other@example.test"), false);
+
+  assert.equal(core.canClaimInvite(invite({ used_at: new Date(NOW).toISOString() }), "a@b.co"), false);
+});
+
 test("invite expiry accepts only the approved day windows", () => {
   assert.equal(core.inviteExpiryAt(7, NOW), "2026-11-22T00:00:00.000Z");
   assert.equal(core.inviteExpiryAt(14, NOW), null);

@@ -15,7 +15,14 @@ function load(relativePath, mocks = {}) {
   const loaded = new Module(filename, module);
   loaded.filename = filename;
   loaded.paths = module.paths;
-  loaded.require = (id) => (Object.hasOwn(mocks, id) ? mocks[id] : require(id));
+  loaded.require = (id) => {
+    if (Object.hasOwn(mocks, id)) return mocks[id];
+    // The app access gate is owner-allowlist only in these fixtures.
+    if (id === "@/lib/auth/app-access") {
+      return { canAppAccess: async (userId, email) => owner.canAccess(userId, email) };
+    }
+    return require(id);
+  };
   loaded._compile(compiled, filename);
   return loaded.exports;
 }
@@ -316,6 +323,11 @@ test("cancelJob requests cancellation for the owner's active job", async () => {
     },
     "@/lib/data/jobs": { createCollectJob: async () => 1 },
     "@/lib/log-event": { logEvent: () => {} },
+    "@/lib/supabase/ssr": {
+      createSupabaseServerClient: async () => ({
+        auth: { updateUser: async () => ({ error: null }) },
+      }),
+    },
     "@/lib/workspaces/scoped": {
       writeScope: async () => ({ workspaceId: null, ownerId: "owner-id" }),
       requireWorkspacePermission: async () => {},
@@ -354,6 +366,11 @@ test("cancelJob rejects invalid ids before touching the database", async () => {
     },
     "@/lib/data/jobs": { createCollectJob: async () => 1 },
     "@/lib/log-event": { logEvent: () => {} },
+    "@/lib/supabase/ssr": {
+      createSupabaseServerClient: async () => ({
+        auth: { updateUser: async () => ({ error: null }) },
+      }),
+    },
     "@/lib/workspaces/scoped": {
       writeScope: async () => ({ workspaceId: null, ownerId: "owner-id" }),
       requireWorkspacePermission: async () => {},
@@ -384,6 +401,11 @@ test("cancelJob is blocked on read-only deployments", async () => {
     },
     "@/lib/data/jobs": { createCollectJob: async () => 1 },
     "@/lib/log-event": { logEvent: () => {} },
+    "@/lib/supabase/ssr": {
+      createSupabaseServerClient: async () => ({
+        auth: { updateUser: async () => ({ error: null }) },
+      }),
+    },
     "@/lib/workspaces/scoped": {
       writeScope: async () => ({ workspaceId: null, ownerId: "owner-id" }),
       requireWorkspacePermission: async () => {},

@@ -2,16 +2,19 @@ import Link from "next/link";
 
 import { lookupAccountInvite } from "@/lib/workspaces/invites";
 
-import { completeAccountSignup } from "./actions";
+import { sendAccountInviteLink } from "./actions";
 
 export const dynamic = "force-dynamic";
 
 const ERRORS: Record<string, string> = {
   invalid: "ลิงก์เชิญไม่ถูกต้อง หมดอายุ หรือถูกใช้ไปแล้ว",
+  email: "กรุณากรอกอีเมลให้ถูกต้อง",
+  bound: "ลิงก์นี้ถูกใช้กับอีเมลอื่นแล้ว — ต้องขอ invite ใหม่จากเจ้าของ",
+  send: "ส่งลิงก์ยืนยันไม่สำเร็จ กรุณาลองใหม่",
+  session: "ลิงก์ยืนยันหมดอายุหรือเปิดไม่ถูกวิธี — กรุณากดลิงก์ในอีเมลใหม่",
   password: "รหัสผ่านต้องยาวอย่างน้อย 8 ตัวอักษร",
   confirm: "รหัสผ่านทั้งสองช่องไม่ตรงกัน",
-  exists: "อีเมลนี้มี account อยู่แล้ว — เข้าสู่ระบบแทน",
-  create: "สร้าง account ไม่สำเร็จ กรุณาลองใหม่",
+  claimed: "ลิงก์เชิญนี้ถูกใช้ไปแล้ว",
 };
 
 export default async function JoinAccountPage({
@@ -19,10 +22,10 @@ export default async function JoinAccountPage({
   searchParams,
 }: {
   params: Promise<{ token: string }>;
-  searchParams: Promise<{ error?: string }>;
+  searchParams: Promise<{ error?: string; sent?: string; email?: string }>;
 }) {
   const { token } = await params;
-  const { error } = await searchParams;
+  const { error, sent, email } = await searchParams;
   const invite = await lookupAccountInvite(token);
   const invalid = invite?.state !== "valid";
 
@@ -34,49 +37,50 @@ export default async function JoinAccountPage({
       <link rel="stylesheet" href="/assets/css/layout.css" />
       <link rel="stylesheet" href="/assets/css/summary.css" />
       <div className="client-card">
-        <h1>สมัครสมาชิก TrendRail</h1>
+        <h1>เข้าร่วม TrendRail</h1>
         {invalid ? (
           <p className="client-empty">ลิงก์เชิญนี้ไม่ถูกต้อง หมดอายุ หรือถูกใช้ไปแล้ว</p>
+        ) : sent ? (
+          <>
+            <p className="client-empty">
+              ส่งลิงก์ยืนยันไปที่ <b>{email ?? invite.email}</b> แล้ว กรุณาเปิดอีเมลและกดลิงก์เพื่อยืนยันตัวตน
+            </p>
+            <p className="client-empty">
+              ลิงก์เชิญนี้ใช้ได้กับอีเมลนี้เท่านั้น — หลังยืนยันแล้วคุณจะได้ workspace ว่างของตัวเอง
+            </p>
+            <p className="client-empty">
+              <Link href="/login">← กลับหน้า login</Link>
+            </p>
+          </>
         ) : (
           <>
             <p className="client-empty">
-              Account นี้เข้าได้เฉพาะเมื่อได้รับคำเชิญเท่านั้น · อีเมลที่ผูกไว้: <b>{invite.email}</b>
+              TrendRail เปิดรับเฉพาะผู้ที่ได้รับ invite จากเจ้าของเท่านั้น กรอกอีเมลเพื่อรับลิงก์ยืนยันตัวตน (magic link)
             </p>
             {error ? <p className="client-empty">{ERRORS[error] ?? "เกิดข้อผิดพลาด"}</p> : null}
-            <form action={completeAccountSignup} className="workspace-form">
+            <form action={sendAccountInviteLink} className="workspace-form">
               <input type="hidden" name="token" value={token} />
               <label>
-                อีเมล
-                <input type="email" value={invite.email} readOnly disabled />
-              </label>
-              <label>
-                ตั้งรหัสผ่าน
+                อีเมลของคุณ
                 <input
-                  name="password"
-                  type="password"
+                  name="email"
+                  type="email"
                   required
-                  minLength={8}
-                  autoComplete="new-password"
-                />
-              </label>
-              <label>
-                ยืนยันรหัสผ่าน
-                <input
-                  name="confirm"
-                  type="password"
-                  required
-                  minLength={8}
-                  autoComplete="new-password"
+                  autoComplete="email"
+                  defaultValue={invite.email ?? ""}
+                  readOnly={Boolean(invite.email)}
+                  placeholder="you@gmail.com"
                 />
               </label>
               <button className="btn btn-primary" type="submit">
-                สมัครและเข้า workspace
+                ส่งลิงก์ยืนยันไปที่อีเมล
               </button>
             </form>
+            <p className="chart-note">ลิงก์เชิญหนึ่งลิงก์ใช้ได้กับหนึ่งอีเมลเท่านั้น และใช้ได้ครั้งเดียว</p>
           </>
         )}
         <p className="client-empty">
-          มี account แล้ว? <Link href="/login?password=1">เข้าสู่ระบบ</Link>
+          มี account แล้ว? <Link href="/login">เข้าสู่ระบบ</Link>
         </p>
       </div>
     </main>

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 
+import { canAppAccess } from "@/lib/auth/app-access";
 import { loginPath, safeNext } from "@/lib/auth/next";
-import { canAccess } from "@/lib/auth/owner";
 import { createSupabaseServerClient } from "@/lib/supabase/ssr";
 
 export async function GET(request: Request) {
@@ -32,7 +32,10 @@ export async function GET(request: Request) {
     );
   }
 
-  if (!canAccess(data.user?.id, data.user?.email)) {
+  // Invite completion happens before the account has a workspace; the complete page checks
+  // the invite/email binding itself.
+  const inviteCompletion = next.startsWith("/join/") && next.endsWith("/complete");
+  if (!inviteCompletion && !(await canAppAccess(data.user?.id, data.user?.email))) {
     await supabase.auth.signOut({ scope: "local" });
     return NextResponse.redirect(
       new URL(loginPath({ error: "This account does not have access.", next }), url.origin),

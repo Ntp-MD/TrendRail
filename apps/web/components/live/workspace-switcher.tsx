@@ -1,39 +1,79 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-
 import { selectWorkspace } from "@/app/live/(shell)/workspace-actions";
-import { membershipLabel, type WorkspaceMembership } from "@/lib/workspaces/selection";
+import { createOwnedWorkspace } from "@/app/live/(shell)/workspace-admin-actions";
+import { useT } from "@/components/i18n/language-provider";
+import type { WorkspaceMembership } from "@/lib/workspaces/selection";
 
 export function WorkspaceSwitcher({
   memberships,
   activeId,
+  canCreate,
+  summary,
 }: {
   memberships: WorkspaceMembership[];
   activeId: string;
+  canCreate: boolean;
+  summary: string;
 }) {
+  const t = useT();
   const pathname = usePathname();
-  if (memberships.length < 2) {
-    return (
-      <span className="workspace-pill" title="Workspace">
-        {memberships[0]?.name ?? "Workspace"}
-      </span>
-    );
-  }
+  const active = memberships.find((membership) => membership.workspaceId === activeId);
 
   return (
-    <form className="workspace-switcher" action={selectWorkspace}>
-      <input type="hidden" name="next" value={pathname} />
-      <select name="workspace" defaultValue={activeId} aria-label="Workspace">
+    <details className="workspace-menu">
+      <summary className="workspace-pill" title={t("สลับ workspace")}>
+        <span className="workspace-pill-name">{active?.name ?? "Workspace"}</span>
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          aria-hidden="true"
+        >
+          <path d="m6 9 6 6 6-6" />
+        </svg>
+      </summary>
+      <div className="workspace-panel">
+        <div className="workspace-panel-head">
+          <span>{t("สลับ workspace")}</span>
+          <small>{summary}</small>
+        </div>
         {memberships.map((membership) => (
-          <option key={membership.workspaceId} value={membership.workspaceId}>
-            {membershipLabel(membership)}
-          </option>
+          <form key={membership.workspaceId} action={selectWorkspace}>
+            <input type="hidden" name="workspace" value={membership.workspaceId} />
+            <input type="hidden" name="next" value={pathname} />
+            <button
+              className={`workspace-option${membership.workspaceId === activeId ? " active" : ""}`}
+              type="submit"
+            >
+              <span>{membership.name}</span>
+              <small>{membership.isOwner ? "owner" : (membership.roleName ?? "member")}</small>
+            </button>
+          </form>
         ))}
-      </select>
-      <button className="btn btn-ghost" type="submit">
-        เปลี่ยน
-      </button>
-    </form>
+        <div className="workspace-panel-divider" />
+        {canCreate ? (
+          <form action={createOwnedWorkspace} className="workspace-create">
+            <input
+              name="name"
+              required
+              maxLength={80}
+              placeholder={t("ชื่อ workspace ใหม่")}
+              aria-label={t("ชื่อ workspace ใหม่")}
+            />
+            <button className="btn btn-primary" type="submit">
+              {t("สร้าง workspace ใหม่")}
+            </button>
+          </form>
+        ) : (
+          <p className="workspace-limit">{t("ใช้ workspace ครบแล้ว")}</p>
+        )}
+        <a className="workspace-manage" href="/live/settings#workspace-manager">
+          {t("จัดการ workspace")}
+        </a>
+      </div>
+    </details>
   );
 }

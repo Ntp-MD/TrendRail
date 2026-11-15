@@ -1,42 +1,60 @@
 "use server";
 
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { supabaseAdmin } from "@/lib/supabase/server";
-import { createSupabaseServerClient } from "@/lib/supabase/ssr";
-import { consumeAccountInvite, lookupAccountInvite } from "@/lib/workspaces/invites";
 
-/** Invite-only signup: the account email comes from the locked invite, never the form. */
-export async function completeAccountSignup(form: FormData): Promise<void> {
+import { createSupabaseServerClient } from "@/lib/supabase/ssr";
+import { bindAccountInviteEmail, lookupAccountInvite } from "@/lib/workspaces/invites";
+import { isValidEmail, normalizeEmail } from "@/lib/workspaces/invites-core";
+
+function siteUrl(requestHeaders: Headers): string {
+  const configured = process.env.NEXT_PUBLIC_SITE_URL;
+  if (configured) return configured.replace(/\/$/, "");
+  const host = requestHeaders.get("host");
+  if (!host) return "http://localhost:3000";
+  const proto = requestHeaders.get("x-forwarded-proto") ?? "http";
+  return `${proto}://${host}`;
+}
+
+/**
+ * Owner-generated account invite: the first email submitted is bound to the invite and gets
+ * one Supabase magic link. The link is single-use; a second invite must be generated.
+ */
+export async function sendAccountInviteLink(form: FormData): Promise<void> {
   const token = String(form.get("token") ?? "");
-  const password = String(form.get("password") ?? "");
-  const confirm = String(form.get("confirm") ?? "");
+  const rawEmail = String(form.get("email") ?? "").trim();
   const back = `/join/${token}`;
 
   const invite = await lookupAccountInvite(token);
   if (invite?.state !== "valid") redirect(`${back}?error=invalid`);
-  if (password.length < 8) redirect(`${back}?error=password`);
-  if (password !== confirm) redirect(`${back}?error=confirm`);
-
-  const { error } = await supabaseAdmin().auth.admin.createUser({
-    email: invite.email,
-    password,
-    email_confirm: true,
-  });
-  if (error) {
-    const exists = /already|registered|exists/i.test(error.message);
-    redirect(`${back}?error=${exists ? "exists" : "create"}`);
+  const email = normalizeEmail(invite.email ?? rawEmail);
+  if (!isValidEmail(email)) redirect(`${back}?error=email`);
+  if (invite.email && normalizeEmail(invite.email) !== email) {
+    redirect(`${back}?error=bound`);
   }
 
-  await consumeAccountInvite(token, invite.email);
+  try {
+    await bindAccountInviteEmail(token, email);
+  } catch {
+    redirect(`${back}?error=bound`);
+  }
+
+  const requestHeaders = await headers();
+  const callback = new URL(`${siteUrl(requestHeaders)}/auth/callback`);
+  callback.searchParams.set("next", `/join/${token}/complete`);
 
   const supabase = await createSupabaseServerClient();
-  const { error: signInError } = await supabase.auth.signInWithPassword({
-    email: invite.email,
-    password,
+  const { error } = await supabase.auth.signInWithOtp({
+    email,
+    options: {
+      shouldCreateUser: true,
+      emailRedirectTo: callback.toString(),
+    },
   });
-  if (signInError) redirect(`/login?password=1&error=${encodeURIComponent(signInError.message)}`);
+  if (error) {
+    console.error("invite signInWithOtp failed:", error.message);
+    redirect(`${back}?error=send`);
+  }
 
-  // A new account has no workspace membership yet; /live would 403 until the owner
-  // sends a workspace invite. Landing on /welcome explains the next step.
-  redirect("/welcome");
+  redirect(`${back}?sent=1&email=${encodeURIComponent(email)}`);
 }

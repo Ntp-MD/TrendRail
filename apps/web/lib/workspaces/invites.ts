@@ -24,10 +24,11 @@ type WorkspaceInviteLookup = {
 
 type AccountInviteLookup = {
   id: string;
-  email: string;
+  email: string | null;
   expires_at: string;
   used_at: string | null;
   revoked_at: string | null;
+  claimed_by: string | null;
 };
 
 export async function createWorkspaceInvite(input: {
@@ -129,19 +130,17 @@ export async function acceptWorkspaceInvite(input: {
   return invite.workspace_id;
 }
 
+/** Owner-generated, open single-use invite. Email is bound by the first claimant. */
 export async function createAccountInvite(input: {
-  email: string;
   days: number;
   createdBy: string;
 }): Promise<string> {
-  const email = normalizeEmail(input.email);
-  if (!isValidEmail(email)) throw new Error("invalid account email");
   const expiresAt = inviteExpiryAt(input.days);
   if (!expiresAt) throw new Error("invalid invite expiry");
   const { token, tokenHash } = createOpaqueToken();
   const { error } = await supabaseAdmin().from("account_invites").insert({
     token_hash: tokenHash,
-    email,
+    email: null,
     created_by: input.createdBy,
     expires_at: expiresAt,
   });
@@ -151,37 +150,79 @@ export async function createAccountInvite(input: {
 
 export async function lookupAccountInvite(token: string): Promise<{
   state: ReturnType<typeof inviteState>;
-  email: string;
+  email: string | null;
+  claimedBy: string | null;
 } | null> {
   if (!isOpaqueToken(token)) return null;
   const { data, error } = await supabaseAdmin()
     .from("account_invites")
-    .select("id,email,expires_at,used_at,revoked_at")
+    .select("id,email,expires_at,used_at,revoked_at,claimed_by")
     .eq("token_hash", hashOpaqueToken(token))
     .maybeSingle();
   if (error || !data) return null;
   const invite = data as AccountInviteLookup;
-  return { state: inviteState(invite), email: invite.email };
+  return { state: inviteState(invite), email: invite.email, claimedBy: invite.claimed_by };
 }
 
-/** Mark an account invite consumed after the invited account is created. */
-export async function consumeAccountInvite(token: string, email: string): Promise<void> {
-  if (!isOpaqueToken(token)) throw new Error("invalid invite");
-  const normalized = normalizeEmail(email);
-  const db = supabaseAdmin();
-  const { data, error } = await db
+async function findAccountInvite(token: string): Promise<AccountInviteLookup | null> {
+  if (!isOpaqueToken(token)) return null;
+  const { data, error } = await supabaseAdmin()
     .from("account_invites")
-    .select("id,email,expires_at,used_at,revoked_at")
+    .select("id,email,expires_at,used_at,revoked_at,claimed_by")
     .eq("token_hash", hashOpaqueToken(token))
     .maybeSingle();
-  if (error || !data) throw new Error("invite not found");
-  const invite = data as AccountInviteLookup;
-  if (inviteState(invite) !== "valid") throw new Error("invite expired or used");
-  if (normalizeEmail(invite.email) !== normalized) throw new Error("invite email mismatch");
-  const { error: updateError } = await db
+  if (error || !data) return null;
+  return data as AccountInviteLookup;
+}
+
+/**
+ * Bind the invite's one recipient email before sending the magic link. Existing permits only
+ * the same email (retry/resend); a different email is rejected.
+ */
+export async function bindAccountInviteEmail(token: string, rawEmail: string): Promise<string> {
+  const email = normalizeEmail(rawEmail);
+  if (!isValidEmail(email)) throw new Error("invalid account email");
+  const invite = await findAccountInvite(token);
+  if (!invite || inviteState(invite) !== "valid") throw new Error("invite expired or used");
+  if (invite.email) {
+    if (normalizeEmail(invite.email) !== email) throw new Error("invite is bound to another email");
+    return email;
+  }
+  const { error } = await supabaseAdmin()
     .from("account_invites")
-    .update({ used_at: new Date().toISOString() })
+    .update({ email })
     .eq("id", invite.id)
-    .is("used_at", null);
-  if (updateError) throw new Error(updateError.message);
+    .is("email", null);
+  if (error) throw new Error(error.message);
+  const check = await findAccountInvite(token);
+  if (!check?.email || normalizeEmail(check.email) !== email) {
+    throw new Error("invite is bound to another email");
+  }
+  return email;
+}
+
+/** One shot: mark the invite used for the verified session email. Returns the invite id. */
+export async function claimAccountInvite(input: {
+  token: string;
+  userId: string;
+  email: string;
+}): Promise<string> {
+  const email = normalizeEmail(input.email);
+  const invite = await findAccountInvite(input.token);
+  if (!invite || inviteState(invite) !== "valid") throw new Error("invite expired or used");
+  if (!invite.email || normalizeEmail(invite.email) !== email) {
+    throw new Error("invite email mismatch");
+  }
+  const now = new Date().toISOString();
+  const { data, error } = await supabaseAdmin()
+    .from("account_invites")
+    .update({ used_at: now, claimed_at: now, claimed_by: input.userId })
+    .eq("id", invite.id)
+    .is("used_at", null)
+    .is("revoked_at", null)
+    .select("id")
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!data) throw new Error("invite was already used");
+  return invite.id;
 }
