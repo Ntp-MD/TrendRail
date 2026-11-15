@@ -68,6 +68,20 @@ test("limits are enforced transactionally in SQL", () => {
   has(/before insert or update or delete on public\.workspace_members/i);
 });
 
+test("share links are hashed, scoped, expiring and service-role-only", () => {
+  const shareSql = fs.readFileSync(
+    path.resolve(__dirname, "..", "supabase/migrations/20261115000100_workspace_shares.sql"),
+    "utf8",
+  );
+  assert.match(shareSql, /create table if not exists public\.workspace_shares/i);
+  assert.match(shareSql, /token_hash\s+text not null unique/i);
+  assert.match(shareSql, /keyword_scope\s+text\[\]/i);
+  assert.match(shareSql, /expires_at\s+timestamptz not null/i);
+  assert.match(shareSql, /allow_downloads boolean not null default false/i);
+  assert.match(shareSql, /enable row level security/i);
+  assert.doesNotMatch(shareSql, /create policy/i);
+});
+
 test("RLS is workspace-membership based for data tables", () => {
   for (const table of ["items", "profiles", "keyword_stats", "source_status"]) {
     has(new RegExp(`create policy "${table}_ws_read"`, "i"));

@@ -28,6 +28,8 @@ export type ItemQuery = {
   pageSize?: number;
   from?: string;
   to?: string;
+  /** Public share pages pass an explicit workspace instead of the request cookie. */
+  workspaceId?: string | null;
 };
 
 export async function queryItems({
@@ -42,9 +44,11 @@ export async function queryItems({
   pageSize = 25,
   from = "",
   to = "",
+  workspaceId: explicitWorkspaceId,
 }: ItemQuery): Promise<{ items: Item[]; total: number; page: number; pages: number }> {
   let query = supabaseAdmin().from(itemsTable()).select(ITEM_LIST_COLUMNS, { count: "exact" });
-  const workspaceId = await activeWorkspaceId();
+  const workspaceId =
+    explicitWorkspaceId === undefined ? await activeWorkspaceId() : explicitWorkspaceId;
 
   if (workspaceId) query = query.eq("workspace_id", workspaceId);
   if (state === "active") query = query.is("deleted_at", null).is("archived_at", null);

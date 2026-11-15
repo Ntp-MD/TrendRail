@@ -26,6 +26,7 @@ export default async function SettingsPage({
     error?: string;
     workspaceInvite?: string;
     accountInvite?: string;
+    shareLink?: string;
     workspaceError?: string;
     workspaceArchived?: string;
     workspaceRestored?: string;
@@ -103,6 +104,7 @@ export default async function SettingsPage({
           platformOwner={isOwner(accountId)}
           generatedWorkspaceInvite={sp.workspaceInvite}
           generatedAccountInvite={sp.accountInvite}
+          shareLink={sp.shareLink}
           workspaceError={sp.workspaceError}
           workspaceArchived={sp.workspaceArchived}
           workspaceRestored={sp.workspaceRestored}

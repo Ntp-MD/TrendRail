@@ -85,6 +85,7 @@ test("prod allows the configured owner only and preserves variant boundaries", a
   });
   assert.equal((await proxy(request("https://example.test/live"))).status, 200);
   assert.equal((await proxy(request("https://example.test/join/token"))).status, 200);
+  assert.equal((await proxy(request("https://example.test/share/token"))).status, 200);
   user = { id: "other-id" };
   assert.equal((await proxy(request("https://example.test/live"))).status, 403);
   assert.equal((await proxy(request("https://example.test/api/export", "POST"))).status, 403);
@@ -96,11 +97,13 @@ test("prod allows the configured owner only and preserves variant boundaries", a
   process.env.APP_VARIANT = "live";
   assert.equal((await proxy(request("https://example.test/live"))).status, 200);
   assert.equal((await proxy(request("https://example.test/join/token"))).status, 307);
+  assert.equal((await proxy(request("https://example.test/share/token"))).status, 307);
   assert.equal((await proxy(request("https://example.test/live/items", "POST"))).status, 403);
   assert.equal((await proxy(request("https://example.test/api/export/analysis"))).status, 200);
   process.env.APP_VARIANT = "mockup";
   assert.equal((await proxy(request("https://example.test/api/export"))).status, 307);
   assert.equal((await proxy(request("https://example.test/join/token"))).status, 307);
+  assert.equal((await proxy(request("https://example.test/share/token"))).status, 307);
   assert.equal((await proxy(request("https://example.test/api/export/analysis"))).status, 307);
 });
 

@@ -44,11 +44,14 @@ export type SummaryScope = {
   days?: number;
   /** Shift the window back by this many days (for period-over-period comparisons). */
   offsetDays?: number;
+  /** Public share pages pass the workspace explicitly; normal pages use the request cookie. */
+  workspaceId?: string | null;
 };
 
 export async function getSummary(scope: SummaryScope = {}): Promise<Summary> {
   const db = supabaseAdmin();
-  const workspaceId = await activeWorkspaceId();
+  const workspaceId =
+    scope.workspaceId === undefined ? await activeWorkspaceId() : scope.workspaceId;
   const q = (scope.q ?? "").trim();
   const keywordScope = (scope.keywords ?? []).map((word) => word.trim()).filter(Boolean);
   const days = Number(scope.days) || 0;

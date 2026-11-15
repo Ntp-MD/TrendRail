@@ -284,7 +284,15 @@ production Supabase project requires a fresh backup and a short owner-approved a
   sets the scope from the claimed job and restores it afterwards; the legacy TS worker passes
   `workspace_id` to the local API. Still to do: the backend API must adopt that scope per
   request (legacy fetch/refresh path), plus worker/API tests and the apply rehearsal.
-- Phase 5+ follow the table in section 9.
+- **Phase 5 (flag-gated, implemented in code):** `supabase/migrations/20261115000100_workspace_shares.sql`
+  adds hashed-token share links (workspace, optional keyword scope, expiry, download toggle,
+  revoke, view count). Settings can create/revoke links; the public prod route
+  `/share/[token]` renders the client summary with `noindex`, and `/api/share/[token]/export`
+  serves CSV only when downloads are enabled. Proxy keeps share URLs public in prod and
+  redirects them on live/mockup. The live retiral switch (`LIVE_RETIRED=1` + `/retired`
+  landing) is implemented but not activated. Still to do: deployed end-to-end smoke after the
+  migration/apply and turning the switch on.
+- Phase 6 follows the table in section 9.
 
 ## 12. Explicitly out of scope
 

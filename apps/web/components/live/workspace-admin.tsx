@@ -4,12 +4,14 @@ import {
   archiveOwnedWorkspace,
   changeWorkspaceMemberRole,
   createOwnedWorkspace,
+  createShareLink,
   createWorkspaceRole,
   deleteWorkspaceRole,
   inviteAccount,
   inviteWorkspaceMember,
   removeWorkspaceMember,
   restoreOwnedWorkspace,
+  revokeShareLink,
   revokeWorkspaceInvite,
 } from "@/app/live/(shell)/workspace-admin-actions";
 import { workspaceSlotState } from "@/lib/workspaces/limits";
@@ -26,6 +28,8 @@ import {
 } from "@/lib/workspaces/permissions";
 import type { WorkspaceMembership } from "@/lib/workspaces/selection";
 import { SHARE_EXPIRY_DAYS } from "@/lib/workspaces/share";
+import { listWorkspaceShares } from "@/lib/workspaces/shares";
+import { shareKeywordLabel } from "@/lib/workspaces/shares-core";
 
 const DELEGABLE = WORKSPACE_PERMISSIONS.filter(
   (permission) => !(OWNER_ONLY_PERMISSIONS as readonly WorkspacePermission[]).includes(permission),
@@ -52,6 +56,7 @@ export async function WorkspaceAdmin({
   platformOwner,
   generatedWorkspaceInvite,
   generatedAccountInvite,
+  shareLink,
   workspaceError,
   workspaceArchived,
   workspaceRestored,
@@ -62,17 +67,20 @@ export async function WorkspaceAdmin({
   platformOwner: boolean;
   generatedWorkspaceInvite?: string;
   generatedAccountInvite?: string;
+  shareLink?: string;
   workspaceError?: string;
   workspaceArchived?: string;
   workspaceRestored?: string;
 }) {
-  const [roles, members, invites, owned] = await Promise.all([
+  const canManageShares = workspace.isOwner || workspace.permissions.includes("sharing.manage");
+  const [roles, members, invites, owned, shares] = await Promise.all([
     listWorkspaceRoles(workspace.workspaceId),
     listWorkspaceMembers(workspace.workspaceId),
     listPendingWorkspaceInvites(workspace.workspaceId),
     accountId
       ? listAccountWorkspaces(accountId)
       : Promise.resolve([] as Awaited<ReturnType<typeof listAccountWorkspaces>>),
+    canManageShares ? listWorkspaceShares(workspace.workspaceId) : Promise.resolve([]),
   ]);
   const canManageMembers = workspace.isOwner || workspace.roleName === "admin";
   const slots = workspaceSlotState({
@@ -296,6 +304,62 @@ export async function WorkspaceAdmin({
           </div>
         ) : null}
       </div>
+
+      {canManageShares ? (
+        <div className="card" style={{ marginTop: 12 }} id="workspace-shares">
+          <div className="card-head">
+            <h3>Client share links</h3>
+            <span className="chart-note">read-only · revocable · no account</span>
+          </div>
+          {shareLink ? (
+            <div className="invite-link">
+              <b>ลิงก์แชร์ลูกค้า (แสดงครั้งเดียว)</b>
+              <input readOnly value={`/share/${shareLink}`} aria-label="client share link" />
+            </div>
+          ) : null}
+          {shares.length ? (
+            <ul className="latest-list">
+              {shares.map((share) => (
+                <li key={share.id}>
+                  <span>
+                    {shareKeywordLabel(share.keywords)} ·{" "}
+                    {share.allowDownloads ? "โหลดได้" : "โหลดไม่ได้"} · หมดอายุ{" "}
+                    {new Date(share.expiresAt).toLocaleDateString("th-TH")} · เปิด {share.viewCount}{" "}
+                    ครั้ง
+                  </span>
+                  <form action={revokeShareLink}>
+                    <input type="hidden" name="id" value={share.id} />
+                    <button className="mini-btn danger" type="submit">
+                      revoke
+                    </button>
+                  </form>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="chart-note">ยังไม่มีลิงก์แชร์</p>
+          )}
+          <form action={createShareLink} className="workspace-form">
+            <label>
+              คีย์เวิร์ด (เว้นว่าง = ทุกคีย์เวิร์ด)
+              <input name="keywords" placeholder="การตลาดดิจิทัล, SEO" />
+            </label>
+            <label>
+              อายุลิงก์
+              <select name="days" defaultValue="7">
+                {DAY_OPTIONS}
+              </select>
+            </label>
+            <label className="perm-option">
+              <input type="checkbox" name="allowDownloads" />
+              อนุญาตให้ลูกค้าโหลด CSV
+            </label>
+            <button className="btn btn-primary" type="submit">
+              สร้างลิงก์แชร์
+            </button>
+          </form>
+        </div>
+      ) : null}
 
       <div className="card" style={{ marginTop: 12 }} id="workspace-roles">
         <div className="card-head">

@@ -22,6 +22,8 @@ import {
   type WorkspacePermission,
 } from "@/lib/workspaces/permissions";
 import { WORKSPACE_COOKIE } from "@/lib/workspaces/selection";
+import { createWorkspaceShare, revokeWorkspaceShare } from "@/lib/workspaces/shares";
+import { normalizeKeywordScope } from "@/lib/workspaces/shares-core";
 
 async function workspaceContext(): Promise<
   WorkspaceContext & { workspace: NonNullable<WorkspaceContext["workspace"]> }
@@ -179,6 +181,31 @@ export async function changeWorkspaceMemberRole(form: FormData): Promise<void> {
     .eq("user_id", userId)
     .eq("is_owner", false);
   if (error) throw new Error(error.message);
+  revalidatePath("/live/settings");
+}
+
+export async function createShareLink(form: FormData): Promise<void> {
+  const context = await workspaceContext();
+  assertPermission(context, "sharing.manage");
+  const keywords = normalizeKeywordScope(text(form, "keywords"));
+  const allowDownloads = form.get("allowDownloads") === "on";
+  const token = await createWorkspaceShare({
+    workspaceId: context.workspace.workspaceId,
+    keywords,
+    days: days(form),
+    allowDownloads,
+    createdBy: context.accountId ?? context.workspace.ownerId,
+  });
+  revalidatePath("/live/settings");
+  redirect(`/live/settings?shareLink=${encodeURIComponent(token)}`);
+}
+
+export async function revokeShareLink(form: FormData): Promise<void> {
+  const context = await workspaceContext();
+  assertPermission(context, "sharing.manage");
+  const id = text(form, "id");
+  if (!id) return;
+  await revokeWorkspaceShare(context.workspace.workspaceId, id);
   revalidatePath("/live/settings");
 }
 

@@ -137,7 +137,13 @@ only with an active membership, and item/profile writes include `workspace_id` w
 permission checks. Settings now includes member/role management, workspace-invite and account-invite link
 generation (`/live/join/[token]` and `/join/[token]`), plus a workspace manager: create (3
 owned cap), archive (frees the slot) and restore. Tokens are stored hashed, email-locked,
-expire in 3/7/15/30 days and are single-use. Collector/worker `workspace_id` scoping is partially in:
+expire in 3/7/15/30 days and are single-use. Client sharing uses `public.workspace_shares` (draft migration
+`20261115000100_workspace_shares.sql`): hashed token, workspace, optional `keyword_scope`,
+`expires_at`, `allow_downloads`, revoke/view counters. Only the service role reads it; the
+prod `/share/[token]` + `/api/share/[token]/export` routes resolve the token. `LIVE_RETIRED=1`
+turns the live project into the `/retired` notice after share links go live.
+
+Collector/worker `workspace_id` scoping is partially in:
 `backend/db.py` exposes `workspace_id()/workspace_filter()/scope_conflict()` (legacy mode when
 unset), `backend/collectors/store.py` scopes rows/filters/upserts, the Python collector worker
 sets the scope from the claimed job, and the legacy TS worker forwards `workspace_id` to the

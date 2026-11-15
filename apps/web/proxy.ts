@@ -12,6 +12,7 @@ function variant(): Variant {
 
 function needsAuth(pathname: string): boolean {
   if (pathname === "/api/health") return false;
+  if (pathname === "/api/share" || pathname.startsWith("/api/share/")) return false;
   return pathname === "/live" || pathname.startsWith("/live/") || pathname.startsWith("/api/");
 }
 
@@ -75,6 +76,8 @@ async function handleRequest(request: NextRequest, requestId: string) {
     (pathname === "/live" ||
       pathname.startsWith("/live/") ||
       pathname.startsWith("/api/") ||
+      pathname === "/share" ||
+      pathname.startsWith("/share/") ||
       pathname === "/join" ||
       pathname.startsWith("/join/"))
   ) {
@@ -82,8 +85,22 @@ async function handleRequest(request: NextRequest, requestId: string) {
   }
 
   if (app === "live") {
+    // Phase 5 retiral: the live project no longer serves workspace data; enable this on the
+    // live deployment after the prod share links go live.
+    if (process.env.LIVE_RETIRED === "1") {
+      if (pathname === "/retired" || pathname === "/api/health") return NextResponse.next();
+      return NextResponse.redirect(new URL("/retired", request.url));
+    }
     if (pathname === "/") return NextResponse.redirect(new URL("/live", request.url));
     if (pathname === "/join" || pathname.startsWith("/join/")) {
+      return NextResponse.redirect(new URL("/live", request.url));
+    }
+    if (
+      pathname === "/share" ||
+      pathname.startsWith("/share/") ||
+      pathname === "/api/share" ||
+      pathname.startsWith("/api/share/")
+    ) {
       return NextResponse.redirect(new URL("/live", request.url));
     }
     if (
@@ -176,5 +193,5 @@ async function handleRequest(request: NextRequest, requestId: string) {
 }
 
 export const config = {
-  matcher: ["/", "/live", "/live/:path*", "/api/:path*", "/join/:path*"],
+  matcher: ["/", "/live", "/live/:path*", "/api/:path*", "/join/:path*", "/share/:path*"],
 };
