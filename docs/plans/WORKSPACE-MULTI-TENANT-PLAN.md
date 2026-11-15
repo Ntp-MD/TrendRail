@@ -1,8 +1,8 @@
 # Workspace multi-tenant plan
 
-Status: **draft for approval, 2026-11-15**. No schema, auth, RLS, worker, or deployment
-changes until this plan and the decisions below are approved. Follow
-[AGENTS.md](../../AGENTS.md) for approvals and verification.
+Status: **decisions approved 2026-11-15; Phase 1 implementation starting**. No schema
+migration is applied to production until the owner approves the backup + apply window; all
+work lands as reviewable migration/code first. Follow [AGENTS.md](../../AGENTS.md).
 
 ## 1. Goal
 
@@ -26,33 +26,36 @@ Account (auth user)
 
 | ID | Decision | Answer |
 |---|---|---|
-| D1 | Invite scope | Workspace invites target **accounts that already exist** in the system |
-| D2 | Roles | **Custom roles per workspace**, from a fixed permission catalog |
-| D3 | Workspace owner | **Exactly one owner** per workspace |
-| D4 | Client sharing | See recommendation in section 6 |
+| D1 | Invite scope | Workspace invites target **accounts that already exist** in the system; account invites are **email-locked** |
+| D2 | Roles | **Custom roles per workspace**, from a fixed permission catalog; owner is immutable |
+| D3 | Workspace owner | **Exactly one owner** per workspace; owner-only actions are listed in section 4 |
+| D4 | Client sharing | **Revocable share links on prod** (chosen; details in sections 3/6); global public `live` data is retired |
 | D5 | Quota/billing | **No paid plan in v1.** Per-account hard limits: **3 owned workspaces** and **2 memberships in other accounts' workspaces** (own workspaces do not count) |
-| D6 | Invite system | Owner can **generate an invite link, then copy/send it**; accounts are invite-only |
+| D6 | Invite system | Owner can **generate an invite link, then copy/send it**; accounts are invite-only; pending invites do not consume slots |
+| D7 | Archive | Archiving a workspace **frees the owner's 3-slot allowance immediately**; restore is blocked while at the cap |
 
 ## 3. D4 recommendation and D5 decision
 
-### D4 — Sharing (recommended: revocable share links + optional viewer membership)
+### D4 — Sharing (decided: revocable share links on prod; retire the global `live` bucket)
 
-Use two mechanisms for different audiences:
-
-1. **Client share link (primary)**: the workspace owner clicks “แชร์ให้ลูกค้า”, chooses
-   optional keyword scope, expiry (7/30 days or none), then gets an unlisted read-only URL.
-   No client account needed. The link can be revoked; every view is an anonymous read of the
-   same workspace snapshot/scope.
+1. **Client share link (primary)**: the workspace owner clicks “แชร์ให้ลูกค้า”, chooses an
+   optional keyword scope, expiry **3 / 7 / 15 / 30 days (owner selects)**, and whether the
+   client may download CSV/PDF. The result is an unlisted read-only URL; no client account is
+   needed. The owner can revoke it at any time.
 2. **Viewer membership (secondary)**: an existing account can be invited as a read-only
    member (login required) for recurring clients or internal stakeholders.
 
-Why: clients usually do not want another account, links are easy to send in LINE/email, and
-revocation is a single button. A global public `live` bucket does not scale to multiple
-workspaces; it becomes either legacy or a per-workspace opt-in share.
+**Where it runs:** every share link is served by the **prod deployment** at
+`GET /share/[token]` (server-side data access, no auth, `noindex`, rate-limited), because the
+`live` deployment must never receive the service role key. The current global `live` data
+bucket is retired for workspace data after this ships; the `trendrail-live` project becomes a
+redirect/landing target (or is removed after the owner confirms). The mockup stays separate.
+`/live/summary` + `LIVE_CLIENT_*` are kept as a legacy path only during migration, then
+deleted once the workspace share links and the first client are live.
 
-Security requirements for share links: random token (stored hashed), single workspace +
-scope, optional expiry, revocable, `noindex`, rate-limited, no write paths, no owner
-diagnostics. Print/PDF stays.
+Security requirements: random token stored hashed, one workspace + optional keyword scope,
+expiry, download toggle, revocation, `noindex`, rate-limit, no write paths, no owner
+diagnostics.
 
 ### D5 — Limits (decided: no paid plan; account-level workspace caps)
 
@@ -92,10 +95,17 @@ subset of it. `owner` is implicit and immutable.
 | `collect.run` | enqueue fetch/collect jobs and cancel own workspace jobs |
 | `sources.manage` | manage keyword profiles/source selection |
 | `exports.run` | CSV/JSON/AI export |
-| `members.manage` | invite/remove members and assign roles (owner only can manage roles) |
-| `roles.manage` | create/edit custom roles (owner only) |
+| `members.manage` | invite/remove editors/viewers and assign non-owner roles |
+| `roles.manage` | create/edit/delete custom roles (**owner only**) |
 | `sharing.manage` | create/revoke client share links |
-| `workspace.manage` | rename workspace and workspace settings (owner only for delete/transfer) |
+| `workspace.settings` | rename/branding workspace settings (**owner only**) |
+| `workspace.delete` | archive/delete workspace (**owner only**) |
+| `workspace.transfer` | transfer ownership (**owner only**, future action) |
+
+Owner-only by definition: `roles.manage`, `workspace.settings`, `workspace.delete`,
+`workspace.transfer`, billing/limits (future), and removing/demoting an admin. Admins may
+manage members (except admins/owner) and share links; editors collect and manage items;
+viewers are read-only and cannot download unless the owner enabled downloads on a share link.
 
 Default roles seeded per workspace: `admin` (everything except owner-only), `editor`
 (items/collect), `viewer` (read-only). Custom roles only choose from the catalog. Owner UI
@@ -154,13 +164,18 @@ access. No cross-workspace joins are exposed to `anon`.
 - New route `GET /share/[token]` (server-rendered, public, no auth): resolves the hashed
   token to workspace + scope, renders the existing client summary component, logs a
   first-party view counter, and returns 404 for invalid/expired/revoked tokens.
-- Where it runs: **prod deployment** (has server-side data access) is recommended first;
-  the `live` Vercel project can later move to a security-definer SQL function if anonymous
-  DB access is required. Do not put a service role key in the `live` project.
-- Existing `/live/summary` + `LIVE_CLIENT_*` env vars become legacy: replaced by workspace
-  share links. Migration keeps them working until the owner flips the workspace switch.
-- `live` deployment (current global read-only bucket) becomes either an opt-in public
-  workspace view or is retired after the share links ship. This needs a separate decision.
+- **Runs on the prod deployment only** (server-side data access). The `live` project never
+  gets the service role key.
+- Each link stores: workspace, optional keyword scope, `expires_at` chosen from
+  **3 / 7 / 15 / 30 days**, `allow_downloads` boolean, `created_by`, `revoked_at`.
+  Print/PDF is always allowed; CSV download only when `allow_downloads` is true.
+- Revocation is immediate; invalid/expired/revoked links return 404; responses are
+  `noindex`; requests are rate-limited.
+- Existing `/live/summary` + `LIVE_CLIENT_*` are a **legacy path only** during migration;
+  delete after the workspace share links replace them.
+- The global public `live` data bucket is retired: `trendrail-live` becomes a
+  redirect/landing target (or is removed after the owner confirms). The mockup remains the
+  only public demo. Read-only views can stay in the DB for future token-scoped serving.
 
 ## 7. Invite flows
 
@@ -168,19 +183,22 @@ access. No cross-workspace joins are exposed to `anon`.
 
 Needed because signup is invite-only and workspace invites require an existing account.
 
-- Owner opens “Invite account” in platform settings, optionally enters the invitee email,
-  chooses expiry (default 7 days), generates a token link, copies/sends it manually.
-- `/join/[token]`: if no account, shows the signup form (email locked if the invite names
-  one); after signup the account is created and logged in. Single-use; expired/revoked links
-  fail closed.
+- Owner opens “Invite account” in platform settings, enters the invitee email (required —
+  account invites are **email-locked**), chooses expiry (default 7 days; 3/7/15/30 options),
+  generates a token link, copies/sends it manually.
+- `/join/[token]`: if no account, shows the signup form with the email locked; after signup
+  the account is created and logged in. Single-use; expired/revoked links fail closed.
 - Email sending is not required for v1 (no new dependency); a later phase can send the link
   through Supabase Auth or a transactional email provider.
 
 ### 7.2 Workspace invite (owner or `members.manage`)
 
-- Pick a role, optional email restriction, expiry; generate a link and copy/send it.
+- Pick a role, expiry (default 7 days; 3/7/15/30 options), and optionally lock the invite to
+  an email; generate a link and copy/send it.
 - Existing accounts only: `/workspace-invite/[token]` requires login; if the current account
-  differs from the email lock, reject. Accept inserts `workspace_members`.
+  differs from the email lock, reject. Accept inserts `workspace_members` and enforces the
+  **2 shared-workspace** cap transactionally.
+- **Pending invites do not consume a slot**; only accepted memberships count.
 - Owner can revoke pending invites and remove members; removing a member does not delete
   their account or other workspaces.
 - Audit rows record created/used/revoked/removed with actor + time.
@@ -206,7 +224,7 @@ Needed because signup is invite-only and workspace invites require an existing a
 
 | Phase | Work | Exit criteria |
 |---|---|---|
-| 0 | Approve this plan + decisions (D4/D5, account-invite policy, live deployment fate) | signed-off plan |
+| 0 | Approve this plan + decisions (D1–D7, share links, live retirement, limits) | ✅ decisions locked 2026-11-15 |
 | 1 | Migration: new tables + `workspace_id` nullable, backfill default workspace per existing owner, indexes, RLS helpers; backup first | backfill counts match; rollback rehearsal done |
 | 2 | Enforce `workspace_id NOT NULL`, switch RLS; deploy new app reading workspace context | owner sees identical data; no 500s; two-workspace isolation tests pass |
 | 3 | Members/roles UI + workspace invites + account invites/signup | invite → accept → correct role; revoke works |
@@ -216,26 +234,38 @@ Needed because signup is invite-only and workspace invites require an existing a
 
 Migration rules: append-only migration files; backup before backfill; never delete the old
 `user_id` columns in the same release; keep a compatibility window until the new code is
-verified. This plan does not authorize a migration yet.
+verified. Writing the migration and backfill script is approved; **applying it to the
+production Supabase project requires a fresh backup and a short owner-approved apply window.**
 
-## 10. Open questions before Phase 1
+## 10. Resolved implementation choices (no blocking questions)
 
-1. Account invites: should **all** new accounts require an account invite (invite-only signup
-   confirmed), and should invites be email-locked or open links?
-2. Do we need workspace **delete/transfer/export** in v1, or owner-only “archive workspace”
-   first?
-3. Share links: need passcode, expiry default, and whether client can download CSV/PDF in v1.
-4. Does archiving a workspace immediately free the owner's 3-slot allowance, or only permanent
-   deletion? (Recommendation: archiving frees the slot, restoring is blocked while at the cap.)
-5. What happens to the current `live` deployment and `LIVE_CLIENT_*` env config after share
-   links ship?
-6. Custom roles: any permissions that must stay owner-only besides delete/transfer/billing?
+| Item | Decision |
+|---|---|
+| Account invites | Invite-only signup; account invite links are email-locked |
+| Workspace invites | Existing accounts only; optional email lock; 3/7/15/30-day expiry, default 7 |
+| Share links | Token only (no passcode) in v1; 3/7/15/30-day expiry chosen by the sharer; print/PDF always, CSV only when the sharer enables downloads |
+| Live deployment | Global public data bucket retired; prod `/share/[token]` is the client surface; `trendrail-live` becomes redirect/landing or is removed later |
+| Workspace deletion | v1 = archive/restore only (archive frees the owner slot); permanent delete and owner transfer are deferred |
+| Owner-only permissions | roles.manage, workspace.settings, workspace.delete, workspace.transfer, billing/limits (future); admins manage members and shares |
+| Limits | 3 owned workspaces, 2 invited memberships per account, enforced in SQL transactions; pending invites do not count |
 
-## 11. Explicitly out of scope
+## 11. Implementation status
+
+- **Phase 0:** complete (decisions D1–D7 locked, plan updated 2026-11-15).
+- **Phase 1 (started):** permission catalog/default roles, account workspace limits, share
+  expiry/download helpers and opaque-token hashing landed with unit tests
+  (`apps/web/lib/workspaces/*`, `tests/workspace_foundation.test.cjs`). Next: the append-only
+  migration + backfill script for the existing owner data and RLS helper functions. Nothing is
+  applied to production until the backup + apply window is approved.
+- Phase 2+ follow the table in section 9.
+
+## 12. Explicitly out of scope
 
 - Locked menus (Content Calendar, Reports) — untouched.
 - Payments/subscription provider integration in v1 (limits can be enforced without billing).
 - Changing the collector framework or source list.
 - Reworking the mockup demo beyond workspace-aware labels.
+- Permanent workspace delete/owner transfer and client passcodes (deferred).
 
-No code or schema changes have been made by this document.
+No schema or production data has been changed by this document.
+
