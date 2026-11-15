@@ -100,7 +100,7 @@ export async function WorkspaceAdmin({
 
   return (
     <>
-      <div className="card" style={{ marginTop: 12 }} id="workspace-manager">
+      <div className="card" id="workspace-manager">
         <div className="card-head">
           <h3>Workspaces</h3>
           <span className="chart-note">{slots.summary}</span>
@@ -190,7 +190,7 @@ export async function WorkspaceAdmin({
         )}
       </div>
 
-      <div className="card" style={{ marginTop: 12 }} id="workspace-members">
+      <div className="card" id="workspace-members">
         <div className="card-head">
           <h3>Workspace members</h3>
           <span className="chart-note">
@@ -322,7 +322,7 @@ export async function WorkspaceAdmin({
       </div>
 
       {canManageShares ? (
-        <div className="card" style={{ marginTop: 12 }} id="workspace-shares">
+        <div className="card" id="workspace-shares">
           <div className="card-head">
             <h3>Client share links</h3>
             <span className="chart-note">read-only · revocable · no account</span>
@@ -381,7 +381,7 @@ export async function WorkspaceAdmin({
         </div>
       ) : null}
 
-      <div className="card" style={{ marginTop: 12 }} id="workspace-roles">
+      <div className="card" id="workspace-roles">
         <div className="card-head">
           <h3>Roles</h3>
           <span className="chart-note">owner-only actions ถูกกันไว้</span>
@@ -445,7 +445,7 @@ export async function WorkspaceAdmin({
       </div>
 
       {platformOwner ? (
-        <div className="card" style={{ marginTop: 12 }} id="account-invites">
+        <div className="card" id="account-invites">
           <div className="card-head">
             <h3>Account invites</h3>
             <span className="chart-note">owner only · one link per person</span>

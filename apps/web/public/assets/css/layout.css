@@ -3787,3 +3787,43 @@
 .roadmap-planned { background: var(--blue, var(--link)); }
 .roadmap-manual { background: var(--purple, var(--link)); }
 .roadmap-removed { background: var(--red); }
+
+/* ---------------------------------------------------------------------------
+   Settings forms: one field rhythm, compact primary actions (UI sweep 2).
+   --------------------------------------------------------------------------- */
+.workspace-form { display:flex; flex-direction:column; gap:14px; max-width:560px; }
+.workspace-form label { display:flex; flex-direction:column; gap:7px; color:var(--muted); font-size:11.5px; font-weight:700; letter-spacing:.02em; }
+.workspace-form input,
+.workspace-form select,
+.workspace-form textarea { width:100%; height:40px; padding:0 12px; border:1px solid var(--line); border-radius:9px; background:var(--input-bg); color:var(--text); font-size:13.5px; }
+.workspace-form textarea { height:auto; padding:10px 12px; }
+.workspace-form .btn { align-self:flex-start; min-width:170px; }
+.workspace-form .btn-ghost { min-width:140px; }
+.workspace-form details { display:flex; flex-direction:column; gap:12px; }
+.workspace-form details > summary { align-self:flex-start; }
+.card-head .chart-note { font-size:11.5px; font-weight:500; }
+.main > .card + .card { margin-top:18px; }
+
+/* Ads page: one callout and a proper disclosure instead of nested yellow boxes. */
+.ad-note { margin:0 0 12px; padding:12px 14px; border:1px solid var(--line); border-left:3px solid var(--green); border-radius:10px; background:var(--panel-2); color:var(--muted); font-size:12px; line-height:1.6; max-width:78ch; }
+.ad-note.stale { border-left-color:var(--yellow); }
+.ads-gate { margin-top:10px; }
+.ads-gate > summary { display:inline-flex; align-items:center; gap:8px; padding:9px 12px; border:1px solid var(--line); border-radius:9px; background:var(--panel-2); color:var(--text); font-size:12.5px; font-weight:600; cursor:pointer; list-style:none; }
+.ads-gate > summary::-webkit-details-marker { display:none; }
+.ads-gate > summary::before { content:"\25B8"; color:var(--muted); }
+.ads-gate[open] > summary { margin-bottom:10px; }
+.ads-gate[open] > summary::before { content:"\25BE"; }
+
+/* List pages: quick range chips and pagination share one rhythm. */
+.quick-dates { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin-top:10px; }
+.pager { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:14px 2px 2px; color:var(--muted); font-size:12px; }
+.pager-btns { display:flex; align-items:center; gap:8px; }
+
+/* Mobile shell: compact topbar and scroll-snapped nav. */
+@media (max-width:760px) {
+  .topbar { gap:10px; margin-bottom:14px; }
+  .mobile-nav { scroll-snap-type:x proximity; }
+  .mobile-nav a { scroll-snap-align:start; }
+  .card-head { row-gap:6px; }
+  .pager { flex-wrap:wrap; }
+}

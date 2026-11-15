@@ -106,7 +106,7 @@ export default async function SettingsPage({
         </p>
       </div>
 
-      <div className="card" style={{ marginTop: 12 }} id="password">
+      <div className="card" id="password">
         <div className="card-head">
           <h3>Sign-in password</h3>
           <span className="chart-note">magic-link login is disabled</span>
@@ -163,7 +163,7 @@ export default async function SettingsPage({
         />
       ) : null}
 
-      <div className="card" style={{ marginTop: 12 }}>
+      <div className="card">
         <div className="card-head">
           <h3>Profiles</h3>
           <span className="chart-note">{summary.profiles.length} saved</span>
@@ -215,7 +215,7 @@ export default async function SettingsPage({
           <div className="empty">No profiles yet.</div>
         )}
 
-        <form action={createProfile} className="item-form" style={{ marginTop: 12 }}>
+        <form action={createProfile} className="item-form">
           <label>
             Profile name
             <input name="name" placeholder="เช่น ITOPPLUS" required />
@@ -234,7 +234,7 @@ export default async function SettingsPage({
         </form>
       </div>
 
-      <div className="card" style={{ marginTop: 12 }}>
+      <div className="card">
         <div className="card-head">
           <h3>Recent collect jobs</h3>
           <span className="chart-note">Latest 5</span>
@@ -292,7 +292,7 @@ export default async function SettingsPage({
         )}
       </div>
 
-      <div className="card" style={{ marginTop: 12 }}>
+      <div className="card">
         <div className="card-head">
           <h3>Data</h3>
           <span className="chart-note">Supabase (service role, server-side)</span>
@@ -317,7 +317,7 @@ export default async function SettingsPage({
         </div>
       </div>
 
-      <div className="card" style={{ marginTop: 12 }}>
+      <div className="card">
         <div className="card-head">
           <h3>Backup</h3>
           <span className="chart-note">JSON export/import</span>
@@ -341,7 +341,7 @@ export default async function SettingsPage({
         </form>
       </div>
 
-      <div className="card" style={{ marginTop: 12 }}>
+      <div className="card">
         <div className="card-head">
           <h3>Collector sessions</h3>
           <span className="chart-note">Local only</span>
@@ -353,7 +353,7 @@ export default async function SettingsPage({
         </p>
       </div>
 
-      <div className="card" style={{ marginTop: 12 }}>
+      <div className="card">
         <div className="card-head">
           <h3>Prune old items</h3>
           <span className="chart-note">Organic sources only</span>
@@ -370,7 +370,7 @@ export default async function SettingsPage({
         <p className="src-detail">ลบถาวรเฉพาะ youtube / gnews / tiktok ที่เก่ากว่า N วัน; ads ไม่ถูกลบ</p>
       </div>
 
-      <div className="card" style={{ marginTop: 12 }}>
+      <div className="card">
         <div className="card-head">
           <h3>Sources</h3>
           <span className="chart-note">Collectors</span>
