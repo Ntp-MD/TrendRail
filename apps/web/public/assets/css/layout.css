@@ -3748,3 +3748,42 @@
 .login-google-lock { width: 14px; height: 14px; flex: none; color: var(--muted); }
 
 .src-note { margin: 4px 2px 0; color: var(--muted); font-size: 10.5px; line-height: 1.4; }
+
+/* ---------------------------------------------------------------------------
+   Login: language/theme controls align with the form column, not the viewport.
+   --------------------------------------------------------------------------- */
+.login-main { flex-direction:column; }
+.login-topbar { position:static; width:100%; max-width:420px; margin:0 0 12px; display:flex; align-items:center; justify-content:flex-end; gap:8px; }
+@media (max-width:900px) {
+  .login-topbar { max-width:520px; }
+}
+@media (max-width:600px) {
+  .login-topbar { margin-bottom:8px; }
+}
+
+/* ---------------------------------------------------------------------------
+   Mobile charts: labels stay readable and the line chart follows its viewBox.
+   --------------------------------------------------------------------------- */
+@media (max-width:760px) {
+  .line-box,
+  .bottom .line-box,
+  .extra .line-box,
+  .deep .card .line-box,
+  .chart-card .line-box { height:auto; min-height:0; flex:none; }
+  .line-box svg,
+  .line-box .chart-svg { height:auto; min-height:0; }
+  .bars { gap:8px; padding:10px 0 0; justify-content:space-between; }
+  .bar-col { flex:1 1 0; min-width:0; max-width:none; }
+  .bar-val { font-size:10.5px; }
+  .bar-label { white-space:normal; text-align:center; font-size:10px; line-height:1.2; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+}
+
+/* Source cards share one row height so the grid reads as a single table. */
+.src-grid { align-items:stretch; }
+.src-grid > .card { height:100%; }
+.roadmap-dot { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--muted-2); }
+.roadmap-fetch { background: var(--green); }
+.roadmap-collector { background: var(--yellow); }
+.roadmap-planned { background: var(--blue, var(--link)); }
+.roadmap-manual { background: var(--purple, var(--link)); }
+.roadmap-removed { background: var(--red); }

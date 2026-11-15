@@ -1,6 +1,8 @@
+import { T } from "@/components/i18n/language-provider";
 import { SourceIcon } from "@/components/live/source-icon";
 import { getCollectorStats, getSourceStatus, KNOWN_SOURCES } from "@/lib/data/items-query";
 import { getSummary, sourceLabel } from "@/lib/data/live";
+import { SOURCE_ROADMAP } from "@/lib/data/sources";
 import { type SourceHealthState, sourceHealth } from "@/lib/data/source-health";
 import { isWritable } from "@/lib/variant";
 
@@ -47,6 +49,30 @@ const PUBLIC_DETAIL: Record<SourceHealthState, string> = {
   not_run: "ยังไม่มีข้อมูลจากแหล่งนี้",
 };
 
+/** Owner-facing detail in plain Thai; raw provider errors stay in the tooltip. */
+const OWNER_DETAIL: Record<SourceHealthState, string> = {
+  ok: "รอบล่าสุดเก็บข้อมูลสำเร็จ",
+  empty: "รอบล่าสุดไม่มีรายการใหม่",
+  rate_limited: "แหล่งข่าวจำกัดการเรียกชั่วคราว",
+  blocked: "แหล่งข่าวบล็อกการเข้าถึง",
+  parsing: "ข้อมูลจากแหล่งข่าวผิดรูปแบบ",
+  error: "เก็บข้อมูลไม่สำเร็จ",
+  not_run: "",
+};
+
+const REASON_LABEL: Record<string, string> = {
+  malformed: "รูปแบบไม่ถูกต้อง",
+  bad_url: "ลิงก์ไม่ถูกต้อง",
+  unsupported_language: "ภาษาไม่รองรับ",
+  spam: "สแปม",
+  out_of_window: "เก่าเกินช่วงเวลา",
+  metric_invalid: "ตัวเลขไม่ถูกต้อง",
+};
+
+function reasonLabel(reason: string): string {
+  return REASON_LABEL[reason] ?? "เหตุผลอื่น";
+}
+
 export default async function SourcesPage() {
   const writable = isWritable();
   const [summary, status, stats] = await Promise.all([
@@ -84,8 +110,9 @@ export default async function SourcesPage() {
               ? `มี ${count.toLocaleString("en-US")} รายการจากรอบก่อน`
               : "ยังไม่มีรอบเก็บข้อมูลใหม่"
             : writable
-              ? health.detail
+              ? OWNER_DETAIL[health.state]
               : PUBLIC_DETAIL[health.state];
+          const rawError = !earlierOnly && health.state !== "ok" ? health.detail : "";
           return (
             <div className={`card src-card src-${health.state}`} key={source}>
               <div className="card-head">
@@ -95,17 +122,21 @@ export default async function SourcesPage() {
                 </h3>
                 <span className="badge-n">{count}</span>
               </div>
-              <p className="src-detail src-status">
+              <p className="src-detail src-status" title={rawError || undefined}>
                 <b>
                   {label}
                   {writable && health.stale ? " · ข้อมูลเก่า" : ""}
                 </b>
-                {" · "}
-                {detail}
+                {detail ? (
+                  <>
+                    {" · "}
+                    {detail}
+                  </>
+                ) : null}
                 {last ? (
                   <>
                     {" · "}
-                    {writable ? "ตรวจเมื่อ" : "อัปเดต"} {relativeTime(last.at)}ที่แล้ว
+                    {writable ? "ตรวจล่าสุด" : "อัปเดต"} {relativeTime(last.at)}ที่แล้ว
                   </>
                 ) : null}
               </p>
@@ -118,11 +149,12 @@ export default async function SourcesPage() {
                   {stat.rejected.toLocaleString("en-US")}
                   {reasons.length
                     ? ` (${reasons
+                        .slice(0, 2)
                         .map(
                           ([reason, amount]) =>
-                            `${reason.replace(/_/g, " ")} ${amount.toLocaleString("en-US")}`,
+                            `${reasonLabel(reason)} ${amount.toLocaleString("en-US")}`,
                         )
-                        .join(", ")})`
+                        .join(", ")}${reasons.length > 2 ? ` +${reasons.length - 2}` : ""})`
                     : ""}
                 </p>
               ) : null}
@@ -130,6 +162,38 @@ export default async function SourcesPage() {
           );
         })}
       </div>
+
+      <details className="card" style={{ marginTop: 12 }}>
+        <summary className="btn btn-ghost">
+          <T th="แหล่งข่าวที่วางแผนไว้" /> ({SOURCE_ROADMAP.length})
+        </summary>
+        <p className="src-detail">
+          <T th="รายการนี้คือรายชื่อที่เคยประเมินไว้ ไม่ได้แปลว่าเปิดใช้งานแล้ว — ใช้ดูว่าช่องทางไหนต่อ pipeline ได้" />
+        </p>
+        <div className="tbl-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Source</th>
+                <th scope="col">Wiring</th>
+                <th scope="col">Note</th>
+              </tr>
+            </thead>
+            <tbody>
+              {SOURCE_ROADMAP.map((source) => (
+                <tr key={source.id}>
+                  <td>
+                    <span className={`roadmap-dot roadmap-${source.status}`} aria-hidden="true" />
+                    {source.name}
+                  </td>
+                  <td>{source.status}</td>
+                  <td>{source.note}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </details>
     </section>
   );
 }

@@ -47,6 +47,16 @@ body {
   object-position: center;
   border-radius: 6px;
 }
+/* One slot, two artworks: the theme decides which file shows. */
+.logo-img-dark {
+  display: none;
+}
+[data-theme="dark"] .logo-img-light {
+  display: none;
+}
+[data-theme="dark"] .logo-img-dark {
+  display: block;
+}
 .logo small {
   display: block;
 }

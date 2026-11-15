@@ -13,10 +13,10 @@ plan is closed. Open owner/ops actions live in the root README collector list an
 | [PRIVACY.md](PRIVACY.md) | PDPA notice, cookie inventory, owner review checklist |
 | [DESIGN.md](DESIGN.md) | Visual language and design system |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Target topology, module split, data model, performance, serving, phased roadmap (proposal) |
-| [Favicon (120×120 PNG)](brand/trendrail-favicon-120.png) | Square train-and-rail mark for Next.js and legacy pages |
-| [Favicon square master](brand/trendrail-favicon-square.png) | 1254×1254 source artwork |
+| [Favicon (120×120 PNG)](brand/trendrail-favicon-120.png) | Square train-and-rail mark for Next.js and legacy pages, derived from the logo mark |
+| [Favicon square master](brand/trendrail-favicon-square.png) | 1254×1254 source artwork derived from the logo mark; `apps/web/app/icon.svg` adds a dark-mode variant |
 | [Logo master](brand/trendrail-master.png) | 2172×724 light-background logo; source for `apps/web/public/assets/trendrail-logo.png` and `legacy/assets/trendrail-logo.png` |
-| [Dark-surface logo](brand/trendrail-for-darkmode.png) | 866×288 white/green logo for dark panels, the OG share card, and `trendrail-logo-dark.png` in the web and legacy apps |
+| [Dark-surface logo](brand/trendrail-for-darkmode.png) | 2172×724 white/green logo for dark panels, the OG share card, and `trendrail-logo-dark.png` in the web and legacy apps |
 | [Favicon source](brand/fav.png) | Earlier favicon export kept for reference |
 | [Earlier symbol explorations](brand/trendrail-highspeed-logo-concepts.html) | Superseded concept study |
 | [Earlier full logo board](brand/trendrail-full-logo-concepts-16x10.png) | Ten options; the logo master above is selected |
