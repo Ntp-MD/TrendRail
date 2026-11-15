@@ -41,6 +41,12 @@ export const EN: Record<string, string> = {
     "Create workspaces and share research with your team or clients from one place.",
   "ไปที่ Settings": "Open Settings",
   เริ่มใช้งาน: "Get started",
+  "ใช้รหัสผ่านที่ตั้งไว้ตอนรับ invite; magic-link login ถูกปิดแล้ว และบัญชีใหม่ต้องมี invite จากเจ้าของเท่านั้น":
+    "Use the password set when you accepted the invite. Magic-link login is disabled, and new accounts require an owner invite.",
+  "Google OAuth ปิดชั่วคราวจนกว่าจะยืนยันโดเมนกับ Google; ใช้รหัสผ่านแทน":
+    "Google OAuth is disabled until the home-page domain is verified with Google. Use your password.",
+  "บัญชีสร้างได้เฉพาะผ่านลิงก์ invite จากเจ้าของ; เปิดลิงก์เพื่อยืนยันอีเมลและตั้งรหัสผ่าน":
+    "Accounts are created only from an owner invite link. Open it to verify your email and set a password.",
   เวอร์ชัน: "Version",
   ออกจากระบบ: "Sign out",
   "หน้าสรุปสำหรับลูกค้า →": "Client summary →",

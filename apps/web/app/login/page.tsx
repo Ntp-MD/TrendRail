@@ -7,6 +7,7 @@ import { T } from "@/components/i18n/language-provider";
 import { LanguageToggle } from "@/components/i18n/language-toggle";
 import { ThemeToggle } from "@/components/live/theme-toggle";
 import { PasswordInput } from "@/components/login/password-input";
+import { Hint } from "@/components/ui/hint";
 import { canAppAccess } from "@/lib/auth/app-access";
 import { DEFAULT_NEXT, loginPath, safeNext } from "@/lib/auth/next";
 import { createSupabaseServerClient } from "@/lib/supabase/ssr";
@@ -109,7 +110,7 @@ export default async function LoginPage({
                 >
                   <path d="M20 6 9 17l-5-5" />
                 </svg>
-                Invite-only accounts · password or Google sign-in
+                Invite-only accounts · password sign-in
               </li>
             </ul>
           </div>
@@ -128,15 +129,14 @@ export default async function LoginPage({
               <span className="login-eyebrow">Owner access</span>
               <h2 id="login-title">Sign in to TrendRail</h2>
               <p>
-                Sign in with your password or Google. New accounts are created only through an
-                invite link from the owner — magic-link login is disabled.
+                Sign in with your password.{" "}
+                <Hint text="ใช้รหัสผ่านที่ตั้งไว้ตอนรับ invite; magic-link login ถูกปิดแล้ว และบัญชีใหม่ต้องมี invite จากเจ้าของเท่านั้น" />
               </p>
             </div>
 
             {reset ? (
               <div className="login-alert login-alert-ok" role="status">
-                If that email has an account, a password reset link is on its way. Open it on this
-                device, then set a new password in Settings.
+                Password reset link sent. Check your email and open it on this device.
               </div>
             ) : null}
             {error ? (
@@ -229,7 +229,8 @@ export default async function LoginPage({
               </button>
               {!googleEnabled ? (
                 <p className="login-provider-note">
-                  Google sign-in is temporarily unavailable. Please use your password.
+                  Temporarily disabled.{" "}
+                  <Hint text="Google OAuth ปิดชั่วคราวจนกว่าจะยืนยันโดเมนกับ Google; ใช้รหัสผ่านแทน" />
                 </p>
               ) : null}
             </form>
@@ -248,8 +249,8 @@ export default async function LoginPage({
             </details>
 
             <p className="chart-note">
-              New here? Account creation is invite-only. Ask the owner for your personal invite
-              link, then open it to verify your email.
+              New here? Ask the owner for an invite.{" "}
+              <Hint text="บัญชีสร้างได้เฉพาะผ่านลิงก์ invite จากเจ้าของ; เปิดลิงก์เพื่อยืนยันอีเมลและตั้งรหัสผ่าน" />
             </p>
 
             <div className="login-demo">
