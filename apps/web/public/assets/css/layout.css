@@ -3827,3 +3827,56 @@
   .card-head { row-gap:6px; }
   .pager { flex-wrap:wrap; }
 }
+/* ---------------------------------------------------------------------------
+   Items filters: one grid so labels, controls and actions line up (UI sweep 3).
+   --------------------------------------------------------------------------- */
+.items-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  align-items: end;
+  gap: 12px;
+  margin: 0 0 2px;
+}
+.items-filters label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: .03em;
+  text-transform: uppercase;
+}
+.items-filters select,
+.items-filters input {
+  width: 100%;
+  height: 38px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--input-bg);
+  color: var(--text);
+  font-size: 12.5px;
+}
+.items-filters .btn {
+  height: 38px;
+  min-height: 38px;
+  padding: 0 16px;
+  justify-content: center;
+  white-space: nowrap;
+}
+@media (max-width: 900px) {
+  .items-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 520px) {
+  .items-filters { grid-template-columns: 1fr; }
+  .items-filters .btn { width: 100%; }
+}
+
+/* Mobile bar chart: scroll horizontally instead of squeezing six labels. */
+@media (max-width: 600px) {
+  .bars { justify-content: flex-start; overflow-x: auto; gap: 10px; padding: 10px 2px 6px; }
+  .bar-col { flex: 0 0 68px; max-width: none; }
+  .bar-label { font-size: 10.5px; }
+}
