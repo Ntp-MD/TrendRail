@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { scoreBand, sourceLabel } from "@/lib/data/live";
 import type { Item } from "@/lib/types";
 import { SelectAll } from "./select-all";
@@ -22,6 +22,7 @@ export function ItemRows({
   actions?: (item: Item) => ReactNode;
   selectable?: boolean;
 }) {
+  const columns = 4 + (selectable ? 1 : 0) + (withSignal ? 1 : 0) + (actions ? 1 : 0);
   return (
     <table>
       <caption className="visually-hidden">Items by score</caption>
@@ -59,57 +60,70 @@ export function ItemRows({
       <tbody>
         {items.map((item) => {
           const band = scoreBand(Number(item.score) || 0);
+          const key = item.id ?? `${item.keyword}-${item.canonical_url || item.url}`;
           return (
-            <tr key={item.id ?? `${item.keyword}-${item.canonical_url || item.url}`}>
-              {selectable && (
-                <td className="sel-cell">
-                  <label className="check-hit">
-                    <input
-                      type="checkbox"
-                      name="ids"
-                      value={item.id}
-                      aria-label={`Select ${item.title}`}
-                    />
-                  </label>
-                </td>
-              )}
-              <td className="col-source">
-                <span className="src-cell">
-                  <SourceIcon source={item.source} />
-                  <span className="src-name">{sourceLabel(item.source)}</span>
-                </span>
-              </td>
-              <td className="col-title" title={item.title}>
-                <a className="row-title" href={item.url} target="_blank" rel="noopener noreferrer">
-                  {item.title}
-                </a>
-                {item.author && (
-                  <div className="row-channel-wrap">
-                    <span className="row-channel">{item.author}</span>
-                  </div>
+            <Fragment key={key}>
+              <tr>
+                {selectable && (
+                  <td className="sel-cell">
+                    <label className="check-hit">
+                      <input
+                        type="checkbox"
+                        name="ids"
+                        value={item.id}
+                        aria-label={`Select ${item.title}`}
+                      />
+                    </label>
+                  </td>
                 )}
-              </td>
-              <td className="col-metric">
-                <b>{formatScore(item)}</b>
-              </td>
-              {withSignal && (
-                <td className="col-signal">
-                  <span className={`pill ${band.cls}`}>{band.label}</span>
+                <td className="col-source">
+                  <span className="src-cell">
+                    <SourceIcon source={item.source} />
+                    <span className="src-name">{sourceLabel(item.source)}</span>
+                  </span>
                 </td>
-              )}
-              <td className="col-link">
-                <a
-                  className="row-open"
-                  href={item.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  style={{ whiteSpace: "nowrap" }}
-                >
-                  Open →
-                </a>
-              </td>
-              {actions && <td className="col-actions">{actions(item)}</td>}
-            </tr>
+                <td className="col-title" title={item.title}>
+                  <a
+                    className="row-title"
+                    href={item.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    {item.title}
+                  </a>
+                  {item.author && (
+                    <div className="row-channel-wrap">
+                      <span className="row-channel">{item.author}</span>
+                    </div>
+                  )}
+                </td>
+                <td className="col-metric">
+                  <b>{formatScore(item)}</b>
+                </td>
+                {withSignal && (
+                  <td className="col-signal">
+                    <span className={`pill ${band.cls}`}>{band.label}</span>
+                  </td>
+                )}
+                <td className="col-link">
+                  <a
+                    className="row-open"
+                    href={item.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    style={{ whiteSpace: "nowrap" }}
+                  >
+                    Open →
+                  </a>
+                </td>
+                {actions && <td className="col-actions">{actions(item)}</td>}
+              </tr>
+              {actions ? (
+                <tr className="row-actions-row">
+                  <td colSpan={columns}>{actions(item)}</td>
+                </tr>
+              ) : null}
+            </Fragment>
           );
         })}
       </tbody>

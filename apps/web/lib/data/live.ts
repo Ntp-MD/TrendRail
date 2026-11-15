@@ -1,16 +1,12 @@
 import "server-only";
 
 import { itemsTable } from "@/lib/data/read-tables";
+import { topTerms } from "@/lib/data/top-terms";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import type { Item, Profile } from "@/lib/types";
 import { appVariant } from "@/lib/variant";
 
-/** Words ignored by the legacy top-terms counter (server.py EN_STOP). */
-const EN_STOP = new Set(
-  `the and for with from this that these those have what when your you our into more than then them they about which their there`.split(
-    " ",
-  ),
-);
+export { topTerms } from "@/lib/data/top-terms";
 
 export type Summary = {
   q: string;
@@ -37,20 +33,6 @@ type SummaryRow = {
   score: number | string | null;
   views: number | string | null;
 };
-
-export function topTerms(items: Item[], limit = 12): [string, number][] {
-  const counts = new Map<string, number>();
-  for (const item of items) {
-    const text = `${item.title ?? ""} ${item.body ?? ""}`.toLowerCase();
-    for (const raw of text.split(/\s+/)) {
-      const word = raw.replace(/^[.,:;()"'[\]*]+|[.,:;()"'[\]*]+$/g, "");
-      if (word.length >= 4 && !EN_STOP.has(word)) {
-        counts.set(word, (counts.get(word) ?? 0) + 1);
-      }
-    }
-  }
-  return [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, limit);
-}
 
 export async function getSummary(q = ""): Promise<Summary> {
   const db = supabaseAdmin();

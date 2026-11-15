@@ -44,7 +44,7 @@ export function PatchNotes() {
                   <div className="loading-title" id="notesTitle">
                     Patch notes
                   </div>
-                  <div className="loading-sub">TrendRail 0.4 · 14 พ.ย. 2026</div>
+                  <div className="loading-sub">TrendRail 0.5 · 15 พ.ย. 2026</div>
                 </div>
                 <button
                   className="btn btn-ghost notes-close"
@@ -59,9 +59,26 @@ export function PatchNotes() {
               <ol className="timeline">
                 <li className="tl-item current">
                   <div className="tl-top">
+                    <b>0.5</b>
+                    <span className="tl-date">15 พ.ย. 2026</span>
+                    <span className="pill pill-green">current</span>
+                  </div>
+                  <p className="tl-note">อ่านกราฟและภาษาไทยได้จริงขึ้น พร้อมตรวจโหมดมืด</p>
+                  <ul className="tl-list">
+                    <li>
+                      ตรวจโหมดมืดด้วย screenshot จริง และย้ายสีกราฟเป็น design tokens (TikTok
+                      มองเห็นได้ทั้งสองธีม)
+                    </li>
+                    <li>กราฟ Score distribution มีแกน X/Y และ label ตัวเลขแบบอ่านง่าย</li>
+                    <li>Top Terms แบ่งคำภาษาไทยด้วย Intl.Segmenter + stopwords ไทย</li>
+                    <li>มือถือ: ปุ่ม Edit / Archive / Delete แสดงใต้แถวรายการ (prod)</li>
+                    <li>Ads Manager แจ้งว่าเก็บแบบ manual-only พร้อมเวลาบันทึกล่าสุด เตือนเมื่อข้อมูลเก่า</li>
+                  </ul>
+                </li>
+                <li className="tl-item">
+                  <div className="tl-top">
                     <b>0.4</b>
                     <span className="tl-date">14 พ.ย. 2026</span>
-                    <span className="pill pill-green">current</span>
                   </div>
                   <p className="tl-note">UX pass: อ่านง่ายขึ้นบนเดสก์ท็อปและมือถือ</p>
                   <ul className="tl-list">

@@ -127,9 +127,9 @@ export function Sidebar({
       <div className="help-card ver-card">
         <div className="ver-top">
           <span className="ver-label">Version</span>
-          <span className="ver-num">0.4</span>
+          <span className="ver-num">0.5</span>
         </div>
-        <div className="ver-date">14 พ.ย. 2026</div>
+        <div className="ver-date">15 พ.ย. 2026</div>
         <PatchNotes />
         {writable ? (
           <form action={signOut}>

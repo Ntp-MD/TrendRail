@@ -9,6 +9,19 @@ export default async function AdsPage() {
     queryItems({ source: "ttads", pageSize: 100 }),
   ]);
   const total = fb.total + tt.total;
+  const ads = [...fb.items, ...tt.items];
+  const saved = ads
+    .map((item) => Date.parse(item.created_at || ""))
+    .filter((value) => Number.isFinite(value));
+  const latest = saved.length ? Math.max(...saved) : 0;
+  const ageHours = latest ? Math.max(0, Math.round((Date.now() - latest) / 3_600_000)) : null;
+  const ageLabel =
+    ageHours === null
+      ? "no save timestamp yet"
+      : ageHours < 24
+        ? `${ageHours}h ago`
+        : `${Math.round(ageHours / 24)}d ago`;
+  const stale = ageHours !== null && ageHours > 48;
 
   return (
     <section className="page active" id="page-ads">
@@ -20,6 +33,14 @@ export default async function AdsPage() {
             FB Ads {fb.total} · TikTok Ads {tt.total}
           </span>
         </div>
+        {total ? (
+          <p className={`ad-note${stale ? " stale" : ""}`}>
+            <b>{stale ? "Ads may be stale" : "Ads are manual-only"}</b>
+            {" · "}
+            last saved {ageLabel}. Auto collection is off: refresh on prod with Search Now (FB Ads /
+            TikTok Ads); the live view is read-only.
+          </p>
+        ) : null}
         <div className="tbl-scroll">
           {total ? (
             <ItemRows items={[...fb.items, ...tt.items]} />

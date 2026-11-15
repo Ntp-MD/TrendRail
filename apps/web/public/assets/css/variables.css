@@ -71,6 +71,13 @@
   --donut-track:#f1f5f9;
   --row-green:rgba(34,197,94,.10);
   --row-yellow:rgba(251,191,36,.14);
+  /* Source chart colours: brand-true in light, lifted for dark contrast. */
+  --src-youtube:#ff0033;
+  --src-gnews:#2f6bff;
+  --src-tiktok:#111827;
+  --src-facebook:#1877f2;
+  --src-fbads:#0b4f9e;
+  --src-ttads:#334155;
 }
 [data-theme="dark"]{
   --bg:#171a26;
@@ -89,4 +96,10 @@
   --donut-track:#2b3044;
   --row-green:rgba(34,197,94,.18);
   --row-yellow:rgba(251,191,36,.16);
+  --src-youtube:#ff4d6d;
+  --src-gnews:#7aa2ff;
+  --src-tiktok:#e2e8f0;
+  --src-facebook:#4f9cf9;
+  --src-fbads:#5aa9ff;
+  --src-ttads:#94a3b8;
 }
