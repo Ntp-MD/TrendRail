@@ -1,6 +1,6 @@
 # UX improvement plan
 
-Status: **implemented 2026-11-15 (v1.1)**. All six phases shipped as separate commits with
+Status: **implemented 2026-11-15 (v0.7)**. All six phases shipped as separate commits with
 their own tests, typecheck/build and screenshot checks; the decision defaults D1–D5/D7 were
 approved by the owner before Phase 1. Follow [AGENTS.md](../../AGENTS.md) for future changes;
 this file now records what shipped and what was deliberately left out.
@@ -122,7 +122,7 @@ Effort: **S** ≤ half day, **M** 1–2 days, **L** 3+ days (for sequencing only
 
 ### Phase 1 — Honest data and freshness (quick wins)
 
-**Status: implemented 2026-11-15 in v0.6.** Delivered P1.1–P1.6: Reach-based metrics
+**Status: implemented 2026-11-15 in v0.7.** Delivered P1.1–P1.6: Reach-based metrics
 per platform, item-count source mix, "อัปเดต X ที่แล้ว" in the shell, plain-language source
 status for `live`, exports on the home and items screens, loading skeletons and actionable
 empty states, and a Thai-first pass over the live shell and the main research pages.
@@ -156,7 +156,7 @@ implementation on a preview deployment.
 
 ### Phase 3 — Keyword-scoped research flows
 
-**Status: implemented 2026-11-15 in v0.8.** Delivered P3.1–P3.5 (scope badges stay global
+**Status: implemented 2026-11-15 in v0.7.** Delivered P3.1–P3.5 (scope badges stay global
 totals): a shared `resolveScope` + ContextBar across Home/Terms/Ideas, exact `keyword`
 filtering in Items with scoped exports, period-over-period term trends (new/rising) via
 `getSummary({offsetDays})` + `termTrends`, item-linked idea formats, a stale-ads gate, and
@@ -172,7 +172,7 @@ sidebar/mobile nav links that preserve keyword/range/profile.
 
 ### Phase 4 — Client view for `live`
 
-**Status: implemented 2026-11-15 in v0.9.** Delivered P4.1–P4.4: the live shell moved into
+**Status: implemented 2026-11-15 in v0.7.** Delivered P4.1–P4.4: the live shell moved into
 an `(shell)` route group so `/live/summary` renders standalone; the client scope comes from
 `LIVE_CLIENT_KEYWORDS` / `LIVE_CLIENT_NAME` / `LIVE_CLIENT_DAYS` (Vercel env, no schema) and
 shows a setup notice when unset; the page has print/PDF and copy-link actions, `robots:noindex`,
@@ -191,7 +191,7 @@ needed and the plan pauses for it.
 
 ### Phase 5 — Collection feedback anywhere
 
-**Status: implemented 2026-11-15 in v1.0.** Delivered P5.1–P5.3: a shell-wide
+**Status: implemented 2026-11-15 in v0.7.** Delivered P5.1–P5.3: a shell-wide
 `JobIndicator` (prod only) discovers queued/running jobs from `/api/jobs/active`, polls
 `/api/jobs/[id]` every 2.5 s, shows a progress chip with an inline cancel for collect jobs,
 and raises a completion/error/cancel toast with a link back to the affected scope. The
@@ -205,7 +205,7 @@ helpers are pure and tested; Settings keeps the job history.
 
 ### Phase 6 — Structure, demo, accessibility, mobile
 
-**Status: implemented 2026-11-15 in v1.1.** Delivered P6.1–P6.5: nav ordered by the research
+**Status: implemented 2026-11-15 in v0.7.** Delivered P6.1–P6.5: nav ordered by the research
 flow with a library divider (locked menus untouched), a live-only client-summary link, the
 mockup labels only the unshipped demo views as Planned, accessibility fixes (`aria-current`,
 chart alt text, nav focus rings, reduced motion), the mobile nav follows the new order, and

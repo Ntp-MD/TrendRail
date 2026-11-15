@@ -44,7 +44,7 @@ export function PatchNotes() {
                   <div className="loading-title" id="notesTitle">
                     บันทึกการอัปเดต
                   </div>
-                  <div className="loading-sub">TrendRail 1.1 · 15 พ.ย. 2026</div>
+                  <div className="loading-sub">TrendRail 0.7 · 15 พ.ย. 2026</div>
                 </div>
                 <button
                   className="btn btn-ghost notes-close"
@@ -59,97 +59,24 @@ export function PatchNotes() {
               <ol className="timeline">
                 <li className="tl-item current">
                   <div className="tl-top">
-                    <b>1.1</b>
+                    <b>0.7</b>
                     <span className="tl-date">15 พ.ย. 2026</span>
                     <span className="pill pill-green">current</span>
                   </div>
-                  <p className="tl-note">Phase 6: จัดเมนูตามงาน demo ตรงความจริง และ accessibility</p>
+                  <p className="tl-note">UX plan ครบ 6 เฟส: research workspace ที่อ่านง่ายและซื่อตรงขึ้น</p>
                   <ul className="tl-list">
                     <li>
-                      เมนูใหม่: ภาพรวม → รายการ → คำยอดนิยม → ไอเดีย → โฆษณา → คลังเก็บ → แหล่งข่าว → ตั้งค่า
+                      ตัวเลขเป็น Reach ตามหน่วยจริง + freshness ทุกหน้า + Thai-first + Source แบบภาษาคน
                     </li>
-                    <li>โหมด live มีลิงก์ “หน้าสรุปสำหรับลูกค้า” ท้ายเมนู (ไม่แตะเมนูล็อก)</li>
-                    <li>Mockup ติดป้าย Planned เฉพาะ CRM/Competitors/Tasks/Goal Tracker</li>
-                    <li>เพิ่ม aria-current, alt text ของกราฟ, focus ring ของเมนู และ reduce-motion</li>
+                    <li>Context bar (โปรไฟล์/คีย์เวิร์ด/ช่วงวัน) และหน้าแรกเป็น Research snapshot</li>
+                    <li>Terms เทียบช่วงก่อน (ใหม่/กำลังมา), Ideas แนบ format, Items กรองคีย์เวิร์ดตรงตัว</li>
                     <li>
-                      เริ่มเก็บตัวเลขการใช้งานแบบไม่ระบุตัวตนใน log: collect/refresh/export/client summary
+                      หน้าสรุปสำหรับลูกค้า /live/summary แบบ read-only (ขอบเขตจาก env, ไม่มี schema ใหม่)
                     </li>
-                  </ul>
-                </li>
-                <li className="tl-item">
-                  <div className="tl-top">
-                    <b>1.0</b>
-                    <span className="tl-date">15 พ.ย. 2026</span>
-                  </div>
-                  <p className="tl-note">Phase 5: เห็นสถานะงานเก็บข้อมูลได้ทุกหน้า</p>
-                  <ul className="tl-list">
-                    <li>แถบสถานะงานบน topbar แสดงรอคิว/กำลังเก็บ/ความคืบหน้า ทุกหน้าในโหมด prod</li>
-                    <li>ยกเลิกงาน collect ได้จากแถบสถานะโดยตรง (ไม่ต้องไป Settings)</li>
-                    <li>เมื่อจบงานมี toast สรุปผลพร้อมลิงก์กลับไปยังขอบเขตที่เก็บ</li>
-                    <li>หน้า Settings ยังเป็นประวัติการทำงานเหมือนเดิม</li>
-                  </ul>
-                </li>
-                <li className="tl-item">
-                  <div className="tl-top">
-                    <b>0.9</b>
-                    <span className="tl-date">15 พ.ย. 2026</span>
-                  </div>
-                  <p className="tl-note">Phase 4: หน้าสรุปสำหรับลูกค้าแบบ read-only</p>
-                  <ul className="tl-list">
-                    <li>เพิ่ม /live/summary แยกจาก shell ของเจ้าของ ไม่มีเมนูหรือปุ่มแก้ไข</li>
-                    <li>จำกัดขอบเขตด้วย LIVE_CLIENT_KEYWORDS (ไม่มี schema ใหม่) และตั้งชื่อ/ช่วงวันได้</li>
-                    <li>มีไฮไลต์, คำที่พูดถึง, ไอเดียต่อยอด, ปุ่มพิมพ์/PDF และคัดลอกลิงก์</li>
-                    <li>ถ้ายังไม่ตั้งค่า whitelist หน้าจะแจ้งเตือนแทนการแสดงข้อมูลทั้งหมด</li>
-                  </ul>
-                </li>
-                <li className="tl-item">
-                  <div className="tl-top">
-                    <b>0.8</b>
-                    <span className="tl-date">15 พ.ย. 2026</span>
-                  </div>
-                  <p className="tl-note">Phase 3: ขอบเขตการค้นหาไหลตามทุกหน้า พร้อมเทรนด์คำและไอเดีย</p>
-                  <ul className="tl-list">
-                    <li>Terms เทียบช่วงก่อนหน้าและติดป้ายคำ “ใหม่” / “กำลังมา”</li>
-                    <li>Ideas แนบรูปแบบคอนเทนต์ (คลิปสั้น/โพสต์ SEO/FAQ) และลิงก์ไปยังต้นฉบับ</li>
-                    <li>Items กรองด้วยคีย์เวิร์ดแบบตรงตัว พร้อมส่งออกตามขอบเขตเดียวกัน</li>
-                    <li>เมนูด้านข้างคง keyword/ช่วงเวลา/โปรไฟล์ไว้เมื่อเปลี่ยนหน้า</li>
-                    <li>Ads ซ่อนตารางเก่าไว้หลังปุ่มกาง เมื่อข้อมูลเกิน 48 ชม.</li>
-                  </ul>
-                </li>
-                <li className="tl-item">
-                  <div className="tl-top">
-                    <b>0.7</b>
-                    <span className="tl-date">15 พ.ย. 2026</span>
-                  </div>
-                  <p className="tl-note">
-                    Phase 2: หน้าแรกกลายเป็น Research snapshot พร้อม context bar
-                  </p>
-                  <ul className="tl-list">
-                    <li>Context bar: โปรไฟล์/ลูกค้า, คีย์เวิร์ด, ช่วงเวลา และป้ายอัปเดต ใช้ร่วมกันใน URL</li>
-                    <li>หน้าแรกมี “ใหม่ตั้งแต่ครั้งก่อน” พร้อมปุ่มอัปเดตว่าอ่านแล้ว (เก็บในเบราว์เซอร์)</li>
-                    <li>รายการเด่น, คำยอดนิยม, ไอเดียจากรายการจริง, แหล่งข่าว และปุ่มส่งออกอยู่หน้าเดียว</li>
+                    <li>แถบสถานะงานทุกหน้า + ยกเลิกได้ + toast สรุปผลพร้อมลิงก์กลับขอบเขต</li>
                     <li>
-                      ลิงก์ช่วงข้อมูลส่งต่อไปยังรายการ/คำยอดนิยม/ไอเดียได้ (Items/Terms/Ideas รองรับ days)
+                      เมนูเรียงตามงาน, mockup ติดป้าย Planned, accessibility และ usage log แบบไม่ระบุตัวตน
                     </li>
-                  </ul>
-                </li>
-                <li className="tl-item">
-                  <div className="tl-top">
-                    <b>0.6</b>
-                    <span className="tl-date">15 พ.ย. 2026</span>
-                  </div>
-                  <p className="tl-note">
-                    Phase 1 ของแผน UX: ตัวเลขซื่อตรง ความสดของข้อมูล และภาษาไทยสม่ำเสมอ
-                  </p>
-                  <ul className="tl-list">
-                    <li>
-                      ตัวเลขเปลี่ยนเป็น Reach ตามหน่วยจริง, ไม่รวมหน่วยต่างกัน, donut เป็นสัดส่วนจำนวนรายการ
-                    </li>
-                    <li>เพิ่มป้าย “อัปเดต X ที่แล้ว” ทุกหน้า และเตือนเมื่อข้อมูลเก่าเกิน 48 ชม.</li>
-                    <li>หน้าต่างัก Thai-first: เมนู หัวข้อ ปุ่ม และตัวกรองใช้ภาษาไทยร่วมกัน</li>
-                    <li>ส่งออก CSV / สำหรับ AI เห็นได้จากหน้าแรกและหน้ารายการ</li>
-                    <li>Sources: ลูกค้าเห็นข้อความง่ายๆ ส่วนเจ้าของยังเห็นรายละเอียดเทคนิค</li>
-                    <li>เพิ่ม skeleton ตอนโหลด และ empty state ที่บอกขั้นตอนถัดไป</li>
                   </ul>
                 </li>
                 <li className="tl-item">
