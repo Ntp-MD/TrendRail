@@ -80,7 +80,9 @@ class ReadOnlyTests(BrowserCase):
         )
 
     def test_prod_public_routes(self):
-        response = self.page.goto(f"{PROD_URL}/join/not-a-real-token", wait_until="domcontentloaded")
+        response = self.page.goto(
+            f"{PROD_URL}/join/not-a-real-token", wait_until="domcontentloaded"
+        )
         self.assertEqual(response.status, 200)
         expect(self.page.locator("body")).to_contain_text("ลิงก์เชิญนี้ไม่ถูกต้อง")
 
