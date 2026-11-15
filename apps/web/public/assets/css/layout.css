@@ -3346,3 +3346,49 @@
   outline-offset: 2px;
   border-radius: 8px;
 }
+
+/* Login: password field with show/hide toggle. Tokens only. */
+.password-field {
+  position: relative;
+  display: block;
+}
+.password-field input {
+  padding-right: 46px;
+}
+.password-toggle {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  transform: translateY(-50%);
+}
+.password-toggle:hover {
+  background: var(--panel-2);
+  color: var(--text);
+}
+.password-toggle:focus-visible {
+  outline: 2px solid var(--link);
+  outline-offset: 1px;
+}
+.password-toggle svg {
+  width: 18px;
+  height: 18px;
+}
+@media (max-width: 600px) {
+  .password-toggle {
+    width: 44px;
+    height: 44px;
+  }
+  .password-field input {
+    padding-right: 52px;
+  }
+}

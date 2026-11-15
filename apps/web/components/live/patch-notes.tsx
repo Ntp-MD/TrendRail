@@ -77,6 +77,7 @@ export function PatchNotes() {
                     <li>
                       เมนูเรียงตามงาน, mockup ติดป้าย Planned, accessibility และ usage log แบบไม่ระบุตัวตน
                     </li>
+                    <li>หน้า login มีปุ่มเปิด/ปิดตารหัสผ่าน พร้อม aria-label และขนาดแตะ 44px บนมือถือ</li>
                   </ul>
                 </li>
                 <li className="tl-item">

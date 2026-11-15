@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { signOut } from "@/app/auth/actions";
 import { BrandLogo } from "@/components/brand-logo";
 import { CookieNotice } from "@/components/cookie-notice";
+import { PasswordInput } from "@/components/login/password-input";
 import { DEFAULT_NEXT, loginPath, safeNext } from "@/lib/auth/next";
 import { canAccess } from "@/lib/auth/owner";
 import { createSupabaseServerClient } from "@/lib/supabase/ssr";
@@ -166,15 +167,9 @@ export default async function LoginPage({
                     required
                   />
                 </label>
-                <label>
+                <label htmlFor="login-password">
                   Password
-                  <input
-                    name="password"
-                    type="password"
-                    autoComplete="current-password"
-                    placeholder="Enter your password"
-                    required
-                  />
+                  <PasswordInput id="login-password" />
                 </label>
                 <button className="btn btn-primary" type="submit">
                   Sign in with password
