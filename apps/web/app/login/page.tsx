@@ -85,7 +85,7 @@ export default async function LoginPage({
                 >
                   <path d="M20 6 9 17l-5-5" />
                 </svg>
-                YouTube, Google News, TikTok, Facebook and TikTok Ads
+                YouTube, Google News, TikTok, Facebook Ads, TikTok Ads
               </li>
               <li>
                 <svg

@@ -4,6 +4,19 @@ Status: **proposal, 2026-11-14**. It describes where the project should go for
 normalization, practice, performance, and serving. It does not authorize a framework,
 schema, API, dependency, or deployment change; follow [AGENTS.md](../AGENTS.md).
 
+Progress 2026-11-15: the UI and backend intentionally expose two source pipelines.
+
+- **Search Now (legacy fetch):** five channels implemented in ackend/services/sources.py
+  (youtube, gnews, 	iktok, bads, 	tads) and rendered from
+  pps/web/lib/data/sources.ts. Facebook organic is in the schema/source labels but has no
+  fetch collector, so it is not offered.
+- **Collector worker:** ackend/collectors/registry.py (gdelt_doc, gnews_search, ...),
+  run from Settings → Collect or python -m backend.collectors.worker. GDELT is provider-
+  throttled (429); GNews is the live collector source.
+- acebook / manual rows can still exist through imports/manual entry, but not through
+  Search Now. A single cross-language source registry is still a proposal (see below), not
+  implemented.
+
 Progress 2026-11-14: `collectors/adapters/` exists with GDELT + GNews on one contract
 (live GNews collect verified), `COLLECT_CONNECTORS` replaces the hard-coded connector in
 the UI and worker, the Items list uses an explicit column projection, and `/api/health`

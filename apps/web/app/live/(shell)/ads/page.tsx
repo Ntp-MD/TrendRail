@@ -1,3 +1,4 @@
+import { T } from "@/components/i18n/language-provider";
 import { ItemRows } from "@/components/live/item-rows";
 import { queryItems } from "@/lib/data/items-query";
 
@@ -25,10 +26,14 @@ export default async function AdsPage() {
 
   return (
     <section className="page active" id="page-ads">
-      <h2 className="visually-hidden">โฆษณา</h2>
+      <h2 className="visually-hidden">
+        <T th="โฆษณา" />
+      </h2>
       <div className="card">
         <div className="card-head">
-          <h3>โฆษณาที่เก็บไว้ ({total.toLocaleString("en-US")})</h3>
+          <h3>
+            <T th="โฆษณาที่เก็บไว้" /> ({total.toLocaleString("en-US")})
+          </h3>
           <span className="chart-note">
             FB Ads {fb.total} · TikTok Ads {tt.total}
           </span>

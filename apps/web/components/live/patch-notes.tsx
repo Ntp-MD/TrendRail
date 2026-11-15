@@ -3,7 +3,192 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
+import { useLang } from "@/components/i18n/language-provider";
+
+type Copy = { th: string; en: string };
+type Note = { version: string; date: string; title: Copy; items: Copy[] };
+
+const LABELS = {
+  button: { th: "บันทึกการอัปเดต", en: "Patch notes" },
+  title: { th: "บันทึกการอัปเดต", en: "Patch notes" },
+  close: { th: "ปิด patch notes", en: "Close patch notes" },
+  current: { th: "ปัจจุบัน", en: "current" },
+};
+
+const NOTES: Note[] = [
+  {
+    version: "0.7",
+    date: "2026-11-15",
+    title: { th: "ใช้งานกับทีมและลูกค้าได้จริง", en: "Built for teams and clients" },
+    items: [
+      {
+        th: "เปิดบัญชีแบบได้รับเชิญจากเจ้าของเท่านั้น พร้อมยืนยันอีเมลก่อนตั้งรหัสผ่าน",
+        en: "Invite-only accounts: the owner sends a link, the first email is verified, then you set a password.",
+      },
+      {
+        th: "สร้าง/สลับ workspace ได้จากเมนูด้านบน และเชิญสมาชิกพร้อมกำหนดสิทธิ์",
+        en: "Create and switch workspaces from the topbar, and invite members with custom roles.",
+      },
+      {
+        th: "แชร์ลิงก์ให้ลูกค้าดูแบบอ่านอย่างเดียว กำหนดขอบเขต/วันหมดอายุ และยกเลิกได้",
+        en: "Share read-only client links with keyword scope, expiry and instant revoke.",
+      },
+      {
+        th: "สลับภาษาไทย–อังกฤษได้ และมีแจ้งเตือนผลการทำงานทุกครั้ง",
+        en: "English/Thai switch, plus a status toast after every action.",
+      },
+      {
+        th: "เลือกโหมดสว่าง/มืดได้ตั้งแต่หน้า login และมี onboarding แนะนำ workspace",
+        en: "Light/dark mode from the login page and a first-login workspace onboarding.",
+      },
+    ],
+  },
+  {
+    version: "0.6",
+    date: "2026-11-15",
+    title: { th: "แยกพื้นที่ทำงานของแต่ละทีม", en: "Separate workspaces per team" },
+    items: [
+      {
+        th: "แยก workspace ของแต่ละทีม/ลูกค้า ไม่ปะปนกัน",
+        en: "Workspace-scoped data: each team or client has its own bucket.",
+      },
+      {
+        th: "เชิญสมาชิกเข้าร่วมทีม กำหนดสิทธิ์ และจำกัดจำนวนการใช้งาน",
+        en: "Invite members, assign roles, and enforce account workspace limits.",
+      },
+      {
+        th: "ดึงข้อมูลข่าวจากแหล่งออนไลน์ได้จริง พร้อมบอกสถานะแหล่งข่าว",
+        en: "Live news collection with source health status.",
+      },
+      {
+        th: "ปิดโหมด Live แบบเดิม เหลือการอ่านอย่างเดียวผ่านลิงก์แชร์",
+        en: "Retired the old public live view; clients now read through share links.",
+      },
+    ],
+  },
+  {
+    version: "0.5",
+    date: "2026-11-15",
+    title: { th: "ตัวเลขเชื่อถือได้ อ่านง่ายขึ้น", en: "Clearer, more honest numbers" },
+    items: [
+      {
+        th: "ตัวเลข Reach ตรงตามหน่วยจริง และบอกความสดของข้อมูลทุกหน้า",
+        en: "Reach keeps its real unit and every page shows data freshness.",
+      },
+      {
+        th: "โหมดมืดอ่านสบายขึ้น ใช้ได้ทั้งคอมพิวเตอร์และมือถือ",
+        en: "Improved dark mode on desktop and mobile.",
+      },
+      {
+        th: "กราฟมีป้ายกำกับชัดเจน และสรุปคำที่กำลังมาแรงเป็นภาษาไทย",
+        en: "Labeled charts and Thai term extraction.",
+      },
+      {
+        th: "ข้อมูลโฆษณาบอกเวลาอัปเดตล่าสุด และเตือนเมื่อข้อมูลเก่า",
+        en: "Ads show their last-saved time and warn when stale.",
+      },
+    ],
+  },
+  {
+    version: "0.4",
+    date: "2026-11-14",
+    title: { th: "ใช้งานบนมือถือลื่นขึ้น", en: "Better on mobile" },
+    items: [
+      {
+        th: "เมนูบอกหน้าที่กำลังดู และเลื่อนดูเมนูบนมือถือได้",
+        en: "Navigation shows the current page and scrolls on phones.",
+      },
+      {
+        th: "ปุ่ม ตาราง และตัวเลขบนมือถือจัดใหม่ให้กดง่ายขึ้น",
+        en: "Buttons, tables and metrics reflow for touch.",
+      },
+      {
+        th: "หน้าแหล่งข่าวบอกสถานะและเวลาอัปเดตล่าสุด",
+        en: "Sources show status and last-run time.",
+      },
+      {
+        th: "เก็บข้อมูลเฉพาะเมื่อสั่งเท่านั้น ไม่ดึงเองอัตโนมัติ",
+        en: "Manual-only collection; nothing runs on a timer.",
+      },
+    ],
+  },
+  {
+    version: "0.3",
+    date: "2026-11-13",
+    title: { th: "หน้าตาครบ พร้อมนำเสนอ", en: "Complete presentation" },
+    items: [
+      {
+        th: "หน้าตัวอย่าง (mockup) ครบทุกเมนู พร้อมป้ายข้อมูลจำลอง",
+        en: "Full mockup with every menu and sample-data labels.",
+      },
+      {
+        th: "หน้าเข้าสู่ระบบใหม่ พร้อมหน้าแจ้ง Privacy/PDPA และประกาศคุกกี้",
+        en: "New login page with Privacy/PDPA and cookie notice.",
+      },
+      {
+        th: "มีปุ่มดูเดโม และโหมดอ่านอย่างเดียวสำหรับลูกค้า",
+        en: "Demo entry and a read-only client mode.",
+      },
+      {
+        th: "แจ้งเตือนทันทีเมื่อแหล่งข่าวมีปัญหา",
+        en: "Source failures are surfaced immediately.",
+      },
+    ],
+  },
+  {
+    version: "0.2",
+    date: "2026-11-11",
+    title: { th: "ใช้งานผ่านเว็บได้ทุกที่", en: "Use it anywhere on the web" },
+    items: [
+      {
+        th: "เปิดเว็บใช้งานได้ทุกที่ ไม่ต้องอยู่หน้าเครื่อง",
+        en: "Web access without being tied to one machine.",
+      },
+      {
+        th: "เพิ่ม แก้ ย้าย และลบรายการได้หลายรายการพร้อมกัน",
+        en: "Bulk add, edit, move and delete.",
+      },
+      {
+        th: "นำเข้าและส่งออกข้อมูลเป็นไฟล์ได้",
+        en: "File import and export.",
+      },
+      {
+        th: "กดค้นหาแล้วระบบทำงานเบื้องหลังโดยไม่ต้องรอหน้าจอค้าง",
+        en: "Searches run in the background without blocking the UI.",
+      },
+    ],
+  },
+  {
+    version: "0.1",
+    date: "2026-11-10",
+    title: { th: "เริ่มต้นใช้งาน", en: "First release" },
+    items: [
+      {
+        th: "ค้นเทรนด์ 5 ช่องทาง: YouTube, Google News, TikTok, Facebook Ads, TikTok Ads",
+        en: "Five channels: YouTube, Google News, TikTok, Facebook Ads, TikTok Ads.",
+      },
+      {
+        th: "บันทึกโปรไฟล์คำค้นและช่วงเวลาไว้ใช้ซ้ำ",
+        en: "Saved keyword profiles and date ranges.",
+      },
+      {
+        th: "เก็บและกู้คืนรายการใน Archive พร้อมนำเข้า–ส่งออกข้อมูล",
+        en: "Archive/restore plus import/export.",
+      },
+      {
+        th: "หน้าแรกสรุปภาพรวมและรายการยอดนิยม",
+        en: "Overview and top-items home page.",
+      },
+    ],
+  },
+];
+
+function copy(value: Copy, lang: "th" | "en"): string {
+  return value[lang];
+}
+
 export function PatchNotes() {
+  const lang = useLang();
   const [open, setOpen] = useState(false);
   const closeRef = useRef<HTMLButtonElement>(null);
 
@@ -25,7 +210,7 @@ export function PatchNotes() {
         aria-haspopup="dialog"
         onClick={() => setOpen(true)}
       >
-        บันทึกการอัปเดต
+        {copy(LABELS.button, lang)}
       </button>
       {open &&
         createPortal(
@@ -42,14 +227,14 @@ export function PatchNotes() {
               <div className="notes-head">
                 <div>
                   <div className="loading-title" id="notesTitle">
-                    บันทึกการอัปเดต
+                    {copy(LABELS.title, lang)}
                   </div>
-                  <div className="loading-sub">TrendRail 0.7 · 15 พ.ย. 2026</div>
+                  <div className="loading-sub">TrendRail 0.7 · 15 Nov 2026</div>
                 </div>
                 <button
                   className="btn btn-ghost notes-close"
                   type="button"
-                  aria-label="ปิด patch notes"
+                  aria-label={copy(LABELS.close, lang)}
                   ref={closeRef}
                   onClick={() => setOpen(false)}
                 >
@@ -57,103 +242,29 @@ export function PatchNotes() {
                 </button>
               </div>
               <ol className="timeline">
-                <li className="tl-item current">
-                  <div className="tl-top">
-                    <b>0.7</b>
-                    <span className="tl-date">15 พ.ย. 2026</span>
-                    <span className="pill pill-green">current</span>
-                  </div>
-                  <p className="tl-note">UX plan ครบ 6 เฟส: research workspace ที่อ่านง่ายและซื่อตรงขึ้น</p>
-                  <ul className="tl-list">
-                    <li>
-                      ตัวเลขเป็น Reach ตามหน่วยจริง + freshness ทุกหน้า + English-first พร้อมปุ่มสลับภาษา +
-                      Source แบบภาษาคน
-                    </li>
-                    <li>Context bar (โปรไฟล์/คีย์เวิร์ด/ช่วงวัน) และหน้าแรกเป็น Research snapshot</li>
-                    <li>Terms เทียบช่วงก่อน (ใหม่/กำลังมา), Ideas แนบ format, Items กรองคีย์เวิร์ดตรงตัว</li>
-                    <li>
-                      ลิงก์สรุปสำหรับลูกค้า /share/&lt;token&gt; แบบ read-only (กำหนดคีย์เวิร์ด/อายุ/ดาวน์โหลดได้
-                      และ revoke ได้)
-                    </li>
-                    <li>แถบสถานะงานทุกหน้า + ยกเลิกได้ + toast สรุปผลพร้อมลิงก์กลับขอบเขต</li>
-                    <li>
-                      เมนูเรียงตามงาน, mockup ติดป้าย Planned, accessibility และ usage log แบบไม่ระบุตัวตน
-                    </li>
-                    <li>หน้า login มีปุ่มเปิด/ปิดตารหัสผ่าน พร้อม aria-label และขนาดแตะ 44px บนมือถือ</li>
-                  </ul>
-                </li>
-                <li className="tl-item">
-                  <div className="tl-top">
-                    <b>0.5</b>
-                    <span className="tl-date">15 พ.ย. 2026</span>
-                  </div>
-                  <p className="tl-note">อ่านกราฟและภาษาไทยได้จริงขึ้น พร้อมตรวจโหมดมืด</p>
-                  <ul className="tl-list">
-                    <li>
-                      ตรวจโหมดมืดด้วย screenshot จริง และย้ายสีกราฟเป็น design tokens (TikTok
-                      มองเห็นได้ทั้งสองธีม)
-                    </li>
-                    <li>กราฟ Score distribution มีแกน X/Y และ label ตัวเลขแบบอ่านง่าย</li>
-                    <li>Top Terms แบ่งคำภาษาไทยด้วย Intl.Segmenter + stopwords ไทย</li>
-                    <li>มือถือ: ปุ่ม Edit / Archive / Delete แสดงใต้แถวรายการ (prod)</li>
-                    <li>Ads Manager แจ้งว่าเก็บแบบ manual-only พร้อมเวลาบันทึกล่าสุด เตือนเมื่อข้อมูลเก่า</li>
-                  </ul>
-                </li>
-                <li className="tl-item">
-                  <div className="tl-top">
-                    <b>0.4</b>
-                    <span className="tl-date">14 พ.ย. 2026</span>
-                  </div>
-                  <p className="tl-note">UX pass: อ่านง่ายขึ้นบนเดสก์ท็อปและมือถือ</p>
-                  <ul className="tl-list">
-                    <li>Topbar บอกชื่อหน้าปัจจุบัน และเมนูมือถือเลื่อนแนวนอนพร้อมไฮไลต์หน้าปัจจุบัน</li>
-                    <li>เมนูล็อกเหลือ Calendar / Reports พร้อมไอคอนกุญแจและ tooltip “Coming soon”</li>
-                    <li>Content Ideas ใช้รายการที่เก็บจริงแทนเทมเพลต, เพิ่มการ์ด Latest saved</li>
-                    <li>Sources โชว์สถานะ/เวลาสั้นๆ และสีหัวการ์ดตามสุขภาพจริง</li>
-                    <li>
-                      มือถือ: KPI สองคอลัมน์, ตารางพอดีจอ, ปุ่มขั้นต่ำ 44px; cookie banner ใช้ design tokens
-                    </li>
-                    <li>ปิด auto collect: เก็บข้อมูลเมื่อสั่งเท่านั้น</li>
-                  </ul>
-                </li>
-                <li className="tl-item">
-                  <div className="tl-top">
-                    <b>0.3</b>
-                    <span className="tl-date">13 พ.ย. 2026</span>
-                  </div>
-                  <p className="tl-note">Mockup เต็มรูปแบบ + login และ privacy พร้อมพรีเซนต์</p>
-                  <ul className="tl-list">
-                    <li>Mockup แยกจาก prod/live ชัดเจน พร้อมข้อมูลตัวอย่างครบ 14 เมนู</li>
-                    <li>หน้า login ใหม่, magic link + password fallback และ URL สะอาด</li>
-                    <li>ประกาศ PDPA ที่ /privacy และ cookie notice แบบจำเป็นเท่านั้น</li>
-                    <li>Live read-only ด้วย anon key + views, health alert และ E2E 3 variants</li>
-                    <li>ปุ่มดูเดโมเปิด mockup โดยไม่แตะข้อมูล production</li>
-                  </ul>
-                </li>
-                <li className="tl-item">
-                  <div className="tl-top">
-                    <b>0.2</b>
-                    <span className="tl-date">11 พ.ย. 2026</span>
-                  </div>
-                  <p className="tl-note">ย้ายไป Next.js + Supabase + Vercel</p>
-                  <ul className="tl-list">
-                    <li>หน้า live ทั้งหมดเป็น React และอ่านข้อมูลจาก Supabase</li>
-                    <li>CRUD, bulk archive/delete/move, CSV และ JSON import/export</li>
-                    <li>Search Now ผ่าน job queue + worker บนเครื่อง owner</li>
-                    <li>แบรนด์ใหม่ TrendRail พร้อมโลโก้และ favicon</li>
-                  </ul>
-                </li>
-                <li className="tl-item">
-                  <div className="tl-top">
-                    <b>0.1</b>
-                    <span className="tl-date">10 พ.ย. 2026</span>
-                  </div>
-                  <p className="tl-note">Dashboard ใช้งานจริงบนเครื่อง</p>
-                  <ul className="tl-list">
-                    <li>ค้นเทรนด์ 5 ช่องทาง: YouTube, Google News, TikTok, FB Ads, TikTok Ads</li>
-                    <li>โปรไฟล์คำค้น, ช่วงเวลา, archive/trash, export/import</li>
-                  </ul>
-                </li>
+                {NOTES.map((note, index) => (
+                  <li className={index === 0 ? "tl-item current" : "tl-item"} key={note.version}>
+                    <div className="tl-top">
+                      <b>{note.version}</b>
+                      <span className="tl-date">
+                        {new Date(note.date).toLocaleDateString(lang === "en" ? "en-US" : "th-TH", {
+                          day: "2-digit",
+                          month: "short",
+                          year: "numeric",
+                        })}
+                      </span>
+                      {index === 0 ? (
+                        <span className="pill pill-green">{copy(LABELS.current, lang)}</span>
+                      ) : null}
+                    </div>
+                    <p className="tl-note">{copy(note.title, lang)}</p>
+                    <ul className="tl-list">
+                      {note.items.map((item) => (
+                        <li key={item.en}>{copy(item, lang)}</li>
+                      ))}
+                    </ul>
+                  </li>
+                ))}
               </ol>
             </div>
           </div>,

@@ -1,5 +1,5 @@
 import Link from "next/link";
-
+import { T } from "@/components/i18n/language-provider";
 import { ContextBar } from "@/components/live/context-bar";
 import { getSummary, sourceLabel } from "@/lib/data/live";
 import { resolveScope } from "@/lib/data/scope";
@@ -47,7 +47,9 @@ export default async function IdeasPage({
 
   return (
     <section className="page active" id="page-ideas">
-      <h2 className="visually-hidden">ไอเดียคอนเทนต์</h2>
+      <h2 className="visually-hidden">
+        <T th="ไอเดียคอนเทนต์" />
+      </h2>
       <ContextBar
         action="/live/ideas"
         scope={scope}

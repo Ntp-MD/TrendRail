@@ -1,5 +1,8 @@
+"use client";
+
 import Link from "next/link";
 
+import { useT } from "@/components/i18n/language-provider";
 import type { Scope } from "@/lib/data/scope";
 
 const RANGES: [number, string][] = [
@@ -22,6 +25,9 @@ export function ContextBar({
   total?: number;
   hidden?: Record<string, string>;
 }) {
+  const t = useT();
+  const rangeLabel = t(scope.rangeLabel);
+
   return (
     <form className="context-bar" action={action} method="get">
       {Object.entries(hidden).map(([name, value]) =>
@@ -29,12 +35,12 @@ export function ContextBar({
       )}
       {scope.profiles.length ? (
         <label>
-          ลูกค้า / โปรไฟล์
+          {t("ลูกค้า / โปรไฟล์")}
           <select
             name="profile"
             defaultValue={scope.profile ? String(scope.profile.id ?? scope.profile.name) : ""}
           >
-            <option value="">ทุกโปรไฟล์</option>
+            <option value="">{t("ทุกโปรไฟล์")}</option>
             {scope.profiles.map((row) => (
               <option key={row.id ?? row.name} value={row.id ?? row.name}>
                 {row.name}
@@ -44,12 +50,12 @@ export function ContextBar({
         </label>
       ) : null}
       <label>
-        คีย์เวิร์ด
+        {t("คีย์เวิร์ด")}
         <input
           name="keyword"
           list="scope-keywords"
           defaultValue={scope.keyword}
-          placeholder="ทุกคีย์เวิร์ด"
+          placeholder={t("ทุกคีย์เวิร์ด")}
         />
       </label>
       <datalist id="scope-keywords">
@@ -58,24 +64,24 @@ export function ContextBar({
         ))}
       </datalist>
       <label>
-        ช่วงเวลา
+        {t("ช่วงเวลา")}
         <select name="days" defaultValue={String(scope.days)}>
           {RANGES.map(([value, label]) => (
             <option key={value} value={value}>
-              {label}
+              {t(label)}
             </option>
           ))}
         </select>
       </label>
       <button className="btn btn-primary" type="submit">
-        ใช้ตัวกรอง
+        {t("ใช้ตัวกรอง")}
       </button>
       <Link className="btn btn-ghost" href={action}>
-        ล้าง
+        {t("ล้าง")}
       </Link>
       <span className="context-scope">
-        กำลังดู <b>{scope.label}</b> · {scope.rangeLabel}
-        {typeof total === "number" ? ` · ${total.toLocaleString("en-US")} รายการ` : ""}
+        {t("กำลังดู")} <b>{t(scope.label)}</b> · {rangeLabel}
+        {typeof total === "number" ? ` · ${total.toLocaleString("en-US")} ${t("รายการ")}` : ""}
       </span>
     </form>
   );

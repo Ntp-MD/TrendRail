@@ -168,19 +168,7 @@ export async function listProfiles(): Promise<Profile[]> {
   return (data ?? []) as Profile[];
 }
 
-export const SOURCE_LABELS: Record<string, string> = {
-  youtube: "YouTube",
-  gnews: "Google News",
-  tiktok: "TikTok",
-  facebook: "Facebook",
-  fbads: "FB Ads",
-  ttads: "TikTok Ads",
-  gdelt: "GDELT",
-};
-
-export function sourceLabel(source: string): string {
-  return SOURCE_LABELS[source] ?? source;
-}
+export { SOURCE_LABELS, sourceLabel } from "@/lib/data/sources";
 
 export function scoreBand(score: number): { label: string; cls: string } {
   if (score >= 500000) return { label: "ร้อน", cls: "hot" };

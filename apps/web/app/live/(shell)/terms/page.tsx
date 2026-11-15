@@ -1,5 +1,5 @@
 import Link from "next/link";
-
+import { T } from "@/components/i18n/language-provider";
 import { ContextBar } from "@/components/live/context-bar";
 import { getSummary } from "@/lib/data/live";
 import { resolveScope } from "@/lib/data/scope";
@@ -97,7 +97,7 @@ export default async function TermsPage({
       <div className="card">
         <div className="card-head">
           <h3>
-            คำยอดนิยม · {data.items.length.toLocaleString("en-US")} รายการ
+            <T th="คำยอดนิยม" /> · {data.items.length.toLocaleString("en-US")} <T th="รายการ" />
             {scope.days ? ` · ช่วง ${scope.days} วัน` : ""}
             {needle ? ` · ตรงกัน ${terms.length} คำ` : ""}
           </h3>
@@ -131,7 +131,9 @@ export default async function TermsPage({
       </div>
       <div className="card" style={{ marginTop: 12 }}>
         <div className="card-head">
-          <h3>คีย์เวิร์ด</h3>
+          <h3>
+            <T th="คีย์เวิร์ด" />
+          </h3>
           <span className="chart-note">{keywords.length} คีย์เวิร์ด</span>
         </div>
         <div className="terms">

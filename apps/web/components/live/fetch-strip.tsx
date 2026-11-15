@@ -1,5 +1,6 @@
 import { enqueueFetch } from "@/app/live/actions";
 import { T } from "@/components/i18n/language-provider";
+import { FETCH_SOURCES, SOURCE_PIPELINE_NOTE } from "@/lib/data/sources";
 import type { Profile } from "@/lib/types";
 
 import { SourceIcon } from "./source-icon";
@@ -60,48 +61,24 @@ export function FetchStrip({
             </summary>
             {/* biome-ignore lint/a11y/useSemanticElements: styled grouping div; fieldset would change layout */}
             <div className="src-picker" role="group" aria-label="fetch sources">
-              <label className="src-option">
-                <input type="checkbox" name="src" value="youtube" defaultChecked />
-                <SourceIcon source="youtube" />
-                <span className="src-main">
-                  <span className="src-name">YouTube</span>
-                  <span className="src-detail">youtube.com/results · stdlib scrape</span>
-                </span>
-              </label>
-              <label className="src-option">
-                <input type="checkbox" name="src" value="gnews" />
-                <SourceIcon source="gnews" />
-                <span className="src-main">
-                  <span className="src-name">
-                    <T th="ข่าว (GNews)" />
+              {FETCH_SOURCES.map((source) => (
+                <label className="src-option" key={source.key}>
+                  <input
+                    type="checkbox"
+                    name="src"
+                    value={source.key}
+                    defaultChecked={source.defaultChecked}
+                  />
+                  <SourceIcon source={source.key} />
+                  <span className="src-main">
+                    <span className="src-name">{source.label}</span>
+                    <span className="src-detail">{source.detail}</span>
                   </span>
-                  <span className="src-detail">news.google.com/rss · RSS</span>
-                </span>
-              </label>
-              <label className="src-option">
-                <input type="checkbox" name="src" value="tiktok" />
-                <SourceIcon source="tiktok" />
-                <span className="src-main">
-                  <span className="src-name">TikTok</span>
-                  <span className="src-detail">tiktok.com/search · Playwright</span>
-                </span>
-              </label>
-              <label className="src-option">
-                <input type="checkbox" name="src" value="fbads" />
-                <SourceIcon source="fbads" />
-                <span className="src-main">
-                  <span className="src-name">FB Ads</span>
-                  <span className="src-detail">facebook.com/ads/library · Playwright</span>
-                </span>
-              </label>
-              <label className="src-option">
-                <input type="checkbox" name="src" value="ttads" />
-                <SourceIcon source="ttads" />
-                <span className="src-main">
-                  <span className="src-name">TikTok Ads</span>
-                  <span className="src-detail">ads.tiktok.com/creativecenter · Playwright</span>
-                </span>
-              </label>
+                </label>
+              ))}
+              <p className="src-note">
+                <T th="Search Now ใช้ 5 ช่องทาง fetch; GDELT/GNews collectors รันจาก Settings → Collect" />
+              </p>
             </div>
           </details>
         </div>

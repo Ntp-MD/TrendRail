@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { deleteItem, restoreItem } from "@/app/live/(shell)/items/actions";
+import { T } from "@/components/i18n/language-provider";
 import { ItemRows } from "@/components/live/item-rows";
 import { countArchived, queryItems } from "@/lib/data/items-query";
 import { sourceLabel } from "@/lib/data/live";
@@ -38,10 +39,14 @@ export default async function ArchivePage({
 
   return (
     <section className="page active" id="page-archive">
-      <h2 className="visually-hidden">คลังเก็บ</h2>
+      <h2 className="visually-hidden">
+        <T th="คลังเก็บ" />
+      </h2>
       <div className="card">
         <div className="card-head">
-          <h3>รายการในคลัง ({data.total.toLocaleString("en-US")})</h3>
+          <h3>
+            <T th="รายการในคลัง" /> ({data.total.toLocaleString("en-US")})
+          </h3>
           <span className="chart-note">
             {source ? sourceLabel(source) : "เก็บไว้ดูภายหลัง"}
             {q ? ` · ค้นหา “${q}”` : ""}

@@ -1,5 +1,5 @@
 import Link from "next/link";
-
+import { T } from "@/components/i18n/language-provider";
 import { ItemRows } from "@/components/live/item-rows";
 import { JobStatus } from "@/components/live/job-status";
 import { ANALYSIS_PROMPT } from "@/lib/data/analysis-export";
@@ -7,7 +7,6 @@ import { queryItems, type SortKey } from "@/lib/data/items-query";
 import { getSummary, sourceLabel } from "@/lib/data/live";
 import { resolveScope } from "@/lib/data/scope";
 import { isWritable } from "@/lib/variant";
-
 import { archiveItem, bulkArchive, bulkDelete, bulkMove, createItem, deleteItem } from "./actions";
 import { enqueueRefresh } from "./refresh-action";
 
@@ -152,14 +151,18 @@ export default async function ItemsPage({
 
   return (
     <section className="page active" id="page-items">
-      <h2 className="visually-hidden">รายการทั้งหมด</h2>
+      <h2 className="visually-hidden">
+        <T th="รายการทั้งหมด" />
+      </h2>
       {job ? <JobStatus jobId={Number(job)} /> : null}
       {sp.error === "jobs_table" ? (
         <div className="status err">Jobs table missing — run the jobs migration in Supabase.</div>
       ) : null}
       <div className="card">
         <div className="card-head">
-          <h3>รายการทั้งหมด ({data.total.toLocaleString("en-US")})</h3>
+          <h3>
+            <T th="รายการทั้งหมด" /> ({data.total.toLocaleString("en-US")})
+          </h3>
           <span className="chart-note">
             {keyword || scope.profile?.name ? `${keyword || scope.profile?.name} · ` : ""}
             {days ? `ช่วง ${days} วัน · ` : ""}คลิกหัวข้อเพื่อเปิดต้นฉบับ ·{" "}
@@ -300,7 +303,9 @@ export default async function ItemsPage({
         ) : null}
 
         <div className="card-head" style={{ marginTop: 4 }}>
-          <h3>ผลลัพธ์</h3>
+          <h3>
+            <T th="ผลลัพธ์" />
+          </h3>
           <div className="row-actions">
             {writable ? (
               <form action={enqueueRefresh}>

@@ -132,19 +132,19 @@ export default async function OverviewPage({
 
       <div className="context-links">
         <Link className="btn btn-ghost" href={itemsHref}>
-          รายการทั้งหมด
+          <T th="รายการทั้งหมด" />
         </Link>
         <Link className="btn btn-ghost" href={termsHref}>
-          คำยอดนิยม
+          <T th="คำยอดนิยม" />
         </Link>
         <Link className="btn btn-ghost" href={ideasHref}>
-          ไอเดียคอนเทนต์
+          <T th="ไอเดียคอนเทนต์" />
         </Link>
         <a className="btn btn-ghost" href={csvHref}>
-          ส่งออก CSV
+          <T th="ส่งออก CSV" />
         </a>
         <a className="btn btn-ghost" href={aiHref}>
-          ส่งออกสำหรับ AI
+          <T th="ส่งออกสำหรับ AI" />
         </a>
       </div>
 
@@ -159,7 +159,7 @@ export default async function OverviewPage({
           <b>{sources.length}</b> <T th="แหล่งข่าว" />
         </span>
         <span className="snapshot-stat">
-          ยอดวิวรวม <b>{compact(data.metrics.views)}</b>
+          <T th="ยอดวิวรวม" /> <b>{compact(data.metrics.views)}</b>
         </span>
       </div>
 
@@ -169,7 +169,7 @@ export default async function OverviewPage({
         <div className="card">
           <div className="tbl-head">
             <h3>
-              รายการเด่น ({top.length} จาก {data.total.toLocaleString("en-US")}
+              {tr(lang, "รายการเด่น")} ({top.length} / {data.total.toLocaleString("en-US")}
               {data.sampled ? ` · ${tr(lang, "ตัวอย่าง")}` : ""})
             </h3>
             <div className="tbl-tabs" role="tablist" aria-label={tr(lang, "รายการเด่น")}>
@@ -198,7 +198,7 @@ export default async function OverviewPage({
               href={itemsHref}
               style={{ padding: "6px 12px", fontSize: 12 }}
             >
-              ดูทั้งหมด →
+              <T th="ดูทั้งหมด →" />
             </Link>
           </div>
           <div className="tbl-scroll">
@@ -250,7 +250,7 @@ export default async function OverviewPage({
                 href={ideasHref}
                 style={{ padding: "6px 12px", fontSize: 12 }}
               >
-                ดูทั้งหมด →
+                <T th="ดูทั้งหมด →" />
               </Link>
             </div>
             <ul className="latest-list">
