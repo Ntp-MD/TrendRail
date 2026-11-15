@@ -245,7 +245,7 @@ export default async function LoginPage({
 
             <div className="login-demo">
               <span className="login-demo-label">
-                <T th="ยังไม่พร้อมเข้าสู่ระบบ?" /> <LanguageToggle compact />
+                <T th="ยังไม่พร้อมเข้าสู่ระบบ?" />
               </span>
               <Link className="login-demo-link" href={mockupUrl}>
                 <T th="ดู mockup" /> <span aria-hidden="true">→</span>
