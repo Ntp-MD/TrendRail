@@ -64,7 +64,7 @@ class ReadOnlyTests(BrowserCase):
     def test_live_pages_and_settings_redirect(self):
         response = self.page.goto(f"{LIVE_URL}/live", wait_until="domcontentloaded")
         self.assertEqual(response.status, 200)
-        expect(self.page.locator("body")).to_contain_text("Top items")
+        expect(self.page.locator("body")).to_contain_text("รายการเด่น")
 
         self.page.goto(f"{LIVE_URL}/live/settings", wait_until="domcontentloaded")
         self.assertEqual(self.path(), "/live")
@@ -108,13 +108,13 @@ class ProdWriteTests(BrowserCase):
         self.page.goto(f"{PROD_URL}/live/items", wait_until="domcontentloaded")
         filters = self.page.locator("form.items-filters")
         filters.locator("input[name=q]").fill(f"no-match-{token}")
-        filters.get_by_role("button", name="Filter").click()
+        filters.get_by_role("button", name="กรอง").click()
         self.page.wait_for_load_state("domcontentloaded")
-        expect(self.page.locator(".empty")).to_contain_text("No items match")
+        expect(self.page.locator(".empty")).to_contain_text("ไม่พบรายการที่ตรงกับเงื่อนไข")
 
         try:
             self.page.goto(f"{PROD_URL}/live/items", wait_until="domcontentloaded")
-            self.page.locator("summary", has_text="+ Add item").click()
+            self.page.locator("summary", has_text="+ เพิ่มรายการ").click()
             form = self.page.locator("details.add-item form")
             form.locator("input[name=keyword]").fill("__e2e__")
             form.locator("input[name=url]").fill(url)
@@ -125,13 +125,13 @@ class ProdWriteTests(BrowserCase):
                     response.request.method == "POST" and response.url.endswith("/live/items")
                 )
             ):
-                form.get_by_role("button", name="Save item").click()
+                form.get_by_role("button", name="บันทึก").click()
             self.page.wait_for_url("**/live/items", timeout=30_000)
 
             self.page.goto(f"{PROD_URL}/live/items?q={quote(title)}", wait_until="domcontentloaded")
             row = self.page.locator("tr", has_text=title)
             expect(row).to_be_visible()
-            row.get_by_role("button", name="Archive").click()
+            row.get_by_role("button", name="เก็บเข้าคลัง").click()
             expect(row).to_have_count(0)
 
             self.page.goto(
@@ -139,7 +139,7 @@ class ProdWriteTests(BrowserCase):
             )
             row = self.page.locator("tr", has_text=title)
             expect(row).to_be_visible()
-            row.get_by_role("button", name="Delete").click()
+            row.get_by_role("button", name="ลบ", exact=True).click()
             expect(row).to_have_count(0)
 
             self.page.goto(f"{PROD_URL}/live/trash", wait_until="domcontentloaded")
@@ -156,12 +156,12 @@ class ProdWriteTests(BrowserCase):
             self.page.goto(f"{PROD_URL}/live/items?q={quote(title)}")
             row = self.page.locator("tr", has_text=title)
             if row.count():
-                row.get_by_role("button", name="Delete").click()
+                row.get_by_role("button", name="ลบ", exact=True).click()
                 row.wait_for(state="detached", timeout=10_000)
             self.page.goto(f"{PROD_URL}/live/archive?q={quote(title)}")
             row = self.page.locator("tr", has_text=title)
             if row.count():
-                row.get_by_role("button", name="Delete").click()
+                row.get_by_role("button", name="ลบ", exact=True).click()
                 row.wait_for(state="detached", timeout=10_000)
             self.page.goto(f"{PROD_URL}/live/trash")
             row = self.page.locator("tr", has_text=title)
