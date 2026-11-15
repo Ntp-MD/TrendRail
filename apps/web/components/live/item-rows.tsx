@@ -25,7 +25,7 @@ export function ItemRows({
   const columns = 4 + (selectable ? 1 : 0) + (withSignal ? 1 : 0) + (actions ? 1 : 0);
   return (
     <table>
-      <caption className="visually-hidden">Items by score</caption>
+      <caption className="visually-hidden">รายการเรียงตาม Reach</caption>
       <thead>
         <tr>
           {selectable && (
@@ -34,25 +34,25 @@ export function ItemRows({
             </th>
           )}
           <th scope="col" className="col-source">
-            Source
+            แหล่งข่าว
           </th>
           <th scope="col" className="col-title">
-            Title
+            หัวข้อ
           </th>
           <th scope="col" className="col-metric">
-            Metric
+            Reach
           </th>
           {withSignal && (
             <th scope="col" className="col-signal">
-              Signal
+              ระดับ
             </th>
           )}
           <th scope="col" className="col-link">
-            Link
+            ลิงก์
           </th>
           {actions && (
             <th scope="col" className="col-actions">
-              Actions
+              จัดการ
             </th>
           )}
         </tr>
@@ -113,7 +113,7 @@ export function ItemRows({
                     rel="noopener noreferrer"
                     style={{ whiteSpace: "nowrap" }}
                   >
-                    Open →
+                    เปิด →
                   </a>
                 </td>
                 {actions && <td className="col-actions">{actions(item)}</td>}

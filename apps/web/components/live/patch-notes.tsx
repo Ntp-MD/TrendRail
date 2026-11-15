@@ -25,7 +25,7 @@ export function PatchNotes() {
         aria-haspopup="dialog"
         onClick={() => setOpen(true)}
       >
-        Patch notes
+        บันทึกการอัปเดต
       </button>
       {open &&
         createPortal(
@@ -42,9 +42,9 @@ export function PatchNotes() {
               <div className="notes-head">
                 <div>
                   <div className="loading-title" id="notesTitle">
-                    Patch notes
+                    บันทึกการอัปเดต
                   </div>
-                  <div className="loading-sub">TrendRail 0.5 · 15 พ.ย. 2026</div>
+                  <div className="loading-sub">TrendRail 0.6 · 15 พ.ย. 2026</div>
                 </div>
                 <button
                   className="btn btn-ghost notes-close"
@@ -59,9 +59,28 @@ export function PatchNotes() {
               <ol className="timeline">
                 <li className="tl-item current">
                   <div className="tl-top">
-                    <b>0.5</b>
+                    <b>0.6</b>
                     <span className="tl-date">15 พ.ย. 2026</span>
                     <span className="pill pill-green">current</span>
+                  </div>
+                  <p className="tl-note">
+                    Phase 1 ของแผน UX: ตัวเลขซื่อตรง ความสดของข้อมูล และภาษาไทยสม่ำเสมอ
+                  </p>
+                  <ul className="tl-list">
+                    <li>
+                      ตัวเลขเปลี่ยนเป็น Reach ตามหน่วยจริง, ไม่รวมหน่วยต่างกัน, donut เป็นสัดส่วนจำนวนรายการ
+                    </li>
+                    <li>เพิ่มป้าย “อัปเดต X ที่แล้ว” ทุกหน้า และเตือนเมื่อข้อมูลเก่าเกิน 48 ชม.</li>
+                    <li>หน้าต่างัก Thai-first: เมนู หัวข้อ ปุ่ม และตัวกรองใช้ภาษาไทยร่วมกัน</li>
+                    <li>ส่งออก CSV / สำหรับ AI เห็นได้จากหน้าแรกและหน้ารายการ</li>
+                    <li>Sources: ลูกค้าเห็นข้อความง่ายๆ ส่วนเจ้าของยังเห็นรายละเอียดเทคนิค</li>
+                    <li>เพิ่ม skeleton ตอนโหลด และ empty state ที่บอกขั้นตอนถัดไป</li>
+                  </ul>
+                </li>
+                <li className="tl-item">
+                  <div className="tl-top">
+                    <b>0.5</b>
+                    <span className="tl-date">15 พ.ย. 2026</span>
                   </div>
                   <p className="tl-note">อ่านกราฟและภาษาไทยได้จริงขึ้น พร้อมตรวจโหมดมืด</p>
                   <ul className="tl-list">

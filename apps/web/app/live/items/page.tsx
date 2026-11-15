@@ -13,11 +13,11 @@ import { enqueueRefresh } from "./refresh-action";
 export const dynamic = "force-dynamic";
 
 const SORTS: { key: SortKey; label: string }[] = [
-  { key: "score", label: "Metric" },
-  { key: "published", label: "Date" },
-  { key: "created_at", label: "Saved" },
-  { key: "source", label: "Source" },
-  { key: "title", label: "Title" },
+  { key: "score", label: "Reach" },
+  { key: "published", label: "วันที่" },
+  { key: "created_at", label: "บันทึกเมื่อ" },
+  { key: "source", label: "แหล่งข่าว" },
+  { key: "title", label: "หัวข้อ" },
 ];
 
 const PAGE_SIZES = [25, 50, 100, 200];
@@ -65,10 +65,10 @@ export default async function ItemsPage({
 
   const today = isoDate("Asia/Bangkok");
   const quickRanges = [
-    { key: "all", label: "All time", from: "", to: "" },
-    { key: "today", label: "Today", from: today, to: today },
-    { key: "7d", label: "7 days", from: shiftDate(today, -6), to: today },
-    { key: "30d", label: "30 days", from: shiftDate(today, -29), to: today },
+    { key: "all", label: "ทั้งหมด", from: "", to: "" },
+    { key: "today", label: "วันนี้", from: today, to: today },
+    { key: "7d", label: "7 วัน", from: shiftDate(today, -6), to: today },
+    { key: "30d", label: "30 วัน", from: shiftDate(today, -29), to: today },
   ];
   const activeRange = quickRanges.find((range) => range.from === from && range.to === to)?.key;
 
@@ -100,28 +100,28 @@ export default async function ItemsPage({
 
   return (
     <section className="page active" id="page-items">
-      <h2 className="visually-hidden">All items</h2>
+      <h2 className="visually-hidden">รายการทั้งหมด</h2>
       {job ? <JobStatus jobId={Number(job)} /> : null}
       {sp.error === "jobs_table" ? (
         <div className="status err">Jobs table missing — run the jobs migration in Supabase.</div>
       ) : null}
       <div className="card">
         <div className="card-head">
-          <h3>All items ({data.total.toLocaleString("en-US")})</h3>
+          <h3>รายการทั้งหมด ({data.total.toLocaleString("en-US")})</h3>
           <span className="chart-note">
-            Click a title to open the source · {dir === "desc" ? "high → low" : "low → high"}
+            คลิกหัวข้อเพื่อเปิดต้นฉบับ · {dir === "desc" ? "มาก → น้อย" : "น้อย → มาก"}
           </span>
         </div>
 
         <form className="items-filters" action="/live/items" method="get">
           <label>
-            Search
-            <input type="search" name="q" defaultValue={q} placeholder="Title or source…" />
+            ค้นหา
+            <input type="search" name="q" defaultValue={q} placeholder="หัวข้อหรือแหล่งข่าว…" />
           </label>
           <label>
-            Source
+            แหล่งข่าว
             <select name="source" defaultValue={source}>
-              <option value="">All sources</option>
+              <option value="">ทุกแหล่งข่าว</option>
               {sources.map((item) => (
                 <option key={item} value={item}>
                   {sourceLabel(item)}
@@ -130,7 +130,7 @@ export default async function ItemsPage({
             </select>
           </label>
           <label>
-            Sort
+            เรียงตาม
             <select name="sort" defaultValue={sort}>
               {SORTS.map((item) => (
                 <option key={item.key} value={item.key}>
@@ -140,22 +140,22 @@ export default async function ItemsPage({
             </select>
           </label>
           <label>
-            Direction
+            ทิศทาง
             <select name="dir" defaultValue={dir}>
-              <option value="desc">High → low</option>
-              <option value="asc">Low → high</option>
+              <option value="desc">มาก → น้อย</option>
+              <option value="asc">น้อย → มาก</option>
             </select>
           </label>
           <label>
-            From
+            ตั้งแต่
             <input type="date" name="from" defaultValue={from} />
           </label>
           <label>
-            To
+            ถึง
             <input type="date" name="to" defaultValue={to} />
           </label>
           <label>
-            Per page
+            ต่อหน้า
             <select name="size" defaultValue={String(pageSize)}>
               {PAGE_SIZES.map((size) => (
                 <option key={size} value={size}>
@@ -165,10 +165,10 @@ export default async function ItemsPage({
             </select>
           </label>
           <button className="btn btn-primary" type="submit">
-            Filter
+            กรอง
           </button>
           <Link className="btn btn-ghost" href="/live/items">
-            Reset
+            รีเซ็ต
           </Link>
         </form>
 
@@ -192,15 +192,15 @@ export default async function ItemsPage({
               className="btn btn-ghost"
               style={{ display: "inline-block", marginBottom: 12 }}
             >
-              + Add item
+              + เพิ่มรายการ
             </summary>
             <form action={createItem} className="item-form">
               <label>
                 Keyword
-                <input name="keyword" placeholder="e.g. AI agent" required />
+                <input name="keyword" placeholder="เช่น AI agent" required />
               </label>
               <label>
-                Source
+                แหล่งข่าว
                 <select name="source" defaultValue="youtube">
                   {sources.map((item) => (
                     <option key={item} value={item}>
@@ -214,26 +214,26 @@ export default async function ItemsPage({
                 <input name="url" type="url" placeholder="https://…" required />
               </label>
               <label>
-                Title
-                <input name="title" placeholder="Title to save" required />
+                หัวข้อ
+                <input name="title" placeholder="หัวข้อที่ต้องการบันทึก" required />
               </label>
               <label>
-                Channel / page
-                <input name="author" placeholder="Channel or page" />
+                ช่อง / เพจ
+                <input name="author" placeholder="ชื่อช่องหรือเพจ" />
               </label>
               <label>
-                Score
+                Reach
                 <input name="score" type="number" min="0" step="1" placeholder="0" />
               </label>
               <button className="btn btn-primary" type="submit">
-                Save item
+                บันทึก
               </button>
             </form>
           </details>
         ) : null}
 
         <div className="card-head" style={{ marginTop: 4 }}>
-          <h3>Results</h3>
+          <h3>ผลลัพธ์</h3>
           <div className="row-actions">
             {writable ? (
               <form action={enqueueRefresh}>
@@ -244,7 +244,7 @@ export default async function ItemsPage({
                   title="Refresh YouTube view counts for this keyword; with no keyword, refresh all active items"
                   style={{ padding: "6px 12px", fontSize: 12 }}
                 >
-                  Refresh views
+                  รีเฟรชยอดวิว
                 </button>
               </form>
             ) : null}
@@ -253,28 +253,34 @@ export default async function ItemsPage({
               href={exportHref}
               style={{ padding: "6px 12px", fontSize: 12 }}
             >
-              Export CSV
+              ส่งออก CSV
+            </a>
+            <a
+              className="btn btn-ghost"
+              href={analysisHref}
+              style={{ padding: "6px 12px", fontSize: 12 }}
+            >
+              ส่งออกสำหรับ AI
             </a>
           </div>
         </div>
 
         <details className="analysis-panel">
-          <summary className="btn btn-ghost">Export for AI analysis</summary>
+          <summary className="btn btn-ghost">รายละเอียดการส่งออก AI</summary>
           <p>
-            Downloads every active item matching these filters as CSV, plus a Markdown guide and
-            prompt for your own AI tool. TrendRail does not send data anywhere.
+            ดาวน์โหลดรายการที่ตรงกับตัวกรองเป็น CSV พร้อมคู่มือ Markdown และ prompt สำหรับ AI ของคุณ — TrendRail
+            ไม่ได้ส่งข้อมูลออกไปที่ไหน
           </p>
           <div className="row-actions">
             <a className="btn btn-ghost" href={analysisHref}>
-              Dataset CSV
+              CSV ชุดข้อมูล
             </a>
             <a className="btn btn-ghost" href={guideHref}>
-              Guide + prompt (Markdown)
+              คู่มือ + prompt (Markdown)
             </a>
           </div>
           <p className="analysis-note">
-            Checkbox selection is not included; use the filters to narrow the scope. Dates filter
-            the stored published value.
+            ไม่รวมรายการที่ติ๊กเลือก — ใช้ตัวกรองเพื่อจำกัดขอบเขต และวันที่อ้างอิงจากค่า published ที่บันทึกไว้
           </p>
           <pre>{ANALYSIS_PROMPT}</pre>
         </details>
@@ -290,21 +296,21 @@ export default async function ItemsPage({
                     ? (item) => (
                         <div className="row-actions">
                           <Link className="mini-btn" href={`/live/items/${item.id}/edit`}>
-                            Edit
+                            แก้ไข
                           </Link>
                           <button
                             className="mini-btn"
                             type="submit"
                             formAction={archiveItem.bind(null, item.id!)}
                           >
-                            Archive
+                            เก็บเข้าคลัง
                           </button>
                           <button
                             className="mini-btn danger"
                             type="submit"
                             formAction={deleteItem.bind(null, item.id!)}
                           >
-                            Delete
+                            ลบ
                           </button>
                         </div>
                       )
@@ -312,25 +318,21 @@ export default async function ItemsPage({
                 }
               />
             ) : (
-              <div className="empty">No items match this view.</div>
+              <div className="empty">ไม่พบรายการที่ตรงกับเงื่อนไข — ลองล้างตัวกรองหรือเก็บข้อมูลเพิ่ม</div>
             )}
           </div>
 
           {writable ? (
             <div className="bulk-bar bulk-bar-live">
               <button className="btn btn-ghost" type="submit">
-                Archive selected
+                เก็บเข้าคลัง
               </button>
               <button className="btn btn-ghost" type="submit" formAction={bulkDelete}>
-                Delete selected
+                ลบที่เลือก
               </button>
-              <input
-                name="to_keyword"
-                placeholder="Move to keyword…"
-                aria-label="Move to keyword"
-              />
+              <input name="to_keyword" placeholder="ย้ายไป keyword…" aria-label="ย้ายไป keyword" />
               <button className="btn btn-ghost" type="submit" formAction={bulkMove}>
-                Move
+                ย้าย
               </button>
             </div>
           ) : null}
@@ -338,11 +340,11 @@ export default async function ItemsPage({
 
         <div className="pager">
           <span>
-            Page {data.page} / {data.pages} · {pageSize} rows
+            หน้า {data.page} / {data.pages} · {pageSize} รายการ
           </span>
           <div className="pager-btns">
-            {data.page > 1 && <Link href={link({ page: data.page - 1 })}>← Prev</Link>}
-            {data.page < data.pages && <Link href={link({ page: data.page + 1 })}>Next →</Link>}
+            {data.page > 1 && <Link href={link({ page: data.page - 1 })}>← ก่อนหน้า</Link>}
+            {data.page < data.pages && <Link href={link({ page: data.page + 1 })}>ถัดไป →</Link>}
           </div>
         </div>
       </div>

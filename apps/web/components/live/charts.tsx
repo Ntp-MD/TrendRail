@@ -25,7 +25,7 @@ export function Donut({ share }: { share: [string, number][] }) {
   return (
     <div>
       <div className="donut-wrap">
-        <svg className="donut" viewBox="0 0 140 140" role="img" aria-label="score share by source">
+        <svg className="donut" viewBox="0 0 140 140" role="img" aria-label="สัดส่วนรายการตามแหล่งข่าว">
           <circle cx="70" cy="70" r={radius} fill="none" stroke="var(--line-2)" strokeWidth="16" />
           {total > 0 &&
             share.map(([source, value], index) => {
@@ -52,7 +52,7 @@ export function Donut({ share }: { share: [string, number][] }) {
         <div className="kpi-vals">
           <div className="big">{total.toLocaleString("en-US")}</div>
           <div className="delta">
-            <small>score share by source</small>
+            <small>สัดส่วนรายการตามแหล่งข่าว</small>
           </div>
         </div>
       </div>
@@ -83,7 +83,7 @@ export function Bars({ share }: { share: [string, number][] }) {
                 height: `${Math.max(3, Math.round((value / max) * 100))}%`,
                 background: color(source, index),
               }}
-              title={`${sourceLabel(source)}: ${value.toLocaleString("en-US")} score`}
+              title={`${sourceLabel(source)}: ${value.toLocaleString("en-US")} รายการ`}
             />
           </div>
           <div className="bar-label">{sourceLabel(source)}</div>

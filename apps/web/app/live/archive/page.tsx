@@ -38,32 +38,32 @@ export default async function ArchivePage({
 
   return (
     <section className="page active" id="page-archive">
-      <h2 className="visually-hidden">Archive</h2>
+      <h2 className="visually-hidden">คลังเก็บ</h2>
       <div className="card">
         <div className="card-head">
-          <h3>Archived items ({data.total.toLocaleString("en-US")})</h3>
+          <h3>รายการในคลัง ({data.total.toLocaleString("en-US")})</h3>
           <span className="chart-note">
-            {source ? sourceLabel(source) : "Saved for later"}
+            {source ? sourceLabel(source) : "เก็บไว้ดูภายหลัง"}
             {q ? ` · ค้นหา “${q}”` : ""}
           </span>
         </div>
         <form className="items-filters" action="/live/archive" method="get">
           <label>
             ค้นหา
-            <input type="search" name="q" defaultValue={q} placeholder="Filter title/source…" />
+            <input type="search" name="q" defaultValue={q} placeholder="กรองหัวข้อ/แหล่งข่าว…" />
           </label>
           {source ? <input type="hidden" name="source" value={source} /> : null}
           <button className="btn btn-primary" type="submit">
-            Filter
+            กรอง
           </button>
           <Link className="btn btn-ghost" href={href({ q: "", page: 1 })}>
-            Reset
+            รีเซ็ต
           </Link>
         </form>
         <div
           className="tbl-tabs"
           role="tablist"
-          aria-label="Archive by platform"
+          aria-label="คลังเก็บตามแหล่งข่าว"
           style={{ marginBottom: 10 }}
         >
           <Link
@@ -72,7 +72,7 @@ export default async function ArchivePage({
             role="tab"
             aria-selected={!source}
           >
-            All {counts.total}
+            ทั้งหมด {counts.total}
           </Link>
           {tabs.map(([item, count]) => (
             <Link
@@ -96,12 +96,12 @@ export default async function ArchivePage({
                       <div className="row-actions">
                         <form action={restoreItem.bind(null, item.id!)}>
                           <button className="mini-btn" type="submit">
-                            Restore
+                            คืนค่า
                           </button>
                         </form>
                         <form action={deleteItem.bind(null, item.id!)}>
                           <button className="mini-btn danger" type="submit">
-                            Delete
+                            ลบ
                           </button>
                         </form>
                       </div>
@@ -110,9 +110,7 @@ export default async function ArchivePage({
               }
             />
           ) : (
-            <div className="empty">
-              Archive is empty — open All items and choose Archive on a row.
-            </div>
+            <div className="empty">คลังยังว่าง — ไปที่รายการทั้งหมดแล้วเลือกเก็บเข้าคลังจากแถวนั้น</div>
           )}
         </div>
         {data.pages > 1 && (

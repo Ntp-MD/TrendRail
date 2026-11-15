@@ -121,6 +121,11 @@ Effort: **S** ≤ half day, **M** 1–2 days, **L** 3+ days (for sequencing only
 
 ### Phase 1 — Honest data and freshness (quick wins)
 
+**Status: implemented 2026-11-15 in v0.6.** Delivered P1.1–P1.6: Reach-based metrics
+per platform, item-count source mix, "อัปเดต X ที่แล้ว" in the shell, plain-language source
+status for `live`, exports on the home and items screens, loading skeletons and actionable
+empty states, and a Thai-first pass over the live shell and the main research pages.
+
 | ID | Change | Files (expected) | Acceptance | Size |
 |---|---|---|---|---|
 | P1.1 | Rename/re-explain metrics per section 5; add `title`/tooltip copy; replace misleading averages and donut semantics (counts) | `app/live/page.tsx`, `components/live/charts.tsx`, `lib/data/live.ts` | no summed mixed units; every number has a unit and tooltip; light/dark screenshots | M |

@@ -19,15 +19,15 @@ export default async function IdeasPage() {
 
   return (
     <section className="page active" id="page-ideas">
-      <h2 className="visually-hidden">Content ideas</h2>
+      <h2 className="visually-hidden">ไอเดียคอนเทนต์</h2>
       {groups.length ? (
         groups.map(([keyword, items]) => (
           <div className="card" key={keyword} style={{ marginBottom: 12 }}>
             <div className="card-head">
               <h3>{keyword}</h3>
               <span className="chart-note">
-                {data.items.filter((item) => item.keyword === keyword).length} items · repurpose the
-                top {items.length}
+                {data.items.filter((item) => item.keyword === keyword).length} รายการ · เลือกใช้
+                {items.length} อันดับแรก
               </span>
             </div>
             <ul className="latest-list">
@@ -46,17 +46,17 @@ export default async function IdeasPage() {
             <div className="card-head" style={{ marginTop: 10, marginBottom: 0 }}>
               <Link
                 className="btn btn-ghost"
-                href="/live/items?q="
+                href={`/live/items?q=${encodeURIComponent(keyword)}`}
                 style={{ padding: "6px 12px", fontSize: 12 }}
               >
-                Open in All Items →
+                เปิดในรายการทั้งหมด →
               </Link>
             </div>
           </div>
         ))
       ) : (
         <div className="card">
-          <div className="empty">No ideas yet — collect a keyword first.</div>
+          <div className="empty">ยังไม่มีไอเดีย — เก็บข้อมูลก่อน</div>
         </div>
       )}
     </section>

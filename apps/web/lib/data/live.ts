@@ -13,10 +13,8 @@ export type Summary = {
   total: number;
   items: Item[];
   bySource: Record<string, number>;
-  scoreBySource: Record<string, number>;
-  totalScore: number;
-  avgScore: number;
-  metrics: { views: number; plays: number; likes: number; signals: number };
+  keywords: number;
+  metrics: { views: number; plays: number; likes: number };
   sampleSize: number;
   sampled: boolean;
   topTerms: [string, number][];
@@ -28,6 +26,7 @@ const SUMMARY_PAGE_SIZE = 1000;
 const SAMPLE_SIZE = 3000;
 
 type SummaryRow = {
+  keyword: string;
   source: string;
   metric: string | null;
   score: number | string | null;
@@ -78,7 +77,7 @@ export async function getSummary(q = ""): Promise<Summary> {
   for (let from = 0; ; from += SUMMARY_PAGE_SIZE) {
     let pageQuery = db
       .from(itemsTable())
-      .select("source,metric,score,views")
+      .select("keyword,source,metric,score,views")
       .is("deleted_at", null)
       .is("archived_at", null)
       .order("id")
@@ -91,18 +90,12 @@ export async function getSummary(q = ""): Promise<Summary> {
   }
 
   const bySource: Record<string, number> = {};
-  const scoreBySource: Record<string, number> = {};
-  const metrics = { views: 0, plays: 0, likes: 0, signals: 0 };
-  let totalScore = 0;
-  let scoredCount = 0;
+  const keywords = new Set<string>();
+  const metrics = { views: 0, plays: 0, likes: 0 };
   for (const row of rows) {
-    const score = Number(row.score) || 0;
     const views = Number(row.views) || 0;
     bySource[row.source] = (bySource[row.source] ?? 0) + 1;
-    scoreBySource[row.source] = (scoreBySource[row.source] ?? 0) + score;
-    totalScore += score;
-    if (score > 0) scoredCount += 1;
-    metrics.signals += score;
+    if (row.keyword) keywords.add(row.keyword);
     if (row.metric === "views") metrics.views += views;
     else if (row.metric === "plays") metrics.plays += views;
     else if (row.metric === "likes") metrics.likes += views;
@@ -113,9 +106,7 @@ export async function getSummary(q = ""): Promise<Summary> {
     total: count ?? rows.length,
     items,
     bySource,
-    scoreBySource,
-    totalScore,
-    avgScore: scoredCount ? Math.round(totalScore / scoredCount) : 0,
+    keywords: keywords.size,
     metrics,
     sampleSize: items.length,
     sampled: (count ?? rows.length) > items.length,
@@ -148,7 +139,7 @@ export function sourceLabel(source: string): string {
 }
 
 export function scoreBand(score: number): { label: string; cls: string } {
-  if (score >= 500000) return { label: "Hot", cls: "hot" };
-  if (score >= 100000) return { label: "Rising", cls: "rising" };
-  return { label: "Steady", cls: "steady" };
+  if (score >= 500000) return { label: "ร้อน", cls: "hot" };
+  if (score >= 100000) return { label: "กำลังมา", cls: "rising" };
+  return { label: "ปกติ", cls: "steady" };
 }

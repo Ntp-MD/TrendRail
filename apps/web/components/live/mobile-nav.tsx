@@ -5,13 +5,13 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
 
 const ITEMS = [
-  { href: "/live", label: "Overview" },
-  { href: "/live/sources", label: "Sources" },
-  { href: "/live/terms", label: "Top Terms" },
-  { href: "/live/ideas", label: "Ideas" },
-  { href: "/live/items", label: "Items" },
-  { href: "/live/archive", label: "Archive" },
-  { href: "/live/ads", label: "Ads" },
+  { href: "/live", label: "ภาพรวม" },
+  { href: "/live/sources", label: "แหล่งข่าว" },
+  { href: "/live/terms", label: "คำยอดนิยม" },
+  { href: "/live/ideas", label: "ไอเดีย" },
+  { href: "/live/items", label: "รายการ" },
+  { href: "/live/archive", label: "คลังเก็บ" },
+  { href: "/live/ads", label: "โฆษณา" },
 ];
 
 // Same roadmap teasers as the desktop sidebar (owner decision 2026-11-14).
@@ -70,7 +70,7 @@ export function MobileNav({ writable = true }: { writable?: boolean }) {
           className={path === "/live/settings" ? "active" : undefined}
           aria-current={path === "/live/settings" ? "page" : undefined}
         >
-          Settings
+          ตั้งค่า
         </Link>
       ) : null}
     </nav>

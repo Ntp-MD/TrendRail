@@ -11,9 +11,7 @@ export function FetchStrip({
   enabled?: boolean;
 }) {
   if (!enabled) {
-    return (
-      <div className="status">Read-only live deployment — Search Now and edits are disabled.</div>
-    );
+    return <div className="status">โหมดอ่านอย่างเดียว — ปุ่มค้นหาและแก้ไขถูกปิดไว้</div>;
   }
 
   return (

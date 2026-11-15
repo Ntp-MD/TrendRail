@@ -31,7 +31,7 @@ export function CookieNotice({ variant = "bar" }: { variant?: "bar" | "brand" })
   return (
     <>
       <link rel="stylesheet" href="/assets/css/cookie.css" />
-      <section className={className} aria-label="Cookie notice">
+      <section className={className} aria-label="ประกาศการใช้คุกกี้">
         <div className="cookie-head">
           <span className="cookie-icon" aria-hidden="true">
             <svg
@@ -49,20 +49,19 @@ export function CookieNotice({ variant = "bar" }: { variant?: "bar" | "brand" })
             </svg>
           </span>
           <div>
-            <span className="cookie-eyebrow">Cookie notice</span>
-            <h2 className="cookie-title">Essential cookies</h2>
+            <span className="cookie-eyebrow">ประกาศคุกกี้</span>
+            <h2 className="cookie-title">คุกกี้ที่จำเป็น</h2>
           </div>
         </div>
         <p className="cookie-copy">
-          We use essential cookies only for sign-in and security. No analytics or advertising
-          cookies.
+          เราใช้คุกกี้ที่จำเป็นเฉพาะการเข้าสู่ระบบและความปลอดภัย ไม่มีคุกกี้วิเคราะห์หรือโฆษณา
         </p>
         <div className="cookie-actions">
           <Link className="cookie-more" href="/privacy">
-            Details
+            รายละเอียด
           </Link>
           <button className="btn btn-primary cookie-accept" type="button" onClick={acknowledge}>
-            Accept
+            ยอมรับ
           </button>
         </div>
       </section>

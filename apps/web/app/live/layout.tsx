@@ -2,12 +2,14 @@ import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 
 import { FetchStrip } from "@/components/live/fetch-strip";
+import { Freshness } from "@/components/live/freshness";
 import { MobileNav } from "@/components/live/mobile-nav";
 import { PageTitle } from "@/components/live/page-title";
 import { Sidebar } from "@/components/live/sidebar";
 import { ThemeToggle } from "@/components/live/theme-toggle";
 import { UserMenu } from "@/components/live/user-menu";
 import { getCounts } from "@/lib/data/counts";
+import { latestItemAt } from "@/lib/data/freshness";
 import { listProfiles } from "@/lib/data/live";
 import { createSupabaseServerClient } from "@/lib/supabase/ssr";
 import type { Profile } from "@/lib/types";
@@ -55,6 +57,13 @@ export default async function LiveLayout({ children }: { children: ReactNode }) 
     }
   }
 
+  let updatedAt: string | null = null;
+  try {
+    updatedAt = await latestItemAt();
+  } catch {
+    // Freshness is optional: the shell still renders without it.
+  }
+
   return (
     <>
       <link rel="stylesheet" href="/assets/css/variables.css" />
@@ -71,6 +80,7 @@ export default async function LiveLayout({ children }: { children: ReactNode }) 
           <div className="topbar">
             <PageTitle />
             <div className="top-actions">
+              <Freshness at={updatedAt} />
               <ThemeToggle />
               <UserMenu
                 mode={variant === "prod" ? "prod" : "public"}

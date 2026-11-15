@@ -3019,3 +3019,76 @@
     align-items: center;
   }
 }
+
+/* Phase 1 UX: freshness chip, export actions, loading skeletons. Tokens only. */
+.freshness {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.freshness i {
+  display: block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--green);
+}
+.freshness.stale {
+  color: var(--yellow);
+}
+.freshness.stale i {
+  background: var(--yellow);
+}
+.page-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 14px;
+}
+.skel {
+  background: var(--line-2);
+  border-radius: 8px;
+  animation: skel-pulse 1.4s ease-in-out infinite;
+}
+.skel-line {
+  width: 45%;
+  height: 12px;
+}
+.skel-short {
+  width: 30%;
+}
+.skel-big {
+  width: 65%;
+  height: 32px;
+  margin: 14px 0;
+}
+.skel-row {
+  height: 36px;
+  margin-top: 10px;
+  border-radius: 10px;
+}
+@keyframes skel-pulse {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .skel {
+    animation: none;
+  }
+}
+@media (max-width: 600px) {
+  .topbar .freshness {
+    font-size: 11px;
+  }
+  .page-actions .btn {
+    flex: 1 1 auto;
+  }
+}

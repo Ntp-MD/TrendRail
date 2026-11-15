@@ -7,24 +7,24 @@ import { BrandLogo } from "@/components/brand-logo";
 import { PatchNotes } from "@/components/live/patch-notes";
 
 const ITEMS = [
-  { href: "/live", label: "Overview", icon: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z" },
-  { href: "/live/sources", label: "Sources", icon: "M4 7h16M4 7v13h16V7M4 7l2-4h12l2 4" },
+  { href: "/live", label: "ภาพรวม", icon: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z" },
+  { href: "/live/sources", label: "แหล่งข่าว", icon: "M4 7h16M4 7v13h16V7M4 7l2-4h12l2 4" },
   {
     href: "/live/terms",
-    label: "Top Terms",
+    label: "คำยอดนิยม",
     icon: "M21 11.5a8.5 8.5 0 0 1-12.4 7.5L3 21l2-5.6A8.5 8.5 0 1 1 21 11.5z",
   },
   {
     href: "/live/ideas",
-    label: "Content Ideas",
+    label: "ไอเดียคอนเทนต์",
     icon: "M12 3a6 6 0 0 0-3 11v3h6v-3a6 6 0 0 0-3-11zM9 21h6",
   },
   {
     href: "/live/items",
-    label: "All Items",
+    label: "รายการทั้งหมด",
     icon: "M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01",
   },
-  { href: "/live/archive", label: "Archive", icon: "M3 4h18v5H3zM5 9v10h14V9M10 13h4" },
+  { href: "/live/archive", label: "คลังเก็บ", icon: "M3 4h18v5H3zM5 9v10h14V9M10 13h4" },
 ];
 
 // Only the two roadmap menus stay as locked teasers (owner decision 2026-11-14).
@@ -80,7 +80,7 @@ export function Sidebar({
           >
             <path d="M3 11l18-5-5 18-2.5-7.5L3 11z" />
           </svg>
-          Ads Manager<span className="badge-n">{counts.ads}</span>
+          โฆษณา<span className="badge-n">{counts.ads}</span>
         </Link>
         {LOCKED.map((item) => (
           <span key={item.label} className="locked" aria-disabled="true" title="Coming soon">
@@ -120,21 +120,21 @@ export function Sidebar({
               <circle cx="12" cy="12" r="3" />
               <path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87 2 2 0 1 1-2.83 2.83 1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1.03 1.56 2 2 0 1 1-4 0 1.7 1.7 0 0 0-1.03-1.56 1.7 1.7 0 0 0-1.87.34 2 2 0 1 1-2.83-2.83 1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.56-1.03 2 2 0 1 1 0-4 1.7 1.7 0 0 0 1.56-1.03 1.7 1.7 0 0 0-.34-1.87 2 2 0 1 1 2.83-2.83 1.7 1.7 0 0 0 1.87.34 1.7 1.7 0 0 0 1.03-1.56 2 2 0 1 1 4 0 1.7 1.7 0 0 0 1.03 1.56 1.7 1.7 0 0 0 1.87-.34 2 2 0 1 1 2.83 2.83 1.7 1.7 0 0 0-.34 1.87 1.7 1.7 0 0 0 1.56 1.03 2 2 0 1 1 0 4 1.7 1.7 0 0 0-1.56 1.03z" />
             </svg>
-            Settings
+            ตั้งค่า
           </Link>
         ) : null}
       </nav>
       <div className="help-card ver-card">
         <div className="ver-top">
-          <span className="ver-label">Version</span>
-          <span className="ver-num">0.5</span>
+          <span className="ver-label">เวอร์ชัน</span>
+          <span className="ver-num">0.6</span>
         </div>
         <div className="ver-date">15 พ.ย. 2026</div>
         <PatchNotes />
         {writable ? (
           <form action={signOut}>
             <button className="btn btn-ghost" type="submit" style={{ width: "100%", marginTop: 8 }}>
-              Sign out
+              ออกจากระบบ
             </button>
           </form>
         ) : null}

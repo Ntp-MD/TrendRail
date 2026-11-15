@@ -27,26 +27,26 @@ export default async function TermsPage({
 
   return (
     <section className="page active" id="page-terms">
-      <h2 className="visually-hidden">Top terms</h2>
+      <h2 className="visually-hidden">คำยอดนิยม</h2>
       <form className="items-filters" action="/live/terms" method="get">
         <label>
           ค้นหา
-          <input type="search" name="q" defaultValue={q} placeholder="Filter terms/keywords…" />
+          <input type="search" name="q" defaultValue={q} placeholder="กรองคำ/คีย์เวิร์ด…" />
         </label>
         <button className="btn btn-primary" type="submit">
-          Filter
+          กรอง
         </button>
         <Link className="btn btn-ghost" href="/live/terms">
-          Reset
+          รีเซ็ต
         </Link>
       </form>
       <div className="card">
         <div className="card-head">
           <h3>
-            Top terms · {data.items.length.toLocaleString("en-US")} items
-            {needle ? ` · ${terms.length} match` : ""}
+            คำยอดนิยม · {data.items.length.toLocaleString("en-US")} รายการ
+            {needle ? ` · ตรงกัน ${terms.length} คำ` : ""}
           </h3>
-          <span className="chart-note">Words ≥ 4 characters</span>
+          <span className="chart-note">คำไทย/อังกฤษ ตัด stopwords แล้ว</span>
         </div>
         <div className="terms">
           {terms.length ? (
@@ -57,14 +57,14 @@ export default async function TermsPage({
               </span>
             ))
           ) : (
-            <div className="empty">No terms match “{q}”.</div>
+            <div className="empty">ไม่พบคำที่ตรงกับ “{q}”</div>
           )}
         </div>
       </div>
       <div className="card" style={{ marginTop: 12 }}>
         <div className="card-head">
-          <h3>Keywords</h3>
-          <span className="chart-note">{keywords.length} keywords</span>
+          <h3>คีย์เวิร์ด</h3>
+          <span className="chart-note">{keywords.length} คีย์เวิร์ด</span>
         </div>
         <div className="terms">
           {keywords.length ? (
@@ -75,7 +75,7 @@ export default async function TermsPage({
               </span>
             ))
           ) : (
-            <div className="empty">No keywords match “{q}”.</div>
+            <div className="empty">ไม่พบคีย์เวิร์ดที่ตรงกับ “{q}”</div>
           )}
         </div>
       </div>

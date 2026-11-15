@@ -16,9 +16,22 @@ export default async function OverviewPage({
   const data = await getSummary(q);
 
   const sources = Object.entries(data.bySource).sort((a, b) => b[1] - a[1]);
-  const share: [string, number][] = Object.entries(data.scoreBySource).sort((a, b) => b[1] - a[1]);
+  const share: [string, number][] = sources;
   const compact = (value: number) =>
     new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 }).format(value);
+
+  const keywordCounts = new Map<string, number>();
+  for (const item of data.items) {
+    keywordCounts.set(item.keyword, (keywordCounts.get(item.keyword) ?? 0) + 1);
+  }
+  const topKeywords = [...keywordCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3);
+
+  const exportParams = new URLSearchParams();
+  if (q) exportParams.set("q", q);
+  if (platform !== "all") exportParams.set("source", platform);
+  const exportQuery = exportParams.size ? `?${exportParams}` : "";
+  const csvHref = `/api/export/items${exportQuery}`;
+  const aiHref = `/api/export/analysis${exportQuery}`;
 
   const top = data.items
     .filter((item) => platform === "all" || item.source === platform)
@@ -48,54 +61,55 @@ export default async function OverviewPage({
     <section className="page active" id="page-overview">
       <h2 className="visually-hidden">Overview</h2>
       {job ? <JobStatus jobId={Number(job)} /> : null}
-      {error === "keyword" ? (
-        <div className="status err">Type a keyword before Search Now.</div>
-      ) : null}
+      {error === "keyword" ? <div className="status err">กรุณาพิมพ์ keyword ก่อนกดค้นหา</div> : null}
       {error === "jobs_table" ? (
-        <div className="status err">
-          Jobs table missing — run supabase/migrations/20261111000000_jobs.sql.
-        </div>
+        <div className="status err">ยังไม่มีตาราง jobs — ให้รัน migration 20261111000000_jobs.sql</div>
       ) : null}
+      <div className="page-actions">
+        <a className="btn btn-ghost" href={csvHref}>
+          ส่งออก CSV
+        </a>
+        <a className="btn btn-ghost" href={aiHref}>
+          ส่งออกสำหรับ AI
+        </a>
+      </div>
       <div className="kpis">
         <div className="card kpi">
           <div className="label">
-            <span>Items saved</span>
+            <span>รายการที่เก็บไว้</span>
           </div>
           <div className="big">{data.total.toLocaleString("en-US")}</div>
           <div className="delta">
-            <small>Saved to Supabase · unique URL</small>
+            <small>บันทึกใน Supabase · URL ไม่ซ้ำ</small>
           </div>
         </div>
         <div className="card kpi">
           <div className="label">
-            <span>Sources</span>
+            <span>คีย์เวิร์ด</span>
           </div>
-          <div className="big">{sources.length}</div>
+          <div className="big">{data.keywords.toLocaleString("en-US")}</div>
           <div className="delta">
             <small>
-              {sources.length
-                ? sources
-                    .slice(0, 3)
-                    .map(([source]) => sourceLabel(source))
-                    .join(" · ")
-                : "No sources"}
+              {topKeywords.length
+                ? topKeywords.map(([keyword]) => keyword).join(" · ")
+                : "ยังไม่มี keyword"}
             </small>
           </div>
         </div>
         <div className="card kpi kpi-donut">
           <div className="label">
-            <span>Signal points</span>
+            <span>สัดส่วนแหล่งข่าว</span>
           </div>
           <Donut share={share} />
         </div>
         <div className="card kpi kpi-top">
           <div className="label">
-            <span>Top item</span>
+            <span>Reach สูงสุด</span>
           </div>
-          <div className="big">{topItem ? formatScore(topItem) : "0"}</div>
+          <div className="big">{topItem ? formatScore(topItem) : "—"}</div>
           <div className="top-title">{topItem?.title ?? "—"}</div>
           <div className="delta">
-            <small>{topItem ? `${sourceLabel(topItem.source)} · highest score` : "—"}</small>
+            <small>{topItem ? `${sourceLabel(topItem.source)} · สูงสุดในขอบเขตนี้` : "—"}</small>
           </div>
         </div>
       </div>
@@ -104,17 +118,17 @@ export default async function OverviewPage({
         <div className="card">
           <div className="tbl-head">
             <h3>
-              Top items ({top.length} of {data.total.toLocaleString("en-US")}
-              {data.sampled ? " · sampled" : ""})
+              รายการเด่น ({top.length} จาก {data.total.toLocaleString("en-US")}
+              {data.sampled ? " · ตัวอย่าง" : ""})
             </h3>
-            <div className="tbl-tabs" role="tablist" aria-label="Top items by platform">
+            <div className="tbl-tabs" role="tablist" aria-label="รายการเด่นตามแหล่งข่าว">
               <Link
                 href={href("all")}
                 className={platform === "all" ? "active" : ""}
                 role="tab"
                 aria-selected={platform === "all"}
               >
-                All
+                ทั้งหมด
               </Link>
               {sources.map(([source]) => (
                 <Link
@@ -133,32 +147,32 @@ export default async function OverviewPage({
               href={`/live/items${q ? `?q=${encodeURIComponent(q)}` : ""}`}
               style={{ padding: "6px 12px", fontSize: 12 }}
             >
-              View all →
+              ดูทั้งหมด →
             </Link>
           </div>
           <div className="tbl-scroll">
             {top.length ? (
               <ItemRows items={top} withSignal={false} />
             ) : (
-              <div className="empty">No data yet. Choose a keyword and click Fetch now.</div>
+              <div className="empty">ยังไม่มีข้อมูล — เริ่มเก็บข้อมูลด้วยปุ่มค้นหาด้านบน</div>
             )}
           </div>
         </div>
         <div className="side-stack">
           <div className="card">
             <div className="card-head">
-              <h3>Top terms (sample)</h3>
+              <h3>คำยอดนิยม (ตัวอย่าง)</h3>
               <span className="chart-note">
                 {data.sampled
-                  ? `top ${data.sampleSize.toLocaleString("en-US")} of ${data.total.toLocaleString("en-US")} items`
-                  : "all items"}
+                  ? `${data.sampleSize.toLocaleString("en-US")} จาก ${data.total.toLocaleString("en-US")} รายการ`
+                  : "ทุกรายการ"}
               </span>
               <Link
                 className="btn btn-ghost"
                 href="/live/terms"
                 style={{ padding: "6px 12px", fontSize: 12 }}
               >
-                Details →
+                ดูทั้งหมด →
               </Link>
             </div>
             <div className="terms">
@@ -170,19 +184,19 @@ export default async function OverviewPage({
                   </span>
                 ))
               ) : (
-                <div className="empty">No data yet</div>
+                <div className="empty">ยังไม่มีคำที่พบบ่อย</div>
               )}
             </div>
           </div>
           <div className="card">
             <div className="card-head">
-              <h3>Latest saved</h3>
+              <h3>บันทึกล่าสุด</h3>
               <Link
                 className="btn btn-ghost"
                 href="/live/items"
                 style={{ padding: "6px 12px", fontSize: 12 }}
               >
-                All items →
+                ทั้งหมด →
               </Link>
             </div>
             <ul className="latest-list">
@@ -195,7 +209,7 @@ export default async function OverviewPage({
                     <span>
                       {sourceLabel(item.source)}
                       {item.published
-                        ? ` · ${new Date(item.published).toLocaleDateString("en-GB", {
+                        ? ` · ${new Date(item.published).toLocaleDateString("th-TH", {
                             day: "2-digit",
                             month: "short",
                           })}`
@@ -204,7 +218,7 @@ export default async function OverviewPage({
                   </li>
                 ))
               ) : (
-                <li className="empty">No items yet — run a manual collect first.</li>
+                <li className="empty">ยังไม่มีรายการ — เริ่มเก็บข้อมูลก่อน</li>
               )}
             </ul>
           </div>
@@ -214,10 +228,10 @@ export default async function OverviewPage({
       <div className="mid">
         <div className="card chart-card">
           <div className="card-head">
-            <h3>Score by source</h3>
+            <h3>จำนวนรายการตามแหล่งข่าว</h3>
             <span className="chart-note">
-              Signal points · {compact(data.metrics.views)} views · {compact(data.metrics.plays)}{" "}
-              plays · {compact(data.metrics.likes)} likes
+              {data.total.toLocaleString("en-US")} รายการ · {compact(data.metrics.views)} วิว ·{" "}
+              {compact(data.metrics.plays)} เพลย์ · {compact(data.metrics.likes)} ไลก์
             </span>
           </div>
           <Bars share={share} />
@@ -225,17 +239,17 @@ export default async function OverviewPage({
         <div className="mid-side">
           <div className="card inv">
             <div className="label">
-              <span>Average score</span>
+              <span>ยอดวิวรวม</span>
             </div>
-            <div className="amount">{data.avgScore.toLocaleString("en-US")}</div>
-            <div className="sub">Per scored item</div>
+            <div className="amount">{compact(data.metrics.views)}</div>
+            <div className="sub">จากรายการวิดีโอ</div>
           </div>
           <div className="card inv">
             <div className="label">
-              <span>Keyword coverage</span>
+              <span>คำยอดนิยม</span>
             </div>
-            <div className="amount">{data.topTerms.length} terms</div>
-            <div className="sub">Top terms found</div>
+            <div className="amount">{data.topTerms.length} คำ</div>
+            <div className="sub">หลังตัด stopwords</div>
           </div>
         </div>
       </div>
@@ -243,13 +257,13 @@ export default async function OverviewPage({
       <div className="extra">
         <div className="card">
           <div className="card-head">
-            <h3>Score distribution</h3>
+            <h3>การกระจายของ Reach</h3>
             <span className="chart-note">
               {scores.length
                 ? data.sampled
-                  ? `sample ${data.sampleSize.toLocaleString("en-US")} of ${data.total.toLocaleString("en-US")} · ${low.toLocaleString("en-US")}–${high.toLocaleString("en-US")}`
-                  : `${scores.length}/${data.total} scored · ${low.toLocaleString("en-US")}–${high.toLocaleString("en-US")}`
-                : "No scored items"}
+                  ? `ตัวอย่าง ${data.sampleSize.toLocaleString("en-US")} จาก ${data.total.toLocaleString("en-US")} · ${low.toLocaleString("en-US")}–${high.toLocaleString("en-US")}`
+                  : `${scores.length}/${data.total} รายการที่มี reach · ${low.toLocaleString("en-US")}–${high.toLocaleString("en-US")}`
+                : "ยังไม่มีรายการที่มี reach"}
             </span>
           </div>
           <div className="line-box">
@@ -258,11 +272,11 @@ export default async function OverviewPage({
           <div className="metric-grid" style={{ marginTop: 12 }}>
             <div className="m">
               <b>{high.toLocaleString("en-US")}</b>
-              <span>Highest score</span>
+              <span>Reach สูงสุด</span>
             </div>
             <div className="m">
               <b>{low.toLocaleString("en-US")}</b>
-              <span>Lowest score</span>
+              <span>Reach ต่ำสุด</span>
             </div>
           </div>
         </div>
