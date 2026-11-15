@@ -11,6 +11,11 @@ function cell(value: unknown): string {
 export async function GET(request: Request) {
   const sp = new URL(request.url).searchParams;
   const q = sp.get("q") ?? "";
+  const keyword = sp.get("keyword") ?? "";
+  const keywords = (sp.get("keywords") ?? "")
+    .split(",")
+    .map((word) => word.trim())
+    .filter(Boolean);
   const source = sp.get("source") ?? "";
   const from = sp.get("from") ?? "";
   const to = sp.get("to") ?? "";
@@ -23,6 +28,8 @@ export async function GET(request: Request) {
     const chunk = await queryItems({
       state: "active",
       q,
+      keyword,
+      keywords,
       source,
       from,
       to,

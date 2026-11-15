@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useRef } from "react";
 
 const ITEMS = [
@@ -36,7 +36,16 @@ function LockIcon() {
 
 export function MobileNav({ writable = true }: { writable?: boolean }) {
   const path = usePathname();
+  const search = useSearchParams();
   const navRef = useRef<HTMLElement>(null);
+
+  const scopeParams = new URLSearchParams();
+  for (const key of ["keyword", "days", "profile"]) {
+    const value = search.get(key);
+    if (value) scopeParams.set(key, value);
+  }
+  const scopeQuery = scopeParams.toString();
+  const withScope = (href: string) => (scopeQuery ? `${href}?${scopeQuery}` : href);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: re-scroll whenever the route changes
   useEffect(() => {
@@ -51,7 +60,7 @@ export function MobileNav({ writable = true }: { writable?: boolean }) {
       {ITEMS.map((item) => (
         <Link
           key={item.href}
-          href={item.href}
+          href={withScope(item.href)}
           className={path === item.href ? "active" : undefined}
           aria-current={path === item.href ? "page" : undefined}
         >

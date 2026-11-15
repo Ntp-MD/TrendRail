@@ -44,7 +44,7 @@ export function PatchNotes() {
                   <div className="loading-title" id="notesTitle">
                     บันทึกการอัปเดต
                   </div>
-                  <div className="loading-sub">TrendRail 0.7 · 15 พ.ย. 2026</div>
+                  <div className="loading-sub">TrendRail 0.8 · 15 พ.ย. 2026</div>
                 </div>
                 <button
                   className="btn btn-ghost notes-close"
@@ -59,9 +59,23 @@ export function PatchNotes() {
               <ol className="timeline">
                 <li className="tl-item current">
                   <div className="tl-top">
-                    <b>0.7</b>
+                    <b>0.8</b>
                     <span className="tl-date">15 พ.ย. 2026</span>
                     <span className="pill pill-green">current</span>
+                  </div>
+                  <p className="tl-note">Phase 3: ขอบเขตการค้นหาไหลตามทุกหน้า พร้อมเทรนด์คำและไอเดีย</p>
+                  <ul className="tl-list">
+                    <li>Terms เทียบช่วงก่อนหน้าและติดป้ายคำ “ใหม่” / “กำลังมา”</li>
+                    <li>Ideas แนบรูปแบบคอนเทนต์ (คลิปสั้น/โพสต์ SEO/FAQ) และลิงก์ไปยังต้นฉบับ</li>
+                    <li>Items กรองด้วยคีย์เวิร์ดแบบตรงตัว พร้อมส่งออกตามขอบเขตเดียวกัน</li>
+                    <li>เมนูด้านข้างคง keyword/ช่วงเวลา/โปรไฟล์ไว้เมื่อเปลี่ยนหน้า</li>
+                    <li>Ads ซ่อนตารางเก่าไว้หลังปุ่มกาง เมื่อข้อมูลเกิน 48 ชม.</li>
+                  </ul>
+                </li>
+                <li className="tl-item">
+                  <div className="tl-top">
+                    <b>0.7</b>
+                    <span className="tl-date">15 พ.ย. 2026</span>
                   </div>
                   <p className="tl-note">
                     Phase 2: หน้าแรกกลายเป็น Research snapshot พร้อม context bar

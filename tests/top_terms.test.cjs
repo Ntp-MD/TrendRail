@@ -19,7 +19,7 @@ function load(relativePath) {
   return loaded.exports;
 }
 
-const { topTerms } = load("apps/web/lib/data/top-terms.ts");
+const { termTrends, topTerms } = load("apps/web/lib/data/top-terms.ts");
 
 test("Thai text is segmented into words, not left as one phrase", () => {
   const terms = topTerms([
@@ -51,6 +51,17 @@ test("titles win over empty bodies and the limit applies", () => {
   const terms = topTerms(items, 2);
   assert.equal(terms.length, 2);
   assert.equal(terms[0][0], "keyword");
+});
+
+test("term trends mark new and rising words against the previous window", () => {
+  const current = [{ title: "marketing automation automation" }, { title: "marketing analytics" }];
+  const previous = [{ title: "marketing automation plan" }];
+  const trends = termTrends(current, previous);
+  const byWord = new Map(trends.map((trend) => [trend.word, trend]));
+
+  assert.equal(byWord.get("analytics").status, "new");
+  assert.equal(byWord.get("automation").status, "rising");
+  assert.equal(byWord.get("marketing").previous, 1);
 });
 
 test("empty input returns no terms", () => {

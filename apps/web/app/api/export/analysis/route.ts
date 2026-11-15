@@ -15,8 +15,14 @@ const SORTS: SortKey[] = ["score", "published", "created_at", "source", "title"]
 
 function scopeFrom(sp: URLSearchParams): AnalysisScope {
   const sortParam = sp.get("sort") as SortKey | null;
+  const keywords = (sp.get("keywords") ?? "")
+    .split(",")
+    .map((word) => word.trim())
+    .filter(Boolean);
   return {
     q: sp.get("q") ?? "",
+    keyword: sp.get("keyword") ?? "",
+    keywords,
     source: sp.get("source") ?? "",
     from: sp.get("from") ?? "",
     to: sp.get("to") ?? "",

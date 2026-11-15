@@ -155,6 +155,12 @@ implementation on a preview deployment.
 
 ### Phase 3 — Keyword-scoped research flows
 
+**Status: implemented 2026-11-15 in v0.8.** Delivered P3.1–P3.5 (scope badges stay global
+totals): a shared `resolveScope` + ContextBar across Home/Terms/Ideas, exact `keyword`
+filtering in Items with scoped exports, period-over-period term trends (new/rising) via
+`getSummary({offsetDays})` + `termTrends`, item-linked idea formats, a stale-ads gate, and
+sidebar/mobile nav links that preserve keyword/range/profile.
+
 | ID | Change | Acceptance | Size |
 |---|---|---|---|
 | P3.1 | Items/Terms/Ideas/Ads inherit context bar (profile/keyword/range); remove duplicated filters or keep as advanced | selecting a keyword or range changes all scoped pages consistently | M |

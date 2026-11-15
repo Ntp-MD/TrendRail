@@ -86,6 +86,30 @@ function usable(token: string): boolean {
   return token.length >= 4 && !EN_STOP.has(token) && /^[a-z0-9&+.-]+$/.test(token);
 }
 
+export type TermTrend = {
+  word: string;
+  count: number;
+  previous: number;
+  status: "new" | "rising" | "steady";
+};
+
+/** Compare two equal windows; a term is new when absent before, rising at +50%. */
+export function termTrends(
+  current: { title?: string | null; body?: string | null }[],
+  previous: { title?: string | null; body?: string | null }[] = [],
+  limit = 24,
+): TermTrend[] {
+  const before = new Map(topTerms(previous, 500));
+  return topTerms(current, 500)
+    .slice(0, limit)
+    .map(([word, count]) => {
+      const earlier = before.get(word) ?? 0;
+      const status: TermTrend["status"] =
+        earlier === 0 ? "new" : count >= earlier * 1.5 ? "rising" : "steady";
+      return { word, count, previous: earlier, status };
+    });
+}
+
 export function topTerms(
   items: { title?: string | null; body?: string | null }[],
   limit = 12,

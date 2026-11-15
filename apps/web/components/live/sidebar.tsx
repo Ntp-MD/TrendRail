@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { signOut } from "@/app/auth/actions";
 import { BrandLogo } from "@/components/brand-logo";
 import { PatchNotes } from "@/components/live/patch-notes";
@@ -47,6 +47,16 @@ export function Sidebar({
   writable?: boolean;
 }) {
   const path = usePathname();
+  const search = useSearchParams();
+  // Keep the research scope when moving between sections.
+  const scopeParams = new URLSearchParams();
+  for (const key of ["keyword", "days", "profile"]) {
+    const value = search.get(key);
+    if (value) scopeParams.set(key, value);
+  }
+  const scopeQuery = scopeParams.toString();
+  const withScope = (href: string) => (scopeQuery ? `${href}?${scopeQuery}` : href);
+
   return (
     <aside className="sidebar" aria-label="Primary">
       <div className="logo">
@@ -54,7 +64,11 @@ export function Sidebar({
       </div>
       <nav className="nav">
         {ITEMS.map((item) => (
-          <Link key={item.href} href={item.href} className={path === item.href ? "active" : ""}>
+          <Link
+            key={item.href}
+            href={withScope(item.href)}
+            className={path === item.href ? "active" : ""}
+          >
             <svg
               viewBox="0 0 24 24"
               fill="none"
@@ -70,7 +84,7 @@ export function Sidebar({
             {item.href === "/live/archive" && <span className="badge-n">{counts.archive}</span>}
           </Link>
         ))}
-        <Link href="/live/ads">
+        <Link href={withScope("/live/ads")}>
           <svg
             viewBox="0 0 24 24"
             fill="none"
@@ -127,7 +141,7 @@ export function Sidebar({
       <div className="help-card ver-card">
         <div className="ver-top">
           <span className="ver-label">เวอร์ชัน</span>
-          <span className="ver-num">0.7</span>
+          <span className="ver-num">0.8</span>
         </div>
         <div className="ver-date">15 พ.ย. 2026</div>
         <PatchNotes />

@@ -1,65 +1,131 @@
 import Link from "next/link";
 
+import { ContextBar } from "@/components/live/context-bar";
 import { getSummary } from "@/lib/data/live";
+import { resolveScope } from "@/lib/data/scope";
+import { termTrends } from "@/lib/data/top-terms";
 
 export const dynamic = "force-dynamic";
+
+const STATUS_LABEL: Record<string, string> = { new: "ใหม่", rising: "กำลังมา" };
 
 export default async function TermsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; days?: string }>;
+  searchParams: Promise<{
+    q?: string;
+    keyword?: string;
+    profile?: string;
+    days?: string;
+    term?: string;
+  }>;
 }) {
-  const { q = "", days: daysParam } = await searchParams;
-  const needle = q.trim().toLowerCase();
-  const days = Math.max(0, Number(daysParam) || 0);
-  const data = await getSummary({ days });
+  const sp = await searchParams;
+  const scope = await resolveScope({
+    keyword: sp.keyword ?? sp.q,
+    profile: sp.profile,
+    days: sp.days,
+  });
+  const term = (sp.term ?? "").trim();
+  const needle = term.toLowerCase();
+
+  const [data, previous] = await Promise.all([
+    getSummary({ q: scope.keyword, days: scope.days, keywords: scope.keywords }),
+    scope.days > 0
+      ? getSummary({
+          q: scope.keyword,
+          days: scope.days,
+          keywords: scope.keywords,
+          offsetDays: scope.days,
+        })
+      : Promise.resolve(null),
+  ]);
+
+  const comparable = Boolean(previous && previous.total > 0);
+  const trends = termTrends(data.items, previous?.items ?? [], 200);
+  const terms = needle ? trends.filter((row) => row.word.toLowerCase().includes(needle)) : trends;
 
   const byKeyword = new Map<string, number>();
   for (const item of data.items) {
     byKeyword.set(item.keyword, (byKeyword.get(item.keyword) ?? 0) + 1);
   }
-
-  const terms = needle
-    ? data.topTerms.filter(([word]) => word.toLowerCase().includes(needle))
-    : data.topTerms;
   const keywords = [...byKeyword.entries()]
     .sort((a, b) => b[1] - a[1])
     .filter(([keyword]) => !needle || keyword.toLowerCase().includes(needle));
 
+  const keywordOptions = [
+    ...new Set([
+      ...scope.profiles.flatMap((row) => row.keywords ?? []),
+      ...data.items.map((item) => item.keyword),
+    ]),
+  ]
+    .filter(Boolean)
+    .sort((a, b) => a.localeCompare(b));
+
+  const scopeHidden: Record<string, string> = {};
+  if (scope.keyword) scopeHidden.keyword = scope.keyword;
+  if (scope.days) scopeHidden.days = String(scope.days);
+  if (scope.profile) scopeHidden.profile = String(scope.profile.id ?? scope.profile.name);
+
+  const scopeQuery = new URLSearchParams(scopeHidden).toString();
+
   return (
     <section className="page active" id="page-terms">
       <h2 className="visually-hidden">คำยอดนิยม</h2>
+      <ContextBar
+        action="/live/terms"
+        scope={scope}
+        keywordOptions={keywordOptions}
+        total={data.total}
+        hidden={term ? { term } : {}}
+      />
       <form className="items-filters" action="/live/terms" method="get">
+        {Object.entries(scopeHidden).map(([name, value]) => (
+          <input key={name} type="hidden" name={name} value={value} />
+        ))}
         <label>
-          ค้นหา
-          <input type="search" name="q" defaultValue={q} placeholder="กรองคำ/คีย์เวิร์ด…" />
+          ค้นหาในคำ
+          <input type="search" name="term" defaultValue={term} placeholder="กรองคำ/คีย์เวิร์ด…" />
         </label>
         <button className="btn btn-primary" type="submit">
           กรอง
         </button>
-        <Link className="btn btn-ghost" href="/live/terms">
-          รีเซ็ต
+        <Link className="btn btn-ghost" href={`/live/terms${scopeQuery ? `?${scopeQuery}` : ""}`}>
+          ล้าง
         </Link>
       </form>
       <div className="card">
         <div className="card-head">
           <h3>
             คำยอดนิยม · {data.items.length.toLocaleString("en-US")} รายการ
-            {days ? ` · ช่วง ${days} วัน` : ""}
+            {scope.days ? ` · ช่วง ${scope.days} วัน` : ""}
             {needle ? ` · ตรงกัน ${terms.length} คำ` : ""}
           </h3>
-          <span className="chart-note">คำไทย/อังกฤษ ตัด stopwords แล้ว</span>
+          <span className="chart-note">
+            {comparable
+              ? "เทียบกับช่วงก่อนหน้าที่ความยาวเท่ากัน"
+              : scope.days
+                ? "ยังไม่มีข้อมูลช่วงก่อนหน้าให้เทียบ"
+                : "เลือกช่วง 7 หรือ 30 วันเพื่อดูคำใหม่/กำลังมา"}
+          </span>
         </div>
         <div className="terms">
           {terms.length ? (
-            terms.map(([word, count]) => (
-              <span className="term" key={word}>
-                {word}
-                <b>{count}</b>
+            terms.map((row) => (
+              <span
+                className="term"
+                key={row.word}
+                title={`${row.count} ครั้ง · ก่อนหน้า ${row.previous}`}
+              >
+                {row.word}
+                <b>{row.count}</b>
+                {comparable && STATUS_LABEL[row.status] ? (
+                  <span className={`trend-badge ${row.status}`}>{STATUS_LABEL[row.status]}</span>
+                ) : null}
               </span>
             ))
           ) : (
-            <div className="empty">ไม่พบคำที่ตรงกับ “{q}”</div>
+            <div className="empty">ไม่พบคำที่ตรงกับ “{term}”</div>
           )}
         </div>
       </div>
@@ -77,7 +143,7 @@ export default async function TermsPage({
               </span>
             ))
           ) : (
-            <div className="empty">ไม่พบคีย์เวิร์ดที่ตรงกับ “{q}”</div>
+            <div className="empty">ไม่พบคีย์เวิร์ดที่ตรงกับ “{term}”</div>
           )}
         </div>
       </div>

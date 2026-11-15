@@ -1,26 +1,21 @@
 import Link from "next/link";
 
 import { Bars, LineChart } from "@/components/live/charts";
+import { ContextBar } from "@/components/live/context-bar";
 import { formatScore, ItemRows } from "@/components/live/item-rows";
 import { JobStatus } from "@/components/live/job-status";
 import { NewSinceVisit } from "@/components/live/new-since";
-import { getSummary, listProfiles, sourceLabel } from "@/lib/data/live";
-import type { Profile } from "@/lib/types";
-import { isWritable } from "@/lib/variant";
+import { getSummary, sourceLabel } from "@/lib/data/live";
+import { resolveScope } from "@/lib/data/scope";
 
 export const dynamic = "force-dynamic";
-
-const RANGES: [number, string][] = [
-  [7, "7 วัน"],
-  [30, "30 วัน"],
-  [0, "ทั้งหมด"],
-];
 
 export default async function OverviewPage({
   searchParams,
 }: {
   searchParams: Promise<{
     q?: string;
+    keyword?: string;
     profile?: string;
     days?: string;
     platform?: string;
@@ -29,35 +24,31 @@ export default async function OverviewPage({
   }>;
 }) {
   const sp = await searchParams;
-  const q = (sp.q ?? "").trim();
-  const days = Number(sp.days) || 0;
   const platform = sp.platform ?? "all";
   const job = sp.job;
-  const writable = isWritable();
-
-  let profiles: Profile[] = [];
-  if (writable) {
-    try {
-      profiles = await listProfiles();
-    } catch {
-      // Profiles are optional: keyword-only scope still works.
-    }
-  }
-  const profile =
-    profiles.find((row) => String(row.id) === sp.profile || row.name === sp.profile) ?? null;
-  const keywords = !q && profile ? (profile.keywords ?? []) : [];
-
-  const data = await getSummary({ q, days, keywords });
+  const scope = await resolveScope({
+    keyword: sp.keyword ?? sp.q,
+    profile: sp.profile,
+    days: sp.days,
+  });
+  const q = scope.keyword;
+  const days = scope.days;
+  const data = await getSummary({ q, days, keywords: scope.keywords });
 
   const scopeParams = new URLSearchParams();
-  if (q) scopeParams.set("q", q);
+  if (scope.keyword) scopeParams.set("keyword", scope.keyword);
   if (days) scopeParams.set("days", String(days));
+  if (scope.profile) scopeParams.set("profile", String(scope.profile.id ?? scope.profile.name));
   const scopeQuery = scopeParams.size ? `?${scopeParams}` : "";
   const itemsHref = `/live/items${scopeQuery}`;
   const termsHref = `/live/terms${scopeQuery}`;
   const ideasHref = `/live/ideas${scopeQuery}`;
 
   const exportParams = new URLSearchParams(scopeParams);
+  if (!scope.keyword && scope.keywords.length) {
+    exportParams.delete("profile");
+    exportParams.set("keywords", scope.keywords.join(","));
+  }
   if (platform !== "all") exportParams.set("source", platform);
   if (days) {
     const from = new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10);
@@ -74,7 +65,7 @@ export default async function OverviewPage({
 
   const keywordOptions = [
     ...new Set([
-      ...profiles.flatMap((row) => row.keywords ?? []),
+      ...scope.profiles.flatMap((row) => row.keywords ?? []),
       ...data.items.map((item) => item.keyword),
     ]),
   ]
@@ -108,13 +99,10 @@ export default async function OverviewPage({
   const high = scores[0] ?? 0;
   const low = scores[scores.length - 1] ?? 0;
 
-  const scopeName = q || profile?.name || "ทุกคีย์เวิร์ด";
-  const rangeName = RANGES.find(([value]) => value === days)?.[1] ?? "ทั้งหมด";
-  const scopeKey = `${profile?.id ?? "all"}|${q}|${days}`;
+  const scopeKey = `${scope.profile?.id ?? "all"}|${q}|${days}`;
 
   function platformHref(next: string) {
     const params = new URLSearchParams(scopeParams);
-    if (sp.profile) params.set("profile", sp.profile);
     if (next !== "all") params.set("platform", next);
     const query = params.toString();
     return `/live${query ? `?${query}` : ""}`;
@@ -129,49 +117,7 @@ export default async function OverviewPage({
         <div className="status err">ยังไม่มีตาราง jobs — ให้รัน migration 20261111000000_jobs.sql</div>
       ) : null}
 
-      <form className="context-bar" action="/live" method="get">
-        {profiles.length ? (
-          <label>
-            ลูกค้า / โปรไฟล์
-            <select name="profile" defaultValue={profile ? String(profile.id ?? profile.name) : ""}>
-              <option value="">ทุกโปรไฟล์</option>
-              {profiles.map((row) => (
-                <option key={row.id ?? row.name} value={row.id ?? row.name}>
-                  {row.name}
-                </option>
-              ))}
-            </select>
-          </label>
-        ) : null}
-        <label>
-          คีย์เวิร์ด
-          <input name="q" list="home-keywords" defaultValue={q} placeholder="ทุกคีย์เวิร์ด" />
-        </label>
-        <datalist id="home-keywords">
-          {keywordOptions.map((keyword) => (
-            <option key={keyword} value={keyword} />
-          ))}
-        </datalist>
-        <label>
-          ช่วงเวลา
-          <select name="days" defaultValue={String(days)}>
-            {RANGES.map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <button className="btn btn-primary" type="submit">
-          ใช้ตัวกรอง
-        </button>
-        <Link className="btn btn-ghost" href="/live">
-          ล้าง
-        </Link>
-        <span className="context-scope">
-          กำลังดู <b>{scopeName}</b> · {rangeName} · {data.total.toLocaleString("en-US")} รายการ
-        </span>
-      </form>
+      <ContextBar action="/live" scope={scope} keywordOptions={keywordOptions} total={data.total} />
 
       <div className="context-links">
         <Link className="btn btn-ghost" href={itemsHref}>

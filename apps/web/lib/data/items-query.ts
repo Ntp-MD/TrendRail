@@ -16,6 +16,10 @@ export type SortKey = "score" | "published" | "created_at" | "source" | "title";
 export type ItemQuery = {
   state?: ItemState;
   q?: string;
+  /** Exact keyword scope from the context bar. */
+  keyword?: string;
+  /** Profile/client keyword set when no single keyword is selected. */
+  keywords?: string[];
   source?: string;
   sort?: SortKey;
   dir?: "asc" | "desc";
@@ -28,6 +32,8 @@ export type ItemQuery = {
 export async function queryItems({
   state = "active",
   q = "",
+  keyword = "",
+  keywords = [],
   source = "",
   sort = "score",
   dir = "desc",
@@ -44,6 +50,8 @@ export async function queryItems({
   else query = query.not("deleted_at", "is", null);
 
   if (source) query = query.eq("source", source);
+  if (keyword) query = query.eq("keyword", keyword);
+  else if (keywords.length) query = query.in("keyword", keywords);
   if (q) {
     const term = q.replace(/[,%]/g, " ").trim();
     if (term) {

@@ -1,18 +1,31 @@
 import Link from "next/link";
 
+import { ContextBar } from "@/components/live/context-bar";
 import { getSummary, sourceLabel } from "@/lib/data/live";
+import { resolveScope } from "@/lib/data/scope";
 
 export const dynamic = "force-dynamic";
 
-/** Ideas come from collected items, not invented prompts: recent high-score rows per keyword. */
+const FORMATS = ["คลิปสั้น", "โพสต์ SEO", "FAQ 3 ข้อ"];
+
+/** Ideas come from collected items, not invented prompts: top rows per keyword + a format. */
 export default async function IdeasPage({
   searchParams,
 }: {
-  searchParams: Promise<{ days?: string }>;
+  searchParams: Promise<{ q?: string; keyword?: string; profile?: string; days?: string }>;
 }) {
-  const { days: daysParam } = await searchParams;
-  const days = Math.max(0, Number(daysParam) || 0);
-  const data = await getSummary({ days });
+  const sp = await searchParams;
+  const scope = await resolveScope({
+    keyword: sp.keyword ?? sp.q,
+    profile: sp.profile,
+    days: sp.days,
+  });
+  const data = await getSummary({
+    q: scope.keyword,
+    days: scope.days,
+    keywords: scope.keywords,
+  });
+
   const byKeyword = new Map<string, typeof data.items>();
   for (const item of [...data.items].sort(
     (a, b) => (Number(b.score) || 0) - (Number(a.score) || 0),
@@ -23,29 +36,48 @@ export default async function IdeasPage({
   }
   const groups = [...byKeyword.entries()].slice(0, 5);
 
+  const keywordOptions = [
+    ...new Set([
+      ...scope.profiles.flatMap((row) => row.keywords ?? []),
+      ...data.items.map((item) => item.keyword),
+    ]),
+  ]
+    .filter(Boolean)
+    .sort((a, b) => a.localeCompare(b));
+
   return (
     <section className="page active" id="page-ideas">
       <h2 className="visually-hidden">ไอเดียคอนเทนต์</h2>
+      <ContextBar
+        action="/live/ideas"
+        scope={scope}
+        keywordOptions={keywordOptions}
+        total={data.total}
+      />
       {groups.length ? (
         groups.map(([keyword, items]) => (
           <div className="card" key={keyword} style={{ marginBottom: 12 }}>
             <div className="card-head">
               <h3>{keyword}</h3>
               <span className="chart-note">
-                {days ? `ช่วง ${days} วัน · ` : ""}
+                {scope.days ? `ช่วง ${scope.days} วัน · ` : ""}
                 {data.items.filter((item) => item.keyword === keyword).length} รายการ · เลือกใช้{" "}
                 {items.length} อันดับแรก
               </span>
             </div>
             <ul className="latest-list">
-              {items.map((item) => (
+              {items.map((item, index) => (
                 <li key={item.id ?? item.url}>
                   <a href={item.url} target="_blank" rel="noopener noreferrer">
                     {item.title}
                   </a>
                   <span>
+                    <b className="idea-format">{FORMATS[index % FORMATS.length]}</b>
+                    {" · "}
                     {sourceLabel(item.source)}
-                    {Number(item.score) ? ` · ${Number(item.score).toLocaleString("en-US")}` : ""}
+                    {Number(item.score)
+                      ? ` · ${Number(item.score).toLocaleString("en-US")} reach`
+                      : ""}
                   </span>
                 </li>
               ))}
@@ -53,7 +85,7 @@ export default async function IdeasPage({
             <div className="card-head" style={{ marginTop: 10, marginBottom: 0 }}>
               <Link
                 className="btn btn-ghost"
-                href={`/live/items?q=${encodeURIComponent(keyword)}`}
+                href={`/live/items?keyword=${encodeURIComponent(keyword)}`}
                 style={{ padding: "6px 12px", fontSize: 12 }}
               >
                 เปิดในรายการทั้งหมด →
@@ -63,7 +95,7 @@ export default async function IdeasPage({
         ))
       ) : (
         <div className="card">
-          <div className="empty">ยังไม่มีไอเดีย — เก็บข้อมูลก่อน</div>
+          <div className="empty">ยังไม่มีไอเดียในขอบเขตนี้ — เก็บข้อมูลหรือเปลี่ยนช่วงเวลา</div>
         </div>
       )}
     </section>

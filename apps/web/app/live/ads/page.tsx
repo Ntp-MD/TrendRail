@@ -41,13 +41,22 @@ export default async function AdsPage() {
             เพื่ออัปเดต ส่วนโหมด live เป็นอ่านอย่างเดียว
           </p>
         ) : null}
-        <div className="tbl-scroll">
-          {total ? (
-            <ItemRows items={[...fb.items, ...tt.items]} />
-          ) : (
-            <div className="empty">ยังไม่มีโฆษณาที่เก็บไว้</div>
-          )}
-        </div>
+        {stale ? (
+          <details className="ads-gate">
+            <summary>ดูข้อมูลโฆษณาเก่า {total.toLocaleString("en-US")} รายการ</summary>
+            <div className="tbl-scroll" style={{ marginTop: 10 }}>
+              <ItemRows items={[...fb.items, ...tt.items]} />
+            </div>
+          </details>
+        ) : (
+          <div className="tbl-scroll">
+            {total ? (
+              <ItemRows items={[...fb.items, ...tt.items]} />
+            ) : (
+              <div className="empty">ยังไม่มีโฆษณาที่เก็บไว้</div>
+            )}
+          </div>
+        )}
       </div>
     </section>
   );

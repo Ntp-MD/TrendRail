@@ -8,6 +8,8 @@ export type AnalysisSort = "score" | "published" | "created_at" | "source" | "ti
 
 export type AnalysisScope = {
   q: string;
+  keyword?: string;
+  keywords?: string[];
   source: string;
   from: string;
   to: string;
@@ -111,6 +113,7 @@ export function analysisGuide(ctx: AnalysisGuide): string {
   const { scope } = ctx;
   const filters = [
     ["Keyword search (q)", scope.q || "(none)"],
+    ["Keyword scope", scope.keyword || (scope.keywords ?? []).join(", ") || "(all keywords)"],
     ["Source", scope.source || "(all sources)"],
     ["Published from", scope.from || "(open)"],
     ["Published to", scope.to || "(open)"],

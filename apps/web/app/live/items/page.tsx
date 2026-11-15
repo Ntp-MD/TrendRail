@@ -5,6 +5,7 @@ import { JobStatus } from "@/components/live/job-status";
 import { ANALYSIS_PROMPT } from "@/lib/data/analysis-export";
 import { queryItems, type SortKey } from "@/lib/data/items-query";
 import { getSummary, sourceLabel } from "@/lib/data/live";
+import { resolveScope } from "@/lib/data/scope";
 import { isWritable } from "@/lib/variant";
 
 import { archiveItem, bulkArchive, bulkDelete, bulkMove, createItem, deleteItem } from "./actions";
@@ -50,7 +51,13 @@ export default async function ItemsPage({
   const sort = (SORTS.find((s) => s.key === sp.sort)?.key ?? "score") as SortKey;
   const dir = sp.dir === "asc" ? "asc" : "desc";
   const page = Math.max(1, Number(sp.page) || 1);
-  const days = Math.max(0, Number(sp.days) || 0);
+  const scope = await resolveScope({
+    keyword: sp.keyword,
+    profile: sp.profile,
+    days: sp.days,
+  });
+  const keyword = scope.keyword;
+  const days = scope.days;
   const today = isoDate("Asia/Bangkok");
   const from = sp.from ?? (days ? shiftDate(today, -days + 1) : "");
   const to = sp.to ?? "";
@@ -60,10 +67,32 @@ export default async function ItemsPage({
   const pageSize = PAGE_SIZES.includes(sizeParam) ? sizeParam : 25;
 
   const [data, summary] = await Promise.all([
-    queryItems({ state: "active", q, source, sort, dir, page, pageSize, from, to }),
-    getSummary(),
+    queryItems({
+      state: "active",
+      q,
+      keyword,
+      keywords: scope.keywords,
+      source,
+      sort,
+      dir,
+      page,
+      pageSize,
+      from,
+      to,
+    }),
+    getSummary({ days }),
   ]);
   const sources = Object.keys(summary.bySource);
+  const keywordOptions = [
+    ...new Set([
+      ...scope.profiles.flatMap((row) => row.keywords ?? []),
+      ...summary.items.map((item) => item.keyword),
+      keyword,
+    ]),
+  ]
+    .filter(Boolean)
+    .sort((a, b) => a.localeCompare(b));
+  const profileValue = scope.profile ? String(scope.profile.id ?? scope.profile.name) : "";
 
   const quickRanges = [
     { key: "all", label: "ทั้งหมด", from: "", to: "" },
@@ -75,7 +104,20 @@ export default async function ItemsPage({
 
   function link(patch: Record<string, string | number | undefined>) {
     const params = new URLSearchParams();
-    const merged = { q, source, sort, dir, page, days, size: pageSize, from, to, ...patch };
+    const merged = {
+      q,
+      keyword,
+      profile: profileValue,
+      source,
+      sort,
+      dir,
+      page,
+      days,
+      size: pageSize,
+      from,
+      to,
+      ...patch,
+    };
     for (const [key, value] of Object.entries(merged)) {
       if (value === undefined || value === "" || value === 0) continue;
       if (key === "sort" && value === "score") continue;
@@ -89,7 +131,16 @@ export default async function ItemsPage({
   }
 
   const exportParams = new URLSearchParams();
-  for (const [key, value] of Object.entries({ q, source, from, to, sort, dir })) {
+  for (const [key, value] of Object.entries({
+    q,
+    keyword,
+    keywords: scope.keywords.join(","),
+    source,
+    from,
+    to,
+    sort,
+    dir,
+  })) {
     if (!value) continue;
     if (key === "sort" && value === "score") continue;
     if (key === "dir" && value === "desc") continue;
@@ -110,12 +161,26 @@ export default async function ItemsPage({
         <div className="card-head">
           <h3>รายการทั้งหมด ({data.total.toLocaleString("en-US")})</h3>
           <span className="chart-note">
+            {keyword || scope.profile?.name ? `${keyword || scope.profile?.name} · ` : ""}
             {days ? `ช่วง ${days} วัน · ` : ""}คลิกหัวข้อเพื่อเปิดต้นฉบับ ·{" "}
             {dir === "desc" ? "มาก → น้อย" : "น้อย → มาก"}
           </span>
         </div>
 
         <form className="items-filters" action="/live/items" method="get">
+          {profileValue ? <input type="hidden" name="profile" value={profileValue} /> : null}
+          {days ? <input type="hidden" name="days" value={String(days)} /> : null}
+          <label>
+            คีย์เวิร์ด
+            <select name="keyword" defaultValue={keyword}>
+              <option value="">ทุกคีย์เวิร์ด</option>
+              {keywordOptions.map((option) => (
+                <option key={option} value={option}>
+                  {option}
+                </option>
+              ))}
+            </select>
+          </label>
           <label>
             ค้นหา
             <input type="search" name="q" defaultValue={q} placeholder="หัวข้อหรือแหล่งข่าว…" />
