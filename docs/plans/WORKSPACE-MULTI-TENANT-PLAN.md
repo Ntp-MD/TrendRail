@@ -1,9 +1,10 @@
 # Workspace multi-tenant plan
 
-Status: **phases 1–5 implemented locally 2026-11-15 behind `WORKSPACES_ENABLED=0`; not
-applied or deployed.** The owner-approved backup + apply window is still required; use the
-[apply checklist](WORKSPACE-APPLY-CHECKLIST.md) when that window opens. Follow
-[AGENTS.md](../../AGENTS.md).
+Status: **applied and deployed 2026-11-15.** Workspace migrations ran after the verified
+backup; prod runs `WORKSPACES_ENABLED=1`; `trendrail-live` is retired (`LIVE_RETIRED=1` →
+`/retired`). Deployed smoke passed (backup/preflight/apply/smoke record in the
+[apply checklist](WORKSPACE-APPLY-CHECKLIST.md)). Remaining follow-ups are listed in section
+11; follow [AGENTS.md](../../AGENTS.md).
 
 ## 1. Goal
 
@@ -252,56 +253,33 @@ production Supabase project requires a fresh backup and a short owner-approved a
 
 ## 11. Implementation status
 
-- **Phase 0:** complete (decisions D1–D7 locked, plan updated 2026-11-15).
-- **Phase 1 (in review):** permission catalog/default roles, account workspace limits, share
-  expiry/download helpers and opaque-token hashing landed with unit tests
-  (`apps/web/lib/workspaces/*`, `tests/workspace_foundation.test.cjs`). The draft append-only
-  migration (`supabase/migrations/20261115000000_workspaces.sql`) now contains the tables,
-  backfill, RLS/permission helpers, owner/member guards, limits triggers, indexes, and pre/post
-  checks, with a static migration guard (`tests/workspace_migration.test.cjs`). Next: review
-  and rehearse the migration, then apply only after a fresh backup + owner-approved window and
-  in the same release as the Phase 2 app code.
-- **Phase 2 (flag-gated, in review):** `WORKSPACES_ENABLED=1` enables the workspace context
-  (cookie-selected membership with role permissions), a topbar workspace switcher, workspace
-  scoping for item/profile/source/job/freshness/count reads, workspace-scoped item/profile
-  writes with the new upsert conflict target, and permission checks on item/source/collect/
-  export actions. The proxy admits active workspace members instead of only the email
-  allowlist when the flag is on. Still missing for Phase 2 closure: a workspace-switcher
-  request-level test, job/API permission polish, and the collector/worker scoping that lands
-  in Phase 4. The flag stays `0` until the migration is applied and the remaining code is ready.
-- **Phase 3 (flag-gated, in progress):** Settings now has members/roles/custom-role
-  management and workspace/account invite generation, `/live/join/[token]` accepts an existing
-  account's workspace invite, and `/join/[token]` handles the email-locked invite-only signup.
-  Pure invite-state tests and proxy tests for the public join path are in place. Account
-  signup lands on `/welcome` (a fresh account has no membership yet), then the owner sends a
-  separate workspace invite. Remaining: invite UI/admin flow tests, current-actor audit
-  (created_by), and the owner-only/platform owner review before enabling the flag.
-- **Phase 4 (flag-gated, starting):** Settings now has a workspace manager with the live
-  **3 owned / 2 shared** usage summary, safe create (slot-checked, sets the active cookie),
-  archive (frees the owner slot immediately), and restore (blocked at the cap). Workspace
-  invite `created_by` now records the acting account instead of the owner. The Python
-  collector path now carries a per-job workspace scope (`SUPABASE_WORKSPACE_ID`):
-  `db.workspace_id()/workspace_filter()/scope_conflict()` swap `user_id` for `workspace_id`
-  in rows, filters and upsert keys; `store.py` writes/updates are scoped; the collector worker
-  sets the scope from the claimed job and restores it afterwards; the legacy TS worker passes
-  `workspace_id` to the local API. Still to do: the backend API must adopt that scope per
-  request (legacy fetch/refresh path), plus worker/API tests and the apply rehearsal.
-- **Phase 5 (flag-gated, implemented in code):** `supabase/migrations/20261115000100_workspace_shares.sql`
-  adds hashed-token share links (workspace, optional keyword scope, expiry, download toggle,
-  revoke, view count). Settings can create/revoke links; the public prod route
-  `/share/[token]` renders the client summary with `noindex`, and `/api/share/[token]/export`
-  serves CSV only when downloads are enabled. Proxy keeps share URLs public in prod and
-  redirects them on live/mockup. The live retiral switch (`LIVE_RETIRED=1` + `/retired`
-  landing) is implemented but not activated. Still to do: deployed end-to-end smoke after the
-  migration/apply and turning the switch on.
-- **Phase 6 (hardening, owner-gated):** added `scripts/verify_workspaces.py --strict`
-  (read-only post-migration invariants: null workspace ids, owner/shared caps, single owner,
-  owner-only permissions, hashed tokens) with unit tests, and the
-  [apply/go-live checklist](WORKSPACE-APPLY-CHECKLIST.md) covering backup, preflight,
-  migration order, two-account smoke, share-link/limit checks, live retiral and rollback.
-  The deployed E2E/smoke steps remain blocked on the owner-approved backup + apply window.
-- **No migration has been applied and no workspace feature has been deployed.** The code is
-  complete locally behind `WORKSPACES_ENABLED=0`; `LIVE_RETIRED=0`.
+**Applied and deployed 2026-11-15.** Backup `data/backups/backup-20261115T100645Z` was
+checksum-verified first; both migrations ran through the Supabase Management API;
+`scripts/verify_workspaces.py --strict` passes; prod runs `WORKSPACES_ENABLED=1`; the live
+project is retired.
+
+- **Phase 1:** complete — workspace/share tables, backfill into one default workspace,
+  RLS/guards, limits triggers, indexes, static migration guards, backfill verification.
+- **Phase 2:** complete — flag-gated workspace context/cookie switcher, scoped reads/writes,
+  permission checks, proxy membership gate (legacy email allowlist only when the flag is off).
+- **Phase 3:** complete — custom roles/members UI, workspace/account invite links, invite
+  acceptance, email-locked invite-only signup, `/welcome` landing for accounts without a
+  workspace yet.
+- **Phase 4:** complete for the collector path and limits — workspace manager (3/2 caps,
+  archive/restore), SQL-enforced limits, Python collector per-job workspace scope, legacy TS
+  worker forwarding `workspace_id`. Remaining: the backend API needs per-request workspace
+  scope for the legacy fetch/refresh path.
+- **Phase 5:** complete — revocable prod `/share/[token]` links (3/7/15/30-day expiry,
+  optional keyword scope, download toggle), token-gated CSV export, and the live project
+  retired behind `LIVE_RETIRED=1` → `/retired`.
+- **Phase 6:** hardening done — verification script + apply checklist; deployed smoke covered
+  owner login/scoped data, workspace create/isolation + limit copy, share view/CSV/revoke,
+  account signup and workspace-invite acceptance as a viewer, and live redirects.
+
+Remaining follow-ups: backend API per-request workspace scope (legacy fetch/refresh), optional
+email delivery for invites, share-link rate limiting/passcode, workspace-scoped thumbnail
+storage, and automated two-account E2E. See the [apply checklist](WORKSPACE-APPLY-CHECKLIST.md)
+for the record and rollback.
 
 ## 12. Explicitly out of scope
 

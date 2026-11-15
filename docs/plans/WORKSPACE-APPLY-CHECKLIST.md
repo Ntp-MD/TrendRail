@@ -1,8 +1,22 @@
 # Workspace multi-tenant — apply / go-live checklist
 
-**Not applied.** Use this only after the owner explicitly approves a fresh backup and an apply
-window, and after the Phase 2–5 code is ready to deploy in the same release. Follow
-[AGENTS.md](../../AGENTS.md) for approvals and verification.
+**Applied 2026-11-15** (owner-approved window). Record:
+
+- Backup: `data/backups/backup-20261115T100645Z` — 9/9 checksums verified.
+- Preflight: 1 auth owner; all `user_id`s valid; 0 duplicate item keys.
+- Migrations: `20261115000000_workspaces.sql` then `20261115000100_workspace_shares.sql`
+  applied through the Supabase Management API; `scripts/verify_workspaces.py --strict` passes.
+- Prod: `WORKSPACES_ENABLED=1`; deployment `trendrail-g0q5bu7pj-ntpsrms-projects.vercel.app`
+  aliased to `https://trendrail.vercel.app`.
+- Live: `LIVE_RETIRED=1`; `/`, `/live`, `/share/*` redirect to `/retired`, `/api/health` 200.
+- Deployed smoke: owner login + scoped dashboard (357 items), workspace create/isolation +
+  3/3 limit message, public share page + CSV + revoke, account signup → `/welcome`, workspace
+  invite acceptance as viewer; disposable accounts/rows cleaned up.
+- Still open: backend API per-request workspace scope for legacy fetch/refresh; optional
+  email delivery; share-link rate limiting; storage path migration. Use this checklist again
+  for future re-applies only after a fresh backup.
+
+The rest of this file remains the runbook for a future re-apply.
 
 ## A. Preconditions (owner + engineer)
 

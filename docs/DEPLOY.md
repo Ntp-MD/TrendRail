@@ -36,8 +36,8 @@ All three projects use root directory `apps/web`, framework Next.js, and deploym
 | Project | `APP_VARIANT` | Supabase env |
 |---|---|---|
 | `trendrail-mockup` | `mockup` | none |
-| `trendrail` | `prod` (Production), `live` (Preview) | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_USER_ID`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `NEXT_PUBLIC_SITE_URL` |
-| `trendrail-live` | `live` | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `LIVE_READ_ANON=1`, optional `LIVE_CLIENT_NAME` / `LIVE_CLIENT_KEYWORDS` / `LIVE_CLIENT_DAYS` |
+| `trendrail` | `prod` (Production), `live` (Preview) | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_USER_ID`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `NEXT_PUBLIC_SITE_URL`, `WORKSPACES_ENABLED=1` |
+| `trendrail-live` | `live` | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `LIVE_RETIRED=1`; legacy views env is kept only for rollback |
 
 Vercel cannot run Playwright or the Python collectors; Search Now uses the local worker (prod only).
 - Legacy redirects: `/dashboard-live.html`, `/dashboard.html`, `/app/dashboard.html` → 307 `/live`.
@@ -51,9 +51,19 @@ vercel deploy --project trendrail --prod
 vercel deploy --project trendrail-live --prod
 ```
 
-## Live read-only views
+## Workspaces (applied 2026-11-15)
 
-The `live` deployment does not use the service role key.
+The workspace migrations are applied and prod runs with `WORKSPACES_ENABLED=1`. Client
+sharing moved from the public `live` bucket to revocable `/share/[token]` links rendered by
+prod; `trendrail-live` is retired with `LIVE_RETIRED=1` and serves the `/retired` notice while
+`/api/health` stays green. Rollback: restore the pre-apply backup (see
+[plans/WORKSPACE-APPLY-CHECKLIST.md](plans/WORKSPACE-APPLY-CHECKLIST.md)) and set
+`LIVE_RETIRED=0` / `WORKSPACES_ENABLED=0` on the previous deploy.
+
+## Live read-only views (legacy / retired)
+
+The `live` deployment no longer serves data; the section below documents the previous setup
+for rollback only.
 
 1. Apply `supabase/migrations/20261112000000_live_read_views.sql` in the Supabase SQL editor.
 2. On the `trendrail-live` Vercel project set:
