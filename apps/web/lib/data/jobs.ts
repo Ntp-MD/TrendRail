@@ -1,6 +1,7 @@
 import "server-only";
 
 import { supabaseAdmin } from "@/lib/supabase/server";
+import { activeWorkspaceId } from "@/lib/workspaces/scoped";
 
 export type FetchPayload = {
   q?: string;
@@ -37,11 +38,15 @@ async function createJob(
   const userId = process.env.SUPABASE_USER_ID;
   if (!userId) throw new Error("SUPABASE_USER_ID missing");
 
-  const { data, error } = await supabaseAdmin()
-    .from("jobs")
-    .insert({ user_id: userId, kind, payload })
-    .select("id")
-    .single();
+  const workspaceId = await activeWorkspaceId();
+  const client = supabaseAdmin();
+  const { data, error } = workspaceId
+    ? await client
+        .from("jobs")
+        .insert({ user_id: userId, kind, payload, workspace_id: workspaceId })
+        .select("id")
+        .single()
+    : await client.from("jobs").insert({ user_id: userId, kind, payload }).select("id").single();
   if (error) throw new Error(error.message);
   return Number((data as { id: number }).id);
 }
@@ -58,12 +63,14 @@ export type JobSummary = {
 
 export async function getJob(id: number) {
   const db = supabaseAdmin();
+  const workspaceId = await activeWorkspaceId();
+  let jobQuery = db
+    .from("jobs")
+    .select("id,kind,status,progress,total,error,payload,created_at,started_at,finished_at")
+    .eq("id", id);
+  if (workspaceId) jobQuery = jobQuery.eq("workspace_id", workspaceId);
   const [{ data, error }, worker] = await Promise.all([
-    db
-      .from("jobs")
-      .select("id,kind,status,progress,total,error,payload,created_at,started_at,finished_at")
-      .eq("id", id)
-      .maybeSingle(),
+    jobQuery.maybeSingle(),
     db.from("worker_status").select("last_seen").eq("id", 1).maybeSingle(),
   ]);
   if (error) throw new Error(error.message);
@@ -82,14 +89,15 @@ export async function getJob(id: number) {
 export async function getActiveJob(): Promise<JobSummary | null> {
   const userId = process.env.SUPABASE_USER_ID;
   if (!userId) return null;
-  const { data, error } = await supabaseAdmin()
+  const workspaceId = await activeWorkspaceId();
+  let query = supabaseAdmin()
     .from("jobs")
     .select("id,kind,status,progress,total,error,payload")
-    .eq("user_id", userId)
     .in("status", ["queued", "running"])
     .order("created_at", { ascending: true })
-    .limit(1)
-    .maybeSingle();
+    .limit(1);
+  query = workspaceId ? query.eq("workspace_id", workspaceId) : query.eq("user_id", userId);
+  const { data, error } = await query.maybeSingle();
   if (error || !data) return null;
   return data as JobSummary;
 }
@@ -106,13 +114,15 @@ export type CollectJob = {
 export async function listCollectJobs(limit = 5): Promise<CollectJob[]> {
   const userId = process.env.SUPABASE_USER_ID;
   if (!userId) return [];
-  const { data, error } = await supabaseAdmin()
+  const workspaceId = await activeWorkspaceId();
+  let query = supabaseAdmin()
     .from("jobs")
     .select("id,status,progress,total,error,created_at")
-    .eq("user_id", userId)
     .eq("kind", "collect")
     .order("created_at", { ascending: false })
     .limit(limit);
+  query = workspaceId ? query.eq("workspace_id", workspaceId) : query.eq("user_id", userId);
+  const { data, error } = await query;
   if (error) throw new Error(error.message);
   return (data ?? []) as CollectJob[];
 }

@@ -16,6 +16,7 @@ the remaining plan, post-cutover checks, and notes.
 | [Favicon (120×120 PNG)](brand/trendrail-favicon-120.png) | Square train-and-rail mark for Next.js and legacy pages |
 | [Favicon square master](brand/trendrail-favicon-square.png) | 1254×1254 source artwork |
 | [Logo master](brand/logo-master.png) | Source artwork for the header logo used by the web and legacy apps |
+| [Dark-mode logo icon](brand/logo-icon-dark.png) | Transparent square icon with an off-white mark and green accents for dark surfaces |
 | [Favicon source](brand/fav.png) | Earlier favicon export kept for reference |
 | [Earlier symbol explorations](brand/trendrail-highspeed-logo-concepts.html) | Superseded concept study |
 | [Earlier full logo board](brand/trendrail-full-logo-concepts-16x10.png) | Ten options; the logo master above is selected |
@@ -31,7 +32,7 @@ Supabase Google-provider configuration, and end-to-end OAuth verification are pe
 |---|---|
 | [plans/COLLECTOR-INTEGRATION-PLAN.md](plans/COLLECTOR-INTEGRATION-PLAN.md) | **Open collector work.** GNews collects live (source health ok) and the lineage migration is applied; auto search/collect was removed by owner decision (manual-only). GDELT quality rules shipped but the provider throttles this network (429), so its live sample is pending. Then: Render (different workspace), backups/restore drill, monitoring window, next source |
 | [plans/USER-DASHBOARD-SETTINGS-PLAN.md](plans/USER-DASHBOARD-SETTINGS-PLAN.md) | **Implemented 2026-11-13.** Only the menu decisions remain: editing scope, public/mock confirmation, duplicate sign-out, deployment check |
-| [plans/WORKSPACE-MULTI-TENANT-PLAN.md](plans/WORKSPACE-MULTI-TENANT-PLAN.md) | **Decisions approved 2026-11-15; Phase 1 in review.** Account → workspace → single owner + custom-role members; account limits 3 owned / 2 shared; invite-only email-locked accounts; revocable 3/7/15/30-day client share links with download toggle; global live bucket retired. Permission/limit/share foundations + static migration guard tests landed; `supabase/migrations/20261115000000_workspaces.sql` is drafted but **not applied** |
+| [plans/WORKSPACE-MULTI-TENANT-PLAN.md](plans/WORKSPACE-MULTI-TENANT-PLAN.md) | **Decisions approved 2026-11-15; Phase 1 in review, Phase 2 flag-gated work started.** Account → workspace → single owner + custom-role members; account limits 3 owned / 2 shared; invite-only email-locked accounts; revocable 3/7/15/30-day client share links with download toggle; global live bucket retired. Permission/limit/share foundations + static migration guard tests landed; `supabase/migrations/20261115000000_workspaces.sql` is drafted but **not applied** |
 | [plans/UX-IMPROVEMENT-PLAN.md](plans/UX-IMPROVEMENT-PLAN.md) | **All six phases shipped 2026-11-15 (v0.7).** Honest Reach metrics and freshness, context bar and research-snapshot home, keyword-scoped flows with trends, standalone client summary (env whitelist), global job feedback, navigation/mockup/accessibility polish and JSON usage events. Locked-menu feature explicitly excluded |
 
 Deployed to Vercel on 2026-11-14: the AI analysis export, cancel control, source health

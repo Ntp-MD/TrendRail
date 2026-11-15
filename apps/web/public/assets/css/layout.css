@@ -3392,3 +3392,44 @@
     padding-right: 52px;
   }
 }
+
+/* Workspace switcher (feature-flagged; hidden unless WORKSPACES_ENABLED=1). */
+.workspace-switcher {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.workspace-switcher select {
+  max-width: 220px;
+  min-height: 34px;
+  padding: 5px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--input-bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+}
+.workspace-switcher .btn {
+  min-height: 34px;
+  padding: 5px 10px;
+  font-size: 12px;
+}
+.workspace-pill {
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel-2);
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+@media (max-width: 600px) {
+  .workspace-switcher select {
+    max-width: 150px;
+    min-height: 44px;
+  }
+  .workspace-switcher .btn {
+    min-height: 44px;
+  }
+}

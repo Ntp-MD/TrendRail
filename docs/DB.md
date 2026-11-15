@@ -129,3 +129,8 @@ columns stay for a compatibility window, but these writers must change in the sa
 
 Preflight/post-check SQL is at the bottom of the migration; the rollback is a restore from the
 pre-apply backup.
+
+Application support is behind `WORKSPACES_ENABLED=1` (prod only, default `0`). When enabled,
+reads are scoped to the cookie-selected workspace, the shell shows a workspace switcher, and
+a missing membership fails closed instead of reading all rows. Keep it `0` until the migration
+is applied and all writers/invite flows land.

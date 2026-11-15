@@ -260,7 +260,12 @@ production Supabase project requires a fresh backup and a short owner-approved a
   checks, with a static migration guard (`tests/workspace_migration.test.cjs`). Next: review
   and rehearse the migration, then apply only after a fresh backup + owner-approved window and
   in the same release as the Phase 2 app code.
-- Phase 2+ follow the table in section 9.
+- **Phase 2 (in progress, flag off by default):** `WORKSPACES_ENABLED=1` enables the
+  workspace context (cookie-selected membership with role permissions), a topbar workspace
+  switcher, and workspace scoping for item/profile/source/job/freshness/count reads. Writes,
+  membership auth for invited users, and the account/invite UI remain for the next pass. The
+  flag stays `0` until the migration is applied and the remaining app code is ready.
+- Phase 3+ follow the table in section 9.
 
 ## 12. Explicitly out of scope
 

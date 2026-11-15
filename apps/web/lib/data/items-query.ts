@@ -5,6 +5,7 @@ import { itemsTable, sourceStatusTable } from "@/lib/data/read-tables";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import type { Item } from "@/lib/types";
 import { isWritable } from "@/lib/variant";
+import { activeWorkspaceId } from "@/lib/workspaces/scoped";
 
 /** Columns the list/table renders; `body` is only read by the editor detail page. */
 const ITEM_LIST_COLUMNS =
@@ -43,7 +44,9 @@ export async function queryItems({
   to = "",
 }: ItemQuery): Promise<{ items: Item[]; total: number; page: number; pages: number }> {
   let query = supabaseAdmin().from(itemsTable()).select(ITEM_LIST_COLUMNS, { count: "exact" });
+  const workspaceId = await activeWorkspaceId();
 
+  if (workspaceId) query = query.eq("workspace_id", workspaceId);
   if (state === "active") query = query.is("deleted_at", null).is("archived_at", null);
   else if (state === "archived")
     query = query.is("deleted_at", null).not("archived_at", "is", null);
@@ -86,12 +89,16 @@ export async function countArchived(): Promise<{
   bySource: Record<string, number>;
 }> {
   const db = supabaseAdmin();
-  const archived = () =>
-    db
+  const workspaceId = await activeWorkspaceId();
+  const archived = () => {
+    let query = db
       .from(itemsTable())
       .select("id", { count: "exact", head: true })
       .is("deleted_at", null)
       .not("archived_at", "is", null);
+    if (workspaceId) query = query.eq("workspace_id", workspaceId);
+    return query;
+  };
 
   const [total, ...counts] = await Promise.all([
     archived(),
@@ -109,11 +116,10 @@ export async function countArchived(): Promise<{
 }
 
 export async function getItem(id: string): Promise<Item | null> {
-  const { data, error } = await supabaseAdmin()
-    .from(itemsTable())
-    .select("*")
-    .eq("id", id)
-    .maybeSingle();
+  const workspaceId = await activeWorkspaceId();
+  let query = supabaseAdmin().from(itemsTable()).select("*").eq("id", id);
+  if (workspaceId) query = query.eq("workspace_id", workspaceId);
+  const { data, error } = await query.maybeSingle();
   if (error) throw new Error(`item: ${error.message}`);
   return (data as Item) ?? null;
 }
@@ -121,9 +127,10 @@ export async function getItem(id: string): Promise<Item | null> {
 export async function getSourceStatus(): Promise<
   Record<string, { ok: boolean; message: string; at: string; count: number }>
 > {
-  const { data, error } = await supabaseAdmin()
-    .from(sourceStatusTable())
-    .select("source,ok,error,checked_at,count");
+  const workspaceId = await activeWorkspaceId();
+  let query = supabaseAdmin().from(sourceStatusTable()).select("source,ok,error,checked_at,count");
+  if (workspaceId) query = query.eq("workspace_id", workspaceId);
+  const { data, error } = await query;
   if (error) throw new Error(`source_status: ${error.message}`);
   return Object.fromEntries(
     (data ?? []).map(
@@ -151,10 +158,10 @@ export async function getCollectorStats(): Promise<Record<string, SourceStats>> 
   if (!isWritable()) return {};
   const userId = process.env.SUPABASE_USER_ID;
   if (!userId) return {};
-  const { data, error } = await supabaseAdmin()
-    .from("collector_state")
-    .select("connector_id,counters")
-    .eq("user_id", userId);
+  const workspaceId = await activeWorkspaceId();
+  let query = supabaseAdmin().from("collector_state").select("connector_id,counters");
+  query = workspaceId ? query.eq("workspace_id", workspaceId) : query.eq("user_id", userId);
+  const { data, error } = await query;
   if (error) return {};
   return aggregateCollectorStats((data ?? []) as { connector_id: string; counters: unknown }[]);
 }

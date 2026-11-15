@@ -5,6 +5,7 @@ import { topTerms } from "@/lib/data/top-terms";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import type { Item, Profile } from "@/lib/types";
 import { appVariant } from "@/lib/variant";
+import { activeWorkspaceId } from "@/lib/workspaces/scoped";
 
 export { topTerms } from "@/lib/data/top-terms";
 
@@ -47,6 +48,7 @@ export type SummaryScope = {
 
 export async function getSummary(scope: SummaryScope = {}): Promise<Summary> {
   const db = supabaseAdmin();
+  const workspaceId = await activeWorkspaceId();
   const q = (scope.q ?? "").trim();
   const keywordScope = (scope.keywords ?? []).map((word) => word.trim()).filter(Boolean);
   const days = Number(scope.days) || 0;
@@ -67,11 +69,16 @@ export async function getSummary(scope: SummaryScope = {}): Promise<Summary> {
   else if (keywordScope.length) countQuery = countQuery.in("keyword", keywordScope);
   if (since) countQuery = countQuery.gte("created_at", since);
   if (until) countQuery = countQuery.lt("created_at", until);
+  if (workspaceId) countQuery = countQuery.eq("workspace_id", workspaceId);
 
   const profilePromise =
     appVariant() === "live"
       ? Promise.resolve({ data: [] as Profile[], error: null })
-      : db.from("profiles").select("id,name,keywords,sources").order("name");
+      : (() => {
+          let query = db.from("profiles").select("id,name,keywords,sources").order("name");
+          if (workspaceId) query = query.eq("workspace_id", workspaceId);
+          return query;
+        })();
 
   const [{ count, error: countError }, profileRes] = await Promise.all([
     countQuery,
@@ -95,6 +102,7 @@ export async function getSummary(scope: SummaryScope = {}): Promise<Summary> {
     else if (keywordScope.length) sampleQuery = sampleQuery.in("keyword", keywordScope);
     if (since) sampleQuery = sampleQuery.gte("created_at", since);
     if (until) sampleQuery = sampleQuery.lt("created_at", until);
+    if (workspaceId) sampleQuery = sampleQuery.eq("workspace_id", workspaceId);
     const { data, error } = await sampleQuery;
     if (error) throw new Error(`items: ${error.message}`);
     items.push(...((data ?? []) as Item[]));
@@ -114,6 +122,7 @@ export async function getSummary(scope: SummaryScope = {}): Promise<Summary> {
     else if (keywordScope.length) pageQuery = pageQuery.in("keyword", keywordScope);
     if (since) pageQuery = pageQuery.gte("created_at", since);
     if (until) pageQuery = pageQuery.lt("created_at", until);
+    if (workspaceId) pageQuery = pageQuery.eq("workspace_id", workspaceId);
     const { data, error } = await pageQuery;
     if (error) throw new Error(`items summary: ${error.message}`);
     rows.push(...((data ?? []) as SummaryRow[]));
@@ -148,10 +157,10 @@ export async function getSummary(scope: SummaryScope = {}): Promise<Summary> {
 }
 
 export async function listProfiles(): Promise<Profile[]> {
-  const { data, error } = await supabaseAdmin()
-    .from("profiles")
-    .select("id,name,keywords,sources")
-    .order("name");
+  const workspaceId = await activeWorkspaceId();
+  let query = supabaseAdmin().from("profiles").select("id,name,keywords,sources").order("name");
+  if (workspaceId) query = query.eq("workspace_id", workspaceId);
+  const { data, error } = await query;
   if (error) throw new Error(`profiles: ${error.message}`);
   return (data ?? []) as Profile[];
 }

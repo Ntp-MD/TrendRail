@@ -9,12 +9,14 @@ import { PageTitle } from "@/components/live/page-title";
 import { Sidebar } from "@/components/live/sidebar";
 import { ThemeToggle } from "@/components/live/theme-toggle";
 import { UserMenu } from "@/components/live/user-menu";
+import { WorkspaceSwitcher } from "@/components/live/workspace-switcher";
 import { getCounts } from "@/lib/data/counts";
 import { latestItemAt } from "@/lib/data/freshness";
 import { listProfiles } from "@/lib/data/live";
 import { createSupabaseServerClient } from "@/lib/supabase/ssr";
 import type { Profile } from "@/lib/types";
 import { appVariant, isWritable } from "@/lib/variant";
+import { getWorkspaceContext } from "@/lib/workspaces/context";
 
 export const dynamic = "force-dynamic";
 
@@ -65,6 +67,8 @@ export default async function LiveLayout({ children }: { children: ReactNode }) 
     // Freshness is optional: the shell still renders without it.
   }
 
+  const workspaceContext = await getWorkspaceContext();
+
   return (
     <>
       <link rel="stylesheet" href="/assets/css/variables.css" />
@@ -81,6 +85,17 @@ export default async function LiveLayout({ children }: { children: ReactNode }) 
           <div className="topbar">
             <PageTitle />
             <div className="top-actions">
+              {workspaceContext.enabled && workspaceContext.workspace ? (
+                <WorkspaceSwitcher
+                  memberships={workspaceContext.memberships}
+                  activeId={workspaceContext.workspace.workspaceId}
+                />
+              ) : null}
+              {workspaceContext.enabled && !workspaceContext.workspace ? (
+                <span className="workspace-pill" title="No workspace access">
+                  ไม่มี workspace
+                </span>
+              ) : null}
               <JobIndicator writable={writable} />
               <Freshness at={updatedAt} />
               <ThemeToggle />
