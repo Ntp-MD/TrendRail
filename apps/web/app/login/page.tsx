@@ -253,9 +253,6 @@ export default async function LoginPage({
             </div>
 
             <div className="login-foot-links">
-              <Link className="login-back" href="/">
-                ← Back to home
-              </Link>
               <Link className="login-back" href="/privacy">
                 Privacy &amp; cookies
               </Link>
