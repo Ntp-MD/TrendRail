@@ -11,6 +11,7 @@ import {
 } from "@/lib/data/analysis-export";
 import { queryItems, type SortKey } from "@/lib/data/items-query";
 import { logEvent } from "@/lib/log-event";
+import { requireWorkspacePermission } from "@/lib/workspaces/scoped";
 
 const SORTS: SortKey[] = ["score", "published", "created_at", "source", "title"];
 
@@ -56,6 +57,11 @@ function responseHeaders(
 }
 
 export async function GET(request: Request) {
+  try {
+    await requireWorkspacePermission("exports.run");
+  } catch {
+    return new Response("Forbidden", { status: 403 });
+  }
   const sp = new URL(request.url).searchParams;
   const scope = scopeFrom(sp);
   const exportedAt = new Date().toISOString();

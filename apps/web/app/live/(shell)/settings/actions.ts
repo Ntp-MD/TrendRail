@@ -7,12 +7,7 @@ import { createCollectJob } from "@/lib/data/jobs";
 import { logEvent } from "@/lib/log-event";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { assertWritable } from "@/lib/variant";
-
-function userId(): string {
-  const id = process.env.SUPABASE_USER_ID;
-  if (!id) throw new Error("SUPABASE_USER_ID missing");
-  return id;
-}
+import { requireWorkspacePermission, writeScope } from "@/lib/workspaces/scoped";
 
 /** Collectors the worker should run from this button; same list the worker schedules. */
 function collectConnectors(): string[] {
@@ -31,18 +26,23 @@ function list(value: FormDataEntryValue | null): string[] {
 
 export async function createProfile(form: FormData): Promise<void> {
   assertWritable();
+  await requireWorkspacePermission("sources.manage");
   const name = String(form.get("name") ?? "").trim();
   if (!name) return;
+  const scope = await writeScope();
   const { error } = await supabaseAdmin()
     .from("profiles")
     .upsert(
       {
-        user_id: userId(),
+        user_id: scope.ownerId,
+        ...(scope.workspaceId ? { workspace_id: scope.workspaceId } : {}),
         name,
         keywords: list(form.get("keywords")),
         sources: list(form.get("sources")),
       },
-      { onConflict: "user_id,name" },
+      {
+        onConflict: scope.workspaceId ? "workspace_id,name" : "user_id,name",
+      },
     );
   if (error) throw new Error(error.message);
   revalidatePath("/live", "layout");
@@ -51,11 +51,13 @@ export async function createProfile(form: FormData): Promise<void> {
 
 export async function deleteProfile(id: string): Promise<void> {
   assertWritable();
+  await requireWorkspacePermission("sources.manage");
+  const scope = await writeScope();
   const { error } = await supabaseAdmin()
     .from("profiles")
     .delete()
     .eq("id", id)
-    .eq("user_id", userId());
+    .eq(scope.workspaceId ? "workspace_id" : "user_id", scope.workspaceId ?? scope.ownerId);
   if (error) throw new Error(error.message);
   revalidatePath("/live", "layout");
   revalidatePath("/live/settings");
@@ -63,11 +65,13 @@ export async function deleteProfile(id: string): Promise<void> {
 
 export async function collectProfile(id: string): Promise<void> {
   assertWritable();
+  await requireWorkspacePermission("collect.run");
+  const scope = await writeScope();
   const { data, error } = await supabaseAdmin()
     .from("profiles")
     .select("keywords")
     .eq("id", id)
-    .eq("user_id", userId())
+    .eq(scope.workspaceId ? "workspace_id" : "user_id", scope.workspaceId ?? scope.ownerId)
     .maybeSingle();
   if (error) throw new Error(error.message);
   const keywords = ((data as { keywords?: string[] } | null)?.keywords ?? []).filter(Boolean);
@@ -98,13 +102,15 @@ export async function collectProfile(id: string): Promise<void> {
 
 export async function cancelJob(form: FormData): Promise<void> {
   assertWritable();
+  await requireWorkspacePermission("collect.run");
+  const scope = await writeScope();
   const id = Number(form.get("id"));
   if (!Number.isInteger(id) || id < 1) redirect("/live/settings?error=job");
   const { error } = await supabaseAdmin()
     .from("jobs")
     .update({ cancel_requested: true })
     .eq("id", id)
-    .eq("user_id", userId())
+    .eq(scope.workspaceId ? "workspace_id" : "user_id", scope.workspaceId ?? scope.ownerId)
     .eq("kind", "collect")
     .in("status", ["queued", "running"]);
   if (error) throw new Error(error.message);
@@ -115,13 +121,15 @@ export async function cancelJob(form: FormData): Promise<void> {
 /** Cancel from the shell indicator: updates in place instead of redirecting to Settings. */
 export async function cancelActiveJob(form: FormData): Promise<void> {
   assertWritable();
+  await requireWorkspacePermission("collect.run");
+  const scope = await writeScope();
   const id = Number(form.get("id"));
   if (!Number.isInteger(id) || id < 1) return;
   const { error } = await supabaseAdmin()
     .from("jobs")
     .update({ cancel_requested: true })
     .eq("id", id)
-    .eq("user_id", userId())
+    .eq(scope.workspaceId ? "workspace_id" : "user_id", scope.workspaceId ?? scope.ownerId)
     .eq("kind", "collect")
     .in("status", ["queued", "running"]);
   if (error) throw new Error(error.message);
@@ -146,6 +154,8 @@ type ImportItem = {
 
 export async function pruneOld(form: FormData): Promise<void> {
   assertWritable();
+  await requireWorkspacePermission("items.manage");
+  const scope = await writeScope();
   const days = Number(form.get("days") ?? 0);
   if (!Number.isFinite(days) || days <= 0) return;
   const cutoff = new Date(Date.now() - days * 86_400_000).toISOString();
@@ -154,7 +164,7 @@ export async function pruneOld(form: FormData): Promise<void> {
     .delete()
     .lt("published", cutoff)
     .in("source", ["youtube", "gnews", "tiktok"])
-    .eq("user_id", userId());
+    .eq(scope.workspaceId ? "workspace_id" : "user_id", scope.workspaceId ?? scope.ownerId);
   if (error) throw new Error(error.message);
   revalidatePath("/live");
   revalidatePath("/live/items");
@@ -163,6 +173,8 @@ export async function pruneOld(form: FormData): Promise<void> {
 
 export async function importItems(form: FormData): Promise<void> {
   assertWritable();
+  await requireWorkspacePermission("items.manage");
+  const scope = await writeScope();
   const file = form.get("file");
   if (!(file instanceof File) || !file.size) return;
 
@@ -173,7 +185,8 @@ export async function importItems(form: FormData): Promise<void> {
   const rows = incoming
     .filter((item) => item.keyword && item.url && item.title)
     .map((item) => ({
-      user_id: userId(),
+      user_id: scope.ownerId,
+      ...(scope.workspaceId ? { workspace_id: scope.workspaceId } : {}),
       keyword: item.keyword,
       source: item.source || "youtube",
       url: item.url,
@@ -192,7 +205,11 @@ export async function importItems(form: FormData): Promise<void> {
   if (!rows.length) return;
   const { error } = await supabaseAdmin()
     .from("items")
-    .upsert(rows, { onConflict: "user_id,keyword,canonical_url" });
+    .upsert(rows, {
+      onConflict: scope.workspaceId
+        ? "workspace_id,keyword,canonical_url"
+        : "user_id,keyword,canonical_url",
+    });
   if (error) throw new Error(error.message);
   revalidatePath("/live");
   revalidatePath("/live/items");

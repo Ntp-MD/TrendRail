@@ -240,6 +240,7 @@ test("route returns paged CSV with export metadata and filters", async () => {
     "@/lib/data/items-query": { queryItems },
     "@/lib/data/analysis-export": lib,
     "@/lib/log-event": { logEvent: () => {} },
+    "@/lib/workspaces/scoped": { requireWorkspacePermission: async () => {} },
   });
   const response = await GET(
     new Request("https://example.test/api/export/analysis?q=SEO&source=youtube&sort=evil&dir=asc"),
@@ -270,6 +271,7 @@ test("route handles an empty filtered result", async () => {
     "@/lib/data/items-query": { queryItems },
     "@/lib/data/analysis-export": lib,
     "@/lib/log-event": { logEvent: () => {} },
+    "@/lib/workspaces/scoped": { requireWorkspacePermission: async () => {} },
   });
   const response = await GET(new Request("https://example.test/api/export/analysis?q=nomatch"));
   assert.equal(response.headers.get("x-trendrail-export-rows"), "0");
@@ -289,6 +291,7 @@ test("route returns a guide without downloading rows", async () => {
     "@/lib/data/items-query": { queryItems },
     "@/lib/data/analysis-export": lib,
     "@/lib/log-event": { logEvent: () => {} },
+    "@/lib/workspaces/scoped": { requireWorkspacePermission: async () => {} },
   });
   const response = await GET(
     new Request("https://example.test/api/export/analysis?format=guide&from=2026-11-01"),
@@ -318,6 +321,7 @@ test("guide flags a scope above the row cap", async () => {
     "@/lib/data/items-query": { queryItems },
     "@/lib/data/analysis-export": lib,
     "@/lib/log-event": { logEvent: () => {} },
+    "@/lib/workspaces/scoped": { requireWorkspacePermission: async () => {} },
   });
   const response = await GET(new Request("https://example.test/api/export/analysis?format=guide"));
   assert.equal(response.headers.get("x-trendrail-export-truncated"), "1");

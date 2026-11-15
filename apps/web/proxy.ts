@@ -1,7 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { type NextRequest, NextResponse } from "next/server";
 import { loginPath } from "@/lib/auth/next";
-import { canAccess } from "@/lib/auth/owner";
+import { canAccess, isOwner } from "@/lib/auth/owner";
 
 type Variant = "prod" | "mockup" | "live";
 
@@ -13,6 +13,24 @@ function variant(): Variant {
 function needsAuth(pathname: string): boolean {
   if (pathname === "/api/health") return false;
   return pathname === "/live" || pathname.startsWith("/live/") || pathname.startsWith("/api/");
+}
+
+/**
+ * Owner always passes. When workspaces are enabled, invited accounts need an active
+ * workspace membership instead of the legacy invite-email allowlist. With the flag off the
+ * previous owner/invite-email behaviour is unchanged.
+ */
+async function canAccessAccount(
+  userId: string | null | undefined,
+  email: string | null | undefined,
+): Promise<boolean> {
+  if (isOwner(userId)) return true;
+  if (!userId) return false;
+  if (process.env.WORKSPACES_ENABLED === "1") {
+    const { isWorkspaceMember } = await import("@/lib/auth/workspace-access");
+    return isWorkspaceMember(userId);
+  }
+  return canAccess(userId, email);
 }
 
 export async function proxy(request: NextRequest) {
@@ -139,8 +157,8 @@ async function handleRequest(request: NextRequest, requestId: string) {
     return NextResponse.redirect(login);
   }
 
-  if (!canAccess(user.id, user.email)) {
-    return new NextResponse("Access is limited to the owner", { status: 403 });
+  if (!(await canAccessAccount(user.id, user.email))) {
+    return new NextResponse("Access is limited to workspace members", { status: 403 });
   }
 
   return response;

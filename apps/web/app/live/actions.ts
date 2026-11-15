@@ -6,9 +6,11 @@ import { redirect } from "next/navigation";
 import { createFetchJob } from "@/lib/data/jobs";
 import { logEvent } from "@/lib/log-event";
 import { assertWritable } from "@/lib/variant";
+import { requireWorkspacePermission } from "@/lib/workspaces/scoped";
 
 export async function enqueueFetch(form: FormData): Promise<void> {
   assertWritable();
+  await requireWorkspacePermission("collect.run");
   const q = String(form.get("q") ?? "").trim();
   const profile = String(form.get("profile") ?? "").trim();
   if (!q && !profile) redirect("/live?error=keyword");

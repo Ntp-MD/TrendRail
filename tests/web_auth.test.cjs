@@ -47,6 +47,7 @@ const config = [
   "NEXT_PUBLIC_SITE_URL",
   "ALLOW_INVITED_USERS",
   "INVITED_EMAILS",
+  "WORKSPACES_ENABLED",
 ];
 const initial = Object.fromEntries(config.map((key) => [key, process.env[key]]));
 test.after(() => {
@@ -98,6 +99,34 @@ test("prod allows the configured owner only and preserves variant boundaries", a
   process.env.APP_VARIANT = "mockup";
   assert.equal((await proxy(request("https://example.test/api/export"))).status, 307);
   assert.equal((await proxy(request("https://example.test/api/export/analysis"))).status, 307);
+});
+
+test("workspace members pass the gate when workspaces are enabled", async () => {
+  process.env.APP_VARIANT = "prod";
+  process.env.SUPABASE_USER_ID = "owner-id";
+  process.env.NEXT_PUBLIC_SUPABASE_URL = "https://example.invalid";
+  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = "test-key";
+  process.env.WORKSPACES_ENABLED = "1";
+  let member = true;
+  let user = { id: "member-id", email: "member@example.test" };
+  const { proxy } = load("apps/web/proxy.ts", {
+    "next/server": { NextResponse: Response },
+    "@supabase/ssr": {
+      createServerClient: () => ({
+        auth: { getUser: async () => ({ data: { user }, error: null }) },
+      }),
+    },
+    "@/lib/auth/next": next,
+    "@/lib/auth/owner": owner,
+    "@/lib/auth/workspace-access": { isWorkspaceMember: async () => member },
+  });
+
+  assert.equal((await proxy(request("https://example.test/live"))).status, 200);
+  member = false;
+  assert.equal((await proxy(request("https://example.test/live"))).status, 403);
+  user = { id: "owner-id", email: "owner@example.test" };
+  assert.equal((await proxy(request("https://example.test/live"))).status, 200);
+  delete process.env.WORKSPACES_ENABLED;
 });
 
 test("invite mode allows listed emails only", async () => {
@@ -281,6 +310,10 @@ test("cancelJob requests cancellation for the owner's active job", async () => {
     },
     "@/lib/data/jobs": { createCollectJob: async () => 1 },
     "@/lib/log-event": { logEvent: () => {} },
+    "@/lib/workspaces/scoped": {
+      writeScope: async () => ({ workspaceId: null, ownerId: "owner-id" }),
+      requireWorkspacePermission: async () => {},
+    },
     "@/lib/supabase/server": {
       supabaseAdmin: () => ({
         from: (table) => {
@@ -315,6 +348,10 @@ test("cancelJob rejects invalid ids before touching the database", async () => {
     },
     "@/lib/data/jobs": { createCollectJob: async () => 1 },
     "@/lib/log-event": { logEvent: () => {} },
+    "@/lib/workspaces/scoped": {
+      writeScope: async () => ({ workspaceId: null, ownerId: "owner-id" }),
+      requireWorkspacePermission: async () => {},
+    },
     "@/lib/supabase/server": {
       supabaseAdmin: () => ({
         from: (table) => {
@@ -341,6 +378,10 @@ test("cancelJob is blocked on read-only deployments", async () => {
     },
     "@/lib/data/jobs": { createCollectJob: async () => 1 },
     "@/lib/log-event": { logEvent: () => {} },
+    "@/lib/workspaces/scoped": {
+      writeScope: async () => ({ workspaceId: null, ownerId: "owner-id" }),
+      requireWorkspacePermission: async () => {},
+    },
     "@/lib/supabase/server": {
       supabaseAdmin: () => {
         throw new Error("should not touch the database");

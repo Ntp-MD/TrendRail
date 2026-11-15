@@ -1,6 +1,7 @@
 import { queryItems, type SortKey } from "@/lib/data/items-query";
 import { logEvent } from "@/lib/log-event";
 import type { Item } from "@/lib/types";
+import { requireWorkspacePermission } from "@/lib/workspaces/scoped";
 
 const SORTS: SortKey[] = ["score", "published", "created_at", "source", "title"];
 
@@ -10,6 +11,11 @@ function cell(value: unknown): string {
 }
 
 export async function GET(request: Request) {
+  try {
+    await requireWorkspacePermission("exports.run");
+  } catch {
+    return new Response("Forbidden", { status: 403 });
+  }
   const sp = new URL(request.url).searchParams;
   const q = sp.get("q") ?? "";
   const keyword = sp.get("keyword") ?? "";
