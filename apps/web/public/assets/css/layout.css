@@ -3092,3 +3092,113 @@
     flex: 1 1 auto;
   }
 }
+
+/* Phase 2 UX: global context bar, snapshot stats, new-since card. Tokens only. */
+.context-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+  padding: 14px 16px;
+  margin: 0 0 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel);
+}
+.context-bar label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+.context-bar input,
+.context-bar select {
+  min-width: 150px;
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--input-bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+}
+.context-bar input:focus-visible,
+.context-bar select:focus-visible {
+  border-color: var(--action);
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.18);
+}
+.context-scope {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 40px;
+  white-space: nowrap;
+}
+.context-scope b {
+  color: var(--text);
+}
+.context-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 14px;
+}
+.snapshot-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 14px;
+}
+.snapshot-stat {
+  padding: 7px 11px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--panel-2);
+  color: var(--muted);
+  font-size: 12px;
+}
+.snapshot-stat b {
+  color: var(--text);
+  font-size: 13px;
+}
+.new-since {
+  margin: 0 0 18px;
+}
+.new-since-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.new-since-head h3 {
+  margin: 0;
+}
+.new-since.skeleton-card {
+  min-height: 88px;
+  border: 1px dashed var(--line);
+  background: var(--panel-2);
+}
+@media (max-width: 600px) {
+  .context-bar input,
+  .context-bar select {
+    min-width: 0;
+    width: 100%;
+  }
+  .context-bar label {
+    flex: 1 1 100%;
+  }
+  .context-scope {
+    margin-left: 0;
+    line-height: 1.5;
+    white-space: normal;
+  }
+  .context-links .btn {
+    flex: 1 1 auto;
+  }
+}

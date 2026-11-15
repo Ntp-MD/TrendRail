@@ -50,7 +50,9 @@ export default async function ItemsPage({
   const sort = (SORTS.find((s) => s.key === sp.sort)?.key ?? "score") as SortKey;
   const dir = sp.dir === "asc" ? "asc" : "desc";
   const page = Math.max(1, Number(sp.page) || 1);
-  const from = sp.from ?? "";
+  const days = Math.max(0, Number(sp.days) || 0);
+  const today = isoDate("Asia/Bangkok");
+  const from = sp.from ?? (days ? shiftDate(today, -days + 1) : "");
   const to = sp.to ?? "";
   const job = sp.job;
   const writable = isWritable();
@@ -63,7 +65,6 @@ export default async function ItemsPage({
   ]);
   const sources = Object.keys(summary.bySource);
 
-  const today = isoDate("Asia/Bangkok");
   const quickRanges = [
     { key: "all", label: "ทั้งหมด", from: "", to: "" },
     { key: "today", label: "วันนี้", from: today, to: today },
@@ -74,9 +75,9 @@ export default async function ItemsPage({
 
   function link(patch: Record<string, string | number | undefined>) {
     const params = new URLSearchParams();
-    const merged = { q, source, sort, dir, page, size: pageSize, from, to, ...patch };
+    const merged = { q, source, sort, dir, page, days, size: pageSize, from, to, ...patch };
     for (const [key, value] of Object.entries(merged)) {
-      if (value === undefined || value === "") continue;
+      if (value === undefined || value === "" || value === 0) continue;
       if (key === "sort" && value === "score") continue;
       if (key === "dir" && value === "desc") continue;
       if (key === "page" && value === 1) continue;
@@ -109,7 +110,8 @@ export default async function ItemsPage({
         <div className="card-head">
           <h3>รายการทั้งหมด ({data.total.toLocaleString("en-US")})</h3>
           <span className="chart-note">
-            คลิกหัวข้อเพื่อเปิดต้นฉบับ · {dir === "desc" ? "มาก → น้อย" : "น้อย → มาก"}
+            {days ? `ช่วง ${days} วัน · ` : ""}คลิกหัวข้อเพื่อเปิดต้นฉบับ ·{" "}
+            {dir === "desc" ? "มาก → น้อย" : "น้อย → มาก"}
           </span>
         </div>
 
@@ -177,7 +179,7 @@ export default async function ItemsPage({
           {quickRanges.map((range) => (
             <Link
               key={range.key}
-              href={link({ from: range.from, to: range.to, page: 1 })}
+              href={link({ from: range.from, to: range.to, page: 1, days: 0 })}
               className={`chip qd${activeRange === range.key ? " active" : ""}`}
               aria-current={activeRange === range.key ? "true" : undefined}
             >

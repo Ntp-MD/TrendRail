@@ -44,7 +44,7 @@ export function PatchNotes() {
                   <div className="loading-title" id="notesTitle">
                     บันทึกการอัปเดต
                   </div>
-                  <div className="loading-sub">TrendRail 0.6 · 15 พ.ย. 2026</div>
+                  <div className="loading-sub">TrendRail 0.7 · 15 พ.ย. 2026</div>
                 </div>
                 <button
                   className="btn btn-ghost notes-close"
@@ -59,9 +59,26 @@ export function PatchNotes() {
               <ol className="timeline">
                 <li className="tl-item current">
                   <div className="tl-top">
-                    <b>0.6</b>
+                    <b>0.7</b>
                     <span className="tl-date">15 พ.ย. 2026</span>
                     <span className="pill pill-green">current</span>
+                  </div>
+                  <p className="tl-note">
+                    Phase 2: หน้าแรกกลายเป็น Research snapshot พร้อม context bar
+                  </p>
+                  <ul className="tl-list">
+                    <li>Context bar: โปรไฟล์/ลูกค้า, คีย์เวิร์ด, ช่วงเวลา และป้ายอัปเดต ใช้ร่วมกันใน URL</li>
+                    <li>หน้าแรกมี “ใหม่ตั้งแต่ครั้งก่อน” พร้อมปุ่มอัปเดตว่าอ่านแล้ว (เก็บในเบราว์เซอร์)</li>
+                    <li>รายการเด่น, คำยอดนิยม, ไอเดียจากรายการจริง, แหล่งข่าว และปุ่มส่งออกอยู่หน้าเดียว</li>
+                    <li>
+                      ลิงก์ช่วงข้อมูลส่งต่อไปยังรายการ/คำยอดนิยม/ไอเดียได้ (Items/Terms/Ideas รองรับ days)
+                    </li>
+                  </ul>
+                </li>
+                <li className="tl-item">
+                  <div className="tl-top">
+                    <b>0.6</b>
+                    <span className="tl-date">15 พ.ย. 2026</span>
                   </div>
                   <p className="tl-note">
                     Phase 1 ของแผน UX: ตัวเลขซื่อตรง ความสดของข้อมูล และภาษาไทยสม่ำเสมอ

@@ -31,7 +31,7 @@ Supabase Google-provider configuration, and end-to-end OAuth verification are pe
 |---|---|
 | [plans/COLLECTOR-INTEGRATION-PLAN.md](plans/COLLECTOR-INTEGRATION-PLAN.md) | **Open collector work.** GNews collects live (source health ok) and the lineage migration is applied; auto search/collect was removed by owner decision (manual-only). GDELT quality rules shipped but the provider throttles this network (429), so its live sample is pending. Then: Render (different workspace), backups/restore drill, monitoring window, next source |
 | [plans/USER-DASHBOARD-SETTINGS-PLAN.md](plans/USER-DASHBOARD-SETTINGS-PLAN.md) | **Implemented 2026-11-13.** Only the menu decisions remain: editing scope, public/mock confirmation, duplicate sign-out, deployment check |
-| [plans/UX-IMPROVEMENT-PLAN.md](plans/UX-IMPROVEMENT-PLAN.md) | **Phase 1 shipped 2026-11-15 (v0.6); phases 2–6 approved and in progress.** Honest Reach metrics and freshness, context bar and research-snapshot home, keyword-scoped flows, client summary, job feedback, navigation/mockup/accessibility polish. Locked-menu feature explicitly excluded |
+| [plans/UX-IMPROVEMENT-PLAN.md](plans/UX-IMPROVEMENT-PLAN.md) | **Phases 1–2 shipped 2026-11-15 (v0.7); phases 3–6 approved and in progress.** Honest Reach metrics and freshness, context bar and research-snapshot home, keyword-scoped flows, client summary, job feedback, navigation/mockup/accessibility polish. Locked-menu feature explicitly excluded |
 
 Deployed to Vercel on 2026-11-14: the AI analysis export, cancel control, source health
 (including owner-only reject counters), and job progress. The live export smoke passed, and

@@ -1,42 +1,105 @@
 import Link from "next/link";
 
-import { Bars, Donut, LineChart } from "@/components/live/charts";
+import { Bars, LineChart } from "@/components/live/charts";
 import { formatScore, ItemRows } from "@/components/live/item-rows";
 import { JobStatus } from "@/components/live/job-status";
-import { getSummary, sourceLabel } from "@/lib/data/live";
+import { NewSinceVisit } from "@/components/live/new-since";
+import { getSummary, listProfiles, sourceLabel } from "@/lib/data/live";
+import type { Profile } from "@/lib/types";
+import { isWritable } from "@/lib/variant";
 
 export const dynamic = "force-dynamic";
+
+const RANGES: [number, string][] = [
+  [7, "7 วัน"],
+  [30, "30 วัน"],
+  [0, "ทั้งหมด"],
+];
 
 export default async function OverviewPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; platform?: string; job?: string; error?: string }>;
+  searchParams: Promise<{
+    q?: string;
+    profile?: string;
+    days?: string;
+    platform?: string;
+    job?: string;
+    error?: string;
+  }>;
 }) {
-  const { q = "", platform = "all", job, error } = await searchParams;
-  const data = await getSummary(q);
+  const sp = await searchParams;
+  const q = (sp.q ?? "").trim();
+  const days = Number(sp.days) || 0;
+  const platform = sp.platform ?? "all";
+  const job = sp.job;
+  const writable = isWritable();
+
+  let profiles: Profile[] = [];
+  if (writable) {
+    try {
+      profiles = await listProfiles();
+    } catch {
+      // Profiles are optional: keyword-only scope still works.
+    }
+  }
+  const profile =
+    profiles.find((row) => String(row.id) === sp.profile || row.name === sp.profile) ?? null;
+  const keywords = !q && profile ? (profile.keywords ?? []) : [];
+
+  const data = await getSummary({ q, days, keywords });
+
+  const scopeParams = new URLSearchParams();
+  if (q) scopeParams.set("q", q);
+  if (days) scopeParams.set("days", String(days));
+  const scopeQuery = scopeParams.size ? `?${scopeParams}` : "";
+  const itemsHref = `/live/items${scopeQuery}`;
+  const termsHref = `/live/terms${scopeQuery}`;
+  const ideasHref = `/live/ideas${scopeQuery}`;
+
+  const exportParams = new URLSearchParams(scopeParams);
+  if (platform !== "all") exportParams.set("source", platform);
+  if (days) {
+    const from = new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10);
+    exportParams.set("from", from);
+  }
+  const exportQuery = exportParams.size ? `?${exportParams}` : "";
+  const csvHref = `/api/export/items${exportQuery}`;
+  const aiHref = `/api/export/analysis${exportQuery}`;
 
   const sources = Object.entries(data.bySource).sort((a, b) => b[1] - a[1]);
   const share: [string, number][] = sources;
   const compact = (value: number) =>
     new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 }).format(value);
 
-  const keywordCounts = new Map<string, number>();
-  for (const item of data.items) {
-    keywordCounts.set(item.keyword, (keywordCounts.get(item.keyword) ?? 0) + 1);
-  }
-  const topKeywords = [...keywordCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3);
+  const keywordOptions = [
+    ...new Set([
+      ...profiles.flatMap((row) => row.keywords ?? []),
+      ...data.items.map((item) => item.keyword),
+    ]),
+  ]
+    .filter(Boolean)
+    .sort((a, b) => a.localeCompare(b));
 
-  const exportParams = new URLSearchParams();
-  if (q) exportParams.set("q", q);
-  if (platform !== "all") exportParams.set("source", platform);
-  const exportQuery = exportParams.size ? `?${exportParams}` : "";
-  const csvHref = `/api/export/items${exportQuery}`;
-  const aiHref = `/api/export/analysis${exportQuery}`;
+  const latest = [...data.items].sort(
+    (a, b) => (Date.parse(b.created_at || "") || 0) - (Date.parse(a.created_at || "") || 0),
+  );
+  const slimItems = latest.slice(0, 50).map((item) => ({
+    id: item.id,
+    title: item.title,
+    url: item.url,
+    source: item.source,
+    sourceLabel: sourceLabel(item.source),
+    created_at: item.created_at,
+  }));
 
   const top = data.items
     .filter((item) => platform === "all" || item.source === platform)
     .sort((a, b) => (Number(b.score) || 0) - (Number(a.score) || 0))
-    .slice(0, 8);
+    .slice(0, 6);
+  const ideas = [...data.items]
+    .sort((a, b) => (Number(b.score) || 0) - (Number(a.score) || 0))
+    .slice(0, 4);
 
   const scores = data.items
     .map((item) => Number(item.score) || 0)
@@ -44,28 +107,82 @@ export default async function OverviewPage({
     .sort((a, b) => b - a);
   const high = scores[0] ?? 0;
   const low = scores[scores.length - 1] ?? 0;
-  const topItem = data.items[0];
-  const latest = [...data.items]
-    .sort((a, b) => (Date.parse(b.published || "") || 0) - (Date.parse(a.published || "") || 0))
-    .slice(0, 3);
 
-  function href(nextPlatform: string) {
-    const params = new URLSearchParams();
-    if (q) params.set("q", q);
-    if (nextPlatform !== "all") params.set("platform", nextPlatform);
+  const scopeName = q || profile?.name || "ทุกคีย์เวิร์ด";
+  const rangeName = RANGES.find(([value]) => value === days)?.[1] ?? "ทั้งหมด";
+  const scopeKey = `${profile?.id ?? "all"}|${q}|${days}`;
+
+  function platformHref(next: string) {
+    const params = new URLSearchParams(scopeParams);
+    if (sp.profile) params.set("profile", sp.profile);
+    if (next !== "all") params.set("platform", next);
     const query = params.toString();
     return `/live${query ? `?${query}` : ""}`;
   }
 
   return (
     <section className="page active" id="page-overview">
-      <h2 className="visually-hidden">Overview</h2>
+      <h2 className="visually-hidden">ภาพรวม</h2>
       {job ? <JobStatus jobId={Number(job)} /> : null}
-      {error === "keyword" ? <div className="status err">กรุณาพิมพ์ keyword ก่อนกดค้นหา</div> : null}
-      {error === "jobs_table" ? (
+      {sp.error === "keyword" ? <div className="status err">กรุณาพิมพ์ keyword ก่อนกดค้นหา</div> : null}
+      {sp.error === "jobs_table" ? (
         <div className="status err">ยังไม่มีตาราง jobs — ให้รัน migration 20261111000000_jobs.sql</div>
       ) : null}
-      <div className="page-actions">
+
+      <form className="context-bar" action="/live" method="get">
+        {profiles.length ? (
+          <label>
+            ลูกค้า / โปรไฟล์
+            <select name="profile" defaultValue={profile ? String(profile.id ?? profile.name) : ""}>
+              <option value="">ทุกโปรไฟล์</option>
+              {profiles.map((row) => (
+                <option key={row.id ?? row.name} value={row.id ?? row.name}>
+                  {row.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : null}
+        <label>
+          คีย์เวิร์ด
+          <input name="q" list="home-keywords" defaultValue={q} placeholder="ทุกคีย์เวิร์ด" />
+        </label>
+        <datalist id="home-keywords">
+          {keywordOptions.map((keyword) => (
+            <option key={keyword} value={keyword} />
+          ))}
+        </datalist>
+        <label>
+          ช่วงเวลา
+          <select name="days" defaultValue={String(days)}>
+            {RANGES.map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button className="btn btn-primary" type="submit">
+          ใช้ตัวกรอง
+        </button>
+        <Link className="btn btn-ghost" href="/live">
+          ล้าง
+        </Link>
+        <span className="context-scope">
+          กำลังดู <b>{scopeName}</b> · {rangeName} · {data.total.toLocaleString("en-US")} รายการ
+        </span>
+      </form>
+
+      <div className="context-links">
+        <Link className="btn btn-ghost" href={itemsHref}>
+          รายการทั้งหมด
+        </Link>
+        <Link className="btn btn-ghost" href={termsHref}>
+          คำยอดนิยม
+        </Link>
+        <Link className="btn btn-ghost" href={ideasHref}>
+          ไอเดียคอนเทนต์
+        </Link>
         <a className="btn btn-ghost" href={csvHref}>
           ส่งออก CSV
         </a>
@@ -73,46 +190,23 @@ export default async function OverviewPage({
           ส่งออกสำหรับ AI
         </a>
       </div>
-      <div className="kpis">
-        <div className="card kpi">
-          <div className="label">
-            <span>รายการที่เก็บไว้</span>
-          </div>
-          <div className="big">{data.total.toLocaleString("en-US")}</div>
-          <div className="delta">
-            <small>บันทึกใน Supabase · URL ไม่ซ้ำ</small>
-          </div>
-        </div>
-        <div className="card kpi">
-          <div className="label">
-            <span>คีย์เวิร์ด</span>
-          </div>
-          <div className="big">{data.keywords.toLocaleString("en-US")}</div>
-          <div className="delta">
-            <small>
-              {topKeywords.length
-                ? topKeywords.map(([keyword]) => keyword).join(" · ")
-                : "ยังไม่มี keyword"}
-            </small>
-          </div>
-        </div>
-        <div className="card kpi kpi-donut">
-          <div className="label">
-            <span>สัดส่วนแหล่งข่าว</span>
-          </div>
-          <Donut share={share} />
-        </div>
-        <div className="card kpi kpi-top">
-          <div className="label">
-            <span>Reach สูงสุด</span>
-          </div>
-          <div className="big">{topItem ? formatScore(topItem) : "—"}</div>
-          <div className="top-title">{topItem?.title ?? "—"}</div>
-          <div className="delta">
-            <small>{topItem ? `${sourceLabel(topItem.source)} · สูงสุดในขอบเขตนี้` : "—"}</small>
-          </div>
-        </div>
+
+      <div className="snapshot-stats">
+        <span className="snapshot-stat">
+          <b>{data.total.toLocaleString("en-US")}</b> รายการ
+        </span>
+        <span className="snapshot-stat">
+          <b>{data.keywords.toLocaleString("en-US")}</b> คีย์เวิร์ด
+        </span>
+        <span className="snapshot-stat">
+          <b>{sources.length}</b> แหล่งข่าว
+        </span>
+        <span className="snapshot-stat">
+          ยอดวิวรวม <b>{compact(data.metrics.views)}</b>
+        </span>
       </div>
+
+      <NewSinceVisit items={slimItems} scopeKey={scopeKey} />
 
       <div className="bottom">
         <div className="card">
@@ -123,7 +217,7 @@ export default async function OverviewPage({
             </h3>
             <div className="tbl-tabs" role="tablist" aria-label="รายการเด่นตามแหล่งข่าว">
               <Link
-                href={href("all")}
+                href={platformHref("all")}
                 className={platform === "all" ? "active" : ""}
                 role="tab"
                 aria-selected={platform === "all"}
@@ -133,7 +227,7 @@ export default async function OverviewPage({
               {sources.map(([source]) => (
                 <Link
                   key={source}
-                  href={href(source)}
+                  href={platformHref(source)}
                   className={platform === source ? "active" : ""}
                   role="tab"
                   aria-selected={platform === source}
@@ -144,7 +238,7 @@ export default async function OverviewPage({
             </div>
             <Link
               className="btn btn-ghost"
-              href={`/live/items${q ? `?q=${encodeURIComponent(q)}` : ""}`}
+              href={itemsHref}
               style={{ padding: "6px 12px", fontSize: 12 }}
             >
               ดูทั้งหมด →
@@ -154,22 +248,17 @@ export default async function OverviewPage({
             {top.length ? (
               <ItemRows items={top} withSignal={false} />
             ) : (
-              <div className="empty">ยังไม่มีข้อมูล — เริ่มเก็บข้อมูลด้วยปุ่มค้นหาด้านบน</div>
+              <div className="empty">ยังไม่มีข้อมูลในขอบเขตนี้ — ลองขยายช่วงเวลาหรือล้างตัวกรอง</div>
             )}
           </div>
         </div>
         <div className="side-stack">
           <div className="card">
             <div className="card-head">
-              <h3>คำยอดนิยม (ตัวอย่าง)</h3>
-              <span className="chart-note">
-                {data.sampled
-                  ? `${data.sampleSize.toLocaleString("en-US")} จาก ${data.total.toLocaleString("en-US")} รายการ`
-                  : "ทุกรายการ"}
-              </span>
+              <h3>คำยอดนิยม</h3>
               <Link
                 className="btn btn-ghost"
-                href="/live/terms"
+                href={termsHref}
                 style={{ padding: "6px 12px", fontSize: 12 }}
               >
                 ดูทั้งหมด →
@@ -184,41 +273,35 @@ export default async function OverviewPage({
                   </span>
                 ))
               ) : (
-                <div className="empty">ยังไม่มีคำที่พบบ่อย</div>
+                <div className="empty">ยังไม่มีคำที่พบบ่อยในขอบเขตนี้</div>
               )}
             </div>
           </div>
           <div className="card">
             <div className="card-head">
-              <h3>บันทึกล่าสุด</h3>
+              <h3>ไอเดียจากรายการจริง</h3>
               <Link
                 className="btn btn-ghost"
-                href="/live/items"
+                href={ideasHref}
                 style={{ padding: "6px 12px", fontSize: 12 }}
               >
-                ทั้งหมด →
+                ดูทั้งหมด →
               </Link>
             </div>
             <ul className="latest-list">
-              {latest.length ? (
-                latest.map((item) => (
+              {ideas.length ? (
+                ideas.map((item) => (
                   <li key={item.id ?? item.url}>
                     <a href={item.url} target="_blank" rel="noopener noreferrer">
                       {item.title}
                     </a>
                     <span>
-                      {sourceLabel(item.source)}
-                      {item.published
-                        ? ` · ${new Date(item.published).toLocaleDateString("th-TH", {
-                            day: "2-digit",
-                            month: "short",
-                          })}`
-                        : ""}
+                      {sourceLabel(item.source)} · {formatScore(item)}
                     </span>
                   </li>
                 ))
               ) : (
-                <li className="empty">ยังไม่มีรายการ — เริ่มเก็บข้อมูลก่อน</li>
+                <li className="empty">ยังไม่มีรายการให้ต่อยอด</li>
               )}
             </ul>
           </div>
@@ -242,7 +325,7 @@ export default async function OverviewPage({
               <span>ยอดวิวรวม</span>
             </div>
             <div className="amount">{compact(data.metrics.views)}</div>
-            <div className="sub">จากรายการวิดีโอ</div>
+            <div className="sub">จากรายการวิดีโอในขอบเขตนี้</div>
           </div>
           <div className="card inv">
             <div className="label">
@@ -263,7 +346,7 @@ export default async function OverviewPage({
                 ? data.sampled
                   ? `ตัวอย่าง ${data.sampleSize.toLocaleString("en-US")} จาก ${data.total.toLocaleString("en-US")} · ${low.toLocaleString("en-US")}–${high.toLocaleString("en-US")}`
                   : `${scores.length}/${data.total} รายการที่มี reach · ${low.toLocaleString("en-US")}–${high.toLocaleString("en-US")}`
-                : "ยังไม่มีรายการที่มี reach"}
+                : "ยังไม่มีรายการที่มี reach ในขอบเขตนี้"}
             </span>
           </div>
           <div className="line-box">

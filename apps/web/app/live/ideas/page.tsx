@@ -5,8 +5,14 @@ import { getSummary, sourceLabel } from "@/lib/data/live";
 export const dynamic = "force-dynamic";
 
 /** Ideas come from collected items, not invented prompts: recent high-score rows per keyword. */
-export default async function IdeasPage() {
-  const data = await getSummary();
+export default async function IdeasPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ days?: string }>;
+}) {
+  const { days: daysParam } = await searchParams;
+  const days = Math.max(0, Number(daysParam) || 0);
+  const data = await getSummary({ days });
   const byKeyword = new Map<string, typeof data.items>();
   for (const item of [...data.items].sort(
     (a, b) => (Number(b.score) || 0) - (Number(a.score) || 0),
@@ -26,7 +32,8 @@ export default async function IdeasPage() {
             <div className="card-head">
               <h3>{keyword}</h3>
               <span className="chart-note">
-                {data.items.filter((item) => item.keyword === keyword).length} รายการ · เลือกใช้
+                {days ? `ช่วง ${days} วัน · ` : ""}
+                {data.items.filter((item) => item.keyword === keyword).length} รายการ · เลือกใช้{" "}
                 {items.length} อันดับแรก
               </span>
             </div>

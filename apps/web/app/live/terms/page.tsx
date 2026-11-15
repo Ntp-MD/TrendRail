@@ -7,11 +7,12 @@ export const dynamic = "force-dynamic";
 export default async function TermsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string }>;
+  searchParams: Promise<{ q?: string; days?: string }>;
 }) {
-  const { q = "" } = await searchParams;
+  const { q = "", days: daysParam } = await searchParams;
   const needle = q.trim().toLowerCase();
-  const data = await getSummary();
+  const days = Math.max(0, Number(daysParam) || 0);
+  const data = await getSummary({ days });
 
   const byKeyword = new Map<string, number>();
   for (const item of data.items) {
@@ -44,6 +45,7 @@ export default async function TermsPage({
         <div className="card-head">
           <h3>
             คำยอดนิยม · {data.items.length.toLocaleString("en-US")} รายการ
+            {days ? ` · ช่วง ${days} วัน` : ""}
             {needle ? ` · ตรงกัน ${terms.length} คำ` : ""}
           </h3>
           <span className="chart-note">คำไทย/อังกฤษ ตัด stopwords แล้ว</span>

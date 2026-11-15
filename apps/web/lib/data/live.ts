@@ -10,6 +10,7 @@ export { topTerms } from "@/lib/data/top-terms";
 
 export type Summary = {
   q: string;
+  scopeDays: number;
   total: number;
   items: Item[];
   bySource: Record<string, number>;
@@ -33,8 +34,21 @@ type SummaryRow = {
   views: number | string | null;
 };
 
-export async function getSummary(q = ""): Promise<Summary> {
+export type SummaryScope = {
+  /** Single keyword filter (search box). */
+  q?: string;
+  /** Profile/client keyword set; ignored when q is set. */
+  keywords?: string[];
+  /** 7 / 30 / 0 (all time), counted from created_at. */
+  days?: number;
+};
+
+export async function getSummary(scope: SummaryScope = {}): Promise<Summary> {
   const db = supabaseAdmin();
+  const q = (scope.q ?? "").trim();
+  const keywordScope = (scope.keywords ?? []).map((word) => word.trim()).filter(Boolean);
+  const days = Number(scope.days) || 0;
+  const since = days > 0 ? new Date(Date.now() - days * 86_400_000).toISOString() : null;
 
   let countQuery = db
     .from(itemsTable())
@@ -42,6 +56,8 @@ export async function getSummary(q = ""): Promise<Summary> {
     .is("deleted_at", null)
     .is("archived_at", null);
   if (q) countQuery = countQuery.eq("keyword", q);
+  else if (keywordScope.length) countQuery = countQuery.in("keyword", keywordScope);
+  if (since) countQuery = countQuery.gte("created_at", since);
 
   const profilePromise =
     appVariant() === "live"
@@ -67,6 +83,8 @@ export async function getSummary(q = ""): Promise<Summary> {
       .order("id")
       .range(from, to);
     if (q) sampleQuery = sampleQuery.eq("keyword", q);
+    else if (keywordScope.length) sampleQuery = sampleQuery.in("keyword", keywordScope);
+    if (since) sampleQuery = sampleQuery.gte("created_at", since);
     const { data, error } = await sampleQuery;
     if (error) throw new Error(`items: ${error.message}`);
     items.push(...((data ?? []) as Item[]));
@@ -83,6 +101,8 @@ export async function getSummary(q = ""): Promise<Summary> {
       .order("id")
       .range(from, from + SUMMARY_PAGE_SIZE - 1);
     if (q) pageQuery = pageQuery.eq("keyword", q);
+    else if (keywordScope.length) pageQuery = pageQuery.in("keyword", keywordScope);
+    if (since) pageQuery = pageQuery.gte("created_at", since);
     const { data, error } = await pageQuery;
     if (error) throw new Error(`items summary: ${error.message}`);
     rows.push(...((data ?? []) as SummaryRow[]));
@@ -104,6 +124,7 @@ export async function getSummary(q = ""): Promise<Summary> {
   return {
     q,
     total: count ?? rows.length,
+    scopeDays: days,
     items,
     bySource,
     keywords: keywords.size,

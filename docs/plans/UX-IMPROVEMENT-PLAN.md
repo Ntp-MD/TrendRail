@@ -137,6 +137,12 @@ empty states, and a Thai-first pass over the live shell and the main research pa
 
 ### Phase 2 — Global context bar and Research snapshot home
 
+**Status: implemented 2026-11-15 in v0.7.** Delivered P2.1–P2.4: a URL-persisted context
+bar (profile/keyword/range + updated chip), the home rebuilt as a research snapshot (new
+since last visit with a local "mark read", featured items, themes, real-item ideas, source
+mix, exports), and scope links that carry keyword/range into Items, Terms, and Ideas
+(Items maps `days` to its date filter). No schema or server state added.
+
 | ID | Change | Acceptance | Size |
 |---|---|---|---|
 | P2.1 | Context bar: profile/client (prod), keyword, range (7/30/all), updated; persisted in the URL, defaults from first profile/keyword | changing scope updates all screens through links; refresh keeps scope; no server state | M |
