@@ -67,6 +67,37 @@ def user_id() -> str:
     return os.environ.get("SUPABASE_USER_ID") or ""
 
 
+def workspace_id() -> str | None:
+    """Active workspace for collector/worker writes (None keeps the legacy owner mode)."""
+    value = (os.environ.get("SUPABASE_WORKSPACE_ID") or "").strip()
+    return value or None
+
+
+def set_workspace_id(value: str | None) -> None:
+    if value:
+        os.environ["SUPABASE_WORKSPACE_ID"] = str(value)
+    else:
+        os.environ.pop("SUPABASE_WORKSPACE_ID", None)
+
+
+def workspace_filter() -> str:
+    """PostgREST filter suffix, empty in legacy owner mode."""
+    value = workspace_id()
+    return f"&workspace_id=eq.{urllib.parse.quote(value)}" if value else ""
+
+
+def scope_conflict(default: str) -> str:
+    """Workspace-scoped upsert key; swap the legacy user_id for workspace_id.
+
+    The workspace unique keys drop user_id (e.g. (workspace_id, keyword, canonical_url)),
+    so keeping user_id in the conflict target would fail PostgREST validation.
+    """
+    if not workspace_id():
+        return default
+    columns = [column for column in default.split(",") if column.strip() != "user_id"]
+    return ",".join(["workspace_id", *columns])
+
+
 def configured() -> bool:
     return bool(base_url() and service_key() and user_id())
 
@@ -225,6 +256,7 @@ def _item_row(raw: dict, cls: str) -> dict | None:
 
     row = {
         "user_id": user_id(),
+        **({"workspace_id": workspace_id()} if workspace_id() else {}),
         "keyword": keyword,
         "source": source,
         "url": url,
@@ -284,9 +316,9 @@ def _save_items(cls: str, obj: list) -> bool:
     if not created_label_supported():
         for row in rows:
             row.pop("created_label", None)
-    _upsert("items", rows, "user_id,keyword,canonical_url")
+    _upsert("items", rows, scope_conflict("user_id,keyword,canonical_url"))
     keep = {r["canonical_url"] + "\u0000" + r["keyword"] for r in rows}
-    existing = _select("items", CLASS_FILTER[cls])
+    existing = _select("items", CLASS_FILTER[cls] + workspace_filter())
     stale = [
         r["id"] for r in existing if f"{r.get('canonical_url')}\u0000{r.get('keyword')}" not in keep
     ]
@@ -299,10 +331,14 @@ def load(path: Path, default):
     name = path.name
     try:
         if name in CLASS_BY_FILE:
-            rows = _select("items", CLASS_FILTER[CLASS_BY_FILE[name]], "created_at.asc")
+            rows = _select(
+                "items",
+                CLASS_FILTER[CLASS_BY_FILE[name]] + workspace_filter(),
+                "created_at.asc",
+            )
             return [_item_dict(r) for r in rows]
         if name == "profiles.json":
-            rows = _select("profiles", order="created_at.asc")
+            rows = _select("profiles", workspace_filter(), order="created_at.asc")
             return [
                 {
                     "id": r["id"],
@@ -315,7 +351,7 @@ def load(path: Path, default):
                 for r in rows
             ]
         if name == "sources.json":
-            rows = _select("source_status")
+            rows = _select("source_status", workspace_filter())
             return {
                 r["source"]: {
                     "at": r.get("checked_at") or "",
@@ -326,7 +362,7 @@ def load(path: Path, default):
                 for r in rows
             }
         if name in ("analysis.json", "index.json"):
-            rows = _select("keyword_stats")
+            rows = _select("keyword_stats", workspace_filter())
             out = {}
             for r in rows:
                 base = {
@@ -367,22 +403,31 @@ def save(path: Path, obj) -> bool:
                 except (ValueError, AttributeError):
                     pid = str(
                         uuid.uuid5(
-                            uuid.NAMESPACE_URL, "social-tracker:profile:" + (p.get("name") or pid)
+                            uuid.NAMESPACE_URL,
+                            "social-tracker:profile:"
+                            + (workspace_id() or "")
+                            + ":"
+                            + (p.get("name") or pid),
                         )
                     )
                 rows.append(
                     {
                         "id": pid,
                         "user_id": user_id(),
+                        **({"workspace_id": workspace_id()} if workspace_id() else {}),
                         "name": str(p["name"])[:200],
                         "keywords": p.get("keywords") or [],
                         "sources": p.get("sources") or [],
                         "updated_at": datetime.now(timezone.utc).isoformat(),
                     }
                 )
-            _upsert("profiles", rows, "id")
+            _upsert("profiles", rows, "workspace_id,name" if workspace_id() else "id")
             keep = {r["name"] for r in rows}
-            stale = [r["id"] for r in _select("profiles") if r.get("name") not in keep]
+            stale = [
+                r["id"]
+                for r in _select("profiles", workspace_filter())
+                if r.get("name") not in keep
+            ]
             if stale:
                 _delete_missing("profiles", stale)
             return True
@@ -394,6 +439,7 @@ def save(path: Path, obj) -> bool:
                 rows.append(
                     {
                         "user_id": user_id(),
+                        **({"workspace_id": workspace_id()} if workspace_id() else {}),
                         "source": source,
                         "checked_at": _dt(value.get("at"))
                         or datetime.now(timezone.utc).isoformat(),
@@ -402,13 +448,14 @@ def save(path: Path, obj) -> bool:
                         "error": str(value.get("error") or "")[:300] or None,
                     }
                 )
-            _upsert("source_status", rows, "user_id,source")
+            _upsert("source_status", rows, scope_conflict("user_id,source"))
             keep = {r["source"] for r in rows}
-            existing = _select("source_status")
+            existing = _select("source_status", workspace_filter())
             for source in [r["source"] for r in existing if r.get("source") not in keep]:
                 _request(
                     "DELETE",
-                    f"source_status?user_id=eq.{urllib.parse.quote(user_id())}&source=eq.{urllib.parse.quote(source)}",
+                    f"source_status?user_id=eq.{urllib.parse.quote(user_id())}"
+                    f"{workspace_filter()}&source=eq.{urllib.parse.quote(source)}",
                     prefer="return=minimal",
                 )
             return True
@@ -420,6 +467,7 @@ def save(path: Path, obj) -> bool:
                 rows.append(
                     {
                         "user_id": user_id(),
+                        **({"workspace_id": workspace_id()} if workspace_id() else {}),
                         "keyword": keyword,
                         "total": int(value.get("total") or 0),
                         "by_source": value.get("by_source") or {},
@@ -430,15 +478,16 @@ def save(path: Path, obj) -> bool:
                 )
                 if name == "analysis.json":
                     rows[-1]["suggestions"] = value.get("suggestions") or []
-            _upsert("keyword_stats", rows, "user_id,keyword")
+            _upsert("keyword_stats", rows, scope_conflict("user_id,keyword"))
             if name == "analysis.json":
                 keep = {r["keyword"] for r in rows}
-                existing = _select("keyword_stats")
+                existing = _select("keyword_stats", workspace_filter())
                 stale = [r["keyword"] for r in existing if r.get("keyword") not in keep]
                 for keyword in stale:
                     _request(
                         "DELETE",
-                        f"keyword_stats?user_id=eq.{urllib.parse.quote(user_id())}&keyword=eq.{urllib.parse.quote(keyword)}",
+                        f"keyword_stats?user_id=eq.{urllib.parse.quote(user_id())}"
+                        f"{workspace_filter()}&keyword=eq.{urllib.parse.quote(keyword)}",
                         prefer="return=minimal",
                     )
             return True

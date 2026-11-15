@@ -74,7 +74,7 @@ def claim() -> dict | None:
         db._request(
             "GET",
             "jobs?status=eq.queued&kind=eq.collect&user_id=eq."
-            f"{_user()}&order=created_at&limit=1&select=id,payload,attempts",
+            f"{_user()}&order=created_at&limit=1&select=id,payload,attempts,workspace_id",
         )
         or []
     )
@@ -118,6 +118,16 @@ def cancelled(job_id: int, written: int = 0) -> None:
 
 
 def run_job(job: dict) -> None:
+    """Run one claimed job with its workspace scope, restoring the legacy scope after."""
+    previous = db.workspace_id()
+    db.set_workspace_id(job.get("workspace_id"))
+    try:
+        _run_job_inner(job)
+    finally:
+        db.set_workspace_id(previous)
+
+
+def _run_job_inner(job: dict) -> None:
     job_id = int(job["id"])
     attempts = int(job.get("attempts") or 1)
     payload = dict(job.get("payload") or {})

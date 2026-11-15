@@ -26,6 +26,20 @@ from .registry import Connector
 WRITE_ENV = "COLLECTOR_WRITE_ENABLED"
 
 
+def _workspace_row() -> dict:
+    """workspace_id for every new row, empty in legacy owner mode."""
+    workspace = db.workspace_id()
+    return {"workspace_id": workspace} if workspace else {}
+
+
+def _workspace_filter() -> str:
+    return db.workspace_filter()
+
+
+def _conflict(default: str) -> str:
+    return db.scope_conflict(default)
+
+
 def writes_enabled() -> bool:
     return (os.environ.get(WRITE_ENV) or "0").strip().lower() in {"1", "true", "yes"}
 
@@ -50,7 +64,7 @@ def job_cancel_check(job_id: int, interval: float = 2.0) -> Callable[[], bool]:
                 db._request(
                     "GET",
                     f"jobs?select=cancel_requested&id=eq.{int(job_id)}"
-                    f"&user_id=eq.{quote(db.user_id())}",
+                    f"&user_id=eq.{quote(db.user_id())}{_workspace_filter()}",
                 )
                 or []
             )
@@ -74,7 +88,7 @@ def job_progress(job_id: int, total: int = 4) -> Callable[[int], None]:
         try:
             db._request(
                 "PATCH",
-                f"jobs?id=eq.{int(job_id)}&user_id=eq.{quote(db.user_id())}",
+                f"jobs?id=eq.{int(job_id)}&user_id=eq.{quote(db.user_id())}{_workspace_filter()}",
                 {"progress": max(0, min(int(step), total)), "total": total},
             )
         except Exception:  # noqa: BLE001 - progress is best effort
@@ -125,7 +139,7 @@ def _existing_records(user_id: str, connector: Connector, ids: list[str]) -> dic
         db._request(
             "GET",
             "collector_records?select=source_item_id,keywords_matched"
-            f"&user_id=eq.{quote(user_id)}"
+            f"&user_id=eq.{quote(user_id)}{_workspace_filter()}"
             f"&source=eq.{quote(connector.source)}"
             f"&source_item_id={_in_list(ids)}",
         )
@@ -139,7 +153,7 @@ def _existing_items(user_id: str, keyword: str, urls: list[str]) -> dict[str, di
         db._request(
             "GET",
             "items?select=id,canonical_url,deleted_at,record_id"
-            f"&user_id=eq.{quote(user_id)}"
+            f"&user_id=eq.{quote(user_id)}{_workspace_filter()}"
             f"&keyword=eq.{quote(keyword)}"
             f"&canonical_url={_in_list(urls)}",
         )
@@ -151,6 +165,7 @@ def _existing_items(user_id: str, keyword: str, urls: list[str]) -> dict[str, di
 def _record_row(record: CollectorRecord, user_id: str, keywords: list[str]) -> dict:
     return {
         "user_id": user_id,
+        **_workspace_row(),
         "source": record.source,
         "connector_id": record.connector_id,
         "source_item_id": record.source_item_id,
@@ -184,6 +199,7 @@ def _item_row(
 ) -> dict:
     return {
         "user_id": user_id,
+        **_workspace_row(),
         "keyword": keyword,
         "record_id": record_id,
         "source": record.source,
@@ -214,7 +230,7 @@ def _update_items(user: str, keyword: str, records: list[CollectorRecord]) -> No
     for (score, metric), urls in groups.items():
         db._request(
             "PATCH",
-            f"items?user_id=eq.{quote(user)}&keyword=eq.{quote(keyword)}"
+            f"items?user_id=eq.{quote(user)}{_workspace_filter()}&keyword=eq.{quote(keyword)}"
             f"&deleted_at=is.null&canonical_url={_in_list(urls)}",
             {"score": score, "metric": metric},
         )
@@ -232,6 +248,7 @@ def _write_state(
 ) -> None:
     row: dict = {
         "user_id": db.user_id(),
+        **_workspace_row(),
         "connector_id": connector.connector_id,
         "scope_key": scope_key(keyword),
         "last_run_at": now,
@@ -242,7 +259,7 @@ def _write_state(
         row["counters"] = counters
     if cursor is not None:
         row["cursor"] = cursor
-    _post("collector_state", [row], "user_id,connector_id,scope_key")
+    _post("collector_state", [row], _conflict("user_id,connector_id,scope_key"))
 
 
 def _write_outcome(
@@ -269,6 +286,7 @@ def _write_outcome(
         [
             {
                 "user_id": db.user_id(),
+                **_workspace_row(),
                 "source": connector.source,
                 "checked_at": now,
                 "ok": ok,
@@ -276,7 +294,7 @@ def _write_outcome(
                 "error": error,
             }
         ],
-        "user_id,source",
+        _conflict("user_id,source"),
     )
 
 
@@ -336,7 +354,7 @@ def _save_data(
     saved_records = _post(
         "collector_records",
         record_rows,
-        "user_id,source,source_item_id",
+        _conflict("user_id,source,source_item_id"),
         "id,source_item_id",
     )
     stats["written"] = len(saved_records)
@@ -357,7 +375,7 @@ def _save_data(
     inserted_items = _post(
         "items",
         list(new_rows.values()),
-        "user_id,keyword,canonical_url",
+        _conflict("user_id,keyword,canonical_url"),
         "id,canonical_url",
         resolution="ignore-duplicates",
     )
@@ -394,6 +412,7 @@ def _save_data(
             link_rows.append(
                 {
                     "user_id": user,
+                    **_workspace_row(),
                     "record_id": record_id,
                     "item_id": item_id,
                     "keyword": keyword,

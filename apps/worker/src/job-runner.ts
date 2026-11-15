@@ -8,6 +8,7 @@ export type JobLike = {
   id: number;
   kind: string;
   payload: Record<string, unknown>;
+  workspace_id?: string | null;
 };
 
 export type RunnerDeps = {
@@ -33,10 +34,11 @@ function cancelledNote(out: JobOutput): string {
 
 export async function runJob(job: JobLike, attempts: number, deps: RunnerDeps): Promise<void> {
   const payload = job.payload ?? {};
+  const scope = job.workspace_id ? { workspace_id: job.workspace_id } : {};
   const body =
     job.kind === "collect"
-      ? { ...payload, job_id: job.id, dry_run: !deps.collectorWrites }
-      : payload;
+      ? { ...payload, ...scope, job_id: job.id, dry_run: !deps.collectorWrites }
+      : { ...payload, ...scope };
   try {
     const endpoint =
       job.kind === "refresh_views"

@@ -277,8 +277,13 @@ production Supabase project requires a fresh backup and a short owner-approved a
 - **Phase 4 (flag-gated, starting):** Settings now has a workspace manager with the live
   **3 owned / 2 shared** usage summary, safe create (slot-checked, sets the active cookie),
   archive (frees the owner slot immediately), and restore (blocked at the cap). Workspace
-  invite `created_by` now records the acting account instead of the owner. Still to do:
-  collector/worker `workspace_id` propagation and the SQL-limit error path in the worker.
+  invite `created_by` now records the acting account instead of the owner. The Python
+  collector path now carries a per-job workspace scope (`SUPABASE_WORKSPACE_ID`):
+  `db.workspace_id()/workspace_filter()/scope_conflict()` swap `user_id` for `workspace_id`
+  in rows, filters and upsert keys; `store.py` writes/updates are scoped; the collector worker
+  sets the scope from the claimed job and restores it afterwards; the legacy TS worker passes
+  `workspace_id` to the local API. Still to do: the backend API must adopt that scope per
+  request (legacy fetch/refresh path), plus worker/API tests and the apply rehearsal.
 - Phase 5+ follow the table in section 9.
 
 ## 12. Explicitly out of scope

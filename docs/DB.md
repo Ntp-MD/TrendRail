@@ -137,5 +137,9 @@ only with an active membership, and item/profile writes include `workspace_id` w
 permission checks. Settings now includes member/role management, workspace-invite and account-invite link
 generation (`/live/join/[token]` and `/join/[token]`), plus a workspace manager: create (3
 owned cap), archive (frees the slot) and restore. Tokens are stored hashed, email-locked,
-expire in 3/7/15/30 days and are single-use. Collector/worker `workspace_id` scoping still
-needs the rest of Phase 4; keep the flag `0` until the migration and that code land.
+expire in 3/7/15/30 days and are single-use. Collector/worker `workspace_id` scoping is partially in:
+`backend/db.py` exposes `workspace_id()/workspace_filter()/scope_conflict()` (legacy mode when
+unset), `backend/collectors/store.py` scopes rows/filters/upserts, the Python collector worker
+sets the scope from the claimed job, and the legacy TS worker forwards `workspace_id` to the
+local API. The backend API must still adopt the scope per request before enabling fetch/refresh
+under workspaces. Keep the flag `0` until the migration and that code land.
