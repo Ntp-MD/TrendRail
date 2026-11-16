@@ -43,17 +43,14 @@ invites or share creation; account sections keep password; workspace section sho
 
 Gaps to fix:
 
-- Viewer and custom-role (`items.view` only) still see **data exports (2), import form, prune
-  form, profile create form, collect button** and **26 item checkboxes** on `/live/items`.
-  These must be hidden/disabled by `exports.run`, `items.manage`, `sources.manage`,
-  `collect.run`, and the bulk-selection control by `items.manage`.
-- Editor shows **0 item checkboxes** on `/live/items` despite `items.manage`, and 0 export
-  links on that page despite `exports.run` — the items toolbar/bulk gating is inconsistent and
-  needs the same permission source as the server checks.
-- Share section renders 0 cards for a member without `sharing.manage`; add an explicit
-  no-permission empty state instead of a blank focused section.
-- Roles/members cards are readable for editors/viewers (expected) but their action buttons must
-  stay hidden/disabled; re-check after the fixes.
+- ~~Items page gating~~ shipped 2026-11-17: new `lib/workspaces/capabilities.ts` drives add item,
+  refresh, row actions, bulk selection/bar, exports and the analysis panel from
+  `items.manage`/`exports.run`; editor/viewer re-check still pending.
+- Still open: settings section gating (data exports/import/prune by `exports.run`/`items.manage`,
+  profile create/delete by `sources.manage`, collect by `collect.run`), the share
+  no-permission empty state, and a final check that roles/members action buttons stay hidden.
+  A first attempt to wrap those blocks was reverted to keep the tree green; do it with the
+  capabilities helper and verify via the role-matrix script.
 
 Account setup notes: admin API creation and role walking were approved by the owner; no emails
 were sent; membership and custom role were cleaned up. The confirmed test account still exists

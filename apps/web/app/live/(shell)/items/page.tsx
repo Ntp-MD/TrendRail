@@ -11,6 +11,7 @@ import { resolveScope } from "@/lib/data/scope";
 import { tr, trTemplate } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n-server";
 import { isWritable } from "@/lib/variant";
+import { workspaceCapabilities } from "@/lib/workspaces/capabilities";
 import { getWorkspaceContext } from "@/lib/workspaces/context";
 import { archiveItem, bulkArchive, bulkDelete, bulkMove, createItem, deleteItem } from "./actions";
 import { enqueueRefresh } from "./refresh-action";
@@ -88,6 +89,7 @@ export default async function ItemsPage({
     getSummary({ days }),
   ]);
   const workspaceContext = await getWorkspaceContext();
+  const caps = workspaceCapabilities(workspaceContext.workspace, writable);
   const sources = Object.keys(summary.bySource);
   const keywordOptions = [
     ...new Set([
@@ -273,7 +275,7 @@ export default async function ItemsPage({
           </div>
         </form>
 
-        {writable ? (
+        {caps.manageItems ? (
           <details className="add-item">
             <summary
               className="btn btn-ghost"
@@ -324,7 +326,7 @@ export default async function ItemsPage({
             <T th="ผลลัพธ์" />
           </h3>
           <div className="row-actions">
-            {writable ? (
+            {caps.manageItems ? (
               <form action={enqueueRefresh}>
                 <input type="hidden" name="q" value={q} />
                 <button
@@ -340,20 +342,24 @@ export default async function ItemsPage({
                 </button>
               </form>
             ) : null}
-            <a
-              className="btn btn-ghost"
-              href={exportHref}
-              style={{ padding: "6px 12px", fontSize: 12 }}
-            >
-              <T th="ส่งออก CSV" />
-            </a>
-            <a
-              className="btn btn-ghost"
-              href={analysisHref}
-              style={{ padding: "6px 12px", fontSize: 12 }}
-            >
-              <T th="ส่งออกสำหรับ AI" />
-            </a>
+            {caps.exportData ? (
+              <>
+                <a
+                  className="btn btn-ghost"
+                  href={exportHref}
+                  style={{ padding: "6px 12px", fontSize: 12 }}
+                >
+                  <T th="ส่งออก CSV" />
+                </a>
+                <a
+                  className="btn btn-ghost"
+                  href={analysisHref}
+                  style={{ padding: "6px 12px", fontSize: 12 }}
+                >
+                  <T th="ส่งออกสำหรับ AI" />
+                </a>
+              </>
+            ) : null}
             {/* biome-ignore lint/a11y/useSemanticElements: styled grouping span; fieldset would change the results header layout */}
             <span className="per-page" role="group" aria-label={tr(lang, "ต่อหน้า")}>
               <span className="per-page-label">
@@ -373,26 +379,28 @@ export default async function ItemsPage({
           </div>
         </div>
 
-        <details className="analysis-panel">
-          <summary className="btn btn-ghost">
-            <T th="รายละเอียดการส่งออก AI" />
-          </summary>
-          <p>
-            <T th="ดาวน์โหลดรายการที่ตรงกับตัวกรองเป็น CSV พร้อมคู่มือ Markdown และ prompt สำหรับ AI ของคุณ — TrendRail ไม่ได้ส่งข้อมูลออกไปที่ไหน" />
-          </p>
-          <div className="row-actions">
-            <a className="btn btn-ghost" href={analysisHref}>
-              <T th="CSV ชุดข้อมูล" />
-            </a>
-            <a className="btn btn-ghost" href={guideHref}>
-              <T th="คู่มือ + prompt (Markdown)" />
-            </a>
-          </div>
-          <p className="analysis-note">
-            <T th="ไม่รวมรายการที่ติ๊กเลือก — ใช้ตัวกรองเพื่อจำกัดขอบเขต และวันที่อ้างอิงจากค่า published ที่บันทึกไว้" />
-          </p>
-          <pre>{ANALYSIS_PROMPT}</pre>
-        </details>
+        {caps.exportData ? (
+          <details className="analysis-panel">
+            <summary className="btn btn-ghost">
+              <T th="รายละเอียดการส่งออก AI" />
+            </summary>
+            <p>
+              <T th="ดาวน์โหลดรายการที่ตรงกับตัวกรองเป็น CSV พร้อมคู่มือ Markdown และ prompt สำหรับ AI ของคุณ — TrendRail ไม่ได้ส่งข้อมูลออกไปที่ไหน" />
+            </p>
+            <div className="row-actions">
+              <a className="btn btn-ghost" href={analysisHref}>
+                <T th="CSV ชุดข้อมูล" />
+              </a>
+              <a className="btn btn-ghost" href={guideHref}>
+                <T th="คู่มือ + prompt (Markdown)" />
+              </a>
+            </div>
+            <p className="analysis-note">
+              <T th="ไม่รวมรายการที่ติ๊กเลือก — ใช้ตัวกรองเพื่อจำกัดขอบเขต และวันที่อ้างอิงจากค่า published ที่บันทึกไว้" />
+            </p>
+            <pre>{ANALYSIS_PROMPT}</pre>
+          </details>
+        ) : null}
 
         <form action={bulkArchive}>
           <div className="tbl-scroll">
@@ -400,9 +408,9 @@ export default async function ItemsPage({
               <ItemRows
                 items={data.items}
                 lang={lang}
-                selectable={writable}
+                selectable={caps.manageItems}
                 actions={
-                  writable
+                  caps.manageItems
                     ? (item) => (
                         <div className="row-actions">
                           <Link className="mini-btn" href={`/live/items/${item.id}/edit`}>
@@ -436,7 +444,7 @@ export default async function ItemsPage({
             )}
           </div>
 
-          {writable ? (
+          {caps.manageItems ? (
             <div className="bulk-bar bulk-bar-live">
               <button className="btn btn-ghost" type="submit">
                 <T th="เก็บเข้าคลัง" />
