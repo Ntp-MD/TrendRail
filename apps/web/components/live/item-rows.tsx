@@ -61,9 +61,9 @@ export function ItemRows({
         </tr>
       </thead>
       <tbody>
-        {items.map((item) => {
+        {items.map((item, index) => {
           const band = scoreBand(Number(item.score) || 0);
-          const key = item.id ?? `${item.keyword}-${item.canonical_url || item.url}`;
+          const key = `${item.id ?? `${item.keyword}-${item.canonical_url || item.url}`}-${index}`;
           return (
             <Fragment key={key}>
               <tr>

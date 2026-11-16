@@ -81,7 +81,7 @@ export default async function IdeasPage({
             </div>
             <ul className="latest-list">
               {items.map((item, index) => (
-                <li key={item.id ?? item.url}>
+                <li key={`${item.id ?? item.url}-${index}`}>
                   <a href={item.url} target="_blank" rel="noopener noreferrer">
                     {item.title}
                   </a>

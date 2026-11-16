@@ -276,6 +276,10 @@ export default async function SettingsPage({
               Save profile
             </button>
           </form>
+          <p className="src-detail src-note">
+            Sources limit what this profile searches; enabled collectors come from{" "}
+            <code>COLLECT_CONNECTORS</code>.
+          </p>
         </div>
       ) : null}
 
@@ -399,7 +403,9 @@ export default async function SettingsPage({
             <p className="src-detail src-note">
               TikTok / FB Ads / TikTok Ads need a login session on the owner&rsquo;s machine:{" "}
               <code>python backend/pw_login.py</code>, then run the worker. Production cannot show
-              session status (there is no service key in the browser).
+              session status (there is no service key in the browser). The Collect action queues
+              only the connectors enabled in <code>COLLECT_CONNECTORS</code>; a profile&rsquo;s
+              keywords choose the search terms, not the connector list.
             </p>
           </div>
 

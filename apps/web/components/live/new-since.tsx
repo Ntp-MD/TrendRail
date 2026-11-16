@@ -67,8 +67,8 @@ export function NewSinceVisit({ items, scopeKey }: { items: SlimItem[]; scopeKey
       </div>
       {shown.length ? (
         <ul className="latest-list">
-          {shown.map((item) => (
-            <li key={item.id ?? item.url}>
+          {shown.map((item, index) => (
+            <li key={`${item.id ?? item.url}-${index}`}>
               <a href={item.url} target="_blank" rel="noopener noreferrer">
                 {item.title}
               </a>

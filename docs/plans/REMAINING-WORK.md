@@ -46,3 +46,14 @@ Source: [MENU-REDESIGN-PLAN.md](MENU-REDESIGN-PLAN.md) §3.5, §6, §7.
   workspace switch.
 - Close the menu sections here and in [docs/README.md](../README.md); delete this register when
   nothing else is open.
+### Progress evidence (2026-11-16)
+- `?section=` resolver + focused Settings renders/reads, Workspace/Share split, section-aware
+  titles, focused menu/workspace/job links and workspace-switch section preservation shipped
+  (`4d14095`, `9d42d9d`, `22a6c14`, `4a10511`, `39c235c`).
+- Browser gate sweep: 84 checks (13 routes x 4 widths x light-EN; dark-EN at 390/1440; TH at
+  390/1440 for 3 routes) -> 0 overflow, 0 HTTP errors; the only console findings were duplicate
+  list keys on `/live` + `/live/ideas`, now fixed (item rows, ideas, new-since keys carry an
+  index); `/live` re-check 8/8 widths clean.
+- Still to gate before closure: full EN/TH matrix (all routes x 390/768/1024/1440), role coverage
+  (owner/editor/viewer/custom), every Settings URL/response-flag/generated-link consumer, and the
+  Collection + mobile active-state checks after the owner WIP lands.

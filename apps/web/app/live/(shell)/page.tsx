@@ -94,7 +94,7 @@ export default async function OverviewPage({
   const latest = [...data.items].sort(
     (a, b) => (Date.parse(b.created_at || "") || 0) - (Date.parse(a.created_at || "") || 0),
   );
-  const slimItems = latest.slice(0, 50).map((item) => ({
+  const slimItems = latest.slice(0, 50).map((item, index) => ({
     id: item.id,
     title: item.title,
     url: item.url,
@@ -273,8 +273,8 @@ export default async function OverviewPage({
             </div>
             <ul className="latest-list">
               {ideas.length ? (
-                ideas.map((item) => (
-                  <li key={item.id ?? item.url}>
+                ideas.map((item, index) => (
+                  <li key={`${item.id ?? item.url}-${index}`}>
                     <a href={item.url} target="_blank" rel="noopener noreferrer">
                       {item.title}
                     </a>
