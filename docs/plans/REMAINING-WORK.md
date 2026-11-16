@@ -36,10 +36,9 @@ still render; plan §7 gates 1–6 and 9–10 pass.
 
 Source: [MENU-REDESIGN-PLAN.md](MENU-REDESIGN-PLAN.md) §3.5, §6, §7.
 
-- Reconcile remaining copy with the existing contracts (collection copy: profile keywords vs
-  `COLLECT_CONNECTORS`; active-items JSON export wording shipped 2026-11-16; prune copy matches
-  export rather than backup, permanent prune scope, profile keywords vs `COLLECT_CONNECTORS`)
-  and remove prod roadmap copy for features that do not exist.
+- Copy reconciliation shipped 2026-11-16 (active-items export/import labels, permanent prune
+  scope, collector/profile keywords vs `COLLECT_CONNECTORS`); keep only if a later copy edit
+  regresses.
 - Run the full plan §7 gate list: research and item lifecycle checks, browser checks at
   390/768/1024/1440 in both themes and EN/TH, owner/editor/viewer/custom-role coverage, and
   every Settings URL, response flag, generated-link consumer, password-reset return and

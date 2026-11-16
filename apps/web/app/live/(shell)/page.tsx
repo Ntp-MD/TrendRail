@@ -94,7 +94,7 @@ export default async function OverviewPage({
   const latest = [...data.items].sort(
     (a, b) => (Date.parse(b.created_at || "") || 0) - (Date.parse(a.created_at || "") || 0),
   );
-  const slimItems = latest.slice(0, 50).map((item, index) => ({
+  const slimItems = latest.slice(0, 50).map((item) => ({
     id: item.id,
     title: item.title,
     url: item.url,
