@@ -1,7 +1,7 @@
 # TrendRail docs
 
 Last updated: 2026-11-17. Code is the source of truth. Open work lives in the single
-[remaining-work register](plans/REMAINING-WORK.md) (menu redesign P2–P3); open owner/ops actions
+[remaining-work register](plans/REMAINING-WORK.md) (menu redesign verification gates); open owner/ops actions
 live in the root README collector list. The [menu design
 reference](plans/MENU-REDESIGN-PLAN.md) keeps existing URLs, groups research and splits Settings
 into focused views — P1 shipped 2026-11-17 (grouped sidebar and mobile bar, Trash discovery, no
@@ -14,7 +14,7 @@ request reuse, soft navigation, shared polling and streaming; implementation has
 | Document | Use |
 |---|---|
 | [AGENTS.md](../AGENTS.md) | Working rules, verification, failure protocol |
-| [plans/MENU-REDESIGN-PLAN.md](plans/MENU-REDESIGN-PLAN.md) | Stable-URL navigation and focused Settings design; P1 shipped, P2–P3 open |
+| [plans/MENU-REDESIGN-PLAN.md](plans/MENU-REDESIGN-PLAN.md) | Stable-URL navigation and focused Settings design; P1–P3 shipped, verification gates open |
 | [plans/PERFORMANCE-AND-LOADING-PLAN.md](plans/PERFORMANCE-AND-LOADING-PLAN.md) | Detailed performance/loading phases, measurement, file scope and verification; implementation not started |
 | [plans/REMAINING-WORK.md](plans/REMAINING-WORK.md) | Single open-work register for assigned owner work |
 | [DB.md](DB.md) | Supabase schema, mapping from `data/*.json`, dedup/upsert |
@@ -110,7 +110,7 @@ scheduler. Applied migration order and restore/rollback steps are in `DEPLOY.md`
 docs/
   README.md
   plans/
-    MENU-REDESIGN-PLAN.md             (design reference; P1 shipped, P2–P3 open)
+    MENU-REDESIGN-PLAN.md             (design reference; P1–P3 shipped, gates open)
     PERFORMANCE-AND-LOADING-PLAN.md   (detailed plan; implementation not started)
     REMAINING-WORK.md                 (single open-work register)
   ARCHITECTURE.md

@@ -5,6 +5,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
 import { useT } from "@/components/i18n/language-provider";
+import { resolveSettingsSection } from "@/lib/settings-section";
 
 type NavItem = { href: string; label: string };
 
@@ -18,7 +19,12 @@ const ADS: NavItem = { href: "/live/ads", label: "โฆษณา" };
 const ARCHIVE: NavItem = { href: "/live/archive", label: "คลังเก็บ" };
 const TRASH: NavItem = { href: "/live/trash", label: "ถังขยะ" };
 const SETTINGS: NavItem = { href: "/live/settings", label: "ตั้งค่า" };
-const COLLECTION: NavItem = { href: "/live/sources", label: "คอลเลกชัน" };
+const COLLECTION_LABEL = "คอลเลกชัน";
+
+/** Managers start Collection at Profiles; everyone else starts at Sources. */
+function collectionHref(entry: "profiles" | "sources"): string {
+  return entry === "profiles" ? "/live/settings?section=profiles" : "/live/sources";
+}
 
 const RESEARCH_PANEL_ID = "mobile-research-panel";
 const MORE_PANEL_ID = "mobile-more-panel";
@@ -43,7 +49,13 @@ function Chevron() {
   );
 }
 
-export function MobileNav({ writable = true }: { writable?: boolean }) {
+export function MobileNav({
+  writable = true,
+  collectionEntry = "sources",
+}: {
+  writable?: boolean;
+  collectionEntry?: "profiles" | "sources";
+}) {
   const t = useT();
   const path = usePathname();
   const search = useSearchParams();
@@ -86,9 +98,29 @@ export function MobileNav({ writable = true }: { writable?: boolean }) {
   }, [path]);
 
   const researchActive = RESEARCH.some((item) => active(path, item.href));
-  const moreActive = [ADS, ARCHIVE, TRASH, ...(writable ? [SETTINGS] : [])].some((item) =>
-    active(path, item.href),
-  );
+  // Section-only changes decide whether Collection or Settings owns the active state.
+  const resolvedSection =
+    path === "/live/settings"
+      ? resolveSettingsSection(search.get("section"), {
+          passwordSet: search.get("passwordSet"),
+          passwordError: search.get("passwordError"),
+          workspaceInvite: search.get("workspaceInvite"),
+          accountInvite: search.get("accountInvite"),
+          workspaceError: search.get("workspaceError"),
+          workspaceArchived: search.get("workspaceArchived"),
+          workspaceRestored: search.get("workspaceRestored"),
+          shareLink: search.get("shareLink"),
+          collect: search.get("collect"),
+          cancel: search.get("cancel"),
+          error: search.get("error"),
+        })
+      : null;
+  const collectionSectionActive =
+    path === "/live/settings" && (resolvedSection === "profiles" || resolvedSection === "jobs");
+  const collectionActive = active(path, "/live/sources") || collectionSectionActive;
+  const settingsActive = path === "/live/settings" && !collectionSectionActive;
+  const moreActive =
+    [ADS, ARCHIVE, TRASH].some((item) => active(path, item.href)) || (writable && settingsActive);
 
   const close = (returnFocus: boolean) => {
     const trigger = open === "research" ? researchRef : moreRef;
@@ -141,11 +173,11 @@ export function MobileNav({ writable = true }: { writable?: boolean }) {
         </div>
       ) : null}
       <Link
-        href={COLLECTION.href}
-        className={active(path, COLLECTION.href) ? "active" : undefined}
-        aria-current={active(path, COLLECTION.href) ? "page" : undefined}
+        href={collectionHref(writable ? collectionEntry : "sources")}
+        className={collectionActive ? "active" : undefined}
+        aria-current={collectionActive ? "page" : undefined}
       >
-        {t(COLLECTION.label)}
+        {t(COLLECTION_LABEL)}
       </Link>
       <button
         type="button"
@@ -183,8 +215,8 @@ export function MobileNav({ writable = true }: { writable?: boolean }) {
               <hr className="divider" />
               <Link
                 href={SETTINGS.href}
-                className={active(path, SETTINGS.href) ? "active" : undefined}
-                aria-current={active(path, SETTINGS.href) ? "page" : undefined}
+                className={settingsActive ? "active" : undefined}
+                aria-current={settingsActive ? "page" : undefined}
               >
                 {t(SETTINGS.label)}
               </Link>

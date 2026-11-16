@@ -69,6 +69,15 @@ export default async function LiveLayout({ children }: { children: ReactNode }) 
     owned: workspaceContext.memberships.filter((membership) => membership.isOwner).length,
     shared: workspaceContext.memberships.filter((membership) => !membership.isOwner).length,
   });
+  // Collection starts at Profiles for accounts that can manage sources or run collects.
+  const collectionPermissions = workspaceContext.workspace?.permissions ?? [];
+  const collectionEntry: "profiles" | "sources" =
+    writable &&
+    (workspaceContext.workspace?.isOwner === true ||
+      collectionPermissions.includes("sources.manage") ||
+      collectionPermissions.includes("collect.run"))
+      ? "profiles"
+      : "sources";
 
   return (
     <>
@@ -112,7 +121,7 @@ export default async function LiveLayout({ children }: { children: ReactNode }) 
               />
             </div>
           </div>
-          <MobileNav writable={writable} />
+          <MobileNav writable={writable} collectionEntry={collectionEntry} />
           <ToastHost toast={toast} />
           <Onboarding accountId={accountId ?? workspaceContext.accountId} />
           <div id="live-content">{children}</div>

@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import { BrandLogo } from "@/components/brand-logo";
 import { useT } from "@/components/i18n/language-provider";
 import { PatchNotes } from "@/components/live/patch-notes";
+import { resolveSettingsSection } from "@/lib/settings-section";
 
 type NavItem = { href: string; label: string; icon: ReactNode };
 
@@ -41,11 +42,26 @@ const ADS: NavItem = {
   icon: <path d="M3 11l18-5-5 18-2.5-7.5L3 11z" />,
 };
 
-const COLLECTION: NavItem = {
-  href: "/live/sources",
-  label: "คอลเลกชัน",
-  icon: <path d="M4 7h16M4 7v13h16V7M4 7l2-4h12l2 4" />,
-};
+/** Collection keeps its three local destinations; each is a real focused URL. */
+const COLLECTION: NavItem[] = [
+  {
+    href: "/live/settings?section=profiles",
+    label: "โปรไฟล์คำค้น",
+    icon: (
+      <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 7a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" />
+    ),
+  },
+  {
+    href: "/live/sources",
+    label: "แหล่งข่าว",
+    icon: <path d="M4 7h16M4 7v13h16V7M4 7l2-4h12l2 4" />,
+  },
+  {
+    href: "/live/settings?section=jobs",
+    label: "งานเก็บข้อมูล",
+    icon: <path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 8v4l3 2" />,
+  },
+];
 
 const LIBRARY: NavItem[] = [
   {
@@ -121,6 +137,28 @@ export function Sidebar({
     if (value) scopeParams.set(key, value);
   }
   const scopeQuery = scopeParams.toString();
+  // Section-only changes must move the Collection nav, not just the pathname.
+  const resolvedSection =
+    path === "/live/settings"
+      ? resolveSettingsSection(search.get("section"), {
+          passwordSet: search.get("passwordSet"),
+          passwordError: search.get("passwordError"),
+          workspaceInvite: search.get("workspaceInvite"),
+          accountInvite: search.get("accountInvite"),
+          workspaceError: search.get("workspaceError"),
+          workspaceArchived: search.get("workspaceArchived"),
+          workspaceRestored: search.get("workspaceRestored"),
+          shareLink: search.get("shareLink"),
+          collect: search.get("collect"),
+          cancel: search.get("cancel"),
+          error: search.get("error"),
+        })
+      : null;
+  const collectionCurrent = (href: string): boolean => {
+    if (href === "/live/sources") return active(path, "/live/sources");
+    const target = href.split("section=")[1];
+    return path === "/live/settings" && resolvedSection === target;
+  };
 
   return (
     <aside className="sidebar" aria-label="Primary">
@@ -142,7 +180,17 @@ export function Sidebar({
           ))}
         </div>
         <NavLink item={ADS} current={active(path, ADS.href)} badge={counts.ads} />
-        <NavLink item={COLLECTION} current={active(path, COLLECTION.href)} badge={counts.sources} />
+        <div className="nav-group">
+          <span className="nav-label">{t("คอลเลกชัน")}</span>
+          {COLLECTION.filter((item) => writable || item.href === "/live/sources").map((item) => (
+            <NavLink
+              key={item.href}
+              item={item}
+              current={collectionCurrent(item.href)}
+              badge={item.href === "/live/sources" ? counts.sources : undefined}
+            />
+          ))}
+        </div>
         <div className="nav-group">
           <span className="nav-label">{t("คลัง")}</span>
           {LIBRARY.map((item) => (
