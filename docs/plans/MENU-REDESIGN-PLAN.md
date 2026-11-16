@@ -1,11 +1,14 @@
 # Menu redesign — stable URLs and focused settings
 
-Status: **P1 SHIPPED (2026-11-17); P2–P3 NOT STARTED — design reference.** P1 grouped the
-sidebar and mobile bar (Overview, Research, Collection, More), added Trash discovery, removed
-the prod roadmap teasers and shipped the mobile Research/More disclosures on the existing URLs.
-Settings is still the single legacy page. Open runtime work is tracked only in
-[REMAINING-WORK.md](REMAINING-WORK.md), as required by [AGENTS.md](../../AGENTS.md); the rest of
-this document is the design reference for P2–P3.
+Status: **SHIPPED AND CLOSED (2026-11-17).** P1 grouped the sidebar and mobile bar (Overview,
+Research, Collection, More), added Trash discovery, removed the prod roadmap teasers and shipped
+the mobile Research/More disclosures. P2 added the stable `?section=` Settings resolver with the
+legacy fallback, focused section reads, Workspace/Share split, section-aware titles, focused
+links, workspace-switch section preservation, Collection local navigation and the mobile section
+active state. P3 reconciled the copy and ran the gates: 240-check EN/TH browser matrix, generated
+link/password-reset/Collection checks and the owner/editor/viewer/custom role matrix on a
+production build. No open register exists; the rest of this document stays as the design
+reference.
 
 Goal: make daily research easy to reach, split Settings by task, and reuse the working routes,
 actions and permissions. Navigation grouping does not require pathname changes.

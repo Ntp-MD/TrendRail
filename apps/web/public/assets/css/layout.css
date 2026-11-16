@@ -4304,6 +4304,14 @@
     border: 1px solid var(--line);
     border-radius: 12px;
     box-shadow: var(--shadow-lg);
+    animation: mobile-panel-in var(--dur-layout) var(--ease-out) both;
+  }
+  @keyframes mobile-panel-in {
+    from { opacity: 0; transform: translateY(-8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mobile-nav-panel { animation: none; }
   }
   .mobile-nav-panel a {
     display: flex;
@@ -4332,3 +4340,6 @@
     border-top: 1px solid var(--line-2);
   }
 }
+
+/* Permission-driven UI discovery: author display rules must not override [hidden]. */
+[hidden] { display: none !important; }

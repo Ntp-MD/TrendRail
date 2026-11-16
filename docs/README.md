@@ -1,22 +1,20 @@
 # TrendRail docs
 
-Last updated: 2026-11-17. Code is the source of truth. Open work lives in the single
-[remaining-work register](plans/REMAINING-WORK.md) (menu redesign verification gates); open owner/ops actions
-live in the root README collector list. The [menu design
-reference](plans/MENU-REDESIGN-PLAN.md) keeps existing URLs, groups research and splits Settings
-into focused views — P1 shipped 2026-11-17 (grouped sidebar and mobile bar, Trash discovery, no
-prod roadmap teasers). The separate [performance/loading
-plan](plans/PERFORMANCE-AND-LOADING-PLAN.md) defines baseline measurement, lighter queries,
-request reuse, soft navigation, shared polling and streaming; implementation has not started.
+Last updated: 2026-11-17. Code is the source of truth. No open work register: the [menu redesign
+plan](plans/MENU-REDESIGN-PLAN.md) is shipped and gated (P1 grouped sidebar/mobile bar; P2
+stable-URL Shell, focused Settings, Collection local navigation, mobile section state; P3 copy
+and browser gates). Open owner/ops actions live in the root README collector list. The separate
+[performance/loading plan](plans/PERFORMANCE-AND-LOADING-PLAN.md) defines baseline measurement,
+lighter queries, request reuse, soft navigation, shared polling and streaming; implementation has
+not started.
 
 ## Current reference
 
 | Document | Use |
 |---|---|
 | [AGENTS.md](../AGENTS.md) | Working rules, verification, failure protocol |
-| [plans/MENU-REDESIGN-PLAN.md](plans/MENU-REDESIGN-PLAN.md) | Stable-URL navigation and focused Settings design; P1–P3 shipped, verification gates open |
+| [plans/MENU-REDESIGN-PLAN.md](plans/MENU-REDESIGN-PLAN.md) | Stable-URL navigation and focused Settings design; P1–P3 shipped and gated |
 | [plans/PERFORMANCE-AND-LOADING-PLAN.md](plans/PERFORMANCE-AND-LOADING-PLAN.md) | Detailed performance/loading phases, measurement, file scope and verification; implementation not started |
-| [plans/REMAINING-WORK.md](plans/REMAINING-WORK.md) | Single open-work register for assigned owner work |
 | [DB.md](DB.md) | Supabase schema, mapping from `data/*.json`, dedup/upsert |
 | [DEPLOY.md](DEPLOY.md) | Vercel, Render, local worker, env vars |
 | [PRIVACY.md](PRIVACY.md) | PDPA notice, cookie inventory, owner review checklist |
@@ -71,8 +69,10 @@ menu/workspace/job links, workspace-switch section preservation, Collection loca
 (Sources / Settings Profiles / Settings Jobs with `aria-current`) and mobile section active
 state. Copy reconciled (active-items export/import, prune scope, `COLLECT_CONNECTORS`). Verified
 in the full EN/TH matrix (15 routes × 390/768/1024/1440 × light/dark = 240 checks, 0 overflow,
-0 HTTP, 0 console) plus generated-link, password-reset and Collection browser checks. The only
-open gate is the owner/editor/viewer/custom role matrix.
+0 HTTP, 0 console) plus generated-link, password-reset and Collection browser checks. Role
+matrix verified 2026-11-17 on a production build: editor keeps exports/import/prune/profile
+create/collect while viewer and custom roles see no mutation controls; the share section shows
+its no-permission note. The menu redesign is closed.
 
 All earlier plans are closed and deleted, including the UI polish backlog (2026-11-16). Durable
 decisions from the closed plans (UX improvement, user menu/settings, collector integration,
@@ -119,9 +119,8 @@ scheduler. Applied migration order and restore/rollback steps are in `DEPLOY.md`
 docs/
   README.md
   plans/
-    MENU-REDESIGN-PLAN.md             (design reference; P1–P3 shipped, gates open)
+    MENU-REDESIGN-PLAN.md             (design reference; P1–P3 shipped, closed)
     PERFORMANCE-AND-LOADING-PLAN.md   (detailed plan; implementation not started)
-    REMAINING-WORK.md                 (single open-work register)
   ARCHITECTURE.md
   DB.md
   DEPLOY.md
