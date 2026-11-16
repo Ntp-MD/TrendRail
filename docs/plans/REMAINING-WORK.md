@@ -46,14 +46,13 @@ Gaps to fix:
 - ~~Items page gating~~ shipped 2026-11-17: new `lib/workspaces/capabilities.ts` drives add item,
   refresh, row actions, bulk selection/bar, exports and the analysis panel from
   `items.manage`/`exports.run`; editor/viewer re-check still pending.
-- Items-page gating result: viewer/custom now show 0 export links and 0 bulk checkboxes (fixed);
-  editor still shows 0 checkboxes and 0 export links despite `items.manage`/`exports.run` — likely
-  capability resolution for non-owner memberships, needs DOM/log diagnosis next round.
+- Items-page gating result (re-run with load-complete waits): editor now shows 4 export links and
+  26 checkboxes as expected; viewer/custom show 0 export links and 0 checkboxes. The earlier
+  editor "0/0" result was a skeleton-timing false alarm, not a gating bug.
 - Still open: settings section gating (data exports/import/prune by `exports.run`/`items.manage`,
-  profile create/delete by `sources.manage`, collect by `collect.run`), the share
-  no-permission empty state, and a final check that roles/members action buttons stay hidden.
-  A first attempt to wrap those blocks was reverted to keep the tree green; do it with the
-  capabilities helper and verify via the role-matrix script.
+  profile create/delete by `sources.manage`, collect by `collect.run`) and the share
+  no-permission empty state; wrapping attempts broke JSX twice and were reverted, so extract
+  those blocks carefully (or gate per-control) next round, then rerun the role matrix.
 
 Account setup notes: admin API creation and role walking were approved by the owner; no emails
 were sent; membership and custom role were cleaned up. The confirmed test account still exists
