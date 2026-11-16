@@ -29,3 +29,5 @@ apps/worker/dist/
 .playwright-cli/
 /output/
 # sandbox workaround artifacts (temporary Next server).tmp-next-dev.mjs.tmp-smoke/
+.tmp-next-dev.mjs
+.tmp-smoke/
