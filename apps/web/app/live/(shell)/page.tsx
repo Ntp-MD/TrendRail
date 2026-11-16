@@ -107,9 +107,13 @@ export default async function OverviewPage({
     .filter((item) => platform === "all" || item.source === platform)
     .sort((a, b) => (Number(b.score) || 0) - (Number(a.score) || 0))
     .slice(0, 6);
-  const ideas = [...data.items]
-    .sort((a, b) => (Number(b.score) || 0) - (Number(a.score) || 0))
-    .slice(0, 4);
+  const ideas = [
+    ...new Map(
+      [...data.items]
+        .sort((a, b) => (Number(b.score) || 0) - (Number(a.score) || 0))
+        .map((item) => [item.id ?? item.url ?? item.title, item] as const),
+    ).values(),
+  ].slice(0, 4);
 
   const scores = data.items
     .map((item) => Number(item.score) || 0)
@@ -273,8 +277,8 @@ export default async function OverviewPage({
             </div>
             <ul className="latest-list">
               {ideas.length ? (
-                ideas.map((item, index) => (
-                  <li key={`${item.id ?? item.url}-${index}`}>
+                ideas.map((item) => (
+                  <li key={`${item.id ?? item.url ?? item.title}`}>
                     <a href={item.url} target="_blank" rel="noopener noreferrer">
                       {item.title}
                     </a>

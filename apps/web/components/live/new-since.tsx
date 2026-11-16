@@ -37,7 +37,9 @@ export function NewSinceVisit({ items, scopeKey }: { items: SlimItem[]; scopeKey
   const fresh = seenAt
     ? items.filter((item) => (Date.parse(item.created_at || "") || 0) > seenAt)
     : items.slice(0, 20);
-  const shown = fresh.slice(0, 6);
+  const shown = [
+    ...new Map(fresh.map((item) => [item.id ?? item.url ?? item.title, item] as const)).values(),
+  ].slice(0, 6);
 
   function markSeen() {
     const now = Date.now();
@@ -67,8 +69,8 @@ export function NewSinceVisit({ items, scopeKey }: { items: SlimItem[]; scopeKey
       </div>
       {shown.length ? (
         <ul className="latest-list">
-          {shown.map((item, index) => (
-            <li key={`${item.id ?? item.url}-${index}`}>
+          {shown.map((item) => (
+            <li key={`${item.id ?? item.url ?? item.title}`}>
               <a href={item.url} target="_blank" rel="noopener noreferrer">
                 {item.title}
               </a>

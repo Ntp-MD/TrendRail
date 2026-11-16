@@ -80,8 +80,12 @@ export default async function IdeasPage({
               </span>
             </div>
             <ul className="latest-list">
-              {items.map((item, index) => (
-                <li key={`${item.id ?? item.url}-${index}`}>
+              {[
+                ...new Map(
+                  items.map((item) => [item.id ?? item.url ?? item.title, item] as const),
+                ).values(),
+              ].map((item, index) => (
+                <li key={`${item.id ?? item.url ?? item.title}`}>
                   <a href={item.url} target="_blank" rel="noopener noreferrer">
                     {item.title}
                   </a>
