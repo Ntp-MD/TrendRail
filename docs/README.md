@@ -1,7 +1,8 @@
 # TrendRail docs
 
-Last updated: 2026-11-15. Code is the source of truth; `docs/plans/` is empty because every
-plan is closed. Open owner/ops actions live in the root README collector list and the notes.
+Last updated: 2026-11-16. Code is the source of truth. One open plan is tracked:
+[UI polish remaining](plans/UI-POLISH-REMAINING-PLAN.md). Open owner/ops actions live in the
+root README collector list and the notes.
 
 ## Current reference
 
@@ -13,6 +14,7 @@ plan is closed. Open owner/ops actions live in the root README collector list an
 | [PRIVACY.md](PRIVACY.md) | PDPA notice, cookie inventory, owner review checklist |
 | [DESIGN.md](DESIGN.md) | Visual language and design system |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Target topology, module split, data model, performance, serving, phased roadmap (proposal) |
+| [UI polish remaining](plans/UI-POLISH-REMAINING-PLAN.md) | Open backlog: i18n batch 2 decision, small visual fixes, post-deploy cache/QA steps |
 | [Favicon (120×120 PNG)](brand/trendrail-favicon-120.png) | Square train-and-rail mark for Next.js and legacy pages, derived from the logo mark |
 | [Favicon square master](brand/trendrail-favicon-square.png) | 1254×1254 source artwork derived from the logo mark; `apps/web/app/icon.svg` adds a dark-mode variant |
 | [Logo master](brand/trendrail-master.png) | 2172×724 light-background logo; source for `apps/web/public/assets/trendrail-logo.png` and `legacy/assets/trendrail-logo.png` |
@@ -31,9 +33,16 @@ single-use account invites, Supabase OTP verification, personal empty workspace)
 `/share/[token]` client links; `trendrail-live` retired (`LIVE_RETIRED=1` → `/retired`);
 English-first UI with EN/TH toggle for shell/login/home.
 
-All previous plans are closed and deleted (folder intentionally empty): UX improvement, user
-menu/settings, collector integration, workspace multi-tenant, workspace apply checklist, and
-invite-only auth. Their durable decisions are in `DEPLOY.md`, `DB.md`, `AGENTS.md`, the root
+UI (2026-11-16): deep UX/UI polish sweep shipped on `main` (`df43cea`…`a4cf41a`): brand refresh
+(logo/favicons/OG), branded notice pages, unified card/table/form/chart spacing, settings form
+system, items filter grid, mobile chart/nav/menu fixes. Verified with 104 Python tests,
+`tsc`/`biome`, 36/36 overflow checks and 90+ screenshots; remaining polish and the i18n decision
+are in the plan above.
+
+All earlier plans are closed and deleted. The only open plan is the
+[UI polish remaining](plans/UI-POLISH-REMAINING-PLAN.md) backlog above. Durable decisions from the
+closed plans (UX improvement, user menu/settings, collector integration, workspace multi-tenant,
+workspace apply checklist, invite-only auth) are in `DEPLOY.md`, `DB.md`, `AGENTS.md`, the root
 README, and the security notes.
 
 ### Open owner/ops actions (not plan files)
