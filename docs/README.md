@@ -65,6 +65,15 @@ Collection, More) with keyboard, Escape and focus-return disclosures. Verified a
 in light/dark and EN/TH against an isolated mockup build (no overflow, no console errors, no
 Supabase/API calls); web `tsc` and biome clean.
 
+Navigation (2026-11-17, P2–P3): stable `?section=` Settings URLs with the legacy full-page
+fallback, focused section reads, Workspace/Share split, section-aware titles, focused
+menu/workspace/job links, workspace-switch section preservation, Collection local navigation
+(Sources / Settings Profiles / Settings Jobs with `aria-current`) and mobile section active
+state. Copy reconciled (active-items export/import, prune scope, `COLLECT_CONNECTORS`). Verified
+in the full EN/TH matrix (15 routes × 390/768/1024/1440 × light/dark = 240 checks, 0 overflow,
+0 HTTP, 0 console) plus generated-link, password-reset and Collection browser checks. The only
+open gate is the owner/editor/viewer/custom role matrix.
+
 All earlier plans are closed and deleted, including the UI polish backlog (2026-11-16). Durable
 decisions from the closed plans (UX improvement, user menu/settings, collector integration,
 workspace multi-tenant, workspace apply checklist, invite-only auth) are in `DEPLOY.md`, `DB.md`,

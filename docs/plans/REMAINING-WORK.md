@@ -5,32 +5,35 @@ remove it in the same change that ships or declines it. Do not open a second reg
 
 Last updated: 2026-11-17.
 
-## Menu redesign — verification gates and closure
+## Menu redesign — role gate and closure
 
-Source: [MENU-REDESIGN-PLAN.md](MENU-REDESIGN-PLAN.md) §7. Feature work is shipped (P1 grouped
+Source: [MENU-REDESIGN-PLAN.md](MENU-REDESIGN-PLAN.md) §7. Feature work is shipped: P1 grouped
 sidebar/mobile disclosures; P2 stable-URL Shell resolver, focused Settings renders/reads,
 Workspace/Share split, section-aware titles, focused links, job-feedback redirects,
 workspace-switch section preservation, Collection local navigation and mobile section active
-state; P3 copy reconciliation). Remaining before the menu sections close:
+state; P3 copy reconciliation.
 
-- Run the full plan §7 gate list: research and item lifecycle checks; browser checks at
-  390/768/1024/1440 in both themes and EN/TH for every route; owner/editor/viewer/custom-role
-  coverage; every Settings URL, response flag, generated-link consumer, password-reset return
-  and workspace switch.
-- Partial evidence already recorded: 84-check sweep (13 routes x 4 widths light-EN; dark-EN
-  390/1440; TH 390/1440) with 0 overflow and 0 HTTP errors; `/live` + `/live/ideas` re-gate
-  14/14 clean after the key fixes; Collection nav and mobile section active state verified in a
-  real browser (sources, settings profiles/jobs, legacy `collect=2`, section-only client nav,
-  mobile 390).
-- Role coverage needs editor/viewer/custom-role test accounts (owner action if those accounts
-  are not available locally); generated invite-link consumers need one disposable-inbox run.
-- Close the menu sections in [docs/README.md](../README.md); delete this register when it is
-  empty.
-### Gate evidence added 2026-11-17
-- Generated-link consumers (real browser): `?workspaceInvite=` and `?accountInvite=` resolve the
-  Workspace section with the matching `/live/join/<token>` / `/join/<token>` value;
-  `?shareLink=` resolves Client share with `/share/<token>`; titles match the section.
-- Password-reset return: `/auth/callback?next=/live/settings` (legacy full-page fallback), which
-  plan §2 explicitly allows to remain.
-- Still open: role matrix (owner/editor/viewer/custom needs test accounts or owner sign-off),
-  then docs closure + register deletion. Everything else on the §7 gate list is verified.
+Verified gates (2026-11-17):
+
+- Full EN/TH browser matrix: 15 routes x 390/768/1024/1440 x light/dark x EN/TH = **240 checks,
+  0 horizontal overflow, 0 HTTP errors, 0 console errors**.
+- Resolver and focused Settings: CDP matrix of 10 URLs (fallback, six sections, unknown value,
+  legacy `passwordSet`/`collect` flags) with correct cards and titles; node fixture tests 8/8.
+- Workspace/Share split reads only their own data; Share renders one card, Workspace four.
+- Collection local navigation (`/live/sources`, `section=profiles`, `section=jobs`) with
+  `aria-current`, legacy `collect=2` recognition, section-only client navigation, and the mobile
+  390 active-state matrix.
+- Workspace switch keeps a valid Settings section and drops flags/tokens/fragments (browser
+  before/after).
+- Generated-link consumers: `workspaceInvite`/`accountInvite` resolve Workspace with the
+  `/live/join/<token>` / `/join/<token>` value; `shareLink` resolves Client share with
+  `/share/<token>`.
+- Password-reset return `/auth/callback?next=/live/settings` (legacy fallback, allowed by §2).
+- `tsc` 0, `biome` 0 on touched files.
+
+Remaining before the menu sections close:
+
+- Role matrix owner/editor/viewer/custom: needs editor/viewer/custom test accounts or explicit
+  owner sign-off to skip. Only the owner account exists locally, and creating accounts needs a
+  disposable inbox for the invite flow.
+- Then close the menu sections in [docs/README.md](../README.md) and delete this register.
