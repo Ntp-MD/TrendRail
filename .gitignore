@@ -28,3 +28,4 @@ apps/worker/dist/
 # local Playwright CLI logs and generated screenshots
 .playwright-cli/
 /output/
+# sandbox workaround artifacts (temporary Next server).tmp-next-dev.mjs.tmp-smoke/
