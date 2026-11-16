@@ -1,14 +1,17 @@
 import Link from "next/link";
 import { T } from "@/components/i18n/language-provider";
+import { ConfirmButton } from "@/components/live/confirm-button";
 import { ItemRows } from "@/components/live/item-rows";
 import { JobStatus } from "@/components/live/job-status";
+import { SavedViews } from "@/components/live/saved-views";
 import { ANALYSIS_PROMPT } from "@/lib/data/analysis-export";
 import { queryItems, type SortKey } from "@/lib/data/items-query";
 import { getSummary, sourceLabel } from "@/lib/data/live";
 import { resolveScope } from "@/lib/data/scope";
-import { tr } from "@/lib/i18n";
+import { tr, trTemplate } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n-server";
 import { isWritable } from "@/lib/variant";
+import { getWorkspaceContext } from "@/lib/workspaces/context";
 import { archiveItem, bulkArchive, bulkDelete, bulkMove, createItem, deleteItem } from "./actions";
 import { enqueueRefresh } from "./refresh-action";
 
@@ -84,6 +87,7 @@ export default async function ItemsPage({
     }),
     getSummary({ days }),
   ]);
+  const workspaceContext = await getWorkspaceContext();
   const sources = Object.keys(summary.bySource);
   const keywordOptions = [
     ...new Set([
@@ -161,6 +165,10 @@ export default async function ItemsPage({
       {sp.error === "jobs_table" ? (
         <div className="status err">Jobs table missing — run the jobs migration in Supabase.</div>
       ) : null}
+      <SavedViews
+        action="/live/items"
+        workspaceId={workspaceContext.workspace?.workspaceId ?? ""}
+      />
       <div className="card">
         <div className="card-head">
           <h3>
@@ -177,6 +185,9 @@ export default async function ItemsPage({
         <form className="items-filters" action="/live/items" method="get">
           {profileValue ? <input type="hidden" name="profile" value={profileValue} /> : null}
           {days ? <input type="hidden" name="days" value={String(days)} /> : null}
+          {/* Date range is set by the quick-range chips; carry it across submits. */}
+          {from ? <input type="hidden" name="from" value={from} /> : null}
+          {to ? <input type="hidden" name="to" value={to} /> : null}
           <label>
             <T th="คีย์เวิร์ด" />
             <select name="keyword" defaultValue={keyword}>
@@ -233,45 +244,34 @@ export default async function ItemsPage({
               </option>
             </select>
           </label>
-          <label>
-            <T th="ตั้งแต่" />
-            <input type="date" name="from" defaultValue={from} />
-          </label>
-          <label>
-            <T th="ถึง" />
-            <input type="date" name="to" defaultValue={to} />
-          </label>
-          <label>
-            <T th="ต่อหน้า" />
-            <select name="size" defaultValue={String(pageSize)}>
-              {PAGE_SIZES.map((size) => (
-                <option key={size} value={size}>
-                  {size}
-                </option>
-              ))}
-            </select>
-          </label>
-          <button className="btn btn-primary" type="submit">
-            <T th="กรอง" />
-          </button>
-          <Link className="btn btn-ghost" href="/live/items">
-            <T th="รีเซ็ต" />
-          </Link>
+          <div className="filter-actions">
+            {/* Quick ranges live in the action row with the buttons: one compact row,
+                no orphaned grid cell. */}
+            {/* biome-ignore lint/a11y/useSemanticElements: styled grouping div; fieldset would change the filter grid layout */}
+            <div className="quick-dates" role="group" aria-label="Quick date range">
+              <span className="quick-dates-chips">
+                {quickRanges.map((range) => (
+                  <Link
+                    key={range.key}
+                    href={link({ from: range.from, to: range.to, page: 1, days: 0 })}
+                    className={`chip qd${activeRange === range.key ? " active" : ""}`}
+                    aria-current={activeRange === range.key ? "true" : undefined}
+                  >
+                    {tr(lang, range.label)}
+                  </Link>
+                ))}
+              </span>
+            </div>
+            <span className="filter-buttons">
+              <button className="btn btn-primary" type="submit">
+                <T th="กรอง" />
+              </button>
+              <Link className="btn btn-ghost" href="/live/items">
+                <T th="รีเซ็ต" />
+              </Link>
+            </span>
+          </div>
         </form>
-
-        {/* biome-ignore lint/a11y/useSemanticElements: styled grouping div; fieldset would change layout */}
-        <div className="quick-dates" role="group" aria-label="Quick date range">
-          {quickRanges.map((range) => (
-            <Link
-              key={range.key}
-              href={link({ from: range.from, to: range.to, page: 1, days: 0 })}
-              className={`chip qd${activeRange === range.key ? " active" : ""}`}
-              aria-current={activeRange === range.key ? "true" : undefined}
-            >
-              {tr(lang, range.label)}
-            </Link>
-          ))}
-        </div>
 
         {writable ? (
           <details className="add-item">
@@ -354,6 +354,22 @@ export default async function ItemsPage({
             >
               <T th="ส่งออกสำหรับ AI" />
             </a>
+            {/* biome-ignore lint/a11y/useSemanticElements: styled grouping span; fieldset would change the results header layout */}
+            <span className="per-page" role="group" aria-label={tr(lang, "ต่อหน้า")}>
+              <span className="per-page-label">
+                <T th="ต่อหน้า" />
+              </span>
+              {PAGE_SIZES.map((size) => (
+                <Link
+                  key={size}
+                  href={link({ size, page: 1 })}
+                  className={`chip qd${pageSize === size ? " active" : ""}`}
+                  aria-current={pageSize === size ? "true" : undefined}
+                >
+                  {size}
+                </Link>
+              ))}
+            </span>
           </div>
         </div>
 
@@ -383,6 +399,7 @@ export default async function ItemsPage({
             {data.items.length ? (
               <ItemRows
                 items={data.items}
+                lang={lang}
                 selectable={writable}
                 actions={
                   writable
@@ -398,13 +415,15 @@ export default async function ItemsPage({
                           >
                             <T th="เก็บเข้าคลัง" />
                           </button>
-                          <button
-                            className="mini-btn danger"
-                            type="submit"
+                          <ConfirmButton
                             formAction={deleteItem.bind(null, item.id!)}
+                            className="mini-btn danger"
+                            title="Delete item"
+                            message="The item moves to Trash, where you can restore it for 7 days."
+                            confirmLabel="Delete"
                           >
                             <T th="ลบ" />
-                          </button>
+                          </ConfirmButton>
                         </div>
                       )
                     : undefined
@@ -422,9 +441,15 @@ export default async function ItemsPage({
               <button className="btn btn-ghost" type="submit">
                 <T th="เก็บเข้าคลัง" />
               </button>
-              <button className="btn btn-ghost" type="submit" formAction={bulkDelete}>
+              <ConfirmButton
+                formAction={bulkDelete}
+                className="btn btn-ghost"
+                title="Delete selected"
+                message="All selected items move to Trash, where you can restore them for 7 days."
+                confirmLabel="Delete"
+              >
                 <T th="ลบที่เลือก" />
-              </button>
+              </ConfirmButton>
               <input
                 name="to_keyword"
                 placeholder={tr(lang, "ย้ายไป keyword…")}
@@ -439,7 +464,8 @@ export default async function ItemsPage({
 
         <div className="pager">
           <span>
-            {tr(lang, "หน้า")} {data.page} / {data.pages} · {pageSize} {tr(lang, "รายการ")}
+            {tr(lang, "หน้า")} {data.page} / {data.pages} ·{" "}
+            {trTemplate(lang, "{count} รายการ", { count: String(pageSize) })}
           </span>
           <div className="pager-btns">
             {data.page > 1 && (

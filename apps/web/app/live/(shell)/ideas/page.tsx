@@ -1,8 +1,12 @@
 import Link from "next/link";
 import { T } from "@/components/i18n/language-provider";
 import { ContextBar } from "@/components/live/context-bar";
+import { SavedViews } from "@/components/live/saved-views";
 import { getSummary, sourceLabel } from "@/lib/data/live";
 import { resolveScope } from "@/lib/data/scope";
+import { tr, trTemplate } from "@/lib/i18n";
+import { getLang } from "@/lib/i18n-server";
+import { getWorkspaceContext } from "@/lib/workspaces/context";
 
 export const dynamic = "force-dynamic";
 
@@ -15,11 +19,13 @@ export default async function IdeasPage({
   searchParams: Promise<{ q?: string; keyword?: string; profile?: string; days?: string }>;
 }) {
   const sp = await searchParams;
+  const lang = await getLang();
   const scope = await resolveScope({
     keyword: sp.keyword ?? sp.q,
     profile: sp.profile,
     days: sp.days,
   });
+  const workspaceContext = await getWorkspaceContext();
   const data = await getSummary({
     q: scope.keyword,
     days: scope.days,
@@ -56,15 +62,21 @@ export default async function IdeasPage({
         keywordOptions={keywordOptions}
         total={data.total}
       />
+      <SavedViews
+        action="/live/ideas"
+        workspaceId={workspaceContext.workspace?.workspaceId ?? ""}
+      />
       {groups.length ? (
         groups.map(([keyword, items]) => (
           <div className="card" key={keyword} style={{ marginBottom: 12 }}>
             <div className="card-head">
               <h3>{keyword}</h3>
               <span className="chart-note">
-                {scope.days ? `ช่วง ${scope.days} วัน · ` : ""}
-                {data.items.filter((item) => item.keyword === keyword).length} รายการ · เลือกใช้{" "}
-                {items.length} อันดับแรก
+                {scope.days ? `${tr(lang, "ช่วง")} ${scope.days} ${tr(lang, "วัน")} · ` : ""}
+                {trTemplate(lang, "{count} รายการ · เลือกใช้ {top} อันดับแรก", {
+                  count: String(data.items.filter((item) => item.keyword === keyword).length),
+                  top: String(items.length),
+                })}
               </span>
             </div>
             <ul className="latest-list">
@@ -74,7 +86,7 @@ export default async function IdeasPage({
                     {item.title}
                   </a>
                   <span>
-                    <b className="idea-format">{FORMATS[index % FORMATS.length]}</b>
+                    <b className="idea-format">{tr(lang, FORMATS[index % FORMATS.length])}</b>
                     {" · "}
                     {sourceLabel(item.source)}
                     {Number(item.score)
@@ -90,14 +102,16 @@ export default async function IdeasPage({
                 href={`/live/items?keyword=${encodeURIComponent(keyword)}`}
                 style={{ padding: "6px 12px", fontSize: 12 }}
               >
-                เปิดในรายการทั้งหมด →
+                {tr(lang, "เปิดในรายการทั้งหมด →")}
               </Link>
             </div>
           </div>
         ))
       ) : (
         <div className="card">
-          <div className="empty">ยังไม่มีไอเดียในขอบเขตนี้ — เก็บข้อมูลหรือเปลี่ยนช่วงเวลา</div>
+          <div className="empty">
+            <T th="ยังไม่มีไอเดียในขอบเขตนี้ — เก็บข้อมูลหรือเปลี่ยนช่วงเวลา" />
+          </div>
         </div>
       )}
     </section>

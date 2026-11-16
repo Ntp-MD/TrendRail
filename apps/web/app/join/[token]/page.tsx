@@ -42,13 +42,27 @@ export default async function JoinAccountPage({
           <BrandLogo />
         </Link>
         <section className="card notice-card">
+          <span className="notice-icon" aria-hidden="true">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <circle cx="12" cy="12" r="9" />
+              <path d="M12 8v5" />
+              <path d="M12 16h.01" />
+            </svg>
+          </span>
           <span className="notice-eyebrow">Account invite</span>
-          <h1 className="notice-title">เข้าร่วม TrendRail</h1>
+          <h1 className="notice-title">{invalid ? "ลิงก์เชิญใช้งานไม่ได้" : "เข้าร่วม TrendRail"}</h1>
           {invalid ? (
             <>
               <p className="notice-copy">ลิงก์เชิญนี้ไม่ถูกต้อง หมดอายุ หรือถูกใช้ไปแล้ว</p>
               <div className="notice-actions">
-                <Link className="btn btn-ghost" href="/login">
+                <Link className="btn btn-primary" href="/login">
                   ไปที่หน้าเข้าสู่ระบบ
                 </Link>
               </div>

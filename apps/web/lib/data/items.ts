@@ -4,6 +4,8 @@ import { itemsTable } from "@/lib/data/read-tables";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import type { Item, Profile } from "@/lib/types";
 
+// Health-only helpers: intentionally workspace-unscoped so /api/health reports global counts.
+// Any workspace-facing caller must use lib/data/items-query.ts instead.
 export type ItemState = "active" | "archived" | "trash";
 
 /** Apply the archive/trash filters used by the legacy app (docs/DB.md). */

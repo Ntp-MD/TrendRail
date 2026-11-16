@@ -2,13 +2,18 @@ import Link from "next/link";
 import { T } from "@/components/i18n/language-provider";
 import { Bars, LineChart } from "@/components/live/charts";
 import { ContextBar } from "@/components/live/context-bar";
+import { FetchStrip } from "@/components/live/fetch-strip";
 import { formatScore, ItemRows } from "@/components/live/item-rows";
 import { JobStatus } from "@/components/live/job-status";
 import { NewSinceVisit } from "@/components/live/new-since";
-import { getSummary, sourceLabel } from "@/lib/data/live";
+import { SavedViews } from "@/components/live/saved-views";
+import { getSummary, listProfiles, sourceLabel } from "@/lib/data/live";
 import { resolveScope } from "@/lib/data/scope";
-import { tr } from "@/lib/i18n";
+import { tr, trTemplate } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n-server";
+import type { Profile } from "@/lib/types";
+import { isWritable } from "@/lib/variant";
+import { getWorkspaceContext } from "@/lib/workspaces/context";
 
 export const dynamic = "force-dynamic";
 
@@ -27,6 +32,7 @@ export default async function OverviewPage({
 }) {
   const sp = await searchParams;
   const lang = await getLang();
+  const writable = isWritable();
   const platform = sp.platform ?? "all";
   const job = sp.job;
   const scope = await resolveScope({
@@ -34,6 +40,16 @@ export default async function OverviewPage({
     profile: sp.profile,
     days: sp.days,
   });
+  const workspaceContext = await getWorkspaceContext();
+  // Search Now lives on the overview only (owner decision 2026-11-16); other pages keep filters.
+  let profiles: Profile[] = [];
+  if (writable) {
+    try {
+      profiles = await listProfiles();
+    } catch {
+      // Profiles table missing: keyword-only search form.
+    }
+  }
   const q = scope.keyword;
   const days = scope.days;
   const data = await getSummary({ q, days, keywords: scope.keywords });
@@ -116,6 +132,7 @@ export default async function OverviewPage({
       <h2 className="visually-hidden">
         <T th="ภาพรวม" />
       </h2>
+      <FetchStrip profiles={profiles} enabled={writable} />
       {job ? <JobStatus jobId={Number(job)} /> : null}
       {sp.error === "keyword" ? (
         <div className="status err">
@@ -129,6 +146,7 @@ export default async function OverviewPage({
       ) : null}
 
       <ContextBar action="/live" scope={scope} keywordOptions={keywordOptions} total={data.total} />
+      <SavedViews action="/live" workspaceId={workspaceContext.workspace?.workspaceId ?? ""} />
 
       <div className="context-links">
         <Link className="btn btn-ghost" href={itemsHref}>
@@ -203,7 +221,7 @@ export default async function OverviewPage({
           </div>
           <div className="tbl-scroll">
             {top.length ? (
-              <ItemRows items={top} withSignal={false} />
+              <ItemRows items={top} withSignal={false} lang={lang} />
             ) : (
               <div className="empty">
                 <T th="ยังไม่มีข้อมูลในขอบเขตนี้ — ลองขยายช่วงเวลาหรือล้างตัวกรอง" />
@@ -282,11 +300,12 @@ export default async function OverviewPage({
               <T th="จำนวนรายการตามแหล่งข่าว" />
             </h3>
             <span className="chart-note">
-              {data.total.toLocaleString("en-US")} รายการ · {compact(data.metrics.views)} วิว ·{" "}
-              {compact(data.metrics.plays)} เพลย์ · {compact(data.metrics.likes)} ไลก์
+              {trTemplate(lang, "{count} รายการ", { count: data.total.toLocaleString("en-US") })} ·{" "}
+              {compact(data.metrics.views)} <T th="วิว" /> · {compact(data.metrics.plays)}{" "}
+              <T th="เพลย์" /> · {compact(data.metrics.likes)} <T th="ไลก์" />
             </span>
           </div>
-          <Bars share={share} />
+          <Bars share={share} lang={lang} />
         </div>
         <div className="mid-side">
           <div className="card inv">
@@ -306,7 +325,9 @@ export default async function OverviewPage({
                 <T th="คำยอดนิยม" />
               </span>
             </div>
-            <div className="amount">{data.topTerms.length} คำ</div>
+            <div className="amount">
+              {trTemplate(lang, "{count} คำ", { count: String(data.topTerms.length) })}
+            </div>
             <div className="sub">
               <T th="หลังตัด stopwords" />
             </div>
@@ -323,28 +344,37 @@ export default async function OverviewPage({
             <span className="chart-note">
               {scores.length
                 ? data.sampled
-                  ? `ตัวอย่าง ${data.sampleSize.toLocaleString("en-US")} จาก ${data.total.toLocaleString("en-US")} · ${low.toLocaleString("en-US")}–${high.toLocaleString("en-US")}`
-                  : `${scores.length}/${data.total} รายการที่มี reach · ${low.toLocaleString("en-US")}–${high.toLocaleString("en-US")}`
-                : "ยังไม่มีรายการที่มี reach ในขอบเขตนี้"}
+                  ? `${trTemplate(lang, "ตัวอย่าง {sample} จาก {total}", {
+                      sample: data.sampleSize.toLocaleString("en-US"),
+                      total: data.total.toLocaleString("en-US"),
+                    })} · ${low.toLocaleString("en-US")}–${high.toLocaleString("en-US")}`
+                  : `${trTemplate(lang, "{count}/{total} รายการที่มี reach", {
+                      count: String(scores.length),
+                      total: String(data.total),
+                    })} · ${low.toLocaleString("en-US")}–${high.toLocaleString("en-US")}`
+                : tr(lang, "ยังไม่มีรายการที่มี reach ในขอบเขตนี้")}
             </span>
           </div>
           <div className="line-box">
             <LineChart values={data.items.map((item) => Number(item.score) || 0)} />
           </div>
-          <div className="metric-grid" style={{ marginTop: 12 }}>
-            <div className="m">
-              <b>{high.toLocaleString("en-US")}</b>
-              <span>
-                <T th="Reach สูงสุด" />
-              </span>
+          {/* One empty message is enough: the chart body already says there are no scored items. */}
+          {scores.length ? (
+            <div className="metric-grid" style={{ marginTop: 12 }}>
+              <div className="m">
+                <b>{high.toLocaleString("en-US")}</b>
+                <span>
+                  <T th="Reach สูงสุด" />
+                </span>
+              </div>
+              <div className="m">
+                <b>{low.toLocaleString("en-US")}</b>
+                <span>
+                  <T th="Reach ต่ำสุด" />
+                </span>
+              </div>
             </div>
-            <div className="m">
-              <b>{low.toLocaleString("en-US")}</b>
-              <span>
-                <T th="Reach ต่ำสุด" />
-              </span>
-            </div>
-          </div>
+          ) : null}
         </div>
       </div>
     </section>

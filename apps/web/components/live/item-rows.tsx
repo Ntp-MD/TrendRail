@@ -1,5 +1,6 @@
 import { Fragment, type ReactNode } from "react";
 import { scoreBand, sourceLabel } from "@/lib/data/live";
+import { type Lang, tr } from "@/lib/i18n";
 import type { Item } from "@/lib/types";
 import { SelectAll } from "./select-all";
 import { SourceIcon } from "./source-icon";
@@ -16,16 +17,18 @@ export function ItemRows({
   withSignal = true,
   actions,
   selectable = false,
+  lang = "en",
 }: {
   items: Item[];
   withSignal?: boolean;
   actions?: (item: Item) => ReactNode;
   selectable?: boolean;
+  lang?: Lang;
 }) {
   const columns = 4 + (selectable ? 1 : 0) + (withSignal ? 1 : 0) + (actions ? 1 : 0);
   return (
     <table>
-      <caption className="visually-hidden">รายการเรียงตาม Reach</caption>
+      <caption className="visually-hidden">{tr(lang, "รายการเรียงตาม Reach")}</caption>
       <thead>
         <tr>
           {selectable && (
@@ -34,25 +37,25 @@ export function ItemRows({
             </th>
           )}
           <th scope="col" className="col-source">
-            แหล่งข่าว
+            {tr(lang, "แหล่งข่าว")}
           </th>
           <th scope="col" className="col-title">
-            หัวข้อ
+            {tr(lang, "หัวข้อ")}
           </th>
           <th scope="col" className="col-metric">
             Reach
           </th>
           {withSignal && (
             <th scope="col" className="col-signal">
-              ระดับ
+              {tr(lang, "ระดับ")}
             </th>
           )}
           <th scope="col" className="col-link">
-            ลิงก์
+            {tr(lang, "ลิงก์")}
           </th>
           {actions && (
             <th scope="col" className="col-actions">
-              จัดการ
+              {tr(lang, "จัดการ")}
             </th>
           )}
         </tr>
@@ -91,18 +94,18 @@ export function ItemRows({
                   >
                     {item.title}
                   </a>
-                  {item.author && (
-                    <div className="row-channel-wrap">
-                      <span className="row-channel">{item.author}</span>
-                    </div>
-                  )}
+                  <div className="row-channel-wrap">
+                    {item.author && <span className="row-channel">{item.author}</span>}
+                    {/* Reach is hidden as its own column on phones; repeat it under the title. */}
+                    <span className="row-metric-inline">{formatScore(item)}</span>
+                  </div>
                 </td>
                 <td className="col-metric">
                   <b>{formatScore(item)}</b>
                 </td>
                 {withSignal && (
                   <td className="col-signal">
-                    <span className={`pill ${band.cls}`}>{band.label}</span>
+                    <span className={`pill ${band.cls}`}>{tr(lang, band.label)}</span>
                   </td>
                 )}
                 <td className="col-link">
@@ -113,7 +116,7 @@ export function ItemRows({
                     rel="noopener noreferrer"
                     style={{ whiteSpace: "nowrap" }}
                   >
-                    เปิด →
+                    {tr(lang, "เปิด →")}
                   </a>
                 </td>
                 {actions && <td className="col-actions">{actions(item)}</td>}

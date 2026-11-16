@@ -14,9 +14,6 @@ const API = (process.env.LOCAL_API ?? "http://127.0.0.1:8000").replace(/\/$/, ""
 const POLL_MS = Number(process.env.WORKER_POLL_MS ?? 3000);
 const LEASE_MS = Number(process.env.WORKER_LEASE_MS ?? 3_600_000);
 const MAX_ATTEMPTS = Number(process.env.WORKER_MAX_ATTEMPTS ?? 3);
-const COLLECTOR_WRITES = ["1", "true", "yes"].includes(
-  (process.env.COLLECTOR_WRITE_ENABLED ?? "0").toLowerCase(),
-);
 const WORKER_ID = `${process.env.COMPUTERNAME ?? "worker"}-${process.pid}`;
 
 type Job = JobLike & {
@@ -130,7 +127,6 @@ async function tick(): Promise<void> {
     fetch,
     patch,
     api: API,
-    collectorWrites: COLLECTOR_WRITES,
     maxAttempts: MAX_ATTEMPTS,
   });
 }

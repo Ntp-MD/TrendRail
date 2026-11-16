@@ -322,7 +322,7 @@ def _save_items(cls: str, obj: list) -> bool:
     if not created_label_supported():
         for row in rows:
             row.pop("created_label", None)
-    _upsert("items", rows, scope_conflict("user_id,keyword,canonical_url"))
+    _upsert("items", rows, scope_conflict("user_id,keyword_key,canonical_url"))
     keep = {r["canonical_url"] + "\u0000" + r["keyword"] for r in rows}
     existing = _select("items", CLASS_FILTER[cls] + workspace_filter())
     stale = [

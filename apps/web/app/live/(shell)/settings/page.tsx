@@ -1,3 +1,4 @@
+import { ConfirmForm } from "@/components/live/confirm-form";
 import { WorkspaceAdmin } from "@/components/live/workspace-admin";
 import { isOwner } from "@/lib/auth/owner";
 import { getCounts } from "@/lib/data/counts";
@@ -199,11 +200,16 @@ export default async function SettingsPage({
                             Collect
                           </button>
                         </form>
-                        <form action={deleteProfile.bind(null, profile.id!)}>
+                        <ConfirmForm
+                          action={deleteProfile.bind(null, profile.id!)}
+                          title="Delete profile"
+                          message="This permanently removes the saved profile and its keywords. It cannot be undone."
+                          confirmLabel="Delete"
+                        >
                           <button className="mini-btn danger" type="submit">
                             Delete
                           </button>
-                        </form>
+                        </ConfirmForm>
                       </div>
                     </td>
                   </tr>
@@ -218,11 +224,11 @@ export default async function SettingsPage({
         <form action={createProfile} className="item-form">
           <label>
             Profile name
-            <input name="name" placeholder="เช่น ITOPPLUS" required />
+            <input name="name" placeholder="e.g. ITOPPLUS" required />
           </label>
           <label>
             Keywords
-            <input name="keywords" placeholder="คั่นด้วย ," />
+            <input name="keywords" placeholder="comma separated" />
           </label>
           <label>
             Sources
@@ -346,10 +352,10 @@ export default async function SettingsPage({
           <h3>Collector sessions</h3>
           <span className="chart-note">Local only</span>
         </div>
-        <p className="src-detail">
-          TikTok / FB Ads / TikTok Ads ต้อง login session บนเครื่อง owner:{" "}
-          <code>python backend/pw_login.py</code> แล้วรัน worker. Production ดูสถานะ session ไม่ได้ (ไม่มี
-          service key ฝั่ง browser).
+        <p className="src-detail src-note">
+          TikTok / FB Ads / TikTok Ads need a login session on the owner&rsquo;s machine:{" "}
+          <code>python backend/pw_login.py</code>, then run the worker. Production cannot show
+          session status (there is no service key in the browser).
         </p>
       </div>
 
@@ -358,16 +364,25 @@ export default async function SettingsPage({
           <h3>Prune old items</h3>
           <span className="chart-note">Organic sources only</span>
         </div>
-        <form action={pruneOld} className="item-form">
+        <ConfirmForm
+          action={pruneOld}
+          className="item-form"
+          title="Prune old items"
+          message="Permanently deletes every youtube / gnews / tiktok item older than the number of days below. Ads are never deleted. This cannot be undone."
+          confirmLabel="Prune"
+        >
           <label>
             Older than (days)
-            <input name="days" type="number" min="1" step="1" placeholder="เช่น 30" required />
+            <input name="days" type="number" min="1" step="1" placeholder="e.g. 30" required />
           </label>
           <button className="btn btn-ghost" type="submit">
             Prune
           </button>
-        </form>
-        <p className="src-detail">ลบถาวรเฉพาะ youtube / gnews / tiktok ที่เก่ากว่า N วัน; ads ไม่ถูกลบ</p>
+        </ConfirmForm>
+        <p className="src-detail src-note">
+          Prune deletes only youtube / gnews / tiktok items older than N days; ads are never
+          deleted.
+        </p>
       </div>
 
       <div className="card">

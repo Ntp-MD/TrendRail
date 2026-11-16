@@ -2,6 +2,9 @@
 
 import { useEffect, useState } from "react";
 
+import { useLang, useT } from "@/components/i18n/language-provider";
+import { trTemplate } from "@/lib/i18n";
+
 export type SlimItem = {
   id?: string | number | null;
   title: string;
@@ -15,6 +18,8 @@ const prefix = "trendrail-seen:";
 
 /** "New since last visit" uses a local timestamp per scope; no server state needed. */
 export function NewSinceVisit({ items, scopeKey }: { items: SlimItem[]; scopeKey: string }) {
+  const lang = useLang();
+  const t = useT();
   const key = `${prefix}${scopeKey}`;
   const [seenAt, setSeenAt] = useState<number | null>(null);
   const [mounted, setMounted] = useState(false);
@@ -44,15 +49,20 @@ export function NewSinceVisit({ items, scopeKey }: { items: SlimItem[]; scopeKey
     <div className="card new-since">
       <div className="new-since-head">
         <div>
-          <h3>ใหม่ตั้งแต่ครั้งก่อน</h3>
+          <h3>{t("ใหม่ตั้งแต่ครั้งก่อน")}</h3>
           <span className="chart-note">
             {seenAt
-              ? `${fresh.length} รายการใหม่ตั้งแต่ ${new Date(seenAt).toLocaleString("th-TH")}`
-              : `ครั้งแรกในขอบเขตนี้ — แสดง ${shown.length} รายการล่าสุด`}
+              ? trTemplate(lang, "{count} รายการใหม่ตั้งแต่ {date}", {
+                  count: String(fresh.length),
+                  date: new Date(seenAt).toLocaleString(lang === "en" ? "en-US" : "th-TH"),
+                })
+              : trTemplate(lang, "ครั้งแรกในขอบเขตนี้ — แสดง {count} รายการล่าสุด", {
+                  count: String(shown.length),
+                })}
           </span>
         </div>
         <button className="btn btn-ghost" type="button" onClick={markSeen}>
-          อัปเดตว่าอ่านแล้ว
+          {t("อัปเดตว่าอ่านแล้ว")}
         </button>
       </div>
       {shown.length ? (
@@ -65,17 +75,20 @@ export function NewSinceVisit({ items, scopeKey }: { items: SlimItem[]; scopeKey
               <span>
                 {item.sourceLabel}
                 {item.created_at
-                  ? ` · ${new Date(item.created_at).toLocaleDateString("th-TH", {
-                      day: "2-digit",
-                      month: "short",
-                    })}`
+                  ? ` · ${new Date(item.created_at).toLocaleDateString(
+                      lang === "en" ? "en-US" : "th-TH",
+                      {
+                        day: "2-digit",
+                        month: "short",
+                      },
+                    )}`
                   : ""}
               </span>
             </li>
           ))}
         </ul>
       ) : (
-        <div className="empty">ยังไม่มีรายการใหม่ในขอบเขตนี้ — เก็บข้อมูลหรือเปลี่ยนช่วงเวลา</div>
+        <div className="empty">{t("ยังไม่มีรายการใหม่ในขอบเขตนี้ — เก็บข้อมูลหรือเปลี่ยนช่วงเวลา")}</div>
       )}
     </div>
   );

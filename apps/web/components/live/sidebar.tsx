@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { signOut } from "@/app/auth/actions";
 import { BrandLogo } from "@/components/brand-logo";
 import { useT } from "@/components/i18n/language-provider";
 import { PatchNotes } from "@/components/live/patch-notes";
@@ -179,13 +178,6 @@ export function Sidebar({
         </div>
         <div className="ver-date">{t("15 พ.ย. 2026")}</div>
         <PatchNotes />
-        {writable ? (
-          <form action={signOut}>
-            <button className="btn btn-ghost" type="submit" style={{ width: "100%", marginTop: 8 }}>
-              {t("ออกจากระบบ")}
-            </button>
-          </form>
-        ) : null}
         <Link className="ver-legal" href="/privacy">
           Privacy &amp; cookies
         </Link>

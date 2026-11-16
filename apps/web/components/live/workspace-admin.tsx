@@ -1,5 +1,4 @@
 import Link from "next/link";
-
 import {
   archiveOwnedWorkspace,
   changeWorkspaceMemberRole,
@@ -16,6 +15,10 @@ import {
   revokeShareLink,
   revokeWorkspaceInvite,
 } from "@/app/live/(shell)/workspace-admin-actions";
+import { T } from "@/components/i18n/language-provider";
+import { ConfirmForm } from "@/components/live/confirm-form";
+import { tr, trTemplate } from "@/lib/i18n";
+import { getLang } from "@/lib/i18n-server";
 import { listAccountInvites } from "@/lib/workspaces/invites";
 import { workspaceSlotState } from "@/lib/workspaces/limits";
 import {
@@ -37,12 +40,6 @@ import { shareKeywordLabel } from "@/lib/workspaces/shares-core";
 const DELEGABLE = WORKSPACE_PERMISSIONS.filter(
   (permission) => !(OWNER_ONLY_PERMISSIONS as readonly WorkspacePermission[]).includes(permission),
 );
-
-const DAY_OPTIONS = SHARE_EXPIRY_DAYS.map((days) => (
-  <option key={days} value={days}>
-    {days} วัน
-  </option>
-));
 
 const WORKSPACE_ERRORS: Record<string, string> = {
   "limit-owned": "ใช้ workspace ที่คุณเป็นเจ้าของครบ 3/3 แล้ว — เก็บถาวร workspace เก่าก่อน",
@@ -77,6 +74,12 @@ export async function WorkspaceAdmin({
   workspaceRestored?: string;
 }) {
   const canManageShares = workspace.isOwner || workspace.permissions.includes("sharing.manage");
+  const lang = await getLang();
+  const dayOptions = SHARE_EXPIRY_DAYS.map((days) => (
+    <option key={days} value={days}>
+      {trTemplate(lang, "{count} วัน", { count: String(days) })}
+    </option>
+  ));
   const siteBase = (process.env.NEXT_PUBLIC_SITE_URL ?? "https://trendrail.vercel.app").replace(
     /\/$/,
     "",
@@ -107,19 +110,27 @@ export async function WorkspaceAdmin({
         </div>
         {workspaceError ? (
           <p className="chart-note">
-            {WORKSPACE_ERRORS[workspaceError] ?? WORKSPACE_ERRORS.workspace}
+            {tr(lang, WORKSPACE_ERRORS[workspaceError] ?? WORKSPACE_ERRORS.workspace)}
           </p>
         ) : null}
-        {workspaceArchived ? <p className="chart-note">เก็บ workspace เข้าคลังแล้ว</p> : null}
-        {workspaceRestored ? <p className="chart-note">กู้ workspace กลับมาแล้ว</p> : null}
+        {workspaceArchived ? (
+          <p className="chart-note">
+            <T th="เก็บ workspace เข้าคลังแล้ว" />
+          </p>
+        ) : null}
+        {workspaceRestored ? (
+          <p className="chart-note">
+            <T th="กู้ workspace กลับมาแล้ว" />
+          </p>
+        ) : null}
 
         <div className="tbl-scroll">
           <table>
             <thead>
               <tr>
                 <th scope="col">Workspace</th>
-                <th scope="col">บทบาท</th>
-                <th scope="col">สถานะ</th>
+                <th scope="col">{tr(lang, "บทบาท")}</th>
+                <th scope="col">{tr(lang, "สถานะ")}</th>
               </tr>
             </thead>
             <tbody>
@@ -128,21 +139,27 @@ export async function WorkspaceAdmin({
                   <td>{membership.name}</td>
                   <td>{membership.isOwner ? "owner" : (membership.roleName ?? "member")}</td>
                   <td>
-                    {membership.workspaceId === workspace.workspaceId ? "กำลังใช้งาน" : ""}
+                    {membership.workspaceId === workspace.workspaceId ? tr(lang, "กำลังใช้งาน") : ""}
                     {membership.isOwner ? (
                       <form action={archiveOwnedWorkspace} className="inline-form">
                         <input type="hidden" name="id" value={membership.workspaceId} />
                         <button className="mini-btn danger" type="submit">
-                          เก็บถาวร
+                          {tr(lang, "เก็บถาวร")}
                         </button>
                       </form>
                     ) : (
-                      <form action={leaveWorkspace} className="inline-form">
+                      <ConfirmForm
+                        action={leaveWorkspace}
+                        className="inline-form"
+                        title="Leave workspace"
+                        message="You will lose access and need to be re-invited to rejoin."
+                        confirmLabel="Leave"
+                      >
                         <input type="hidden" name="id" value={membership.workspaceId} />
                         <button className="mini-btn danger" type="submit">
                           Leave
                         </button>
-                      </form>
+                      </ConfirmForm>
                     )}
                   </td>
                 </tr>
@@ -153,7 +170,7 @@ export async function WorkspaceAdmin({
 
         {archived.length ? (
           <div className="workspace-sub">
-            <b>Workspace ที่เก็บถาวร</b>
+            <b>{tr(lang, "Workspace ที่เก็บถาวร")}</b>
             <ul className="latest-list">
               {archived.map((entry) => (
                 <li key={entry.id}>
@@ -161,7 +178,7 @@ export async function WorkspaceAdmin({
                   <form action={restoreOwnedWorkspace}>
                     <input type="hidden" name="id" value={entry.id} />
                     <button className="mini-btn" type="submit">
-                      กู้คืน
+                      {tr(lang, "กู้คืน")}
                     </button>
                   </form>
                 </li>
@@ -173,19 +190,19 @@ export async function WorkspaceAdmin({
         {slots.canCreateOwned ? (
           <form action={createOwnedWorkspace} className="workspace-form">
             <b>
-              สร้าง workspace ใหม่ ({slots.owned}/{slots.owned + slots.ownedRemaining})
+              <T th="สร้าง workspace ใหม่" /> ({slots.owned}/{slots.owned + slots.ownedRemaining})
             </b>
             <label>
-              ชื่อ workspace
-              <input name="name" required maxLength={80} placeholder="เช่น ITOPPLUS" />
+              <T th="ชื่อ workspace" />
+              <input name="name" required maxLength={80} placeholder={tr(lang, "เช่น ITOPPLUS")} />
             </label>
             <button className="btn btn-primary" type="submit">
-              สร้าง workspace
+              <T th="สร้าง workspace" />
             </button>
           </form>
         ) : (
           <p className="chart-note">
-            ใช้ workspace ที่คุณเป็นเจ้าของครบ 3/3 แล้ว — เก็บถาวร workspace เก่าก่อนจึงจะสร้างใหม่ได้
+            <T th="ใช้ workspace ที่คุณเป็นเจ้าของครบ 3/3 แล้ว — เก็บถาวร workspace เก่าก่อนจึงจะสร้างใหม่ได้" />
           </p>
         )}
       </div>
@@ -194,13 +211,15 @@ export async function WorkspaceAdmin({
         <div className="card-head">
           <h3>Workspace members</h3>
           <span className="chart-note">
-            {members.length} คน · {workspace.name}
+            {trTemplate(lang, "{count} คน", { count: String(members.length) })} · {workspace.name}
           </span>
         </div>
 
         {generatedWorkspaceInvite ? (
           <div className="invite-link">
-            <b>ลิงก์เชิญ workspace (ใช้ได้ครั้งเดียว)</b>
+            <b>
+              <T th="ลิงก์เชิญ workspace (ใช้ได้ครั้งเดียว)" />
+            </b>
             <input
               readOnly
               value={`${siteBase}/live/join/${generatedWorkspaceInvite}`}
@@ -213,9 +232,9 @@ export async function WorkspaceAdmin({
           <table>
             <thead>
               <tr>
-                <th scope="col">สมาชิก</th>
-                <th scope="col">บทบาท</th>
-                {canManageMembers ? <th scope="col">จัดการ</th> : null}
+                <th scope="col">{tr(lang, "สมาชิก")}</th>
+                <th scope="col">{tr(lang, "บทบาท")}</th>
+                {canManageMembers ? <th scope="col">{tr(lang, "จัดการ")}</th> : null}
               </tr>
             </thead>
             <tbody>
@@ -239,7 +258,7 @@ export async function WorkspaceAdmin({
                           ))}
                         </select>
                         <button className="mini-btn" type="submit">
-                          บันทึก
+                          <T th="บันทึก" />
                         </button>
                       </form>
                     ) : (
@@ -249,12 +268,17 @@ export async function WorkspaceAdmin({
                   {canManageMembers ? (
                     <td>
                       {member.isOwner ? null : (
-                        <form action={removeWorkspaceMember}>
+                        <ConfirmForm
+                          action={removeWorkspaceMember}
+                          title="Remove member"
+                          message="This revokes the member's access immediately. They will need a new invite to rejoin."
+                          confirmLabel="Remove"
+                        >
                           <input type="hidden" name="userId" value={member.userId} />
                           <button className="mini-btn danger" type="submit">
-                            ลบ
+                            {tr(lang, "ลบ")}
                           </button>
-                        </form>
+                        </ConfirmForm>
                       )}
                     </td>
                   ) : null}
@@ -266,13 +290,15 @@ export async function WorkspaceAdmin({
 
         {canManageMembers ? (
           <form action={inviteWorkspaceMember} className="workspace-form">
-            <b>เชิญสมาชิก (account ต้องมีอยู่แล้ว)</b>
+            <b>
+              <T th="เชิญสมาชิก (account ต้องมีอยู่แล้ว)" />
+            </b>
             <label>
-              อีเมล (เว้นว่าง = ลิงก์เปิด)
+              <T th="อีเมล (เว้นว่าง = ลิงก์เปิด)" />
               <input name="email" type="email" placeholder="member@example.com" />
             </label>
             <label>
-              บทบาท
+              <T th="บทบาท" />
               <select
                 name="roleId"
                 required
@@ -286,34 +312,45 @@ export async function WorkspaceAdmin({
               </select>
             </label>
             <label>
-              อายุลิงก์
+              <T th="อายุลิงก์" />
               <select name="days" defaultValue="7">
-                {DAY_OPTIONS}
+                {dayOptions}
               </select>
             </label>
             <button className="btn btn-primary" type="submit">
-              สร้างลิงก์เชิญ
+              <T th="สร้างลิงก์เชิญ" />
             </button>
           </form>
         ) : null}
 
         {invites.length ? (
           <div className="workspace-sub">
-            <b>คำเชิญที่ยังไม่ถูกใช้</b>
+            <b>
+              <T th="คำเชิญที่ยังไม่ถูกใช้" />
+            </b>
             <ul className="latest-list">
               {invites.map((invite) => (
                 <li key={invite.id}>
                   <span>
                     {invite.roleName}
-                    {invite.email ? ` · ${invite.email}` : " · ลิงก์เปิด"}
-                    {` · หมดอายุ ${new Date(invite.expiresAt).toLocaleDateString("th-TH")}`}
+                    {invite.email ? ` · ${invite.email}` : ` · ${tr(lang, "ลิงก์เปิด")}`}
+                    {` · ${trTemplate(lang, "หมดอายุ {date}", {
+                      date: new Date(invite.expiresAt).toLocaleDateString(
+                        lang === "en" ? "en-US" : "th-TH",
+                      ),
+                    })}`}
                   </span>
-                  <form action={revokeWorkspaceInvite}>
+                  <ConfirmForm
+                    action={revokeWorkspaceInvite}
+                    title="Revoke invite"
+                    message="This invite link stops working and cannot be used again."
+                    confirmLabel="Revoke"
+                  >
                     <input type="hidden" name="id" value={invite.id} />
                     <button className="mini-btn danger" type="submit">
-                      ยกเลิกคำเชิญ
+                      <T th="ยกเลิกคำเชิญ" />
                     </button>
-                  </form>
+                  </ConfirmForm>
                 </li>
               ))}
             </ul>
@@ -329,7 +366,9 @@ export async function WorkspaceAdmin({
           </div>
           {shareLink ? (
             <div className="invite-link">
-              <b>ลิงก์แชร์ลูกค้า (แสดงครั้งเดียว)</b>
+              <b>
+                <T th="ลิงก์แชร์ลูกค้า (แสดงครั้งเดียว)" />
+              </b>
               <input
                 readOnly
                 value={`${siteBase}/share/${shareLink}`}
@@ -342,40 +381,51 @@ export async function WorkspaceAdmin({
               {shares.map((share) => (
                 <li key={share.id}>
                   <span>
-                    {shareKeywordLabel(share.keywords)} ·{" "}
-                    {share.allowDownloads ? "โหลดได้" : "โหลดไม่ได้"} · หมดอายุ{" "}
-                    {new Date(share.expiresAt).toLocaleDateString("th-TH")} · เปิด {share.viewCount}{" "}
-                    ครั้ง
+                    {tr(lang, shareKeywordLabel(share.keywords))} ·{" "}
+                    {tr(lang, share.allowDownloads ? "โหลดได้" : "โหลดไม่ได้")} ·{" "}
+                    {trTemplate(lang, "หมดอายุ {date}", {
+                      date: new Date(share.expiresAt).toLocaleDateString(
+                        lang === "en" ? "en-US" : "th-TH",
+                      ),
+                    })}{" "}
+                    · {trTemplate(lang, "เปิด {count} ครั้ง", { count: String(share.viewCount) })}
                   </span>
-                  <form action={revokeShareLink}>
+                  <ConfirmForm
+                    action={revokeShareLink}
+                    title="Revoke share link"
+                    message="The client link stops working immediately and cannot be restored. You would need to create a new link."
+                    confirmLabel="Revoke"
+                  >
                     <input type="hidden" name="id" value={share.id} />
                     <button className="mini-btn danger" type="submit">
                       revoke
                     </button>
-                  </form>
+                  </ConfirmForm>
                 </li>
               ))}
             </ul>
           ) : (
-            <p className="chart-note">ยังไม่มีลิงก์แชร์</p>
+            <p className="chart-note">
+              <T th="ยังไม่มีลิงก์แชร์" />
+            </p>
           )}
           <form action={createShareLink} className="workspace-form">
             <label>
-              คีย์เวิร์ด (เว้นว่าง = ทุกคีย์เวิร์ด)
-              <input name="keywords" placeholder="การตลาดดิจิทัล, SEO" />
+              <T th="คีย์เวิร์ด (เว้นว่าง = ทุกคีย์เวิร์ด)" />
+              <input name="keywords" placeholder={tr(lang, "การตลาดดิจิทัล, SEO")} />
             </label>
             <label>
-              อายุลิงก์
+              <T th="อายุลิงก์" />
               <select name="days" defaultValue="7">
-                {DAY_OPTIONS}
+                {dayOptions}
               </select>
             </label>
             <label className="perm-option">
               <input type="checkbox" name="allowDownloads" />
-              อนุญาตให้ลูกค้าโหลด CSV
+              <T th="อนุญาตให้ลูกค้าโหลด CSV" />
             </label>
             <button className="btn btn-primary" type="submit">
-              สร้างลิงก์แชร์
+              <T th="สร้างลิงก์แชร์" />
             </button>
           </form>
         </div>
@@ -384,15 +434,17 @@ export async function WorkspaceAdmin({
       <div className="card" id="workspace-roles">
         <div className="card-head">
           <h3>Roles</h3>
-          <span className="chart-note">owner-only actions ถูกกันไว้</span>
+          <span className="chart-note">
+            <T th="owner-only actions ถูกกันไว้" />
+          </span>
         </div>
         <div className="tbl-scroll">
           <table>
             <thead>
               <tr>
-                <th scope="col">ชื่อ role</th>
-                <th scope="col">สิทธิ์</th>
-                {workspace.isOwner ? <th scope="col">จัดการ</th> : null}
+                <th scope="col">{tr(lang, "ชื่อ role")}</th>
+                <th scope="col">{tr(lang, "สิทธิ์")}</th>
+                {workspace.isOwner ? <th scope="col">{tr(lang, "จัดการ")}</th> : null}
               </tr>
             </thead>
             <tbody>
@@ -405,12 +457,17 @@ export async function WorkspaceAdmin({
                       {role.isSystem ? (
                         <span className="chart-note">system</span>
                       ) : (
-                        <form action={deleteWorkspaceRole}>
+                        <ConfirmForm
+                          action={deleteWorkspaceRole}
+                          title="Delete role"
+                          message="Deleting this role can orphan the permissions of members assigned to it. This cannot be undone."
+                          confirmLabel="Delete"
+                        >
                           <input type="hidden" name="id" value={role.id} />
                           <button className="mini-btn danger" type="submit">
-                            ลบ
+                            {tr(lang, "ลบ")}
                           </button>
-                        </form>
+                        </ConfirmForm>
                       )}
                     </td>
                   ) : null}
@@ -422,11 +479,11 @@ export async function WorkspaceAdmin({
 
         {workspace.isOwner ? (
           <details className="workspace-form">
-            <summary className="btn btn-ghost">+ สร้าง custom role</summary>
+            <summary className="btn btn-ghost">{tr(lang, "+ สร้าง custom role")}</summary>
             <form action={createWorkspaceRole}>
               <label>
-                ชื่อ role
-                <input name="name" required maxLength={32} placeholder="เช่น analyst" />
+                {tr(lang, "ชื่อ role")}
+                <input name="name" required maxLength={32} placeholder={tr(lang, "เช่น analyst")} />
               </label>
               <div className="perm-grid">
                 {DELEGABLE.map((permission) => (
@@ -437,7 +494,7 @@ export async function WorkspaceAdmin({
                 ))}
               </div>
               <button className="btn btn-primary" type="submit">
-                สร้าง role
+                {tr(lang, "สร้าง role")}
               </button>
             </form>
           </details>
@@ -452,7 +509,9 @@ export async function WorkspaceAdmin({
           </div>
           {generatedAccountInvite ? (
             <div className="invite-link">
-              <b>ลิงก์สมัคร account (หนึ่งอีเมล หนึ่งครั้ง)</b>
+              <b>
+                <T th="ลิงก์สมัคร account (หนึ่งอีเมล หนึ่งครั้ง)" />
+              </b>
               <input
                 readOnly
                 value={`${siteBase}/join/${generatedAccountInvite}`}
@@ -462,18 +521,20 @@ export async function WorkspaceAdmin({
           ) : null}
           <form action={inviteAccount} className="workspace-form">
             <label>
-              อายุลิงก์
+              <T th="อายุลิงก์" />
               <select name="days" defaultValue="7">
-                {DAY_OPTIONS}
+                {dayOptions}
               </select>
             </label>
             <button className="btn btn-primary" type="submit">
-              สร้างลิงก์สมัคร
+              <T th="สร้างลิงก์สมัคร" />
             </button>
           </form>
           {accountInvites.length ? (
             <div className="workspace-sub">
-              <b>Account invites ที่ยังไม่ถูกใช้</b>
+              <b>
+                <T th="Account invites ที่ยังไม่ถูกใช้" />
+              </b>
               <ul className="latest-list">
                 {accountInvites.map((invite) => (
                   <li key={invite.id}>
@@ -481,20 +542,25 @@ export async function WorkspaceAdmin({
                       {invite.email ?? "Open link (first email binds)"} · expires{" "}
                       {new Date(invite.expiresAt).toLocaleDateString("en-US")}
                     </span>
-                    <form action={revokeAccountInviteAction}>
+                    <ConfirmForm
+                      action={revokeAccountInviteAction}
+                      title="Revoke invite"
+                      message="This account invite link stops working and cannot be used again. Create a new one to re-invite."
+                      confirmLabel="Revoke"
+                    >
                       <input type="hidden" name="id" value={invite.id} />
                       <button className="mini-btn danger" type="submit">
                         Revoke
                       </button>
-                    </form>
+                    </ConfirmForm>
                   </li>
                 ))}
               </ul>
             </div>
           ) : null}
-          <p className="chart-note">
-            สร้างใหม่ทีละคน: ผู้รับเปิดลิงก์ → กรอกอีเมล → กด magic link ยืนยัน → ตั้งรหัสผ่าน → ได้ workspace
-            ว่างของตัวเอง · <Link href="/login">ไปหน้า login</Link>
+          <p className="chart-note chart-note-wrap">
+            <T th="สร้างใหม่ทีละคน: ผู้รับเปิดลิงก์ → กรอกอีเมล → กด magic link ยืนยัน → ตั้งรหัสผ่าน → ได้ workspace ว่างของตัวเอง" />{" "}
+            · <Link href="/login">{tr(lang, "ไปหน้า login")}</Link>
           </p>
         </div>
       ) : null}

@@ -1,11 +1,13 @@
 import Link from "next/link";
 import { T } from "@/components/i18n/language-provider";
 import { ContextBar } from "@/components/live/context-bar";
+import { SavedViews } from "@/components/live/saved-views";
 import { getSummary } from "@/lib/data/live";
 import { resolveScope } from "@/lib/data/scope";
 import { termTrends } from "@/lib/data/top-terms";
-import { tr } from "@/lib/i18n";
+import { tr, trTemplate } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n-server";
+import { getWorkspaceContext } from "@/lib/workspaces/context";
 
 export const dynamic = "force-dynamic";
 
@@ -29,6 +31,7 @@ export default async function TermsPage({
     profile: sp.profile,
     days: sp.days,
   });
+  const workspaceContext = await getWorkspaceContext();
   const term = (sp.term ?? "").trim();
   const needle = term.toLowerCase();
 
@@ -84,6 +87,10 @@ export default async function TermsPage({
         total={data.total}
         hidden={term ? { term } : {}}
       />
+      <SavedViews
+        action="/live/terms"
+        workspaceId={workspaceContext.workspace?.workspaceId ?? ""}
+      />
       <form className="items-filters" action="/live/terms" method="get">
         {Object.entries(scopeHidden).map(([name, value]) => (
           <input key={name} type="hidden" name={name} value={value} />
@@ -107,7 +114,10 @@ export default async function TermsPage({
       <div className="card">
         <div className="card-head">
           <h3>
-            <T th="คำยอดนิยม" /> · {data.items.length.toLocaleString("en-US")} <T th="รายการ" />
+            <T th="คำยอดนิยม" /> ·{" "}
+            {trTemplate(lang, "{count} รายการ", {
+              count: data.items.length.toLocaleString("en-US"),
+            })}
             {scope.days ? ` · ${tr(lang, "ช่วง")} ${scope.days} ${tr(lang, "วัน")}` : ""}
             {needle ? ` · ${tr(lang, "ตรงกัน")} ${terms.length} ${tr(lang, "คำ")}` : ""}
           </h3>
@@ -125,7 +135,10 @@ export default async function TermsPage({
               <span
                 className="term"
                 key={row.word}
-                title={`${row.count} ${tr(lang, "ครั้ง")} · ${tr(lang, "ก่อนหน้า")} ${row.previous}`}
+                title={trTemplate(lang, "{count} ครั้ง · ก่อนหน้า {previous}", {
+                  count: String(row.count),
+                  previous: String(row.previous),
+                })}
               >
                 {row.word}
                 <b>{row.count}</b>

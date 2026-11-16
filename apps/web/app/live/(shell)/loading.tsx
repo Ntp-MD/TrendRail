@@ -1,6 +1,6 @@
 export default function LiveLoading() {
   return (
-    <div className="page active" role="status" aria-busy="true" aria-label="กำลังโหลด">
+    <div className="page active" role="status" aria-busy="true" aria-label="Loading">
       <div className="kpis">
         {[0, 1, 2, 3].map((index) => (
           <div className="card kpi" key={index}>

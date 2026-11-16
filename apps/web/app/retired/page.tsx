@@ -28,8 +28,9 @@ export default function RetiredPage() {
               aria-hidden="true"
               focusable="false"
             >
-              <path d="M3 6h18M3 12h18M3 18h18" />
-              <path d="m9 9 3 3-3 3" />
+              <path d="M3 5h18v4H3z" />
+              <path d="M5 9v10h14V9" />
+              <path d="M9 13h6" />
             </svg>
           </span>
           <span className="notice-eyebrow">TrendRail live</span>

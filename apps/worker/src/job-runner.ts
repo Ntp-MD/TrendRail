@@ -15,7 +15,6 @@ export type RunnerDeps = {
   fetch: (input: string, init?: RequestInit) => Promise<Response>;
   patch: (id: number, body: Record<string, unknown>) => Promise<void>;
   api: string;
-  collectorWrites: boolean;
   maxAttempts: number;
 };
 
@@ -35,19 +34,14 @@ function cancelledNote(out: JobOutput): string {
 export async function runJob(job: JobLike, attempts: number, deps: RunnerDeps): Promise<void> {
   const payload = job.payload ?? {};
   const scope = job.workspace_id ? { workspace_id: job.workspace_id } : {};
-  const body =
-    job.kind === "collect"
-      ? { ...payload, ...scope, job_id: job.id, dry_run: !deps.collectorWrites }
-      : { ...payload, ...scope };
+  const body = { ...payload, ...scope };
   try {
     const endpoint =
       job.kind === "refresh_views"
         ? "/api/refresh-stats"
         : job.kind === "fetch"
           ? "/api/fetch"
-          : job.kind === "collect"
-            ? "/api/collect"
-            : null;
+          : null;
     if (!endpoint) throw new Error(`unknown job kind: ${job.kind}`);
     const res = await deps.fetch(`${deps.api}${endpoint}`, {
       method: "POST",
@@ -72,8 +66,8 @@ export async function runJob(job: JobLike, attempts: number, deps: RunnerDeps): 
     await deps.patch(job.id, {
       status: "done",
       finished_at: new Date().toISOString(),
-      progress: job.kind === "collect" ? 4 : 1,
-      total: job.kind === "collect" ? 4 : 1,
+      progress: 1,
+      total: 1,
       error: out.errors?.length ? out.errors.join(" · ").slice(0, 500) : null,
       lease_owner: null,
       lease_until: null,

@@ -9,6 +9,7 @@ import { redirect } from "next/navigation";
 import { requirePlatformOwner } from "@/lib/auth/platform";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { flashToast } from "@/lib/toast";
+import { assertWritable } from "@/lib/variant";
 import { getWorkspaceContext, type WorkspaceContext } from "@/lib/workspaces/context";
 import {
   acceptWorkspaceInvite,
@@ -30,6 +31,9 @@ import { normalizeKeywordScope } from "@/lib/workspaces/shares-core";
 async function workspaceContext(): Promise<
   WorkspaceContext & { workspace: NonNullable<WorkspaceContext["workspace"]> }
 > {
+  // Uniform gate, matching items/settings actions: a read-only variant fails with the
+  // clear "writes are disabled" message instead of "workspace context missing".
+  assertWritable();
   const context = await getWorkspaceContext();
   if (!context.enabled || !context.workspace) throw new Error("workspace context missing");
   return context as WorkspaceContext & {

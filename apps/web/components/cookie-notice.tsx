@@ -58,10 +58,10 @@ export function CookieNotice({ variant = "bar" }: { variant?: "bar" | "brand" })
       </p>
       <div className="cookie-actions">
         <Link className="cookie-more" href="/privacy">
-          รายละเอียด
+          {t("รายละเอียด")}
         </Link>
         <button className="btn btn-primary cookie-accept" type="button" onClick={acknowledge}>
-          ยอมรับ
+          {t("ยอมรับ")}
         </button>
       </div>
     </section>

@@ -1,4 +1,5 @@
 import { sourceLabel } from "@/lib/data/live";
+import { type Lang, tr, trTemplate } from "@/lib/i18n";
 
 // Tokens keep brand colours readable in both themes (TikTok is black on light).
 const SOURCE_COLORS: Record<string, string> = {
@@ -16,11 +17,11 @@ function color(source: string, index: number): string {
   return `var(${token})`;
 }
 
-export function Bars({ share }: { share: [string, number][] }) {
+export function Bars({ share, lang = "en" }: { share: [string, number][]; lang?: Lang }) {
   const max = Math.max(1, ...share.map(([, value]) => value));
   if (!share.length) return <div className="empty">No data yet</div>;
   return (
-    <div className="bars" role="img" aria-label="จำนวนรายการตามแหล่งข่าว">
+    <div className="bars" role="img" aria-label={tr(lang, "จำนวนรายการตามแหล่งข่าว")}>
       {share.map(([source, value], index) => (
         <div className="bar-col" key={source}>
           <div className="bar-val">{value.toLocaleString("en-US")}</div>
@@ -31,7 +32,9 @@ export function Bars({ share }: { share: [string, number][] }) {
                 height: `${Math.max(3, Math.round((value / max) * 100))}%`,
                 background: color(source, index),
               }}
-              title={`${sourceLabel(source)}: ${value.toLocaleString("en-US")} รายการ`}
+              title={`${sourceLabel(source)}: ${trTemplate(lang, "{count} รายการ", {
+                count: value.toLocaleString("en-US"),
+              })}`}
             />
           </div>
           <div className="bar-label">{sourceLabel(source)}</div>

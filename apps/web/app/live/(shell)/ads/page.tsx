@@ -51,24 +51,16 @@ export default async function AdsPage() {
             <T th="ปิดการเก็บอัตโนมัติแล้ว ให้กด Search Now บน prod (FB Ads / TikTok Ads) เพื่ออัปเดต ส่วนโหมด live เป็นอ่านอย่างเดียว" />
           </p>
         ) : null}
-        {stale ? (
-          <details className="ads-gate">
-            <summary>
-              <T th="ดูข้อมูลโฆษณาเก่า" /> {total.toLocaleString("en-US")} <T th="รายการ" />
-            </summary>
-            <div className="tbl-scroll" style={{ marginTop: 10 }}>
-              <ItemRows items={[...fb.items, ...tt.items]} />
-            </div>
-          </details>
-        ) : (
+        {total ? (
           <div className="tbl-scroll">
-            {total ? (
-              <ItemRows items={[...fb.items, ...tt.items]} />
-            ) : (
-              <div className="empty">
-                <T th="ยังไม่มีโฆษณาที่เก็บไว้" />
-              </div>
-            )}
+            <ItemRows items={[...fb.items, ...tt.items]} lang={lang} />
+          </div>
+        ) : (
+          <div className="empty ads-empty">
+            <T th="ยังไม่มีโฆษณาที่เก็บไว้" />
+            <span className="chart-note">
+              <T th="กด Search Now บน prod เลือก FB Ads / TikTok Ads เพื่อเก็บแคมเปญแรกของคุณ" />
+            </span>
           </div>
         )}
       </div>

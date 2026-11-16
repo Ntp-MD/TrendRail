@@ -5,7 +5,7 @@
 | Variant | Vercel project | URL | Data | Writes |
 |---|---|---|---|---|
 | `mockup` | `trendrail-mockup` | `https://trendrail-mockup.vercel.app` | Fixtures only, no Supabase env | No |
-| `prod` | `trendrail` | `https://trendrail.vercel.app` | Supabase, workspace-scoped | Yes |
+| `prod` | `trendrail` | staging `https://trendrail.prod.vercel.app` → production `https://trendrail.vercel.app` | Supabase, workspace-scoped | Yes |
 | `live` | `trendrail-live` | `https://trendrail-live.vercel.app` | Retired: `/retired` notice only | No |
 
 All three projects use root directory `apps/web`, framework Next.js, and deployment protection off.
@@ -18,14 +18,18 @@ All three projects use root directory `apps/web`, framework Next.js, and deploym
 | `prod` | owner/client operations | Supabase service role | Supabase Auth (password / Google) | yes |
 | `live` | retired landing/redirect | none | none | none |
 
+Ship features to staging first and update the production domain once verified.
+
 - Demo on `https://trendrail-mockup.vercel.app` only. Never seed demo rows into prod or live.
-- The mockup project must have no Supabase env and no service key. `/live`, `/api`, `/share/*`
-  and `/join/*` redirect to `/`.
+- The mockup project must have no Supabase env and no service key. It serves `/` plus
+  `/live/*` from fixtures (no login); `/api`, `/share/*` and `/join/*` redirect to `/`.
 - Prod and live are separate Vercel projects; the live project no longer serves data or shares.
 - Keep the environment label visible: mockup shows `MOCKUP`, prod root is a mock preview and
   labels the real app at `/live`.
 
-- `APP_VARIANT` selects behavior: `mockup` → `/` only, `/live` + `/api` redirect to `/`; `live` → `/retired` for every path except `/retired` and `/api/health` when `LIVE_RETIRED=1`; `prod` → full app (default when unset).
+- `APP_VARIANT` selects behavior: `mockup` → `/` plus `/live/*` from fixtures (no login;
+  `/api`, `/share/*`, `/join/*` redirect to `/`); `live` → `/retired` for every path except
+  `/retired` and `/api/health` when `LIVE_RETIRED=1`; `prod` → full app (default when unset).
 - **mockup** has only `APP_VARIANT=mockup`; it must not receive Supabase keys.
 - **prod** has `APP_VARIANT=prod` for Production and `APP_VARIANT=live` for Preview, so preview deployments are read-only. Supabase env is available to Production + Preview.
 - **live** has `APP_VARIANT=live` and `LIVE_RETIRED=1`; no service role key. Its `/api/health`
@@ -40,6 +44,22 @@ All three projects use root directory `apps/web`, framework Next.js, and deploym
 | `trendrail-live` | `live` | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `LIVE_RETIRED=1`; `LIVE_READ_ANON` / legacy views are rollback-only |
 
 Vercel cannot run Playwright or the Python collectors; Search Now uses the local worker (prod only).
+
+Local `/live` mirrors prod only when the flag is on: add `APP_VARIANT=prod` and
+`WORKSPACES_ENABLED=1` to `apps/web/.env.local` (ignored). Without the flag
+`workspacesEnabled()` returns false and the workspace switcher/onboarding stay hidden even
+though the code is current.
+
+Run prod and mockup side by side on separate ports so the two never get mixed up
+(`next dev`/`next start` both respect `PORT`; `APP_VARIANT` selects the data source):
+
+```bash
+# localhost prod — real Supabase data, login required (APP_VARIANT=prod in .env.local)
+npm run dev -w apps/web                       # http://localhost:3000
+
+# localhost mock — fixture data, no login (override the variant + port per shell)
+$env:APP_VARIANT = "mockup"; $env:PORT = "3001"; npm run dev -w apps/web   # http://localhost:3001
+```
 - Legacy redirects: `/dashboard-live.html`, `/dashboard.html`, `/app/dashboard.html` → 307 `/live`.
 - GitHub Pages is disabled. The old static app stays under `legacy/` for the Python server.
 
@@ -163,6 +183,13 @@ Host `backend/server.py` on Fly.io, a VPS, or a tunnel only with authentication 
 the API has no user auth and the service role reaches every workspace's rows. The process needs
 Chromium for TikTok / FB Ads / TikTok Ads; YouTube + GNews only need stdlib HTTP.
 
+**Accepted risk (owner, 2026-11-16):** the destructive routes (`POST /api/clear-all`,
+`/api/clear`, `/api/prune`, `DELETE /api/trash`, `/api/items`, `/api/profiles`) stay
+unauthenticated and without a CSRF guard **while** the API binds `127.0.0.1` only
+(`runtime.HOST`); workspace scope comes from the client `X-TrendRail-Workspace` header. Do not
+expose or tunnel the API. Revisit this acceptance only if remote access is needed — then add a
+shared token on mutating routes, an `Origin` check, or server-side membership verification.
+
 ```bash
 SUPABASE_URL=https://<project>.supabase.co
 SUPABASE_SERVICE_ROLE_KEY=<server only>
@@ -171,12 +198,13 @@ SUPABASE_STRICT=1
 ALLOW_ORIGIN=https://<allowed-origin>
 ```
 
-`HOST=0.0.0.0` and `$PORT` are supported by `backend/server.py` and the `Dockerfile`. Keep
+`HOST=0.0.0.0` and `$PORT` are supported by `backend/server.py` for local/container runs. Keep
 `ALLOW_ORIGIN` narrow; never `*`. The filesystem is ephemeral: Supabase is the data store,
 and TikTok/Facebook sessions need a persistent disk or public mode.
 
-The old Render service (`social-tracker-api`) must be disabled: it has no auth and would now
-expose every workspace's data.
+The old Render service (`social-tracker-api`) is gone — removed from the Render workspace
+(verified 2026-11-16) and `Dockerfile`/`render.yaml` deleted, so the no-auth public API can no
+longer be deployed. The Python API now runs locally only (`127.0.0.1`).
 
 ## Local workers
 

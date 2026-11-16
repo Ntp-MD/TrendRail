@@ -106,6 +106,15 @@ def scope_key(keyword: str) -> str:
     return f"keyword:{keyword}"
 
 
+def keyword_key(keyword: str) -> str:
+    """Identity filter for `items.keyword_key` (generated: btrim/collapse/lower).
+
+    Matching on the normalized key stops a re-collect under different casing ("Nvidia" vs
+    "nvidia") from inserting a second row for the same canonical URL.
+    """
+    return " ".join(keyword.split()).lower()
+
+
 def _in_list(values: list[str]) -> str:
     # shortcut: one filter per run; max_records caps a run at 100
     return "in.(" + ",".join(f"%22{quote(value, safe='')}%22" for value in values) + ")"
@@ -154,7 +163,7 @@ def _existing_items(user_id: str, keyword: str, urls: list[str]) -> dict[str, di
             "GET",
             "items?select=id,canonical_url,deleted_at,record_id"
             f"&user_id=eq.{quote(user_id)}{_workspace_filter()}"
-            f"&keyword=eq.{quote(keyword)}"
+            f"&keyword_key=eq.{quote(keyword_key(keyword))}"
             f"&canonical_url={_in_list(urls)}",
         )
         or []
@@ -230,7 +239,8 @@ def _update_items(user: str, keyword: str, records: list[CollectorRecord]) -> No
     for (score, metric), urls in groups.items():
         db._request(
             "PATCH",
-            f"items?user_id=eq.{quote(user)}{_workspace_filter()}&keyword=eq.{quote(keyword)}"
+            f"items?user_id=eq.{quote(user)}{_workspace_filter()}"
+            f"&keyword_key=eq.{quote(keyword_key(keyword))}"
             f"&deleted_at=is.null&canonical_url={_in_list(urls)}",
             {"score": score, "metric": metric},
         )
@@ -375,7 +385,7 @@ def _save_data(
     inserted_items = _post(
         "items",
         list(new_rows.values()),
-        _conflict("user_id,keyword,canonical_url"),
+        _conflict("user_id,keyword_key,canonical_url"),
         "id,canonical_url",
         resolution="ignore-duplicates",
     )

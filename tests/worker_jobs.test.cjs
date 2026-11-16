@@ -25,19 +25,13 @@ const runner = load("apps/worker/src/job-runner.ts");
 function job(over = {}) {
   return {
     id: 7,
-    kind: "collect",
-    payload: {
-      connector_id: "gdelt_doc",
-      scope: { keyword: "SEO" },
-      mode: "manual",
-      max_records: 50,
-      dry_run: true,
-    },
+    kind: "fetch",
+    payload: { q: "SEO", sources: ["youtube"] },
     ...over,
   };
 }
 
-function deps({ response, requests = [], patches = [], collectorWrites = true, maxAttempts = 3 } = {}) {
+function deps({ response, requests = [], patches = [], maxAttempts = 3 } = {}) {
   return {
     fetch: async (url, init) => {
       requests.push({
@@ -51,7 +45,6 @@ function deps({ response, requests = [], patches = [], collectorWrites = true, m
       patches.push({ id, body });
     },
     api: "http://127.0.0.1:8000",
-    collectorWrites,
     maxAttempts,
   };
 }
@@ -62,25 +55,6 @@ function ok(body) {
     headers: { "Content-Type": "application/json" },
   });
 }
-
-test("collect jobs send the job id and the write switch", async () => {
-  const requests = [];
-  const patches = [];
-  await runner.runJob(
-    job(),
-    1,
-    deps({ response: ok({ counters: { written: 1 } }), requests, patches }),
-  );
-
-  assert.equal(requests[0].url, "http://127.0.0.1:8000/api/collect");
-  assert.equal(requests[0].body.job_id, 7);
-  assert.equal(requests[0].body.dry_run, false);
-  assert.equal(requests[0].body.connector_id, "gdelt_doc");
-  assert.equal(patches[0].body.status, "done");
-  assert.equal(patches[0].body.progress, 4);
-  assert.equal(patches[0].body.total, 4);
-  assert.equal(patches[0].body.lease_owner, null);
-});
 
 test("workspace jobs send the workspace header and scope", async () => {
   const requests = [];
@@ -94,16 +68,6 @@ test("workspace jobs send the workspace header and scope", async () => {
     "11111111-1111-1111-1111-111111111111",
   );
   assert.equal(requests[0].body.workspace_id, "11111111-1111-1111-1111-111111111111");
-});
-
-test("dry runs keep dry_run true when writes are disabled", async () => {
-  const requests = [];
-  await runner.runJob(
-    job(),
-    1,
-    deps({ response: ok({}), requests, collectorWrites: false }),
-  );
-  assert.equal(requests[0].body.dry_run, true);
 });
 
 test("a cancelled response is terminal and not retried", async () => {
@@ -132,7 +96,7 @@ test("failures requeue until the attempt limit", async () => {
   assert.match(patches[1].body.error, /fetch 500: boom/);
 });
 
-test("non-collect jobs do not add a job id", async () => {
+test("fetch jobs do not add a job id or dry_run", async () => {
   const requests = [];
   await runner.runJob(
     { id: 7, kind: "fetch", payload: { q: "SEO", sources: ["youtube"] } },

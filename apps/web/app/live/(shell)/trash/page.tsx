@@ -1,3 +1,6 @@
+import Link from "next/link";
+
+import { ConfirmForm } from "@/components/live/confirm-form";
 import { ItemRows } from "@/components/live/item-rows";
 import { queryItems } from "@/lib/data/items-query";
 
@@ -5,8 +8,16 @@ import { purgeItem, restoreItem } from "../items/actions";
 
 export const dynamic = "force-dynamic";
 
-export default async function TrashPage() {
-  const data = await queryItems({ state: "trash", pageSize: 100 });
+const PAGE_SIZE = 50;
+
+export default async function TrashPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ page?: string }>;
+}) {
+  const sp = await searchParams;
+  const page = Math.max(1, Number(sp.page) || 1);
+  const data = await queryItems({ state: "trash", page, pageSize: PAGE_SIZE });
   return (
     <section className="page active" id="page-trash">
       <h2 className="visually-hidden">Trash</h2>
@@ -15,7 +26,7 @@ export default async function TrashPage() {
           <h3>Trash ({data.total.toLocaleString("en-US")})</h3>
           <span className="chart-note">Restore or delete permanently</span>
         </div>
-        <div className="tbl-scroll">
+        <div className="tbl-scroll tbl-tall">
           {data.items.length ? (
             <ItemRows
               items={data.items}
@@ -26,11 +37,16 @@ export default async function TrashPage() {
                       Restore
                     </button>
                   </form>
-                  <form action={purgeItem.bind(null, item.id!)}>
+                  <ConfirmForm
+                    action={purgeItem.bind(null, item.id!)}
+                    title="Delete forever"
+                    message="This permanently removes the item from the database. It cannot be undone."
+                    confirmLabel="Delete forever"
+                  >
                     <button className="mini-btn danger" type="submit">
                       Delete forever
                     </button>
-                  </form>
+                  </ConfirmForm>
                 </div>
               )}
             />
@@ -38,6 +54,21 @@ export default async function TrashPage() {
             <div className="empty">Trash is empty.</div>
           )}
         </div>
+        {data.pages > 1 ? (
+          <div className="pager">
+            <span>
+              Page {data.page} / {data.pages} · {PAGE_SIZE} items
+            </span>
+            <div className="pager-btns">
+              {data.page > 1 ? (
+                <Link href={`/live/trash?page=${data.page - 1}`}>← Previous</Link>
+              ) : null}
+              {data.page < data.pages ? (
+                <Link href={`/live/trash?page=${data.page + 1}`}>Next →</Link>
+              ) : null}
+            </div>
+          </div>
+        ) : null}
       </div>
     </section>
   );

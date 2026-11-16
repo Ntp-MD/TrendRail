@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 
-import { useT } from "@/components/i18n/language-provider";
+import { useLang, useT } from "@/components/i18n/language-provider";
 import type { Scope } from "@/lib/data/scope";
+import { trTemplate } from "@/lib/i18n";
 
 const RANGES: [number, string][] = [
   [7, "7 วัน"],
@@ -26,6 +27,7 @@ export function ContextBar({
   hidden?: Record<string, string>;
 }) {
   const t = useT();
+  const lang = useLang();
   const rangeLabel = t(scope.rangeLabel);
 
   return (
@@ -81,7 +83,9 @@ export function ContextBar({
       </Link>
       <span className="context-scope">
         {t("กำลังดู")} <b>{t(scope.label)}</b> · {rangeLabel}
-        {typeof total === "number" ? ` · ${total.toLocaleString("en-US")} ${t("รายการ")}` : ""}
+        {typeof total === "number"
+          ? ` · ${trTemplate(lang, "{count} รายการ", { count: total.toLocaleString("en-US") })}`
+          : ""}
       </span>
     </form>
   );

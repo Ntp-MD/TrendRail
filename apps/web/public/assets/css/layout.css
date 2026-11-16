@@ -694,14 +694,11 @@
         margin-right: auto;
       }
       .tbl-head .tbl-tabs {
-        flex: 1 1 0;
+        flex: 1 1 auto;
         min-width: 0;
-        flex-wrap: nowrap;
-        overflow-x: auto;
-        scrollbar-width: none;
-      }
-      .tbl-head .tbl-tabs::-webkit-scrollbar {
-        display: none;
+        flex-wrap: wrap;
+        overflow: visible;
+        row-gap: 6px;
       }
       .tbl-tabs .chip {
         padding: 3px 9px;
@@ -758,8 +755,8 @@
         margin-top: 12px;
       }
       .kpi .delta {
-        margin-top: auto;
-        padding-top: 12px;
+        margin-top: 12px;
+        padding-top: 0;
       }
       .kpi .top-title {
         margin-top: 6px;
@@ -882,8 +879,8 @@
         gap: 10px;
       }
       .inv .amount {
-        margin-top: auto;
-        padding-top: 14px;
+        margin-top: 12px;
+        padding-top: 0;
       }
       .inv .sub {
         margin-top: 4px;
@@ -3222,6 +3219,48 @@
   gap: 8px;
   margin: 0 0 14px;
 }
+/* Named filter views (localStorage, per workspace). */
+.saved-views {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: -6px 0 14px;
+}
+.saved-view {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.saved-view-link {
+  border-radius: 7px 0 0 7px;
+}
+.saved-view-remove {
+  border: 1px solid var(--line-2);
+  border-left: 0;
+  border-radius: 0 7px 7px 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1;
+  padding: 5px 7px;
+  cursor: pointer;
+}
+.saved-view-remove:hover { color: var(--red); border-color: var(--red-soft, #fde2e1); }
+.saved-view-save {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.saved-view-save input {
+  padding: 6px 8px;
+  border: 1px solid var(--line-2);
+  border-radius: 7px;
+  background: var(--panel);
+  color: var(--text);
+  font-size: 12px;
+}
+.saved-view-add { font-size: 12px; padding: 6px 10px; }
 .snapshot-stats {
   display: flex;
   flex-wrap: wrap;
@@ -3309,6 +3348,31 @@
   color: var(--muted);
   font-size: 12px;
   line-height: 1.55;
+}
+/* Ads: stretch the card to fill the viewport so the table uses the space below it.
+   Nothing in the shell passes height down (#live-content/.page are display:block), so the
+   card sized to its content and left the rest of the screen empty. Scoped to the ads page
+   via :has() so no other page's layout changes. */
+#live-content:has(#page-ads) {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+#page-ads {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+#page-ads > .card {
+  flex: 1;
+  min-height: 0;
+}
+#page-ads .tbl-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
 }
 .ads-gate b {
   color: var(--text);
@@ -3405,12 +3469,12 @@
 
 /* Phase 6 UX: planned badges in the demo, nav focus visibility. Tokens only. */
 .planned-chip {
-  margin-left: 6px;
-  padding: 1px 7px;
+  margin-left: 4px;
+  padding: 0 5px;
   border: 1px solid var(--line);
   border-radius: 999px;
   color: var(--muted);
-  font-size: 10px;
+  font-size: 9.5px;
   font-weight: 700;
   line-height: 1.5;
   white-space: nowrap;
@@ -3688,6 +3752,9 @@
 .toast-error .toast-icon { background: var(--red-soft, #fde2e1); color: var(--red); }
 .toast-info .toast-icon { background: var(--blue-soft, #e2ecff); color: var(--blue, var(--link)); }
 .toast-message { flex: 1; line-height: 1.4; }
+.toast-action { border: 1px solid var(--line-2); background: transparent; color: var(--link); font-size: 12px; font-weight: 600; line-height: 1; cursor: pointer; padding: 6px 10px; border-radius: 7px; flex: none; }
+.toast-action:hover { border-color: var(--link); }
+.toast-action:disabled { opacity: 0.6; cursor: default; }
 .toast-close { border: 0; background: transparent; color: var(--muted); font-size: 18px; line-height: 1; cursor: pointer; padding: 2px 4px; }
 @keyframes toast-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
 @media (prefers-reduced-motion: reduce) { .toast { animation: none; } }
@@ -3715,6 +3782,7 @@
   color: var(--text);
   box-shadow: var(--shadow-lg, 0 24px 70px rgba(0, 0, 0, 0.28));
 }
+.onboarding-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .onboarding-eyebrow { color: var(--green); font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
 .onboarding-dialog h2 { margin: 4px 0 4px; font-size: 20px; }
 .onboarding-copy { margin: 0 0 14px; color: var(--muted); font-size: 13px; }
@@ -3787,6 +3855,17 @@
 .roadmap-planned { background: var(--blue, var(--link)); }
 .roadmap-manual { background: var(--purple, var(--link)); }
 .roadmap-removed { background: var(--red); }
+/* What a user must bring to connect a planned source (account vs their own API key). */
+.src-req-badge {
+  display: inline-block;
+  padding: 3px 8px;
+  border: 1px solid var(--line-2);
+  border-radius: 6px;
+  background: var(--panel-2);
+  color: var(--text);
+  font-size: 11px;
+  font-weight: 600;
+}
 
 /* ---------------------------------------------------------------------------
    Settings forms: one field rhythm, compact primary actions (UI sweep 2).
@@ -3802,6 +3881,15 @@
 .workspace-form details { display:flex; flex-direction:column; gap:12px; }
 .workspace-form details > summary { align-self:flex-start; }
 .card-head .chart-note { font-size:11.5px; font-weight:500; }
+/* Long explanatory notes: .chart-note is nowrap for chart legends, these must wrap. */
+.chart-note-wrap { white-space: normal; line-height: 1.55; }
+/* Narrow screens: header actions and the per-page control wrap under the title instead of
+   overflowing the card (All items was 568px wide on a 390px phone). */
+@media (max-width: 760px) {
+  .card-head .row-actions { flex-wrap: wrap; white-space: normal; row-gap: 8px; }
+  .per-page { margin-left: 0; }
+  .workspace-menu > summary { min-height: 44px; }
+}
 .main > .card + .card { margin-top:18px; }
 
 /* Ads page: one callout and a proper disclosure instead of nested yellow boxes. */
@@ -3815,7 +3903,25 @@
 .ads-gate[open] > summary::before { content:"\25BE"; }
 
 /* List pages: quick range chips and pagination share one rhythm. */
-.quick-dates { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin-top:10px; }
+/* Quick date ranges sit inside the "ถึง" filter cell, under its date input. No top margin:
+   the parent label's flex gap already spaces it from the input. */
+/* Quick date ranges: own filter cell (caption above a row of chips), aligned with the
+   other fields instead of a full-width row below the form. */.quick-dates {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: .03em;
+  text-transform: uppercase;
+}
+.quick-dates-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+/* Per-page size lives in the Results header (a display control, not a filter). */
+.per-page { display: flex; align-items: center; gap: 5px; margin-left: 6px; }
+.per-page-label { color: var(--muted); font-size: 10.5px; font-weight: 700; letter-spacing: .03em; text-transform: uppercase; }
+.per-page .chip.qd { padding: 4px 8px; font-size: 11px; }
 .pager { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:14px 2px 2px; color:var(--muted); font-size:12px; }
 .pager-btns { display:flex; align-items:center; gap:8px; }
 
@@ -3870,8 +3976,93 @@
   .items-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 520px) {
-  .items-filters { grid-template-columns: 1fr; }
+  /* Two columns beat one: nine stacked fields pushed the first result 700px down. */
+  .items-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .items-filters .btn { width: 100%; }
+}
+
+/* Items table (UX audit 2026-11-16): fixed columns so one 2 KB ad-copy title cannot push
+   Reach, Signal, Link and the row actions off the screen. */
+#page-items .tbl-scroll table {
+  table-layout: fixed;
+  width: 100%;
+  min-width: 940px;
+}
+#page-items .tbl-scroll .sel-cell { width: 34px; }
+#page-items .tbl-scroll .col-source { width: 136px; }
+#page-items .tbl-scroll .col-metric { width: 126px; }
+#page-items .tbl-scroll .col-signal { width: 92px; }
+#page-items .tbl-scroll .col-link { width: 84px; }
+#page-items .tbl-scroll .col-actions { width: 196px; }
+#page-items .tbl-scroll .col-title { overflow: hidden; }
+#page-items .tbl-scroll .row-title {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (max-width: 1100px) {
+  /* Narrow desktop/tablet: drop the redundant Link column and the band pill so the
+     title, Reach and row actions fit without side-scrolling. */
+  #page-items .tbl-scroll .col-link,
+  #page-items .tbl-scroll .col-signal { display: none; }
+  #page-items .tbl-scroll table { min-width: 0; }
+}
+@media (max-width: 920px) {
+  /* Tablet and phone: the shell is already touch mode, so stack the row instead of
+     side-scrolling a cut-off Manage column. */
+  #page-items .tbl-scroll table {
+    table-layout: auto;
+    min-width: 0;
+  }
+  #page-items .tbl-scroll .col-metric,
+  #page-items .tbl-scroll .col-signal,
+  #page-items .tbl-scroll .col-link,
+  #page-items .tbl-scroll .col-actions,
+  #page-items .tbl-scroll .col-source .src-name { display: none; }
+  #page-items .tbl-scroll .col-title { overflow: visible; }
+  #page-items .tbl-scroll .row-title {
+    display: -webkit-box;
+    overflow: hidden;
+    white-space: normal;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+  #page-items .row-actions-row { display: table-row; }
+  #page-items .row-actions-row td {
+    padding-top: 0;
+    border-top: 0;
+  }
+  #page-items .row-actions-row .row-actions {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: 8px;
+  }
+  #page-items .row-actions-row .mini-btn {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+  }
+}
+@media (max-width: 600px) {
+  #page-items .tbl-scroll th,
+  #page-items .tbl-scroll td {
+    padding-left: 6px;
+    padding-right: 6px;
+  }
+}
+
+/* Stacked rows: the Reach column is hidden, so show the metric under the title. */
+#page-items .row-metric-inline { display: none; }
+@media (max-width: 920px) {
+  #page-items .row-metric-inline {
+    display: inline;
+    margin-left: 6px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  #page-items .row-channel + .row-metric-inline::before { content: "· "; }
 }
 
 /* Mobile bar chart: scroll horizontally instead of squeezing six labels. */
@@ -3928,3 +4119,107 @@
     overflow: auto;
   }
 }
+/* ---------------------------------------------------------------------------
+   Data tables: fixed column widths + clamped titles so one long ad-copy title
+   cannot push Reach / Signal / Link / actions out of the card. Items keeps its
+   own column set (see #page-items rules above).
+   --------------------------------------------------------------------------- */
+.tbl-scroll table:not(.heatmap) { table-layout: fixed; width: 100%; }
+.tbl-scroll .sel-cell { width: 34px; }
+.tbl-scroll .col-source { width: 122px; }
+.tbl-scroll .col-metric { width: 110px; white-space: nowrap; }
+.tbl-scroll .col-signal { width: 86px; }
+.tbl-scroll .col-link { width: 74px; }
+.tbl-scroll .col-actions { width: 196px; }
+.tbl-scroll .col-title { overflow: hidden; }
+.tbl-scroll .row-title {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (max-width: 600px) {
+  .tbl-scroll table:not(.heatmap) { table-layout: auto; }
+  .tbl-scroll .col-title { overflow: visible; }
+  .tbl-scroll .row-title {
+    display: -webkit-box;
+    overflow: hidden;
+    white-space: normal;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+}
+/* ---------------------------------------------------------------------------
+   Design polish pass (2026-11-16): shared component fixes from the headless
+   audit of every route at 1440/1024/768/390 in light and dark.
+   --------------------------------------------------------------------------- */
+/* ItemRows renders a Reach span for stacked rows; only show it where the Reach
+   column is actually hidden (otherwise a stray dash leaks under the title). */
+.row-metric-inline { display: none; }
+@media (max-width: 600px) {
+  .tbl-scroll .row-metric-inline {
+    display: inline;
+    margin-left: 6px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .tbl-scroll .row-channel + .row-metric-inline::before { content: "· "; }
+}
+/* Source tabs: wrap instead of clipping the last label ("YouTu"). */
+.tbl-tabs { flex-wrap: wrap; overflow: visible; }
+.tbl-tabs a.active { color: var(--side-active-text); }
+/* Terms/archive filter buttons sat in equal 1fr tracks and stretched to banners. */
+.items-filters > .btn { justify-self: start; }
+/* Settings share-link checkbox: the form's input rules made it a 36px square. */
+.workspace-form label.perm-option { flex-direction: row; align-items: center; }
+.workspace-form .perm-option input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+  margin: 0;
+  accent-color: var(--action);
+}
+/* Long explanation lines inside source cards wrap instead of clipping mid-word. */
+.src-detail.src-wrap { white-space: normal; line-height: 1.5; }
+/* Trash: no fixed height so rows are not sliced by the card edge. */
+.tbl-scroll.tbl-tall { max-height: none; }
+
+/* All items filters: 5 fields on one row; the action row holds the range chips on the
+   left and the two buttons on the right, so nothing sits in a ragged orphan cell. */
+#page-items .items-filters { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+#page-items .items-filters .filter-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: space-between;
+}
+#page-items .items-filters .filter-actions .quick-dates { flex-direction: row; }
+#page-items .items-filters .quick-dates-chips { flex-wrap: nowrap; min-height: 38px; align-items: center; }
+#page-items .items-filters .filter-buttons { display: flex; gap: 8px; margin-left: auto; }
+#page-items .items-filters .filter-buttons .btn { height: 38px; min-height: 38px; }
+@media (max-width: 1100px) {
+  #page-items .items-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #page-items .items-filters .filter-actions { flex-wrap: wrap; }
+}
+@media (max-width: 520px) {
+  #page-items .items-filters .quick-dates-chips { flex-wrap: wrap; }
+  #page-items .items-filters .filter-buttons { flex: 1; }
+  #page-items .items-filters .filter-buttons .btn { flex: 1; }
+}
+/* Legal cookie table on a phone: fade the right edge so the horizontal scroll reads as
+   scrollable instead of clipped (the table is 560px inside a 326px column). */
+.legal-table-wrap {
+  overflow-x: auto;
+  scrollbar-width: thin;
+  -webkit-mask-image: linear-gradient(to right, #000 0, #000 88%, transparent 100%);
+  mask-image: linear-gradient(to right, #000 0, #000 88%, transparent 100%);
+}
+/* Final rhythm pass: cards in a row keep their content height instead of stretching into
+   empty white space; the source chart drops empty tracks; an empty chart shrinks. */
+.bottom { align-items: start; }
+.bar-track { background: transparent; }
+.bar-fill { min-height: 6px; border-radius: 5px 5px 0 0; }
+.extra .line-box:has(> .empty) { min-height: 0; padding: 6px 0; }
+.extra .line-box:has(> .empty) .empty { padding: 10px 8px; }

@@ -327,3 +327,31 @@ test("guide flags a scope above the row cap", async () => {
   assert.equal(response.headers.get("x-trendrail-export-truncated"), "1");
   assert.match(await response.text(), /capped at 10,000 rows/);
 });
+
+test("JSON export route rejects callers without exports.run", async () => {
+  const queryItems = async () => ({ items: [item()] });
+  const { GET } = load("apps/web/app/api/export/route.ts", {
+    "@/lib/data/items-query": { queryItems },
+    "@/lib/workspaces/scoped": {
+      requireWorkspacePermission: async () => {
+        throw new Error("permission denied: exports.run");
+      },
+    },
+  });
+  const response = await GET();
+  assert.equal(response.status, 403);
+  assert.equal(await response.text(), "Forbidden");
+});
+
+test("JSON export route serves the backup payload when permitted", async () => {
+  const { GET } = load("apps/web/app/api/export/route.ts", {
+    "@/lib/data/items-query": { queryItems: async () => ({ items: [item()] }) },
+    "@/lib/workspaces/scoped": { requireWorkspacePermission: async () => {} },
+  });
+  const response = await GET();
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get("content-disposition"), /social-tracker-export\.json/);
+  const payload = await response.json();
+  assert.equal(payload.format, "social-tracker.items");
+  assert.equal(payload.count, 1);
+});

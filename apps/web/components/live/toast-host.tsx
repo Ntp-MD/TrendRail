@@ -1,7 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 
+import { restoreItems } from "@/app/live/(shell)/items/actions";
 import { TOAST_COOKIE, type Toast } from "@/lib/toast-core";
 
 const SHOW_MS = 4200;
@@ -10,6 +11,7 @@ const SHOW_MS = 4200;
 export function ToastHost({ toast }: { toast: Toast | null }) {
   const [current, setCurrent] = useState<Toast | null>(toast);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [pending, startTransition] = useTransition();
 
   const clearCookie = useCallback(() => {
     document.cookie = `${TOAST_COOKIE}=; Max-Age=0; path=/`;
@@ -19,6 +21,15 @@ export function ToastHost({ toast }: { toast: Toast | null }) {
     setCurrent(null);
     clearCookie();
   }, [clearCookie]);
+
+  const undo = useCallback(() => {
+    const ids = current?.action?.ids;
+    if (!ids?.length) return;
+    startTransition(async () => {
+      await restoreItems(ids);
+      dismiss();
+    });
+  }, [current, dismiss]);
 
   useEffect(() => {
     setCurrent(toast);
@@ -38,6 +49,17 @@ export function ToastHost({ toast }: { toast: Toast | null }) {
         {current.kind === "success" ? "✓" : current.kind === "error" ? "!" : "i"}
       </span>
       <span className="toast-message">{current.message}</span>
+      {current.action ? (
+        <button
+          className="toast-action"
+          type="button"
+          onClick={undo}
+          disabled={pending}
+          aria-label={current.action.label}
+        >
+          {pending ? "…" : current.action.label}
+        </button>
+      ) : null}
       <button className="toast-close" type="button" onClick={dismiss} aria-label="Dismiss">
         ×
       </button>

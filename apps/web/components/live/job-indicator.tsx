@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { cancelActiveJob } from "@/app/live/(shell)/settings/actions";
+import { useLang, useT } from "@/components/i18n/language-provider";
 import {
   canCancel,
   type FeedbackJob,
@@ -22,6 +23,8 @@ export function JobIndicator({ writable }: { writable: boolean }) {
 }
 
 function JobIndicatorInner() {
+  const lang = useLang();
+  const t = useT();
   const search = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
@@ -70,7 +73,7 @@ function JobIndicatorInner() {
             setJob(current);
             if (isTerminal(current.status)) {
               dismissed.current.add(current.id);
-              setToast({ text: jobToast(current), href: jobHref(current) });
+              setToast({ text: jobToast(current, lang), href: jobHref(current) });
               setJob(null);
               setJobId(null);
               if (paramId) router.replace(pathname, { scroll: false });
@@ -88,7 +91,7 @@ function JobIndicatorInner() {
       stop = true;
       clearTimeout(timer);
     };
-  }, [jobId, paramId, pathname, router]);
+  }, [jobId, paramId, pathname, router, lang]);
 
   useEffect(() => {
     if (!toast) return;
@@ -100,7 +103,7 @@ function JobIndicatorInner() {
     <form action={cancelActiveJob}>
       <input type="hidden" name="id" value={job.id} />
       <button className="job-chip-cancel" type="submit">
-        ยกเลิก
+        {t("ยกเลิก")}
       </button>
     </form>
   );
@@ -110,7 +113,7 @@ function JobIndicatorInner() {
       {job ? (
         <span className="job-chip" role="status" aria-live="polite">
           <i aria-hidden="true" />
-          {jobStatusLabel(job.status)}
+          {jobStatusLabel(job.status, lang)}
           {job.total > 0 ? ` ${job.progress}/${job.total}` : ""}
           {cancel}
         </span>
@@ -118,8 +121,8 @@ function JobIndicatorInner() {
       {toast ? (
         <div className="job-toast" role="status" aria-live="polite">
           <span>{toast.text}</span>
-          <Link href={toast.href}>ดูผลลัพธ์</Link>
-          <button type="button" onClick={() => setToast(null)} aria-label="ปิด">
+          <Link href={toast.href}>{t("ดูผลลัพธ์")}</Link>
+          <button type="button" onClick={() => setToast(null)} aria-label={t("ปิด")}>
             ✕
           </button>
         </div>

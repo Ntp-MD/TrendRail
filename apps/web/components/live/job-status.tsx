@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 
+import { useT } from "@/components/i18n/language-provider";
+
 type JobState = {
   job: { id: number; status: string; progress: number; total: number; error: string | null } | null;
   worker: { online: boolean; lastSeen: string | null };
@@ -16,6 +18,7 @@ const LABELS: Record<string, string> = {
 };
 
 export function JobStatus({ jobId }: { jobId: number }) {
+  const t = useT();
   const [state, setState] = useState<JobState | null>(null);
 
   useEffect(() => {
@@ -50,7 +53,7 @@ export function JobStatus({ jobId }: { jobId: number }) {
         : "";
   const cancelHint =
     job.status === "queued" || job.status === "running"
-      ? "ยกเลิกได้จากแถบด้านบนหรือ Settings → ประวัติงานเก็บข้อมูล"
+      ? t("ยกเลิกได้จากแถบด้านบนหรือ Settings → ประวัติงานเก็บข้อมูล")
       : "";
 
   return (

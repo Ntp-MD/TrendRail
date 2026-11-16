@@ -6,7 +6,7 @@ const path = require("node:path");
 const test = require("node:test");
 const ts = require("typescript");
 
-function load(relativePath) {
+function load(relativePath, mocks = {}) {
   const filename = path.resolve(__dirname, "..", relativePath);
   const source = fs.readFileSync(filename, "utf8");
   const compiled = ts.transpileModule(source, {
@@ -15,13 +15,24 @@ function load(relativePath) {
   const loaded = new Module(filename, module);
   loaded.filename = filename;
   loaded.paths = module.paths;
+  loaded.require = (id) => {
+    if (Object.hasOwn(mocks, id)) return mocks[id];
+    return require(id);
+  };
   loaded._compile(compiled, filename);
   return loaded.exports;
 }
 
+// job-feedback.ts imports the i18n helpers through the "@/lib/..." alias, which the bare
+// CommonJS require cannot resolve; map it to the real module so tr/trTemplate run for real.
+const i18n = load("apps/web/lib/i18n.ts");
 const { canCancel, isTerminal, jobHref, jobStatusLabel, jobToast } = load(
   "apps/web/lib/job-feedback.ts",
+  { "@/lib/i18n": i18n },
 );
+
+// Thai is the source copy, so tr(..., "th") returns the source string verbatim.
+const TH = "th";
 
 function job(over = {}) {
   return {
@@ -52,12 +63,12 @@ test("terminal statuses are recognised once", () => {
 
 test("toast copy reports completion, cancellation and errors", () => {
   assert.equal(
-    jobToast(job({ status: "done", progress: 10, total: 10 })),
+    jobToast(job({ status: "done", progress: 10, total: 10 }), TH),
     "เก็บข้อมูลเสร็จแล้ว · 10/10 รายการ",
   );
-  assert.equal(jobToast(job({ status: "cancelled" })), "ยกเลิกงานแล้ว");
-  assert.match(jobToast(job({ status: "error", error: "boom" })), /ผิดพลาด · boom/);
-  assert.equal(jobStatusLabel("queued"), "รอคิว");
+  assert.equal(jobToast(job({ status: "cancelled" }), TH), "ยกเลิกงานแล้ว");
+  assert.match(jobToast(job({ status: "error", error: "boom" }), TH), /ผิดพลาด · boom/);
+  assert.equal(jobStatusLabel("queued", TH), "รอคิว");
 });
 
 test("toast links back to the affected scope", () => {

@@ -31,9 +31,10 @@ collection comes from an explicit action. The `items_lineage` migration was **ap
 2026-11-14**: `keyword_key` is populated for every row (no keyword variants collide),
 `items.record_id` exists, the collector projection writes it on insert and repairs existing
 linked rows, and `scripts/backfill_record_ids.py` filled the 13 pre-existing links. The
-unique `(user_id, keyword_key, canonical_url)` index stays disabled: 5 legacy pairs use
-`Nvidia` and `nvidia` for the same URL, so that cleanup is an owner decision. Still open:
-porting the remaining legacy sources onto the contract.
+identity cleanup shipped **2026-11-16**: `scripts/dedupe_items.py` merged the 5 legacy
+`Nvidia`/`nvidia` pairs and `20261116000000_items_keyword_key_unique.sql` enforces
+`unique (workspace_id, keyword_key, canonical_url)`; writers now upsert on `keyword_key`.
+Still open: porting the remaining legacy sources onto the contract.
 
 ## 1. Principles
 

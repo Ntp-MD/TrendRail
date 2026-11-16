@@ -2,7 +2,7 @@
 
 > **Current mode:** `backend/server.py` uses `backend/db.py` when `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` + `SUPABASE_USER_ID` are set; otherwise it uses local `data/*.json`. The browser never gets the service key. The Next app reads/writes through the service role on the server; access is gated by workspace membership, not by `auth.uid()` RLS from the browser. The Python API scopes each request with `X-TrendRail-Workspace` (see Workspaces below).
 >
-> Schema is append-only under `supabase/migrations/`. Applied through 2026-11-15: `…_init` → `…_jobs` → `…_live_read_views` → `…_collectors` → `…_collector_sources` → `…_items_lineage` → `20261115000000_workspaces.sql` → `20261115000100_workspace_shares.sql` → `20261115000200_invite_auth.sql`. Postgres 15, RLS on every table; data-table policies check workspace membership/permission.
+> Schema is append-only under `supabase/migrations/`. Applied through 2026-11-16: `…_init` → `…_jobs` → `…_live_read_views` → `…_collectors` → `…_collector_sources` → `…_items_lineage` → `20261115000000_workspaces.sql` → `20261115000100_workspace_shares.sql` → `20261115000200_invite_auth.sql` → `20261116000000_items_keyword_key_unique.sql`. Postgres 15, RLS on every table; data-table policies check workspace membership/permission.
 
 ## Mapping from `data/*.json`
 
@@ -99,10 +99,18 @@ The collector framework writes canonical rows first, then the `items` projection
 - `items.record_id` references `collector_records(id)`; the collector projection fills it
   on insert and repairs null lineage for linked rows on the next run
   (`python scripts/backfill_record_ids.py` for old rows).
-- The generated `items.keyword_key` index stays `(user_id, keyword_key)` legacy; the workspace
-  migration added the enforced `(workspace_id, keyword, canonical_url)` unique constraint.
-  `keyword` is still display-cased, so the older `Nvidia`/`nvidia` decision applies only to
-  legacy rows.
+- Identity: `20261116000000_items_keyword_key_unique.sql` is applied. The unique index
+  `items_workspace_keyword_key_url_key` enforces `(workspace_id, keyword_key, canonical_url)`,
+  so casing/whitespace variants are one row. It is deliberately global (trashed rows keep their
+  slot, matching the collector's trash skip).
+- Cleanup that preceded it (2026-11-16): logical backup `data/backups/backup-20261116T083849Z`,
+  then `scripts/dedupe_items.py --apply` merged the 5 legacy `Nvidia`/`nvidia` pairs (deleted
+  rows archived to `data/backups/dedupe-deleted-20261116T083917Z.json`), preflight reported 0
+  duplicate groups, index created.
+- Writers now upsert on the normalized key: `backend/collectors/store.py` and
+  `backend/db.py` pass `user_id,keyword_key,canonical_url` to their workspace-aware conflict
+  helper (which swaps in `workspace_id`), and the manual-add form uses
+  `workspace_id,keyword_key,canonical_url`. Collector reads already filter by `keyword_key`.
 
 ## Notes
 

@@ -40,8 +40,8 @@ export async function createItem(form: FormData): Promise<void> {
       },
       {
         onConflict: scope.workspaceId
-          ? "workspace_id,keyword,canonical_url"
-          : "user_id,keyword,canonical_url",
+          ? "workspace_id,keyword_key,canonical_url"
+          : "user_id,keyword_key,canonical_url",
       },
     );
   if (error) throw new Error(error.message);
@@ -69,17 +69,24 @@ export async function archiveItem(id: string): Promise<void> {
 }
 
 export async function restoreItem(id: string): Promise<void> {
+  await restoreItems([id]);
+}
+
+/** Restore one or more soft-deleted items back to active (used by the undo toast). */
+export async function restoreItems(ids: string[]): Promise<void> {
+  if (!ids.length) return;
   assertWritable();
   await requireWorkspacePermission("items.manage");
   const scope = await writeScope();
   const { error } = await supabaseAdmin()
     .from("items")
     .update({ archived_at: null, deleted_at: null })
-    .eq("id", id)
+    .in("id", ids)
     .eq(scope.workspaceId ? "workspace_id" : "user_id", scope.workspaceId ?? scope.ownerId);
   if (error) throw new Error(error.message);
   await flashToast("Item restored");
   revalidatePath("/live");
+  revalidatePath("/live/items");
   revalidatePath("/live/archive");
   revalidatePath("/live/trash");
 }
@@ -94,7 +101,10 @@ export async function deleteItem(id: string): Promise<void> {
     .eq("id", id)
     .eq(scope.workspaceId ? "workspace_id" : "user_id", scope.workspaceId ?? scope.ownerId);
   if (error) throw new Error(error.message);
-  await flashToast("Item moved to trash");
+  await flashToast("Item moved to trash", "success", {
+    label: "Undo",
+    ids: [id],
+  });
   revalidatePath("/live");
   revalidatePath("/live/items");
   revalidatePath("/live/archive");
@@ -170,7 +180,10 @@ export async function bulkDelete(form: FormData): Promise<void> {
     .in("id", list)
     .eq(scope.workspaceId ? "workspace_id" : "user_id", scope.workspaceId ?? scope.ownerId);
   if (error) throw new Error(error.message);
-  await flashToast("Selected items moved to trash");
+  await flashToast("Selected items moved to trash", "success", {
+    label: "Undo",
+    ids: list,
+  });
   revalidatePath("/live");
   revalidatePath("/live/items");
   revalidatePath("/live/trash");

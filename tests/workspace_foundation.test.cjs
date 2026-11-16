@@ -22,6 +22,7 @@ function load(relativePath) {
 const permissions = load("apps/web/lib/workspaces/permissions.ts");
 const limits = load("apps/web/lib/workspaces/limits.ts");
 const share = load("apps/web/lib/workspaces/share.ts");
+const sharesCore = load("apps/web/lib/workspaces/shares-core.ts");
 
 test("custom roles can never receive owner-only permissions", () => {
   const sanitized = permissions.sanitizePermissions([
@@ -92,4 +93,13 @@ test("share links allow only 3/7/15/30-day expiry and download is opt-in", () =>
   assert.equal(share.shareExpiresAt(7, now), "2026-11-22T00:00:00.000Z");
   assert.equal(share.canDownload(false), false);
   assert.equal(share.canDownload(true), true);
+});
+
+test("client and server share-expiry rules stay in parity", () => {
+  const now = Date.parse("2026-11-15T00:00:00Z");
+  for (let days = 0; days <= 31; days += 1) {
+    assert.equal(sharesCore.shareExpiryMs(days, now), share.shareExpiresAt(days, now));
+  }
+  assert.equal(sharesCore.canDownloadShare(false), share.canDownload(false));
+  assert.equal(sharesCore.canDownloadShare(true), share.canDownload(true));
 });

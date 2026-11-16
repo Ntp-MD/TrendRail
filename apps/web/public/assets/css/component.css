@@ -364,6 +364,10 @@
   white-space:nowrap;
   text-overflow:ellipsis;
 }
+/* help copy that wraps instead of clipping on one line */
+.src-note{
+  white-space:normal;
+}
 .src-picker .src-ic{
   border-radius:50%;
 }
@@ -400,7 +404,7 @@
 }
 .chip.active{
   border-color:var(--link);
-  color:var(--link);
+  color:var(--side-active-text);
   background:var(--side-active-bg);
 }
 .status{

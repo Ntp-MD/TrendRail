@@ -89,7 +89,7 @@ pip install -r requirements.txt
 
 Node is pinned in `.nvmrc` and `engines.node`; Python in `.python-version`. Backend code is
 stdlib-only and runs on Python 3.10+; Playwright is pinned in
-`requirements.txt` to match `Dockerfile`. Web lint/format uses Biome (`biome.json`), Python
+`requirements.txt` to match the Playwright version the collectors use. Web lint/format uses Biome (`biome.json`), Python
 uses Ruff (`pyproject.toml`); `npm run format` applies fixes.
 
 ### E2E smoke
@@ -144,9 +144,9 @@ enqueues. `20261113000000_collector_sources.sql` adds `gdelt` to the item/source
   candidate and its order are undecided (Bluesky, Google Trends Thailand, YouTube channel
   feeds, Wikimedia, Mastodon, RSSHub, Common Crawl, data.go.th, Jetstream). Also decide
   whether the Playwright ad collectors keep their current behavior.
-- **Suspend the old Render API — owner action.** `https://social-tracker-api.onrender.com/`
-  still returns 200 (2026-11-15) and runs under a different Render workspace than the
-  available API key. Suspend it from the owning workspace; do not suspend `Mod-Vite`.
+- **Suspend the old Render API — done.** `social-tracker-api` is no longer in the Render
+  workspace (verified 2026-11-16: only `Mod-Vite` remains). `Dockerfile` and `render.yaml`
+  were removed, so the no-auth public API can no longer be deployed.
 - **Supabase backups and restore drill — owner action.** The Supabase project lists no
   platform backups and PITR is off, so the manual logical dumps are the only restore point.
   Run the quarterly drill by loading a `data/backups/backup-<stamp>/` into a scratch project
@@ -176,19 +176,24 @@ Copy `.env.example` to `.env.local` for the Python side. The Next app reads its 
 
 | Variant | URL | Data | Writes |
 |---|---|---|---|
-| `mockup` | `https://trendrail-mockup.vercel.app` | full static mock data | no |
-| `prod` | `https://trendrail.vercel.app` | Supabase | yes |
-| `live` | `https://trendrail-live.vercel.app` | same Supabase | no — **retired 2026-11-15**: serves `/retired` (`LIVE_RETIRED=1`); `/api/health` still returns 200 |
+| `mockup` | `https://trendrail-mockup.vercel.app` | fixture data (no Supabase) | no |
+| `prod` | staging `https://trendrail.prod.vercel.app` → production `https://trendrail.vercel.app` | Supabase | yes |
+| `live` | `https://trendrail-live.vercel.app` | none — **retired 2026-11-15**: serves `/retired` (`LIVE_RETIRED=1`); `/api/health` still returns 200 |
 
-The same codebase runs all three; `APP_VARIANT` selects behavior. The public `live` project
-is retired, so read-only access now goes through workspace share links. See
+The same codebase runs all three; `APP_VARIANT` selects behavior. Features ship to the
+staging URL first and the production domain is updated once verified; the public `live`
+project is retired, so read-only access now goes through workspace share links. See
 [docs/DEPLOY.md](docs/DEPLOY.md).
 
 ## Docs
 
 Start at [docs/README.md](docs/README.md). Working rules are in [AGENTS.md](AGENTS.md).
-Open collector/ops items are listed under [Collector framework](#collector-framework). All
-previous plans are closed; `docs/plans/` is intentionally empty.
+There is no open work register; collector/ops items are listed under
+[Collector framework](#collector-framework). `docs/plans/` holds a
+[menu design reference](docs/plans/MENU-REDESIGN-PLAN.md) for stable URLs and focused Settings,
+plus a separate [performance/loading plan](docs/plans/PERFORMANCE-AND-LOADING-PLAN.md)
+covering measurement, data reads, navigation, polling and streaming. Runtime implementation
+has not started for either plan.
 
 ## License
 

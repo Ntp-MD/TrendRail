@@ -1,7 +1,5 @@
 /* Global and tag defaults (appearance). Layout is declared by the page. */
-[data-theme="dark"] a{
-  color:#86efac;
-}
+/* Links use --link in both themes; a blanket dark-mode green made muted links loud. */
 .visually-hidden{
   position:absolute;
   width:1px;

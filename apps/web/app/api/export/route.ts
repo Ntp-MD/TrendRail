@@ -1,6 +1,12 @@
 import { queryItems } from "@/lib/data/items-query";
+import { requireWorkspacePermission } from "@/lib/workspaces/scoped";
 
 export async function GET() {
+  try {
+    await requireWorkspacePermission("exports.run");
+  } catch {
+    return new Response("Forbidden", { status: 403 });
+  }
   const { items } = await queryItems({ pageSize: 3000 });
   const payload = {
     format: "social-tracker.items",

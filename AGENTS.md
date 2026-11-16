@@ -2,8 +2,8 @@
 
 Operational brief for coding agents in this repo. Keep this file about **rules and commands**.
 Status and remaining work live in [`docs/README.md`](docs/README.md); do not duplicate them here.
-Use the [security and project health reminders](docs/notes/SECURITY-AND-PROJECT-HEALTH.md)
-when planning, implementing, reviewing, and handing off work.
+When owner work remains, keep the single register at `docs/plans/REMAINING-WORK.md` (recreate it
+on the first open item).
 
 ## 1. System
 
@@ -55,11 +55,15 @@ python backend/pw_login.py facebook
 ## 3. Non-negotiables
 
 - **Keep routes separate.** `/` is mock only: no Supabase, no worker, no network calls.
-  `/live` is real data. Never merge them.
-- **Vercel variants:** `mockup` has no Supabase env and serves `/` only; `live` is retired
+  Prod `/live` is real data. Mockup also serves `/live/*`, but purely from fixtures
+  (every data function returns fixture data when `APP_VARIANT=mockup`) — never Supabase.
+  Never merge them.
+- **Vercel variants:** `mockup` has no Supabase env and needs no login; it serves `/` plus
+  `/live/*` from fixtures for UI review; `live` is retired
   (`LIVE_RETIRED=1` → `/retired`, `/api/health` stays `200`); only `prod` serves data and writes.
   Never copy the service key into `mockup` or `live`.
-- **Prod auth:** only `prod` requires login; `mockup` stays public and `live` is retired. Sign-in
+- **Prod auth:** only `prod` requires login; `mockup` stays public (including its `/live/*`)
+  and `live` is retired. Sign-in
   is password or Google; **magic-link login is disabled** (Supabase magic links are only for
   account-invite email verification; password reset goes through `/login` → Forgot password?).
   Access is workspace membership: the platform owner (`SUPABASE_USER_ID`) always passes, every
@@ -90,6 +94,10 @@ python backend/pw_login.py facebook
 - **Tests never touch Supabase.** Keep the forced local adapter in `tests/test_core.py`.
 - **Migrations are append-only.** Add a new file in `supabase/migrations/`; never edit one
   that has been applied.
+- **Remaining work closes in the same change.** Keep one register at `docs/plans/REMAINING-WORK.md`.
+  When an item ships or is declined, remove it in that same change; delete the register when it
+  is empty. Never leave a done item listed as open, never open a second register, and keep docs
+  free of claims the code contradicts. A task is not done until its register entry is closed.
 - **Don't edit generated output:** `apps/web/.next/`, `apps/worker/dist/`, `__pycache__/`.
 - **Small diffs.** Match existing patterns; don't reformat or rename unrelated code.
 - **Python stdlib first.** Playwright is approved only for TikTok / FB Ads / TikTok Ads.
@@ -113,14 +121,20 @@ Run the checks that match the change; all must pass before claiming done.
 2. `python -m py_compile backend/server.py backend/db.py backend/pw_login.py`
 3. `npx tsc --noEmit -p apps/web/tsconfig.json` for web changes
 4. `npm run typecheck` for worker changes
-5. `npm run build` when touching build config or shared types
-6. Manual smoke for UI/API changes:
+5. `npm run lint` and `npm run format:check` on the files you touched (biome + ruff; CI runs
+   both). On Windows the worktree is CRLF via `core.autocrlf`, so a whole-tree `format:check`
+   shows line-ending noise — check the files you changed, and treat Linux CI as the authority.
+6. `node --test tests/*.test.cjs` when you touch a module that has a `.test.cjs` fixture
+   (CI runs the whole glob)
+7. `npm run build` when touching build config or shared types
+8. Manual smoke for UI/API changes:
    - `python backend/server.py` → `/`, `/live/`, `/api/status`
    - `npm run dev` → `/live`, filters, CRUD, archive/trash, no console errors
-   - Variant smoke: `mockup` `/` 200 and `/live` → `/`; `live` (with `LIVE_RETIRED=1`)
+   - Variant smoke: `mockup` `/` 200 and `/live/*` 200 with fixture content (no login);
+     `live` (with `LIVE_RETIRED=1`)
      `/` → `/retired`, `/api/health` 200; `prod` full UI and writes, and public
      `/share/[token]` + `/join/[token]` reachable without a session
-7. Docs-only changes: verify relative links resolve.
+9. Docs-only changes: verify relative links resolve.
 
 If a check fails, report it. Never claim done with a failing check.
 
@@ -146,7 +160,6 @@ If a check fails, report it. Never claim done with a failing check.
 | `scripts/check_health.py` | Deployed health check used by the GitHub workflow |
 | `tests/` | Python unittest suite + Node fixture/contract tests |
 | `e2e/` | Read-only Playwright variant tests (CI only) |
-| `Dockerfile`, `render.yaml` | Legacy Render deployment; do not expose publicly (no API auth, reaches every workspace) |
 | `docs/` | DB, architecture, deploy, design, plans, reference, notes (index: `docs/README.md`) |
 
 ## 7. Report

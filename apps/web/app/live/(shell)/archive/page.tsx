@@ -1,9 +1,12 @@
 import Link from "next/link";
 import { deleteItem, restoreItem } from "@/app/live/(shell)/items/actions";
 import { T } from "@/components/i18n/language-provider";
+import { ConfirmButton } from "@/components/live/confirm-button";
 import { ItemRows } from "@/components/live/item-rows";
 import { countArchived, queryItems } from "@/lib/data/items-query";
 import { sourceLabel } from "@/lib/data/live";
+import { tr, trTemplate } from "@/lib/i18n";
+import { getLang } from "@/lib/i18n-server";
 import { isWritable } from "@/lib/variant";
 
 export const dynamic = "force-dynamic";
@@ -16,6 +19,7 @@ export default async function ArchivePage({
   searchParams: Promise<{ source?: string; q?: string; page?: string }>;
 }) {
   const sp = await searchParams;
+  const lang = await getLang();
   const source = sp.source ?? "";
   const q = (sp.q ?? "").trim();
   const page = Math.max(1, Number(sp.page) || 1);
@@ -48,27 +52,32 @@ export default async function ArchivePage({
             <T th="รายการในคลัง" /> ({data.total.toLocaleString("en-US")})
           </h3>
           <span className="chart-note">
-            {source ? sourceLabel(source) : "เก็บไว้ดูภายหลัง"}
-            {q ? ` · ค้นหา “${q}”` : ""}
+            {source ? sourceLabel(source) : tr(lang, "เก็บไว้ดูภายหลัง")}
+            {q ? ` · ${trTemplate(lang, "ค้นหา “{q}”", { q })}` : ""}
           </span>
         </div>
         <form className="items-filters" action="/live/archive" method="get">
           <label>
-            ค้นหา
-            <input type="search" name="q" defaultValue={q} placeholder="กรองหัวข้อ/แหล่งข่าว…" />
+            <T th="ค้นหา" />
+            <input
+              type="search"
+              name="q"
+              defaultValue={q}
+              placeholder={tr(lang, "กรองหัวข้อ/แหล่งข่าว…")}
+            />
           </label>
           {source ? <input type="hidden" name="source" value={source} /> : null}
           <button className="btn btn-primary" type="submit">
-            กรอง
+            <T th="กรอง" />
           </button>
           <Link className="btn btn-ghost" href={href({ q: "", page: 1 })}>
-            รีเซ็ต
+            <T th="รีเซ็ต" />
           </Link>
         </form>
         <div
           className="tbl-tabs"
           role="tablist"
-          aria-label="คลังเก็บตามแหล่งข่าว"
+          aria-label={tr(lang, "คลังเก็บตามแหล่งข่าว")}
           style={{ marginBottom: 10 }}
         >
           <Link
@@ -77,7 +86,7 @@ export default async function ArchivePage({
             role="tab"
             aria-selected={!source}
           >
-            ทั้งหมด {counts.total}
+            {trTemplate(lang, "ทั้งหมด {count}", { count: String(counts.total) })}
           </Link>
           {tabs.map(([item, count]) => (
             <Link
@@ -95,27 +104,34 @@ export default async function ArchivePage({
           {data.items.length ? (
             <ItemRows
               items={data.items}
+              lang={lang}
               actions={
                 writable
                   ? (item) => (
                       <div className="row-actions">
                         <form action={restoreItem.bind(null, item.id!)}>
                           <button className="mini-btn" type="submit">
-                            คืนค่า
+                            {tr(lang, "คืนค่า")}
                           </button>
                         </form>
-                        <form action={deleteItem.bind(null, item.id!)}>
-                          <button className="mini-btn danger" type="submit">
-                            ลบ
-                          </button>
-                        </form>
+                        <ConfirmButton
+                          formAction={deleteItem.bind(null, item.id!)}
+                          className="mini-btn danger"
+                          title="Delete item"
+                          message="The item moves to Trash, where you can restore it for 7 days."
+                          confirmLabel="Delete"
+                        >
+                          {tr(lang, "ลบ")}
+                        </ConfirmButton>
                       </div>
                     )
                   : undefined
               }
             />
           ) : (
-            <div className="empty">คลังยังว่าง — ไปที่รายการทั้งหมดแล้วเลือกเก็บเข้าคลังจากแถวนั้น</div>
+            <div className="empty">
+              <T th="คลังยังว่าง — ไปที่รายการทั้งหมดแล้วเลือกเก็บเข้าคลังจากแถวนั้น" />
+            </div>
           )}
         </div>
         {data.pages > 1 && (

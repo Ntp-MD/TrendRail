@@ -61,7 +61,25 @@ export function Onboarding({ accountId }: { accountId: string | null }) {
         aria-modal="true"
         aria-labelledby="onboarding-title"
       >
-        <span className="onboarding-eyebrow">TrendRail</span>
+        <div className="onboarding-head">
+          <span className="onboarding-eyebrow">TrendRail</span>
+          <button
+            className="btn btn-ghost notes-close"
+            type="button"
+            aria-label={t("ปิด")}
+            onClick={dismiss}
+          >
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              aria-hidden="true"
+            >
+              <path d="M6 6l12 12M18 6L6 18" />
+            </svg>
+          </button>
+        </div>
         <h2 id="onboarding-title">{t("ยินดีต้อนรับสู่ TrendRail")}</h2>
         <p className="onboarding-copy">{t("เริ่มต้นใช้งานใน 2 ขั้นตอน")}</p>
 

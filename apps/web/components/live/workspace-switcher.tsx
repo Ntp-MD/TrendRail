@@ -1,6 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
+import { useRef } from "react";
 import { selectWorkspace } from "@/app/live/(shell)/workspace-actions";
 import { createOwnedWorkspace } from "@/app/live/(shell)/workspace-admin-actions";
 import { useT } from "@/components/i18n/language-provider";
@@ -20,9 +21,16 @@ export function WorkspaceSwitcher({
   const t = useT();
   const pathname = usePathname();
   const active = memberships.find((membership) => membership.workspaceId === activeId);
+  const createInput = useRef<HTMLInputElement>(null);
+
+  // Thread-style create: opening the menu focuses the name field, so it's type-a-name +
+  // Enter — no extra click into the input.
+  function handleToggle(event: React.SyntheticEvent<HTMLDetailsElement>) {
+    if (event.currentTarget.open && canCreate) createInput.current?.focus();
+  }
 
   return (
-    <details className="workspace-menu">
+    <details className="workspace-menu" onToggle={handleToggle}>
       <summary className="workspace-pill" title={t("สลับ workspace")}>
         <span className="workspace-pill-name">{active?.name ?? "Workspace"}</span>
         <svg
@@ -57,6 +65,7 @@ export function WorkspaceSwitcher({
         {canCreate ? (
           <form action={createOwnedWorkspace} className="workspace-create">
             <input
+              ref={createInput}
               name="name"
               required
               maxLength={80}

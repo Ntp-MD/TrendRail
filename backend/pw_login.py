@@ -8,7 +8,7 @@ Session persists under sessions/<platform>/ (gitignored, machine-local only).
 
 import sys
 
-from server import PW_SESSIONS, UA
+from runtime import PW_SESSIONS, UA
 
 
 def main() -> None:
