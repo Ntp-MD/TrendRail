@@ -1,9 +1,11 @@
 # Menu redesign — stable URLs and focused settings
 
-Status: **REVISED DESIGN REFERENCE — implementation not started.** This revision adopts the
-menu review recommendations. It changes the design document only; the app still has its current
-navigation and Settings page. This is not an open-work register. When runtime work is assigned,
-track it only in `docs/plans/REMAINING-WORK.md`, as required by [AGENTS.md](../../AGENTS.md).
+Status: **P1 SHIPPED (2026-11-17); P2–P3 NOT STARTED — design reference.** P1 grouped the
+sidebar and mobile bar (Overview, Research, Collection, More), added Trash discovery, removed
+the prod roadmap teasers and shipped the mobile Research/More disclosures on the existing URLs.
+Settings is still the single legacy page. Open runtime work is tracked only in
+[REMAINING-WORK.md](REMAINING-WORK.md), as required by [AGENTS.md](../../AGENTS.md); the rest of
+this document is the design reference for P2–P3.
 
 Goal: make daily research easy to reach, split Settings by task, and reuse the working routes,
 actions and permissions. Navigation grouping does not require pathname changes.
@@ -259,12 +261,13 @@ collect but cannot manage profiles. Keep Account separate from Workspace.
 
 ## 6. Implementation phases
 
-These phases describe future work, not an assigned task list. When assigned, open the single
-remaining-work register and close shipped/declined entries in the same change.
+These phases describe future work, not an assigned task list. P1 shipped 2026-11-17; P2–P3
+remain, tracked in the single remaining-work register. Close shipped/declined entries in the
+same change that touches them.
 
 | Phase | Complete slice | Observable exit check |
 |---|---|---|
-| P1 | Group current navigation, add Trash discovery, remove prod teasers and implement mobile disclosures using working URLs only | Existing routes remain reachable; active state includes editor; scope policy and touched-surface permission checks pass; mobile/keyboard checks pass |
+| P1 | Group current navigation, add Trash discovery, remove prod teasers and implement mobile disclosures using working URLs only — **shipped 2026-11-17** | Existing routes remain reachable; active state includes editor; scope policy and touched-surface permission checks pass; mobile/keyboard checks pass |
 | P2 | Extract focused Settings sections, resolver/fallback, Collection local navigation, workspace utilities and query-aware shell feedback together | Every new section has its complete UI, reads, gated actions and feedback; legacy flags/anchors/reset return work; workspace switch preserves section and clears transient state |
 | P3 | Final regression, precise data/collector/export copy and docs/register reconciliation | Research and item lifecycle checks pass; export/collection limitations are explicit; complete verification gates below pass; no dead destination or completed register entry remains |
 

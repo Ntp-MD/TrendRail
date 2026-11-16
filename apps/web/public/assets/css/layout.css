@@ -4223,3 +4223,112 @@
 .bar-fill { min-height: 6px; border-radius: 5px 5px 0 0; }
 .extra .line-box:has(> .empty) { min-height: 0; padding: 6px 0; }
 .extra .line-box:has(> .empty) .empty { padding: 10px 8px; }
+
+/* ---------------------------------------------------------------------------
+   Menu redesign P1 (2026-11-17): Research/Library sidebar groups, Trash
+   discovery, and a four-entry mobile bar with Research/More disclosures.
+   --------------------------------------------------------------------------- */
+.nav-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.nav-label {
+  padding: 8px 12px 2px;
+  color: var(--muted-2);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+@media (max-width: 920px) {
+  .mobile-nav {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+    padding: 0 0 12px;
+    overflow: visible;
+    -webkit-mask-image: none;
+    mask-image: none;
+    scroll-snap-type: none;
+  }
+  .mobile-nav > a,
+  .mobile-nav > button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    min-width: 0;
+    min-height: 44px;
+    padding: 8px 6px;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    background: var(--panel);
+    color: var(--muted);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .mobile-nav > button {
+    appearance: none;
+  }
+  .mobile-nav > a.active,
+  .mobile-nav > button.active {
+    border-color: var(--link);
+    background: var(--side-active-bg);
+    color: var(--side-active-text);
+  }
+  .mobile-nav > button .chev {
+    width: 12px;
+    height: 12px;
+    flex: 0 0 12px;
+    transition: transform 0.15s ease;
+  }
+  .mobile-nav > button[aria-expanded="true"] .chev {
+    transform: rotate(180deg);
+  }
+  .mobile-nav-panel {
+    position: absolute;
+    top: calc(100% - 4px);
+    left: 0;
+    right: 0;
+    z-index: 40;
+    display: grid;
+    gap: 2px;
+    padding: 8px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    box-shadow: var(--shadow-lg);
+  }
+  .mobile-nav-panel a {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 8px 10px;
+    border-radius: 9px;
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .mobile-nav-panel a:hover,
+  .mobile-nav-panel a:focus-visible {
+    background: var(--panel-2);
+  }
+  .mobile-nav-panel a.active {
+    background: var(--side-active-bg);
+    color: var(--side-active-text);
+  }
+  .mobile-nav-panel .nav-label {
+    padding: 8px 10px 2px;
+  }
+  .mobile-nav-panel .divider {
+    margin: 6px 4px;
+    border: none;
+    border-top: 1px solid var(--line-2);
+  }
+}

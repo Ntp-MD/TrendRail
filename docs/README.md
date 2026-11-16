@@ -1,22 +1,22 @@
 # TrendRail docs
 
-Last updated: 2026-11-16. Code is the source of truth. No open work register: the last item
-(RW-2, local-API risk acceptance) is recorded in [DEPLOY.md](DEPLOY.md). Open owner/ops actions
-live in the root README collector list. The [menu design reference](plans/MENU-REDESIGN-PLAN.md)
-keeps existing URLs, groups research and splits Settings into focused views. The separate
-[performance/loading plan](plans/PERFORMANCE-AND-LOADING-PLAN.md) defines baseline measurement,
-lighter queries, request reuse, soft navigation, shared polling and streaming. Runtime
-implementation has not started for either plan; these are planning references only.
-Review revisions align mockup fixture checks and staged menu links, and specify missing-job,
-auth-blocked and job-completion refresh behavior with matching regression gates.
+Last updated: 2026-11-17. Code is the source of truth. Open work lives in the single
+[remaining-work register](plans/REMAINING-WORK.md) (menu redesign P2–P3); open owner/ops actions
+live in the root README collector list. The [menu design
+reference](plans/MENU-REDESIGN-PLAN.md) keeps existing URLs, groups research and splits Settings
+into focused views — P1 shipped 2026-11-17 (grouped sidebar and mobile bar, Trash discovery, no
+prod roadmap teasers). The separate [performance/loading
+plan](plans/PERFORMANCE-AND-LOADING-PLAN.md) defines baseline measurement, lighter queries,
+request reuse, soft navigation, shared polling and streaming; implementation has not started.
 
 ## Current reference
 
 | Document | Use |
 |---|---|
 | [AGENTS.md](../AGENTS.md) | Working rules, verification, failure protocol |
-| [plans/MENU-REDESIGN-PLAN.md](plans/MENU-REDESIGN-PLAN.md) | Stable-URL navigation and focused Settings design; implementation not started |
+| [plans/MENU-REDESIGN-PLAN.md](plans/MENU-REDESIGN-PLAN.md) | Stable-URL navigation and focused Settings design; P1 shipped, P2–P3 open |
 | [plans/PERFORMANCE-AND-LOADING-PLAN.md](plans/PERFORMANCE-AND-LOADING-PLAN.md) | Detailed performance/loading phases, measurement, file scope and verification; implementation not started |
+| [plans/REMAINING-WORK.md](plans/REMAINING-WORK.md) | Single open-work register for assigned owner work |
 | [DB.md](DB.md) | Supabase schema, mapping from `data/*.json`, dedup/upsert |
 | [DEPLOY.md](DEPLOY.md) | Vercel, Render, local worker, env vars |
 | [PRIVACY.md](PRIVACY.md) | PDPA notice, cookie inventory, owner review checklist |
@@ -58,6 +58,12 @@ has Restore/Delete-forever per row and a pager; settings invite note and share c
 dark-mode link/tab/chip/source-icon contrast corrected; mock mobile table, invite notice and
 retired icon cleaned up. Final sweep: 0 horizontal overflow, 0 console errors, 0 broken images,
 0 missing alt at 1440/1024/768/390 in both themes.
+
+Navigation (2026-11-17): menu P1 shipped — Research/Library sidebar groups, Collection entry,
+Trash discovery, prod roadmap teasers removed, and a four-entry mobile bar (Overview, Research,
+Collection, More) with keyboard, Escape and focus-return disclosures. Verified at 1440 and 390
+in light/dark and EN/TH against an isolated mockup build (no overflow, no console errors, no
+Supabase/API calls); web `tsc` and biome clean.
 
 All earlier plans are closed and deleted, including the UI polish backlog (2026-11-16). Durable
 decisions from the closed plans (UX improvement, user menu/settings, collector integration,
@@ -104,8 +110,9 @@ scheduler. Applied migration order and restore/rollback steps are in `DEPLOY.md`
 docs/
   README.md
   plans/
-    MENU-REDESIGN-PLAN.md             (design reference; implementation not started)
+    MENU-REDESIGN-PLAN.md             (design reference; P1 shipped, P2–P3 open)
     PERFORMANCE-AND-LOADING-PLAN.md   (detailed plan; implementation not started)
+    REMAINING-WORK.md                 (single open-work register)
   ARCHITECTURE.md
   DB.md
   DEPLOY.md

@@ -72,6 +72,36 @@ class ReadOnlyTests(BrowserCase):
             "mockup /live must not call Supabase or the API",
         )
 
+    def test_mockup_live_menu_groups_and_disclosures(self):
+        # P1 menu redesign: grouped sidebar, Trash discovery, no roadmap teasers,
+        # and a four-entry mobile bar whose Research/More entries are disclosures.
+        self.page.goto(f"{MOCKUP_URL}/live", wait_until="domcontentloaded")
+        sidebar = self.page.locator(".sidebar .nav")
+        expect(sidebar.locator(".nav-label")).to_have_text(["Research", "Library"])
+        expect(sidebar.get_by_role("link", name="Trash", exact=True)).to_be_visible()
+        expect(sidebar.locator(".locked")).to_have_count(0)
+
+        self.page.set_viewport_size({"width": 390, "height": 844})
+        nav = self.page.locator(".mobile-nav")
+        expect(nav.get_by_role("link", name="Overview", exact=True)).to_be_visible()
+        expect(nav.get_by_role("link", name="Collection", exact=True)).to_be_visible()
+        research = nav.get_by_role("button", name="Research")
+        more = nav.get_by_role("button", name="More")
+        expect(research).to_be_visible()
+        expect(more).to_be_visible()
+
+        panel = self.page.locator(".mobile-nav-panel")
+        expect(panel).to_have_count(0)
+        research.click()
+        expect(panel.get_by_role("link", name="All items", exact=True)).to_be_visible()
+        self.page.keyboard.press("Escape")
+        expect(panel).to_have_count(0)
+        expect(research).to_be_focused()
+
+        more.click()
+        expect(panel.get_by_role("link", name="Trash", exact=True)).to_be_visible()
+        expect(panel.locator(".nav-label")).to_have_text("Library")
+
     def test_live_is_retired(self):
         # Phase 5 retiral: the live project no longer serves workspace data or share links.
         for path in ("/", "/live", "/live/settings", "/share/example", "/join/example"):
