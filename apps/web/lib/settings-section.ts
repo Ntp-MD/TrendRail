@@ -1,0 +1,77 @@
+/**
+ * Focused Settings section resolution (MENU-REDESIGN-PLAN §2).
+ *
+ * The `?section=` query is presentation-only: it never grants access and an unknown value must
+ * not select an arbitrary component. A valid explicit section wins; otherwise recognized legacy
+ * response flags pick the matching focused card; with no recognized flags the existing full-page
+ * fallback renders.
+ */
+
+export const SETTINGS_SECTIONS = [
+  "account",
+  "workspace",
+  "share",
+  "data",
+  "profiles",
+  "jobs",
+] as const;
+
+export type SettingsSection = (typeof SETTINGS_SECTIONS)[number];
+
+export type SettingsResponseFlags = {
+  passwordSet?: boolean | string | null;
+  passwordError?: string | null;
+  workspaceInvite?: string | null;
+  accountInvite?: string | null;
+  workspaceError?: string | null;
+  workspaceArchived?: boolean | string | null;
+  workspaceRestored?: boolean | string | null;
+  shareLink?: string | null;
+  collect?: boolean | string | null;
+  cancel?: boolean | string | null;
+  error?: string | null;
+};
+
+export const LEGACY_SETTINGS_HREF = "/live/settings";
+
+export function isSettingsSection(value: unknown): value is SettingsSection {
+  return typeof value === "string" && (SETTINGS_SECTIONS as readonly string[]).includes(value);
+}
+
+function hasValue(value: boolean | string | null | undefined): boolean {
+  return value === true || (typeof value === "string" && value.length > 0);
+}
+
+/**
+ * Resolve the focused section for a Settings request.
+ *
+ * @param rawSection `searchParams.section` as received (may be unknown or absent).
+ * @param flags legacy response flags from the existing action redirects.
+ * @returns a focused section, or `null` for the legacy full-page fallback.
+ */
+export function resolveSettingsSection(
+  rawSection: string | null | undefined,
+  flags: SettingsResponseFlags = {},
+): SettingsSection | null {
+  if (isSettingsSection(rawSection)) return rawSection;
+
+  if (hasValue(flags.passwordSet) || hasValue(flags.passwordError)) return "account";
+  if (
+    hasValue(flags.workspaceInvite) ||
+    hasValue(flags.accountInvite) ||
+    hasValue(flags.workspaceError) ||
+    hasValue(flags.workspaceArchived) ||
+    hasValue(flags.workspaceRestored)
+  ) {
+    return "workspace";
+  }
+  if (hasValue(flags.shareLink)) return "share";
+  if (hasValue(flags.collect) || hasValue(flags.cancel) || flags.error === "job") return "jobs";
+
+  return null;
+}
+
+/** Clean focused URL; generated tokens and response flags never belong in navigation links. */
+export function settingsSectionHref(section: SettingsSection, fragment?: `#${string}`): string {
+  return `/live/settings?section=${section}${fragment ?? ""}`;
+}
