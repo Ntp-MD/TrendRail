@@ -2,15 +2,14 @@
 
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-
+import { workspaceSwitchNext } from "@/lib/settings-section";
 import { getWorkspaceContext } from "@/lib/workspaces/context";
 import { WORKSPACE_COOKIE } from "@/lib/workspaces/selection";
 
 /** Persist the active workspace and return to the current page (flag-on only). */
 export async function selectWorkspace(form: FormData): Promise<void> {
   const requested = String(form.get("workspace") ?? "");
-  const rawNext = String(form.get("next") ?? "/live");
-  const next = rawNext.startsWith("/live") ? rawNext : "/live";
+  const next = workspaceSwitchNext(String(form.get("next") ?? "/live"));
 
   const context = await getWorkspaceContext();
   const allowed = context.memberships.some((membership) => membership.workspaceId === requested);

@@ -25,6 +25,7 @@ const {
   isSettingsSection,
   resolveSettingsSection,
   settingsSectionHref,
+  workspaceSwitchNext,
 } = load("apps/web/lib/settings-section.ts");
 
 test("allowlist accepts only the six focused sections", () => {
@@ -93,4 +94,14 @@ test("clean section links never carry generated tokens or flags", () => {
   assert.equal(href.includes("token"), false);
   assert.equal(href.includes("?"), true);
   assert.equal(LEGACY_SETTINGS_HREF, "/live/settings");
+});
+test("workspace switch keeps only the pathname and a valid Settings section", () => {
+  assert.equal(workspaceSwitchNext("/live/settings?section=account&passwordSet=1"), "/live/settings?section=account");
+  assert.equal(workspaceSwitchNext("/live/settings?section=admin&shareLink=tok"), "/live/settings");
+  assert.equal(workspaceSwitchNext("/live/settings#account"), "/live/settings");
+  assert.equal(workspaceSwitchNext("/live/items?q=seo&section=jobs"), "/live/items");
+  assert.equal(workspaceSwitchNext("/live/settings?section=jobs#workspace-manager"), "/live/settings?section=jobs");
+  assert.equal(workspaceSwitchNext("/evil"), "/live");
+  assert.equal(workspaceSwitchNext(""), "/live");
+  assert.equal(workspaceSwitchNext(null), "/live");
 });

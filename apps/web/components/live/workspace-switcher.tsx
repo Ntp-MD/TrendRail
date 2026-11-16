@@ -49,7 +49,18 @@ export function WorkspaceSwitcher({
           <small>{summary}</small>
         </div>
         {memberships.map((membership) => (
-          <form key={membership.workspaceId} action={selectWorkspace}>
+          <form
+            key={membership.workspaceId}
+            action={selectWorkspace}
+            onSubmit={(event) => {
+              // Keep the current pathname + query only; the server drops flags, tokens and
+              // fragments and preserves just a valid Settings section.
+              const input = event.currentTarget.elements.namedItem("next");
+              if (input instanceof HTMLInputElement) {
+                input.value = `${pathname}${window.location.search}`;
+              }
+            }}
+          >
             <input type="hidden" name="workspace" value={membership.workspaceId} />
             <input type="hidden" name="next" value={pathname} />
             <button

@@ -75,3 +75,20 @@ export function resolveSettingsSection(
 export function settingsSectionHref(section: SettingsSection, fragment?: `#${string}`): string {
   return `/live/settings?section=${section}${fragment ?? ""}`;
 }
+
+/**
+ * Workspace switching keeps only the pathname and a valid Settings section.
+ * Profile/keyword filters, generated tokens, response flags and fragments are dropped.
+ */
+export function workspaceSwitchNext(rawNext: string | null | undefined): string {
+  const raw = (rawNext ?? "").trim();
+  if (!raw.startsWith("/live")) return "/live";
+
+  const [path] = raw.split("#");
+  const [pathname, query = ""] = path.split("?");
+  if (pathname === LEGACY_SETTINGS_HREF) {
+    const section = new URLSearchParams(query).get("section");
+    if (isSettingsSection(section)) return `${pathname}?section=${section}`;
+  }
+  return pathname || "/live";
+}
