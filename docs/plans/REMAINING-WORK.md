@@ -55,4 +55,6 @@ Source: [MENU-REDESIGN-PLAN.md](MENU-REDESIGN-PLAN.md) §3.5, §6, §7.
   index); `/live` re-check 8/8 widths clean.
 - Still to gate before closure: full EN/TH matrix (all routes x 390/768/1024/1440), role coverage
   (owner/editor/viewer/custom), every Settings URL/response-flag/generated-link consumer, and the
-  Collection + mobile active-state checks after the owner WIP lands.
+  Collection + mobile active-state checks after the owner WIP lands.- Re-gate after the key fixes: `/live` + `/live/ideas` 14/14 checks clean (390/768/1024/1440
+  light-EN, dark-EN 390/1440, TH 390/1440). Blocker for the last P2 items remains owner WIP in
+  `sidebar.tsx` / `mobile-nav.tsx` (uncommitted; 255+/162- lines) plus `.tmp-*` artifacts.
