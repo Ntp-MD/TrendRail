@@ -1,8 +1,6 @@
-import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 
 import { LanguageToggle } from "@/components/i18n/language-toggle";
-import { FetchStrip } from "@/components/live/fetch-strip";
 import { Freshness } from "@/components/live/freshness";
 import { JobIndicator } from "@/components/live/job-indicator";
 import { MobileNav } from "@/components/live/mobile-nav";
@@ -15,10 +13,8 @@ import { UserMenu } from "@/components/live/user-menu";
 import { WorkspaceSwitcher } from "@/components/live/workspace-switcher";
 import { getCounts } from "@/lib/data/counts";
 import { latestItemAt } from "@/lib/data/freshness";
-import { listProfiles } from "@/lib/data/live";
 import { createSupabaseServerClient } from "@/lib/supabase/ssr";
 import { readToast } from "@/lib/toast";
-import type { Profile } from "@/lib/types";
 import { appVariant, isWritable } from "@/lib/variant";
 import { getWorkspaceContext } from "@/lib/workspaces/context";
 import { workspaceSlotState } from "@/lib/workspaces/limits";
@@ -27,7 +23,8 @@ export const dynamic = "force-dynamic";
 
 export default async function LiveLayout({ children }: { children: ReactNode }) {
   const variant = appVariant();
-  if (variant === "mockup") redirect("/");
+  // Mockup renders the same shell with fixture data (no login, no Supabase); only the
+  // account lookup needs prod.
   const writable = isWritable();
 
   let accountName = "";
@@ -53,18 +50,10 @@ export default async function LiveLayout({ children }: { children: ReactNode }) 
   }
 
   let counts = { items: 0, sources: 0, archive: 0, ads: 0 };
-  let profiles: Profile[] = [];
   try {
     counts = await getCounts();
   } catch {
     // Supabase not configured yet: shell still renders.
-  }
-  if (writable) {
-    try {
-      profiles = await listProfiles();
-    } catch {
-      // Profiles table missing: keep the keyword-only fetch form.
-    }
   }
 
   let updatedAt: string | null = null;
@@ -107,7 +96,7 @@ export default async function LiveLayout({ children }: { children: ReactNode }) 
               ) : null}
               {workspaceContext.enabled && !workspaceContext.workspace ? (
                 <span className="workspace-pill" title="No workspace access">
-                  ไม่มี workspace
+                  No workspace access
                 </span>
               ) : null}
               <JobIndicator writable={writable} />
@@ -122,7 +111,6 @@ export default async function LiveLayout({ children }: { children: ReactNode }) 
             </div>
           </div>
           <MobileNav writable={writable} />
-          <FetchStrip profiles={profiles} enabled={writable} />
           <ToastHost toast={toast} />
           <Onboarding accountId={accountId ?? workspaceContext.accountId} />
           <div id="live-content">{children}</div>

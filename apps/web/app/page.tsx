@@ -8,6 +8,7 @@ import { SourceIcon } from "@/components/live/source-icon";
 import { ThemeToggle } from "@/components/live/theme-toggle";
 import { UserMenu } from "@/components/live/user-menu";
 import {
+  MOCK_ARCHIVE,
   MOCK_ITEMS,
   MOCK_PROFILES,
   mockBand,
@@ -16,23 +17,21 @@ import {
 } from "@/lib/mock/fixtures";
 import { appVariant } from "@/lib/variant";
 
-// `planned` marks demo-only views that are not shipped in the live app; the locked
-// Content Calendar / Reports entries keep their existing teaser behaviour.
-const VIEWS: { key: string; label: string; planned?: boolean }[] = [
-  { key: "overview", label: "Overview" },
-  { key: "sources", label: "Sources" },
-  { key: "terms", label: "Top Terms" },
-  { key: "ideas", label: "Content Ideas" },
-  { key: "items", label: "All Items" },
-  { key: "archive", label: "Archive" },
-  { key: "ads", label: "Ads Manager" },
-  { key: "crm", label: "CRM / Leads", planned: true },
-  { key: "competitors", label: "Competitors", planned: true },
-  { key: "calendar", label: "Content Calendar" },
-  { key: "tasks", label: "Tasks", planned: true },
-  { key: "reports", label: "Reports" },
-  { key: "goals", label: "Goal Tracker", planned: true },
-  { key: "settings", label: "Settings" },
+// Sidebar mirrors the prod shell nav (sidebar.tsx): same items, same order, linked to
+// the real /live/* pages (served from fixtures on mockup, no login). `locked` marks
+// teaser entries with no page yet (same as prod); the legacy ?view= sections below stay
+// reachable directly but are no longer the primary nav.
+const VIEWS: { key: string; label: string; href: string; locked?: boolean }[] = [
+  { key: "overview", label: "Overview", href: "/live" },
+  { key: "items", label: "All Items", href: "/live/items" },
+  { key: "terms", label: "Top Terms", href: "/live/terms" },
+  { key: "ideas", label: "Content Ideas", href: "/live/ideas" },
+  { key: "ads", label: "Ads Manager", href: "/live/ads" },
+  { key: "calendar", label: "Content Calendar", href: "/live", locked: true },
+  { key: "reports", label: "Reports", href: "/live", locked: true },
+  { key: "archive", label: "Archive", href: "/live/archive" },
+  { key: "sources", label: "Sources", href: "/live/sources" },
+  { key: "settings", label: "Settings", href: "/live/settings" },
 ];
 
 const ICONS: Record<string, string> = {
@@ -247,6 +246,14 @@ const MOCK_SOURCE_HEALTH = [
   { name: "ttads", status: "ช้า", count: 5, checked: "28 นาทีที่แล้ว", note: "รอ rate limit" },
 ];
 
+const MOCK_JOBS = [
+  { id: "#128", status: "done", tone: "green", progress: "24/24", error: "—" },
+  { id: "#127", status: "done", tone: "green", progress: "18/18", error: "—" },
+  { id: "#126", status: "failed", tone: "red", progress: "6/20", error: "TikTok rate limit" },
+  { id: "#125", status: "done", tone: "green", progress: "30/30", error: "—" },
+  { id: "#124", status: "cancelled", tone: "yellow", progress: "4/12", error: "—" },
+];
+
 const MOCK_IDEAS = [
   {
     title: "5 checklist Local SEO ที่ร้านไทยทำได้เอง",
@@ -445,37 +452,49 @@ function Table({ rows }: { rows: typeof MOCK_ITEMS }) {
       <caption className="visually-hidden">Top items by score</caption>
       <thead>
         <tr>
-          <th scope="col">Source</th>
-          <th scope="col">Title</th>
-          <th scope="col">Metric</th>
-          <th scope="col">Signal</th>
-          <th scope="col">Link</th>
+          <th scope="col" className="col-source">
+            Source
+          </th>
+          <th scope="col" className="col-title">
+            Title
+          </th>
+          <th scope="col" className="col-metric">
+            Metric
+          </th>
+          <th scope="col" className="col-signal">
+            Signal
+          </th>
+          <th scope="col" className="col-link">
+            Link
+          </th>
         </tr>
       </thead>
       <tbody>
         {rows.map((item) => (
           <tr key={item.id}>
-            <td>
+            <td className="col-source">
               <span className="src-cell">
                 <SourceIcon source={item.source} />
                 <span className="src-name">{mockSourceLabel(item.source)}</span>
               </span>
             </td>
-            <td>
+            <td className="col-title">
               <span className="row-title">{item.title}</span>
               <div className="row-channel-wrap">
                 <span className="row-channel">{item.author}</span>
               </div>
             </td>
-            <td>
+            <td className="col-metric">
               <b>{score(Number(item.score))}</b> <span className="metric-unit">{item.metric}</span>
             </td>
-            <td>
+            <td className="col-signal">
               <span className={`pill ${mockBand(Number(item.score)).toLowerCase()}`}>
                 {mockBand(Number(item.score))}
               </span>
             </td>
-            <td style={{ whiteSpace: "nowrap" }}>Open →</td>
+            <td className="col-link" style={{ whiteSpace: "nowrap" }}>
+              Open →
+            </td>
           </tr>
         ))}
       </tbody>
@@ -510,32 +529,53 @@ export default async function MockPage({
             <BrandLogo />
           </div>
           <nav className="nav">
-            {VIEWS.map((item) => (
-              <Link
-                key={item.key}
-                href={`/?view=${item.key}`}
-                className={view === item.key ? "active" : ""}
-                aria-current={view === item.key ? "page" : undefined}
-              >
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  aria-hidden="true"
+            {VIEWS.map((item) =>
+              item.locked ? (
+                <span key={item.key} className="locked" aria-disabled="true" title="Coming soon">
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    aria-hidden="true"
+                  >
+                    <path d={ICONS[item.key]} />
+                  </svg>
+                  {item.label}
+                  <svg
+                    className="lock-ico"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    aria-hidden="true"
+                  >
+                    <rect x="4" y="10.5" width="16" height="9.5" rx="2" />
+                    <path d="M8 10.5V7a4 4 0 0 1 8 0v3.5" />
+                  </svg>
+                </span>
+              ) : (
+                <Link
+                  key={item.key}
+                  href={item.href}
+                  className={view === item.key ? "active" : ""}
+                  aria-current={view === item.key ? "page" : undefined}
                 >
-                  <path d={ICONS[item.key]} />
-                </svg>
-                {item.label}
-                {item.planned && (
-                  <span className="planned-chip" title="Planned — ยังไม่เปิดใช้ในแอปจริง">
-                    Planned
-                  </span>
-                )}
-                {item.key === "items" && <span className="badge-n">{items.length}</span>}
-                {item.key === "sources" && <span className="badge-n">{sources.length}</span>}
-              </Link>
-            ))}
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    aria-hidden="true"
+                  >
+                    <path d={ICONS[item.key]} />
+                  </svg>
+                  {item.label}
+                  {item.key === "items" && <span className="badge-n">{items.length}</span>}
+                  {item.key === "sources" && <span className="badge-n">{sources.length}</span>}
+                </Link>
+              ),
+            )}
           </nav>
           <div className="help-card">
             <span className="proto-tag">
@@ -564,16 +604,21 @@ export default async function MockPage({
           </div>
 
           <nav className="mobile-nav" aria-label="Mobile">
-            {VIEWS.map((item) => (
-              <Link
-                key={item.key}
-                href={`/?view=${item.key}`}
-                aria-current={view === item.key ? "page" : undefined}
-              >
-                {item.label}
-                {item.planned && <span className="planned-chip">Planned</span>}
-              </Link>
-            ))}
+            {VIEWS.map((item) =>
+              item.locked ? (
+                <span key={item.key} className="locked" aria-disabled="true" title="Coming soon">
+                  {item.label}
+                </span>
+              ) : (
+                <Link
+                  key={item.key}
+                  href={item.href}
+                  aria-current={view === item.key ? "page" : undefined}
+                >
+                  {item.label}
+                </Link>
+              ),
+            )}
           </nav>
 
           <div className="fetch-strip">
@@ -621,6 +666,39 @@ export default async function MockPage({
 
           {view === "overview" && (
             <section className="page active">
+              <form className="context-bar" action="/" method="get">
+                <input type="hidden" name="view" value="overview" />
+                <label>
+                  โปรไฟล์
+                  <select name="profile" defaultValue="">
+                    <option value="">ทุกโปรไฟล์</option>
+                    {MOCK_PROFILES.map((profile) => (
+                      <option key={profile.name}>{profile.name}</option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  คีย์เวิร์ด
+                  <input name="keyword" defaultValue="Digital Marketing" placeholder="ทุกคีย์เวิร์ด" />
+                </label>
+                <label>
+                  ช่วงเวลา
+                  <select name="days" defaultValue="30">
+                    <option value="7">7 วัน</option>
+                    <option value="30">30 วัน</option>
+                    <option value="0">ทั้งหมด</option>
+                  </select>
+                </label>
+                <button className="btn btn-primary" type="button">
+                  ใช้ตัวกรอง
+                </button>
+                <Link className="btn btn-ghost" href="/?view=overview">
+                  ล้าง
+                </Link>
+                <span className="context-scope">
+                  กำลังดู <b>Digital Marketing</b> · 30 วัน · {items.length} รายการ
+                </span>
+              </form>
               <div className="kpis">
                 <div className="card kpi">
                   <div className="label">
@@ -746,20 +824,32 @@ export default async function MockPage({
                       <option value="title">Title</option>
                     </select>
                   </label>
-                  <label>
-                    จาก
-                    <input type="date" name="from" defaultValue="2026-11-01" />
-                  </label>
-                  <label>
-                    ถึง
-                    <input type="date" name="to" defaultValue="2026-11-13" />
-                  </label>
-                  <button className="btn btn-primary" type="button">
-                    Filter
-                  </button>
-                  <button className="btn btn-ghost" type="button">
-                    Reset
-                  </button>
+                  {/* biome-ignore lint/a11y/useSemanticElements: styled grouping div; fieldset would change the filter grid layout */}
+                  <div className="quick-dates" role="group" aria-label="ช่วงเวลา">
+                    <span className="quick-dates-label">ช่วงเวลา</span>
+                    <span className="quick-dates-chips">
+                      <a className="chip qd active" href="?view=items" aria-current="true">
+                        ทั้งหมด
+                      </a>
+                      <a className="chip qd" href="?view=items">
+                        วันนี้
+                      </a>
+                      <a className="chip qd" href="?view=items">
+                        7 วัน
+                      </a>
+                      <a className="chip qd" href="?view=items">
+                        30 วัน
+                      </a>
+                    </span>
+                  </div>
+                  <div className="filter-actions">
+                    <button className="btn btn-primary" type="button">
+                      Filter
+                    </button>
+                    <button className="btn btn-ghost" type="button">
+                      Reset
+                    </button>
+                  </div>
                 </div>
                 <div className="tbl-head">
                   <div className="tbl-tabs" role="tablist" aria-label="Items by source">
@@ -817,45 +907,6 @@ export default async function MockPage({
                     </div>
                   </div>
                 ))}
-              </div>
-              <div className="card" style={{ marginTop: 16 }}>
-                <div className="card-head">
-                  <h3>Source health</h3>
-                  <span className="chart-note">Mock run · 13 พ.ย. 2026</span>
-                </div>
-                <div className="tbl-scroll">
-                  <table>
-                    <caption className="visually-hidden">Source health</caption>
-                    <thead>
-                      <tr>
-                        <th scope="col">Source</th>
-                        <th scope="col">Status</th>
-                        <th scope="col">Items</th>
-                        <th scope="col">Last run</th>
-                        <th scope="col">Note</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {MOCK_SOURCE_HEALTH.map((source) => (
-                        <tr key={source.name}>
-                          <td>
-                            <b>{mockSourceLabel(source.name)}</b>
-                          </td>
-                          <td>
-                            <span
-                              className={`pill pill-${source.status === "OK" ? "green" : "yellow"}`}
-                            >
-                              {source.status}
-                            </span>
-                          </td>
-                          <td>{source.count}</td>
-                          <td>{source.checked}</td>
-                          <td>{source.note}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
               </div>
             </section>
           )}
@@ -1034,7 +1085,7 @@ export default async function MockPage({
             <section className="page active">
               <div className="card">
                 <div className="card-head">
-                  <h3>Archived items (4)</h3>
+                  <h3>Archived items ({MOCK_ARCHIVE.length})</h3>
                   <span className="chart-note">Mock archive · saved for later</span>
                 </div>
                 <div className="items-filters">
@@ -1067,20 +1118,22 @@ export default async function MockPage({
                   style={{ marginBottom: 10 }}
                 >
                   <a className="active" href="?view=archive" role="tab" aria-selected="true">
-                    All 4
+                    All {MOCK_ARCHIVE.length}
                   </a>
                   {sources.slice(0, 3).map((source) => (
                     <a key={source} href="?view=archive" role="tab" aria-selected="false">
                       {mockSourceLabel(source)}{" "}
-                      {items.slice(0, 4).filter((item) => item.source === source).length}
+                      {MOCK_ARCHIVE.filter((item) => item.source === source).length}
                     </a>
                   ))}
                 </div>
                 <div className="tbl-scroll">
-                  <Table rows={items.slice(0, 4)} />
+                  <Table rows={MOCK_ARCHIVE} />
                 </div>
                 <div className="pager">
-                  <span>Showing 1–4 of 4</span>
+                  <span>
+                    Showing 1–{MOCK_ARCHIVE.length} of {MOCK_ARCHIVE.length}
+                  </span>
                   <a className="active" href="?view=archive">
                     1
                   </a>
@@ -1158,11 +1211,11 @@ export default async function MockPage({
               </div>
               <div className="card" style={{ marginTop: 16 }}>
                 <div className="card-head">
-                  <h3>Collected ads (2)</h3>
-                  <span className="chart-note">Sample ads</span>
+                  <h3>Collected ads ({items.slice(0, 6).length})</h3>
+                  <span className="chart-note">Sample ads · FB Ads + TikTok Ads</span>
                 </div>
                 <div className="tbl-scroll">
-                  <Table rows={items.slice(0, 2)} />
+                  <Table rows={items.slice(0, 6)} />
                 </div>
               </div>
             </section>
@@ -1633,7 +1686,28 @@ export default async function MockPage({
 
           {view === "settings" && (
             <section className="page active">
-              <div className="set-grid">
+              <div className="card account-card" id="account">
+                <div className="card-head">
+                  <h3>Account</h3>
+                  <span className="chart-note">Read-only</span>
+                </div>
+                <div className="account-grid">
+                  <div>
+                    <span className="account-label">Name</span>
+                    <div className="account-value">ITOPPLUS</div>
+                  </div>
+                  <div>
+                    <span className="account-label">Email</span>
+                    <div className="account-value">demo@trendrail.app</div>
+                  </div>
+                  <div>
+                    <span className="account-label">Access</span>
+                    <div className="account-value">Owner</div>
+                  </div>
+                </div>
+                <p className="account-note">You own this workspace and its data.</p>
+              </div>
+              <div className="set-grid" style={{ marginTop: 12 }}>
                 <div className="set-col">
                   <div className="card">
                     <div className="card-head">
@@ -1780,6 +1854,37 @@ export default async function MockPage({
                       </select>
                     </div>
                   </div>
+                </div>
+              </div>
+              <div className="card" style={{ marginTop: 12 }}>
+                <div className="card-head">
+                  <h3>Recent collect jobs</h3>
+                  <span className="chart-note">Latest 5 · mock</span>
+                </div>
+                <div className="tbl-scroll">
+                  <table>
+                    <caption className="visually-hidden">Recent collect jobs</caption>
+                    <thead>
+                      <tr>
+                        <th scope="col">Job</th>
+                        <th scope="col">Status</th>
+                        <th scope="col">Progress</th>
+                        <th scope="col">Error</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {MOCK_JOBS.map((job) => (
+                        <tr key={job.id}>
+                          <td>{job.id}</td>
+                          <td>
+                            <span className={`pill pill-${job.tone}`}>{job.status}</span>
+                          </td>
+                          <td>{job.progress}</td>
+                          <td className="job-error">{job.error}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
                 </div>
               </div>
             </section>

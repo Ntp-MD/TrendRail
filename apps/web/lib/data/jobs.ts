@@ -1,6 +1,8 @@
 import "server-only";
 
+import { MOCK_JOBS } from "@/lib/mock/fixtures";
 import { supabaseAdmin } from "@/lib/supabase/server";
+import { appVariant } from "@/lib/variant";
 import { activeWorkspaceId } from "@/lib/workspaces/scoped";
 
 export type FetchPayload = {
@@ -62,6 +64,11 @@ export type JobSummary = {
 };
 
 export async function getJob(id: number) {
+  // Mockup: no jobs table and no worker; the client polls /api/jobs/* which redirects
+  // to / on mockup, so this only runs as defense-in-depth.
+  if (appVariant() === "mockup") {
+    return { job: null, worker: { lastSeen: null, online: false } };
+  }
   const db = supabaseAdmin();
   const workspaceId = await activeWorkspaceId();
   let jobQuery = db
@@ -87,6 +94,8 @@ export async function getJob(id: number) {
 
 /** Latest queued/running job for the shell indicator (owner only). */
 export async function getActiveJob(): Promise<JobSummary | null> {
+  // Mockup: no jobs on a read-only demo; the indicator stays hidden.
+  if (appVariant() === "mockup") return null;
   const userId = process.env.SUPABASE_USER_ID;
   if (!userId) return null;
   const workspaceId = await activeWorkspaceId();
@@ -112,6 +121,8 @@ export type CollectJob = {
 };
 
 export async function listCollectJobs(limit = 5): Promise<CollectJob[]> {
+  // Mockup: serve fixture collect jobs, no Supabase.
+  if (appVariant() === "mockup") return MOCK_JOBS.slice(0, limit) as CollectJob[];
   const userId = process.env.SUPABASE_USER_ID;
   if (!userId) return [];
   const workspaceId = await activeWorkspaceId();

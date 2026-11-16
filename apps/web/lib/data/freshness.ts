@@ -1,11 +1,15 @@
 import "server-only";
 
 import { itemsTable } from "@/lib/data/read-tables";
+import { MOCK_LATEST_ITEM_AT } from "@/lib/mock/fixtures";
 import { supabaseAdmin } from "@/lib/supabase/server";
+import { appVariant } from "@/lib/variant";
 import { activeWorkspaceId } from "@/lib/workspaces/scoped";
 
 /** Latest save time for the "Updated X ago" badge in the live shell. */
 export async function latestItemAt(): Promise<string | null> {
+  // Mockup: serve fixture freshness, no Supabase.
+  if (appVariant() === "mockup") return MOCK_LATEST_ITEM_AT;
   const workspaceId = await activeWorkspaceId();
   let query = supabaseAdmin()
     .from(itemsTable())

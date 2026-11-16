@@ -71,17 +71,20 @@ async function handleRequest(request: NextRequest, requestId: string) {
   const { pathname } = request.nextUrl;
   const app = variant();
 
-  if (
-    app === "mockup" &&
-    (pathname === "/live" ||
-      pathname.startsWith("/live/") ||
+  if (app === "mockup") {
+    // Mockup serves /live/* from fixtures with no login and no Supabase: every data
+    // function returns fixture data when APP_VARIANT=mockup, so nothing reaches the
+    // database. API/share/join still need the backend and redirect home.
+    if (
       pathname.startsWith("/api/") ||
       pathname === "/share" ||
       pathname.startsWith("/share/") ||
       pathname === "/join" ||
-      pathname.startsWith("/join/"))
-  ) {
-    return NextResponse.redirect(new URL("/", request.url));
+      pathname.startsWith("/join/")
+    ) {
+      return NextResponse.redirect(new URL("/", request.url));
+    }
+    return NextResponse.next();
   }
 
   if (app === "live") {

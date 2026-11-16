@@ -43,7 +43,7 @@ class BrowserCase(unittest.TestCase):
 
 
 class ReadOnlyTests(BrowserCase):
-    def test_mockup_root_and_live_redirect(self):
+    def test_mockup_root_has_sample_data_and_no_backend_calls(self):
         requests = []
         self.page.on("request", lambda request: requests.append(request.url))
         response = self.page.goto(f"{MOCKUP_URL}/", wait_until="domcontentloaded")
@@ -54,8 +54,23 @@ class ReadOnlyTests(BrowserCase):
             "mockup must not call Supabase or the API",
         )
 
-        self.page.goto(f"{MOCKUP_URL}/live", wait_until="domcontentloaded")
-        self.assertEqual(self.path(), "/")
+    def test_mockup_live_serves_fixtures_without_login(self):
+        # Mockup serves the real /live pages from fixtures: no login, no Supabase.
+        requests = []
+        self.page.on("request", lambda request: requests.append(request.url))
+        for path, selector in (
+            ("/live", "#page-overview"),
+            ("/live/items", "#page-items form.items-filters"),
+            ("/live/sources", "#page-sources .src-card"),
+        ):
+            response = self.page.goto(f"{MOCKUP_URL}{path}", wait_until="domcontentloaded")
+            self.assertEqual(response.status, 200, path)
+            self.assertEqual(self.path(), path, path)
+            expect(self.page.locator(selector).first).to_be_visible()
+        self.assertFalse(
+            [url for url in requests if "supabase.co" in url or "/api/" in url],
+            "mockup /live must not call Supabase or the API",
+        )
 
     def test_live_is_retired(self):
         # Phase 5 retiral: the live project no longer serves workspace data or share links.

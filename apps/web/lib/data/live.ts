@@ -2,6 +2,7 @@ import "server-only";
 
 import { itemsTable } from "@/lib/data/read-tables";
 import { topTerms } from "@/lib/data/top-terms";
+import { MOCK_ITEMS, MOCK_PROFILES } from "@/lib/mock/fixtures";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import type { Item, Profile } from "@/lib/types";
 import { appVariant } from "@/lib/variant";
@@ -27,14 +28,6 @@ export type Summary = {
 const SUMMARY_PAGE_SIZE = 1000;
 const SAMPLE_SIZE = 3000;
 
-type SummaryRow = {
-  keyword: string;
-  source: string;
-  metric: string | null;
-  score: number | string | null;
-  views: number | string | null;
-};
-
 export type SummaryScope = {
   /** Single keyword filter (search box). */
   q?: string;
@@ -48,7 +41,43 @@ export type SummaryScope = {
   workspaceId?: string | null;
 };
 
+/** Build a full Summary from fixtures for the mockup (no Supabase). */
+function mockSummary(scope: SummaryScope): Summary {
+  const items: Item[] = MOCK_ITEMS.map((item) => ({ ...item }));
+  const bySource: Record<string, number> = {};
+  const metrics = { views: 0, plays: 0, likes: 0 };
+  for (const item of items) {
+    bySource[item.source] = (bySource[item.source] ?? 0) + 1;
+    const views = Number(item.views) || 0;
+    if (item.metric === "views") metrics.views += views;
+    else if (item.metric === "plays") metrics.plays += views;
+    else if (item.metric === "likes") metrics.likes += views;
+  }
+  const keywords = new Set(items.map((item) => item.keyword).filter(Boolean));
+  return {
+    q: scope.q ?? "",
+    scopeDays: Number(scope.days) || 0,
+    total: items.length,
+    items,
+    bySource,
+    keywords: keywords.size,
+    metrics,
+    sampleSize: items.length,
+    sampled: false,
+    topTerms: topTerms(items),
+    profiles: MOCK_PROFILES.map((profile, index) => ({
+      id: `mock-profile-${index + 1}`,
+      name: profile.name,
+      keywords: profile.keywords,
+      sources: profile.sources,
+    })) as Profile[],
+  };
+}
+
 export async function getSummary(scope: SummaryScope = {}): Promise<Summary> {
+  // Mockup: build the whole summary from fixtures, no Supabase.
+  if (appVariant() === "mockup") return mockSummary(scope);
+
   const db = supabaseAdmin();
   const workspaceId =
     scope.workspaceId === undefined ? await activeWorkspaceId() : scope.workspaceId;
@@ -95,7 +124,7 @@ export async function getSummary(scope: SummaryScope = {}): Promise<Summary> {
     const to = Math.min(from + SUMMARY_PAGE_SIZE, SAMPLE_SIZE) - 1;
     let sampleQuery = db
       .from(itemsTable())
-      .select("*")
+      .select("keyword,title,body,source,metric,score,views")
       .is("deleted_at", null)
       .is("archived_at", null)
       .order("score", { ascending: false })
@@ -108,58 +137,51 @@ export async function getSummary(scope: SummaryScope = {}): Promise<Summary> {
     if (workspaceId) sampleQuery = sampleQuery.eq("workspace_id", workspaceId);
     const { data, error } = await sampleQuery;
     if (error) throw new Error(`items: ${error.message}`);
-    items.push(...((data ?? []) as Item[]));
+    items.push(...((data ?? []) as unknown as Item[]));
     if ((data?.length ?? 0) < to - from + 1) break;
   }
 
-  const rows: SummaryRow[] = [];
-  for (let from = 0; ; from += SUMMARY_PAGE_SIZE) {
-    let pageQuery = db
-      .from(itemsTable())
-      .select("keyword,source,metric,score,views")
-      .is("deleted_at", null)
-      .is("archived_at", null)
-      .order("id")
-      .range(from, from + SUMMARY_PAGE_SIZE - 1);
-    if (q) pageQuery = pageQuery.eq("keyword", q);
-    else if (keywordScope.length) pageQuery = pageQuery.in("keyword", keywordScope);
-    if (since) pageQuery = pageQuery.gte("created_at", since);
-    if (until) pageQuery = pageQuery.lt("created_at", until);
-    if (workspaceId) pageQuery = pageQuery.eq("workspace_id", workspaceId);
-    const { data, error } = await pageQuery;
-    if (error) throw new Error(`items summary: ${error.message}`);
-    rows.push(...((data ?? []) as SummaryRow[]));
-    if ((data?.length ?? 0) < SUMMARY_PAGE_SIZE) break;
-  }
-
+  // bySource / metrics / keywords come from the already-fetched sample (bounded to
+  // SAMPLE_SIZE) rather than a second unbounded paging loop over every row. The exact total
+  // still comes from the count query above; when the result is sampled the per-source and
+  // metric figures describe the sample, which the UI already flags via `sampled`.
   const bySource: Record<string, number> = {};
   const keywords = new Set<string>();
   const metrics = { views: 0, plays: 0, likes: 0 };
-  for (const row of rows) {
-    const views = Number(row.views) || 0;
-    bySource[row.source] = (bySource[row.source] ?? 0) + 1;
-    if (row.keyword) keywords.add(row.keyword);
-    if (row.metric === "views") metrics.views += views;
-    else if (row.metric === "plays") metrics.plays += views;
-    else if (row.metric === "likes") metrics.likes += views;
+  for (const item of items) {
+    if (item.source) bySource[item.source] = (bySource[item.source] ?? 0) + 1;
+    if (item.keyword) keywords.add(item.keyword);
+    const views = Number(item.views) || 0;
+    if (item.metric === "views") metrics.views += views;
+    else if (item.metric === "plays") metrics.plays += views;
+    else if (item.metric === "likes") metrics.likes += views;
   }
 
   return {
     q,
-    total: count ?? rows.length,
+    total: count ?? items.length,
     scopeDays: days,
     items,
     bySource,
     keywords: keywords.size,
     metrics,
     sampleSize: items.length,
-    sampled: (count ?? rows.length) > items.length,
+    sampled: (count ?? items.length) > items.length,
     topTerms: topTerms(items),
     profiles: (profileRes.data ?? []) as Profile[],
   };
 }
 
 export async function listProfiles(): Promise<Profile[]> {
+  // Mockup: serve fixture profiles, no Supabase.
+  if (appVariant() === "mockup") {
+    return MOCK_PROFILES.map((profile, index) => ({
+      id: `mock-profile-${index + 1}`,
+      name: profile.name,
+      keywords: profile.keywords,
+      sources: profile.sources,
+    })) as Profile[];
+  }
   const workspaceId = await activeWorkspaceId();
   let query = supabaseAdmin().from("profiles").select("id,name,keywords,sources").order("name");
   if (workspaceId) query = query.eq("workspace_id", workspaceId);

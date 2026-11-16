@@ -1,12 +1,17 @@
 import "server-only";
 
 import { itemsTable } from "@/lib/data/read-tables";
+import { MOCK_COUNTS } from "@/lib/mock/fixtures";
 import { supabaseAdmin } from "@/lib/supabase/server";
+import { appVariant } from "@/lib/variant";
 import { activeWorkspaceId } from "@/lib/workspaces/scoped";
 
 export type Counts = { items: number; sources: number; archive: number; ads: number };
 
 export async function getCounts(): Promise<Counts> {
+  // Mockup: serve fixture counts, no Supabase.
+  if (appVariant() === "mockup") return MOCK_COUNTS;
+
   const db = supabaseAdmin();
   const workspaceId = await activeWorkspaceId();
 
