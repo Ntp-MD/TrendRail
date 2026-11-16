@@ -33,4 +33,4 @@ state; P3 copy reconciliation). Remaining before the menu sections close:
 - Password-reset return: `/auth/callback?next=/live/settings` (legacy full-page fallback), which
   plan §2 explicitly allows to remain.
 - Still open: role matrix (owner/editor/viewer/custom needs test accounts or owner sign-off),
-  full EN/TH matrix for every route at 390/768/1024/1440, then docs closure + register deletion.
+  then docs closure + register deletion. Everything else on the §7 gate list is verified.
