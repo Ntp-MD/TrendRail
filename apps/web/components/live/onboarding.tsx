@@ -103,7 +103,11 @@ export function Onboarding({ accountId }: { accountId: string | null }) {
         <p className="onboarding-note">{t("สร้าง workspace และแชร์ข้อมูลกับทีม/ลูกค้าได้จากที่เดียว")}</p>
 
         <div className="onboarding-actions">
-          <Link className="btn btn-ghost" href="/live/settings#workspace-manager" onClick={dismiss}>
+          <Link
+            className="btn btn-ghost"
+            href="/live/settings?section=workspace#workspace-manager"
+            onClick={dismiss}
+          >
             {t("ไปที่ Settings")}
           </Link>
           <button className="btn btn-primary" type="button" onClick={dismiss}>

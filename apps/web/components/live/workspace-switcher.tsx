@@ -79,7 +79,7 @@ export function WorkspaceSwitcher({
         ) : (
           <p className="workspace-limit">{t("ใช้ workspace ครบแล้ว")}</p>
         )}
-        <a className="workspace-manage" href="/live/settings#workspace-manager">
+        <a className="workspace-manage" href="/live/settings?section=workspace#workspace-manager">
           {t("จัดการ workspace")}
         </a>
       </div>

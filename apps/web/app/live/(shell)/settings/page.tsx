@@ -369,24 +369,24 @@ export default async function SettingsPage({
 
           <div className="card">
             <div className="card-head">
-              <h3>Backup</h3>
-              <span className="chart-note">JSON export/import</span>
+              <h3>Export &amp; import</h3>
+              <span className="chart-note">Active items only</span>
             </div>
             <div className="row-actions" style={{ marginBottom: 12 }}>
               <a className="btn btn-ghost" href="/api/export">
-                Export JSON
+                Export active items (JSON)
               </a>
               <a className="btn btn-ghost" href="/api/export/items">
-                Export CSV
+                Export items CSV
               </a>
             </div>
             <form action={importItems} className="item-form">
               <label>
-                JSON backup file
+                Items JSON file
                 <input type="file" name="file" accept="application/json,.json" required />
               </label>
               <button className="btn btn-primary" type="submit">
-                Import JSON
+                Import items JSON
               </button>
             </form>
           </div>

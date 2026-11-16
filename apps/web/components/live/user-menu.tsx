@@ -69,8 +69,9 @@ export function UserMenu({
   }
 
   const displayName = name.trim() || email?.split("@")[0] || "Account";
-  const settingsHref = mode === "mock" ? "/?view=settings" : "/live/settings";
-  const accountHref = mode === "mock" ? "/?view=settings" : "/live/settings#account";
+  const settingsHref = mode === "mock" ? "/?view=settings" : "/live/settings?section=workspace";
+  const accountHref =
+    mode === "mock" ? "/?view=settings" : "/live/settings?section=account#account";
 
   return (
     <div className="user-menu" ref={rootRef}>

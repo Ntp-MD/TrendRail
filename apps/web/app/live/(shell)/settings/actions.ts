@@ -29,15 +29,15 @@ function list(value: FormDataEntryValue | null): string[] {
 export async function updateOwnPassword(form: FormData): Promise<void> {
   const password = String(form.get("password") ?? "");
   const confirm = String(form.get("confirm") ?? "");
-  if (password.length < 8) redirect("/live/settings?passwordError=length");
-  if (password !== confirm) redirect("/live/settings?passwordError=confirm");
+  if (password.length < 8) redirect("/live/settings?section=account&passwordError=length");
+  if (password !== confirm) redirect("/live/settings?section=account&passwordError=confirm");
 
   const supabase = await createSupabaseServerClient();
   const { error } = await supabase.auth.updateUser({ password });
-  if (error) redirect("/live/settings?passwordError=update");
+  if (error) redirect("/live/settings?section=account&passwordError=update");
   await flashToast("Password updated");
   revalidatePath("/live/settings");
-  redirect("/live/settings?passwordSet=1");
+  redirect("/live/settings?section=account&passwordSet=1");
 }
 
 export async function createProfile(form: FormData): Promise<void> {
@@ -116,7 +116,7 @@ export async function collectProfile(id: string): Promise<void> {
     connectors: connectors.length,
   });
   revalidatePath("/live/settings");
-  redirect(`/live/settings?collect=${jobs.length}`);
+  redirect(`/live/settings?section=jobs&collect=${jobs.length}`);
 }
 
 export async function cancelJob(form: FormData): Promise<void> {
@@ -124,7 +124,7 @@ export async function cancelJob(form: FormData): Promise<void> {
   await requireWorkspacePermission("collect.run");
   const scope = await writeScope();
   const id = Number(form.get("id"));
-  if (!Number.isInteger(id) || id < 1) redirect("/live/settings?error=job");
+  if (!Number.isInteger(id) || id < 1) redirect("/live/settings?section=jobs&error=job");
   const { error } = await supabaseAdmin()
     .from("jobs")
     .update({ cancel_requested: true })
@@ -135,7 +135,7 @@ export async function cancelJob(form: FormData): Promise<void> {
   if (error) throw new Error(error.message);
   await flashToast("Cancellation requested");
   revalidatePath("/live/settings");
-  redirect(`/live/settings?cancel=${id}`);
+  redirect(`/live/settings?section=jobs&cancel=${id}`);
 }
 
 /** Cancel from the shell indicator: updates in place instead of redirecting to Settings. */

@@ -11,8 +11,8 @@ Source: [MENU-REDESIGN-PLAN.md](MENU-REDESIGN-PLAN.md) §2, §3.4, §4, §6. P1 
 2026-11-17 (grouped sidebar, Trash discovery, no prod teasers, mobile Research/More
 disclosures). **P2 in progress:** the allowlisted resolver, focused Settings rendering with
 section-scoped reads (Account loads no summary/jobs/workspace data), legacy-flag resolution,
-section-aware page titles and the Workspace/Share split (Share reads only share links) shipped;
-still open: Collection local navigation, focused menu/workspace/job-feedback links, mobile active
+section-aware page titles, the Workspace/Share split (Share reads only share links) and focused
+menu/workspace/job-feedback links shipped; still open: Collection local navigation, mobile active
 state for section-only changes and workspace-switch section preservation.
 
 - Add the allowlisted `?section=` resolver (`account | workspace | share | data | profiles |
@@ -36,7 +36,8 @@ still render; plan §7 gates 1–6 and 9–10 pass.
 
 Source: [MENU-REDESIGN-PLAN.md](MENU-REDESIGN-PLAN.md) §3.5, §6, §7.
 
-- Reconcile export, prune and collection copy with the existing contracts (active-items JSON
+- Reconcile remaining copy with the existing contracts (collection copy: profile keywords vs
+  `COLLECT_CONNECTORS`; active-items JSON export wording shipped 2026-11-16; prune copy matches
   export rather than backup, permanent prune scope, profile keywords vs `COLLECT_CONNECTORS`)
   and remove prod roadmap copy for features that do not exist.
 - Run the full plan §7 gate list: research and item lifecycle checks, browser checks at
