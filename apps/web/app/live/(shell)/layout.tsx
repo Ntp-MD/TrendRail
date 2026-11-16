@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { type ReactNode, Suspense } from "react";
 
 import { LanguageToggle } from "@/components/i18n/language-toggle";
 import { Freshness } from "@/components/live/freshness";
@@ -84,7 +84,9 @@ export default async function LiveLayout({ children }: { children: ReactNode }) 
         <Sidebar counts={counts} writable={writable} />
         <div className="main" id="top">
           <div className="topbar">
-            <PageTitle />
+            <Suspense fallback={<h1>TrendRail</h1>}>
+              <PageTitle />
+            </Suspense>
             <div className="top-actions">
               {workspaceContext.enabled && workspaceContext.workspace ? (
                 <WorkspaceSwitcher

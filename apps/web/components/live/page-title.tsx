@@ -1,8 +1,9 @@
 "use client";
 
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 
 import { useT } from "@/components/i18n/language-provider";
+import { resolveSettingsSection, type SettingsSection } from "@/lib/settings-section";
 
 const TITLES: [string, string][] = [
   ["/live/sources", "แหล่งข่าว"],
@@ -16,10 +17,45 @@ const TITLES: [string, string][] = [
   ["/live", "ภาพรวม"],
 ];
 
+/** Focused Settings section suffixes; resolved with the same rules as the Settings page. */
+const SETTINGS_SECTION_TITLES: Record<SettingsSection, string> = {
+  account: "บัญชี",
+  workspace: "พื้นที่ทำงาน",
+  share: "แชร์ให้ลูกค้า",
+  data: "เครื่องมือข้อมูล",
+  profiles: "โปรไฟล์คำค้น",
+  jobs: "งานเก็บข้อมูล",
+};
+
 /** Page name in the topbar so the shell says where you are. */
 export function PageTitle() {
   const t = useT();
   const path = usePathname();
-  const title = TITLES.find(([href]) => path === href || path.startsWith(`${href}/`))?.[1];
-  return <h1>{title ? t(title) : "TrendRail"}</h1>;
+  const params = useSearchParams();
+  const base = TITLES.find(([href]) => path === href || path.startsWith(`${href}/`))?.[1];
+  const section =
+    path === "/live/settings"
+      ? resolveSettingsSection(params.get("section"), {
+          passwordSet: params.get("passwordSet"),
+          passwordError: params.get("passwordError"),
+          workspaceInvite: params.get("workspaceInvite"),
+          accountInvite: params.get("accountInvite"),
+          workspaceError: params.get("workspaceError"),
+          workspaceArchived: params.get("workspaceArchived"),
+          workspaceRestored: params.get("workspaceRestored"),
+          shareLink: params.get("shareLink"),
+          collect: params.get("collect"),
+          cancel: params.get("cancel"),
+          error: params.get("error"),
+        })
+      : null;
+
+  if (base && section) {
+    return (
+      <h1>
+        {t(base)} · {t(SETTINGS_SECTION_TITLES[section])}
+      </h1>
+    );
+  }
+  return <h1>{base ? t(base) : "TrendRail"}</h1>;
 }
