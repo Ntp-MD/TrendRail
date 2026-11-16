@@ -6,6 +6,7 @@ import { type CollectJob, listCollectJobs } from "@/lib/data/jobs";
 import { getSummary, sourceLabel } from "@/lib/data/live";
 import { resolveSettingsSection } from "@/lib/settings-section";
 import { createSupabaseServerClient } from "@/lib/supabase/ssr";
+import { workspaceCapabilities } from "@/lib/workspaces/capabilities";
 import { getWorkspaceContext } from "@/lib/workspaces/context";
 
 import {
@@ -67,7 +68,11 @@ export default async function SettingsPage({
       : Promise.resolve(null),
     isFallback || section === "data" ? getCounts() : Promise.resolve(null),
   ]);
-  const workspaceContext = showsWorkspace ? await getWorkspaceContext() : null;
+  const workspaceContext =
+    showsWorkspace || section === "data" || section === "profiles" || section === "jobs"
+      ? await getWorkspaceContext()
+      : null;
+  const caps = workspaceCapabilities(workspaceContext?.workspace ?? null);
 
   let jobs: CollectJob[] = [];
   let jobsUnavailable = false;
@@ -185,6 +190,12 @@ export default async function SettingsPage({
         </>
       ) : null}
 
+      <div className="card" hidden={caps.manageShares}>
+        <div className="empty">
+          You do not have permission to manage share links in this workspace.
+        </div>
+      </div>
+
       {showsWorkspace && workspaceContext?.enabled && workspaceContext.workspace ? (
         <WorkspaceAdmin
           focus={section === "share" ? "share" : section === "workspace" ? "workspace" : undefined}
@@ -229,7 +240,10 @@ export default async function SettingsPage({
                       <td>{(profile.sources ?? []).map(sourceLabel).join(", ") || "—"}</td>
                       <td>
                         <div className="row-actions">
-                          <form action={collectProfile.bind(null, profile.id!)}>
+                          <form
+                            action={collectProfile.bind(null, profile.id!)}
+                            hidden={!caps.collect}
+                          >
                             <button
                               className="mini-btn"
                               type="submit"
@@ -240,6 +254,7 @@ export default async function SettingsPage({
                           </form>
                           <ConfirmForm
                             action={deleteProfile.bind(null, profile.id!)}
+                            hidden={!caps.manageSources}
                             title="Delete profile"
                             message="This permanently removes the saved profile and its keywords. It cannot be undone."
                             confirmLabel="Delete"
@@ -259,7 +274,7 @@ export default async function SettingsPage({
             <div className="empty">No profiles yet.</div>
           )}
 
-          <form action={createProfile} className="item-form">
+          <form action={createProfile} className="item-form" hidden={!caps.manageSources}>
             <label>
               Profile name
               <input name="name" placeholder="e.g. ITOPPLUS" required />
@@ -323,7 +338,7 @@ export default async function SettingsPage({
                       </td>
                       <td>
                         {job.status === "queued" || job.status === "running" ? (
-                          <form action={cancelJob}>
+                          <form action={cancelJob} hidden={!caps.collect}>
                             <input type="hidden" name="id" value={job.id} />
                             <button className="mini-btn danger" type="submit">
                               Cancel
@@ -371,7 +386,7 @@ export default async function SettingsPage({
             </div>
           </div>
 
-          <div className="card">
+          <div className="card" hidden={!caps.exportData && !caps.manageItems}>
             <div className="card-head">
               <h3>Export &amp; import</h3>
               <span className="chart-note">Active items only</span>
@@ -384,7 +399,7 @@ export default async function SettingsPage({
                 Export items CSV
               </a>
             </div>
-            <form action={importItems} className="item-form">
+            <form action={importItems} className="item-form" hidden={!caps.manageItems}>
               <label>
                 Items JSON file
                 <input type="file" name="file" accept="application/json,.json" required />
@@ -409,13 +424,14 @@ export default async function SettingsPage({
             </p>
           </div>
 
-          <div className="card">
+          <div className="card" hidden={!caps.manageItems}>
             <div className="card-head">
               <h3>Prune old items</h3>
               <span className="chart-note">Organic sources only</span>
             </div>
             <ConfirmForm
               action={pruneOld}
+              hidden={!caps.manageItems}
               className="item-form"
               title="Prune old items"
               message="Permanently deletes every youtube / gnews / tiktok item older than the number of days below. Ads are never deleted. This cannot be undone."

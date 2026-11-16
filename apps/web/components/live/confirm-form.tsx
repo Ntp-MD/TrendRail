@@ -25,6 +25,7 @@ export function ConfirmForm({
   confirmLabel,
   danger = true,
   className,
+  hidden = false,
 }: {
   action: (formData: FormData) => void | Promise<void>;
   children: ReactNode;
@@ -33,6 +34,8 @@ export function ConfirmForm({
   confirmLabel?: string;
   danger?: boolean;
   className?: string;
+  /** Hide the whole form (permission-based UI discovery); server actions still enforce. */
+  hidden?: boolean;
 }) {
   const t = useT();
   const formRef = useRef<HTMLFormElement>(null);
@@ -69,7 +72,13 @@ export function ConfirmForm({
 
   return (
     <>
-      <form ref={formRef} action={action} className={className} onSubmit={handleSubmit}>
+      <form
+        ref={formRef}
+        action={action}
+        className={className}
+        hidden={hidden}
+        onSubmit={handleSubmit}
+      >
         {children}
       </form>
       {open &&

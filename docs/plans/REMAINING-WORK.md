@@ -49,10 +49,11 @@ Gaps to fix:
 - Items-page gating result (re-run with load-complete waits): editor now shows 4 export links and
   26 checkboxes as expected; viewer/custom show 0 export links and 0 checkboxes. The earlier
   editor "0/0" result was a skeleton-timing false alarm, not a gating bug.
-- Still open: settings section gating (data exports/import/prune by `exports.run`/`items.manage`,
-  profile create/delete by `sources.manage`, collect by `collect.run`) and the share
-  no-permission empty state; wrapping attempts broke JSX twice and were reverted, so extract
-  those blocks carefully (or gate per-control) next round, then rerun the role matrix.
+- Settings gating shipped 2026-11-17 via a `[hidden]` attribute + `caps`: data exports/import/prune
+  (`exports.run`/`items.manage`), profile create/delete and collect, job cancel; role-matrix
+  visibility checks now show viewer/custom at 0 export links, 0 import/prune, 0 profile create,
+  0 collect, while editor keeps all. Remaining: the share no-permission note did not render for
+  viewer/custom in the last run (editor saw it) — diagnose and then rerun everything.
 
 Account setup notes: admin API creation and role walking were approved by the owner; no emails
 were sent; membership and custom role were cleaned up. The confirmed test account still exists
