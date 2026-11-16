@@ -46,6 +46,9 @@ Gaps to fix:
 - ~~Items page gating~~ shipped 2026-11-17: new `lib/workspaces/capabilities.ts` drives add item,
   refresh, row actions, bulk selection/bar, exports and the analysis panel from
   `items.manage`/`exports.run`; editor/viewer re-check still pending.
+- Items-page gating result: viewer/custom now show 0 export links and 0 bulk checkboxes (fixed);
+  editor still shows 0 checkboxes and 0 export links despite `items.manage`/`exports.run` — likely
+  capability resolution for non-owner memberships, needs DOM/log diagnosis next round.
 - Still open: settings section gating (data exports/import/prune by `exports.run`/`items.manage`,
   profile create/delete by `sources.manage`, collect by `collect.run`), the share
   no-permission empty state, and a final check that roles/members action buttons stay hidden.
@@ -61,3 +64,7 @@ Remaining before the menu sections close:
 - Fix the UI gating gaps above, re-run the role matrix (same script path), then run the full
   240-check matrix once more.
 - Then close the menu sections in [docs/README.md](../README.md) and delete this register.
+### Test account note
+`disdangatm77@gmail.com` was created confirmed via the Supabase admin API with the owner's
+approval and currently has **no workspace membership** (memberships/custom role cleaned up after
+each run). Delete the account on request.
