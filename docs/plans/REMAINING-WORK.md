@@ -26,3 +26,11 @@ state; P3 copy reconciliation). Remaining before the menu sections close:
   are not available locally); generated invite-link consumers need one disposable-inbox run.
 - Close the menu sections in [docs/README.md](../README.md); delete this register when it is
   empty.
+### Gate evidence added 2026-11-17
+- Generated-link consumers (real browser): `?workspaceInvite=` and `?accountInvite=` resolve the
+  Workspace section with the matching `/live/join/<token>` / `/join/<token>` value;
+  `?shareLink=` resolves Client share with `/share/<token>`; titles match the section.
+- Password-reset return: `/auth/callback?next=/live/settings` (legacy full-page fallback), which
+  plan §2 explicitly allows to remain.
+- Still open: role matrix (owner/editor/viewer/custom needs test accounts or owner sign-off),
+  full EN/TH matrix for every route at 390/768/1024/1440, then docs closure + register deletion.
