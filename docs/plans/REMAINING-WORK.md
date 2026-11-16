@@ -68,3 +68,9 @@ Remaining before the menu sections close:
 `disdangatm77@gmail.com` was created confirmed via the Supabase admin API with the owner's
 approval and currently has **no workspace membership** (memberships/custom role cleaned up after
 each run). Delete the account on request.
+### Verification note 2026-11-17 (hot-reload flakiness)
+Role-matrix measurements flapped between runs after each source edit (editor briefly read as
+0/0/0 right after a recompile), because the shared dev server recompiles the route while the
+script navigates. Before the closure gates, restart the dev server (or measure a fresh
+`npm run build` server) and run the role matrix + 240-check matrix once against that stable
+process. Share note is now rendered only for `section === "share"` without `sharing.manage`.

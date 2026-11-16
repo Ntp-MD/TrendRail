@@ -190,11 +190,13 @@ export default async function SettingsPage({
         </>
       ) : null}
 
-      <div className="card" hidden={caps.manageShares}>
-        <div className="empty">
-          You do not have permission to manage share links in this workspace.
+      {section === "share" && !caps.manageShares ? (
+        <div className="card">
+          <div className="empty">
+            You do not have permission to manage share links in this workspace.
+          </div>
         </div>
-      </div>
+      ) : null}
 
       {showsWorkspace && workspaceContext?.enabled && workspaceContext.workspace ? (
         <WorkspaceAdmin
