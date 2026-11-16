@@ -61,6 +61,7 @@ export async function WorkspaceAdmin({
   workspaceError,
   workspaceArchived,
   workspaceRestored,
+  focus,
 }: {
   workspace: WorkspaceMembership;
   memberships: WorkspaceMembership[];
@@ -72,7 +73,11 @@ export async function WorkspaceAdmin({
   workspaceError?: string;
   workspaceArchived?: string;
   workspaceRestored?: string;
+  /** Filled by the focused Settings sections; omitted for the legacy full-page fallback. */
+  focus?: "workspace" | "share";
 }) {
+  const showWorkspace = focus !== "share";
+  const showShare = focus !== "workspace";
   const canManageShares = workspace.isOwner || workspace.permissions.includes("sharing.manage");
   const lang = await getLang();
   const dayOptions = SHARE_EXPIRY_DAYS.map((days) => (
@@ -85,14 +90,22 @@ export async function WorkspaceAdmin({
     "",
   );
   const [roles, members, invites, owned, shares, accountInvites] = await Promise.all([
-    listWorkspaceRoles(workspace.workspaceId),
-    listWorkspaceMembers(workspace.workspaceId),
-    listPendingWorkspaceInvites(workspace.workspaceId),
-    accountId
+    showWorkspace
+      ? listWorkspaceRoles(workspace.workspaceId)
+      : Promise.resolve([] as Awaited<ReturnType<typeof listWorkspaceRoles>>),
+    showWorkspace
+      ? listWorkspaceMembers(workspace.workspaceId)
+      : Promise.resolve([] as Awaited<ReturnType<typeof listWorkspaceMembers>>),
+    showWorkspace
+      ? listPendingWorkspaceInvites(workspace.workspaceId)
+      : Promise.resolve([] as Awaited<ReturnType<typeof listPendingWorkspaceInvites>>),
+    showWorkspace && accountId
       ? listAccountWorkspaces(accountId)
       : Promise.resolve([] as Awaited<ReturnType<typeof listAccountWorkspaces>>),
-    canManageShares ? listWorkspaceShares(workspace.workspaceId) : Promise.resolve([]),
-    platformOwner ? listAccountInvites() : Promise.resolve([]),
+    showShare && canManageShares ? listWorkspaceShares(workspace.workspaceId) : Promise.resolve([]),
+    showWorkspace && platformOwner
+      ? listAccountInvites()
+      : Promise.resolve([] as Awaited<ReturnType<typeof listAccountInvites>>),
   ]);
   const canManageMembers = workspace.isOwner || workspace.permissions.includes("members.manage");
   const slots = workspaceSlotState({
@@ -103,262 +116,274 @@ export async function WorkspaceAdmin({
 
   return (
     <>
-      <div className="card" id="workspace-manager">
-        <div className="card-head">
-          <h3>Workspaces</h3>
-          <span className="chart-note">{slots.summary}</span>
-        </div>
-        {workspaceError ? (
-          <p className="chart-note">
-            {tr(lang, WORKSPACE_ERRORS[workspaceError] ?? WORKSPACE_ERRORS.workspace)}
-          </p>
-        ) : null}
-        {workspaceArchived ? (
-          <p className="chart-note">
-            <T th="เก็บ workspace เข้าคลังแล้ว" />
-          </p>
-        ) : null}
-        {workspaceRestored ? (
-          <p className="chart-note">
-            <T th="กู้ workspace กลับมาแล้ว" />
-          </p>
-        ) : null}
+      {showWorkspace ? (
+        <>
+          <div className="card" id="workspace-manager">
+            <div className="card-head">
+              <h3>Workspaces</h3>
+              <span className="chart-note">{slots.summary}</span>
+            </div>
+            {workspaceError ? (
+              <p className="chart-note">
+                {tr(lang, WORKSPACE_ERRORS[workspaceError] ?? WORKSPACE_ERRORS.workspace)}
+              </p>
+            ) : null}
+            {workspaceArchived ? (
+              <p className="chart-note">
+                <T th="เก็บ workspace เข้าคลังแล้ว" />
+              </p>
+            ) : null}
+            {workspaceRestored ? (
+              <p className="chart-note">
+                <T th="กู้ workspace กลับมาแล้ว" />
+              </p>
+            ) : null}
 
-        <div className="tbl-scroll">
-          <table>
-            <thead>
-              <tr>
-                <th scope="col">Workspace</th>
-                <th scope="col">{tr(lang, "บทบาท")}</th>
-                <th scope="col">{tr(lang, "สถานะ")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {memberships.map((membership) => (
-                <tr key={membership.workspaceId}>
-                  <td>{membership.name}</td>
-                  <td>{membership.isOwner ? "owner" : (membership.roleName ?? "member")}</td>
-                  <td>
-                    {membership.workspaceId === workspace.workspaceId ? tr(lang, "กำลังใช้งาน") : ""}
-                    {membership.isOwner ? (
-                      <form action={archiveOwnedWorkspace} className="inline-form">
-                        <input type="hidden" name="id" value={membership.workspaceId} />
-                        <button className="mini-btn danger" type="submit">
-                          {tr(lang, "เก็บถาวร")}
+            <div className="tbl-scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">Workspace</th>
+                    <th scope="col">{tr(lang, "บทบาท")}</th>
+                    <th scope="col">{tr(lang, "สถานะ")}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {memberships.map((membership) => (
+                    <tr key={membership.workspaceId}>
+                      <td>{membership.name}</td>
+                      <td>{membership.isOwner ? "owner" : (membership.roleName ?? "member")}</td>
+                      <td>
+                        {membership.workspaceId === workspace.workspaceId
+                          ? tr(lang, "กำลังใช้งาน")
+                          : ""}
+                        {membership.isOwner ? (
+                          <form action={archiveOwnedWorkspace} className="inline-form">
+                            <input type="hidden" name="id" value={membership.workspaceId} />
+                            <button className="mini-btn danger" type="submit">
+                              {tr(lang, "เก็บถาวร")}
+                            </button>
+                          </form>
+                        ) : (
+                          <ConfirmForm
+                            action={leaveWorkspace}
+                            className="inline-form"
+                            title="Leave workspace"
+                            message="You will lose access and need to be re-invited to rejoin."
+                            confirmLabel="Leave"
+                          >
+                            <input type="hidden" name="id" value={membership.workspaceId} />
+                            <button className="mini-btn danger" type="submit">
+                              Leave
+                            </button>
+                          </ConfirmForm>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            {archived.length ? (
+              <div className="workspace-sub">
+                <b>{tr(lang, "Workspace ที่เก็บถาวร")}</b>
+                <ul className="latest-list">
+                  {archived.map((entry) => (
+                    <li key={entry.id}>
+                      <span>{entry.name}</span>
+                      <form action={restoreOwnedWorkspace}>
+                        <input type="hidden" name="id" value={entry.id} />
+                        <button className="mini-btn" type="submit">
+                          {tr(lang, "กู้คืน")}
                         </button>
                       </form>
-                    ) : (
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+
+            {slots.canCreateOwned ? (
+              <form action={createOwnedWorkspace} className="workspace-form">
+                <b>
+                  <T th="สร้าง workspace ใหม่" /> ({slots.owned}/{slots.owned + slots.ownedRemaining})
+                </b>
+                <label>
+                  <T th="ชื่อ workspace" />
+                  <input
+                    name="name"
+                    required
+                    maxLength={80}
+                    placeholder={tr(lang, "เช่น ITOPPLUS")}
+                  />
+                </label>
+                <button className="btn btn-primary" type="submit">
+                  <T th="สร้าง workspace" />
+                </button>
+              </form>
+            ) : (
+              <p className="chart-note">
+                <T th="ใช้ workspace ที่คุณเป็นเจ้าของครบ 3/3 แล้ว — เก็บถาวร workspace เก่าก่อนจึงจะสร้างใหม่ได้" />
+              </p>
+            )}
+          </div>
+
+          <div className="card" id="workspace-members">
+            <div className="card-head">
+              <h3>Workspace members</h3>
+              <span className="chart-note">
+                {trTemplate(lang, "{count} คน", { count: String(members.length) })} ·{" "}
+                {workspace.name}
+              </span>
+            </div>
+
+            {generatedWorkspaceInvite ? (
+              <div className="invite-link">
+                <b>
+                  <T th="ลิงก์เชิญ workspace (ใช้ได้ครั้งเดียว)" />
+                </b>
+                <input
+                  readOnly
+                  value={`${siteBase}/live/join/${generatedWorkspaceInvite}`}
+                  aria-label="workspace invite link"
+                />
+              </div>
+            ) : null}
+
+            <div className="tbl-scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">{tr(lang, "สมาชิก")}</th>
+                    <th scope="col">{tr(lang, "บทบาท")}</th>
+                    {canManageMembers ? <th scope="col">{tr(lang, "จัดการ")}</th> : null}
+                  </tr>
+                </thead>
+                <tbody>
+                  {members.map((member) => (
+                    <tr key={member.userId}>
+                      <td>
+                        {member.email || member.userId.slice(0, 8)}
+                        {member.isOwner ? " · owner" : ""}
+                      </td>
+                      <td>
+                        {member.isOwner ? (
+                          "owner"
+                        ) : canManageMembers && member.roleId ? (
+                          <form action={changeWorkspaceMemberRole} className="inline-form">
+                            <input type="hidden" name="userId" value={member.userId} />
+                            <select name="roleId" defaultValue={member.roleId} aria-label="role">
+                              {roles.map((role) => (
+                                <option key={role.id} value={role.id}>
+                                  {role.name}
+                                </option>
+                              ))}
+                            </select>
+                            <button className="mini-btn" type="submit">
+                              <T th="บันทึก" />
+                            </button>
+                          </form>
+                        ) : (
+                          member.roleName
+                        )}
+                      </td>
+                      {canManageMembers ? (
+                        <td>
+                          {member.isOwner ? null : (
+                            <ConfirmForm
+                              action={removeWorkspaceMember}
+                              title="Remove member"
+                              message="This revokes the member's access immediately. They will need a new invite to rejoin."
+                              confirmLabel="Remove"
+                            >
+                              <input type="hidden" name="userId" value={member.userId} />
+                              <button className="mini-btn danger" type="submit">
+                                {tr(lang, "ลบ")}
+                              </button>
+                            </ConfirmForm>
+                          )}
+                        </td>
+                      ) : null}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            {canManageMembers ? (
+              <form action={inviteWorkspaceMember} className="workspace-form">
+                <b>
+                  <T th="เชิญสมาชิก (account ต้องมีอยู่แล้ว)" />
+                </b>
+                <label>
+                  <T th="อีเมล (เว้นว่าง = ลิงก์เปิด)" />
+                  <input name="email" type="email" placeholder="member@example.com" />
+                </label>
+                <label>
+                  <T th="บทบาท" />
+                  <select
+                    name="roleId"
+                    required
+                    defaultValue={roles.find((role) => !role.isSystem)?.id}
+                  >
+                    {roles.map((role) => (
+                      <option key={role.id} value={role.id}>
+                        {role.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  <T th="อายุลิงก์" />
+                  <select name="days" defaultValue="7">
+                    {dayOptions}
+                  </select>
+                </label>
+                <button className="btn btn-primary" type="submit">
+                  <T th="สร้างลิงก์เชิญ" />
+                </button>
+              </form>
+            ) : null}
+
+            {invites.length ? (
+              <div className="workspace-sub">
+                <b>
+                  <T th="คำเชิญที่ยังไม่ถูกใช้" />
+                </b>
+                <ul className="latest-list">
+                  {invites.map((invite) => (
+                    <li key={invite.id}>
+                      <span>
+                        {invite.roleName}
+                        {invite.email ? ` · ${invite.email}` : ` · ${tr(lang, "ลิงก์เปิด")}`}
+                        {` · ${trTemplate(lang, "หมดอายุ {date}", {
+                          date: new Date(invite.expiresAt).toLocaleDateString(
+                            lang === "en" ? "en-US" : "th-TH",
+                          ),
+                        })}`}
+                      </span>
                       <ConfirmForm
-                        action={leaveWorkspace}
-                        className="inline-form"
-                        title="Leave workspace"
-                        message="You will lose access and need to be re-invited to rejoin."
-                        confirmLabel="Leave"
+                        action={revokeWorkspaceInvite}
+                        title="Revoke invite"
+                        message="This invite link stops working and cannot be used again."
+                        confirmLabel="Revoke"
                       >
-                        <input type="hidden" name="id" value={membership.workspaceId} />
+                        <input type="hidden" name="id" value={invite.id} />
                         <button className="mini-btn danger" type="submit">
-                          Leave
+                          <T th="ยกเลิกคำเชิญ" />
                         </button>
                       </ConfirmForm>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-
-        {archived.length ? (
-          <div className="workspace-sub">
-            <b>{tr(lang, "Workspace ที่เก็บถาวร")}</b>
-            <ul className="latest-list">
-              {archived.map((entry) => (
-                <li key={entry.id}>
-                  <span>{entry.name}</span>
-                  <form action={restoreOwnedWorkspace}>
-                    <input type="hidden" name="id" value={entry.id} />
-                    <button className="mini-btn" type="submit">
-                      {tr(lang, "กู้คืน")}
-                    </button>
-                  </form>
-                </li>
-              ))}
-            </ul>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
           </div>
-        ) : null}
+        </>
+      ) : null}
 
-        {slots.canCreateOwned ? (
-          <form action={createOwnedWorkspace} className="workspace-form">
-            <b>
-              <T th="สร้าง workspace ใหม่" /> ({slots.owned}/{slots.owned + slots.ownedRemaining})
-            </b>
-            <label>
-              <T th="ชื่อ workspace" />
-              <input name="name" required maxLength={80} placeholder={tr(lang, "เช่น ITOPPLUS")} />
-            </label>
-            <button className="btn btn-primary" type="submit">
-              <T th="สร้าง workspace" />
-            </button>
-          </form>
-        ) : (
-          <p className="chart-note">
-            <T th="ใช้ workspace ที่คุณเป็นเจ้าของครบ 3/3 แล้ว — เก็บถาวร workspace เก่าก่อนจึงจะสร้างใหม่ได้" />
-          </p>
-        )}
-      </div>
-
-      <div className="card" id="workspace-members">
-        <div className="card-head">
-          <h3>Workspace members</h3>
-          <span className="chart-note">
-            {trTemplate(lang, "{count} คน", { count: String(members.length) })} · {workspace.name}
-          </span>
-        </div>
-
-        {generatedWorkspaceInvite ? (
-          <div className="invite-link">
-            <b>
-              <T th="ลิงก์เชิญ workspace (ใช้ได้ครั้งเดียว)" />
-            </b>
-            <input
-              readOnly
-              value={`${siteBase}/live/join/${generatedWorkspaceInvite}`}
-              aria-label="workspace invite link"
-            />
-          </div>
-        ) : null}
-
-        <div className="tbl-scroll">
-          <table>
-            <thead>
-              <tr>
-                <th scope="col">{tr(lang, "สมาชิก")}</th>
-                <th scope="col">{tr(lang, "บทบาท")}</th>
-                {canManageMembers ? <th scope="col">{tr(lang, "จัดการ")}</th> : null}
-              </tr>
-            </thead>
-            <tbody>
-              {members.map((member) => (
-                <tr key={member.userId}>
-                  <td>
-                    {member.email || member.userId.slice(0, 8)}
-                    {member.isOwner ? " · owner" : ""}
-                  </td>
-                  <td>
-                    {member.isOwner ? (
-                      "owner"
-                    ) : canManageMembers && member.roleId ? (
-                      <form action={changeWorkspaceMemberRole} className="inline-form">
-                        <input type="hidden" name="userId" value={member.userId} />
-                        <select name="roleId" defaultValue={member.roleId} aria-label="role">
-                          {roles.map((role) => (
-                            <option key={role.id} value={role.id}>
-                              {role.name}
-                            </option>
-                          ))}
-                        </select>
-                        <button className="mini-btn" type="submit">
-                          <T th="บันทึก" />
-                        </button>
-                      </form>
-                    ) : (
-                      member.roleName
-                    )}
-                  </td>
-                  {canManageMembers ? (
-                    <td>
-                      {member.isOwner ? null : (
-                        <ConfirmForm
-                          action={removeWorkspaceMember}
-                          title="Remove member"
-                          message="This revokes the member's access immediately. They will need a new invite to rejoin."
-                          confirmLabel="Remove"
-                        >
-                          <input type="hidden" name="userId" value={member.userId} />
-                          <button className="mini-btn danger" type="submit">
-                            {tr(lang, "ลบ")}
-                          </button>
-                        </ConfirmForm>
-                      )}
-                    </td>
-                  ) : null}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-
-        {canManageMembers ? (
-          <form action={inviteWorkspaceMember} className="workspace-form">
-            <b>
-              <T th="เชิญสมาชิก (account ต้องมีอยู่แล้ว)" />
-            </b>
-            <label>
-              <T th="อีเมล (เว้นว่าง = ลิงก์เปิด)" />
-              <input name="email" type="email" placeholder="member@example.com" />
-            </label>
-            <label>
-              <T th="บทบาท" />
-              <select
-                name="roleId"
-                required
-                defaultValue={roles.find((role) => !role.isSystem)?.id}
-              >
-                {roles.map((role) => (
-                  <option key={role.id} value={role.id}>
-                    {role.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              <T th="อายุลิงก์" />
-              <select name="days" defaultValue="7">
-                {dayOptions}
-              </select>
-            </label>
-            <button className="btn btn-primary" type="submit">
-              <T th="สร้างลิงก์เชิญ" />
-            </button>
-          </form>
-        ) : null}
-
-        {invites.length ? (
-          <div className="workspace-sub">
-            <b>
-              <T th="คำเชิญที่ยังไม่ถูกใช้" />
-            </b>
-            <ul className="latest-list">
-              {invites.map((invite) => (
-                <li key={invite.id}>
-                  <span>
-                    {invite.roleName}
-                    {invite.email ? ` · ${invite.email}` : ` · ${tr(lang, "ลิงก์เปิด")}`}
-                    {` · ${trTemplate(lang, "หมดอายุ {date}", {
-                      date: new Date(invite.expiresAt).toLocaleDateString(
-                        lang === "en" ? "en-US" : "th-TH",
-                      ),
-                    })}`}
-                  </span>
-                  <ConfirmForm
-                    action={revokeWorkspaceInvite}
-                    title="Revoke invite"
-                    message="This invite link stops working and cannot be used again."
-                    confirmLabel="Revoke"
-                  >
-                    <input type="hidden" name="id" value={invite.id} />
-                    <button className="mini-btn danger" type="submit">
-                      <T th="ยกเลิกคำเชิญ" />
-                    </button>
-                  </ConfirmForm>
-                </li>
-              ))}
-            </ul>
-          </div>
-        ) : null}
-      </div>
-
-      {canManageShares ? (
+      {showShare && canManageShares ? (
         <div className="card" id="workspace-shares">
           <div className="card-head">
             <h3>Client share links</h3>
@@ -431,138 +456,147 @@ export async function WorkspaceAdmin({
         </div>
       ) : null}
 
-      <div className="card" id="workspace-roles">
-        <div className="card-head">
-          <h3>Roles</h3>
-          <span className="chart-note">
-            <T th="owner-only actions ถูกกันไว้" />
-          </span>
-        </div>
-        <div className="tbl-scroll">
-          <table>
-            <thead>
-              <tr>
-                <th scope="col">{tr(lang, "ชื่อ role")}</th>
-                <th scope="col">{tr(lang, "สิทธิ์")}</th>
-                {workspace.isOwner ? <th scope="col">{tr(lang, "จัดการ")}</th> : null}
-              </tr>
-            </thead>
-            <tbody>
-              {roles.map((role) => (
-                <tr key={role.id}>
-                  <td>{role.name}</td>
-                  <td className="role-perms">{role.permissions.join(", ")}</td>
-                  {workspace.isOwner ? (
-                    <td>
-                      {role.isSystem ? (
-                        <span className="chart-note">system</span>
-                      ) : (
+      {showWorkspace ? (
+        <>
+          <div className="card" id="workspace-roles">
+            <div className="card-head">
+              <h3>Roles</h3>
+              <span className="chart-note">
+                <T th="owner-only actions ถูกกันไว้" />
+              </span>
+            </div>
+            <div className="tbl-scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">{tr(lang, "ชื่อ role")}</th>
+                    <th scope="col">{tr(lang, "สิทธิ์")}</th>
+                    {workspace.isOwner ? <th scope="col">{tr(lang, "จัดการ")}</th> : null}
+                  </tr>
+                </thead>
+                <tbody>
+                  {roles.map((role) => (
+                    <tr key={role.id}>
+                      <td>{role.name}</td>
+                      <td className="role-perms">{role.permissions.join(", ")}</td>
+                      {workspace.isOwner ? (
+                        <td>
+                          {role.isSystem ? (
+                            <span className="chart-note">system</span>
+                          ) : (
+                            <ConfirmForm
+                              action={deleteWorkspaceRole}
+                              title="Delete role"
+                              message="Deleting this role can orphan the permissions of members assigned to it. This cannot be undone."
+                              confirmLabel="Delete"
+                            >
+                              <input type="hidden" name="id" value={role.id} />
+                              <button className="mini-btn danger" type="submit">
+                                {tr(lang, "ลบ")}
+                              </button>
+                            </ConfirmForm>
+                          )}
+                        </td>
+                      ) : null}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            {workspace.isOwner ? (
+              <details className="workspace-form">
+                <summary className="btn btn-ghost">{tr(lang, "+ สร้าง custom role")}</summary>
+                <form action={createWorkspaceRole}>
+                  <label>
+                    {tr(lang, "ชื่อ role")}
+                    <input
+                      name="name"
+                      required
+                      maxLength={32}
+                      placeholder={tr(lang, "เช่น analyst")}
+                    />
+                  </label>
+                  <div className="perm-grid">
+                    {DELEGABLE.map((permission) => (
+                      <label key={permission} className="perm-option">
+                        <input type="checkbox" name="permissions" value={permission} />
+                        {permission}
+                      </label>
+                    ))}
+                  </div>
+                  <button className="btn btn-primary" type="submit">
+                    {tr(lang, "สร้าง role")}
+                  </button>
+                </form>
+              </details>
+            ) : null}
+          </div>
+
+          {platformOwner ? (
+            <div className="card" id="account-invites">
+              <div className="card-head">
+                <h3>Account invites</h3>
+                <span className="chart-note">owner only · one link per person</span>
+              </div>
+              {generatedAccountInvite ? (
+                <div className="invite-link">
+                  <b>
+                    <T th="ลิงก์สมัคร account (หนึ่งอีเมล หนึ่งครั้ง)" />
+                  </b>
+                  <input
+                    readOnly
+                    value={`${siteBase}/join/${generatedAccountInvite}`}
+                    aria-label="account invite link"
+                  />
+                </div>
+              ) : null}
+              <form action={inviteAccount} className="workspace-form">
+                <label>
+                  <T th="อายุลิงก์" />
+                  <select name="days" defaultValue="7">
+                    {dayOptions}
+                  </select>
+                </label>
+                <button className="btn btn-primary" type="submit">
+                  <T th="สร้างลิงก์สมัคร" />
+                </button>
+              </form>
+              {accountInvites.length ? (
+                <div className="workspace-sub">
+                  <b>
+                    <T th="Account invites ที่ยังไม่ถูกใช้" />
+                  </b>
+                  <ul className="latest-list">
+                    {accountInvites.map((invite) => (
+                      <li key={invite.id}>
+                        <span>
+                          {invite.email ?? "Open link (first email binds)"} · expires{" "}
+                          {new Date(invite.expiresAt).toLocaleDateString("en-US")}
+                        </span>
                         <ConfirmForm
-                          action={deleteWorkspaceRole}
-                          title="Delete role"
-                          message="Deleting this role can orphan the permissions of members assigned to it. This cannot be undone."
-                          confirmLabel="Delete"
+                          action={revokeAccountInviteAction}
+                          title="Revoke invite"
+                          message="This account invite link stops working and cannot be used again. Create a new one to re-invite."
+                          confirmLabel="Revoke"
                         >
-                          <input type="hidden" name="id" value={role.id} />
+                          <input type="hidden" name="id" value={invite.id} />
                           <button className="mini-btn danger" type="submit">
-                            {tr(lang, "ลบ")}
+                            Revoke
                           </button>
                         </ConfirmForm>
-                      )}
-                    </td>
-                  ) : null}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-
-        {workspace.isOwner ? (
-          <details className="workspace-form">
-            <summary className="btn btn-ghost">{tr(lang, "+ สร้าง custom role")}</summary>
-            <form action={createWorkspaceRole}>
-              <label>
-                {tr(lang, "ชื่อ role")}
-                <input name="name" required maxLength={32} placeholder={tr(lang, "เช่น analyst")} />
-              </label>
-              <div className="perm-grid">
-                {DELEGABLE.map((permission) => (
-                  <label key={permission} className="perm-option">
-                    <input type="checkbox" name="permissions" value={permission} />
-                    {permission}
-                  </label>
-                ))}
-              </div>
-              <button className="btn btn-primary" type="submit">
-                {tr(lang, "สร้าง role")}
-              </button>
-            </form>
-          </details>
-        ) : null}
-      </div>
-
-      {platformOwner ? (
-        <div className="card" id="account-invites">
-          <div className="card-head">
-            <h3>Account invites</h3>
-            <span className="chart-note">owner only · one link per person</span>
-          </div>
-          {generatedAccountInvite ? (
-            <div className="invite-link">
-              <b>
-                <T th="ลิงก์สมัคร account (หนึ่งอีเมล หนึ่งครั้ง)" />
-              </b>
-              <input
-                readOnly
-                value={`${siteBase}/join/${generatedAccountInvite}`}
-                aria-label="account invite link"
-              />
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
+              <p className="chart-note chart-note-wrap">
+                <T th="สร้างใหม่ทีละคน: ผู้รับเปิดลิงก์ → กรอกอีเมล → กด magic link ยืนยัน → ตั้งรหัสผ่าน → ได้ workspace ว่างของตัวเอง" />{" "}
+                · <Link href="/login">{tr(lang, "ไปหน้า login")}</Link>
+              </p>
             </div>
           ) : null}
-          <form action={inviteAccount} className="workspace-form">
-            <label>
-              <T th="อายุลิงก์" />
-              <select name="days" defaultValue="7">
-                {dayOptions}
-              </select>
-            </label>
-            <button className="btn btn-primary" type="submit">
-              <T th="สร้างลิงก์สมัคร" />
-            </button>
-          </form>
-          {accountInvites.length ? (
-            <div className="workspace-sub">
-              <b>
-                <T th="Account invites ที่ยังไม่ถูกใช้" />
-              </b>
-              <ul className="latest-list">
-                {accountInvites.map((invite) => (
-                  <li key={invite.id}>
-                    <span>
-                      {invite.email ?? "Open link (first email binds)"} · expires{" "}
-                      {new Date(invite.expiresAt).toLocaleDateString("en-US")}
-                    </span>
-                    <ConfirmForm
-                      action={revokeAccountInviteAction}
-                      title="Revoke invite"
-                      message="This account invite link stops working and cannot be used again. Create a new one to re-invite."
-                      confirmLabel="Revoke"
-                    >
-                      <input type="hidden" name="id" value={invite.id} />
-                      <button className="mini-btn danger" type="submit">
-                        Revoke
-                      </button>
-                    </ConfirmForm>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ) : null}
-          <p className="chart-note chart-note-wrap">
-            <T th="สร้างใหม่ทีละคน: ผู้รับเปิดลิงก์ → กรอกอีเมล → กด magic link ยืนยัน → ตั้งรหัสผ่าน → ได้ workspace ว่างของตัวเอง" />{" "}
-            · <Link href="/login">{tr(lang, "ไปหน้า login")}</Link>
-          </p>
-        </div>
+        </>
       ) : null}
     </>
   );

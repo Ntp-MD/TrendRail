@@ -10,10 +10,10 @@ Last updated: 2026-11-17.
 Source: [MENU-REDESIGN-PLAN.md](MENU-REDESIGN-PLAN.md) §2, §3.4, §4, §6. P1 shipped
 2026-11-17 (grouped sidebar, Trash discovery, no prod teasers, mobile Research/More
 disclosures). **P2 in progress:** the allowlisted resolver, focused Settings rendering with
-section-scoped reads (Account loads no summary/jobs/workspace data), legacy-flag resolution and
-section-aware page titles shipped; still open: split Share out of `WorkspaceAdmin`, Collection
-local navigation, focused menu/workspace/job-feedback links and mobile active state for
-section-only changes.
+section-scoped reads (Account loads no summary/jobs/workspace data), legacy-flag resolution,
+section-aware page titles and the Workspace/Share split (Share reads only share links) shipped;
+still open: Collection local navigation, focused menu/workspace/job-feedback links, mobile active
+state for section-only changes and workspace-switch section preservation.
 
 - Add the allowlisted `?section=` resolver (`account | workspace | share | data | profiles |
   jobs`): resolve a valid explicit section first, then infer from the legacy response flags,

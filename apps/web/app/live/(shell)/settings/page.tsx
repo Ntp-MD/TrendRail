@@ -187,6 +187,7 @@ export default async function SettingsPage({
 
       {showsWorkspace && workspaceContext?.enabled && workspaceContext.workspace ? (
         <WorkspaceAdmin
+          focus={section === "share" ? "share" : section === "workspace" ? "workspace" : undefined}
           workspace={workspaceContext.workspace}
           memberships={workspaceContext.memberships}
           accountId={workspaceContext.accountId}
