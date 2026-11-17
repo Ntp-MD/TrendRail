@@ -80,8 +80,16 @@ async function handleRequest(request: NextRequest, requestId: string) {
       pathname === "/share" ||
       pathname.startsWith("/share/") ||
       pathname === "/join" ||
-      pathname.startsWith("/join/")
+      pathname.startsWith("/join/") ||
+      (request.nextUrl.basePath === "/mock" &&
+        (pathname === "/live/join" || pathname.startsWith("/live/join/")))
     ) {
+      if (request.nextUrl.basePath === "/mock") {
+        const home = request.nextUrl.clone();
+        home.pathname = "/";
+        home.search = "";
+        return NextResponse.redirect(home);
+      }
       return NextResponse.redirect(new URL("/", request.url));
     }
     return NextResponse.next();

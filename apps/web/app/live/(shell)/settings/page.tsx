@@ -1,11 +1,14 @@
+import { T } from "@/components/i18n/language-provider";
 import { ConfirmForm } from "@/components/live/confirm-form";
 import { WorkspaceAdmin } from "@/components/live/workspace-admin";
+import { SubmitButton } from "@/components/submit-button";
 import { getBusinessProfile, PROFILE_KIND } from "@/lib/ai/store";
 import { isOwner } from "@/lib/auth/owner";
 import { getVerifiedUser } from "@/lib/auth/verified-user";
 import { getCounts } from "@/lib/data/counts";
-import { type CollectJob, listCollectJobs } from "@/lib/data/jobs";
+import { listRecentJobs, type RecentJob } from "@/lib/data/jobs";
 import { getSampleMetadata, listProfiles, sourceLabel } from "@/lib/data/live";
+import { canCancel } from "@/lib/job-feedback";
 import { resolveSettingsSection } from "@/lib/settings-section";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { appVariant, isWritable } from "@/lib/variant";
@@ -132,11 +135,11 @@ export default async function SettingsPage({
   const caps = workspaceCapabilities(workspaceContext?.workspace ?? null);
   const displayedWorkspace = preview ? SAMPLE_WORKSPACE : workspaceContext?.workspace;
 
-  let jobs: CollectJob[] = [];
+  let jobs: RecentJob[] = [];
   let jobsUnavailable = false;
   if (isFallback || section === "jobs") {
     try {
-      jobs = await listCollectJobs(5);
+      jobs = await listRecentJobs(5);
     } catch {
       // The jobs migration may not be applied yet; keep the rest of Settings usable.
       jobsUnavailable = true;
@@ -234,9 +237,9 @@ export default async function SettingsPage({
                   autoComplete="new-password"
                 />
               </label>
-              <button className="btn btn-primary" type="submit" disabled={!writable}>
+              <SubmitButton pendingTh="กำลังบันทึก…" disabled={!writable}>
                 Save password
-              </button>
+              </SubmitButton>
             </form>
           </div>
         </>
@@ -493,7 +496,9 @@ export default async function SettingsPage({
       {showsJobs ? (
         <div className="card">
           <div className="card-head">
-            <h3>Recent collect jobs</h3>
+            <h3>
+              <T th="งานล่าสุด" />
+            </h3>
             <span className="chart-note">Latest 5</span>
           </div>
           {sp.cancel ? (
@@ -513,6 +518,9 @@ export default async function SettingsPage({
                 <thead>
                   <tr>
                     <th scope="col">Job</th>
+                    <th scope="col">
+                      <T th="ประเภทงาน" />
+                    </th>
                     <th scope="col">Status</th>
                     <th scope="col">Progress</th>
                     <th scope="col">Error</th>
@@ -523,13 +531,24 @@ export default async function SettingsPage({
                   {jobs.map((job) => (
                     <tr key={job.id}>
                       <td>#{job.id}</td>
+                      <td>
+                        <T
+                          th={
+                            job.kind === "fetch"
+                              ? "เริ่มค้นหาด้วยตนเอง"
+                              : job.kind === "refresh_views"
+                                ? "รีเฟรชยอดวิว"
+                                : "งานเก็บข้อมูล"
+                          }
+                        />
+                      </td>
                       <td>{job.status}</td>
                       <td>{job.total > 0 ? `${job.progress}/${job.total}` : "—"}</td>
                       <td className="job-error" title={job.error ?? undefined}>
                         {job.error ?? "—"}
                       </td>
                       <td>
-                        {job.status === "queued" || job.status === "running" ? (
+                        {canCancel(job) ? (
                           <form
                             action={preview ? undefined : cancelJob}
                             hidden={!caps.collect && !preview}
@@ -549,7 +568,9 @@ export default async function SettingsPage({
               </table>
             </div>
           ) : (
-            <div className="empty">No collect jobs yet.</div>
+            <div className="empty">
+              <T th="ยังไม่มีงาน" />
+            </div>
           )}
         </div>
       ) : null}

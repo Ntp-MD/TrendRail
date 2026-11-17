@@ -2,6 +2,7 @@ import Link from "next/link";
 import { T } from "@/components/i18n/language-provider";
 import { ContextBar } from "@/components/live/context-bar";
 import { CopyButton } from "@/components/live/copy-button";
+import { SubmitButton } from "@/components/submit-button";
 import { generateConclusion, generateContentAction } from "@/lib/ai/actions";
 import {
   CONTENT_FORMATS,
@@ -126,9 +127,9 @@ export default async function IdeasPage({
               />
             ) : null}
             <input type="hidden" name="days" value={String(scope.days)} />
-            <button className="btn btn-ghost" type="submit">
+            <SubmitButton className="btn btn-ghost" pendingTh="กำลังสร้าง…">
               <T th="สร้างสรุป AI" />
-            </button>
+            </SubmitButton>
           </form>
         </div>
       ) : null}

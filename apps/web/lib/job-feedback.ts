@@ -36,14 +36,9 @@ export function canCancel(job: Pick<FeedbackJob, "kind" | "status">): boolean {
 
 export function jobToast(job: FeedbackJob, lang: Lang): string {
   if (job.status === "done") {
-    const count =
-      job.total > 0
-        ? trTemplate(lang, " · {done}/{total} รายการ", {
-            done: String(job.progress),
-            total: String(job.total),
-          })
-        : "";
-    return trTemplate(lang, "เก็บข้อมูลเสร็จแล้ว{count}", { count });
+    if (job.kind === "fetch") return trTemplate(lang, "ค้นหาเสร็จแล้ว", {});
+    if (job.kind === "refresh_views") return trTemplate(lang, "รีเฟรชยอดวิวเสร็จแล้ว", {});
+    return trTemplate(lang, "เก็บข้อมูลเสร็จแล้ว", {});
   }
   if (job.status === "cancelled") return trTemplate(lang, "ยกเลิกงานแล้ว", {});
   return trTemplate(lang, "งาน #{id} ผิดพลาด · {error}", {

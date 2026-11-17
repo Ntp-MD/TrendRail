@@ -4,6 +4,7 @@ import { deleteItem, restoreItem } from "@/app/live/(shell)/items/actions";
 import { T } from "@/components/i18n/language-provider";
 import { ConfirmButton } from "@/components/live/confirm-button";
 import { ItemRows } from "@/components/live/item-rows";
+import { SubmitButton } from "@/components/submit-button";
 import { countArchived, queryItems } from "@/lib/data/items-query";
 import { sourceLabel } from "@/lib/data/live";
 import { tr, trTemplate } from "@/lib/i18n";
@@ -114,9 +115,9 @@ export default async function ArchivePage({
                   ? (item) => (
                       <div className="row-actions">
                         <form action={preview ? undefined : restoreItem.bind(null, item.id!)}>
-                          <button className="mini-btn" type="submit" disabled={preview}>
+                          <SubmitButton className="mini-btn" disabled={preview} pendingTh="กำลังดำเนินการ…">
                             {tr(lang, "คืนค่า")}
-                          </button>
+                          </SubmitButton>
                         </form>
                         <ConfirmButton
                           formAction={preview ? undefined : deleteItem.bind(null, item.id!)}

@@ -7,6 +7,7 @@ import { T } from "@/components/i18n/language-provider";
 import { LanguageToggle } from "@/components/i18n/language-toggle";
 import { ThemeToggle } from "@/components/live/theme-toggle";
 import { PasswordInput } from "@/components/login/password-input";
+import { SubmitButton } from "@/components/submit-button";
 import { canAppAccess } from "@/lib/auth/app-access";
 import { DEFAULT_NEXT, loginPath, safeNext } from "@/lib/auth/next";
 import { createSupabaseServerClient } from "@/lib/supabase/ssr";
@@ -168,9 +169,9 @@ export default async function LoginPage({
                 Password
                 <PasswordInput id="login-password" />
               </label>
-              <button className="btn btn-primary" type="submit">
+              <SubmitButton pendingTh="กำลังเข้าสู่ระบบ…">
                 Sign in with password
-              </button>
+              </SubmitButton>
             </form>
 
             <div className="login-divider">
@@ -179,9 +180,9 @@ export default async function LoginPage({
 
             <form action={signInWithGoogle} className="login-form">
               <input type="hidden" name="next" value={target} />
-              <button
+              <SubmitButton
                 className="google-signin-btn"
-                type="submit"
+                pendingTh="กำลังเชื่อมต่อ Google…"
                 disabled={!googleEnabled}
                 title={
                   googleEnabled
@@ -222,7 +223,7 @@ export default async function LoginPage({
                     <path d="M8 10.5V7a4 4 0 0 1 8 0v3.5" />
                   </svg>
                 ) : null}
-              </button>
+              </SubmitButton>
               {!googleEnabled ? (
                 <p className="login-provider-note">Temporarily disabled. Use your password.</p>
               ) : null}
@@ -235,9 +236,9 @@ export default async function LoginPage({
                   Email
                   <input name="email" type="email" autoComplete="email" required />
                 </label>
-                <button className="btn btn-ghost" type="submit">
+                <SubmitButton className="btn btn-ghost" pendingTh="กำลังส่งลิงก์…">
                   Send password reset link
-                </button>
+                </SubmitButton>
               </form>
             </details>
 

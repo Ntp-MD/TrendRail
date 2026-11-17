@@ -2,12 +2,17 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 
+import { runInlineFetch } from "@/lib/collect/run-fetch";
 import { createFetchJob } from "@/lib/data/jobs";
 import { logEvent } from "@/lib/log-event";
 import { flashToast } from "@/lib/toast";
 import { assertWritable } from "@/lib/variant";
-import { requireWorkspacePermission } from "@/lib/workspaces/scoped";
+import { activeWorkspaceId, requireWorkspacePermission } from "@/lib/workspaces/scoped";
+
+/** stdlib Search Now channels the Vercel inline collector runs (no browser needed). */
+const INLINE_SOURCES = new Set(["youtube", "gnews"]);
 
 export async function enqueueFetch(form: FormData): Promise<void> {
   assertWritable();
@@ -18,9 +23,10 @@ export async function enqueueFetch(form: FormData): Promise<void> {
 
   const mode = String(form.get("mode") ?? "public");
   const max_age_days = Number(form.get("fresh") ?? 30) || 0;
+  const sources = form.getAll("src").map(String);
   const payload = profile
     ? { profile_id: profile, mode, max_age_days }
-    : { q, sources: form.getAll("src").map(String), mode, max_age_days };
+    : { q, sources, mode, max_age_days };
 
   let id: number;
   try {
@@ -33,6 +39,24 @@ export async function enqueueFetch(form: FormData): Promise<void> {
     hasKeyword: Boolean(q),
     hasProfile: Boolean(profile),
   });
+
+  // Keyword-based fetches with stdlib sources run inline on Vercel: after the redirect
+  // response is flushed, `after()` collects YouTube/GNews, writes items and flips the job
+  // to done — so the `?job=<id>` poll shows progress without a local worker. Profile
+  // fetches and any Playwright sources still go through the external worker unchanged.
+  if (q && sources.some((source) => INLINE_SOURCES.has(source))) {
+    const workspaceId = await activeWorkspaceId();
+    after(async () => {
+      await runInlineFetch({
+        jobId: id,
+        q,
+        sources,
+        maxAgeDays: max_age_days,
+        workspaceId,
+      });
+    });
+  }
+
   await flashToast("Collect queued");
   revalidatePath("/live");
   redirect(`/live?job=${id}`);

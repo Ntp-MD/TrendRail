@@ -5,6 +5,7 @@ import { useRef } from "react";
 import { selectWorkspace } from "@/app/live/(shell)/workspace-actions";
 import { createOwnedWorkspace } from "@/app/live/(shell)/workspace-admin-actions";
 import { useT } from "@/components/i18n/language-provider";
+import { SubmitButton } from "@/components/submit-button";
 import type { WorkspaceMembership } from "@/lib/workspaces/selection";
 
 export function WorkspaceSwitcher({
@@ -83,9 +84,9 @@ export function WorkspaceSwitcher({
               placeholder={t("ชื่อ workspace ใหม่")}
               aria-label={t("ชื่อ workspace ใหม่")}
             />
-            <button className="btn btn-primary" type="submit">
+            <SubmitButton className="btn btn-primary" pendingTh="กำลังสร้าง…">
               {t("สร้าง workspace ใหม่")}
-            </button>
+            </SubmitButton>
           </form>
         ) : (
           <p className="workspace-limit">{t("ใช้ workspace ครบแล้ว")}</p>

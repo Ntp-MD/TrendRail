@@ -1,5 +1,6 @@
 import { enqueueFetch } from "@/app/live/actions";
 import { T } from "@/components/i18n/language-provider";
+import { SearchPendingOverlay } from "@/components/live/search-pending-overlay";
 import { FETCH_SOURCES } from "@/lib/data/sources";
 import type { Profile } from "@/lib/types";
 
@@ -33,6 +34,7 @@ export function FetchStrip({
         </span>
       </div>
       <form className="fetch-main" action={enqueueFetch}>
+        <SearchPendingOverlay />
         <div className="field">
           <label htmlFor="profileSel">
             <T th="โปรไฟล์" />

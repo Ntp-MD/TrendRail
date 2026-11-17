@@ -1,9 +1,10 @@
 "use client";
 
-import { type ReactNode, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import { type ReactNode, useEffect, useRef, useState } from "react";
+import { createPortal, useFormStatus } from "react-dom";
 
 import { useT } from "@/components/i18n/language-provider";
+import { Spinner } from "@/components/submit-button";
 
 /**
  * Confirmation gate for a destructive submit button that uses `formAction` inside a shared
@@ -11,6 +12,9 @@ import { useT } from "@/components/i18n/language-provider";
  * apply. The first click is intercepted and the styled confirm dialog is shown; only on
  * confirm do we re-click the real button, which submits the surrounding form to that
  * button's `formAction` server action.
+ *
+ * While the confirmed action is in flight the dialog stays open with a spinner and its
+ * buttons are locked, so a slow delete never looks like nothing happened.
  */
 export function ConfirmButton({
   formAction,
@@ -35,7 +39,24 @@ export function ConfirmButton({
   const t = useT();
   const buttonRef = useRef<HTMLButtonElement>(null);
   const confirmedRef = useRef(false);
+  const sawPendingRef = useRef(false);
   const [open, setOpen] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
+  // This component renders the real submit button, so it can read the shared form's status.
+  const { pending } = useFormStatus();
+
+  // Close only after the confirmed action has actually run (pending went true, then false).
+  useEffect(() => {
+    if (pending) {
+      sawPendingRef.current = true;
+      return;
+    }
+    if (submitted && sawPendingRef.current) {
+      sawPendingRef.current = false;
+      setSubmitted(false);
+      setOpen(false);
+    }
+  }, [pending, submitted]);
 
   function handleClick(event: React.MouseEvent<HTMLButtonElement>) {
     if (confirmedRef.current) {
@@ -47,18 +68,19 @@ export function ConfirmButton({
   }
 
   function close() {
+    if (pending) return; // don't dismiss mid-action
     setOpen(false);
     confirmedRef.current = false;
   }
 
   function confirm() {
     confirmedRef.current = true;
-    setOpen(false);
+    setSubmitted(true);
     buttonRef.current?.click();
   }
 
   function onKeyDown(event: React.KeyboardEvent) {
-    if (event.key === "Escape") {
+    if (event.key === "Escape" && !pending) {
       event.stopPropagation();
       close();
     }
@@ -90,6 +112,7 @@ export function ConfirmButton({
               className="loading-card dialog-card"
               role="dialog"
               aria-modal="true"
+              aria-busy={pending || undefined}
               aria-labelledby="confirm-title"
               onClick={(event) => event.stopPropagation()}
             >
@@ -105,20 +128,29 @@ export function ConfirmButton({
                   type="button"
                   aria-label={t("ปิด")}
                   onClick={close}
+                  disabled={pending}
                 >
                   ✕
                 </button>
               </div>
               <div className="dialog-actions">
-                <button className="btn btn-ghost" type="button" onClick={close}>
+                <button className="btn btn-ghost" type="button" onClick={close} disabled={pending}>
                   {t("ยกเลิก")}
                 </button>
                 <button
                   className={danger ? "btn btn-danger" : "btn btn-primary"}
                   type="button"
                   onClick={confirm}
+                  disabled={pending}
                 >
-                  {confirmLabel ?? t("ยืนยัน")}
+                  {pending ? (
+                    <>
+                      <Spinner />
+                      {t("กำลังดำเนินการ…")}
+                    </>
+                  ) : (
+                    (confirmLabel ?? t("ยืนยัน"))
+                  )}
                 </button>
               </div>
             </div>

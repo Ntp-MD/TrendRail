@@ -3,8 +3,7 @@ import { type ReactNode, Suspense } from "react";
 import { LanguageToggle } from "@/components/i18n/language-toggle";
 import { Freshness } from "@/components/live/freshness";
 import { GetStartedButton } from "@/components/live/get-started";
-import { JobIndicator } from "@/components/live/job-indicator";
-import { JobProgressProvider } from "@/components/live/job-progress-provider";
+import { JobIndicator, JobStatusMenu } from "@/components/live/job-indicator";
 import { MobileNav } from "@/components/live/mobile-nav";
 import { Onboarding } from "@/components/live/onboarding";
 import { PageTitle } from "@/components/live/page-title";
@@ -17,6 +16,7 @@ import { WorkspaceSwitcher } from "@/components/live/workspace-switcher";
 import { getVerifiedUser } from "@/lib/auth/verified-user";
 import { type Counts, getCounts } from "@/lib/data/counts";
 import { latestItemAt } from "@/lib/data/freshness";
+import { MOCK_QUEUED_JOB } from "@/lib/mock/fixtures";
 import { readToast } from "@/lib/toast";
 import { appVariant, isWritable } from "@/lib/variant";
 import { getWorkspaceContext } from "@/lib/workspaces/context";
@@ -76,8 +76,11 @@ export default async function LiveLayout({ children }: { children: ReactNode }) 
       ? "profiles"
       : "sources";
 
-  // Shared foreground-job poller: one snapshot feeds the chip and the in-page status line.
-  // Prod only (writes are owner-only); the key resets the tracker on account/workspace change.
+  const allowCancel =
+    !workspaceContext.enabled ||
+    workspaceContext.workspace?.isOwner === true ||
+    collectionPermissions.includes("collect.run");
+  // Changing account or workspace drops the previous scope's job and pending requests.
   const jobKey = `${variant}|${workspaceContext.accountId ?? accountId ?? ""}|${
     workspaceContext.workspace?.workspaceId ?? ""
   }`;
@@ -98,9 +101,23 @@ export default async function LiveLayout({ children }: { children: ReactNode }) 
         </Suspense>
         <main className="main" id="top">
           <div className="topbar">
-            <Suspense fallback={<h1>TrendRail</h1>}>
-              <PageTitle />
-            </Suspense>
+            <div className="topbar-heading">
+              <Suspense fallback={<h1>TrendRail</h1>}>
+                <PageTitle />
+              </Suspense>
+              {variant === "mockup" ? (
+                <JobStatusMenu
+                  job={MOCK_QUEUED_JOB}
+                  workerOnline={null}
+                  allowCancel={false}
+                  preview
+                />
+              ) : writable ? (
+                <Suspense fallback={null}>
+                  <JobIndicator key={jobKey} allowCancel={allowCancel} />
+                </Suspense>
+              ) : null}
+            </div>
             <div className="top-actions">
               <Suspense fallback={null}>
                 <UsageBar />
@@ -136,16 +153,7 @@ export default async function LiveLayout({ children }: { children: ReactNode }) 
           <ToastHost toast={toast} />
           <Onboarding accountId={accountId ?? workspaceContext.accountId} />
           <div id="live-content" tabIndex={-1}>
-            {writable ? (
-              <Suspense fallback={children}>
-                <JobProgressProvider accountKey={jobKey}>
-                  <JobIndicator writable={writable} />
-                  {children}
-                </JobProgressProvider>
-              </Suspense>
-            ) : (
-              children
-            )}
+            {children}
           </div>
         </main>
       </div>

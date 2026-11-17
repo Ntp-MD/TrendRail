@@ -26,11 +26,11 @@
 }
 
 .user-menu .avatar {
-  background: linear-gradient(135deg, #0f172a, #15803d);
+  background: #15803d;
 }
 
 .user-menu-trigger .uname {
-  font-size: 12.5px;
+  font-size:12px;
   font-weight: 600;
   white-space: nowrap;
 }
@@ -71,7 +71,7 @@
 
 .user-menu-head b {
   display: block;
-  font-size: 13px;
+  font-size:12px;
   line-height: 1.35;
 }
 
@@ -94,7 +94,7 @@
   border-radius: 8px;
   background: transparent;
   color: var(--text);
-  font-size: 12.5px;
+  font-size:12px;
   font-weight: 600;
   text-align: left;
   text-decoration: none;
@@ -153,7 +153,7 @@
 
 .account-value {
   color: var(--text);
-  font-size: 13px;
+  font-size:12px;
   font-weight: 600;
   overflow-wrap: anywhere;
 }

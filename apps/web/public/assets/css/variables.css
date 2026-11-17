@@ -60,7 +60,7 @@
   --space-5:24px;
   /* Closed radius scale. Card keeps the legacy `--radius` alias. */
   --radius:16px;
-  --radius-btn:9px;
+  --radius-btn:8px;
   --radius-toast:12px;
 
   --ease-out:cubic-bezier(0.22,1,0.36,1);

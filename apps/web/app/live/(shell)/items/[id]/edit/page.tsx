@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { SubmitButton } from "@/components/submit-button";
 import { getItem } from "@/lib/data/items-query";
 import { sourceLabel } from "@/lib/data/live";
 
@@ -48,9 +49,7 @@ export default async function EditItemPage({ params }: { params: Promise<{ id: s
             />
           </label>
           <div className="row-actions">
-            <button className="btn btn-primary" type="submit">
-              Save
-            </button>
+            <SubmitButton pendingTh="กำลังบันทึก…">Save</SubmitButton>
             <Link className="btn btn-ghost" href="/live/items">
               Cancel
             </Link>

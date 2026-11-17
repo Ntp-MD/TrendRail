@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { BrandLogo } from "@/components/brand-logo";
+import { SubmitButton } from "@/components/submit-button";
 import { lookupAccountInvite } from "@/lib/workspaces/invites";
 
 import { sendAccountInviteLink } from "./actions";
@@ -106,9 +107,9 @@ export default async function JoinAccountPage({
                     placeholder="you@gmail.com"
                   />
                 </label>
-                <button className="btn btn-primary" type="submit">
+                <SubmitButton pendingTh="กำลังส่งลิงก์…">
                   ส่งลิงก์ยืนยันไปที่อีเมล
-                </button>
+                </SubmitButton>
               </form>
               <p className="notice-copy">ลิงก์เชิญหนึ่งลิงก์ใช้ได้กับหนึ่งอีเมลเท่านั้น และใช้ได้ครั้งเดียว</p>
             </>

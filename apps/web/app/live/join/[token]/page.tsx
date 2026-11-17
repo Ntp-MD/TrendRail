@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { acceptInviteFromLink } from "@/app/live/(shell)/workspace-admin-actions";
+import { SubmitButton } from "@/components/submit-button";
 import { createSupabaseServerClient } from "@/lib/supabase/ssr";
 import { lookupWorkspaceInvite } from "@/lib/workspaces/invites";
 
@@ -51,9 +52,9 @@ export default async function JoinWorkspacePage({
             ) : (
               <form action={acceptInviteFromLink}>
                 <input type="hidden" name="token" value={token} />
-                <button className="btn btn-primary" type="submit">
+                <SubmitButton pendingTh="กำลังเข้าร่วม…">
                   ยอมรับคำเชิญ
-                </button>
+                </SubmitButton>
               </form>
             )}
           </>

@@ -343,15 +343,32 @@ export const EN: Record<string, string> = {
     "Search Now fetches 5 channels; GDELT/GNews collectors run from Settings → Collect",
   // job feedback
   กำลังเก็บ: "Collecting",
-  "เก็บข้อมูลเสร็จแล้ว{count}": "Collection finished{count}",
-  " · {done}/{total} รายการ": " · {done}/{total} items",
+  เก็บข้อมูลเสร็จแล้ว: "Collection finished",
+  ค้นหาเสร็จแล้ว: "Search finished",
+  รีเฟรชยอดวิวเสร็จแล้ว: "View refresh finished",
   ยกเลิกงานแล้ว: "Job cancelled",
   "งาน #{id} ผิดพลาด · {error}": "Job #{id} failed · {error}",
   ไม่ทราบสาเหตุ: "unknown reason",
   ดูผลลัพธ์: "View results",
   ปิด: "Close",
-  "ยกเลิกได้จากแถบด้านบนหรือ Settings → ประวัติงานเก็บข้อมูล":
-    "Cancel from the top bar or Settings → Collect job history",
+  งาน: "Job",
+  งานล่าสุด: "Recent jobs",
+  ประเภทงาน: "Job type",
+  ยังไม่มีงาน: "No jobs yet.",
+  คิวตัวอย่าง: "Sample queue",
+  "สถานะจำลองสำหรับดูหน้าตาคิว การค้นหาจริงทำงานในโหมด Prod":
+    "This queue is a preview. Searches run in the Prod app.",
+  "รอ worker": "Waiting for worker",
+  "กำลังตรวจสถานะคิว…": "Checking queue…",
+  ลองตรวจสถานะคิวอีกครั้ง: "Retry queue status",
+  "มีสัญญาณจาก worker งานยังรอคิว": "Worker heartbeat detected. This job is still queued.",
+  "ยังไม่มีสัญญาณล่าสุดจาก worker": "No recent worker heartbeat.",
+  "งานนี้ต้องใช้ Python collector worker บนเครื่องเจ้าของ":
+    "This job needs the Python collector worker on the owner's computer.",
+  "งานนี้ต้องใช้ Node worker และ Python API บนเครื่องเจ้าของ":
+    "This job needs the Node worker and Python API on the owner's computer.",
+  "กำลังประมวลผลบนเครื่องเจ้าของ ระบบจะแจ้งเมื่อได้รับผล":
+    "Processing on the owner's computer. You'll be notified when the result returns.",
   // new since last visit
   ใหม่ตั้งแต่ครั้งก่อน: "New since last visit",
   "{count} รายการใหม่ตั้งแต่ {date}": "{count} new since {date}",
@@ -428,6 +445,20 @@ export const EN: Record<string, string> = {
   สลับเป็นภาษาไทย: "Switch to Thai",
   คัดลอกแล้ว: "Copied",
   กำลังโหลด: "Loading",
+  // pending submit states
+  "กำลังดำเนินการ…": "Working…",
+  "กำลังเข้าสู่ระบบ…": "Signing in…",
+  "กำลังส่งลิงก์…": "Sending link…",
+  "กำลังเชื่อมต่อ Google…": "Connecting to Google…",
+  "กำลังบันทึก…": "Saving…",
+  "กำลังสร้าง…": "Creating…",
+  "กำลังส่ง…": "Sending…",
+  "กำลังตั้งค่า…": "Setting up…",
+  "กำลังวิเคราะห์…": "Analyzing…",
+  "กำลังรีเฟรช…": "Refreshing…",
+  "กำลังย้าย…": "Moving…",
+  "กำลังเข้าร่วม…": "Joining…",
+  "กำลังเข้าคิวค้นหา…": "Queuing search…",
 };
 
 export function tr(lang: Lang, thai: string): string {

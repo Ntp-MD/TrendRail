@@ -3580,6 +3580,17 @@ export const MOCK_LATEST_ITEM_AT = "2026-11-14T15:08:11.545781+00:00";
 /* scripts/generate_fixtures.mjs. Mockup-only, no network.             */
 /* ------------------------------------------------------------------ */
 
+/** Fixed offline queue preview for the shared shell and Collection jobs. */
+export const MOCK_QUEUED_JOB = {
+  id: 104,
+  kind: "collect",
+  status: "queued",
+  progress: 0,
+  total: 0,
+  error: null,
+  created_at: "2026-11-15T09:00:00Z",
+};
+
 /** Fixed AI summary shown in mockup instead of calling the LLM. */
 export const MOCK_AI_CONCLUSION: AiConclusion = {
   issues: [

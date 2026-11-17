@@ -17,6 +17,7 @@ import {
 } from "@/app/live/(shell)/workspace-admin-actions";
 import { T } from "@/components/i18n/language-provider";
 import { ConfirmForm } from "@/components/live/confirm-form";
+import { SubmitButton } from "@/components/submit-button";
 import { tr, trTemplate } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n-server";
 import { appVariant } from "@/lib/variant";
@@ -246,9 +247,9 @@ export async function WorkspaceAdmin({
                     placeholder={tr(lang, "เช่น ITOPPLUS")}
                   />
                 </label>
-                <button className="btn btn-primary" type="submit">
+                <SubmitButton pendingTh="กำลังสร้าง…">
                   <T th="สร้าง workspace" />
-                </button>
+                </SubmitButton>
               </form>
             ) : (
               <p className="chart-note">
@@ -276,9 +277,9 @@ export async function WorkspaceAdmin({
                     disabled={preview}
                   />
                 </label>
-                <button className="btn btn-primary" type="submit" disabled={preview}>
+                <SubmitButton pendingTh="กำลังบันทึก…" disabled={preview}>
                   <T th="บันทึกโควตา" />
-                </button>
+                </SubmitButton>
               </form>
             ) : (
               <p className="chart-note">
@@ -339,9 +340,9 @@ export async function WorkspaceAdmin({
                                 </option>
                               ))}
                             </select>
-                            <button className="mini-btn" type="submit">
+                            <SubmitButton className="mini-btn" pendingTh="กำลังบันทึก…">
                               <T th="บันทึก" />
-                            </button>
+                            </SubmitButton>
                           </form>
                         ) : (
                           member.roleName
@@ -399,9 +400,9 @@ export async function WorkspaceAdmin({
                     {dayOptions}
                   </select>
                 </label>
-                <button className="btn btn-primary" type="submit">
+                <SubmitButton pendingTh="กำลังสร้าง…">
                   <T th="สร้างลิงก์เชิญ" />
-                </button>
+                </SubmitButton>
               </form>
             ) : null}
 
@@ -508,9 +509,9 @@ export async function WorkspaceAdmin({
               <input type="checkbox" name="allowDownloads" />
               <T th="อนุญาตให้ลูกค้าโหลด CSV" />
             </label>
-            <button className="btn btn-primary" type="submit">
+            <SubmitButton pendingTh="กำลังสร้าง…">
               <T th="สร้างลิงก์แชร์" />
-            </button>
+            </SubmitButton>
           </form>
         </div>
       ) : null}
@@ -584,9 +585,9 @@ export async function WorkspaceAdmin({
                       </label>
                     ))}
                   </div>
-                  <button className="btn btn-primary" type="submit">
+                  <SubmitButton pendingTh="กำลังสร้าง…">
                     {tr(lang, "สร้าง role")}
-                  </button>
+                  </SubmitButton>
                 </form>
               </details>
             ) : null}
@@ -617,9 +618,9 @@ export async function WorkspaceAdmin({
                     {dayOptions}
                   </select>
                 </label>
-                <button className="btn btn-primary" type="submit">
+                <SubmitButton pendingTh="กำลังสร้าง…">
                   <T th="สร้างลิงก์สมัคร" />
-                </button>
+                </SubmitButton>
               </form>
               {accountInvites.length ? (
                 <div className="workspace-sub">

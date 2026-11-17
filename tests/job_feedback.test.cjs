@@ -63,8 +63,13 @@ test("terminal statuses are recognised once", () => {
 
 test("toast copy reports completion, cancellation and errors", () => {
   assert.equal(
-    jobToast(job({ status: "done", progress: 10, total: 10 }), TH),
-    "เก็บข้อมูลเสร็จแล้ว · 10/10 รายการ",
+    jobToast(job({ kind: "collect", status: "done", progress: 4, total: 4 }), TH),
+    "เก็บข้อมูลเสร็จแล้ว",
+  );
+  assert.equal(jobToast(job({ status: "done" }), "en"), "Search finished");
+  assert.equal(
+    jobToast(job({ kind: "refresh_views", status: "done" }), "en"),
+    "View refresh finished",
   );
   assert.equal(jobToast(job({ status: "cancelled" }), TH), "ยกเลิกงานแล้ว");
   assert.match(jobToast(job({ status: "error", error: "boom" }), TH), /ผิดพลาด · boom/);

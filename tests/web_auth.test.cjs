@@ -150,6 +150,7 @@ test("mockup workspace and share preview never read workspace data", async () =>
     "@/app/live/(shell)/workspace-admin-actions": {},
     "@/components/i18n/language-provider": {},
     "@/components/live/confirm-form": {},
+    "@/components/submit-button": { SubmitButton: () => null },
     "@/lib/i18n": { tr: (_lang, value) => value, trTemplate: (_lang, value) => value },
     "@/lib/i18n-server": { getLang: async () => "en" },
     "@/lib/variant": { appVariant: () => "mockup" },

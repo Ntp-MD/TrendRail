@@ -1,9 +1,23 @@
 "use client";
 
-import { type ReactNode, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import { type ReactNode, useEffect, useRef, useState } from "react";
+import { createPortal, useFormStatus } from "react-dom";
 
 import { useT } from "@/components/i18n/language-provider";
+import { Spinner } from "@/components/submit-button";
+
+/**
+ * Reports the enclosing server-action form's pending flag up to a parent via
+ * `onChange`, so a dialog rendered outside the `<form>` can show progress while
+ * the action runs. Must be rendered inside the `<form>`.
+ */
+function FormStatusSync({ onChange }: { onChange: (pending: boolean) => void }) {
+  const { pending } = useFormStatus();
+  useEffect(() => {
+    onChange(pending);
+  }, [pending, onChange]);
+  return null;
+}
 
 /**
  * Confirmation gate for destructive server-action forms (CMS best practice: permanent
@@ -13,6 +27,9 @@ import { useT } from "@/components/i18n/language-provider";
  * styled confirm dialog is shown; only on confirm does the real form submit (via
  * requestSubmit, so hidden fields and `formAction` bindings are preserved). Cancel, the ✕
  * button, Escape and a backdrop click all dismiss without submitting.
+ *
+ * While the confirmed action is in flight the dialog stays open with a spinner and its
+ * buttons are locked, so a slow delete never looks like nothing happened.
  *
  * Reuses the dialog classes already staged in layout.css (`.loading-overlay`, `.dialog-card`,
  * `.dialog-actions`, `.notes-close`) so it matches the legacy app's confirm dialog.
@@ -41,7 +58,23 @@ export function ConfirmForm({
   const formRef = useRef<HTMLFormElement>(null);
   const confirmedRef = useRef(false);
   const cancelRef = useRef<HTMLButtonElement>(null);
+  const sawPendingRef = useRef(false);
   const [open, setOpen] = useState(false);
+  const [pending, setPending] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
+
+  // Close only after the confirmed action has actually run (pending went true, then false).
+  useEffect(() => {
+    if (pending) {
+      sawPendingRef.current = true;
+      return;
+    }
+    if (submitted && sawPendingRef.current) {
+      sawPendingRef.current = false;
+      setSubmitted(false);
+      setOpen(false);
+    }
+  }, [pending, submitted]);
 
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     if (confirmedRef.current) {
@@ -53,18 +86,19 @@ export function ConfirmForm({
   }
 
   function close() {
+    if (pending) return; // don't dismiss mid-action
     setOpen(false);
     confirmedRef.current = false;
   }
 
   function confirm() {
     confirmedRef.current = true;
-    setOpen(false);
+    setSubmitted(true);
     formRef.current?.requestSubmit();
   }
 
   function onKeyDown(event: React.KeyboardEvent) {
-    if (event.key === "Escape") {
+    if (event.key === "Escape" && !pending) {
       event.stopPropagation();
       close();
     }
@@ -79,6 +113,7 @@ export function ConfirmForm({
         hidden={hidden}
         onSubmit={handleSubmit}
       >
+        <FormStatusSync onChange={setPending} />
         {children}
       </form>
       {open &&
@@ -95,6 +130,7 @@ export function ConfirmForm({
               className="loading-card dialog-card"
               role="dialog"
               aria-modal="true"
+              aria-busy={pending || undefined}
               aria-labelledby="confirm-title"
               onClick={(event) => event.stopPropagation()}
             >
@@ -111,20 +147,29 @@ export function ConfirmForm({
                   aria-label={t("ปิด")}
                   ref={cancelRef}
                   onClick={close}
+                  disabled={pending}
                 >
                   ✕
                 </button>
               </div>
               <div className="dialog-actions">
-                <button className="btn btn-ghost" type="button" onClick={close}>
+                <button className="btn btn-ghost" type="button" onClick={close} disabled={pending}>
                   {t("ยกเลิก")}
                 </button>
                 <button
                   className={danger ? "btn btn-danger" : "btn btn-primary"}
                   type="button"
                   onClick={confirm}
+                  disabled={pending}
                 >
-                  {confirmLabel ?? t("ยืนยัน")}
+                  {pending ? (
+                    <>
+                      <Spinner />
+                      {t("กำลังดำเนินการ…")}
+                    </>
+                  ) : (
+                    (confirmLabel ?? t("ยืนยัน"))
+                  )}
                 </button>
               </div>
             </div>

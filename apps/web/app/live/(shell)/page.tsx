@@ -5,13 +5,13 @@ import { ContextBar } from "@/components/live/context-bar";
 import { FetchStrip } from "@/components/live/fetch-strip";
 import { GetStartedCard } from "@/components/live/get-started";
 import { formatScore, ItemRows } from "@/components/live/item-rows";
-import { JobStatus } from "@/components/live/job-status";
 import { NewSinceVisit } from "@/components/live/new-since";
+import { SubmitButton } from "@/components/submit-button";
 import { generateConclusion, generateSwotAction, regenerateConclusion } from "@/lib/ai/actions";
 import { conclusionScopeKey, getBusinessProfile, getConclusion, getSwot } from "@/lib/ai/store";
 import { getSummary, listProfiles, sourceLabel } from "@/lib/data/live";
-import { getStartProgress } from "@/lib/get-started";
 import { resolveScope } from "@/lib/data/scope";
+import { getStartProgress } from "@/lib/get-started";
 import { tr, trTemplate } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n-server";
 import type { Profile } from "@/lib/types";
@@ -30,7 +30,6 @@ export default async function OverviewPage({
     profile?: string;
     days?: string;
     platform?: string;
-    job?: string;
     error?: string;
   }>;
 }) {
@@ -39,7 +38,6 @@ export default async function OverviewPage({
   const writable = isWritable();
   const preview = appVariant() === "mockup";
   const platform = sp.platform ?? "all";
-  const job = sp.job;
   const scope = await resolveScope({
     keyword: sp.keyword ?? sp.q,
     profile: sp.profile,
@@ -163,7 +161,6 @@ export default async function OverviewPage({
         <T th="ภาพรวม" />
       </h2>
       <FetchStrip profiles={profiles} enabled={writable} preview={preview} />
-      {job ? <JobStatus jobId={Number(job)} /> : null}
       {sp.error === "keyword" ? (
         <div className="status err">
           <T th="กรุณาพิมพ์ keyword ก่อนกดค้นหา" />
@@ -365,13 +362,13 @@ export default async function OverviewPage({
                   />
                 ) : null}
                 <input type="hidden" name="days" value={String(days)} />
-                <button
+                <SubmitButton
                   className="btn btn-ghost"
-                  type="submit"
+                  pendingTh="กำลังสร้าง…"
                   style={{ padding: "6px 12px", fontSize: 12 }}
                 >
                   <T th={ai.conclusion ? "สร้างสรุปใหม่" : "สร้างสรุป"} />
-                </button>
+                </SubmitButton>
               </form>
             ) : null}
           </div>
@@ -432,13 +429,13 @@ export default async function OverviewPage({
                 ) : null}
                 <input type="hidden" name="days" value={String(days)} />
                 <input type="hidden" name="scopeKey" value={aiScopeKey} />
-                <button
+                <SubmitButton
                   className="btn btn-ghost"
-                  type="submit"
+                  pendingTh="กำลังวิเคราะห์…"
                   style={{ padding: "6px 12px", fontSize: 12 }}
                 >
                   <T th={swot ? "วิเคราะห์ SWOT ใหม่" : "วิเคราะห์ SWOT"} />
-                </button>
+                </SubmitButton>
               </form>
             ) : (
               <span className="chart-note">

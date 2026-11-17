@@ -20,14 +20,17 @@ C:\Users\ITOP\AppData\Roaming\Zed\AGENTS.md
 
 ## Local development
 
-- `npm run dev:mockup` serves the fixture-only dashboard at `http://127.0.0.1:3001/live`.
-- `npm run dev:prod` serves the authenticated production-backed app at
-  `http://127.0.0.1:3000/live`, using the root `.env.local`. Writes affect the configured
-  database. The two commands can run at the same time.
+- `npm run dev` or `npm run dev:prod` serves both local entry points on the same origin.
+  `http://127.0.0.1:3000/` opens the authenticated production-backed app at `/live`.
+  `http://127.0.0.1:3000/mock` opens the fixture-only dashboard at `/mock/live`.
+  Local prod uses the root `.env.local`. Writes affect the configured database.
+- The combined launcher manages a fixture-only Next.js process on the next loopback
+  port. For fixture work without a local prod env, run `npm run dev:mockup` by itself.
 
 ## Boundaries
 
-- Keep `/` mock-only, without Supabase, worker, or network calls. `APP_VARIANT=mockup`
+- On Vercel, keep `/` mock-only, without Supabase, worker, or network calls.
+  `APP_VARIANT=mockup`
   serves `/live/*` from fixtures, without login or Supabase. `prod` is the data and write
   deployment. The `live` deployment is retired with `LIVE_RETIRED=1`; preserve its rollback
   behavior and `/api/health`. Never merge the variants or put service credentials in mockup

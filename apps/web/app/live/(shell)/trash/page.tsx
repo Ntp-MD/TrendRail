@@ -2,6 +2,7 @@ import Link from "next/link";
 
 import { ConfirmForm } from "@/components/live/confirm-form";
 import { ItemRows } from "@/components/live/item-rows";
+import { SubmitButton } from "@/components/submit-button";
 import { queryItems } from "@/lib/data/items-query";
 import { appVariant } from "@/lib/variant";
 
@@ -35,9 +36,9 @@ export default async function TrashPage({
               actions={(item) => (
                 <div className="row-actions">
                   <form action={preview ? undefined : restoreItem.bind(null, item.id!)}>
-                    <button className="mini-btn" type="submit" disabled={preview}>
+                    <SubmitButton className="mini-btn" disabled={preview} pendingTh="กำลังดำเนินการ…">
                       Restore
-                    </button>
+                    </SubmitButton>
                   </form>
                   {preview ? (
                     <button className="mini-btn danger" type="button" disabled>

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { T } from "@/components/i18n/language-provider";
 import { CopyButton } from "@/components/live/copy-button";
+import { SubmitButton } from "@/components/submit-button";
 import { generatePlanAction, savePlanAction } from "@/lib/ai/actions";
 import { isPlanStep, type PlanDay, type PlanStep } from "@/lib/ai/provider";
 import { getBusinessProfile, getPlan, PLAN_DEFAULT_ID, planScopeKey } from "@/lib/ai/store";
@@ -153,9 +154,9 @@ export default async function PlanPage({
             <input type="hidden" name="step" value="strategy" />
             {interviewFields}
             <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-              <button className="btn btn-ghost" type="submit">
+              <SubmitButton className="btn btn-ghost" pendingTh="กำลังสร้าง…">
                 <T th={strategy ? "สร้างกลยุทธ์ใหม่" : "สร้างกลยุทธ์"} />
-              </button>
+              </SubmitButton>
               {profileHref ? (
                 <Link
                   className="btn btn-ghost"
@@ -214,9 +215,9 @@ export default async function PlanPage({
               <input type="hidden" name="product" value={interview.product} />
               <input type="hidden" name="audience" value={interview.audience} />
               <input type="hidden" name="goal" value={interview.goal} />
-              <button className="btn btn-ghost" type="submit">
+              <SubmitButton className="btn btn-ghost" pendingTh="กำลังสร้าง…">
                 <T th={pillars ? "สร้างเสาหลักใหม่" : "สร้างเสาหลัก (3-5 เสา)"} />
-              </button>
+              </SubmitButton>
             </form>
           ) : (
             <p className="chart-note" style={{ margin: 0 }}>
@@ -276,24 +277,24 @@ export default async function PlanPage({
             ) : null}
             {canGenerate ? (
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                <button
+                <SubmitButton
                   className="btn btn-ghost"
-                  type="submit"
+                  pendingTh="กำลังบันทึก…"
                   name="approved"
                   value="no"
                   style={{ padding: "6px 12px", fontSize: 12 }}
                 >
                   <T th="บันทึกแบบร่าง" />
-                </button>
-                <button
+                </SubmitButton>
+                <SubmitButton
                   className="btn btn-ghost"
-                  type="submit"
+                  pendingTh="กำลังบันทึก…"
                   name="approved"
                   value="yes"
                   style={{ padding: "6px 12px", fontSize: 12 }}
                 >
                   <T th="บันทึกและอนุมัติ" />
-                </button>
+                </SubmitButton>
               </div>
             ) : null}
           </form>
@@ -324,9 +325,9 @@ export default async function PlanPage({
             <input type="hidden" name="product" value={interview?.product ?? ""} />
             <input type="hidden" name="audience" value={interview?.audience ?? ""} />
             <input type="hidden" name="goal" value={interview?.goal ?? ""} />
-            <button className="btn btn-ghost" type="submit">
+            <SubmitButton className="btn btn-ghost" pendingTh="กำลังสร้าง…">
               <T th={calendar ? "สร้างปฏิทินใหม่" : "สร้างปฏิทิน 7 วัน"} />
-            </button>
+            </SubmitButton>
           </form>
         ) : (
           <p className="chart-note">

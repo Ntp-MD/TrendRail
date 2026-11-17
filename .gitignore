@@ -34,6 +34,7 @@ apps/worker/dist/
 # sandbox workaround artifacts (temporary Next server).tmp-next-dev.mjs.tmp-smoke/
 .tmp-next-dev.mjs
 .tmp-smoke/
+.tmp-shots/
 # raw prod dump used to regenerate the mockup fixtures (local-only intermediate;
 # the committed apps/web/lib/mock/fixtures.ts is the reproducible output)
 scripts/prod-snapshot.json

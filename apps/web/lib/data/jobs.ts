@@ -1,6 +1,6 @@
 import "server-only";
 
-import { MOCK_JOBS } from "@/lib/mock/fixtures";
+import { MOCK_JOBS, MOCK_QUEUED_JOB } from "@/lib/mock/fixtures";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { appVariant } from "@/lib/variant";
 import { activeWorkspaceId } from "@/lib/workspaces/scoped";
@@ -92,7 +92,7 @@ export async function getJob(id: number) {
   };
 }
 
-/** Latest queued/running job for the shell indicator (owner only). */
+/** Oldest queued/running job in the active workspace for the shell indicator. */
 export async function getActiveJob(): Promise<JobSummary | null> {
   // Mockup: no jobs on a read-only demo; the indicator stays hidden.
   if (appVariant() === "mockup") return null;
@@ -111,8 +111,9 @@ export async function getActiveJob(): Promise<JobSummary | null> {
   return data as JobSummary;
 }
 
-export type CollectJob = {
+export type RecentJob = {
   id: number;
+  kind: string;
   status: string;
   progress: number;
   total: number;
@@ -120,20 +121,19 @@ export type CollectJob = {
   created_at: string;
 };
 
-export async function listCollectJobs(limit = 5): Promise<CollectJob[]> {
-  // Mockup: serve fixture collect jobs, no Supabase.
-  if (appVariant() === "mockup") return MOCK_JOBS.slice(0, limit) as CollectJob[];
+export async function listRecentJobs(limit = 5): Promise<RecentJob[]> {
+  // Mockup: serve fixture jobs, no Supabase.
+  if (appVariant() === "mockup") return [MOCK_QUEUED_JOB, ...MOCK_JOBS].slice(0, limit);
   const userId = process.env.SUPABASE_USER_ID;
   if (!userId) return [];
   const workspaceId = await activeWorkspaceId();
   let query = supabaseAdmin()
     .from("jobs")
-    .select("id,status,progress,total,error,created_at")
-    .eq("kind", "collect")
+    .select("id,kind,status,progress,total,error,created_at")
     .order("created_at", { ascending: false })
     .limit(limit);
   query = workspaceId ? query.eq("workspace_id", workspaceId) : query.eq("user_id", userId);
   const { data, error } = await query;
   if (error) throw new Error(error.message);
-  return (data ?? []) as CollectJob[];
+  return (data ?? []) as RecentJob[];
 }

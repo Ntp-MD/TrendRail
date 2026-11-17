@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
+import { SubmitButton } from "@/components/submit-button";
 import { createSupabaseServerClient } from "@/lib/supabase/ssr";
 import { lookupAccountInvite } from "@/lib/workspaces/invites";
 import { normalizeEmail } from "@/lib/workspaces/invites-core";
@@ -94,9 +95,9 @@ export default async function CompleteInvitePage({
                   autoComplete="new-password"
                 />
               </label>
-              <button className="btn btn-primary" type="submit">
+              <SubmitButton pendingTh="กำลังตั้งค่า…">
                 ยืนยันและเข้า workspace ของฉัน
-              </button>
+              </SubmitButton>
             </form>
           </>
         )}

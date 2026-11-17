@@ -3,7 +3,7 @@ import Link from "next/link";
 import { T } from "@/components/i18n/language-provider";
 import { ConfirmButton } from "@/components/live/confirm-button";
 import { ItemRows } from "@/components/live/item-rows";
-import { JobStatus } from "@/components/live/job-status";
+import { SubmitButton } from "@/components/submit-button";
 import { ANALYSIS_PROMPT } from "@/lib/data/analysis-export";
 import { queryItems, type SortKey } from "@/lib/data/items-query";
 import { getSampleMetadata, sourceLabel } from "@/lib/data/live";
@@ -67,7 +67,6 @@ export default async function ItemsPage({
   const today = isoDate("Asia/Bangkok");
   const from = sp.from ?? (days ? shiftDate(today, -days + 1) : "");
   const to = sp.to ?? "";
-  const job = sp.job;
   const writable = isWritable();
   const preview = appVariant() === "mockup";
   const sizeParam = Number(sp.size);
@@ -167,7 +166,6 @@ export default async function ItemsPage({
       <h2 className="visually-hidden">
         <T th="รายการทั้งหมด" />
       </h2>
-      {job ? <JobStatus jobId={Number(job)} /> : null}
       {sp.error === "jobs_table" ? (
         <div className="status err">Jobs table missing — run the jobs migration in Supabase.</div>
       ) : null}
@@ -243,9 +241,9 @@ export default async function ItemsPage({
                     disabled={preview}
                   />
                 </label>
-                <button className="btn btn-primary" type="submit" disabled={preview}>
+                <SubmitButton pendingTh="กำลังบันทึก…" disabled={preview}>
                   <T th="บันทึก" />
-                </button>
+                </SubmitButton>
               </form>
             </details>
           ) : null}
@@ -260,9 +258,9 @@ export default async function ItemsPage({
                 {caps.manageItems || preview ? (
                   <form action={preview ? undefined : enqueueRefresh}>
                     <input type="hidden" name="q" value={q} />
-                    <button
+                    <SubmitButton
                       className="btn btn-ghost"
-                      type="submit"
+                      pendingTh="กำลังรีเฟรช…"
                       disabled={preview}
                       title={tr(
                         lang,
@@ -271,7 +269,7 @@ export default async function ItemsPage({
                       style={{ padding: "6px 12px", fontSize: 12 }}
                     >
                       <T th="รีเฟรชยอดวิว" />
-                    </button>
+                    </SubmitButton>
                   </form>
                 ) : null}
                 {caps.exportData || preview ? (
@@ -502,9 +500,9 @@ export default async function ItemsPage({
 
           {caps.manageItems || preview ? (
             <div className="bulk-bar bulk-bar-live">
-              <button className="btn btn-ghost" type="submit" disabled={preview}>
+              <SubmitButton className="btn btn-ghost" pendingTh="กำลังดำเนินการ…" disabled={preview}>
                 <T th="เก็บเข้าคลัง" />
-              </button>
+              </SubmitButton>
               <ConfirmButton
                 formAction={preview ? undefined : bulkDelete}
                 disabled={preview}
@@ -521,14 +519,14 @@ export default async function ItemsPage({
                 aria-label={tr(lang, "ย้ายไป keyword…")}
                 disabled={preview}
               />
-              <button
+              <SubmitButton
                 className="btn btn-ghost"
-                type="submit"
+                pendingTh="กำลังย้าย…"
                 formAction={preview ? undefined : bulkMove}
                 disabled={preview}
               >
                 <T th="ย้าย" />
-              </button>
+              </SubmitButton>
             </div>
           ) : null}
         </form>
