@@ -15,6 +15,7 @@ not started.
 | [AGENTS.md](../AGENTS.md) | Working rules, verification, failure protocol |
 | [plans/MENU-REDESIGN-PLAN.md](plans/MENU-REDESIGN-PLAN.md) | Stable-URL navigation and focused Settings design; P1–P3 shipped and gated |
 | [plans/PERFORMANCE-AND-LOADING-PLAN.md](plans/PERFORMANCE-AND-LOADING-PLAN.md) | Detailed performance/loading phases, measurement, file scope and verification; implementation not started |
+| [plans/UX-UI-DIRECTION.md](plans/UX-UI-DIRECTION.md) | UX/UI direction applying the installed ai-design-skills to this app; guidance, not assigned work |
 | [DB.md](DB.md) | Supabase schema, mapping from `data/*.json`, dedup/upsert |
 | [DEPLOY.md](DEPLOY.md) | Vercel, Render, local worker, env vars |
 | [PRIVACY.md](PRIVACY.md) | PDPA notice, cookie inventory, owner review checklist |
@@ -121,6 +122,7 @@ docs/
   plans/
     MENU-REDESIGN-PLAN.md             (design reference; P1–P3 shipped, closed)
     PERFORMANCE-AND-LOADING-PLAN.md   (detailed plan; implementation not started)
+    UX-UI-DIRECTION.md                (ai-design-skills direction; guidance)
   ARCHITECTURE.md
   DB.md
   DEPLOY.md

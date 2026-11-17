@@ -97,10 +97,10 @@
 }
 .btn{
   border:1px solid transparent;
-  border-radius:9px;
+  border-radius:var(--radius-btn);
   font-size:13px;
   font-weight:600;
-  transition:.18s;
+  transition:color var(--dur-color) var(--ease-out),background-color var(--dur-color) var(--ease-out),border-color var(--dur-color) var(--ease-out);
   background:transparent;
 }
 .btn:active{
