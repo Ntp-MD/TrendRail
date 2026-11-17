@@ -93,27 +93,10 @@ export type TermTrend = {
   status: "new" | "rising" | "steady";
 };
 
-/** Compare two equal windows; a term is new when absent before, rising at +50%. */
-export function termTrends(
-  current: { title?: string | null; body?: string | null }[],
-  previous: { title?: string | null; body?: string | null }[] = [],
-  limit = 24,
-): TermTrend[] {
-  const before = new Map(topTerms(previous, 500));
-  return topTerms(current, 500)
-    .slice(0, limit)
-    .map(([word, count]) => {
-      const earlier = before.get(word) ?? 0;
-      const status: TermTrend["status"] =
-        earlier === 0 ? "new" : count >= earlier * 1.5 ? "rising" : "steady";
-      return { word, count, previous: earlier, status };
-    });
-}
-
-export function topTerms(
+/** Tokenize one window exactly once into raw frequencies, shared by topTerms and Trends. */
+export function termCounts(
   items: { title?: string | null; body?: string | null }[],
-  limit = 12,
-): [string, number][] {
+): Map<string, number> {
   const counts = new Map<string, number>();
   for (const item of items) {
     const text = `${item.title ?? ""} ${item.body ?? ""}`.toLowerCase();
@@ -123,5 +106,43 @@ export function topTerms(
       counts.set(token, (counts.get(token) ?? 0) + 1);
     }
   }
-  return [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, limit);
+  return counts;
+}
+
+export function topTerms(
+  items: { title?: string | null; body?: string | null }[],
+  limit = 12,
+): [string, number][] {
+  return [...termCounts(items).entries()].sort((a, b) => b[1] - a[1]).slice(0, limit);
+}
+
+/**
+ * Compare two windows from counts already produced by topTerms, so neither window is
+ * tokenized again. Accepts any [word, count] iterable; re-sorting is stable and keeps the
+ * original equal-count order and top-N behavior.
+ */
+export function termTrendsFromCounts(
+  current: Iterable<[string, number]>,
+  previous: Iterable<[string, number]> = [],
+  limit = 24,
+): TermTrend[] {
+  const before = new Map(previous);
+  return [...current]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, limit)
+    .map(([word, count]) => {
+      const earlier = before.get(word) ?? 0;
+      const status: TermTrend["status"] =
+        earlier === 0 ? "new" : count >= earlier * 1.5 ? "rising" : "steady";
+      return { word, count, previous: earlier, status };
+    });
+}
+
+/** Compare two equal windows; a term is new when absent before, rising at +50%. */
+export function termTrends(
+  current: { title?: string | null; body?: string | null }[],
+  previous: { title?: string | null; body?: string | null }[] = [],
+  limit = 24,
+): TermTrend[] {
+  return termTrendsFromCounts(topTerms(current, 500), topTerms(previous, 500), limit);
 }

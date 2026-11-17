@@ -1,174 +1,82 @@
-# AGENTS.md — working rules
+# TrendRail — agent instructions
 
-Operational brief for coding agents in this repo. Keep this file about **rules and commands**.
-Status and remaining work live in [`docs/README.md`](docs/README.md); do not duplicate them here.
-When owner work remains, keep the single register at `docs/plans/REMAINING-WORK.md` (recreate it
-on the first open item).
+TrendRail is a social intelligence dashboard for collecting and researching content.
+Preserve the existing product behavior, workspace isolation, and manual collection model.
+Code is the source of truth for current behavior.
 
-## 1. System
+# Must always read
 
-| Part | What it is |
-|---|---|
-| `apps/web/` | Next.js App Router; three Vercel variants (`mockup`, `prod`, `live`) selected by `APP_VARIANT` |
-| `apps/worker/` | Legacy TypeScript worker on the owner's PC; `fetch` / `refresh_views` jobs (collect jobs run in Python) |
-| `backend/` | Python stdlib API + collector framework (`server.py` entrypoint, `api/`, `services/`, `collectors/`, `runtime.py`, `db.py`, `pw_login.py`); serves the legacy static app |
-| `legacy/` | Old static UI served by `backend/server.py` at `/` and `/live/` |
-| `supabase/migrations/` | Postgres schema, RLS, storage |
-| `data/`, `sessions/` | Runtime only; gitignored |
+C:\Users\ITOP\AppData\Roaming\Zed\AGENTS.md
 
-The Next app requires Supabase. The Python side uses Supabase when `SUPABASE_URL`,
-`SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_USER_ID` are set; otherwise it falls back to
-`data/*.json`.
+## Project map
 
-## 2. Commands
+- `apps/web/`: Next.js App Router and three deployment variants.
+- `backend/`: Python API, legacy services, and collector framework; the Python worker runs
+  `collect` jobs locally. `apps/worker/` handles legacy `fetch` and `refresh_views` jobs.
+- `legacy/`: static UI still served by the Python API. Keep it unless the owner explicitly
+  requests its removal. Next and legacy CSS are separate copies.
+- `supabase/migrations/`: append-only schema history. `data/` and `sessions/` are local,
+  ignored runtime data; never commit them or edit generated build output.
 
-```bash
-# Python API + legacy static UI (127.0.0.1:8000)
-python backend/server.py
+## Local development
 
-# Next app (localhost:3000)
-npm run dev
+- `npm run dev:mockup` serves the fixture-only dashboard at `http://127.0.0.1:3001/live`.
+- `npm run dev:prod` serves the authenticated production-backed app at
+  `http://127.0.0.1:3000/live`, using the root `.env.local`. Writes affect the configured
+  database. The two commands can run at the same time.
 
-# Builds
-npm run build                 # web + worker
-npm run build:web
-npm run build:worker
+## Boundaries
 
-# Tests / checks
-python -m unittest discover -s tests
-python -m py_compile backend/server.py backend/db.py backend/pw_login.py
-python scripts/verify_workspaces.py --strict     # read-only Supabase workspace checks
-npx tsc --noEmit -p apps/web/tsconfig.json
-npm run typecheck             # worker
+- Keep `/` mock-only, without Supabase, worker, or network calls. `APP_VARIANT=mockup`
+  serves `/live/*` from fixtures, without login or Supabase. `prod` is the data and write
+  deployment. The `live` deployment is retired with `LIVE_RETIRED=1`; preserve its rollback
+  behavior and `/api/health`. Never merge the variants or put service credentials in mockup
+  or live.
+- Use the same dashboard UI for mockup and prod so presentation and UX/UI audits stay current.
+  When prod UI or data shapes change, update the mockup fixtures and verify the affected mockup
+  screens in the same change. Keep fixture data fixed and mockup writes isolated from prod.
+  Do not publish production workspace data as mockup fixtures without explicit authorization.
+- Prod access uses verified identity and active workspace membership, with the configured
+  owner allowed through. Scope reads and writes to the workspace, enforce permissions, and
+  fail closed. Keep the Supabase service role server/worker-only; never expose it through
+  `NEXT_PUBLIC_`, browser code, or committed environment files.
+- Preserve invite-only account creation, owner-issued account invites, existing-user workspace
+  invites, and revocable, scoped client share links. Do not replace membership checks with
+  legacy invite allowlists or introduce an auth bypass.
+- Collection is manual-only. Collectors run locally, not on Vercel; do not add a scheduler
+  or change source integration without owner approval. Prefer Python stdlib; Playwright is
+  reserved for the existing TikTok and ad collectors.
+- Do not delete user data in `data/`, `sessions/`, or Supabase, or add destructive UI,
+  without explicit confirmation. Never modify an applied migration; append a new one.
+- Do not restore or recreate deleted files without the owner's explicit approval.
+- Ask the owner before adding dependencies or changing the framework/toolchain, schema/RLS/
+  storage, source list, API contract, authentication, public exposure/CORS, deployment,
+  domains, environment settings, or collector integration plan. Ask before business decisions
+  such as keywords, KPIs, content strategy, or LINE OA.
 
-# Collector worker: collect jobs, in-process (no local HTTP API needed)
-python -m backend.collectors.worker          # add --once for one poll
+## Verification
 
-# Legacy worker (after build): fetch / refresh_views jobs only
-node --env-file=.env.local apps/worker/dist/index.js
+Run what the change touches, and say so when a check fails or is skipped. Tests live on
+fixtures and local adapters — never Supabase. The forced local adapter stays in
+`tests/test_core.py`.
 
-# Playwright session login
-python backend/pw_login.py tiktok
-python backend/pw_login.py facebook
-```
+Pick the checks by what changed:
 
-## 3. Non-negotiables
+- Python — `python -m unittest discover -s tests`, then `python -m py_compile backend/server.py backend/db.py backend/pw_login.py`.
+- Web — `npx tsc --noEmit -p apps/web/tsconfig.json`.
+- Worker — `npm run typecheck`.
+- A module with Node fixtures — `node --test tests/*.test.cjs`.
+- Build config or shared types — `npm run build`.
+- UI or API — smoke the affected routes and the variants they touch. Use fixtures or
+  disposable local data; never write to prod without authorization.
+- Docs — confirm the relative links you changed still resolve.
 
-- **Keep routes separate.** `/` is mock only: no Supabase, no worker, no network calls.
-  Prod `/live` is real data. Mockup also serves `/live/*`, but purely from fixtures
-  (every data function returns fixture data when `APP_VARIANT=mockup`) — never Supabase.
-  Never merge them.
-- **Vercel variants:** `mockup` has no Supabase env and needs no login; it serves `/` plus
-  `/live/*` from fixtures for UI review; `live` is retired
-  (`LIVE_RETIRED=1` → `/retired`, `/api/health` stays `200`); only `prod` serves data and writes.
-  Never copy the service key into `mockup` or `live`.
-- **Prod auth:** only `prod` requires login; `mockup` stays public (including its `/live/*`)
-  and `live` is retired. Sign-in
-  is password or Google; **magic-link login is disabled** (Supabase magic links are only for
-  account-invite email verification; password reset goes through `/login` → Forgot password?).
-  Access is workspace membership: the platform owner (`SUPABASE_USER_ID`) always passes, every
-  other account needs an active membership in a non-archived workspace when
-  `WORKSPACES_ENABLED=1`. Do not add a bypass. `ALLOW_INVITED_USERS` / `INVITED_EMAILS` are
-  legacy, not the member gate — do not reintroduce them.
-- **Invite-only account creation:** only the platform owner generates account invites (Settings).
-  A link is open/single-use, the first email binds it, Supabase emails a verification link, and
-  `/join/<token>/complete` sets the password and provisions one empty personal workspace.
-  Workspace invites are for existing accounts and require owner or `members.manage`.
-- **Workspace isolation:** every data row is scoped by `workspace_id`; RLS and app queries must
-  fail closed on a missing membership. Keep workspace `service_role` access server/worker-only.
-- **Client sharing:** prod `/share/[token]` (revocable, hashed token, 3/7/15/30 days, optional
-  keyword scope, optional CSV). `LIVE_READ_ANON`, `live_*` views, `/live/summary` and
-  `LIVE_CLIENT_*` are rollback-only; the live project is retired.
-- **Service role key stays server/worker side.** Never expose it to the browser, never prefix
-  with `NEXT_PUBLIC_`, never commit `.env.local`.
-- **No Playwright in serverless.** Vercel cannot run collectors; the worker runs locally.
-- **Don't delete `legacy/`.** It is still served by the Python API. Remove only on explicit
-  owner instruction.
-- **Don't delete user data** (`data/`, `sessions/`, Supabase rows) or add destructive UI
-  without confirmation.
-- **CSS:** Next styles live in `apps/web/public/assets/css/`; legacy styles in
-  `legacy/assets/css/`. Treat them as separate copies and change them only for the task.
-  No inline `<style>` in legacy pages.
-- **Icons:** inline SVG via `apps/web/components/live/source-icon.tsx`; `legacy/assets/icons/*.png`
-  is legacy-only.
-- **Tests never touch Supabase.** Keep the forced local adapter in `tests/test_core.py`.
-- **Migrations are append-only.** Add a new file in `supabase/migrations/`; never edit one
-  that has been applied.
-- **Remaining work closes in the same change.** Keep one register at `docs/plans/REMAINING-WORK.md`.
-  When an item ships or is declined, remove it in that same change; delete the register when it
-  is empty. Never leave a done item listed as open, never open a second register, and keep docs
-  free of claims the code contradicts. A task is not done until its register entry is closed.
-- **Don't edit generated output:** `apps/web/.next/`, `apps/worker/dist/`, `__pycache__/`.
-- **Small diffs.** Match existing patterns; don't reformat or rename unrelated code.
-- **Python stdlib first.** Playwright is approved only for TikTok / FB Ads / TikTok Ads.
+Python Playwright and Chromium are installed. For a browser check, write a separate headless
+script in a temporary location and leave the owner's browser alone.
 
-## 4. Ask before
+On code changes, run the relevant Biome/Ruff lint and format checks on the files you touched.
+CI runs `npm run lint` and `npm run format:check` over the tree. Windows CRLF creates
+whole-tree format noise, so check touched files and let Linux CI decide.
 
-- adding a dependency or changing the framework/toolchain
-- changing Supabase schema, RLS, storage, source list, or API contract
-- exposing the API publicly, widening CORS, or adding auth
-- deploying to Vercel/Render, changing DNS, or touching GitHub Pages settings
-- changing `APP_VARIANT`, Vercel project env vars/domains, or deployment protection
-- deleting user files or rewriting a whole page
-- business decisions (keywords, KPI, content strategy, LINE OA)
-- changing the collector integration plan
-
-## 5. Verification
-
-Run the checks that match the change; all must pass before claiming done.
-
-1. `python -m unittest discover -s tests` — forced local adapter, never Supabase
-2. `python -m py_compile backend/server.py backend/db.py backend/pw_login.py`
-3. `npx tsc --noEmit -p apps/web/tsconfig.json` for web changes
-4. `npm run typecheck` for worker changes
-5. `npm run lint` and `npm run format:check` on the files you touched (biome + ruff; CI runs
-   both). On Windows the worktree is CRLF via `core.autocrlf`, so a whole-tree `format:check`
-   shows line-ending noise — check the files you changed, and treat Linux CI as the authority.
-6. `node --test tests/*.test.cjs` when you touch a module that has a `.test.cjs` fixture
-   (CI runs the whole glob)
-7. `npm run build` when touching build config or shared types
-8. Manual smoke for UI/API changes:
-   - `python backend/server.py` → `/`, `/live/`, `/api/status`
-   - `npm run dev` → `/live`, filters, CRUD, archive/trash, no console errors
-   - Variant smoke: `mockup` `/` 200 and `/live/*` 200 with fixture content (no login);
-     `live` (with `LIVE_RETIRED=1`)
-     `/` → `/retired`, `/api/health` 200; `prod` full UI and writes, and public
-     `/share/[token]` + `/join/[token]` reachable without a session
-9. Docs-only changes: verify relative links resolve.
-
-If a check fails, report it. Never claim done with a failing check.
-
-## 6. File map
-
-| Path | Purpose |
-|---|---|
-| `apps/web/` | Next.js app; Vercel root directory |
-| `apps/worker/` | Legacy Supabase job worker (fetch / refresh_views); collect jobs run in Python |
-| `backend/server.py` | Entrypoint (`python backend/server.py`) + test re-exports |
-| `backend/api/` | HTTP handler and JSON/static response helpers |
-| `backend/services/` | Items, archive/trash, import/export, profiles, status, legacy sources |
-| `backend/collectors/` | Collector framework: registry, adapters (`gdelt`, `gnews`), gate, store, Python worker |
-| `backend/runtime.py` | Paths, env, locks, progress, cancel state |
-| `backend/db.py` | Supabase PostgREST/Storage adapter |
-| `backend/pw_login.py` | One-time headed login for TikTok/FB sessions |
-| `legacy/` | Static mock + live pages, CSS, icons, logo |
-| `supabase/migrations/` | Applied schema/RLS: init, jobs, collectors, items lineage, workspaces, shares, invite auth (append-only) |
-| `scripts/import_to_supabase.py` | One-time JSON/thumbnail import |
-| `scripts/capture_baseline.py` | Parity screenshots of legacy pages |
-| `scripts/backup_supabase.py` | Logical PostgREST backup to ignored `data/backups/` |
-| `scripts/backfill_record_ids.py` | Fill `items.record_id` from existing item links |
-| `scripts/check_health.py` | Deployed health check used by the GitHub workflow |
-| `tests/` | Python unittest suite + Node fixture/contract tests |
-| `e2e/` | Read-only Playwright variant tests (CI only) |
-| `docs/` | DB, architecture, deploy, design, plans, reference, notes (index: `docs/README.md`) |
-
-## 7. Report
-
-End every task with:
-
-1. **Changed** — one line per file/area
-2. **Verified** — exact commands and results
-3. **Blocked** — owner action needed, if any
-4. **Remaining** — anything not done
-
-Do not include status/history in this file; update `docs/README.md` instead.
+Report what changed, the exact checks and their results, any owner action needed, and
+whatever is still unfinished.

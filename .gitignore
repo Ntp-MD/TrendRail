@@ -5,7 +5,7 @@ baseline-shots/
 .taste-skill/
 # installed skills (machine-only, keep on disk)
 .agents/
-# runtime caches created by server.py (disposable, ARCHITECTURE §6)
+# runtime caches created by server.py
 /data/
 legacy/assets/*.jpg
 sessions/
@@ -18,7 +18,10 @@ __pycache__/
 # Node / Next migration workspaces
 node_modules/
 apps/web/.next/
+apps/web/.next-mockup/
+apps/web/.next-local-prod/
 apps/worker/dist/
+.playwright-mcp
 *.tsbuildinfo
 
 .vercel
@@ -31,3 +34,6 @@ apps/worker/dist/
 # sandbox workaround artifacts (temporary Next server).tmp-next-dev.mjs.tmp-smoke/
 .tmp-next-dev.mjs
 .tmp-smoke/
+# raw prod dump used to regenerate the mockup fixtures (local-only intermediate;
+# the committed apps/web/lib/mock/fixtures.ts is the reproducible output)
+scripts/prod-snapshot.json

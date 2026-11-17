@@ -10,7 +10,11 @@ function load(relativePath, mocks = {}) {
   const filename = path.resolve(__dirname, "..", relativePath);
   const source = fs.readFileSync(filename, "utf8");
   const compiled = ts.transpileModule(source, {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+    compilerOptions: {
+      module: ts.ModuleKind.CommonJS,
+      target: ts.ScriptTarget.ES2022,
+      jsx: ts.JsxEmit.ReactJSX,
+    },
   }).outputText;
   const loaded = new Module(filename, module);
   loaded.filename = filename;
@@ -80,6 +84,93 @@ function request(url, method = "GET") {
     cookies: { getAll: () => [], set() {} },
   };
 }
+
+test("verified user skips Supabase in mockup and verifies identity in prod", async () => {
+  let variant = "mockup";
+  let clients = 0;
+  let lookups = 0;
+  const { getVerifiedUser } = load("apps/web/lib/auth/verified-user.ts", {
+    "server-only": {},
+    react: { cache: (fn) => fn },
+    "@/lib/variant": { appVariant: () => variant },
+    "@/lib/supabase/ssr": {
+      createSupabaseServerClient: async () => {
+        clients += 1;
+        return {
+          auth: {
+            getUser: async () => {
+              lookups += 1;
+              return {
+                data: { user: { id: "owner-id", email: "owner@example.test", user_metadata: {} } },
+              };
+            },
+          },
+        };
+      },
+    },
+  });
+
+  assert.deepEqual(await getVerifiedUser(), { id: null, email: "", name: "" });
+  assert.equal(clients, 0);
+  assert.equal(lookups, 0);
+  variant = "prod";
+  assert.deepEqual(await getVerifiedUser(), {
+    id: "owner-id",
+    email: "owner@example.test",
+    name: "owner",
+  });
+  assert.equal(clients, 1);
+  assert.equal(lookups, 1);
+});
+
+test("mockup password update stops before creating an auth client", async () => {
+  let clients = 0;
+  const { updateOwnPassword } = load("apps/web/app/live/(shell)/settings/actions.ts", {
+    "next/cache": {},
+    "next/navigation": {},
+    "@/lib/data/jobs": {},
+    "@/lib/log-event": {},
+    "@/lib/supabase/server": {},
+    "@/lib/supabase/ssr": { createSupabaseServerClient: () => { clients += 1; } },
+    "@/lib/toast": {},
+    "@/lib/variant": { assertWritable: () => { throw new Error("Read-only deployment"); } },
+    "@/lib/workspaces/scoped": {},
+  });
+  const form = new FormData();
+  form.set("password", "example-password");
+  form.set("confirm", "example-password");
+  await assert.rejects(updateOwnPassword(form), /Read-only deployment/);
+  assert.equal(clients, 0);
+});
+
+test("mockup workspace and share preview never read workspace data", async () => {
+  const forbidden = () => { throw new Error("workspace database read"); };
+  const { WorkspaceAdmin } = load("apps/web/components/live/workspace-admin.tsx", {
+    "next/link": {},
+    "@/app/live/(shell)/workspace-admin-actions": {},
+    "@/components/i18n/language-provider": {},
+    "@/components/live/confirm-form": {},
+    "@/lib/i18n": { tr: (_lang, value) => value, trTemplate: (_lang, value) => value },
+    "@/lib/i18n-server": { getLang: async () => "en" },
+    "@/lib/variant": { appVariant: () => "mockup" },
+    "@/lib/workspaces/invites": { listAccountInvites: forbidden },
+    "@/lib/workspaces/limits": { workspaceSlotState: () => ({ canCreateOwned: true, owned: 1, ownedRemaining: 2, summary: "sample" }) },
+    "@/lib/workspaces/members": {
+      listAccountWorkspaces: forbidden,
+      listPendingWorkspaceInvites: forbidden,
+      listWorkspaceMembers: forbidden,
+      listWorkspaceRoles: forbidden,
+    },
+    "@/lib/workspaces/permissions": { OWNER_ONLY_PERMISSIONS: [], WORKSPACE_PERMISSIONS: [] },
+    "@/lib/workspaces/share": { SHARE_EXPIRY_DAYS: [] },
+    "@/lib/workspaces/shares": { listWorkspaceShares: forbidden },
+    "@/lib/workspaces/shares-core": {},
+  });
+  const workspace = { workspaceId: "sample", name: "Sample", isOwner: true, permissions: [] };
+  const view = await WorkspaceAdmin({ workspace, memberships: [workspace], accountId: "sample", platformOwner: true });
+  assert.equal(view.type, "fieldset");
+  assert.equal(view.props.disabled, true);
+});
 
 test("prod allows the configured owner only and preserves variant boundaries", async () => {
   process.env.APP_VARIANT = "prod";
@@ -412,7 +503,7 @@ test("cancelJob requests cancellation for the owner's active job", async () => {
   });
   const form = new FormData();
   form.set("id", "12");
-  await assert.rejects(cancelJob(form), /REDIRECT:\/live\/settings\?cancel=12/);
+  await assert.rejects(cancelJob(form), /REDIRECT:\/live\/settings\?section=jobs&cancel=12/);
   assert.deepEqual(calls, [
     ["from", "jobs"],
     ["update", { cancel_requested: true }],
@@ -456,7 +547,7 @@ test("cancelJob rejects invalid ids before touching the database", async () => {
   });
   const form = new FormData();
   form.set("id", "not-a-number");
-  await assert.rejects(cancelJob(form), /REDIRECT:\/live\/settings\?error=job/);
+  await assert.rejects(cancelJob(form), /REDIRECT:\/live\/settings\?section=jobs&error=job/);
   assert.deepEqual(calls, []);
 });
 

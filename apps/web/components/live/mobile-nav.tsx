@@ -13,20 +13,19 @@ const RESEARCH: NavItem[] = [
   { href: "/live/items", label: "รายการทั้งหมด" },
   { href: "/live/terms", label: "คำยอดนิยม" },
   { href: "/live/ideas", label: "ไอเดียคอนเทนต์" },
+  { href: "/live/plan", label: "แผนคอนเทนต์" },
 ];
 
 const ADS: NavItem = { href: "/live/ads", label: "โฆษณา" };
 const ARCHIVE: NavItem = { href: "/live/archive", label: "คลังเก็บ" };
 const TRASH: NavItem = { href: "/live/trash", label: "ถังขยะ" };
 const SETTINGS: NavItem = { href: "/live/settings", label: "ตั้งค่า" };
-const COLLECTION_LABEL = "คอลเลกชัน";
-
-/** Managers start Collection at Profiles; everyone else starts at Sources. */
-function collectionHref(entry: "profiles" | "sources"): string {
-  return entry === "profiles" ? "/live/settings?section=profiles" : "/live/sources";
-}
+const PROFILES: NavItem = { href: "/live/settings?section=profiles", label: "โปรไฟล์คำค้น" };
+const SOURCES: NavItem = { href: "/live/sources", label: "แหล่งข่าว" };
+const JOBS: NavItem = { href: "/live/settings?section=jobs", label: "งานเก็บข้อมูล" };
 
 const RESEARCH_PANEL_ID = "mobile-research-panel";
+const COLLECTION_PANEL_ID = "mobile-collection-panel";
 const MORE_PANEL_ID = "mobile-more-panel";
 
 function active(path: string, href: string): boolean {
@@ -59,10 +58,12 @@ export function MobileNav({
   const t = useT();
   const path = usePathname();
   const search = useSearchParams();
-  const [open, setOpen] = useState<"research" | "more" | null>(null);
+  const [open, setOpen] = useState<"research" | "collection" | "more" | null>(null);
   const navRef = useRef<HTMLElement>(null);
   const researchRef = useRef<HTMLButtonElement>(null);
+  const collectionRef = useRef<HTMLButtonElement>(null);
   const moreRef = useRef<HTMLButtonElement>(null);
+  const route = `${path}?${search.toString()}`;
 
   const scopeParams = new URLSearchParams();
   for (const key of ["keyword", "days", "profile"]) {
@@ -76,7 +77,7 @@ export function MobileNav({
   // biome-ignore lint/correctness/useExhaustiveDependencies: intentionally closes on every route change
   useEffect(() => {
     setOpen(null);
-  }, [path]);
+  }, [route]);
 
   // Clicking anywhere outside the bar dismisses the open disclosure.
   useEffect(() => {
@@ -121,9 +122,20 @@ export function MobileNav({
   const settingsActive = path === "/live/settings" && !collectionSectionActive;
   const moreActive =
     [ADS, ARCHIVE, TRASH].some((item) => active(path, item.href)) || (writable && settingsActive);
+  // Put the existing entry destination first without hiding the other collection pages.
+  const collectionItems = writable
+    ? collectionEntry === "profiles"
+      ? [PROFILES, SOURCES, JOBS]
+      : [SOURCES, PROFILES, JOBS]
+    : [SOURCES];
+  const collectionCurrent = (href: string): boolean =>
+    href === SOURCES.href
+      ? active(path, SOURCES.href)
+      : path === "/live/settings" && resolvedSection === href.split("section=")[1];
 
   const close = (returnFocus: boolean) => {
-    const trigger = open === "research" ? researchRef : moreRef;
+    const trigger =
+      open === "research" ? researchRef : open === "collection" ? collectionRef : moreRef;
     setOpen(null);
     if (returnFocus) trigger.current?.focus();
   };
@@ -133,6 +145,9 @@ export function MobileNav({
       className="mobile-nav"
       aria-label="Mobile"
       ref={navRef}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setOpen(null);
+      }}
       onKeyDown={(event) => {
         if (event.key === "Escape" && open) {
           event.stopPropagation();
@@ -144,13 +159,14 @@ export function MobileNav({
         href={withScope("/live")}
         className={path === "/live" ? "active" : undefined}
         aria-current={path === "/live" ? "page" : undefined}
+        onClick={() => setOpen(null)}
       >
         {t("ภาพรวม")}
       </Link>
       <button
         type="button"
         ref={researchRef}
-        className={researchActive || open === "research" ? "active" : undefined}
+        className={researchActive ? "active" : undefined}
         aria-expanded={open === "research"}
         aria-controls={open === "research" ? RESEARCH_PANEL_ID : undefined}
         onClick={() => setOpen(open === "research" ? null : "research")}
@@ -166,23 +182,43 @@ export function MobileNav({
               href={withScope(item.href)}
               className={active(path, item.href) ? "active" : undefined}
               aria-current={active(path, item.href) ? "page" : undefined}
+              onClick={() => close(true)}
             >
               {t(item.label)}
             </Link>
           ))}
         </div>
       ) : null}
-      <Link
-        href={collectionHref(writable ? collectionEntry : "sources")}
+      <button
+        type="button"
+        ref={collectionRef}
         className={collectionActive ? "active" : undefined}
-        aria-current={collectionActive ? "page" : undefined}
+        aria-expanded={open === "collection"}
+        aria-controls={open === "collection" ? COLLECTION_PANEL_ID : undefined}
+        onClick={() => setOpen(open === "collection" ? null : "collection")}
       >
-        {t(COLLECTION_LABEL)}
-      </Link>
+        {t("คอลเลกชัน")}
+        <Chevron />
+      </button>
+      {open === "collection" ? (
+        <div className="mobile-nav-panel" id={COLLECTION_PANEL_ID}>
+          {collectionItems.map((item) => (
+            <Link
+              key={item.href}
+              href={item.href}
+              className={collectionCurrent(item.href) ? "active" : undefined}
+              aria-current={collectionCurrent(item.href) ? "page" : undefined}
+              onClick={() => close(true)}
+            >
+              {t(item.label)}
+            </Link>
+          ))}
+        </div>
+      ) : null}
       <button
         type="button"
         ref={moreRef}
-        className={moreActive || open === "more" ? "active" : undefined}
+        className={moreActive ? "active" : undefined}
         aria-expanded={open === "more"}
         aria-controls={open === "more" ? MORE_PANEL_ID : undefined}
         onClick={() => setOpen(open === "more" ? null : "more")}
@@ -196,6 +232,7 @@ export function MobileNav({
             href={ADS.href}
             className={active(path, ADS.href) ? "active" : undefined}
             aria-current={active(path, ADS.href) ? "page" : undefined}
+            onClick={() => close(true)}
           >
             {t(ADS.label)}
           </Link>
@@ -206,6 +243,7 @@ export function MobileNav({
               href={item.href}
               className={active(path, item.href) ? "active" : undefined}
               aria-current={active(path, item.href) ? "page" : undefined}
+              onClick={() => close(true)}
             >
               {t(item.label)}
             </Link>
@@ -217,6 +255,7 @@ export function MobileNav({
                 href={SETTINGS.href}
                 className={settingsActive ? "active" : undefined}
                 aria-current={settingsActive ? "page" : undefined}
+                onClick={() => close(true)}
               >
                 {t(SETTINGS.label)}
               </Link>

@@ -27,6 +27,7 @@ function list(value: FormDataEntryValue | null): string[] {
 
 /** Set/replace the signed-in account password (magic-link login is disabled). */
 export async function updateOwnPassword(form: FormData): Promise<void> {
+  assertWritable();
   const password = String(form.get("password") ?? "");
   const confirm = String(form.get("confirm") ?? "");
   if (password.length < 8) redirect("/live/settings?section=account&passwordError=length");
@@ -236,5 +237,81 @@ export async function importItems(form: FormData): Promise<void> {
   await flashToast("Items imported");
   revalidatePath("/live");
   revalidatePath("/live/items");
+  revalidatePath("/live/settings");
+}
+
+/* ------------------------------------------------------------------ */
+/* Business profile + quota (task-6). Profile saves never touch quota. */
+/* ------------------------------------------------------------------ */
+
+const BUSINESS_DENIED_TH = "สิทธิ์ไม่พอ — ต้องเป็น Editor ขึ้นไปจึงจะบันทึกข้อมูลธุรกิจได้";
+const QUOTA_DENIED_TH = "สิทธิ์ไม่พอ — เฉพาะเจ้าของ workspace เท่านั้นที่กำหนดโควตาได้";
+
+/**
+ * Save the workspace business profile (editor and above).
+ * Validation failures and viewer submits get a clear Thai toast and return —
+ * never saves, never throws a page.
+ */
+export async function saveBusinessProfileAction(form: FormData): Promise<void> {
+  assertWritable();
+  try {
+    await requireWorkspacePermission("items.manage");
+  } catch {
+    await flashToast(BUSINESS_DENIED_TH, "error");
+    revalidatePath("/live/settings");
+    return;
+  }
+  // Fail closed when the workspace scope cannot be resolved.
+  await writeScope();
+  // Lazy: settings/actions.ts is also loaded by auth tests with minimal mocks —
+  // keep these deps out of the static graph (Next caches them after first load).
+  const { validateBusinessProfile } = await import("./business-profile");
+  const validation = validateBusinessProfile({
+    business_name: form.get("business_name"),
+    products: form.get("products"),
+    audience: form.get("audience"),
+    goals: form.get("goals"),
+    competitors: form.get("competitors"),
+    tone: form.get("tone"),
+  });
+  if (!validation.ok) {
+    await flashToast(validation.error, "error");
+    revalidatePath("/live/settings");
+    return;
+  }
+  const { saveBusinessProfile } = await import("@/lib/ai/store");
+  await saveBusinessProfile(validation.profile);
+  await flashToast("บันทึกข้อมูลธุรกิจแล้ว");
+  revalidatePath("/live/settings");
+}
+
+/**
+ * Owner-only byte-cap setter: empty input clears back to unlimited (null).
+ * Non-owners get a clear Thai toast and return — zero writes, never throws.
+ */
+export async function saveQuotaAction(form: FormData): Promise<void> {
+  assertWritable();
+  // Lazy (see above): keep these deps out of the static graph.
+  const { getWorkspaceContext } = await import("@/lib/workspaces/context");
+  const context = await getWorkspaceContext();
+  if (!context.workspace?.isOwner) {
+    await flashToast(QUOTA_DENIED_TH, "error");
+    revalidatePath("/live/settings");
+    return;
+  }
+  const { parseQuotaMB } = await import("./business-profile");
+  const parsed = parseQuotaMB(form.get("quota_mb"));
+  if (!parsed.ok) {
+    await flashToast(parsed.error, "error");
+    revalidatePath("/live/settings");
+    return;
+  }
+  // Fail closed when the workspace scope cannot be resolved.
+  await writeScope();
+  const { saveQuotaBytes } = await import("@/lib/ai/store");
+  await saveQuotaBytes(parsed.maxBytes);
+  await flashToast(
+    parsed.maxBytes == null ? "ยกเลิกเพดานโควตาแล้ว (ไม่จำกัด)" : "บันทึกเพดานโควตาแล้ว",
+  );
   revalidatePath("/live/settings");
 }

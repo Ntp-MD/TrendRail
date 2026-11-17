@@ -42,14 +42,13 @@
   font-display:swap;
 }
 :root{
-  --blue:#22c55e;
-  --blue-dark:#15803d;
-  --action:#15803d;
-  --purple:#a855f7;
-  --green:#22c55e;
-  --red:#dc2626;
-  --yellow:#ffb800;
-  --yellow-soft:#ffd34d;
+  --brand:#22c55e;
+  --brand-dark:#15803d;
+  --action:var(--brand-dark);
+  --accent:#a855f7;
+  --danger:#dc2626;
+  --warning:#ffb800;
+  --warning-soft:#ffd34d;
   --font:"Inter","LINE Seed Sans TH","Noto Sans Thai","Segoe UI",Arial,sans-serif;
   --shadow:0 6px 24px rgba(15,23,42,.08);
   --shadow-lg:0 12px 40px rgba(15,23,42,.12);
@@ -82,7 +81,7 @@
   --muted:#a5aec4;
   --muted-2:#8f99b5;
   --link:#4ade80;
-  --red:#f87171;
+  --danger:#f87171;
   --side-active-bg:#22c55e;
   --side-active-text:#052e16;
   --input-bg:#171a26;

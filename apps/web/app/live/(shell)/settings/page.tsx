@@ -1,13 +1,18 @@
 import { ConfirmForm } from "@/components/live/confirm-form";
 import { WorkspaceAdmin } from "@/components/live/workspace-admin";
+import { getBusinessProfile, PROFILE_KIND } from "@/lib/ai/store";
 import { isOwner } from "@/lib/auth/owner";
+import { getVerifiedUser } from "@/lib/auth/verified-user";
 import { getCounts } from "@/lib/data/counts";
 import { type CollectJob, listCollectJobs } from "@/lib/data/jobs";
-import { getSummary, sourceLabel } from "@/lib/data/live";
+import { getSampleMetadata, listProfiles, sourceLabel } from "@/lib/data/live";
 import { resolveSettingsSection } from "@/lib/settings-section";
-import { createSupabaseServerClient } from "@/lib/supabase/ssr";
+import { supabaseAdmin } from "@/lib/supabase/server";
+import { appVariant, isWritable } from "@/lib/variant";
 import { workspaceCapabilities } from "@/lib/workspaces/capabilities";
 import { getWorkspaceContext } from "@/lib/workspaces/context";
+import { activeWorkspaceId } from "@/lib/workspaces/scoped";
+import type { WorkspaceMembership } from "@/lib/workspaces/selection";
 
 import {
   cancelJob,
@@ -16,10 +21,47 @@ import {
   deleteProfile,
   importItems,
   pruneOld,
+  saveBusinessProfileAction,
   updateOwnPassword,
 } from "./actions";
 
 export const dynamic = "force-dynamic";
+
+const SAMPLE_WORKSPACE: WorkspaceMembership = {
+  workspaceId: "sample",
+  name: "Sample workspace",
+  slug: "sample",
+  ownerId: "sample",
+  isOwner: true,
+  roleName: null,
+  permissions: [],
+  role: null,
+};
+
+/**
+ * updated_at of the stored profile row (the payload itself holds no timestamp).
+ * Local to Settings — getBusinessProfile keeps its signature. Null in mockup
+ * or when nothing is saved. Never throws.
+ */
+async function getBusinessProfileUpdatedAt(): Promise<string | null> {
+  if (appVariant() === "mockup") return null;
+  try {
+    const workspaceId = await activeWorkspaceId();
+    if (!workspaceId) return null;
+    const { data, error } = await supabaseAdmin()
+      .from("ai_outputs")
+      .select("updated_at")
+      .eq("workspace_id", workspaceId)
+      .eq("kind", PROFILE_KIND)
+      .eq("scope_key", "default")
+      .maybeSingle();
+    if (error || !data) return null;
+    const updatedAt = (data as { updated_at?: unknown }).updated_at;
+    return typeof updatedAt === "string" ? updatedAt : null;
+  } catch {
+    return null;
+  }
+}
 
 export default async function SettingsPage({
   searchParams,
@@ -40,6 +82,8 @@ export default async function SettingsPage({
   }>;
 }) {
   const sp = await searchParams;
+  const writable = isWritable();
+  const preview = appVariant() === "mockup";
   const section = resolveSettingsSection(sp.section, {
     passwordSet: sp.passwordSet,
     passwordError: sp.passwordError,
@@ -59,20 +103,34 @@ export default async function SettingsPage({
   const showsProfiles = isFallback || section === "profiles";
   const showsJobs = isFallback || section === "jobs";
   const showsData = isFallback || section === "data";
+  const showsBusiness = isFallback || section === "business";
 
-  // Focused sections read only their own data; Account reads no summary, counts,
-  // members, share links, invitations or jobs.
-  const [summary, counts] = await Promise.all([
-    isFallback || section === "profiles" || section === "data"
-      ? getSummary()
-      : Promise.resolve(null),
-    isFallback || section === "data" ? getCounts() : Promise.resolve(null),
-  ]);
+  // Shared per-request verified user (same read as the shell and workspace context),
+  // started alongside the section reads instead of after them. Profiles + Data read the
+  // shared profiles reader and the narrow sample metadata instead of a full summary.
+  const needsProfiles = isFallback || section === "profiles";
+  const needsSources = isFallback || section === "data";
+  const [profiles, metadata, counts, verified, businessProfile, businessUpdatedAt] =
+    await Promise.all([
+      needsProfiles
+        ? listProfiles().catch(() => [])
+        : Promise.resolve([] as Awaited<ReturnType<typeof listProfiles>>),
+      needsSources
+        ? getSampleMetadata()
+        : Promise.resolve(null as Awaited<ReturnType<typeof getSampleMetadata>> | null),
+      isFallback || section === "data" ? getCounts() : Promise.resolve(null),
+      getVerifiedUser(),
+      showsBusiness
+        ? getBusinessProfile().catch((): null => null)
+        : Promise.resolve(null as Awaited<ReturnType<typeof getBusinessProfile>>),
+      showsBusiness ? getBusinessProfileUpdatedAt().catch((): null => null) : Promise.resolve(null),
+    ]);
   const workspaceContext =
-    showsWorkspace || section === "data" || section === "profiles" || section === "jobs"
+    showsWorkspace || section === "data" || section === "profiles" || section === "jobs" || section === "business"
       ? await getWorkspaceContext()
       : null;
   const caps = workspaceCapabilities(workspaceContext?.workspace ?? null);
+  const displayedWorkspace = preview ? SAMPLE_WORKSPACE : workspaceContext?.workspace;
 
   let jobs: CollectJob[] = [];
   let jobsUnavailable = false;
@@ -85,25 +143,9 @@ export default async function SettingsPage({
     }
   }
 
-  let accountName = "—";
-  let accountEmail = "—";
-  let accountId: string | null = null;
-  try {
-    const supabase = await createSupabaseServerClient();
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    const metadata = user?.user_metadata as Record<string, unknown> | undefined;
-    accountName =
-      (typeof metadata?.full_name === "string" && metadata.full_name) ||
-      (typeof metadata?.name === "string" && metadata.name) ||
-      user?.email?.split("@")[0] ||
-      "—";
-    accountEmail = user?.email ?? "—";
-    accountId = user?.id ?? null;
-  } catch {
-    // The layout/proxy already guards this page; keep the section read-only.
-  }
+  const accountName: string = verified.name || "—";
+  const accountEmail = verified.email || "—";
+  const accountId = verified.id;
 
   const workspaceRole = workspaceContext?.workspace
     ? workspaceContext.workspace.isOwner
@@ -113,10 +155,17 @@ export default async function SettingsPage({
   const ownerLabel = isOwner(accountId)
     ? "Owner"
     : (workspaceRole ?? (accountEmail !== "—" ? "Invited member" : "—"));
-  const profiles = summary?.profiles ?? [];
+
+  const businessUpdatedLabel = ((): string | null => {
+    if (!businessUpdatedAt) return null;
+    const parsed = new Date(businessUpdatedAt);
+    if (Number.isNaN(parsed.getTime())) return null;
+    return parsed.toLocaleString("th-TH", { dateStyle: "medium", timeStyle: "short" });
+  })();
 
   return (
     <section className="page active" id="page-settings">
+      <link rel="stylesheet" href="/assets/css/layout-settings.css" />
       <h2 className="visually-hidden">Settings</h2>
       {showsAccount ? (
         <>
@@ -161,6 +210,9 @@ export default async function SettingsPage({
                     : "Could not update the password. Try again."}
               </p>
             ) : null}
+            {!writable ? (
+              <p className="account-note">Password changes are unavailable in the mockup.</p>
+            ) : null}
             <form action={updateOwnPassword} className="workspace-form">
               <label>
                 New password
@@ -182,7 +234,7 @@ export default async function SettingsPage({
                   autoComplete="new-password"
                 />
               </label>
-              <button className="btn btn-primary" type="submit">
+              <button className="btn btn-primary" type="submit" disabled={!writable}>
                 Save password
               </button>
             </form>
@@ -190,7 +242,7 @@ export default async function SettingsPage({
         </>
       ) : null}
 
-      {section === "share" && !caps.manageShares ? (
+      {section === "share" && !caps.manageShares && !preview ? (
         <div className="card">
           <div className="empty">
             You do not have permission to manage share links in this workspace.
@@ -198,13 +250,13 @@ export default async function SettingsPage({
         </div>
       ) : null}
 
-      {showsWorkspace && workspaceContext?.enabled && workspaceContext.workspace ? (
+      {showsWorkspace && displayedWorkspace && (preview || workspaceContext?.enabled) ? (
         <WorkspaceAdmin
           focus={section === "share" ? "share" : section === "workspace" ? "workspace" : undefined}
-          workspace={workspaceContext.workspace}
-          memberships={workspaceContext.memberships}
-          accountId={workspaceContext.accountId}
-          platformOwner={isOwner(accountId)}
+          workspace={displayedWorkspace}
+          memberships={preview ? [SAMPLE_WORKSPACE] : (workspaceContext?.memberships ?? [])}
+          accountId={workspaceContext?.accountId ?? null}
+          platformOwner={preview || isOwner(accountId)}
           generatedWorkspaceInvite={sp.workspaceInvite}
           generatedAccountInvite={sp.accountInvite}
           shareLink={sp.shareLink}
@@ -243,28 +295,34 @@ export default async function SettingsPage({
                       <td>
                         <div className="row-actions">
                           <form
-                            action={collectProfile.bind(null, profile.id!)}
-                            hidden={!caps.collect}
+                            action={preview ? undefined : collectProfile.bind(null, profile.id!)}
+                            hidden={!caps.collect && !preview}
                           >
                             <button
                               className="mini-btn"
                               type="submit"
-                              disabled={!(profile.keywords ?? []).length}
+                              disabled={preview || !(profile.keywords ?? []).length}
                             >
                               Collect
                             </button>
                           </form>
-                          <ConfirmForm
-                            action={deleteProfile.bind(null, profile.id!)}
-                            hidden={!caps.manageSources}
-                            title="Delete profile"
-                            message="This permanently removes the saved profile and its keywords. It cannot be undone."
-                            confirmLabel="Delete"
-                          >
-                            <button className="mini-btn danger" type="submit">
+                          {preview ? (
+                            <button className="mini-btn danger" type="button" disabled>
                               Delete
                             </button>
-                          </ConfirmForm>
+                          ) : (
+                            <ConfirmForm
+                              action={deleteProfile.bind(null, profile.id!)}
+                              hidden={!caps.manageSources}
+                              title="Delete profile"
+                              message="This permanently removes the saved profile and its keywords. It cannot be undone."
+                              confirmLabel="Delete"
+                            >
+                              <button className="mini-btn danger" type="submit">
+                                Delete
+                              </button>
+                            </ConfirmForm>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -276,26 +334,158 @@ export default async function SettingsPage({
             <div className="empty">No profiles yet.</div>
           )}
 
-          <form action={createProfile} className="item-form" hidden={!caps.manageSources}>
+          <form
+            action={preview ? undefined : createProfile}
+            className="item-form"
+            hidden={!caps.manageSources && !preview}
+          >
             <label>
               Profile name
-              <input name="name" placeholder="e.g. ITOPPLUS" required />
+              <input name="name" placeholder="e.g. ITOPPLUS" required disabled={preview} />
             </label>
             <label>
               Keywords
-              <input name="keywords" placeholder="comma separated" />
+              <input name="keywords" placeholder="comma separated" disabled={preview} />
             </label>
             <label>
               Sources
-              <input name="sources" placeholder="youtube, gnews, tiktok" />
+              <input name="sources" placeholder="youtube, gnews, tiktok" disabled={preview} />
             </label>
-            <button className="btn btn-primary" type="submit">
+            <button className="btn btn-primary" type="submit" disabled={preview}>
               Save profile
             </button>
           </form>
           <p className="src-detail src-note">
             Sources limit what this profile searches; enabled collectors come from{" "}
             <code>COLLECT_CONNECTORS</code>.
+          </p>
+        </div>
+      ) : null}
+
+      {showsBusiness ? (
+        <div className="card" id="business-profile">
+          <div className="card-head">
+            <h3>Business profile</h3>
+            <span className="chart-note">
+              {preview
+                ? "ข้อมูลตัวอย่าง"
+                : businessProfile
+                  ? businessUpdatedLabel
+                    ? `อัปเดตล่าสุด ${businessUpdatedLabel}`
+                    : "บันทึกแล้ว"
+                  : "ยังไม่บันทึก"}
+            </span>
+          </div>
+          {!businessProfile ? (
+            <p className="account-note">
+              AI จะเก่งขึ้นมากถ้าบอกมันว่าคุณขายอะไร — กรอกข้อมูลธุรกิจไว้ตรงนี้ สักข้อก็พอ
+            </p>
+          ) : null}
+          {!caps.manageItems && !preview ? (
+            businessProfile ? (
+              <div className="account-grid">
+                <div>
+                  <span className="account-label">ชื่อธุรกิจ</span>
+                  <div className="account-value">{businessProfile.business_name || "—"}</div>
+                </div>
+                <div>
+                  <span className="account-label">สินค้า/บริการ</span>
+                  <div className="account-value">{businessProfile.products || "—"}</div>
+                </div>
+                <div>
+                  <span className="account-label">กลุ่มเป้าหมาย</span>
+                  <div className="account-value">{businessProfile.audience || "—"}</div>
+                </div>
+                <div>
+                  <span className="account-label">เป้าหมาย</span>
+                  <div className="account-value">{businessProfile.goals || "—"}</div>
+                </div>
+              </div>
+            ) : (
+              <p className="account-note">
+                สิทธิ์ไม่พอ — ต้องเป็น Editor ขึ้นไปจึงจะแก้ไขข้อมูลธุรกิจได้
+              </p>
+            )
+          ) : null}
+          <form
+            action={preview ? undefined : saveBusinessProfileAction}
+            className="workspace-form"
+            hidden={!caps.manageItems && !preview}
+          >
+            <label>
+              ชื่อธุรกิจ
+              <input
+                name="business_name"
+                maxLength={200}
+                placeholder="เช่น ร้านกาแฟสเปเชียลตี้"
+                defaultValue={businessProfile?.business_name ?? ""}
+                disabled={preview}
+              />
+            </label>
+            <label>
+              สินค้า/บริการ
+              <textarea
+                name="products"
+                rows={2}
+                maxLength={500}
+                placeholder="เช่น กาแฟสเปเชียลตี้ใจกลางเมือง"
+                defaultValue={businessProfile?.products ?? ""}
+                disabled={preview}
+              />
+            </label>
+            <label>
+              กลุ่มเป้าหมาย
+              <textarea
+                name="audience"
+                rows={2}
+                maxLength={500}
+                placeholder="เช่น คนทำงานวัย 25-35 ปีที่ดื่มกาแฟทุกเช้า"
+                defaultValue={businessProfile?.audience ?? ""}
+                disabled={preview}
+              />
+            </label>
+            <label>
+              เป้าหมาย
+              <textarea
+                name="goals"
+                rows={2}
+                maxLength={500}
+                placeholder="เช่น เพิ่มลูกค้าประจำและยอดขายช่วงเช้า"
+                defaultValue={businessProfile?.goals ?? ""}
+                disabled={preview}
+              />
+            </label>
+            <label>
+              คู่แข่ง (ไม่บังคับ)
+              <textarea
+                name="competitors"
+                rows={2}
+                maxLength={500}
+                placeholder="เช่น ร้านกาแฟเจ้าดังในย่าน"
+                defaultValue={businessProfile?.competitors ?? ""}
+                disabled={preview}
+              />
+            </label>
+            <label>
+              โทนเสียง
+              <select
+                name="tone"
+                defaultValue={businessProfile?.tone ?? "casual"}
+                disabled={preview}
+              >
+                <option value="formal">ทางการ (formal)</option>
+                <option value="casual">กันเอง (casual)</option>
+                <option value="sales">ชวนซื้อ (sales)</option>
+                <option value="storytelling">เล่าเรื่อง (storytelling)</option>
+              </select>
+            </label>
+            <button className="btn btn-primary" type="submit" disabled={preview}>
+              บันทึกข้อมูลธุรกิจ
+            </button>
+          </form>
+          <p className="src-detail src-note">
+            ข้อมูลนี้ใช้ประกอบการตอบของ AI เท่านั้น ไม่ถูกส่งออกไปไหน
+            กรอกสินค้า/บริการ กลุ่มเป้าหมาย หรือเป้าหมายอย่างน้อยหนึ่งข้อ
           </p>
         </div>
       ) : null}
@@ -340,9 +530,12 @@ export default async function SettingsPage({
                       </td>
                       <td>
                         {job.status === "queued" || job.status === "running" ? (
-                          <form action={cancelJob} hidden={!caps.collect}>
+                          <form
+                            action={preview ? undefined : cancelJob}
+                            hidden={!caps.collect && !preview}
+                          >
                             <input type="hidden" name="id" value={job.id} />
-                            <button className="mini-btn danger" type="submit">
+                            <button className="mini-btn danger" type="submit" disabled={preview}>
                               Cancel
                             </button>
                           </form>
@@ -366,7 +559,9 @@ export default async function SettingsPage({
           <div className="card">
             <div className="card-head">
               <h3>Data</h3>
-              <span className="chart-note">Supabase (service role, server-side)</span>
+              <span className="chart-note">
+                {preview ? "Sample data" : "Supabase (service role, server-side)"}
+              </span>
             </div>
             <div className="metric-grid">
               <div className="m">
@@ -388,25 +583,48 @@ export default async function SettingsPage({
             </div>
           </div>
 
-          <div className="card" hidden={!caps.exportData && !caps.manageItems}>
+          <div className="card" hidden={!caps.exportData && !caps.manageItems && !preview}>
             <div className="card-head">
               <h3>Export &amp; import</h3>
               <span className="chart-note">Active items only</span>
             </div>
             <div className="row-actions" style={{ marginBottom: 12 }}>
-              <a className="btn btn-ghost" href="/api/export">
-                Export active items (JSON)
-              </a>
-              <a className="btn btn-ghost" href="/api/export/items">
-                Export items CSV
-              </a>
+              {preview ? (
+                <>
+                  <button className="btn btn-ghost" type="button" disabled>
+                    Export active items (JSON)
+                  </button>
+                  <button className="btn btn-ghost" type="button" disabled>
+                    Export items CSV
+                  </button>
+                </>
+              ) : (
+                <>
+                  <a className="btn btn-ghost" href="/api/export">
+                    Export active items (JSON)
+                  </a>
+                  <a className="btn btn-ghost" href="/api/export/items">
+                    Export items CSV
+                  </a>
+                </>
+              )}
             </div>
-            <form action={importItems} className="item-form" hidden={!caps.manageItems}>
+            <form
+              action={preview ? undefined : importItems}
+              className="item-form"
+              hidden={!caps.manageItems && !preview}
+            >
               <label>
                 Items JSON file
-                <input type="file" name="file" accept="application/json,.json" required />
+                <input
+                  type="file"
+                  name="file"
+                  accept="application/json,.json"
+                  required
+                  disabled={preview}
+                />
               </label>
-              <button className="btn btn-primary" type="submit">
+              <button className="btn btn-primary" type="submit" disabled={preview}>
                 Import items JSON
               </button>
             </form>
@@ -426,27 +644,53 @@ export default async function SettingsPage({
             </p>
           </div>
 
-          <div className="card" hidden={!caps.manageItems}>
+          <div className="card" hidden={!caps.manageItems && !preview}>
             <div className="card-head">
               <h3>Prune old items</h3>
               <span className="chart-note">Organic sources only</span>
             </div>
-            <ConfirmForm
-              action={pruneOld}
-              hidden={!caps.manageItems}
-              className="item-form"
-              title="Prune old items"
-              message="Permanently deletes every youtube / gnews / tiktok item older than the number of days below. Ads are never deleted. This cannot be undone."
-              confirmLabel="Prune"
-            >
-              <label>
-                Older than (days)
-                <input name="days" type="number" min="1" step="1" placeholder="e.g. 30" required />
-              </label>
-              <button className="btn btn-ghost" type="submit">
-                Prune
-              </button>
-            </ConfirmForm>
+            {preview ? (
+              <form className="item-form">
+                <label>
+                  Older than (days)
+                  <input
+                    name="days"
+                    type="number"
+                    min="1"
+                    step="1"
+                    placeholder="e.g. 30"
+                    disabled
+                  />
+                </label>
+                <button className="btn btn-ghost" type="button" disabled>
+                  Prune
+                </button>
+              </form>
+            ) : (
+              <ConfirmForm
+                action={pruneOld}
+                hidden={!caps.manageItems}
+                className="item-form"
+                title="Prune old items"
+                message="Permanently deletes every youtube / gnews / tiktok item older than the number of days below. Ads are never deleted. This cannot be undone."
+                confirmLabel="Prune"
+              >
+                <label>
+                  Older than (days)
+                  <input
+                    name="days"
+                    type="number"
+                    min="1"
+                    step="1"
+                    placeholder="e.g. 30"
+                    required
+                  />
+                </label>
+                <button className="btn btn-ghost" type="submit">
+                  Prune
+                </button>
+              </ConfirmForm>
+            )}
             <p className="src-detail src-note">
               Prune deletes only youtube / gnews / tiktok items older than N days; ads are never
               deleted.
@@ -459,7 +703,7 @@ export default async function SettingsPage({
               <span className="chart-note">Collectors</span>
             </div>
             <div className="terms">
-              {Object.entries(summary?.bySource ?? {}).map(([source, count]) => (
+              {Object.entries(metadata?.bySource ?? {}).map(([source, count]) => (
                 <span className="term" key={source}>
                   {sourceLabel(source)}
                   <b>{count}</b>

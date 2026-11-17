@@ -42,40 +42,27 @@
   font-display:swap;
 }
 :root{
-  --blue:#22c55e;
-  --blue-dark:#15803d;
-  --action:#15803d;
-  --purple:#a855f7;
-  --green:#22c55e;
-  --red:#dc2626;
-  --yellow:#ffb800;
-  --yellow-soft:#ffd34d;
-  /* Soft tints previously referenced only via var() fallbacks; now first-class tokens.
-     Kept flat across themes to match the shipped appearance (see UX-UI-DIRECTION.md §3.4). */
-  --green-soft:#d9f2e5;
-  --red-soft:#fde2e1;
-  --blue-soft:#e2ecff;
-  /* Closed spacing scale (UX-UI-DIRECTION.md §3.3). New components bind to these
-     instead of magic px. `--space-0` is the zero baseline. */
-  --space-0:0;
+  --brand:#22c55e;
+  --brand-dark:#15803d;
+  --action:var(--brand-dark);
+  --accent:#a855f7;
+  --danger:#dc2626;
+  --warning:#ffb800;
+
+  --brand-soft:#d9f2e5;
+  --danger-soft:#fde2e1;
+  --info-soft:#e2ecff;
+
   --space-1:4px;
   --space-2:8px;
   --space-3:12px;
   --space-4:16px;
   --space-5:24px;
-  --space-6:32px;
-  --space-7:40px;
-  --space-8:48px;
-  --space-9:64px;
   /* Closed radius scale. Card keeps the legacy `--radius` alias. */
   --radius:16px;
   --radius-btn:9px;
-  --radius-chip:9px;
-  --radius-nav:10px;
   --radius-toast:12px;
-  --radius-sm:6px;
-  --radius-pill:999px;
-  /* Motion (UX-UI-DIRECTION.md §3.1): weighted, decelerating base curve. */
+
   --ease-out:cubic-bezier(0.22,1,0.36,1);
   --dur-layout:500ms;
   --dur-color:300ms;
@@ -118,7 +105,7 @@
   --muted:#a5aec4;
   --muted-2:#8f99b5;
   --link:#4ade80;
-  --red:#f87171;
+  --danger:#f87171;
   --side-active-bg:#22c55e;
   --side-active-text:#052e16;
   --input-bg:#171a26;

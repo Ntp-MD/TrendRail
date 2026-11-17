@@ -3,17 +3,21 @@ import { T } from "@/components/i18n/language-provider";
 import { Bars, LineChart } from "@/components/live/charts";
 import { ContextBar } from "@/components/live/context-bar";
 import { FetchStrip } from "@/components/live/fetch-strip";
+import { GetStartedCard } from "@/components/live/get-started";
 import { formatScore, ItemRows } from "@/components/live/item-rows";
 import { JobStatus } from "@/components/live/job-status";
 import { NewSinceVisit } from "@/components/live/new-since";
-import { SavedViews } from "@/components/live/saved-views";
+import { generateConclusion, generateSwotAction, regenerateConclusion } from "@/lib/ai/actions";
+import { conclusionScopeKey, getBusinessProfile, getConclusion, getSwot } from "@/lib/ai/store";
 import { getSummary, listProfiles, sourceLabel } from "@/lib/data/live";
+import { getStartProgress } from "@/lib/get-started";
 import { resolveScope } from "@/lib/data/scope";
 import { tr, trTemplate } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n-server";
 import type { Profile } from "@/lib/types";
-import { isWritable } from "@/lib/variant";
+import { appVariant, isWritable } from "@/lib/variant";
 import { getWorkspaceContext } from "@/lib/workspaces/context";
+import { can } from "@/lib/workspaces/permissions";
 
 export const dynamic = "force-dynamic";
 
@@ -33,6 +37,7 @@ export default async function OverviewPage({
   const sp = await searchParams;
   const lang = await getLang();
   const writable = isWritable();
+  const preview = appVariant() === "mockup";
   const platform = sp.platform ?? "all";
   const job = sp.job;
   const scope = await resolveScope({
@@ -40,10 +45,9 @@ export default async function OverviewPage({
     profile: sp.profile,
     days: sp.days,
   });
-  const workspaceContext = await getWorkspaceContext();
   // Search Now lives on the overview only (owner decision 2026-11-16); other pages keep filters.
   let profiles: Profile[] = [];
-  if (writable) {
+  if (writable || preview) {
     try {
       profiles = await listProfiles();
     } catch {
@@ -123,6 +127,28 @@ export default async function OverviewPage({
   const low = scores[scores.length - 1] ?? 0;
 
   const scopeKey = `${scope.profile?.id ?? "all"}|${q}|${days}`;
+  const aiScopeKey = conclusionScopeKey({
+    keyword: scope.keyword,
+    keywords: scope.keywords,
+    days,
+  });
+  const ai = await getConclusion(aiScopeKey);
+  // SWOT shares the conclusion scope fingerprint; the profile nudge shows when
+  // no profile is saved (generation still works — generic fallback).
+  const workspaceContext = await getWorkspaceContext();
+  const [swot, businessProfile] = await Promise.all([getSwot(aiScopeKey), getBusinessProfile()]);
+  // Get Started checklist: item presence comes from the summary already loaded.
+  const startProgress = await getStartProgress(data.total > 0);
+
+  // SWOT generation is editor and above (items.manage). Mockup/legacy-owner
+  // mode has no workspace gate, so the button stays enabled there (offline).
+  const canSwot =
+    !workspaceContext.enabled ||
+    can(
+      workspaceContext.workspace?.role ?? null,
+      "items.manage",
+      workspaceContext.workspace?.isOwner ?? false,
+    );
 
   function platformHref(next: string) {
     const params = new URLSearchParams(scopeParams);
@@ -136,7 +162,7 @@ export default async function OverviewPage({
       <h2 className="visually-hidden">
         <T th="ภาพรวม" />
       </h2>
-      <FetchStrip profiles={profiles} enabled={writable} />
+      <FetchStrip profiles={profiles} enabled={writable} preview={preview} />
       {job ? <JobStatus jobId={Number(job)} /> : null}
       {sp.error === "keyword" ? (
         <div className="status err">
@@ -149,57 +175,83 @@ export default async function OverviewPage({
         </div>
       ) : null}
 
-      <ContextBar action="/live" scope={scope} keywordOptions={keywordOptions} total={data.total} />
-      <SavedViews action="/live" workspaceId={workspaceContext.workspace?.workspaceId ?? ""} />
-
-      <div className="context-links">
-        <Link className="btn btn-ghost" href={itemsHref}>
-          <T th="รายการทั้งหมด" />
-        </Link>
-        <Link className="btn btn-ghost" href={termsHref}>
-          <T th="คำยอดนิยม" />
-        </Link>
-        <Link className="btn btn-ghost" href={ideasHref}>
-          <T th="ไอเดียคอนเทนต์" />
-        </Link>
-        <a className="btn btn-ghost" href={csvHref}>
-          <T th="ส่งออก CSV" />
-        </a>
-        <a className="btn btn-ghost" href={aiHref}>
-          <T th="ส่งออกสำหรับ AI" />
-        </a>
+      <div className="overview-filters">
+        <h3>
+          <T th="ตัวกรองข้อมูล" />
+        </h3>
+        <ContextBar
+          action="/live"
+          scope={scope}
+          keywordOptions={keywordOptions}
+          total={data.total}
+        />
+        <div className="overview-tools">
+          <div className="overview-exports">
+            {preview ? (
+              <>
+                <button className="btn btn-ghost" type="button" disabled>
+                  <T th="ส่งออก CSV" />
+                </button>
+                <button className="btn btn-ghost" type="button" disabled>
+                  <T th="ส่งออกสำหรับ AI" />
+                </button>
+              </>
+            ) : (
+              <>
+                <a className="btn btn-ghost" href={csvHref}>
+                  <T th="ส่งออก CSV" />
+                </a>
+                <a className="btn btn-ghost" href={aiHref}>
+                  <T th="ส่งออกสำหรับ AI" />
+                </a>
+              </>
+            )}
+          </div>
+        </div>
       </div>
 
-      <div className="snapshot-stats">
-        <span className="snapshot-stat">
-          <b>{data.total.toLocaleString("en-US")}</b> <T th="รายการ" />
-        </span>
-        <span className="snapshot-stat">
-          <b>{data.keywords.toLocaleString("en-US")}</b> <T th="คีย์เวิร์ด" />
-        </span>
-        <span className="snapshot-stat">
-          <b>{sources.length}</b> <T th="แหล่งข่าว" />
-        </span>
-        <span className="snapshot-stat">
-          <T th="ยอดวิวรวม" /> <b>{compact(data.metrics.views)}</b>
-        </span>
-      </div>
+      <dl className="snapshot-stats overview-stats">
+        <div className="snapshot-stat">
+          <dt>
+            <T th="รายการทั้งหมด" />
+          </dt>
+          <dd>{data.total.toLocaleString("en-US")}</dd>
+        </div>
+        <div className="snapshot-stat">
+          <dt>
+            <T th="คีย์เวิร์ด" />
+          </dt>
+          <dd>{data.keywords.toLocaleString("en-US")}</dd>
+        </div>
+        <div className="snapshot-stat">
+          <dt>
+            <T th="แหล่งข่าว" />
+          </dt>
+          <dd>{sources.length}</dd>
+        </div>
+        <div className="snapshot-stat">
+          <dt>
+            <T th="ยอดวิวรวม" />
+          </dt>
+          <dd>{compact(data.metrics.views)}</dd>
+        </div>
+      </dl>
 
       <NewSinceVisit items={slimItems} scopeKey={scopeKey} />
+      <GetStartedCard progress={startProgress} />
 
-      <div className="bottom">
-        <div className="card">
+      <div className="bottom overview-content">
+        <div className="card overview-featured">
           <div className="tbl-head">
             <h3>
               {tr(lang, "รายการเด่น")} ({top.length} / {data.total.toLocaleString("en-US")}
               {data.sampled ? ` · ${tr(lang, "ตัวอย่าง")}` : ""})
             </h3>
-            <div className="tbl-tabs" role="tablist" aria-label={tr(lang, "รายการเด่น")}>
+            <nav className="tbl-tabs" aria-label={tr(lang, "รายการเด่น")}>
               <Link
                 href={platformHref("all")}
                 className={platform === "all" ? "active" : ""}
-                role="tab"
-                aria-selected={platform === "all"}
+                aria-current={platform === "all" ? "page" : undefined}
               >
                 <T th="ทั้งหมด" />
               </Link>
@@ -208,13 +260,12 @@ export default async function OverviewPage({
                   key={source}
                   href={platformHref(source)}
                   className={platform === source ? "active" : ""}
-                  role="tab"
-                  aria-selected={platform === source}
+                  aria-current={platform === source ? "page" : undefined}
                 >
                   {sourceLabel(source)}
                 </Link>
               ))}
-            </div>
+            </nav>
             <Link
               className="btn btn-ghost"
               href={itemsHref}
@@ -294,6 +345,163 @@ export default async function OverviewPage({
               )}
             </ul>
           </div>
+        </div>
+      </div>
+
+      <div className="overview-analysis">
+        <div className="card analysis-card">
+          <div className="card-head">
+            <h3>
+              <T th="สรุป AI" />
+            </h3>
+            {writable ? (
+              <form action={ai.conclusion ? regenerateConclusion : generateConclusion}>
+                <input type="hidden" name="keyword" value={scope.keyword} />
+                {scope.profile ? (
+                  <input
+                    type="hidden"
+                    name="profile"
+                    value={String(scope.profile.id ?? scope.profile.name)}
+                  />
+                ) : null}
+                <input type="hidden" name="days" value={String(days)} />
+                <button
+                  className="btn btn-ghost"
+                  type="submit"
+                  style={{ padding: "6px 12px", fontSize: 12 }}
+                >
+                  <T th={ai.conclusion ? "สร้างสรุปใหม่" : "สร้างสรุป"} />
+                </button>
+              </form>
+            ) : null}
+          </div>
+          {ai.conclusion ? (
+            <div className="analysis-grid">
+              <div>
+                <h4>
+                  <T th="ประเด็นเด่น" />
+                </h4>
+                <ul className="latest-list">
+                  {ai.conclusion.issues.map((issue) => (
+                    <li key={issue}>{issue}</li>
+                  ))}
+                </ul>
+              </div>
+              <div>
+                <h4>
+                  <T th="ความเสี่ยง" />
+                </h4>
+                <ul className="latest-list">
+                  {ai.conclusion.risks.map((risk) => (
+                    <li key={risk}>{risk}</li>
+                  ))}
+                </ul>
+              </div>
+              <div>
+                <h4>
+                  <T th="ทำอะไรต่อ" />
+                </h4>
+                <ul className="latest-list">
+                  {ai.conclusion.suggestions.map((suggestion) => (
+                    <li key={suggestion}>{suggestion}</li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          ) : (
+            <div className="empty">
+              <T th="ยังไม่มีสรุป AI ในขอบเขตนี้ — กดสร้างสรุปเพื่อเริ่มต้น" />
+            </div>
+          )}
+        </div>
+
+        <div className="card analysis-card">
+          <div className="card-head">
+            <h3>
+              <T th="SWOT" />
+            </h3>
+            {canSwot ? (
+              <form action={generateSwotAction}>
+                <input type="hidden" name="keyword" value={scope.keyword} />
+                {scope.profile ? (
+                  <input
+                    type="hidden"
+                    name="profile"
+                    value={String(scope.profile.id ?? scope.profile.name)}
+                  />
+                ) : null}
+                <input type="hidden" name="days" value={String(days)} />
+                <input type="hidden" name="scopeKey" value={aiScopeKey} />
+                <button
+                  className="btn btn-ghost"
+                  type="submit"
+                  style={{ padding: "6px 12px", fontSize: 12 }}
+                >
+                  <T th={swot ? "วิเคราะห์ SWOT ใหม่" : "วิเคราะห์ SWOT"} />
+                </button>
+              </form>
+            ) : (
+              <span className="chart-note">
+                <T th="ต้องเป็น Editor ขึ้นไปจึงจะวิเคราะห์ SWOT ได้" />
+              </span>
+            )}
+          </div>
+          {!businessProfile ? (
+            <p className="chart-note" style={{ margin: "0 0 8px" }}>
+              <T th="ยังไม่มี Business Profile — " />
+              <Link href="/live/settings?section=business">
+                <T th="ไปกรอกใน Settings" />
+              </Link>
+            </p>
+          ) : null}
+          {swot ? (
+            <div className="analysis-grid">
+              <div>
+                <h4>
+                  <T th="จุดแข็ง" />
+                </h4>
+                <ul className="latest-list">
+                  {swot.strengths.map((entry) => (
+                    <li key={entry}>{entry}</li>
+                  ))}
+                </ul>
+              </div>
+              <div>
+                <h4>
+                  <T th="จุดอ่อน" />
+                </h4>
+                <ul className="latest-list">
+                  {swot.weaknesses.map((entry) => (
+                    <li key={entry}>{entry}</li>
+                  ))}
+                </ul>
+              </div>
+              <div>
+                <h4>
+                  <T th="โอกาส" />
+                </h4>
+                <ul className="latest-list">
+                  {swot.opportunities.map((entry) => (
+                    <li key={entry}>{entry}</li>
+                  ))}
+                </ul>
+              </div>
+              <div>
+                <h4>
+                  <T th="อุปสรรค" />
+                </h4>
+                <ul className="latest-list">
+                  {swot.threats.map((entry) => (
+                    <li key={entry}>{entry}</li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          ) : (
+            <div className="empty">
+              <T th="ยังไม่มี SWOT ในขอบเขตนี้ — กดวิเคราะห์ SWOT เพื่อเริ่มต้น" />
+            </div>
+          )}
         </div>
       </div>
 

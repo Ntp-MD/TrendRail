@@ -509,7 +509,7 @@ export default async function MockPage({
 }) {
   const { view = "overview" } = await searchParams;
   const variant = appVariant();
-  if (variant === "live") redirect("/live");
+  if (variant === "live" || appVariant() === "mockup") redirect("/live");
   const items = MOCK_ITEMS;
   const sources = MOCK_SOURCE_HEALTH.map((source) => source.name);
   const totalScore = items.reduce((sum, item) => sum + Number(item.score), 0);

@@ -48,8 +48,8 @@ export function NewSinceVisit({ items, scopeKey }: { items: SlimItem[]; scopeKey
   }
 
   return (
-    <div className="card new-since">
-      <div className="new-since-head">
+    <details className="card new-since">
+      <summary className="new-since-summary">
         <div>
           <h3>{t("ใหม่ตั้งแต่ครั้งก่อน")}</h3>
           <span className="chart-note">
@@ -63,6 +63,17 @@ export function NewSinceVisit({ items, scopeKey }: { items: SlimItem[]; scopeKey
                 })}
           </span>
         </div>
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          aria-hidden="true"
+        >
+          <path d="m6 9 6 6 6-6" />
+        </svg>
+      </summary>
+      <div className="new-since-head">
         <button className="btn btn-ghost" type="button" onClick={markSeen}>
           {t("อัปเดตว่าอ่านแล้ว")}
         </button>
@@ -92,6 +103,6 @@ export function NewSinceVisit({ items, scopeKey }: { items: SlimItem[]; scopeKey
       ) : (
         <div className="empty">{t("ยังไม่มีรายการใหม่ในขอบเขตนี้ — เก็บข้อมูลหรือเปลี่ยนช่วงเวลา")}</div>
       )}
-    </div>
+    </details>
   );
 }

@@ -1,13 +1,12 @@
+import Form from "next/form";
 import Link from "next/link";
 import { T } from "@/components/i18n/language-provider";
 import { ContextBar } from "@/components/live/context-bar";
-import { SavedViews } from "@/components/live/saved-views";
 import { getSummary } from "@/lib/data/live";
 import { resolveScope } from "@/lib/data/scope";
-import { termTrends } from "@/lib/data/top-terms";
+import { termTrendsFromCounts } from "@/lib/data/top-terms";
 import { tr, trTemplate } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n-server";
-import { getWorkspaceContext } from "@/lib/workspaces/context";
 
 export const dynamic = "force-dynamic";
 
@@ -31,24 +30,31 @@ export default async function TermsPage({
     profile: sp.profile,
     days: sp.days,
   });
-  const workspaceContext = await getWorkspaceContext();
   const term = (sp.term ?? "").trim();
   const needle = term.toLowerCase();
 
+  // P1c: getSummary returns top-500 term counts (one tokenization pass per window); compare
+  // those instead of re-counting title/body in termTrends. Sorting/order are unchanged.
   const [data, previous] = await Promise.all([
-    getSummary({ q: scope.keyword, days: scope.days, keywords: scope.keywords }),
+    getSummary({
+      q: scope.keyword,
+      days: scope.days,
+      keywords: scope.keywords,
+      topTermsLimit: 500,
+    }),
     scope.days > 0
       ? getSummary({
           q: scope.keyword,
           days: scope.days,
           keywords: scope.keywords,
           offsetDays: scope.days,
+          topTermsLimit: 500,
         })
       : Promise.resolve(null),
   ]);
 
   const comparable = Boolean(previous && previous.total > 0);
-  const trends = termTrends(data.items, previous?.items ?? [], 200);
+  const trends = termTrendsFromCounts(data.topTerms, previous?.topTerms ?? [], 200);
   const terms = needle ? trends.filter((row) => row.word.toLowerCase().includes(needle)) : trends;
 
   const byKeyword = new Map<string, number>();
@@ -87,11 +93,9 @@ export default async function TermsPage({
         total={data.total}
         hidden={term ? { term } : {}}
       />
-      <SavedViews
-        action="/live/terms"
-        workspaceId={workspaceContext.workspace?.workspaceId ?? ""}
-      />
-      <form className="items-filters" action="/live/terms" method="get">
+      {/* next/form: term filter submits as a client navigation after hydration; native GET
+          without JS. Query names, hidden scope and clear behavior are unchanged. */}
+      <Form className="items-filters" action="/live/terms">
         {Object.entries(scopeHidden).map(([name, value]) => (
           <input key={name} type="hidden" name={name} value={value} />
         ))}
@@ -110,7 +114,7 @@ export default async function TermsPage({
         <Link className="btn btn-ghost" href={`/live/terms${scopeQuery ? `?${scopeQuery}` : ""}`}>
           <T th="ล้าง" />
         </Link>
-      </form>
+      </Form>
       <div className="card">
         <div className="card-head">
           <h3>

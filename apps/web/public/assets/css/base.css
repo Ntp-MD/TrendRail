@@ -1,5 +1,12 @@
-/* Global and tag defaults (appearance). Layout is declared by the page. */
+/* Global reset + tag defaults (appearance). Layout is declared by the page. */
 /* Links use --link in both themes; a blanket dark-mode green made muted links loud. */
+*,*::before,*::after{
+  box-sizing:border-box;
+}
+html,body{
+  margin:0;
+  padding:0;
+}
 .visually-hidden{
   position:absolute;
   width:1px;
@@ -22,10 +29,7 @@ body{
 a{
   color:var(--link);
   text-decoration:none;
-}
-button{
-  font-family:inherit;
-  cursor:pointer;
+  transition:color .15s ease;
 }
 select,
 option,
@@ -36,6 +40,9 @@ button{
   font-family:inherit;
   font-size:inherit;
   color:inherit;
+}
+button{
+  cursor:pointer;
 }
 textarea{
   resize:vertical;
@@ -65,15 +72,12 @@ legend{
   padding:0;
 }
 :focus-visible{
-  outline:2px solid var(--blue-dark);
+  outline:2px solid var(--brand-dark);
   outline-offset:2px;
   border-radius:6px;
 }
 ::selection{
   background:#d1fae5;
-}
-a{
-  transition:color .15s ease;
 }
 table{
   border-collapse:separate;

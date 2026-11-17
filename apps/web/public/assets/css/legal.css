@@ -50,7 +50,7 @@
 }
 
 .legal-eyebrow {
-  color: var(--blue-dark);
+  color: var(--brand-dark);
   font-size: 10.5px;
   font-weight: 800;
   letter-spacing: 0.16em;
@@ -95,7 +95,7 @@
 }
 
 .legal-card a {
-  color: var(--blue-dark);
+  color: var(--brand-dark);
   font-weight: 600;
 }
 

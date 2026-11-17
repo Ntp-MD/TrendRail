@@ -1,0 +1,74 @@
+"""Read-only mockup smoke: screenshot every /live page and assert fixtures render.
+
+Usage: python scripts/smoke_mockup.py [--base http://127.0.0.1:3000] [--out shots/mockup-sync]
+Asserts the mockup serves /live/* from fixtures with no login and no Supabase/API calls,
+and that the regenerated prod-mirroring counts appear. Never writes.
+"""
+
+import argparse
+from pathlib import Path
+
+from playwright.sync_api import sync_playwright
+
+PAGES = [
+    ("/live", "#page-overview", "153"),
+    ("/live/items", "#page-items", None),
+    ("/live/sources", "#page-sources", "Google News"),
+    ("/live/archive", "#page-archive", None),
+    ("/live/trash", "#page-trash", None),
+    ("/live/ideas", "#page-ideas", None),
+    ("/live/settings", "#page-settings", None),
+]
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--base", default="http://127.0.0.1:3000")
+    ap.add_argument("--out", default="shots/mockup-sync")
+    args = ap.parse_args()
+
+    out = Path(args.out)
+    out.mkdir(parents=True, exist_ok=True)
+    errors = []
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        ctx = browser.new_context(viewport={"width": 1440, "height": 900})
+        page = ctx.new_page()
+        requests = []
+        page.on("request", lambda r: requests.append(r.url))
+        for path, selector, expect_text in PAGES:
+            try:
+                # Dev server compiles each route on first visit; retry the goto so a
+                # mid-compile ERR_ABORTED doesn't fail the smoke.
+                resp = None
+                for _ in range(4):
+                    try:
+                        resp = page.goto(args.base + path, wait_until="domcontentloaded")
+                        break
+                    except Exception:  # noqa: BLE001
+                        page.wait_for_timeout(2500)
+                if resp is None or resp.status != 200:
+                    errors.append(f"{path}: no 200 response")
+                    continue
+                page.wait_for_timeout(1500)
+                loc = page.locator(selector).first
+                loc.wait_for(state="attached", timeout=10_000)
+                if expect_text and expect_text not in page.content():
+                    errors.append(f"{path}: expected '{expect_text}' in page")
+                name = path.strip("/").replace("/", "-") or "root"
+                page.screenshot(path=str(out / f"{name}.png"), full_page=True)
+                print(f"ok {path}")
+            except Exception as exc:  # noqa: BLE001
+                errors.append(f"{path}: {exc}")
+        backend = [u for u in requests if "supabase.co" in u or "/api/" in u]
+        if backend:
+            errors.append(f"mockup called backend: {backend[:3]}")
+        ctx.close()
+        browser.close()
+
+    print(f"shots={len(list(out.glob('*.png')))} dir={out}")
+    print(f"errors={errors}")
+
+
+if __name__ == "__main__":
+    main()

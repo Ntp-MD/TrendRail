@@ -1,5 +1,5 @@
 /**
- * Focused Settings section resolution (MENU-REDESIGN-PLAN §2).
+ * Focused Settings section resolution.
  *
  * The `?section=` query is presentation-only: it never grants access and an unknown value must
  * not select an arbitrary component. A valid explicit section wins; otherwise recognized legacy
@@ -14,6 +14,7 @@ export const SETTINGS_SECTIONS = [
   "data",
   "profiles",
   "jobs",
+  "business",
 ] as const;
 
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number];

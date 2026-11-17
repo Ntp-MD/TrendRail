@@ -1,13 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
-
 import { useT } from "@/components/i18n/language-provider";
-
-type JobState = {
-  job: { id: number; status: string; progress: number; total: number; error: string | null } | null;
-  worker: { online: boolean; lastSeen: string | null };
-};
+import { useJobProgress } from "@/components/live/job-progress-provider";
 
 const LABELS: Record<string, string> = {
   queued: "Queued",
@@ -17,37 +11,20 @@ const LABELS: Record<string, string> = {
   cancelled: "Cancelled",
 };
 
+/**
+ * In-page status line for a URL-selected foreground job. Reads the shared
+ * JobProgressProvider snapshot rather than running its own poll, so the indicator chip and
+ * this line never issue duplicate requests for the same job id.
+ */
 export function JobStatus({ jobId }: { jobId: number }) {
   const t = useT();
-  const [state, setState] = useState<JobState | null>(null);
+  const { job, worker, jobId: snapshotId } = useJobProgress();
 
-  useEffect(() => {
-    let stop = false;
-    async function tick() {
-      try {
-        const res = await fetch(`/api/jobs/${jobId}`, { cache: "no-store" });
-        if (res.ok) {
-          const data = (await res.json()) as JobState;
-          if (!stop) setState(data);
-          if (["done", "error", "cancelled"].includes(data.job?.status ?? "")) return;
-        }
-      } catch {
-        /* keep polling */
-      }
-      if (!stop) setTimeout(tick, 2500);
-    }
-    tick();
-    return () => {
-      stop = true;
-    };
-  }, [jobId]);
+  if (snapshotId !== jobId || !job) return <div className="status">Job #{jobId} · loading…</div>;
 
-  if (!state?.job) return <div className="status">Job #{jobId} · loading…</div>;
-
-  const { job, worker } = state;
   const hint =
     job.status === "queued" && !worker.online
-      ? "Worker offline — job stays queued in Supabase. Start it on the owner's PC: python backend/server.py + npm run worker (see docs/DEPLOY.md)."
+      ? "Worker offline — job stays queued. Start the appropriate worker on the owner's PC."
       : job.status === "queued"
         ? "Worker online — waiting for it to claim the job."
         : "";

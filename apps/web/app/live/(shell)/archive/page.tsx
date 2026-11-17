@@ -1,3 +1,4 @@
+import Form from "next/form";
 import Link from "next/link";
 import { deleteItem, restoreItem } from "@/app/live/(shell)/items/actions";
 import { T } from "@/components/i18n/language-provider";
@@ -7,7 +8,7 @@ import { countArchived, queryItems } from "@/lib/data/items-query";
 import { sourceLabel } from "@/lib/data/live";
 import { tr, trTemplate } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n-server";
-import { isWritable } from "@/lib/variant";
+import { appVariant, isWritable } from "@/lib/variant";
 
 export const dynamic = "force-dynamic";
 
@@ -24,6 +25,7 @@ export default async function ArchivePage({
   const q = (sp.q ?? "").trim();
   const page = Math.max(1, Number(sp.page) || 1);
   const writable = isWritable();
+  const preview = appVariant() === "mockup";
   const [counts, data] = await Promise.all([
     countArchived(),
     queryItems({ state: "archived", source, q, page, pageSize: PAGE_SIZE }),
@@ -56,7 +58,9 @@ export default async function ArchivePage({
             {q ? ` · ${trTemplate(lang, "ค้นหา “{q}”", { q })}` : ""}
           </span>
         </div>
-        <form className="items-filters" action="/live/archive" method="get">
+        {/* next/form: archive filter submits as a client navigation after hydration; native
+            GET without JS. Query names, hidden source and reset behavior are unchanged. */}
+        <Form className="items-filters" action="/live/archive">
           <label>
             <T th="ค้นหา" />
             <input
@@ -73,7 +77,7 @@ export default async function ArchivePage({
           <Link className="btn btn-ghost" href={href({ q: "", page: 1 })}>
             <T th="รีเซ็ต" />
           </Link>
-        </form>
+        </Form>
         <div
           className="tbl-tabs"
           role="tablist"
@@ -106,16 +110,17 @@ export default async function ArchivePage({
               items={data.items}
               lang={lang}
               actions={
-                writable
+                writable || preview
                   ? (item) => (
                       <div className="row-actions">
-                        <form action={restoreItem.bind(null, item.id!)}>
-                          <button className="mini-btn" type="submit">
+                        <form action={preview ? undefined : restoreItem.bind(null, item.id!)}>
+                          <button className="mini-btn" type="submit" disabled={preview}>
                             {tr(lang, "คืนค่า")}
                           </button>
                         </form>
                         <ConfirmButton
-                          formAction={deleteItem.bind(null, item.id!)}
+                          formAction={preview ? undefined : deleteItem.bind(null, item.id!)}
+                          disabled={preview}
                           className="mini-btn danger"
                           title="Delete item"
                           message="The item moves to Trash, where you can restore it for 7 days."

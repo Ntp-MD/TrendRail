@@ -1,5 +1,7 @@
 import "server-only";
 
+import { cache } from "react";
+
 import { itemsTable } from "@/lib/data/read-tables";
 import { topTerms } from "@/lib/data/top-terms";
 import { MOCK_ITEMS, MOCK_PROFILES } from "@/lib/mock/fixtures";
@@ -39,11 +41,35 @@ export type SummaryScope = {
   offsetDays?: number;
   /** Public share pages pass the workspace explicitly; normal pages use the request cookie. */
   workspaceId?: string | null;
+  /** Term-count entries to keep (default 12). Terms asks for 500 to avoid re-tokenizing. */
+  topTermsLimit?: number;
 };
+
+/** Apply the same active, keyword and time filters as the production reads. */
+function mockScopedItems(scope: SummaryScope): Item[] {
+  const q = (scope.q ?? "").trim();
+  const keywords = (scope.keywords ?? []).map((word) => word.trim()).filter(Boolean);
+  const days = Number(scope.days) || 0;
+  const offsetDays = Math.max(0, Number(scope.offsetDays) || 0);
+  const since = days > 0 ? Date.now() - (days + offsetDays) * 86_400_000 : null;
+  const until = days > 0 && offsetDays > 0 ? Date.now() - offsetDays * 86_400_000 : null;
+
+  return MOCK_ITEMS.filter((item) => {
+    if (item.deleted_at || item.archived_at) return false;
+    if (q ? item.keyword !== q : keywords.length > 0 && !keywords.includes(item.keyword))
+      return false;
+    if (since !== null || until !== null) {
+      const created = Date.parse(item.created_at || "");
+      if (!Number.isFinite(created) || (since !== null && created < since)) return false;
+      if (until !== null && created >= until) return false;
+    }
+    return true;
+  });
+}
 
 /** Build a full Summary from fixtures for the mockup (no Supabase). */
 function mockSummary(scope: SummaryScope): Summary {
-  const items: Item[] = MOCK_ITEMS.map((item) => ({ ...item }));
+  const items = mockScopedItems(scope).map((item) => ({ ...item }));
   const bySource: Record<string, number> = {};
   const metrics = { views: 0, plays: 0, likes: 0 };
   for (const item of items) {
@@ -55,7 +81,7 @@ function mockSummary(scope: SummaryScope): Summary {
   }
   const keywords = new Set(items.map((item) => item.keyword).filter(Boolean));
   return {
-    q: scope.q ?? "",
+    q: (scope.q ?? "").trim(),
     scopeDays: Number(scope.days) || 0,
     total: items.length,
     items,
@@ -64,7 +90,7 @@ function mockSummary(scope: SummaryScope): Summary {
     metrics,
     sampleSize: items.length,
     sampled: false,
-    topTerms: topTerms(items),
+    topTerms: topTerms(items, scope.topTermsLimit ?? 12),
     profiles: MOCK_PROFILES.map((profile, index) => ({
       id: `mock-profile-${index + 1}`,
       name: profile.name,
@@ -167,12 +193,102 @@ export async function getSummary(scope: SummaryScope = {}): Promise<Summary> {
     metrics,
     sampleSize: items.length,
     sampled: (count ?? items.length) > items.length,
-    topTerms: topTerms(items),
+    topTerms: topTerms(items, scope.topTermsLimit ?? 12),
     profiles: (profileRes.data ?? []) as Profile[],
   };
 }
 
-export async function listProfiles(): Promise<Profile[]> {
+export type SampleMetadata = {
+  /** Unique keywords present in the sample. */
+  keywords: string[];
+  /** Per-source counts within the sample. */
+  bySource: Record<string, number>;
+  /** Rows actually read (bounded by SAMPLE_SIZE). */
+  sampleSize: number;
+  /** True when the sample hit the SAMPLE_SIZE ceiling, so there may be more rows. */
+  limitReached: boolean;
+};
+
+/**
+ * Narrow sample read for callers that only need keyword/source options: selects just
+ * `keyword,source` (never title/body/metric/score/views) and runs no term extraction.
+ * Keeps the same active-state filters, workspace scope, `created_at` day bounds, sample
+ * order and 1,000-page / 3,000-ceiling as `getSummary`, so options stay stable across pages.
+ * This is a sample, not an exact aggregate: `limitReached` says whether more rows may exist.
+ */
+export async function getSampleMetadata(
+  scope: Pick<SummaryScope, "q" | "keywords" | "days" | "workspaceId"> = {},
+): Promise<SampleMetadata> {
+  // Mockup: derive the same shape from fixtures, no Supabase.
+  if (appVariant() === "mockup") {
+    const bySource: Record<string, number> = {};
+    const keywords = new Set<string>();
+    const items = mockScopedItems(scope);
+    for (const item of items) {
+      if (item.source) bySource[item.source] = (bySource[item.source] ?? 0) + 1;
+      if (item.keyword) keywords.add(item.keyword);
+    }
+    return {
+      keywords: [...keywords].sort((a, b) => a.localeCompare(b)),
+      bySource,
+      sampleSize: items.length,
+      limitReached: false,
+    };
+  }
+
+  const db = supabaseAdmin();
+  const workspaceId =
+    scope.workspaceId === undefined ? await activeWorkspaceId() : scope.workspaceId;
+  const q = (scope.q ?? "").trim();
+  const keywordScope = (scope.keywords ?? []).map((word) => word.trim()).filter(Boolean);
+  const days = Number(scope.days) || 0;
+  const since = days > 0 ? new Date(Date.now() - days * 86_400_000).toISOString() : null;
+
+  const keywords = new Set<string>();
+  const bySource: Record<string, number> = {};
+  let sampleSize = 0;
+  let limitReached = false;
+
+  for (let from = 0; from < SAMPLE_SIZE; from += SUMMARY_PAGE_SIZE) {
+    const to = Math.min(from + SUMMARY_PAGE_SIZE, SAMPLE_SIZE) - 1;
+    let sampleQuery = db
+      .from(itemsTable())
+      .select("keyword,source")
+      .is("deleted_at", null)
+      .is("archived_at", null)
+      .order("score", { ascending: false })
+      .order("id")
+      .range(from, to);
+    if (q) sampleQuery = sampleQuery.eq("keyword", q);
+    else if (keywordScope.length) sampleQuery = sampleQuery.in("keyword", keywordScope);
+    if (since) sampleQuery = sampleQuery.gte("created_at", since);
+    if (workspaceId) sampleQuery = sampleQuery.eq("workspace_id", workspaceId);
+    const { data, error } = await sampleQuery;
+    if (error) throw new Error(`items: ${error.message}`);
+    const rows = (data ?? []) as { keyword?: string; source?: string }[];
+    for (const row of rows) {
+      if (row.keyword) keywords.add(row.keyword);
+      if (row.source) bySource[row.source] = (bySource[row.source] ?? 0) + 1;
+    }
+    sampleSize += rows.length;
+    if (rows.length < to - from + 1) break;
+  }
+  // The loop breaks on any partial page, so only a full climb to the ceiling can hide rows.
+  limitReached = sampleSize >= SAMPLE_SIZE;
+
+  return {
+    keywords: [...keywords].sort((a, b) => a.localeCompare(b)),
+    bySource,
+    sampleSize,
+    limitReached,
+  };
+}
+
+/**
+ * Saved profiles for the cookie workspace, cached per RSC render. The Overview page and
+ * `resolveScope` share one read; public share pages keep passing an explicit workspace.
+ */
+export const listProfiles = cache(async (): Promise<Profile[]> => {
   // Mockup: serve fixture profiles, no Supabase.
   if (appVariant() === "mockup") {
     return MOCK_PROFILES.map((profile, index) => ({
@@ -188,7 +304,7 @@ export async function listProfiles(): Promise<Profile[]> {
   const { data, error } = await query;
   if (error) throw new Error(`profiles: ${error.message}`);
   return (data ?? []) as Profile[];
-}
+});
 
 export { SOURCE_LABELS, sourceLabel } from "@/lib/data/sources";
 

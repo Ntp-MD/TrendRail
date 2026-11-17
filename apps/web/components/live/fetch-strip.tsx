@@ -1,6 +1,6 @@
 import { enqueueFetch } from "@/app/live/actions";
 import { T } from "@/components/i18n/language-provider";
-import { FETCH_SOURCES, SOURCE_PIPELINE_NOTE } from "@/lib/data/sources";
+import { FETCH_SOURCES } from "@/lib/data/sources";
 import type { Profile } from "@/lib/types";
 
 import { SourceIcon } from "./source-icon";
@@ -8,11 +8,13 @@ import { SourceIcon } from "./source-icon";
 export function FetchStrip({
   profiles = [],
   enabled = true,
+  preview = false,
 }: {
   profiles?: Profile[];
   enabled?: boolean;
+  preview?: boolean;
 }) {
-  if (!enabled) {
+  if (!enabled && !preview) {
     return (
       <div className="status">
         <T th="โหมดอ่านอย่างเดียว — ปุ่มค้นหาและแก้ไขถูกปิดไว้" />
@@ -22,6 +24,14 @@ export function FetchStrip({
 
   return (
     <div className="fetch-strip">
+      <div className="fetch-heading">
+        <h3>
+          <T th="เก็บข้อมูล" />
+        </h3>
+        <span>
+          <T th="เริ่มค้นหาด้วยตนเอง" />
+        </span>
+      </div>
       <form className="fetch-main" action={enqueueFetch}>
         <div className="field">
           <label htmlFor="profileSel">
@@ -112,12 +122,16 @@ export function FetchStrip({
             </option>
           </select>
         </div>
-        <button className="btn btn-primary fetch-btn" type="submit">
+        <button className="btn btn-primary fetch-btn" type="submit" disabled={!enabled}>
           Search Now
         </button>
       </form>
       <div className="status" role="status" aria-live="polite">
-        Queued jobs run on the local worker · data in Supabase
+        {preview ? (
+          "Sample data · search is unavailable in the mockup"
+        ) : (
+          <T th="ค้นหาเพื่อเก็บข้อมูลตามคีย์เวิร์ดและช่องทางที่เลือก" />
+        )}
       </div>
     </div>
   );

@@ -2,18 +2,21 @@ import { type ReactNode, Suspense } from "react";
 
 import { LanguageToggle } from "@/components/i18n/language-toggle";
 import { Freshness } from "@/components/live/freshness";
+import { GetStartedButton } from "@/components/live/get-started";
 import { JobIndicator } from "@/components/live/job-indicator";
+import { JobProgressProvider } from "@/components/live/job-progress-provider";
 import { MobileNav } from "@/components/live/mobile-nav";
 import { Onboarding } from "@/components/live/onboarding";
 import { PageTitle } from "@/components/live/page-title";
 import { Sidebar } from "@/components/live/sidebar";
 import { ThemeToggle } from "@/components/live/theme-toggle";
 import { ToastHost } from "@/components/live/toast-host";
+import { UsageBar } from "@/components/live/usage-bar";
 import { UserMenu } from "@/components/live/user-menu";
 import { WorkspaceSwitcher } from "@/components/live/workspace-switcher";
-import { getCounts } from "@/lib/data/counts";
+import { getVerifiedUser } from "@/lib/auth/verified-user";
+import { type Counts, getCounts } from "@/lib/data/counts";
 import { latestItemAt } from "@/lib/data/freshness";
-import { createSupabaseServerClient } from "@/lib/supabase/ssr";
 import { readToast } from "@/lib/toast";
 import { appVariant, isWritable } from "@/lib/variant";
 import { getWorkspaceContext } from "@/lib/workspaces/context";
@@ -21,50 +24,43 @@ import { workspaceSlotState } from "@/lib/workspaces/limits";
 
 export const dynamic = "force-dynamic";
 
+const ZERO_COUNTS: Counts = { items: 0, sources: 0, archive: 0, ads: 0 };
+
+/** Optional shell reads stream in their own boundaries: a failed count/freshness read must
+ *  not break navigation or the primary page content. */
+async function ShellSidebar({ writable }: { writable: boolean }) {
+  const counts = await getCounts().catch(() => ZERO_COUNTS);
+  return <Sidebar counts={counts} writable={writable} />;
+}
+
+async function ShellFreshness() {
+  const at = await latestItemAt().catch(() => null);
+  return <Freshness at={at} />;
+}
+
 export default async function LiveLayout({ children }: { children: ReactNode }) {
   const variant = appVariant();
   // Mockup renders the same shell with fixture data (no login, no Supabase); only the
   // account lookup needs prod.
   const writable = isWritable();
+  const showManagementLinks = writable || variant === "mockup";
 
   let accountName = "";
   let accountEmail = "";
   let accountId: string | null = null;
   if (variant === "prod") {
-    try {
-      const supabase = await createSupabaseServerClient();
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      const metadata = user?.user_metadata as Record<string, unknown> | undefined;
-      accountName =
-        (typeof metadata?.full_name === "string" && metadata.full_name) ||
-        (typeof metadata?.name === "string" && metadata.name) ||
-        user?.email?.split("@")[0] ||
-        "Account";
-      accountEmail = user?.email ?? "";
-      accountId = user?.id ?? null;
-    } catch {
-      // Auth is guarded by the proxy; keep the shell usable if lookup fails.
-    }
+    // Shared per-request verified user (same read as workspace context and Settings).
+    const user = await getVerifiedUser();
+    accountName = user.name || "Account";
+    accountEmail = user.email;
+    accountId = user.id;
   }
 
-  let counts = { items: 0, sources: 0, archive: 0, ads: 0 };
-  try {
-    counts = await getCounts();
-  } catch {
-    // Supabase not configured yet: shell still renders.
-  }
-
-  let updatedAt: string | null = null;
-  try {
-    updatedAt = await latestItemAt();
-  } catch {
-    // Freshness is optional: the shell still renders without it.
-  }
-
-  const toast = await readToast();
-  const workspaceContext = await getWorkspaceContext();
+  // Workspace context gates every scoped read, so it must finish before protected HTML.
+  // Toast is unscoped UI state and reads alongside it. Counts/freshness are optional and
+  // independent: they stream in their own Suspense boundaries below, after the gate, so
+  // they cannot hold up the primary page content.
+  const [toast, workspaceContext] = await Promise.all([readToast(), getWorkspaceContext()]);
   const workspaceSlots = workspaceSlotState({
     owned: workspaceContext.memberships.filter((membership) => membership.isOwner).length,
     shared: workspaceContext.memberships.filter((membership) => !membership.isOwner).length,
@@ -72,12 +68,19 @@ export default async function LiveLayout({ children }: { children: ReactNode }) 
   // Collection starts at Profiles for accounts that can manage sources or run collects.
   const collectionPermissions = workspaceContext.workspace?.permissions ?? [];
   const collectionEntry: "profiles" | "sources" =
-    writable &&
-    (workspaceContext.workspace?.isOwner === true ||
-      collectionPermissions.includes("sources.manage") ||
-      collectionPermissions.includes("collect.run"))
+    variant === "mockup" ||
+    (writable &&
+      (workspaceContext.workspace?.isOwner === true ||
+        collectionPermissions.includes("sources.manage") ||
+        collectionPermissions.includes("collect.run")))
       ? "profiles"
       : "sources";
+
+  // Shared foreground-job poller: one snapshot feeds the chip and the in-page status line.
+  // Prod only (writes are owner-only); the key resets the tracker on account/workspace change.
+  const jobKey = `${variant}|${workspaceContext.accountId ?? accountId ?? ""}|${
+    workspaceContext.workspace?.workspaceId ?? ""
+  }`;
 
   return (
     <>
@@ -90,13 +93,19 @@ export default async function LiveLayout({ children }: { children: ReactNode }) 
         Skip to content
       </a>
       <div className="app">
-        <Sidebar counts={counts} writable={writable} />
-        <div className="main" id="top">
+        <Suspense fallback={<Sidebar counts={ZERO_COUNTS} writable={showManagementLinks} />}>
+          <ShellSidebar writable={showManagementLinks} />
+        </Suspense>
+        <main className="main" id="top">
           <div className="topbar">
             <Suspense fallback={<h1>TrendRail</h1>}>
               <PageTitle />
             </Suspense>
             <div className="top-actions">
+              <Suspense fallback={null}>
+                <UsageBar />
+              </Suspense>
+              {variant === "mockup" ? <span className="workspace-pill">Sample data</span> : null}
               {workspaceContext.enabled && workspaceContext.workspace ? (
                 <WorkspaceSwitcher
                   memberships={workspaceContext.memberships}
@@ -110,8 +119,10 @@ export default async function LiveLayout({ children }: { children: ReactNode }) 
                   No workspace access
                 </span>
               ) : null}
-              <JobIndicator writable={writable} />
-              <Freshness at={updatedAt} />
+              <Suspense fallback={null}>
+                <ShellFreshness />
+              </Suspense>
+              <GetStartedButton />
               <LanguageToggle compact />
               <ThemeToggle />
               <UserMenu
@@ -121,11 +132,22 @@ export default async function LiveLayout({ children }: { children: ReactNode }) 
               />
             </div>
           </div>
-          <MobileNav writable={writable} collectionEntry={collectionEntry} />
+          <MobileNav writable={showManagementLinks} collectionEntry={collectionEntry} />
           <ToastHost toast={toast} />
           <Onboarding accountId={accountId ?? workspaceContext.accountId} />
-          <div id="live-content">{children}</div>
-        </div>
+          <div id="live-content" tabIndex={-1}>
+            {writable ? (
+              <Suspense fallback={children}>
+                <JobProgressProvider accountKey={jobKey}>
+                  <JobIndicator writable={writable} />
+                  {children}
+                </JobProgressProvider>
+              </Suspense>
+            ) : (
+              children
+            )}
+          </div>
+        </main>
       </div>
     </>
   );

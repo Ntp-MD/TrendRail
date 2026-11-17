@@ -1,4 +1,4 @@
-// Settings focused-section resolver (MENU-REDESIGN-PLAN §2): allowlist, legacy flags, fallback.
+// Settings focused-section resolver: allowlist, legacy flags, fallback.
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const Module = require("node:module");
@@ -28,7 +28,7 @@ const {
   workspaceSwitchNext,
 } = load("apps/web/lib/settings-section.ts");
 
-test("allowlist accepts only the six focused sections", () => {
+test("allowlist accepts only the seven focused sections", () => {
   assert.deepEqual([...SETTINGS_SECTIONS], [
     "account",
     "workspace",
@@ -36,6 +36,7 @@ test("allowlist accepts only the six focused sections", () => {
     "data",
     "profiles",
     "jobs",
+    "business",
   ]);
   for (const section of SETTINGS_SECTIONS) assert.equal(isSettingsSection(section), true);
   for (const bad of ["", "Account", "admin", "items", null, undefined, 3, {}]) {

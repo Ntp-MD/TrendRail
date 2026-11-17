@@ -3,7 +3,7 @@ import "server-only";
 import { cookies } from "next/headers";
 import { cache } from "react";
 
-import { createSupabaseServerClient } from "@/lib/supabase/ssr";
+import { getVerifiedUser } from "@/lib/auth/verified-user";
 import { appVariant } from "@/lib/variant";
 import type { WorkspacePermission } from "@/lib/workspaces/permissions";
 import {
@@ -66,11 +66,8 @@ export const getWorkspaceContext = cache(async (): Promise<WorkspaceContext> => 
   if (!workspacesEnabled()) return EMPTY;
 
   try {
-    const auth = await createSupabaseServerClient();
-    const {
-      data: { user },
-    } = await auth.auth.getUser();
-    if (!user) return { enabled: true, accountId: null, workspace: null, memberships: [] };
+    const user = await getVerifiedUser();
+    if (!user.id) return { enabled: true, accountId: null, workspace: null, memberships: [] };
 
     // Dynamic import keeps the service-role client out of the module graph when the flag
     // is off (and out of live/mockup bundles).

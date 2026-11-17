@@ -4,6 +4,8 @@
     "includes": [
       "apps/**",
       "!apps/web/.next/**",
+      "!apps/web/.next-mockup/**",
+      "!apps/web/.next-local-prod/**",
       "!apps/web/.vercel/**",
       "!apps/web/public/**",
       "!apps/web/next-env.d.ts",

@@ -19,6 +19,7 @@ import { T } from "@/components/i18n/language-provider";
 import { ConfirmForm } from "@/components/live/confirm-form";
 import { tr, trTemplate } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n-server";
+import { appVariant } from "@/lib/variant";
 import { listAccountInvites } from "@/lib/workspaces/invites";
 import { workspaceSlotState } from "@/lib/workspaces/limits";
 import {
@@ -77,6 +78,7 @@ export async function WorkspaceAdmin({
   focus?: "workspace" | "share";
 }) {
   const showWorkspace = focus !== "share";
+  const preview = appVariant() === "mockup";
   const showShare = focus !== "workspace";
   const canManageShares = workspace.isOwner || workspace.permissions.includes("sharing.manage");
   const lang = await getLang();
@@ -89,32 +91,58 @@ export async function WorkspaceAdmin({
     /\/$/,
     "",
   );
-  const [roles, members, invites, owned, shares, accountInvites] = await Promise.all([
-    showWorkspace
-      ? listWorkspaceRoles(workspace.workspaceId)
-      : Promise.resolve([] as Awaited<ReturnType<typeof listWorkspaceRoles>>),
-    showWorkspace
-      ? listWorkspaceMembers(workspace.workspaceId)
-      : Promise.resolve([] as Awaited<ReturnType<typeof listWorkspaceMembers>>),
-    showWorkspace
-      ? listPendingWorkspaceInvites(workspace.workspaceId)
-      : Promise.resolve([] as Awaited<ReturnType<typeof listPendingWorkspaceInvites>>),
-    showWorkspace && accountId
-      ? listAccountWorkspaces(accountId)
-      : Promise.resolve([] as Awaited<ReturnType<typeof listAccountWorkspaces>>),
-    showShare && canManageShares ? listWorkspaceShares(workspace.workspaceId) : Promise.resolve([]),
-    showWorkspace && platformOwner
-      ? listAccountInvites()
-      : Promise.resolve([] as Awaited<ReturnType<typeof listAccountInvites>>),
-  ]);
+  const [roles, members, invites, owned, shares, accountInvites] = preview
+    ? [[], [], [], [], [], []]
+    : await Promise.all([
+        showWorkspace
+          ? listWorkspaceRoles(workspace.workspaceId)
+          : Promise.resolve([] as Awaited<ReturnType<typeof listWorkspaceRoles>>),
+        showWorkspace
+          ? listWorkspaceMembers(workspace.workspaceId)
+          : Promise.resolve([] as Awaited<ReturnType<typeof listWorkspaceMembers>>),
+        showWorkspace
+          ? listPendingWorkspaceInvites(workspace.workspaceId)
+          : Promise.resolve([] as Awaited<ReturnType<typeof listPendingWorkspaceInvites>>),
+        showWorkspace && accountId
+          ? listAccountWorkspaces(accountId)
+          : Promise.resolve([] as Awaited<ReturnType<typeof listAccountWorkspaces>>),
+        showShare && canManageShares
+          ? listWorkspaceShares(workspace.workspaceId)
+          : Promise.resolve([]),
+        showWorkspace && platformOwner
+          ? listAccountInvites()
+          : Promise.resolve([] as Awaited<ReturnType<typeof listAccountInvites>>),
+      ]);
   const canManageMembers = workspace.isOwner || workspace.permissions.includes("members.manage");
   const slots = workspaceSlotState({
     owned: memberships.filter((membership) => membership.isOwner).length,
     shared: memberships.filter((membership) => !membership.isOwner).length,
   });
   const archived = owned.filter((entry) => entry.archivedAt);
+  // Lazy quota deps: this module is also loaded by auth tests with minimal
+  // mocks, so these stay out of the static graph (Next caches them after the
+  // first load). A failed import degrades to the unlimited cap instead of
+  // breaking the Settings render; mockup resolves to the fixed fixture.
+  let quotaBytes: number | null = null;
+  let quotaMB = "";
+  let saveQuotaAction: ((form: FormData) => Promise<void>) | undefined;
+  try {
+    const [store, helpers, actions] = await Promise.all([
+      import("@/lib/ai/store"),
+      import("@/app/live/(shell)/settings/business-profile"),
+      import("@/app/live/(shell)/settings/actions"),
+    ]);
+    quotaBytes = await store.getQuotaBytes().catch((): null => null);
+    quotaMB = helpers.quotaBytesToMB(quotaBytes);
+    saveQuotaAction = actions.saveQuotaAction;
+  } catch {
+    quotaBytes = null;
+    quotaMB = "";
+    saveQuotaAction = undefined;
+  }
+  const quotaLabel = quotaBytes == null ? "ไม่จำกัด" : `${quotaMB} MB`;
 
-  return (
+  const content = (
     <>
       {showWorkspace ? (
         <>
@@ -225,6 +253,37 @@ export async function WorkspaceAdmin({
             ) : (
               <p className="chart-note">
                 <T th="ใช้ workspace ที่คุณเป็นเจ้าของครบ 3/3 แล้ว — เก็บถาวร workspace เก่าก่อนจึงจะสร้างใหม่ได้" />
+              </p>
+            )}
+          </div>
+
+          <div className="card" id="workspace-quota">
+            <div className="card-head">
+              <h3>AI storage quota</h3>
+              <span className="chart-note">{quotaLabel}</span>
+            </div>
+            {workspace.isOwner ? (
+              <form action={saveQuotaAction} className="workspace-form">
+                <label>
+                  <T th="เพดาน (MB — เว้นว่าง = ไม่จำกัด)" />
+                  <input
+                    name="quota_mb"
+                    type="number"
+                    min={1}
+                    step={1}
+                    placeholder="เช่น 100"
+                    defaultValue={quotaMB}
+                    disabled={preview}
+                  />
+                </label>
+                <button className="btn btn-primary" type="submit" disabled={preview}>
+                  <T th="บันทึกโควตา" />
+                </button>
+              </form>
+            ) : (
+              <p className="chart-note">
+                <T th="เพดานปัจจุบัน" />: {quotaLabel} ·{" "}
+                <T th="เฉพาะเจ้าของ workspace เปลี่ยนได้" />
               </p>
             )}
           </div>
@@ -592,12 +651,24 @@ export async function WorkspaceAdmin({
               ) : null}
               <p className="chart-note chart-note-wrap">
                 <T th="สร้างใหม่ทีละคน: ผู้รับเปิดลิงก์ → กรอกอีเมล → กด magic link ยืนยัน → ตั้งรหัสผ่าน → ได้ workspace ว่างของตัวเอง" />{" "}
-                · <Link href="/login">{tr(lang, "ไปหน้า login")}</Link>
+                {preview ? null : (
+                  <>
+                    {" "}
+                    · <Link href="/login">{tr(lang, "ไปหน้า login")}</Link>
+                  </>
+                )}
               </p>
             </div>
           ) : null}
         </>
       ) : null}
     </>
+  );
+  return preview ? (
+    <fieldset disabled style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
+      {content}
+    </fieldset>
+  ) : (
+    content
   );
 }

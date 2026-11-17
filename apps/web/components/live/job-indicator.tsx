@@ -1,21 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { cancelActiveJob } from "@/app/live/(shell)/settings/actions";
 import { useLang, useT } from "@/components/i18n/language-provider";
-import {
-  canCancel,
-  type FeedbackJob,
-  isTerminal,
-  jobHref,
-  jobStatusLabel,
-  jobToast,
-} from "@/lib/job-feedback";
-
-const ACTIVE_POLL_MS = 12_000;
-const JOB_POLL_MS = 2_500;
+import { useJobProgress } from "@/components/live/job-progress-provider";
+import { canCancel, isTerminal, jobHref, jobStatusLabel, jobToast } from "@/lib/job-feedback";
 
 /** Shell-wide collect/fetch progress + completion toast. Prod only (writes are owner-only). */
 export function JobIndicator({ writable }: { writable: boolean }) {
@@ -25,73 +15,19 @@ export function JobIndicator({ writable }: { writable: boolean }) {
 function JobIndicatorInner() {
   const lang = useLang();
   const t = useT();
-  const search = useSearchParams();
-  const router = useRouter();
-  const pathname = usePathname();
-  const paramId = Number(search.get("job") || 0) || null;
-  const [jobId, setJobId] = useState<number | null>(paramId);
-  const [job, setJob] = useState<FeedbackJob | null>(null);
-  const [toast, setToast] = useState<{ text: string; href: string } | null>(null);
-  const dismissed = useRef<Set<number>>(new Set());
+  // Shared foreground-job snapshot from JobProgressProvider: one poller feeds the chip,
+  // the in-page status line and the completion toast.
+  const { job } = useJobProgress();
+  const [toast, setToast] = useState<{ text: string; href: string; id: number } | null>(null);
+  const seen = useRef<number | null>(null);
 
-  // Discover jobs started from another page (or after a refresh).
+  // Completion toast fires once per terminal job, driven by the shared snapshot.
   useEffect(() => {
-    if (paramId) return;
-    let stop = false;
-    let timer: ReturnType<typeof setTimeout>;
-    async function check() {
-      try {
-        const res = await fetch("/api/jobs/active", { cache: "no-store" });
-        if (res.ok) {
-          const data = (await res.json()) as { job: FeedbackJob | null };
-          if (!stop && data.job && !dismissed.current.has(data.job.id)) setJobId(data.job.id);
-        }
-      } catch {
-        /* keep polling */
-      }
-      if (!stop) timer = setTimeout(check, ACTIVE_POLL_MS);
-    }
-    check();
-    return () => {
-      stop = true;
-      clearTimeout(timer);
-    };
-  }, [paramId]);
-
-  // Poll the selected job until it reaches a terminal state.
-  useEffect(() => {
-    if (!jobId) return;
-    let stop = false;
-    let timer: ReturnType<typeof setTimeout>;
-    async function tick() {
-      try {
-        const res = await fetch(`/api/jobs/${jobId}`, { cache: "no-store" });
-        if (res.ok) {
-          const data = (await res.json()) as { job: FeedbackJob | null };
-          const current = data.job;
-          if (!stop && current) {
-            setJob(current);
-            if (isTerminal(current.status)) {
-              dismissed.current.add(current.id);
-              setToast({ text: jobToast(current, lang), href: jobHref(current) });
-              setJob(null);
-              setJobId(null);
-              if (paramId) router.replace(pathname, { scroll: false });
-              return;
-            }
-          }
-        }
-      } catch {
-        /* keep polling */
-      }
-      if (!stop) timer = setTimeout(tick, JOB_POLL_MS);
-    }
-    tick();
-    return () => {
-      stop = true;
-      clearTimeout(timer);
-    };
-  }, [jobId, paramId, pathname, router, lang]);
+    if (!job || !isTerminal(job.status)) return;
+    if (seen.current === job.id) return;
+    seen.current = job.id;
+    setToast({ text: jobToast(job, lang), href: jobHref(job), id: job.id });
+  }, [job, lang]);
 
   useEffect(() => {
     if (!toast) return;

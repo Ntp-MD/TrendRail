@@ -8,7 +8,7 @@ import type { Item, Profile } from "@/lib/types";
 // Any workspace-facing caller must use lib/data/items-query.ts instead.
 export type ItemState = "active" | "archived" | "trash";
 
-/** Apply the archive/trash filters used by the legacy app (docs/DB.md). */
+/** Apply the archive/trash filters used by the legacy app. */
 function scoped(state: ItemState) {
   const table = supabaseAdmin().from(itemsTable());
   if (state === "active") return table.select("*").is("deleted_at", null).is("archived_at", null);

@@ -1,0 +1,22 @@
+
+#live-content:has(#page-ads) {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+#page-ads {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+#page-ads > .card {
+  flex: 1;
+  min-height: 0;
+}
+#page-ads .tbl-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}

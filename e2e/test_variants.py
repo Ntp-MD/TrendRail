@@ -48,7 +48,10 @@ class ReadOnlyTests(BrowserCase):
         self.page.on("request", lambda request: requests.append(request.url))
         response = self.page.goto(f"{MOCKUP_URL}/", wait_until="domcontentloaded")
         self.assertEqual(response.status, 200)
-        expect(self.page.locator("body")).to_contain_text("sample data")
+        self.assertEqual(self.path(), "/live")
+        expect(self.page.locator("#page-overview")).to_be_visible()
+        expect(self.page.locator(".top-actions")).to_contain_text("Sample data")
+        expect(self.page.get_by_role("button", name="Search Now")).to_be_disabled()
         self.assertFalse(
             [url for url in requests if "supabase.co" in url or "/api/" in url],
             "mockup must not call Supabase or the API",
@@ -72,19 +75,24 @@ class ReadOnlyTests(BrowserCase):
             "mockup /live must not call Supabase or the API",
         )
 
+        self.page.goto(f"{MOCKUP_URL}/live/settings?section=account", wait_until="domcontentloaded")
+        expect(self.page.get_by_role("button", name="Save password")).to_be_disabled()
+
     def test_mockup_live_menu_groups_and_disclosures(self):
         # P1 menu redesign: grouped sidebar, Trash discovery, no roadmap teasers,
-        # and a four-entry mobile bar whose Research/More entries are disclosures.
+        # and a four-entry mobile bar with disclosures for grouped destinations.
         self.page.goto(f"{MOCKUP_URL}/live", wait_until="domcontentloaded")
         sidebar = self.page.locator(".sidebar .nav")
-        expect(sidebar.locator(".nav-label")).to_have_text(["Research", "Library"])
+        expect(sidebar.locator(".nav-label")).to_have_text(["Research", "Collection", "Library"])
+        expect(sidebar.get_by_role("link", name="Settings", exact=True)).to_be_visible()
         expect(sidebar.get_by_role("link", name="Trash", exact=True)).to_be_visible()
         expect(sidebar.locator(".locked")).to_have_count(0)
 
         self.page.set_viewport_size({"width": 390, "height": 844})
         nav = self.page.locator(".mobile-nav")
         expect(nav.get_by_role("link", name="Overview", exact=True)).to_be_visible()
-        expect(nav.get_by_role("link", name="Collection", exact=True)).to_be_visible()
+        collection = nav.get_by_role("button", name="Collection", exact=True)
+        expect(collection).to_be_visible()
         research = nav.get_by_role("button", name="Research")
         more = nav.get_by_role("button", name="More")
         expect(research).to_be_visible()
@@ -98,9 +106,74 @@ class ReadOnlyTests(BrowserCase):
         expect(panel).to_have_count(0)
         expect(research).to_be_focused()
 
+        collection.click()
+        expect(panel.get_by_role("link")).to_have_text(
+            ["Search profiles", "Sources", "Collection jobs"]
+        )
+        panel.get_by_role("link", name="Collection jobs", exact=True).click()
+        self.page.wait_for_url("**/live/settings?section=jobs")
+        expect(panel).to_have_count(0)
+        expect(sidebar.locator('a[aria-current="page"]')).to_have_count(1)
+        collection.click()
+        panel.get_by_role("link", name="Search profiles", exact=True).click()
+        self.page.wait_for_url("**/live/settings?section=profiles")
+        expect(panel).to_have_count(0)
+        collection.click()
+        panel.get_by_role("link", name="Search profiles", exact=True).click()
+        expect(panel).to_have_count(0)
+
         more.click()
         expect(panel.get_by_role("link", name="Trash", exact=True)).to_be_visible()
         expect(panel.locator(".nav-label")).to_have_text("Library")
+
+    def test_mockup_write_and_export_controls_are_disabled(self):
+        requests = []
+        self.page.on("request", lambda request: requests.append((request.method, request.url)))
+        for path, label in (
+            ("/live", "Export CSV"),
+            ("/live/items", "Refresh views"),
+            ("/live/items", "Edit"),
+            ("/live/archive", "Restore"),
+            ("/live/trash", "Delete forever"),
+            ("/live/settings?section=profiles", "Save profile"),
+            ("/live/settings?section=data", "Import items JSON"),
+            ("/live/settings?section=data", "Export items CSV"),
+            ("/live/settings?section=data", "Prune"),
+        ):
+            self.page.goto(f"{MOCKUP_URL}{path}", wait_until="domcontentloaded")
+            if path == "/live/items" and label == "Refresh views":
+                self.page.locator(".items-tools > summary").click()
+            expect(self.page.get_by_role("button", name=label, exact=True).first).to_be_disabled()
+            self.assertEqual(self.page.locator('a[href^="/api/"]').count(), 0, path)
+        self.assertFalse(
+            [
+                (method, url)
+                for method, url in requests
+                if method == "POST" or "supabase.co" in url or "/api/" in url
+            ]
+        )
+
+    def test_mockup_workspace_and_share_are_disabled_previews(self):
+        requests = []
+        self.page.on("request", lambda request: requests.append((request.method, request.url)))
+        self.page.goto(
+            f"{MOCKUP_URL}/live/settings?section=workspace", wait_until="domcontentloaded"
+        )
+        expect(self.page.get_by_text("Sample workspace", exact=True).first).to_be_visible()
+        expect(self.page.locator("#workspace-manager button[type=submit]").first).to_be_disabled()
+        expect(self.page.locator("#workspace-members button[type=submit]").first).to_be_disabled()
+        self.page.locator("#workspace-roles summary").click()
+        expect(self.page.locator("#workspace-roles button[type=submit]").first).to_be_disabled()
+        self.page.goto(f"{MOCKUP_URL}/live/settings?section=share", wait_until="domcontentloaded")
+        expect(self.page.get_by_role("heading", name="Client share links")).to_be_visible()
+        expect(self.page.locator("#workspace-shares button[type=submit]")).to_be_disabled()
+        self.assertFalse(
+            [
+                (method, url)
+                for method, url in requests
+                if method == "POST" or "supabase.co" in url or "/api/" in url
+            ]
+        )
 
     def test_live_is_retired(self):
         # Phase 5 retiral: the live project no longer serves workspace data or share links.

@@ -2,7 +2,7 @@ import "server-only";
 
 import { listProfiles } from "@/lib/data/live";
 import type { Profile } from "@/lib/types";
-import { isWritable } from "@/lib/variant";
+import { appVariant, isWritable } from "@/lib/variant";
 
 export type ScopeInput = {
   keyword?: string;
@@ -32,7 +32,7 @@ const RANGE_LABELS: Record<number, string> = { 7: "7 วัน", 30: "30 วั�
 /** One URL-persisted scope shared by the research pages. */
 export async function resolveScope(input: ScopeInput): Promise<Scope> {
   let profiles: Profile[] = [];
-  if (isWritable()) {
+  if (isWritable() || appVariant() === "mockup") {
     try {
       profiles = await listProfiles();
     } catch {

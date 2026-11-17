@@ -1,0 +1,430 @@
+import "server-only";
+
+import {
+  type AiConclusion,
+  type AiDraft,
+  type AiSwot,
+  type BusinessProfile,
+  type ContentFormat,
+  type ContentStyle,
+  isAiConclusion,
+  isAiDraft,
+  isAiSwot,
+  isBusinessProfile,
+  isContentFormat,
+  isContentStyle,
+  isPlanCalendar,
+  isPlanPillars,
+  isPlanStrategy,
+  type PlanDay,
+  type PlanInput,
+  type PlanPillar,
+  type PlanStrategy,
+} from "@/lib/ai/provider";
+import { MOCK_AI_CONCLUSION, MOCK_AI_PLAN, mockDraftFor } from "@/lib/mock/fixtures";
+import { supabaseAdmin } from "@/lib/supabase/server";
+import { appVariant } from "@/lib/variant";
+import { activeWorkspaceId, writeScope } from "@/lib/workspaces/scoped";
+
+export const CONCLUSION_KIND = "conclusion" as const;
+
+export type ConclusionScope = {
+  keyword?: string;
+  keywords?: string[];
+  days?: number;
+  /** Defaults to today (UTC); scope_key is per day so refresh reuses the row. */
+  date?: string;
+};
+
+/** scope_key per plan: keyword/days fingerprint + date. */
+export function conclusionScopeKey(scope: ConclusionScope): string {
+  const key =
+    (scope.keyword ?? "").trim() ||
+    (scope.keywords ?? [])
+      .map((word) => word.trim())
+      .filter(Boolean)
+      .join(",") ||
+    "all";
+  const date = scope.date ?? new Date().toISOString().slice(0, 10);
+  return `kw:${key}|days:${Number(scope.days) || 0}|${date}`;
+}
+
+/** Stored conclusion for a scope; mockup returns the fixture (no DB). Never throws. */
+export async function getConclusion(
+  scopeKey: string,
+): Promise<{ conclusion: AiConclusion | null; stored: boolean }> {
+  if (appVariant() === "mockup") return { conclusion: MOCK_AI_CONCLUSION, stored: true };
+  try {
+    const workspaceId = await activeWorkspaceId();
+    if (!workspaceId) return { conclusion: null, stored: false };
+    const { data, error } = await supabaseAdmin()
+      .from("ai_outputs")
+      .select("payload")
+      .eq("workspace_id", workspaceId)
+      .eq("kind", CONCLUSION_KIND)
+      .eq("scope_key", scopeKey)
+      .maybeSingle();
+    if (error || !data) return { conclusion: null, stored: false };
+    const payload = (data as { payload: unknown }).payload;
+    if (!isAiConclusion(payload)) return { conclusion: null, stored: false };
+    return { conclusion: payload, stored: true };
+  } catch {
+    // A missing table/row must never break the page — callers render Generate instead.
+    return { conclusion: null, stored: false };
+  }
+}
+
+/** Upsert the conclusion row for a scope (regeneration rewrites the same row). */
+export async function saveConclusion(scopeKey: string, conclusion: AiConclusion): Promise<void> {
+  if (appVariant() === "mockup") return;
+  const scope = await writeScope();
+  if (!scope.workspaceId) throw new Error("workspace context missing");
+  const { error } = await supabaseAdmin().from("ai_outputs").upsert(
+    {
+      workspace_id: scope.workspaceId,
+      kind: CONCLUSION_KIND,
+      scope_key: scopeKey,
+      payload: conclusion,
+    },
+    { onConflict: "workspace_id,kind,scope_key" },
+  );
+  if (error) throw new Error(`conclusion write: ${error.message}`);
+}
+
+/* ------------------------------------------------------------------ */
+/* Phase 2 — stored content drafts (kind='content').                   */
+/* ------------------------------------------------------------------ */
+
+export const CONTENT_KIND = "content" as const;
+
+/** scope_key per plan: item id + style + format (different styles keep separate drafts). */
+export function contentScopeKey(itemId: string, style: string, format: string): string {
+  return `item:${itemId?.trim() || "unknown"}|style:${style}|format:${format}`;
+}
+
+/** Extract a validated style × format pair from a content scope key (fixture lookup). */
+export function parseContentScopeKey(scopeKey: string): {
+  style: ContentStyle;
+  format: ContentFormat;
+} | null {
+  const match = /\|style:([^|]+)\|format:(.+)$/.exec(scopeKey);
+  if (!match) return null;
+  const [, style, format] = match;
+  if (!isContentStyle(style) || !isContentFormat(format)) return null;
+  return { style, format };
+}
+
+/** Stored draft for an item + style + format; mockup returns the fixture (no DB). */
+export async function getContent(
+  scopeKey: string,
+): Promise<{ draft: AiDraft | null; stored: boolean }> {
+  if (appVariant() === "mockup") {
+    const parsed = parseContentScopeKey(scopeKey);
+    return {
+      draft: parsed ? mockDraftFor(parsed.style, parsed.format) : mockDraftFor("casual", "คลิปสั้น"),
+      stored: true,
+    };
+  }
+  try {
+    const workspaceId = await activeWorkspaceId();
+    if (!workspaceId) return { draft: null, stored: false };
+    const { data, error } = await supabaseAdmin()
+      .from("ai_outputs")
+      .select("payload")
+      .eq("workspace_id", workspaceId)
+      .eq("kind", CONTENT_KIND)
+      .eq("scope_key", scopeKey)
+      .maybeSingle();
+    if (error || !data) return { draft: null, stored: false };
+    const payload = (data as { payload: unknown }).payload;
+    if (!isAiDraft(payload)) return { draft: null, stored: false };
+    return { draft: payload, stored: true };
+  } catch {
+    // A missing table/row must never break the page — callers render Generate instead.
+    return { draft: null, stored: false };
+  }
+}
+
+/** Upsert the draft row for an item + style + format (regeneration rewrites it). */
+export async function saveContent(scopeKey: string, draft: AiDraft): Promise<void> {
+  if (appVariant() === "mockup") return;
+  const scope = await writeScope();
+  if (!scope.workspaceId) throw new Error("workspace context missing");
+  const { error } = await supabaseAdmin().from("ai_outputs").upsert(
+    {
+      workspace_id: scope.workspaceId,
+      kind: CONTENT_KIND,
+      scope_key: scopeKey,
+      payload: draft,
+    },
+    { onConflict: "workspace_id,kind,scope_key" },
+  );
+  if (error) throw new Error(`content write: ${error.message}`);
+}
+
+/* ------------------------------------------------------------------ */
+/* Phase 3 — stored content plans (kind='plan'). One scope key per    */
+/* plan + step; the payload holds that step's state (interview,      */
+/* drafts, approvals). No new tables.                                  */
+/* ------------------------------------------------------------------ */
+
+export const PLAN_KIND = "plan" as const;
+
+export const PLAN_DEFAULT_ID = "default" as const;
+
+/** scope_key per plan: one row per plan id + step (strategy/pillars/calendar). */
+export function planScopeKey(planId: string, step: string): string {
+  return `plan:${planId?.trim() || PLAN_DEFAULT_ID}|step:${step}`;
+}
+
+/** Extract the step suffix from a plan scope key (null when unparseable). */
+export function parsePlanStep(scopeKey: string): string | null {
+  const match = /\|step:([^|]+)$/.exec(scopeKey);
+  return match?.[1]?.trim() ? match[1].trim() : null;
+}
+
+/** Everything one plan row may hold: interview answers, step drafts, approvals. */
+export type PlanPayload = {
+  input?: PlanInput;
+  strategy?: PlanStrategy | null;
+  pillars?: PlanPillar[] | null;
+  /** F2 pillars approved by the user — F3 generation requires this. */
+  approved?: boolean;
+  calendar?: PlanDay[] | null;
+};
+
+function isPlanInputValue(value: unknown): value is PlanInput {
+  if (!value || typeof value !== "object") return false;
+  const record = value as Record<string, unknown>;
+  return (
+    typeof record.product === "string" &&
+    typeof record.audience === "string" &&
+    typeof record.goal === "string"
+  );
+}
+
+export function isPlanPayload(value: unknown): value is PlanPayload {
+  if (!value || typeof value !== "object") return false;
+  const record = value as Record<string, unknown>;
+  if (record.input !== undefined && !isPlanInputValue(record.input)) return false;
+  if (record.strategy !== undefined && record.strategy !== null && !isPlanStrategy(record.strategy))
+    return false;
+  if (record.pillars !== undefined && record.pillars !== null && !isPlanPillars(record.pillars))
+    return false;
+  if (record.approved !== undefined && typeof record.approved !== "boolean") return false;
+  if (record.calendar !== undefined && record.calendar !== null && !isPlanCalendar(record.calendar))
+    return false;
+  return true;
+}
+
+/** Stored plan row; mockup returns the fixture state (no DB). Never throws. */
+export async function getPlan(
+  scopeKey: string,
+): Promise<{ plan: PlanPayload | null; stored: boolean }> {
+  if (appVariant() === "mockup") {
+    return {
+      plan: {
+        input: MOCK_AI_PLAN.input,
+        strategy: MOCK_AI_PLAN.strategy,
+        pillars: MOCK_AI_PLAN.pillars,
+        // The fixture flow is fully worked: all three steps render complete.
+        approved: true,
+        calendar: MOCK_AI_PLAN.calendar,
+      },
+      stored: true,
+    };
+  }
+  try {
+    const workspaceId = await activeWorkspaceId();
+    if (!workspaceId) return { plan: null, stored: false };
+    const { data, error } = await supabaseAdmin()
+      .from("ai_outputs")
+      .select("payload")
+      .eq("workspace_id", workspaceId)
+      .eq("kind", PLAN_KIND)
+      .eq("scope_key", scopeKey)
+      .maybeSingle();
+    if (error || !data) return { plan: null, stored: false };
+    const payload = (data as { payload: unknown }).payload;
+    if (!isPlanPayload(payload)) return { plan: null, stored: false };
+    return { plan: payload, stored: true };
+  } catch {
+    // A missing table/row must never break the page — callers render Generate instead.
+    return { plan: null, stored: false };
+  }
+}
+
+/** Upsert one plan step row (regeneration rewrites the same row). */
+export async function savePlan(scopeKey: string, plan: PlanPayload): Promise<void> {
+  if (appVariant() === "mockup") return;
+  const scope = await writeScope();
+  if (!scope.workspaceId) throw new Error("workspace context missing");
+  const { error } = await supabaseAdmin().from("ai_outputs").upsert(
+    {
+      workspace_id: scope.workspaceId,
+      kind: PLAN_KIND,
+      scope_key: scopeKey,
+      payload: plan,
+    },
+    { onConflict: "workspace_id,kind,scope_key" },
+  );
+  if (error) throw new Error(`plan write: ${error.message}`);
+}
+
+/* ------------------------------------------------------------------ */
+/* Business profile + quota (one row per workspace, scope_key fixed).  */
+/* ------------------------------------------------------------------ */
+
+export const PROFILE_KIND = "profile" as const;
+export const QUOTA_KIND = "quota" as const;
+export const SWOT_KIND = "swot" as const;
+
+const SINGLETON_SCOPE = "default" as const;
+
+/** Quota payload: owner-set byte cap, null = unlimited. */
+export type WorkspaceQuota = { maxBytes: number | null };
+
+export function isWorkspaceQuota(value: unknown): value is WorkspaceQuota {
+  if (!value || typeof value !== "object") return false;
+  const maxBytes = (value as { maxBytes?: unknown }).maxBytes;
+  return maxBytes === null || maxBytes === undefined || typeof maxBytes === "number";
+}
+
+/** Prompt budget for the profile block (chars); longer profiles truncate with a marker. */
+export { PROFILE_BUDGET, profileBlock } from "@/lib/ai/provider";
+
+/** Saved profile; mockup returns the fixture (no DB). Never throws. */
+export async function getBusinessProfile(): Promise<BusinessProfile | null> {
+  if (appVariant() === "mockup") {
+    const { MOCK_BUSINESS_PROFILE } = await import("@/lib/mock/fixtures");
+    return { ...MOCK_BUSINESS_PROFILE };
+  }
+  try {
+    const workspaceId = await activeWorkspaceId();
+    if (!workspaceId) return null;
+    const { data, error } = await supabaseAdmin()
+      .from("ai_outputs")
+      .select("payload")
+      .eq("workspace_id", workspaceId)
+      .eq("kind", PROFILE_KIND)
+      .eq("scope_key", SINGLETON_SCOPE)
+      .maybeSingle();
+    if (error || !data) return null;
+    const payload = (data as { payload: unknown }).payload;
+    return isBusinessProfile(payload) ? payload : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Upsert the workspace profile (Settings save — never touches LLM quota). */
+export async function saveBusinessProfile(profile: BusinessProfile): Promise<void> {
+  if (appVariant() === "mockup") return;
+  if (!isBusinessProfile(profile)) throw new Error("profile invalid");
+  const scope = await writeScope();
+  if (!scope.workspaceId) throw new Error("workspace context missing");
+  const { error } = await supabaseAdmin().from("ai_outputs").upsert(
+    {
+      workspace_id: scope.workspaceId,
+      kind: PROFILE_KIND,
+      scope_key: SINGLETON_SCOPE,
+      payload: profile,
+    },
+    { onConflict: "workspace_id,kind,scope_key" },
+  );
+  if (error) throw new Error(`profile write: ${error.message}`);
+}
+
+/** Saved byte cap; null = unlimited (no row, invalid, or non-positive). */
+export async function getQuotaBytes(): Promise<number | null> {
+  if (appVariant() === "mockup") {
+    const { MOCK_QUOTA } = await import("@/lib/mock/fixtures");
+    return MOCK_QUOTA.maxBytes;
+  }
+  try {
+    const workspaceId = await activeWorkspaceId();
+    if (!workspaceId) return null;
+    const { data, error } = await supabaseAdmin()
+      .from("ai_outputs")
+      .select("payload")
+      .eq("workspace_id", workspaceId)
+      .eq("kind", QUOTA_KIND)
+      .eq("scope_key", SINGLETON_SCOPE)
+      .maybeSingle();
+    if (error || !data) return null;
+    const payload = (data as { payload: unknown }).payload;
+    if (!isWorkspaceQuota(payload)) return null;
+    const maxBytes = (payload as WorkspaceQuota).maxBytes;
+    return typeof maxBytes === "number" && Number.isFinite(maxBytes) && maxBytes > 0 ? maxBytes : null;
+  } catch {
+    return null;
+  }
+}
+
+const MIN_QUOTA_BYTES = 1024 * 1024;
+
+/** Upsert the workspace byte cap (owner-only; enforced by the caller action). */
+export async function saveQuotaBytes(maxBytes: number | null): Promise<void> {
+  if (appVariant() === "mockup") return;
+  if (maxBytes !== null && (!Number.isFinite(maxBytes) || maxBytes < MIN_QUOTA_BYTES)) {
+    throw new Error("quota invalid");
+  }
+  const scope = await writeScope();
+  if (!scope.workspaceId) throw new Error("workspace context missing");
+  const { error } = await supabaseAdmin().from("ai_outputs").upsert(
+    {
+      workspace_id: scope.workspaceId,
+      kind: QUOTA_KIND,
+      scope_key: SINGLETON_SCOPE,
+      payload: { maxBytes },
+    },
+    { onConflict: "workspace_id,kind,scope_key" },
+  );
+  if (error) throw new Error(`quota write: ${error.message}`);
+}
+
+/* ------------------------------------------------------------------ */
+/* SWOT cache (kind='swot', conclusion-style scope fingerprint).        */
+/* ------------------------------------------------------------------ */
+
+/** Stored SWOT; mockup returns the fixture (no DB). Never throws. */
+export async function getSwot(scopeKey: string): Promise<AiSwot | null> {
+  if (appVariant() === "mockup") {
+    const { MOCK_AI_SWOT } = await import("@/lib/mock/fixtures");
+    return { ...MOCK_AI_SWOT };
+  }
+  try {
+    const workspaceId = await activeWorkspaceId();
+    if (!workspaceId) return null;
+    const { data, error } = await supabaseAdmin()
+      .from("ai_outputs")
+      .select("payload")
+      .eq("workspace_id", workspaceId)
+      .eq("kind", SWOT_KIND)
+      .eq("scope_key", scopeKey)
+      .maybeSingle();
+    if (error || !data) return null;
+    const payload = (data as { payload: unknown }).payload;
+    return isAiSwot(payload) ? payload : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Upsert the SWOT row for a scope (regeneration rewrites the same row). */
+export async function saveSwot(scopeKey: string, swot: AiSwot): Promise<void> {
+  if (appVariant() === "mockup") return;
+  if (!isAiSwot(swot)) throw new Error("swot invalid");
+  const scope = await writeScope();
+  if (!scope.workspaceId) throw new Error("workspace context missing");
+  const { error } = await supabaseAdmin().from("ai_outputs").upsert(
+    {
+      workspace_id: scope.workspaceId,
+      kind: SWOT_KIND,
+      scope_key: scopeKey,
+      payload: swot,
+    },
+    { onConflict: "workspace_id,kind,scope_key" },
+  );
+  if (error) throw new Error(`swot write: ${error.message}`);
+}

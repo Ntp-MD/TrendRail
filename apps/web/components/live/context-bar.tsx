@@ -1,5 +1,6 @@
 "use client";
 
+import Form from "next/form";
 import Link from "next/link";
 
 import { useLang, useT } from "@/components/i18n/language-provider";
@@ -31,7 +32,13 @@ export function ContextBar({
   const rangeLabel = t(scope.rangeLabel);
 
   return (
-    <form className="context-bar" action={action} method="get">
+    // next/form: string-action GET submits as a client navigation (URL + history preserved)
+    // after hydration, and still issues a native GET when JavaScript is disabled.
+    <Form
+      key={`${scope.profile?.id ?? scope.profile?.name ?? ""}|${scope.keyword}|${scope.days}`}
+      className="context-bar"
+      action={action}
+    >
       {Object.entries(hidden).map(([name, value]) =>
         value ? <input key={name} type="hidden" name={name} value={value} /> : null,
       )}
@@ -78,7 +85,11 @@ export function ContextBar({
       <button className="btn btn-primary" type="submit">
         {t("ใช้ตัวกรอง")}
       </button>
-      <Link className="btn btn-ghost" href={action}>
+      <Link
+        className="btn btn-ghost"
+        href={action}
+        onClick={(event) => event.currentTarget.closest("form")?.reset()}
+      >
         {t("ล้าง")}
       </Link>
       <span className="context-scope">
@@ -87,6 +98,6 @@ export function ContextBar({
           ? ` · ${trTemplate(lang, "{count} รายการ", { count: total.toLocaleString("en-US") })}`
           : ""}
       </span>
-    </form>
+    </Form>
   );
 }

@@ -33,9 +33,16 @@ const RESEARCH: NavItem[] = [
     label: "ไอเดียคอนเทนต์",
     icon: <path d="M12 3a6 6 0 0 0-3 11v3h6v-3a6 6 0 0 0-3-11zM9 21h6" />,
   },
+  {
+    href: "/live/plan",
+    label: "แผนคอนเทนต์",
+    icon: (
+      <path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2M9 5a2 2 0 0 0 2 2h2a2 2 0 0 0 2-2M9 5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2M9 13h6M9 17h4" />
+    ),
+  },
 ];
 
-/** Ads stays top-level and workspace-wide; Collection opens Sources until P2 adds local nav. */
+/** Ads stays top-level and workspace-wide. */
 const ADS: NavItem = {
   href: "/live/ads",
   label: "โฆษณา",
@@ -159,6 +166,8 @@ export function Sidebar({
     const target = href.split("section=")[1];
     return path === "/live/settings" && resolvedSection === target;
   };
+  const settingsCurrent =
+    active(path, SETTINGS.href) && resolvedSection !== "profiles" && resolvedSection !== "jobs";
 
   return (
     <aside className="sidebar" aria-label="Primary">
@@ -203,7 +212,7 @@ export function Sidebar({
           ))}
         </div>
         <hr className="divider" />
-        {writable ? <NavLink item={SETTINGS} current={active(path, SETTINGS.href)} /> : null}
+        {writable ? <NavLink item={SETTINGS} current={settingsCurrent} /> : null}
       </nav>
       <div className="help-card ver-card">
         <div className="ver-top">

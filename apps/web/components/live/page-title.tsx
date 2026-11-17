@@ -9,6 +9,7 @@ const TITLES: [string, string][] = [
   ["/live/sources", "แหล่งข่าว"],
   ["/live/terms", "คำยอดนิยม"],
   ["/live/ideas", "ไอเดียคอนเทนต์"],
+  ["/live/plan", "แผนคอนเทนต์"],
   ["/live/items", "รายการทั้งหมด"],
   ["/live/archive", "คลังเก็บ"],
   ["/live/ads", "โฆษณา"],
@@ -25,6 +26,7 @@ const SETTINGS_SECTION_TITLES: Record<SettingsSection, string> = {
   data: "เครื่องมือข้อมูล",
   profiles: "โปรไฟล์คำค้น",
   jobs: "งานเก็บข้อมูล",
+  business: "ข้อมูลธุรกิจ",
 };
 
 /** Page name in the topbar so the shell says where you are. */

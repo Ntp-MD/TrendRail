@@ -10,7 +10,7 @@ const SOURCE_COLORS: Record<string, string> = {
   fbads: "--src-fbads",
   ttads: "--src-ttads",
 };
-const FALLBACK = ["--src-gnews", "--purple", "--green", "--yellow", "--red"];
+const FALLBACK = ["--src-gnews", "--accent", "--brand", "--warning", "--danger"];
 
 function color(source: string, index: number): string {
   const token = SOURCE_COLORS[source] ?? FALLBACK[index % FALLBACK.length];

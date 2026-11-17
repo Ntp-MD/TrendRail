@@ -341,7 +341,7 @@ body {
   padding: 22px 26px 28px;
 }
 .static-notice {
-  border: 1px solid var(--yellow);
+  border: 1px solid var(--warning);
   border-radius: 10px;
   background: var(--panel);
   color: var(--text);
@@ -613,7 +613,7 @@ body {
   cursor: pointer;
 }
 .chip-x:hover {
-  color: var(--red);
+  color: var(--danger);
 }
 .kw-actions {
   display: flex;
@@ -1452,8 +1452,8 @@ th[aria-sort] {
   animation: toastIn 0.18s ease;
 }
 .toast.toast-err {
-  border-color: var(--red);
-  color: var(--red);
+  border-color: var(--danger);
+  color: var(--danger);
 }
 .toast .toast-msg {
   flex: 1;
@@ -1593,7 +1593,7 @@ th[aria-sort] {
   margin-top: 8px;
   font-size: 11px;
   line-height: 1.4;
-  color: var(--red);
+  color: var(--danger);
 }
 .metric-grid {
   display: grid;
@@ -2273,7 +2273,7 @@ input[type="text"].set-input {
   background: transparent;
 }
 [data-theme="dark"] .switch::before {
-  background: var(--blue);
+  background: var(--brand);
 }
 [data-theme="dark"] .switch:hover {
   background: transparent;

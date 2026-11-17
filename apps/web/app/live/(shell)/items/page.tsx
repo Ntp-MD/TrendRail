@@ -1,16 +1,16 @@
+import Form from "next/form";
 import Link from "next/link";
 import { T } from "@/components/i18n/language-provider";
 import { ConfirmButton } from "@/components/live/confirm-button";
 import { ItemRows } from "@/components/live/item-rows";
 import { JobStatus } from "@/components/live/job-status";
-import { SavedViews } from "@/components/live/saved-views";
 import { ANALYSIS_PROMPT } from "@/lib/data/analysis-export";
 import { queryItems, type SortKey } from "@/lib/data/items-query";
-import { getSummary, sourceLabel } from "@/lib/data/live";
+import { getSampleMetadata, sourceLabel } from "@/lib/data/live";
 import { resolveScope } from "@/lib/data/scope";
 import { tr, trTemplate } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n-server";
-import { isWritable } from "@/lib/variant";
+import { appVariant, isWritable } from "@/lib/variant";
 import { workspaceCapabilities } from "@/lib/workspaces/capabilities";
 import { getWorkspaceContext } from "@/lib/workspaces/context";
 import { archiveItem, bulkArchive, bulkDelete, bulkMove, createItem, deleteItem } from "./actions";
@@ -69,10 +69,11 @@ export default async function ItemsPage({
   const to = sp.to ?? "";
   const job = sp.job;
   const writable = isWritable();
+  const preview = appVariant() === "mockup";
   const sizeParam = Number(sp.size);
   const pageSize = PAGE_SIZES.includes(sizeParam) ? sizeParam : 25;
 
-  const [data, summary] = await Promise.all([
+  const [data, metadata] = await Promise.all([
     queryItems({
       state: "active",
       q,
@@ -86,15 +87,17 @@ export default async function ItemsPage({
       from,
       to,
     }),
-    getSummary({ days }),
+    // Keyword/source options come from a narrow sample read (keyword,source only); the
+    // table rows come from queryItems, so no full summary or body/metric payload is needed.
+    getSampleMetadata({ days }),
   ]);
   const workspaceContext = await getWorkspaceContext();
   const caps = workspaceCapabilities(workspaceContext.workspace, writable);
-  const sources = Object.keys(summary.bySource);
+  const sources = Object.keys(metadata.bySource);
   const keywordOptions = [
     ...new Set([
       ...scope.profiles.flatMap((row) => row.keywords ?? []),
-      ...summary.items.map((item) => item.keyword),
+      ...metadata.keywords,
       keyword,
     ]),
   ]
@@ -160,6 +163,7 @@ export default async function ItemsPage({
 
   return (
     <section className="page active" id="page-items">
+      <link rel="stylesheet" href="/assets/css/layout-items.css" />
       <h2 className="visually-hidden">
         <T th="รายการทั้งหมด" />
       </h2>
@@ -167,24 +171,195 @@ export default async function ItemsPage({
       {sp.error === "jobs_table" ? (
         <div className="status err">Jobs table missing — run the jobs migration in Supabase.</div>
       ) : null}
-      <SavedViews
-        action="/live/items"
-        workspaceId={workspaceContext.workspace?.workspaceId ?? ""}
-      />
       <div className="card">
-        <div className="card-head">
-          <h3>
-            <T th="รายการทั้งหมด" /> ({data.total.toLocaleString("en-US")})
-          </h3>
-          <span className="chart-note">
-            {keyword || scope.profile?.name ? `${keyword || scope.profile?.name} · ` : ""}
-            {days ? `${tr(lang, "ช่วง")} ${days} ${tr(lang, "วัน")} · ` : ""}
-            {tr(lang, "คลิกหัวข้อเพื่อเปิดต้นฉบับ")} ·{" "}
-            {tr(lang, dir === "desc" ? "มาก → น้อย" : "น้อย → มาก")}
-          </span>
+        <div className="card-head items-card-head">
+          <div className="items-heading">
+            <h3>
+              <T th="รายการทั้งหมด" /> ({data.total.toLocaleString("en-US")})
+            </h3>
+            <span className="chart-note">
+              {keyword || scope.profile?.name ? `${keyword || scope.profile?.name} · ` : ""}
+              {days ? `${tr(lang, "ช่วง")} ${days} ${tr(lang, "วัน")} · ` : ""}
+              {tr(lang, "คลิกหัวข้อเพื่อเปิดต้นฉบับ")} ·{" "}
+              {tr(lang, dir === "desc" ? "มาก → น้อย" : "น้อย → มาก")}
+            </span>
+          </div>
+          {caps.manageItems || preview ? (
+            <details className="add-item items-add" name="items-utilities">
+              <summary className="btn btn-ghost">
+                + <T th="เพิ่มรายการ" />
+              </summary>
+              <form action={preview ? undefined : createItem} className="item-form">
+                <label>
+                  Keyword
+                  <input
+                    name="keyword"
+                    placeholder={tr(lang, "เช่น AI agent")}
+                    required
+                    disabled={preview}
+                  />
+                </label>
+                <label>
+                  <T th="แหล่งข่าว" />
+                  <select name="source" defaultValue="youtube" disabled={preview}>
+                    {sources.map((item) => (
+                      <option key={item} value={item}>
+                        {sourceLabel(item)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  URL
+                  <input
+                    name="url"
+                    type="url"
+                    placeholder="https://…"
+                    required
+                    disabled={preview}
+                  />
+                </label>
+                <label>
+                  <T th="หัวข้อ" />
+                  <input
+                    name="title"
+                    placeholder={tr(lang, "หัวข้อที่ต้องการบันทึก")}
+                    required
+                    disabled={preview}
+                  />
+                </label>
+                <label>
+                  <T th="ช่อง / เพจ" />
+                  <input name="author" placeholder={tr(lang, "ชื่อช่องหรือเพจ")} disabled={preview} />
+                </label>
+                <label>
+                  Reach
+                  <input
+                    name="score"
+                    type="number"
+                    min="0"
+                    step="1"
+                    placeholder="0"
+                    disabled={preview}
+                  />
+                </label>
+                <button className="btn btn-primary" type="submit" disabled={preview}>
+                  <T th="บันทึก" />
+                </button>
+              </form>
+            </details>
+          ) : null}
+
+          {caps.manageItems || caps.exportData || preview ? (
+            <details className="items-tools" name="items-utilities">
+              <summary className="btn btn-ghost">
+                <T th="เครื่องมือ" />
+                <span aria-hidden="true">▾</span>
+              </summary>
+              <div className="items-tools-panel">
+                {caps.manageItems || preview ? (
+                  <form action={preview ? undefined : enqueueRefresh}>
+                    <input type="hidden" name="q" value={q} />
+                    <button
+                      className="btn btn-ghost"
+                      type="submit"
+                      disabled={preview}
+                      title={tr(
+                        lang,
+                        "Refresh YouTube view counts for this keyword; with no keyword, refresh all active items",
+                      )}
+                      style={{ padding: "6px 12px", fontSize: 12 }}
+                    >
+                      <T th="รีเฟรชยอดวิว" />
+                    </button>
+                  </form>
+                ) : null}
+                {caps.exportData || preview ? (
+                  preview ? (
+                    <>
+                      <button
+                        className="btn btn-ghost"
+                        type="button"
+                        disabled
+                        style={{ padding: "6px 12px", fontSize: 12 }}
+                      >
+                        <T th="ส่งออก CSV" />
+                      </button>
+                      <button
+                        className="btn btn-ghost"
+                        type="button"
+                        disabled
+                        style={{ padding: "6px 12px", fontSize: 12 }}
+                      >
+                        <T th="ส่งออกสำหรับ AI" />
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <a
+                        className="btn btn-ghost"
+                        href={exportHref}
+                        style={{ padding: "6px 12px", fontSize: 12 }}
+                      >
+                        <T th="ส่งออก CSV" />
+                      </a>
+                      <a
+                        className="btn btn-ghost"
+                        href={analysisHref}
+                        style={{ padding: "6px 12px", fontSize: 12 }}
+                      >
+                        <T th="ส่งออกสำหรับ AI" />
+                      </a>
+                    </>
+                  )
+                ) : null}
+                {caps.exportData || preview ? (
+                  <details className="analysis-panel">
+                    <summary className="btn btn-ghost">
+                      <T th="รายละเอียดการส่งออก AI" />
+                    </summary>
+                    <p>
+                      <T th="ดาวน์โหลดรายการที่ตรงกับตัวกรองเป็น CSV พร้อมคู่มือ Markdown และ prompt สำหรับ AI ของคุณ — TrendRail ไม่ได้ส่งข้อมูลออกไปที่ไหน" />
+                    </p>
+                    <div className="row-actions">
+                      {preview ? (
+                        <>
+                          <button className="btn btn-ghost" type="button" disabled>
+                            <T th="CSV ชุดข้อมูล" />
+                          </button>
+                          <button className="btn btn-ghost" type="button" disabled>
+                            <T th="คู่มือ + prompt (Markdown)" />
+                          </button>
+                        </>
+                      ) : (
+                        <>
+                          <a className="btn btn-ghost" href={analysisHref}>
+                            <T th="CSV ชุดข้อมูล" />
+                          </a>
+                          <a className="btn btn-ghost" href={guideHref}>
+                            <T th="คู่มือ + prompt (Markdown)" />
+                          </a>
+                        </>
+                      )}
+                    </div>
+                    <p className="analysis-note">
+                      <T th="ไม่รวมรายการที่ติ๊กเลือก — ใช้ตัวกรองเพื่อจำกัดขอบเขต และวันที่อ้างอิงจากค่า published ที่บันทึกไว้" />
+                    </p>
+                    <pre>{ANALYSIS_PROMPT}</pre>
+                  </details>
+                ) : null}
+              </div>
+            </details>
+          ) : null}
         </div>
 
-        <form className="items-filters" action="/live/items" method="get">
+        {/* next/form: filter submits as a client navigation after hydration; a native GET
+            when JS is disabled. Query names, defaults and reset behavior are unchanged. */}
+        <Form
+          key={JSON.stringify([keyword, q, source, sort, dir, profileValue, days, from, to])}
+          className="items-filters"
+          action="/live/items"
+        >
           {profileValue ? <input type="hidden" name="profile" value={profileValue} /> : null}
           {days ? <input type="hidden" name="days" value={String(days)} /> : null}
           {/* Date range is set by the quick-range chips; carry it across submits. */}
@@ -273,158 +448,39 @@ export default async function ItemsPage({
               </Link>
             </span>
           </div>
-        </form>
+        </Form>
 
-        {caps.manageItems ? (
-          <details className="add-item">
-            <summary
-              className="btn btn-ghost"
-              style={{ display: "inline-block", marginBottom: 12 }}
-            >
-              + <T th="เพิ่มรายการ" />
-            </summary>
-            <form action={createItem} className="item-form">
-              <label>
-                Keyword
-                <input name="keyword" placeholder={tr(lang, "เช่น AI agent")} required />
-              </label>
-              <label>
-                <T th="แหล่งข่าว" />
-                <select name="source" defaultValue="youtube">
-                  {sources.map((item) => (
-                    <option key={item} value={item}>
-                      {sourceLabel(item)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                URL
-                <input name="url" type="url" placeholder="https://…" required />
-              </label>
-              <label>
-                <T th="หัวข้อ" />
-                <input name="title" placeholder={tr(lang, "หัวข้อที่ต้องการบันทึก")} required />
-              </label>
-              <label>
-                <T th="ช่อง / เพจ" />
-                <input name="author" placeholder={tr(lang, "ชื่อช่องหรือเพจ")} />
-              </label>
-              <label>
-                Reach
-                <input name="score" type="number" min="0" step="1" placeholder="0" />
-              </label>
-              <button className="btn btn-primary" type="submit">
-                <T th="บันทึก" />
-              </button>
-            </form>
-          </details>
-        ) : null}
-
-        <div className="card-head" style={{ marginTop: 4 }}>
-          <h3>
-            <T th="ผลลัพธ์" />
-          </h3>
-          <div className="row-actions">
-            {caps.manageItems ? (
-              <form action={enqueueRefresh}>
-                <input type="hidden" name="q" value={q} />
-                <button
-                  className="btn btn-ghost"
-                  type="submit"
-                  title={tr(
-                    lang,
-                    "Refresh YouTube view counts for this keyword; with no keyword, refresh all active items",
-                  )}
-                  style={{ padding: "6px 12px", fontSize: 12 }}
-                >
-                  <T th="รีเฟรชยอดวิว" />
-                </button>
-              </form>
-            ) : null}
-            {caps.exportData ? (
-              <>
-                <a
-                  className="btn btn-ghost"
-                  href={exportHref}
-                  style={{ padding: "6px 12px", fontSize: 12 }}
-                >
-                  <T th="ส่งออก CSV" />
-                </a>
-                <a
-                  className="btn btn-ghost"
-                  href={analysisHref}
-                  style={{ padding: "6px 12px", fontSize: 12 }}
-                >
-                  <T th="ส่งออกสำหรับ AI" />
-                </a>
-              </>
-            ) : null}
-            {/* biome-ignore lint/a11y/useSemanticElements: styled grouping span; fieldset would change the results header layout */}
-            <span className="per-page" role="group" aria-label={tr(lang, "ต่อหน้า")}>
-              <span className="per-page-label">
-                <T th="ต่อหน้า" />
-              </span>
-              {PAGE_SIZES.map((size) => (
-                <Link
-                  key={size}
-                  href={link({ size, page: 1 })}
-                  className={`chip qd${pageSize === size ? " active" : ""}`}
-                  aria-current={pageSize === size ? "true" : undefined}
-                >
-                  {size}
-                </Link>
-              ))}
-            </span>
-          </div>
-        </div>
-
-        {caps.exportData ? (
-          <details className="analysis-panel">
-            <summary className="btn btn-ghost">
-              <T th="รายละเอียดการส่งออก AI" />
-            </summary>
-            <p>
-              <T th="ดาวน์โหลดรายการที่ตรงกับตัวกรองเป็น CSV พร้อมคู่มือ Markdown และ prompt สำหรับ AI ของคุณ — TrendRail ไม่ได้ส่งข้อมูลออกไปที่ไหน" />
-            </p>
-            <div className="row-actions">
-              <a className="btn btn-ghost" href={analysisHref}>
-                <T th="CSV ชุดข้อมูล" />
-              </a>
-              <a className="btn btn-ghost" href={guideHref}>
-                <T th="คู่มือ + prompt (Markdown)" />
-              </a>
-            </div>
-            <p className="analysis-note">
-              <T th="ไม่รวมรายการที่ติ๊กเลือก — ใช้ตัวกรองเพื่อจำกัดขอบเขต และวันที่อ้างอิงจากค่า published ที่บันทึกไว้" />
-            </p>
-            <pre>{ANALYSIS_PROMPT}</pre>
-          </details>
-        ) : null}
-
-        <form action={bulkArchive}>
+        <form action={preview ? undefined : bulkArchive}>
           <div className="tbl-scroll">
             {data.items.length ? (
               <ItemRows
                 items={data.items}
                 lang={lang}
-                selectable={caps.manageItems}
+                selectable={caps.manageItems || preview}
                 actions={
-                  caps.manageItems
+                  caps.manageItems || preview
                     ? (item) => (
                         <div className="row-actions">
-                          <Link className="mini-btn" href={`/live/items/${item.id}/edit`}>
-                            <T th="แก้ไข" />
-                          </Link>
+                          {preview ? (
+                            <button className="mini-btn" type="button" disabled>
+                              <T th="แก้ไข" />
+                            </button>
+                          ) : (
+                            <Link className="mini-btn" href={`/live/items/${item.id}/edit`}>
+                              <T th="แก้ไข" />
+                            </Link>
+                          )}
                           <button
                             className="mini-btn"
                             type="submit"
-                            formAction={archiveItem.bind(null, item.id!)}
+                            formAction={preview ? undefined : archiveItem.bind(null, item.id!)}
+                            disabled={preview}
                           >
                             <T th="เก็บเข้าคลัง" />
                           </button>
                           <ConfirmButton
-                            formAction={deleteItem.bind(null, item.id!)}
+                            formAction={preview ? undefined : deleteItem.bind(null, item.id!)}
+                            disabled={preview}
                             className="mini-btn danger"
                             title="Delete item"
                             message="The item moves to Trash, where you can restore it for 7 days."
@@ -444,13 +500,14 @@ export default async function ItemsPage({
             )}
           </div>
 
-          {caps.manageItems ? (
+          {caps.manageItems || preview ? (
             <div className="bulk-bar bulk-bar-live">
-              <button className="btn btn-ghost" type="submit">
+              <button className="btn btn-ghost" type="submit" disabled={preview}>
                 <T th="เก็บเข้าคลัง" />
               </button>
               <ConfirmButton
-                formAction={bulkDelete}
+                formAction={preview ? undefined : bulkDelete}
+                disabled={preview}
                 className="btn btn-ghost"
                 title="Delete selected"
                 message="All selected items move to Trash, where you can restore them for 7 days."
@@ -462,8 +519,14 @@ export default async function ItemsPage({
                 name="to_keyword"
                 placeholder={tr(lang, "ย้ายไป keyword…")}
                 aria-label={tr(lang, "ย้ายไป keyword…")}
+                disabled={preview}
               />
-              <button className="btn btn-ghost" type="submit" formAction={bulkMove}>
+              <button
+                className="btn btn-ghost"
+                type="submit"
+                formAction={preview ? undefined : bulkMove}
+                disabled={preview}
+              >
                 <T th="ย้าย" />
               </button>
             </div>
@@ -474,6 +537,22 @@ export default async function ItemsPage({
           <span>
             {tr(lang, "หน้า")} {data.page} / {data.pages} ·{" "}
             {trTemplate(lang, "{count} รายการ", { count: String(pageSize) })}
+          </span>
+          {/* biome-ignore lint/a11y/useSemanticElements: styled grouping span; fieldset would change the results header layout */}
+          <span className="per-page" role="group" aria-label={tr(lang, "ต่อหน้า")}>
+            <span className="per-page-label">
+              <T th="ต่อหน้า" />
+            </span>
+            {PAGE_SIZES.map((size) => (
+              <Link
+                key={size}
+                href={link({ size, page: 1 })}
+                className={`chip qd${pageSize === size ? " active" : ""}`}
+                aria-current={pageSize === size ? "true" : undefined}
+              >
+                {size}
+              </Link>
+            ))}
           </span>
           <div className="pager-btns">
             {data.page > 1 && (

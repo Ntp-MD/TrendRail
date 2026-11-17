@@ -1,4 +1,4 @@
-﻿.login-brand-body {
+.login-brand-body {
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -25,7 +25,7 @@
 }
 
 .login-demo-link {
-  color: var(--blue-dark);
+  color: var(--brand-dark);
   font-weight: 700;
   text-decoration: none;
 }

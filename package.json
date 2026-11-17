@@ -6,6 +6,8 @@
   ],
   "scripts": {
     "dev": "npm run dev -w apps/web",
+    "dev:mockup": "node scripts/dev.mjs mockup",
+    "dev:prod": "node scripts/dev.mjs prod",
     "build": "npm run build -w apps/web && npm run build -w apps/worker",
     "build:web": "npm run build -w apps/web",
     "build:worker": "npm run build -w apps/worker",

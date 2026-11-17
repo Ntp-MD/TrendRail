@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ConfirmForm } from "@/components/live/confirm-form";
 import { ItemRows } from "@/components/live/item-rows";
 import { queryItems } from "@/lib/data/items-query";
+import { appVariant } from "@/lib/variant";
 
 import { purgeItem, restoreItem } from "../items/actions";
 
@@ -18,6 +19,7 @@ export default async function TrashPage({
   const sp = await searchParams;
   const page = Math.max(1, Number(sp.page) || 1);
   const data = await queryItems({ state: "trash", page, pageSize: PAGE_SIZE });
+  const preview = appVariant() === "mockup";
   return (
     <section className="page active" id="page-trash">
       <h2 className="visually-hidden">Trash</h2>
@@ -32,21 +34,27 @@ export default async function TrashPage({
               items={data.items}
               actions={(item) => (
                 <div className="row-actions">
-                  <form action={restoreItem.bind(null, item.id!)}>
-                    <button className="mini-btn" type="submit">
+                  <form action={preview ? undefined : restoreItem.bind(null, item.id!)}>
+                    <button className="mini-btn" type="submit" disabled={preview}>
                       Restore
                     </button>
                   </form>
-                  <ConfirmForm
-                    action={purgeItem.bind(null, item.id!)}
-                    title="Delete forever"
-                    message="This permanently removes the item from the database. It cannot be undone."
-                    confirmLabel="Delete forever"
-                  >
-                    <button className="mini-btn danger" type="submit">
+                  {preview ? (
+                    <button className="mini-btn danger" type="button" disabled>
                       Delete forever
                     </button>
-                  </ConfirmForm>
+                  ) : (
+                    <ConfirmForm
+                      action={purgeItem.bind(null, item.id!)}
+                      title="Delete forever"
+                      message="This permanently removes the item from the database. It cannot be undone."
+                      confirmLabel="Delete forever"
+                    >
+                      <button className="mini-btn danger" type="submit">
+                        Delete forever
+                      </button>
+                    </ConfirmForm>
+                  )}
                 </div>
               )}
             />

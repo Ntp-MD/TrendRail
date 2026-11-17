@@ -19,7 +19,9 @@ function load(relativePath) {
   return loaded.exports;
 }
 
-const { termTrends, topTerms } = load("apps/web/lib/data/top-terms.ts");
+const { termCounts, termTrends, termTrendsFromCounts, topTerms } = load(
+  "apps/web/lib/data/top-terms.ts",
+);
 
 test("Thai text is segmented into words, not left as one phrase", () => {
   const terms = topTerms([
@@ -67,4 +69,48 @@ test("term trends mark new and rising words against the previous window", () => 
 test("empty input returns no terms", () => {
   assert.deepEqual(topTerms([]), []);
   assert.deepEqual(topTerms([{ title: "", body: "" }]), []);
+});
+
+test("termCounts is the single tokenization pass behind topTerms", () => {
+  const items = [
+    { title: "marketing automation", body: "marketing analytics" },
+    { title: "marketing plan", body: null },
+  ];
+  const counts = termCounts(items);
+  assert.equal(counts.get("marketing"), 3);
+  assert.equal(counts.get("automation"), 1);
+  assert.equal(counts.get("analytics"), 1);
+  // topTerms is just a sorted, limited view of the same counts.
+  assert.deepEqual(topTerms(items, 3), [
+    ["marketing", 3],
+    ["automation", 1],
+    ["analytics", 1],
+  ]);
+});
+
+test("termTrendsFromCounts matches termTrends without re-tokenizing items", () => {
+  const current = [
+    { title: "marketing automation automation" },
+    { title: "marketing analytics" },
+  ];
+  const previous = [{ title: "marketing automation plan" }];
+  const expected = termTrends(current, previous, 200);
+  const reuse = termTrendsFromCounts(topTerms(current, 500), topTerms(previous, 500), 200);
+  assert.deepEqual(reuse, expected);
+});
+
+test("termTrendsFromCounts keeps frequency order and equal-count ties", () => {
+  // Deliberately unsorted counts; the function re-sorts stably like topTerms did.
+  const counts = [
+    ["alpha", 2],
+    ["beta", 5],
+    ["gamma", 5],
+    ["delta", 1],
+  ];
+  const trends = termTrendsFromCounts(counts, [], 10);
+  assert.deepEqual(
+    trends.map((row) => row.word),
+    ["beta", "gamma", "alpha", "delta"],
+  );
+  assert.deepEqual(trends.map((row) => row.status), ["new", "new", "new", "new"]);
 });

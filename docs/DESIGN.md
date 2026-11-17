@@ -1,7 +1,7 @@
 # Design System Inspired by Starbucks
 
 > **Live UI tokens (the real ones in `legacy/assets/css/variables.css`):** primary `#22c55e`
-> (variable name `--blue`), borders `#e7ebf3`/`#2b3044`, text `#0f172a`/`#f1f5f9`,
+> (variable name `--brand`), borders `#e7ebf3`/`#2b3044`, text `#0f172a`/`#f1f5f9`,
 > card radius `16px`, fonts Inter + LINE Seed Sans TH (self-hosted, no CDN), button radius
 > `9px`, minimum height `42px`, light/dark switch variables via `data-theme`.
 > CSS layers: `legacy/assets/css/variables.css` (tokens) → `legacy/assets/css/base.css`
@@ -11,26 +11,26 @@
 
 ## 1. Visual Theme & Atmosphere
 
-Starbucks' design system is a **warm, confident retail flagship** wearing the green of their storefront apron across every surface. The canvas alternates between a neutral-warm cream (`#f2f0eb`) and a ceramic off-white (`#edebe9`) — colors that reference actual store materials: the paper napkins, the café walls, the wood finishes — while the signature **Starbucks Green** (`#006241`) anchors the brand moment on hero bands, CTAs, and the Rewards experience. The greens come in four calibrated shades (Starbucks, Accent, House, Uplift) each mapped to a specific surface role, and gold (`#cba258`) appears only around Rewards-status ceremony — not as a general accent.
+Starbucks' design system is a **warm, confident retail flagship** wearing the green of their storefront apron across every surface. The canvas alternates neutral-warm cream (`#f2f0eb`) and ceramic off-white (`#edebe9`) — paper napkins, café walls, wood finishes — while **Starbucks Green** (`#006241`) anchors hero bands, CTAs, and Rewards. Four calibrated greens (Starbucks, Accent, House, Uplift) map to specific surface roles; gold (`#cba258`) appears only at Rewards-status moments.
 
-Typography carries most of the brand voice. The proprietary **SoDoSans** typeface (custom to Starbucks) sits across nearly every surface with a tight `-0.16px` letter-spacing — it reads confident and friendly rather than fashion-magazine severe. What's unusual: the Rewards page switches to a warm serif (`"Lander Tall", "Iowan Old Style", Georgia`) for specific headline moments, subtly echoing the nostalgic feel of a coffeehouse chalkboard. And the Careers pages use a handwritten script (`"Kalam", "Comic Sans MS", cursive`) for personal cup-name touches. Three typefaces, three contexts — the system is disciplined about when each appears.
+Typography carries most of the brand voice. Proprietary **SoDoSans** (custom to Starbucks) sits across nearly every surface with tight `-0.16px` letter-spacing — confident and friendly, not fashion-magazine severe. Rewards switches to a warm serif (`"Lander Tall", "Iowan Old Style", Georgia`) for headline moments, echoing a coffeehouse chalkboard. Careers uses a handwritten script (`"Kalam", "Comic Sans MS", cursive`) for cup-name touches. Three typefaces, three contexts.
 
-The surfaces breathe through rounded geometry. Every button is a 50px full-pill. Cards take a 12px rounded-rectangle. The "Frap" floating CTA — a 56px circular order button in Green Accent (`#00754A`) — is the product's signature depth move: it floats bottom-right with a layered shadow stack (`0 0 6px rgba(0,0,0,0.24)` base + `0 8px 12px rgba(0,0,0,0.14)` ambient) and compresses via `scale(0.95)` on press. Elevations are otherwise restrained — card shadows stay at a whispered `0.14/0.24` alpha, global nav gets a quiet three-layer shadow stack. The whole system feels like clean café signage: legible, warm, and never shouting.
+Rounded geometry throughout: every button is a 50px full-pill, cards a 12px rounded-rectangle. The "Frap" floating CTA — a 56px circular order button in Green Accent (`#00754A`) — is the signature depth move: bottom-right, layered shadows (`0 0 6px rgba(0,0,0,0.24)` base + `0 8px 12px rgba(0,0,0,0.14)` ambient), `scale(0.95)` on press. Other elevations stay restrained — card shadows whisper at `0.14/0.24` alpha, global nav gets a quiet three-layer stack. Clean café signage: legible, warm, never shouting.
 
 **Key Characteristics:**
 
-- Four-tier green brand system (Starbucks / Accent / House / Uplift) each mapped to a distinct surface role — not a single "brand green"
-- Gold reserved for Rewards-status moments only; never a general-purpose accent
-- Warm-neutral canvas (`#f2f0eb` / `#edebe9`) instead of cold white — references café materials
-- Custom proprietary typeface (SoDoSans) with tight `-0.16px` letter-spacing as the universal voice
-- Context-specific type switches: serif (Lander Tall) for Rewards, script (Kalam) for Careers cup-names
-- Full-pill buttons (`50px` radius) universal, `scale(0.95)` active press the signature micro-interaction
-- Floating "Frap" circular CTA (`56px`, Green Accent fill, layered shadow stack) — the product's signature elevation element
-- Gift-card surfaces designed as **photographed physical product** — every card is a distinct illustrated photograph rather than a generated graphic
-- 12px card radius + whisper-soft shadows keep content cards flat-plus-hint-of-lift
-- Rem-based spacing scale anchored at 1.6rem (~16px) = `--space-3`, stepping to 6.4rem (~64px)
+- Four-tier green system (Starbucks / Accent / House / Uplift), each with a surface role — not one "brand green"
+- Gold reserved for Rewards-status moments; never a general-purpose accent
+- Warm-neutral canvas (`#f2f0eb` / `#edebe9`), not cold white — references café materials
+- Custom SoDoSans with tight `-0.16px` letter-spacing as the universal voice
+- Context type switches: serif (Lander Tall) for Rewards, script (Kalam) for Careers cup-names
+- Full-pill buttons (`50px` radius) universal; `scale(0.95)` active press the signature micro-interaction
+- Floating "Frap" circular CTA (`56px`, Green Accent fill, layered shadows) — the signature elevation element
+- Gift cards as **photographed physical product** — a distinct illustrated photograph per card, never a generated graphic
+- 12px card radius + whisper-soft shadows — flat-plus-hint-of-lift
+- Rem spacing anchored at 1.6rem (~16px) = `--space-3`, stepping to 6.4rem (~64px)
 
-**Color-block page rhythm:** Cream hero → White content sections → Dark-green (`#1E3932`) feature band with white text → Cream utility zone → Dark-green (`#1E3932`) footer with gold / white text — an espresso-dark bookend around the bright body.
+**Color-block page rhythm:** Cream hero → White content → Dark-green (`#1E3932`) feature band with white text → Cream utility zone → Dark-green (`#1E3932`) footer with gold / white text — an espresso-dark bookend around the bright body.
 
 ## 2. Color Palette & Roles
 
@@ -38,33 +38,33 @@ The surfaces breathe through rounded geometry. Every button is a 50px full-pill.
 
 ### Primary
 
-- **Starbucks Green** (`#006241`): The historic brand green. Used on h1 headings, primary section headers on the Rewards page, and as the main brand signal wherever a single dominant color is needed.
-- **Green Accent** (`#00754A`): A slightly brighter, more luminous green. The primary filled-CTA color ("Explore our afternoon menu", "See the spring menu") and the fill of the floating Frap circular button.
-- **House Green** (`#1E3932`): The deep near-black brand green. Footer surface, feature-band backgrounds, reward-status dark surfaces, and the headline "Free coffee is just the beginning" hero band on Rewards.
-- **Green Uplift** (`#2b5148`): A secondary mid-dark green used sparingly on decorative accents and dark-gradient moments.
-- **Green Light** (`#d4e9e2`): A pale mint wash used for form-valid-state tints and light green utility surfaces.
+- **Starbucks Green** (`#006241`): historic brand green. H1 headings, primary Rewards section headers, and any single dominant-color need.
+- **Green Accent** (`#00754A`): brighter, more luminous green. Primary filled CTA ("Explore our afternoon menu", "See the spring menu") and the floating Frap fill.
+- **House Green** (`#1E3932`): deep near-black brand green. Footer, feature bands, reward-status dark surfaces, and the "Free coffee is just the beginning" Rewards hero band.
+- **Green Uplift** (`#2b5148`): mid-dark green, sparing — decorative accents and dark-gradient moments.
+- **Green Light** (`#d4e9e2`): pale mint wash — form-valid tints and light green utility surfaces.
 
 ### Secondary & Accent
 
-- **Gold** (`#cba258`): Reserved almost exclusively for Rewards-status ceremony — Gold-tier callouts, partnership badges (SkyMiles, Bonvoy), and premium-feeling accents. Never a general-purpose brand color.
-- **Gold Light** (`#dfc49d`): Softer gold for background washes on gold-tier sections.
-- **Gold Lightest** (`#faf6ee`): Cream-gold page-surface wash used under partnership sections on the Rewards page — ties the gold accent back into the warm neutral system.
+- **Gold** (`#cba258`): Rewards-status ceremony only — Gold-tier callouts, partnership badges (SkyMiles, Bonvoy), premium accents. Never general-purpose.
+- **Gold Light** (`#dfc49d`): softer gold for gold-tier background washes.
+- **Gold Lightest** (`#faf6ee`): cream-gold page wash under Rewards partnership sections — ties gold back into the warm neutral system.
 
 ### Surface & Background
 
-- **White** (`#ffffff`): Primary card and modal surface. Also card fill on gift-card tiles.
-- **Neutral Cool** (`#f9f9f9`): Subtle cool-gray surface used on dropdown menus ("Account" dropdown), form-card wraps, and quiet utility containers.
-- **Neutral Warm** (`#f2f0eb`): The warm cream **primary page canvas** for Rewards utility zones and hero bands.
-- **Ceramic** (`#edebe9`): A slightly warmer/darker cream for zone separators, soft page-section washes, and Rewards partnership band.
-- **Black** (`#000000`): Deep ink reserved for the dark top-of-page CTA strip ("Join now") and high-contrast top-nav sign-in buttons.
+- **White** (`#ffffff`): primary card and modal surface; gift-card tile fill.
+- **Neutral Cool** (`#f9f9f9`): subtle cool-gray — dropdown menus ("Account"), form-card wraps, quiet utility containers.
+- **Neutral Warm** (`#f2f0eb`): warm cream **primary page canvas** for Rewards utility zones and hero bands.
+- **Ceramic** (`#edebe9`): warmer/darker cream for zone separators, soft section washes, Rewards partnership band.
+- **Black** (`#000000`): deep ink for the top-of-page CTA strip ("Join now") and high-contrast top-nav sign-in buttons.
 
 ### Neutrals & Text
 
-- **Text Black** (`rgba(0, 0, 0, 0.87)`): Primary heading and body text color on light surfaces. Not pure black — an 87%-opacity black that reads warmer.
-- **Text Black Soft** (`rgba(0, 0, 0, 0.58)`): Secondary/metadata text on light surfaces.
-- **Text White** (`rgba(255, 255, 255, 1)`): Primary heading/body text on dark green surfaces.
-- **Text White Soft** (`rgba(255, 255, 255, 0.70)`): Secondary text on dark-green surfaces — footer link descriptions, caption text.
-- **Rewards Green** (`#33433d`): A dedicated muted slate-green used only on Rewards-page text blocks — a slightly "dustier" reading color than Text Black that signals "reward surface" without using full Starbucks Green.
+- **Text Black** (`rgba(0, 0, 0, 0.87)`): primary heading and body text on light surfaces. Not pure black — 87% opacity reads warmer.
+- **Text Black Soft** (`rgba(0, 0, 0, 0.58)`): secondary/metadata text on light surfaces.
+- **Text White** (`rgba(255, 255, 255, 1)`): primary heading/body text on dark green.
+- **Text White Soft** (`rgba(255, 255, 255, 0.70)`): secondary text on dark green — footer link descriptions, captions.
+- **Rewards Green** (`#33433d`): muted slate-green, Rewards text blocks only — dustier than Text Black, signals "reward surface" without full Starbucks Green.
 
 ### Semantic & Accent
 
@@ -75,14 +75,14 @@ The surfaces breathe through rounded geometry. Every button is a 50px full-pill.
 
 ### Black / White Alpha Ladders
 
-Two parallel translucent scales for overlay and secondary-text use:
+Two translucent scales for overlays and secondary text:
 
-- `rgba(0,0,0,0.06)` through `rgba(0,0,0,0.90)` in 10% steps — for dark overlays on light surfaces
-- `rgba(255,255,255,0.10)` through `rgba(255,255,255,0.90)` in 10% steps — for light overlays on dark surfaces
+- `rgba(0,0,0,0.06)` → `rgba(0,0,0,0.90)` in 10% steps — dark overlays on light surfaces
+- `rgba(255,255,255,0.10)` → `rgba(255,255,255,0.90)` in 10% steps — light overlays on dark surfaces
 
 ### Gradient System
 
-No structural gradient tokens observed. Surface hierarchy is solid-color-block throughout — the system relies on its five-tier cream/green surface palette rather than gradients.
+No gradient tokens. Solid color-block throughout — the five-tier cream/green palette carries hierarchy.
 
 ## 3. Typography Rules
 
@@ -123,23 +123,23 @@ No OpenType stylistic sets explicitly activated at `:root`.
 
 ### Principles
 
-- **Tight negative tracking (`-0.01em`)** is applied almost universally — the entire product reads slightly compressed, which gives SoDoSans its confident presence without feeling squeezed.
-- **Weight shifts carry hierarchy, not size shifts.** H1 and H2 share the same 24px/36px size; only weight (600 vs 400) and color (Starbucks-Green vs Text Black) separate them.
-- **Size tokens use rem, anchored to `1rem = 10px`** on this site (via a `font-size: 62.5%` root trick). So `1.6rem` = 16px, `2.4rem` = 24px, etc. The scale is semantic (textSize-1 through textSize-10), not arbitrary pixel values.
-- **Context-specific typeface swaps** — serif on Rewards, script on Careers — are deliberate and localized. Never mix them with the primary sans within the same surface.
-- **Body text never goes pure black** — it sits at `rgba(0,0,0,0.87)` to match the warm-neutral canvas temperature.
+- **Tight tracking (`-0.01em`)** is near-universal — slightly compressed, confident without feeling squeezed.
+- **Weight carries hierarchy, not size.** H1 and H2 share 24px/36px; weight (600 vs 400) and color (Starbucks-Green vs Text Black) separate them.
+- **Size tokens are rem, `1rem = 10px`** (via a `font-size: 62.5%` root trick): `1.6rem` = 16px, `2.4rem` = 24px. Semantic scale (textSize-1 to textSize-10), not arbitrary pixels.
+- **Typeface swaps** — serif on Rewards, script on Careers — are localized. Never mix with the primary sans on one surface.
+- **Body text never goes pure black** — `rgba(0,0,0,0.87)` matches the warm-neutral canvas temperature.
 
 ### Note on Font Substitutes
 
-SoDoSans is proprietary to Starbucks (licensed from House Industries, not publicly available). Reasonable open-source substitutes:
+SoDoSans is proprietary (House Industries, not public). Open-source substitutes:
 
-- **Inter** (Google Fonts) — similar humanist geometric proportions, wide weight range
+- **Inter** (Google Fonts) — humanist geometric proportions, wide weight range
 - **Manrope** — slightly rounder, similar confident feel
 - **Nunito Sans** — warmer, good for a "café" brand substitute
 
 If substituting, verify the tight `-0.01em` / `-0.16px` tracking still reads well; some open-source fonts need `-0.005em` instead.
 
-Lander Tall (the Rewards serif) is custom — open-source substitutes: **Iowan Old Style** (already in fallback), **Lora**, or **Source Serif Pro**. Kalam (Careers script) is available on Google Fonts directly.
+Lander Tall is custom: **Iowan Old Style** (already in fallback), **Lora**, or **Source Serif Pro**. Kalam is on Google Fonts directly.
 
 ## 4. Component Stylings
 
@@ -185,21 +185,21 @@ Lander Tall (the Rewards serif) is custom — open-source substitutes: **Iowan O
 - Background: `#ffffff`
 - Text: `#00754A`
 - Border: `1px solid #ffffff`
-- Used when the surface behind the button is the dark green House Green band — white button with green text instead of a filled green pill on green bg
+- For House Green bands: white button, green text — not a green pill on green
 
 **6. Outlined on Dark — "Learn more / Order now"**
 
 - Background: transparent
 - Text: `#ffffff`
 - Border: `1px solid #ffffff`
-- Used on dark-green feature bands for secondary action paired with a white filled CTA
+- On dark-green bands, paired with a white filled CTA
 
 **7. Consent Agree (dark-green variant)**
 
 - Background: `rgb(0, 130, 72)` (a specific variant green used in the cookie-consent module)
 - Text: `#ffffff`
 - No border, `50px` radius, `7px 16px` padding, 14px / weight 400
-- Slightly brighter than Green Accent — reserved for the consent-banner Agree action
+- Brighter than Green Accent; consent-banner Agree only
 
 **8. Frap — Floating Circular Order Button**
 
@@ -210,7 +210,7 @@ Lander Tall (the Rewards serif) is custom — open-source substitutes: **Iowan O
 - Fixed bottom-right, `-0.8rem` touch offset for extra tap comfort
 - Shadow stack: base `0 0 6px rgba(0,0,0,0.24)` + ambient `0 8px 12px rgba(0,0,0,0.14)`
 - Active state: ambient shadow fades to `0 8px 12px rgba(0,0,0,0)`
-- This is the product's signature elevation element — it floats over every scrolled surface
+- Signature elevation element — floats over every scrolled surface
 
 **9. Full-width Feedback Tab — "Provide feedback"**
 
@@ -219,7 +219,7 @@ Lander Tall (the Rewards serif) is custom — open-source substitutes: **Iowan O
 - Radius: `12px 12px 0px 0px` (top-rounded only)
 - Padding: `8px 16px`
 - Font: 14px, weight 400
-- Positioned fixed bottom-right-inside, attached to the viewport edge
+- Fixed bottom-right-inside, attached to the viewport edge
 
 ### Cards & Containers
 
@@ -234,7 +234,7 @@ Lander Tall (the Rewards serif) is custom — open-source substitutes: **Iowan O
 
 - Background: illustrated photography fills the card (no solid bg)
 - Radius: similar to cards (`~12px`, slightly tighter on corners)
-- Shadow: lighter than default card — these are treated like physical cards laid on the canvas
+- Shadow lighter than default card — physical cards on the canvas
 - Labeled by category above the card grid (Spring, Thank You, Birthday, Celebration, Mother's Day, Appreciation, Encouragement, Milestones, Anytime)
 
 **Rewards Status Cards (Rewards page signature)**
@@ -282,7 +282,7 @@ Lander Tall (the Rewards serif) is custom — open-source substitutes: **Iowan O
 **Option Icon (checkbox/radio)**
 
 - Padding: `3px` inner
-- Uses the checked-input cubic-bezier animation above (a slightly "springy" 2.32 overshoot curve)
+- Uses the checked-input curve above (springy 2.32 overshoot)
 
 ### Navigation
 
@@ -306,11 +306,11 @@ Lander Tall (the Rewards serif) is custom — open-source substitutes: **Iowan O
 
 ### Image Treatment
 
-- **Hero photography**: Product photos (beverages in clear glass with colored backgrounds — coral, sage, warm amber) occupy ~40vw of a split-hero layout; text occupies the other 60vw (`--headerCrateProportion: 40vw` / `--contentCrateProportion: 60vw`)
-- **Gift card illustrations**: Each card is a distinct illustrated photograph (painted-feel, hand-drawn-looking, warm color palette). Never generic generated graphics.
-- **Rewards ceremony imagery**: Photographs of Starbucks Rewards App screens held in-hand, angled compositions — product-in-context photography.
-- **Menu thumbnails**: Square or 4:3 product photography with clean white/cream backdrops, slight soft drop-shadow around the glass.
-- **Image fade-in**: `opacity 0.3s ease-in` transition on image load (`--imageFadeTransition`).
+- **Hero photography**: product photos (beverages in clear glass on coral, sage, warm amber) take ~40vw of a split hero; text the other 60vw (`--headerCrateProportion: 40vw` / `--contentCrateProportion: 60vw`)
+- **Gift card illustrations**: a distinct illustrated photograph per card (painted, hand-drawn feel, warm palette). Never generic generated graphics.
+- **Rewards ceremony imagery**: Rewards App screens held in-hand, angled — product-in-context.
+- **Menu thumbnails**: square or 4:3 product photography on clean white/cream, slight soft shadow around the glass.
+- **Image fade-in**: `opacity 0.3s ease-in` on load (`--imageFadeTransition`).
 
 ### Feature Band (dark-green hero strip)
 
@@ -330,11 +330,11 @@ Full-width `#1E3932` (House Green) band with:
 
 ### Cookie Consent Module
 
-Dark-green modal card at top of page with "Agree" (green-filled) and "Manage preferences" (outlined) buttons. Appears on first visit; dismissible.
+Dark-green modal at top of page: "Agree" (green-filled) and "Manage preferences" (outlined). First visit only; dismissible.
 
 ### Product Detail Components (PDP signature cluster)
 
-A repeating component cluster used on menu product pages (e.g., `/menu/product/40498/iced` for a drink detail, `/menu/product/.../nutrition` for nutrition facts). These extend the component inventory without changing tokens.
+Menu product-page cluster (e.g., `/menu/product/40498/iced`, `/menu/product/.../nutrition`). Extends the inventory without changing tokens.
 
 **Size Options Selector**
 
@@ -370,9 +370,9 @@ A repeating component cluster used on menu product pages (e.g., `/menu/product/4
 - Text: `#00754A` (Green Accent)
 - Border: `1.5px solid #00754A`
 - Radius: `50px` (full pill)
-- Padding: `14px 40px` (generously larger than default pills — this is a secondary primary action)
+- Padding: `14px 40px` — larger than default pills; a secondary primary action
 - Label: "Customize" with a gold sparkle ✨ icon inset left
-- Used for: entering the drink-customization flow after size/milk selection
+- Enters customization after size/milk selection
 
 **Add to Order Button (PDP)**
 
@@ -381,7 +381,7 @@ A repeating component cluster used on menu product pages (e.g., `/menu/product/4
 - Radius: `50px`
 - Padding: `14px 32px`
 - Pinned top-right of product card and/or aligned right within the store-availability band
-- Same scale(0.95) active behavior as other primary CTAs
+- Same `scale(0.95)` active state as other primary CTAs
 
 **Rewards Cost Pill — "200★ item"**
 
@@ -412,7 +412,7 @@ A repeating component cluster used on menu product pages (e.g., `/menu/product/4
 - Right column: "Nutrition" header + label/value rows
 - Each row: nutrient label (Proxima Nova 14/400) on the left, value (e.g., "140 calories", "25g", "205 mg**") on the right, separated by a `1px solid #e7e7e7` hairline below
 - Footnote for caffeine/asterisk markers in 13/400 Text Black Soft at the bottom
-- Reusable pattern for nutrition facts regulation-compliant tables
+- Reusable, regulation-compliant nutrition pattern
 
 **Store Availability Selector**
 
@@ -462,7 +462,7 @@ Rem-based semantic scale (anchored `1rem = 10px`):
 - `--outerGutterMedium: 2.4rem` (24px, tablet)
 - `--outerGutterLarge: 4.0rem` (40px, desktop)
 
-**Universal rhythm constant:** `1.6rem` (16px) appears across every page as the default outer gutter, card padding baseline, and text size 3 body — the system's most frequent spacing unit.
+**Universal rhythm:** `1.6rem` (16px) is the default outer gutter, card padding baseline, and text-3 body — the most frequent spacing unit.
 
 ### Grid & Container
 
@@ -473,7 +473,7 @@ Rem-based semantic scale (anchored `1rem = 10px`):
 
 ### Whitespace Philosophy
 
-Whitespace carries the feeling of "plenty of space in the café." Section padding leans generous (40–64px). Content blocks are separated by whitespace rather than dividers. The cream canvas (`#f2f0eb`) is itself a visual breath between white cards and green feature bands.
+Whitespace feels like "plenty of space in the café." Section padding 40–64px. Blocks separate by whitespace, not dividers. The cream canvas (`#f2f0eb`) breathes between white cards and green feature bands.
 
 ### Border Radius Scale
 
@@ -496,7 +496,7 @@ Whitespace carries the feeling of "plenty of space in the café." Section paddin
 | Gift Card            | Light drop shadow around illustrated photograph                                   | Physical-card feel for gift tiles                     |
 | Starbucks Card (SVC) | `drop-shadow(0 4px 1px rgba(0,0,0,0.11)) drop-shadow(0 0 2px rgba(0,0,0,0.24))`   | Stacked SVG drop shadows for Starbucks Card visuals   |
 
-**Shadow philosophy:** Whisper-soft, layered over solid — the system never reaches for a single heavy drop shadow. Instead, it stacks 2–3 low-alpha shadows with different offsets to simulate real-world ambient + direct lighting. The Frap button is the most elevated element on any page.
+**Shadow philosophy:** whisper-soft, layered over solid. Never one heavy drop shadow — stack 2–3 low-alpha shadows at different offsets for ambient + direct lighting. Frap is the most elevated element on any page.
 
 ### Decorative Depth
 
@@ -551,7 +551,7 @@ Inferred from component width tokens and progressive nav heights:
 - Pill buttons at `7px 16px` padding measure ~32px tall — below 44px WCAG AAA minimum for touch-only surfaces. On mobile, button padding may be visually expanded to meet the minimum.
 - Frap floating circular button at `56px` is well above minimum.
 - Frap uses `--frapTouchOffset: calc(-1 * .8rem)` to extend tap area 8px beyond visual edge.
-- Form float-label inputs grow their label font size on mobile (1.6rem base vs 1.9rem desktop) — easier to tap and read at arm's-length.
+- Form float-label inputs grow their label on mobile (1.6rem base vs 1.9rem desktop) — easier to tap and read at arm's length.
 
 ### Collapsing Strategy
 
@@ -566,7 +566,7 @@ Inferred from component width tokens and progressive nav heights:
 
 - Hero product photography crops tighter vertically on mobile; content becomes the visual anchor
 - Gift-card illustrations preserve aspect ratio; card grid reflows
-- `opacity 0.3s ease-in` fade-in transition on image load (prevents jarring pop-in)
+- `opacity 0.3s ease-in` fade-in on load (prevents pop-in)
 - Rewards app-in-hand photography scales proportionally; never stretches
 
 ## 9. Agent Prompt Guide
@@ -610,7 +610,7 @@ Inferred from component width tokens and progressive nav heights:
 
 ### Iteration Guide
 
-When refining existing screens generated with this design system:
+When refining generated screens:
 
 1. Focus on ONE component at a time
 2. Reference specific color names and hex codes from this document
@@ -622,9 +622,9 @@ When refining existing screens generated with this design system:
 
 ### Known Gaps
 
-- SoDoSans is a proprietary typeface not available on Google Fonts — when implementing publicly, use Inter or Manrope as a substitute and document the swap
-- Lander Tall (Rewards serif) is also custom — substitute with Iowan Old Style, Lora, or Source Serif Pro
-- Specific per-component animation timings beyond the few documented (`--duration: 0.4s`, `--iconTransition: all ease-out 0.2s`, `--expanderDuration: 300ms`) are not captured for every interactive surface
-- Form error-state full styling (red border weight, icon placement) visible on the tint token but not exhaustively extracted
-- Careers-page specific components (cup-name card, search radio grid) are referenced in token names but not covered by this extraction
-- Starbucks Visa Card / Starbucks-Card (SVC) detailed mockup specs are hinted at by `--svcRoundedCorners` and `--svcShadowFilter` tokens but not fully documented
+- SoDoSans is proprietary, not on Google Fonts — publicly, substitute Inter or Manrope and document the swap
+- Lander Tall is custom too — substitute Iowan Old Style, Lora, or Source Serif Pro
+- Per-component timings beyond the few documented (`--duration: 0.4s`, `--iconTransition: all ease-out 0.2s`, `--expanderDuration: 300ms`) are not captured for every interactive surface
+- Form error-state styling (red border weight, icon placement) is visible on the tint token but not exhaustively extracted
+- Careers components (cup-name card, search radio grid) are named in tokens but not covered here
+- SVC mockup specs are hinted at by `--svcRoundedCorners` and `--svcShadowFilter` but not fully documented
