@@ -1,5 +1,5 @@
 /** Pure invite rules shared by the server helpers, pages and tests. */
-import { EXPIRY_DAYS, isExpiryDays, type ExpiryDays } from "./expiry";
+import { EXPIRY_DAYS, type ExpiryDays, isExpiryDays } from "./expiry";
 
 export const INVITE_EXPIRY_DAYS = EXPIRY_DAYS;
 export type InviteExpiryDays = ExpiryDays;

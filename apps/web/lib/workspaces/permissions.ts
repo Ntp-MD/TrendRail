@@ -1,8 +1,8 @@
 /** Workspace permission catalog and role helpers (pure; shared by web/server/tests). */
 import { OWNER_ONLY_PERMISSIONS, WORKSPACE_PERMISSIONS, type WorkspacePermission } from "./rules";
 
-export { WORKSPACE_PERMISSIONS, OWNER_ONLY_PERMISSIONS };
 export type { WorkspacePermission };
+export { OWNER_ONLY_PERMISSIONS, WORKSPACE_PERMISSIONS };
 
 export type WorkspaceRole = {
   name: string;

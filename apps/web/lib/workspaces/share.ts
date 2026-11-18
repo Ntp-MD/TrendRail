@@ -1,5 +1,5 @@
 /** Client share-link expiry options; pure so the UI and tests share one source of truth. */
-import { EXPIRY_DAYS, isExpiryDays, type ExpiryDays } from "./expiry";
+import { EXPIRY_DAYS, type ExpiryDays, isExpiryDays } from "./expiry";
 
 export const SHARE_EXPIRY_DAYS = EXPIRY_DAYS;
 export type ShareExpiryDays = ExpiryDays;

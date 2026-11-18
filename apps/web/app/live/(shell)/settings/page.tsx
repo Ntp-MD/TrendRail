@@ -129,7 +129,11 @@ export default async function SettingsPage({
       showsBusiness ? getBusinessProfileUpdatedAt().catch((): null => null) : Promise.resolve(null),
     ]);
   const workspaceContext =
-    showsWorkspace || section === "data" || section === "profiles" || section === "jobs" || section === "business"
+    showsWorkspace ||
+    section === "data" ||
+    section === "profiles" ||
+    section === "jobs" ||
+    section === "business"
       ? await getWorkspaceContext()
       : null;
   const caps = workspaceCapabilities(workspaceContext?.workspace ?? null);
@@ -405,9 +409,7 @@ export default async function SettingsPage({
                 </div>
               </div>
             ) : (
-              <p className="account-note">
-                สิทธิ์ไม่พอ — ต้องเป็น Editor ขึ้นไปจึงจะแก้ไขข้อมูลธุรกิจได้
-              </p>
+              <p className="account-note">สิทธิ์ไม่พอ — ต้องเป็น Editor ขึ้นไปจึงจะแก้ไขข้อมูลธุรกิจได้</p>
             )
           ) : null}
           <form
@@ -487,8 +489,8 @@ export default async function SettingsPage({
             </button>
           </form>
           <p className="src-detail src-note">
-            ข้อมูลนี้ใช้ประกอบการตอบของ AI เท่านั้น ไม่ถูกส่งออกไปไหน
-            กรอกสินค้า/บริการ กลุ่มเป้าหมาย หรือเป้าหมายอย่างน้อยหนึ่งข้อ
+            ข้อมูลนี้ใช้ประกอบการตอบของ AI เท่านั้น ไม่ถูกส่งออกไปไหน กรอกสินค้า/บริการ กลุ่มเป้าหมาย
+            หรือเป้าหมายอย่างน้อยหนึ่งข้อ
           </p>
         </div>
       ) : null}
@@ -658,10 +660,10 @@ export default async function SettingsPage({
             </div>
             <p className="src-detail src-note">
               TikTok / FB Ads / TikTok Ads need a login session on the owner&rsquo;s machine:{" "}
-              <code>python backend/playwright_login.py</code>, then run the worker. Production cannot show
-              session status (there is no service key in the browser). The Collect action queues
-              only the connectors enabled in <code>COLLECT_CONNECTORS</code>; a profile&rsquo;s
-              keywords choose the search terms, not the connector list.
+              <code>python backend/playwright_login.py</code>, then run the worker. Production
+              cannot show session status (there is no service key in the browser). The Collect
+              action queues only the connectors enabled in <code>COLLECT_CONNECTORS</code>; a
+              profile&rsquo;s keywords choose the search terms, not the connector list.
             </p>
           </div>
 
