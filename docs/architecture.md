@@ -1,0 +1,80 @@
+# Architecture
+
+Current working tree only. Code is the source of truth; this document describes how the parts fit together, not how they were intended to.
+
+## System shape
+
+TrendRail is one dashboard UI served by three deployment variants on Vercel, backed by Supabase, plus a local Python collector stack and two local workers. Collection is manual-only. There is no scheduler.
+
+The pieces:
+
+- `apps/web/` — Next.js 16 App Router UI, the only surface customers see.
+- `apps/worker/` — Node worker for legacy `fetch` and `refresh_views` jobs.
+- `backend/` — Python stdlib API, storage adapter, collector framework, and the Python worker for `collect` jobs.
+- `legacy/` — the original static UI, still served by the Python API on localhost.
+- `supabase/migrations/` — append-only schema history for Postgres, Auth, RLS, and Storage.
+- `data/`, `sessions/` — ignored local runtime data, never committed.
+
+## Web application
+
+`apps/web/app/` holds routes. The real dashboard lives in `app/live/(shell)/` and is shared by prod and mockup: overview, items, ads, archive, ideas, sources, terms, plan, settings, trash, and share. Auth routes, `/retired`, `/privacy`, read-only `share/[token]`, and health/job/export API routes sit alongside it. `app/page.tsx` is the public landing dashboard for the default prod build; in mockup and live it redirects to `/live`.
+
+`apps/web/proxy.ts` is the request gate. It selects the variant from `APP_VARIANT`, adds a request id to every response, and applies the rules for each deployment:
+
+- prod verifies the Supabase session and requires the configured owner or active workspace membership; failures close to 503, 401, or 403. `/api/health` and `/api/share*` are exempt.
+- mockup serves `/live/*` from fixtures with no login and no Supabase; write and export paths are blocked.
+- live is retired by default: `LIVE_RETIRED=1` redirects everything except `/retired` and `/api/health`. Rollback mode is read-only and uses anon read views.
+
+`apps/web/lib/` holds the layers behind the routes. `data/` reads and writes items, counts, jobs, sources, usage, and analysis; `supabase/` provides the server-only admin client and the SSR auth client; `workspaces/` resolves the active workspace, permissions, invites, and shares; `auth/` verifies identity and access; `ai/` wraps Gemini with fixture and rule-based fallbacks, persistence, and a daily quota. `variant.ts` is the single source of the writability rule: only prod may write.
+
+`components/live/` holds shell and dashboard UI. The job overlay in `job-indicator.tsx` polls `/api/jobs/active` through `use-job-progress.ts` and shows percent and an ETA derived from progress samples. UI copy is Thai source text mapped to English through `lib/i18n.ts`; theme and language are client islands over server-rendered markup.
+
+`lib/mock/fixtures.ts` is generated from a read-only prod snapshot by `scripts/generate_fixtures.mjs`. It is fixed data for mockup and offline tests. Do not hand-edit the generated section, and do not publish prod workspace data into it without approval.
+
+## Collection pipeline
+
+There are two manual collection paths, depending on where the job runs:
+
+- **Inline on Vercel** — Search Now calls `lib/collect/run-fetch.ts` through Next `after()`. Standard-library sources such as `youtube` and `gnews` run in-process, write items, and patch job status. Playwright-based sources cannot run there and are re-queued for the local Node worker.
+- **Local Python collector** — `backend/collectors/` is a target-driven framework. `registry.py` is the allowlist; only `gdelt_doc` and `gnews_search` are enabled, both dry-run by default. `quality.py` gates records, `store.py` performs workspace-aware upserts when `COLLECTOR_WRITE_ENABLED=1`, and `worker.py` claims `collect` jobs with lease, retry, and cancel.
+
+The Node worker (`apps/worker/src/index.ts`) handles the remaining job kinds. It polls Supabase `jobs`, heartbeats `worker_status`, claims the oldest `queued` job where `kind != collect`, and drives the local Python API at `LOCAL_API`. It never creates jobs or fetches on a timer.
+
+The Python API (`backend/server.py` over `backend/api/server.py`) is the local collector endpoint and also serves the legacy UI. `backend/db.py` is a urllib PostgREST adapter that maps JSON-file shapes onto tables, threads workspace scope through a `ContextVar`, and controls Supabase strictness with `SUPABASE_STRICT`. `backend/playwright_login.py` performs one-time headed logins for TikTok and Facebook when those collectors are explicitly enabled; sessions live in `sessions/`.
+
+## Data and tenancy
+
+Supabase is the source of truth. Core tables are items, profiles, keyword_stats, source_status, jobs, worker_status, collector records and state, workspace tables and shares, and AI outputs. RLS scopes member reads to the active workspace and gates writes by permission. Jobs, worker status, account invites, shares, and the usage RPC are service-role only. The retired live variant uses anon read views. The full schema, including which migration headers are still marked DRAFT, is in `docs/db.md`.
+
+Workspace scope is enforced in three places: the `ContextVar` in Python, the `X-TrendRail-Workspace` header between workers and the API, and the workspace helpers plus RLS in Next. Every data read adds the active workspace id. Every write checks permission. Limits are three owned and two shared workspaces, mirrored in SQL triggers and web helpers.
+
+## Request and job flow
+
+A prod page request goes through the proxy gate, resolves workspace context from cookies and membership, then reads through the service-role admin client. Writes go through server actions that re-check permission and workspace scope. Mockup resolves the same components with fixture data and never opens a database client.
+
+A job starts in the UI or Settings. The worker claims it, sets a lease, heartbeats, and reports progress. The web poller tracks that id, updates the overlay, and shows a completion toast when the job reaches a terminal state. Cancellation is a request flag checked by the worker; it is limited to collect jobs that are still active.
+
+## Deployment topology
+
+Three Vercel projects share the repository and the same UI: prod carries data and writes, mockup carries fixtures, and live is retired with a health endpoint kept green. There is no `vercel.json`; Vercel settings live in the dashboard. CI runs lint, format, tests, typechecks, and build but has no deploy step.
+
+Local `npm run dev` starts two Next processes on one origin: prod on port 3000 and fixture-only mockup on port 3001 under `/mock`, rewritten by `next.config.ts`. `npm run dev:mockup` starts only the fixture process. The Python API is separate on port 8000. Both workers run on the owner's machine; health monitoring treats an offline worker as a warning, not a failure.
+
+## Boundaries
+
+- Keep the service-role and Gemini keys server-only; never expose them through `NEXT_PUBLIC_`, browser code, or committed env files.
+- Never merge variants. Prod alone is writable; mockup never calls Supabase; live stays retired except for `/api/health`.
+- Fail closed on missing identity, membership, or workspace context.
+- Keep fixture data fixed and isolated from prod.
+- Append migrations; never edit an applied one.
+- Do not add schedulers, new sources, dependencies, auth changes, or public exposure without owner approval.
+- Browser checks run as a separate headless Playwright process in a temporary location; never attach to the owner's browser.
+
+## Related documents
+
+- `docs/core.md` — product and business intent.
+- `docs/db.md` — schema, RLS, and workspace scope.
+- `docs/deploy.md` — variants, environment variables, workers, health, and CI.
+- `docs/design.md` — visual tokens and design reference.
+- `docs/feature-backlog.md` — stalled and planned work.
+- `docs/patch-notes.md` — user-facing release notes.

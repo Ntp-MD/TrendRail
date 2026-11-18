@@ -181,7 +181,7 @@ def _pw_context(playwright, kind: str):
     First run needs one headed login by the owner (stored in user_data_dir)."""
     if not (runtime.PW_SESSIONS / kind).exists():
         return None, (
-            f"{kind}: no login session — run `python backend/pw_login.py {kind}`, "
+            f"{kind}: no login session — run `python backend/playwright_login.py {kind}`, "
             "log in once in the opened browser, then fetch again"
         )
     browser = playwright.chromium.launch_persistent_context(
@@ -331,7 +331,7 @@ def collect_tiktok(q: str, mode: str = "public", max_age_days: int = 0) -> tuple
     hint = (
         "blocked or login wall"
         if mode != "session"
-        else "login expired or blocked — re-run backend/pw_login.py"
+        else "login expired or blocked — re-run backend/playwright_login.py"
     )
     return [], [f"{tag}: no videos{win} ({hint})"]
 

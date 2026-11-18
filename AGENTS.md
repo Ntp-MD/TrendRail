@@ -6,17 +6,24 @@ Code is the source of truth for current behavior.
 
 # Must always read
 
-C:\Users\ITOP\AppData\Roaming\Zed\AGENTS.md
-
 ## Project map
 
 - `apps/web/`: Next.js App Router and three deployment variants.
 - `backend/`: Python API, legacy services, and collector framework; the Python worker runs
   `collect` jobs locally. `apps/worker/` handles legacy `fetch` and `refresh_views` jobs.
 - `legacy/`: static UI still served by the Python API. Keep it unless the owner explicitly
-  requests its removal. Next and legacy CSS are separate copies.
+  requests its removal. Both UIs use the same CSS from `apps/web/public/assets/css`, served
+  to legacy by the Python API at `/assets/css`; legacy-only selectors live in that shared CSS.
 - `supabase/migrations/`: append-only schema history. `data/` and `sessions/` are local,
   ignored runtime data; never commit them or edit generated build output.
+
+## Boundaries
+
+- Keep service-role and AI keys server/worker-only. Never put them in `NEXT_PUBLIC_`, browser code, or committed env files.
+- Fail closed on identity, workspace membership, and scope. Prod is the only writable variant; mockup never calls Supabase; live stays retired except `/api/health`.
+- Collection is manual-only. Do not add schedulers, sources, dependencies, or change framework/toolchain without owner approval.
+- Append migrations; never edit an applied one. No destructive UI or user-data deletion without explicit confirmation.
+- Ask the owner before changing schema/RLS, auth, API contracts, deployment, or public exposure.
 
 ## Local development
 
@@ -27,55 +34,29 @@ C:\Users\ITOP\AppData\Roaming\Zed\AGENTS.md
 - The combined launcher manages a fixture-only Next.js process on the next loopback
   port. For fixture work without a local prod env, run `npm run dev:mockup` by itself.
 
-## Boundaries
-
-- On Vercel, keep `/` mock-only, without Supabase, worker, or network calls.
-  `APP_VARIANT=mockup`
-  serves `/live/*` from fixtures, without login or Supabase. `prod` is the data and write
-  deployment. The `live` deployment is retired with `LIVE_RETIRED=1`; preserve its rollback
-  behavior and `/api/health`. Never merge the variants or put service credentials in mockup
-  or live.
-- Use the same dashboard UI for mockup and prod so presentation and UX/UI audits stay current.
-  When prod UI or data shapes change, update the mockup fixtures and verify the affected mockup
-  screens in the same change. Keep fixture data fixed and mockup writes isolated from prod.
-  Do not publish production workspace data as mockup fixtures without explicit authorization.
-- Prod access uses verified identity and active workspace membership, with the configured
-  owner allowed through. Scope reads and writes to the workspace, enforce permissions, and
-  fail closed. Keep the Supabase service role server/worker-only; never expose it through
-  `NEXT_PUBLIC_`, browser code, or committed environment files.
-- Preserve invite-only account creation, owner-issued account invites, existing-user workspace
-  invites, and revocable, scoped client share links. Do not replace membership checks with
-  legacy invite allowlists or introduce an auth bypass.
-- Collection is manual-only. Collectors run locally, not on Vercel; do not add a scheduler
-  or change source integration without owner approval. Prefer Python stdlib; Playwright is
-  reserved for the existing TikTok and ad collectors.
-- Do not delete user data in `data/`, `sessions/`, or Supabase, or add destructive UI,
-  without explicit confirmation. Never modify an applied migration; append a new one.
-- Do not restore or recreate deleted files without the owner's explicit approval.
-- Ask the owner before adding dependencies or changing the framework/toolchain, schema/RLS/
-  storage, source list, API contract, authentication, public exposure/CORS, deployment,
-  domains, environment settings, or collector integration plan. Ask before business decisions
-  such as keywords, KPIs, content strategy, or LINE OA.
-
 ## Verification
 
 Run what the change touches, and say so when a check fails or is skipped. Tests live on
 fixtures and local adapters — never Supabase. The forced local adapter stays in
-`tests/test_core.py`.
+`tests/python/test_core.py`.
 
 Pick the checks by what changed:
 
-- Python — `python -m unittest discover -s tests`, then `python -m py_compile backend/server.py backend/db.py backend/pw_login.py`.
+- Python — `python -m unittest discover -s tests/python`, then `python -m py_compile backend/server.py backend/db.py backend/playwright_login.py`.
 - Web — `npx tsc --noEmit -p apps/web/tsconfig.json`.
 - Worker — `npm run typecheck`.
-- A module with Node fixtures — `node --test tests/*.test.cjs`.
+- A module with Node fixtures — `node --test tests/node/*.test.cjs`.
 - Build config or shared types — `npm run build`.
 - UI or API — smoke the affected routes and the variants they touch. Use fixtures or
   disposable local data; never write to prod without authorization.
+- i18n — when UI or copy changes, check both languages through the language switch.
+- Mockup — when a feature is added or removed, update its preview fixture and run `npm run audit:mockup`.
 - Docs — confirm the relative links you changed still resolve.
 
 Python Playwright and Chromium are installed. For a browser check, write a separate headless
-script in a temporary location and leave the owner's browser alone.
+script in a temporary location and run it as a background process. Use Playwright's bundled
+Chromium with `headless=True` and a fresh temporary profile. Never attach to the owner's
+browser over CDP, reuse their profile, or open a visible window in their session.
 
 On code changes, run the relevant Biome/Ruff lint and format checks on the files you touched.
 CI runs `npm run lint` and `npm run format:check` over the tree. Windows CRLF creates
@@ -83,3 +64,16 @@ whole-tree format noise, so check touched files and let Linux CI decide.
 
 Report what changed, the exact checks and their results, any owner action needed, and
 whatever is still unfinished.
+
+## Engineering mindset
+
+- Efficiency — make the smallest correct change. Reuse existing modules, tokens, and data before adding new ones.
+- Normalization — keep one source of truth per fact. Generate duplicated constants between runtime and SQL from one spec; never hand-maintain parallel lists.
+- Performance serving — keep first paint stable. Reserve layout and image boxes, prefer server rendering over client work, and run browser checks headless off the owner's session.
+- Clean code — name by purpose, keep one job per function, remove dead paths, and add no speculative abstraction.
+- Best practice — follow each ecosystem's conventions and the committed design system. Verify with the project's checks before reporting done.
+
+## Docs
+
+- Do not write tables in `.md` files. Use prose and lists instead.
+- Write all `.md` files in English only.

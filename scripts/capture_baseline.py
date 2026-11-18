@@ -1,6 +1,6 @@
 """Baseline/parity screenshots for the legacy UI.
 
-Usage: python scripts/capture_baseline.py [--base http://127.0.0.1:8000] [--out baseline-shots]
+Usage: python scripts/capture_baseline.py [--base http://127.0.0.1:8000] [--out baseline-screenshots]
 Requires the local server (`python backend/server.py`) and Playwright chromium.
 """
 
@@ -35,7 +35,7 @@ def capture(page, url, shot_prefix, out, errors):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--base", default="http://127.0.0.1:8000")
-    ap.add_argument("--out", default="baseline-shots")
+    ap.add_argument("--out", default="baseline-screenshots")
     args = ap.parse_args()
 
     out = Path(args.out)
@@ -55,7 +55,7 @@ def main():
             ctx.close()
         browser.close()
 
-    print(f"shots={len(list(out.glob('*.png')))} dir={out}")
+    print(f"screenshots={len(list(out.glob('*.png')))} dir={out}")
     print(f"errors={errors}")
 
 

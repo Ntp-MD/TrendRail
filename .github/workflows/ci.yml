@@ -39,16 +39,16 @@ jobs:
         run: npm run format:check
 
       - name: Python tests
-        run: python -m unittest discover -s tests
+        run: python -m unittest discover -s tests/python
 
       - name: Python compile
-        run: python -m py_compile backend/server.py backend/db.py backend/pw_login.py
+        run: python -m py_compile backend/server.py backend/db.py backend/playwright_login.py
 
       - name: Web typecheck
         run: npx tsc --noEmit -p apps/web/tsconfig.json
 
       - name: Web and worker tests
-        run: node --test tests/*.test.cjs
+        run: node --test tests/node/*.test.cjs
 
       - name: Worker typecheck
         run: npm run typecheck

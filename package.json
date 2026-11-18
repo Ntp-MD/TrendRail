@@ -15,8 +15,9 @@
     "lint": "biome check apps && python -m ruff check backend tests scripts e2e",
     "format": "biome check --write apps && python -m ruff check --fix backend tests scripts e2e && python -m ruff format backend tests scripts e2e",
     "format:check": "biome format apps && python -m ruff format --check backend tests scripts e2e",
-    "test": "python -m unittest discover -s tests",
-    "test:e2e": "python -m unittest discover -s e2e -v"
+    "test": "python -m unittest discover -s tests/python",
+    "test:e2e": "python -m unittest discover -s e2e -v",
+    "audit:mockup": "python scripts/smoke_mockup.py"
   },
   "engines": {
     "node": "22.x"

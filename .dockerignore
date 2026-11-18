@@ -3,7 +3,7 @@
 !.env.example
 data/
 sessions/
-shots/
+screenshots/
 .agents/
 .taste-skill/
 .git/

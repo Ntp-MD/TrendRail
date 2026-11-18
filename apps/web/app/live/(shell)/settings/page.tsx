@@ -658,7 +658,7 @@ export default async function SettingsPage({
             </div>
             <p className="src-detail src-note">
               TikTok / FB Ads / TikTok Ads need a login session on the owner&rsquo;s machine:{" "}
-              <code>python backend/pw_login.py</code>, then run the worker. Production cannot show
+              <code>python backend/playwright_login.py</code>, then run the worker. Production cannot show
               session status (there is no service key in the browser). The Collect action queues
               only the connectors enabled in <code>COLLECT_CONNECTORS</code>; a profile&rsquo;s
               keywords choose the search terms, not the connector list.

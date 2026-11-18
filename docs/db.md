@@ -1,0 +1,106 @@
+# DB
+
+Supabase Postgres is the source of truth. Schema lives in append-only `supabase/migrations/`. This document describes the current tree. Where migration headers disagree with deployed state, the live database wins.
+
+## Migration state
+
+Schema history is append-only in `supabase/migrations/`. Several headers still say DRAFT while `.env.example` records workspaces as applied on 2026-11-15; verify columns against the live database before relying on them.
+
+Append a new migration. Never edit an applied one.
+
+## Core tables
+
+**`profiles`** — `id`, `user_id`, `name`, `keywords text[]`, `sources text[]`, `created_at`, `updated_at`. Unique on `(workspace_id, name)` when workspaces are applied, else `(user_id, name)`. `touch_updated_at()` keeps `updated_at` current.
+
+**`items`** — `id`, `user_id`, `keyword`, `source`, `url`, `canonical_url`, `title`, `body`, `author`, `channel_url`, `score`, `metric`, `views`, `published`, `asset_path`, `created_label`, `archived_at`, `deleted_at`, `created_at`, `updated_at`. Adds `keyword_key` (generated), `record_id` (lineage), and `workspace_id` when those migrations are applied. Soft delete: `archived_at` means archive, `deleted_at` means trash with 7-day retention in code. Unique on `(workspace_id, keyword, canonical_url)` plus a global unique index on `(workspace_id, keyword_key, canonical_url)`, so trashed rows hold their slot. Indexes cover partial feed, source, published, archive and trash, plus GIN `items_title_trgm` and `items_keyword_key_idx`.
+
+Effective source CHECK: `youtube, gnews, tiktok, facebook, fbads, ttads, manual, gdelt`. Metric CHECK: `views, plays, likes`.
+
+**`keyword_stats`** — primary key `(workspace_id, keyword)`, or `(user_id, keyword)` in legacy mode. Holds `total`, `by_source jsonb`, `hot`, `top_terms jsonb`, `suggestions jsonb`, `computed_at`. Recomputed after each fetch.
+
+**`source_status`** — primary key `(workspace_id, source)`, or `(user_id, source)` in legacy mode. Holds `checked_at`, `ok`, `count`, `error`. Effective source CHECK omits `manual` and includes `gdelt`.
+
+**`jobs`** — `id bigserial`, `user_id`, `workspace_id`, `kind`, `status`, `payload jsonb`, `progress`, `total`, `error`, `cancel_requested`, `created_at`, `started_at`, `finished_at`, plus `lease_owner`, `lease_until`, `attempts`, `schedule_key`. Kinds are `fetch` (default), `refresh_views`, `collect`. Statuses run `queued`, `running`, `done`, `error`, `cancelled`. Index `jobs_status_created_idx`. Service-role only.
+
+**`worker_status`** — singleton `id=1`, `last_seen`, `note`. Both workers heartbeat here. Service-role only.
+
+## Collector tables
+
+**`collector_records`** — canonical collector rows. `id`, `user_id`, `workspace_id`, `source`, `connector_id`, `source_item_id`, `record_kind` (`content` or `signal`), `content_type`, `url`, `canonical_url`, `title`, `text_excerpt`, `author_id`, `author_display`, `language`, `market`, `published_at`, `observed_at`, `engagement jsonb`, `numeric_signal`, `signal_unit`, `keywords_matched text[]`, `raw_source_ref jsonb`, `quality_score`, `quality_flags text[]`, `quality_rules_version`, `is_deleted`, `deleted_at`, `created_at`, `updated_at`. Unique on `(workspace_id, source, source_item_id)`. Indexes on `(workspace_id, source, observed_at desc)` and `canonical_url`.
+
+**`collector_item_links`** — `record_id` and `item_id` as cascading FKs, plus `user_id`, `workspace_id`, `keyword`, `connector_id`, `first_seen_at`. Unique on `(record_id, item_id)`; the first keyword wins.
+
+**`collector_state`** — primary key `(workspace_id, connector_id, scope_key)`. Holds `cursor jsonb`, `cache_validators jsonb`, `last_run_at`, `last_status`, `last_error`, `counters jsonb`, `next_due_at`, `updated_at`.
+
+## Workspaces and access
+
+**`workspaces`** — `id`, `name` (1–80 chars), unique `slug`, `owner_id` as a restricting FK, `settings jsonb`, `created_at`, `updated_at`, `deleted_at`. Archiving frees the owner slot. Owner cap 3, shared cap 2.
+
+**`workspace_roles`** — `id`, `workspace_id`, `name` (1–32 chars), `permissions text[]`, `is_system`, `created_at`, unique on `(workspace_id, name)`. Delegable permissions are `items.view`, `items.manage`, `collect.run`, `sources.manage`, `exports.run`, `members.manage`, `sharing.manage`. Owner-only permissions (`roles.manage`, `workspace.settings`, `workspace.delete`, `workspace.transfer`) are web-only and never stored here.
+
+**`workspace_members`** — primary key `(workspace_id, user_id)`, with `role_id`, `is_owner`, `status` (`active` or `removed`), `invited_by`, `joined_at`. The owner has `role_id=null`. One owner per workspace; identity and ownership are immutable.
+
+**`workspace_invites`** — hashed token, optional email lock, `role_id`, `expires_at`, `used_at`, `revoked_at`, `created_by`. Owner-only RLS.
+
+**`account_invites`** — hashed token, nullable `email`, `claimed_by`, `claimed_at`, `expires_at`, `used_at`, `revoked_at`. Service-role only.
+
+**`workspace_shares`** — hashed token, `workspace_id`, `keyword_scope text[]`, `expires_at`, `allow_downloads`, `revoked_at`, `last_viewed_at`, `view_count`. Expiry options are 3, 7, 15, and 30 days. Service-role only.
+
+Triggers enforce limits and invariants. `provision_workspace()` seeds system roles `admin` (all 7 delegable permissions), `editor` (5), and `viewer` (`items.view`), plus the owner membership. `workspaces_guard`, `workspace_members_guard`, and `workspace_invites_guard` reject owner transfer, owner removal, role mismatch, and cap breaches using error codes `workspace_limit_owned` and `workspace_limit_shared`. Permission helpers are `is_workspace_member(uuid)`, `is_workspace_owner(uuid)`, and `has_workspace_permission(uuid,text)`, all `security definer` and `stable`.
+
+## Views, functions, storage
+
+- `live_items` is a read-only projection of `items` where `deleted_at is null`, with no `user_id` or `workspace_id`, granted to `anon`. The retired live variant uses it.
+- `live_source_status` exposes `source`, `checked_at`, `ok`, `count`, `error`, granted to `anon`.
+- `v_keyword_totals` and `v_workspace_keyword_totals` are aggregates with `security_invoker=true`, so RLS still applies. The workspace view is granted to `authenticated`.
+- `workspace_usage(uuid)` is a plpgsql `stable security definer` function that estimates the workspace share of table sizes across 9 tables. It is revoked from `public` and granted to `service_role` only.
+- Storage bucket `thumbnails` is private. Policy `own thumbnails` restricts authenticated users to folder `<auth.uid()>`; the app uploads and reads via service role under `<user_id>/<filename>`.
+
+## RLS model
+
+- Member reads use `is_workspace_member(workspace_id)` on data tables.
+- Write permissions are split: `items.manage` covers items and collector records/links; `sources.manage` covers profiles, keyword_stats, source_status, and collector_state.
+- Workspace management writes are owner-only: workspaces, roles, members, invites.
+- `ai_outputs` grants members `select` through `ai_outputs_ws_read`; all writes use service role.
+- `jobs`, `worker_status`, `account_invites`, `workspace_shares`, and the `workspace_usage` RPC are service-role only.
+- `live_items` and `live_source_status` are the only anon read paths.
+- When workspaces are off, legacy `own ...` policies key on `user_id = auth.uid()`. Workspace scoping is gated by `WORKSPACES_ENABLED='1' && appVariant()==='prod'`; other variants stay in legacy owner mode.
+
+## How the app reaches the DB
+
+- `backend/db.py` is a stdlib `urllib` PostgREST adapter. It upserts in chunks with `resolution=merge-duplicates` and selects paged at 1000. `set_workspace_id()` sets a `ContextVar`; `workspace_filter()` appends `workspace_id=eq.<id>`; `scope_conflict()` re-keys conflict targets for workspace scope. `SUPABASE_STRICT=1` re-raises errors; `0` falls back to `data/*.json`. `created_label_supported()` probes the column and strips it from writes when absent. Thumbnails go through `/storage/v1/object/thumbnails/<user_id>/<filename>`.
+- `backend/api/server.py` sets the workspace scope from the `X-TrendRail-Workspace` header on every request before dispatch.
+- `apps/web/lib/supabase/server.ts` provides a cached `supabaseAdmin()` using the service role for prod, or the anon key when `APP_VARIANT=live && LIVE_READ_ANON=1`.
+- `apps/web/lib/supabase/ssr.ts` uses the anon key plus cookies for user auth sessions.
+- `apps/web/lib/data/read-tables.ts` selects `items` and `source_status` versus `live_items` and `live_source_status`.
+- `apps/web/lib/workspaces/` holds `activeWorkspaceId()`, `requireWorkspacePermission()`, and `writeScope()` in `scoped.ts`, the `trendrail-workspace` cookie in `selection.ts`, and limits and role catalog in `limits.ts` and `permissions.ts`. All data reads add `.eq('workspace_id', activeWorkspaceId())`.
+
+## Collector writes
+
+`backend/collectors/store.py` gates all writes on `COLLECTOR_WRITE_ENABLED=1` and `db.configured()`. It upserts `collector_records`, `items`, `collector_item_links`, `collector_state`, and `source_status`, then patches item score/metric and `record_id`. Conflict keys are `user_id,source,source_item_id` for records (workspace-scoped), `user_id,keyword_key,canonical_url` for items with `ignore-duplicates`, and `record_id,item_id` for links. Keywords union; existing items refresh only score and metric; trashed URLs are never relinked. `job_cancel_check()` polls `cancel_requested` at most every 2 seconds; `job_progress()` writes progress and total best-effort. `dry_run.run()` appends JSONL evidence to `data/reports/` regardless of writes.
+
+## Jobs and workers
+
+`createFetchJob`, `createRefreshJob`, and `createCollectJob` live in `apps/web/lib/data/jobs.ts`. `backend/collectors/job.py` validates collect payloads: only `mode='manual'`, keyword at most 120 characters, `max_records` from 1 to 100, quality rules version matching `QUALITY_RULES_VERSION`, and `dry_run` required when writes are disabled. `apps/web/lib/job-feedback.ts` defines terminal statuses. Cancel is limited to `collect` jobs that are queued or running.
+
+The Node worker (`apps/worker/src/index.ts`) claims `kind != collect`; the Python worker (`backend/collectors/worker.py`) claims `kind = collect`. Both recover expired leases, increment attempts on claim, honor `cancel_requested`, retry to `queued` until `WORKER_MAX_ATTEMPTS=3`, then mark `error`. No scheduler creates jobs; `schedule_key` is unused.
+
+## AI outputs
+
+`ai_outputs` keys on `(workspace_id, kind, scope_key)`. Kinds are `conclusion`, `content`, `plan`, `usage`, `profile`, `quota`, `swot`.
+
+- `conclusion` — `kw:<key>|days:<n>|<YYYY-MM-DD>`
+- `content` — `item:<id>|style:<style>|format:<format>`
+- `plan` — `plan:<id>|step:<step>`
+- `usage` — `YYYY-MM-DD`, payload `{count: n}`
+- `profile` and `quota` — `default`
+- `swot` — conclusion-style fingerprint requiring `|days:` and a trailing date
+
+`AI_QUOTA_LIMIT=20` LLM calls per workspace per day, shared across conclusion, content, and plan. The daily `usage` row counts them. `workspace_usage()` supplies the byte-footprint display with `maxBytes` from the `quota` row. Mockup reads fixtures and never touches this table.
+
+## Operational rules
+
+- Never write to Supabase from tests or fixture generation; tests force the JSON adapter in `tests/python/test_core.py`.
+- Keep the service-role key server/worker-only.
+- Do not delete user data in `data/`, `sessions/`, or Supabase without explicit confirmation.
+- New columns, tables, RLS changes, or source lists need owner approval before a migration is written.
