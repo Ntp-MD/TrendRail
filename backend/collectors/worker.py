@@ -54,31 +54,42 @@ def _user() -> str:
 
 
 def report_source_connections() -> None:
-    """Upsert local Playwright session status for each workspace session source.
+    """Upsert local Playwright session status for every active workspace of the owner.
 
-    Only booleans and timestamps are reported: no cookies, keys, or session
-    contents ever leave the machine. A failure here is logged, never fatal — a
-    connection report must not stop the worker from claiming collect jobs.
+    A standalone worker has no workspace ContextVar, so resolve memberships through
+    the service role instead. Only booleans and timestamps are reported: no cookies,
+    keys, or session contents ever leave the machine. A failure here is logged, never
+    fatal — a connection report must not stop the worker from claiming collect jobs.
     """
     try:
-        workspace = db.workspace_id()
-        if not workspace:
+        memberships = (
+            db._request(
+                "GET",
+                f"workspace_members?select=workspace_id&user_id=eq.{_user()}&status=eq.active",
+            )
+            or []
+        )
+        if not memberships:
             return
         now = _now()
-        rows = []
-        for source_id, folder in SESSION_DIRS.items():
-            present = (SESSIONS_ROOT / folder).exists()
-            rows.append(
-                {
-                    "workspace_id": workspace,
-                    "source_id": source_id,
-                    "status": "connected" if present else "needs_setup",
-                    "setup_kind": "session",
-                    "connected_at": now if present else None,
-                    "updated_at": now,
-                }
-            )
-        db._upsert("source_connections", rows, on_conflict="workspace_id,source_id")
+        for membership in memberships:
+            workspace = membership.get("workspace_id")
+            if not workspace:
+                continue
+            rows = []
+            for source_id, folder in SESSION_DIRS.items():
+                present = (SESSIONS_ROOT / folder).exists()
+                rows.append(
+                    {
+                        "workspace_id": workspace,
+                        "source_id": source_id,
+                        "status": "connected" if present else "needs_setup",
+                        "setup_kind": "session",
+                        "connected_at": now if present else None,
+                        "updated_at": now,
+                    }
+                )
+            db._upsert("source_connections", rows, on_conflict="workspace_id,source_id")
     except Exception as exc:  # noqa: BLE001 - status reporting must not stop the worker
         print(f"source connection report failed: {exc}", file=sys.stderr, flush=True)
 

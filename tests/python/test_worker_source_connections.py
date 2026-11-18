@@ -6,11 +6,16 @@ import pathlib
 import sys
 import unittest
 from unittest.mock import patch
+from urllib.parse import quote
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "backend"))
 
 from collectors import worker
 
+USER_ID = "user+1@example.com"
+MEMBERSHIPS_PATH = (
+    f"workspace_members?select=workspace_id&user_id=eq.{quote(USER_ID)}&status=eq.active"
+)
 SAFE_KEYS = {
     "workspace_id",
     "source_id",
@@ -22,13 +27,17 @@ SAFE_KEYS = {
 
 
 class ReportSourceConnectionsTests(unittest.TestCase):
-    def report(self, present_folders):
-        calls = []
+    def report(self, memberships, present_folders=()):
+        requests = []
+        upserts = []
         checked = []
 
         def fake_request(method, path, payload=None, prefer="", **_kwargs):
-            calls.append((method, path, payload, prefer))
-            return None
+            requests.append((method, path, payload, prefer))
+            return memberships if path.startswith("workspace_members?") else None
+
+        def fake_upsert(table, rows, on_conflict):
+            upserts.append((table, rows, on_conflict))
 
         def fake_exists(self):
             checked.append(str(self).replace("\\", "/"))
@@ -36,55 +45,82 @@ class ReportSourceConnectionsTests(unittest.TestCase):
 
         with (
             patch.object(worker.db, "_request", fake_request),
-            patch.object(worker.db, "workspace_id", lambda: "ws-1"),
+            patch.object(worker.db, "_upsert", fake_upsert),
+            patch.object(worker.db, "user_id", lambda: USER_ID),
             patch.object(pathlib.Path, "exists", fake_exists),
         ):
             worker.report_source_connections()
-        return calls, checked
+        return {"requests": requests, "upserts": upserts, "checked": checked}
 
     @staticmethod
-    def rows(calls):
-        return [row for call in calls for row in call[2]]
+    def rows(upserts):
+        return [row for _table, rows, _conflict in upserts for row in rows]
 
-    def row_for(self, calls, source_id):
-        return next(row for row in self.rows(calls) if row["source_id"] == source_id)
+    def test_two_memberships_produce_upserts_for_both_workspaces(self):
+        result = self.report(
+            [{"workspace_id": "ws-1"}, {"workspace_id": "ws-2"}],
+            present_folders={"tiktok"},
+        )
+
+        upserts = result["upserts"]
+        self.assertTrue(upserts, "expected a source_connections upsert")
+        rows = self.rows(upserts)
+        self.assertEqual(len(rows), 4)
+        pairs = {(row["workspace_id"], row["source_id"]) for row in rows}
+        self.assertEqual(
+            pairs,
+            {
+                ("ws-1", "tiktok"),
+                ("ws-1", "fbads"),
+                ("ws-2", "tiktok"),
+                ("ws-2", "fbads"),
+            },
+        )
+        for table, _rows, conflict in upserts:
+            self.assertEqual(table, "source_connections")
+            self.assertEqual(conflict, "workspace_id,source_id")
+
+    def test_no_memberships_produces_no_upsert(self):
+        result = self.report([])
+
+        self.assertEqual(result["upserts"], [])
+        # The worker still queries memberships; it just has nothing to write.
+        request_paths = [path for _method, path, _payload, _prefer in result["requests"]]
+        self.assertIn(MEMBERSHIPS_PATH, request_paths)
+
+    def test_queries_active_memberships_for_configured_user(self):
+        result = self.report([{"workspace_id": "ws-1"}])
+
+        self.assertEqual(result["requests"], [("GET", MEMBERSHIPS_PATH, None, "")])
 
     def test_maps_sources_to_session_folders(self):
-        _, checked = self.report({"tiktok"})
+        result = self.report([{"workspace_id": "ws-1"}], present_folders={"tiktok"})
 
-        self.assertTrue(any(path.endswith("sessions/tiktok") for path in checked))
-        self.assertTrue(any(path.endswith("sessions/facebook") for path in checked))
+        self.assertTrue(any(p.endswith("sessions/tiktok") for p in result["checked"]))
+        self.assertTrue(any(p.endswith("sessions/facebook") for p in result["checked"]))
 
     def test_present_session_is_connected_absent_needs_setup(self):
-        calls, _ = self.report({"tiktok"})
+        result = self.report([{"workspace_id": "ws-1"}], present_folders={"tiktok"})
+        rows = self.rows(result["upserts"])
 
-        tiktok = self.row_for(calls, "tiktok")
-        fbads = self.row_for(calls, "fbads")
+        tiktok = next(row for row in rows if row["source_id"] == "tiktok")
+        fbads = next(row for row in rows if row["source_id"] == "fbads")
         self.assertEqual(tiktok["status"], "connected")
         self.assertIsNotNone(tiktok["connected_at"])
         self.assertEqual(fbads["status"], "needs_setup")
         self.assertIsNone(fbads["connected_at"])
 
     def test_payload_has_only_safe_keys(self):
-        calls, _ = self.report({"tiktok", "facebook"})
+        result = self.report([{"workspace_id": "ws-1"}], present_folders={"tiktok", "facebook"})
+        rows = self.rows(result["upserts"])
 
-        rows = self.rows(calls)
-        self.assertTrue(rows)
+        self.assertEqual(len(rows), 2)
         for row in rows:
             self.assertEqual(set(row), SAFE_KEYS)
             self.assertEqual(row["workspace_id"], "ws-1")
             self.assertEqual(row["setup_kind"], "session")
-        self.assertNotIn("cookie", str(calls).lower())
-        self.assertNotIn("api_key", str(calls).lower())
-
-    def test_upserts_on_workspace_source_conflict_target(self):
-        calls, _ = self.report(set())
-
-        method, path, _rows, prefer = calls[-1]
-        self.assertEqual(method, "POST")
-        # The PK is a generated id, so merge must target the real unique key.
-        self.assertEqual(path, "source_connections?on_conflict=workspace_id%2Csource_id")
-        self.assertIn("resolution=merge-duplicates", prefer)
+        self.assertNotIn("cookie", str(result["upserts"]).lower())
+        self.assertNotIn("api_key", str(result["upserts"]).lower())
 
 
 if __name__ == "__main__":
