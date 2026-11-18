@@ -10,8 +10,8 @@ import { ThemeToggle } from "@/components/live/theme-toggle";
 import { PasswordInput } from "@/components/login/password-input";
 import { SubmitButton } from "@/components/submit-button";
 import { canAppAccess } from "@/lib/auth/app-access";
-import { COOKIE_NOTICE_COOKIE, COOKIE_NOTICE_VALUE } from "@/lib/cookie-notice";
 import { DEFAULT_NEXT, loginPath, safeNext } from "@/lib/auth/next";
+import { COOKIE_NOTICE_COOKIE, COOKIE_NOTICE_VALUE } from "@/lib/cookie-notice";
 import { tr } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n-server";
 import { createSupabaseServerClient } from "@/lib/supabase/ssr";
@@ -120,7 +120,9 @@ export default async function LoginPage({
           <div className="login-brand-bottom">
             <div className="login-brand-foot">
               <span>TrendRail 0.7</span>
-              <span><T th="คอนโซลเจ้าของ" /></span>
+              <span>
+                <T th="คอนโซลเจ้าของ" />
+              </span>
             </div>
             <CookieNotice variant="brand" initialVisible={noticeVisible} />
           </div>
@@ -129,18 +131,26 @@ export default async function LoginPage({
         <section className="login-main" aria-labelledby="login-title">
           <div className="login-topbar">
             <div className="login-topbar-control">
-              <span className="login-topbar-label"><T th="ภาษา" /></span>
+              <span className="login-topbar-label">
+                <T th="ภาษา" />
+              </span>
               <LanguageToggle compact />
             </div>
             <div className="login-topbar-control">
-              <span className="login-topbar-label"><T th="ลักษณะการแสดงผล" /></span>
+              <span className="login-topbar-label">
+                <T th="ลักษณะการแสดงผล" />
+              </span>
               <ThemeToggle />
             </div>
           </div>
           <div className="card login-card">
             <div className="login-card-head">
-              <h2 id="login-title"><T th="เข้าสู่ระบบสู่ TrendRail" /></h2>
-              <p><T th="เข้าสู่ระบบด้วยรหัสผ่านที่เจ้าของให้" /></p>
+              <h2 id="login-title">
+                <T th="เข้าสู่ระบบสู่ TrendRail" />
+              </h2>
+              <p>
+                <T th="เข้าสู่ระบบด้วยรหัสผ่านที่เจ้าของให้" />
+              </p>
             </div>
 
             {reset ? (
@@ -189,7 +199,9 @@ export default async function LoginPage({
             {googleEnabled ? (
               <>
                 <div className="login-divider">
-                  <span><T th="หรือ" /></span>
+                  <span>
+                    <T th="หรือ" />
+                  </span>
                 </div>
                 <form action={signInWithGoogle} className="login-form">
                   <input type="hidden" name="next" value={target} />
@@ -223,7 +235,9 @@ export default async function LoginPage({
             )}
 
             <details className="login-reset">
-              <summary><T th="ลืมรหัสผ่าน?" /></summary>
+              <summary>
+                <T th="ลืมรหัสผ่าน?" />
+              </summary>
               <form action={requestPasswordReset} className="login-form">
                 <label>
                   <T th="อีเมล" />
@@ -235,7 +249,9 @@ export default async function LoginPage({
               </form>
             </details>
 
-            <p className="chart-note"><T th="ใหม่ที่นี่? ขอคำเชิญจากเจ้าของ" /></p>
+            <p className="chart-note">
+              <T th="ใหม่ที่นี่? ขอคำเชิญจากเจ้าของ" />
+            </p>
 
             <div className="login-demo">
               <span className="login-demo-label">

@@ -172,9 +172,7 @@ function JobProgressOverlay({
   const [samples, setSamples] = useState<{ progress: number; at: number }[]>([]);
   const lastId = useRef(job.id);
 
-  const shown = preview
-    ? { ...job, status: "running", progress: 2, total: 4 }
-    : job;
+  const shown = preview ? { ...job, status: "running", progress: 2, total: 4 } : job;
 
   useEffect(() => {
     if (lastId.current !== shown.id) {
@@ -182,9 +180,7 @@ function JobProgressOverlay({
       setSamples([]);
     }
     if (preview || shown.total <= 0) return;
-    setSamples((current) =>
-      [...current, { progress: shown.progress, at: Date.now() }].slice(-8),
-    );
+    setSamples((current) => [...current, { progress: shown.progress, at: Date.now() }].slice(-8));
   }, [preview, shown.id, shown.progress, shown.total]);
 
   const percent =
@@ -220,12 +216,7 @@ function JobProgressOverlay({
           <strong>{statusLabel}</strong>
           <small>{keyword || t("งานเก็บข้อมูล")}</small>
         </span>
-        <button
-          className="job-overlay-close"
-          type="button"
-          onClick={onClose}
-          aria-label={t("ปิด")}
-        >
+        <button className="job-overlay-close" type="button" onClick={onClose} aria-label={t("ปิด")}>
           ✕
         </button>
       </div>
