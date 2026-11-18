@@ -60,6 +60,8 @@ Missing:
 
 ## Questions for review
 
+- permission to use pc user when want to use playwright local search for gathering
+- หรือจะให้ user ที่ใช้งานหน้าเว็บยิง task งานที่ใช้ playwright โดยใช้ pc owner website collect data and save to database ของ account ผู้ใช้ที่ไม่ใช่ owner (optional) ถ้าเราจะใช้ api key กลาง ที่เชื่อมอยู่แล้วแค่แบ่ง
 - Who pays: SMEs or agencies? Per workspace or per seat?
 - Does 599 mean a one-time setup fee or a monthly service?
 - Should gating start at AI Suggest Implementation or at the quota?

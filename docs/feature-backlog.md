@@ -1,12 +1,11 @@
 ## Stall pending
 
-- หรือจะให้ user ที่ใช้งานหน้าเว็บยิง task งานที่ใช้ playwright โดยใช้ pc owner website collect data and save to database ของ account ผู้ใช้ที่ไม่ใช่ owner (optional) ถ้าเราจะใช้ api key กลาง ที่เชื่อมอยู่แล้วแค่แบ่ง
-- permission to use pc user when want to use playwright local search for gathering
+- landing page for presentaion platform include pricing
 - select one or multi items content and let analyzed by preset direct
 - Generate content from a plan and choose a writing style, plus content plan flow F1–F3 — LLM free tier and UI work only.
 - SWOT / STP / Chart of Product — computed from collected data plus LLM.
 - Business Center (pick three things for AI to handle) and feature-unlock gating — engineering work only.
-- Monitor a specific target by URL with a Playwright scout at intervals such as every 30 minutes; on update, alert and send the detail link.
+- Monitor a specific target seeking คู่แข่งเราอาจจะใส่ link web for scout at intervals such as every 30 minutes; on update, alert and send the detail link.
 - Alerts and notifications to email — free SMTP.
 
 Free but fragile (accept the risk before building):
