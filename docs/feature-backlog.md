@@ -1,5 +1,6 @@
 ## Stall pending
 
+- select one or multi items content and let analyzed by preset direct
 - Generate content from a plan and choose a writing style, plus content plan flow F1–F3 — LLM free tier and UI work only.
 - SWOT / STP / Chart of Product — computed from collected data plus LLM.
 - Business Center (pick three things for AI to handle) and feature-unlock gating — engineering work only.
