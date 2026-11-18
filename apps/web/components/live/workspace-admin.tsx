@@ -10,6 +10,7 @@ import {
   inviteWorkspaceMember,
   leaveWorkspace,
   removeWorkspaceMember,
+  renameWorkspace,
   restoreOwnedWorkspace,
   revokeAccountInviteAction,
   revokeShareLink,
@@ -256,6 +257,28 @@ export async function WorkspaceAdmin({
                 <T th="ใช้ workspace ที่คุณเป็นเจ้าของครบ 3/3 แล้ว — เก็บถาวร workspace เก่าก่อนจึงจะสร้างใหม่ได้" />
               </p>
             )}
+
+            {workspace.isOwner ? (
+              <form action={renameWorkspace} className="workspace-form">
+                <b>
+                  <T th="เปลี่ยนชื่อ workspace" />
+                </b>
+                <input type="hidden" name="id" value={workspace.workspaceId} readOnly />
+                <label>
+                  <T th="ชื่อ workspace ใหม่" />
+                  <input
+                    name="name"
+                    required
+                    maxLength={80}
+                    defaultValue={workspace.name}
+                    placeholder={tr(lang, "ชื่อ workspace ใหม่")}
+                  />
+                </label>
+                <SubmitButton pendingTh="กำลังบันทึก…">
+                  <T th="บันทึกชื่อใหม่" />
+                </SubmitButton>
+              </form>
+            ) : null}
           </div>
 
           <div className="card" id="workspace-quota">

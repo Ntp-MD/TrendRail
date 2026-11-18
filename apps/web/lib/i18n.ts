@@ -437,6 +437,8 @@ export const EN: Record<string, string> = {
   "กู้ workspace กลับมาแล้ว": "Workspace restored",
   "Workspace ที่เก็บถาวร": "Archived workspaces",
   "ชื่อ workspace": "Workspace name",
+  "เปลี่ยนชื่อ workspace": "Rename workspace",
+  บันทึกชื่อใหม่: "Save name",
   "เช่น ITOPPLUS": "e.g. ITOPPLUS",
   "ใช้ workspace ที่คุณเป็นเจ้าของครบ 3/3 แล้ว — เก็บถาวร workspace เก่าก่อน":
     "All 3/3 owned workspaces are in use — archive an old workspace first",
