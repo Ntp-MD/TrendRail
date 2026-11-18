@@ -5,6 +5,8 @@
     "apps/*"
   ],
   "scripts": {
+    "ruflo": "ruflo",
+    "ruflo:setup": "node scripts/setup-ruflo.mjs",
     "dev": "node scripts/dev.mjs prod",
     "dev:mockup": "node scripts/dev.mjs mockup",
     "dev:prod": "node scripts/dev.mjs prod",
@@ -26,6 +28,7 @@
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.7",
+    "ruflo": "3.77.2",
     "supabase": "^3.2.0"
   }
 }
