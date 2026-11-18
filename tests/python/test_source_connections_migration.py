@@ -35,9 +35,7 @@ class SourceConnectionsMigrationTest(unittest.TestCase):
 
     def test_setup_kind_check_is_append_only(self) -> None:
         self.assertIn("alter table public.source_connections", self.setup_kind_sql)
-        self.assertIn(
-            "check (setup_kind in ('none', 'session', 'byok'))", self.setup_kind_sql
-        )
+        self.assertIn("check (setup_kind in ('none', 'session', 'byok'))", self.setup_kind_sql)
         for value in ("none", "session", "byok"):
             with self.subTest(value=value):
                 self.assertIn(f"'{value}'", self.setup_kind_sql)
