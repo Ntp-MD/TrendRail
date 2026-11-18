@@ -9,6 +9,10 @@ Code is the source of truth for current behavior.
 - Work on `main` only. Never create, switch to, or work in a git worktree, and never move the
   session to another directory. Make all changes in the single working tree at the repo root.
   This overrides any workflow that would otherwise isolate work in a branch or worktree.
+- Shared stylesheets (`variables`, `base`, `component`, `layout`, `cookie`) are mounted only in
+  `apps/web/app/layout.tsx`. Never add these `<link rel="stylesheet">` tags to a page or route
+  layout: React unmounts them on client navigation, leaving a frame with browser-default body
+  margin and no flex rules (a full-page layout shift). `tests/node/css_loading.test.cjs` enforces this.
 
 # Must always read
 
