@@ -9,7 +9,7 @@ import { createFetchJob } from "@/lib/data/jobs";
 import { logEvent } from "@/lib/log-event";
 import { flashToast } from "@/lib/toast";
 import { assertWritable } from "@/lib/variant";
-import { activeWorkspaceId, requireWorkspacePermission } from "@/lib/workspaces/scoped";
+import { requireWorkspacePermission, writeScope } from "@/lib/workspaces/scoped";
 
 /** stdlib Search Now channels the Vercel inline collector runs (no browser needed). */
 const INLINE_SOURCES = new Set(["youtube", "gnews"]);
@@ -45,14 +45,17 @@ export async function enqueueFetch(form: FormData): Promise<void> {
   // to done — so the `?job=<id>` poll shows progress without a local worker. Profile
   // fetches and any Playwright sources still go through the external worker unchanged.
   if (q && sources.some((source) => INLINE_SOURCES.has(source))) {
-    const workspaceId = await activeWorkspaceId();
+    // Capture the write scope in request context: after() runs outside it. The inline
+    // collector needs both ids to stamp items.user_id (NOT NULL) and items.workspace_id.
+    const scope = await writeScope();
     after(async () => {
       await runInlineFetch({
         jobId: id,
         q,
         sources,
         maxAgeDays: max_age_days,
-        workspaceId,
+        workspaceId: scope.workspaceId,
+        ownerId: scope.ownerId,
       });
     });
   }

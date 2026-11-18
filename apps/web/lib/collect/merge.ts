@@ -42,6 +42,7 @@ export async function mergeItems(
   newItems: CollectedItem[],
   keyword: string,
   workspaceId: string | null,
+  ownerId: string,
 ): Promise<MergeResult> {
   const errors: string[] = [];
   const client = supabaseAdmin();
@@ -107,7 +108,7 @@ export async function mergeItems(
 
   if (!survivors.length) return { added: 0, duplicates, errors };
 
-  const rows = survivors.map((item) => itemRow(item, keyword));
+  const rows = survivors.map((item) => itemRow(item, keyword, workspaceId, ownerId));
   const onConflict = itemsConflictKey(workspaceId);
   const { error: upsertError } = await client
     .from("items")
@@ -121,9 +122,15 @@ export async function mergeItems(
 }
 
 /** Shape one collected item into the `items` table row (mirrors `db._item_row`). */
-function itemRow(item: CollectedItem, keyword: string) {
+function itemRow(
+  item: CollectedItem,
+  keyword: string,
+  workspaceId: string | null,
+  ownerId: string,
+) {
   const canonical = item.canonical_url || canonicalUrl(item.url || "") || item.url;
-  const metric = ["views", "plays", "likes", "none"].includes(item.metric) ? item.metric : null;
+  // Keep in sync with the items_metric_check constraint and db.METRICS ("none" -> null).
+  const metric = ["views", "plays", "likes"].includes(item.metric) ? item.metric : null;
   const created =
     item.created_at && !Number.isNaN(Date.parse(item.created_at))
       ? new Date(item.created_at).toISOString()
@@ -133,6 +140,9 @@ function itemRow(item: CollectedItem, keyword: string) {
       ? new Date(item.published).toISOString()
       : null;
   return {
+    // items.user_id is NOT NULL; the workspace owner owns the row (mirrors db._item_row).
+    user_id: ownerId,
+    ...(workspaceId ? { workspace_id: workspaceId } : {}),
     keyword,
     source: item.source,
     url: item.url,

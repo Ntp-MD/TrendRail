@@ -27,6 +27,7 @@ export type InlineFetchScope = {
   sources: string[];
   maxAgeDays: number;
   workspaceId: string | null;
+  ownerId: string;
 };
 
 function nowIso(): string {
@@ -42,7 +43,7 @@ async function patchJob(jobId: number, body: Record<string, unknown>): Promise<v
  * job so the polling UI shows it rather than hanging.
  */
 export async function runInlineFetch(scope: InlineFetchScope): Promise<void> {
-  const { jobId, q, workspaceId } = scope;
+  const { jobId, q, workspaceId, ownerId } = scope;
   const selected = scope.sources.length ? scope.sources : ["youtube"];
   const inlineSources = selected.filter((source) => INLINE_SOURCES.has(source));
   const workerSources = selected.filter((source) => !INLINE_SOURCES.has(source));
@@ -76,7 +77,7 @@ export async function runInlineFetch(scope: InlineFetchScope): Promise<void> {
     await patchJob(jobId, { progress: done, total: inlineSources.length });
   }
 
-  const merged = await mergeItems(items, q, workspaceId);
+  const merged = await mergeItems(items, q, workspaceId, ownerId);
   errors.push(...merged.errors);
 
   // Hand any Playwright sources back to the external worker: shrink the payload to just
@@ -95,8 +96,11 @@ export async function runInlineFetch(scope: InlineFetchScope): Promise<void> {
     return;
   }
 
+  // A collect that wrote nothing but hit errors is a failure, not a success: the polling
+  // toast keys off status, so leaving it "done" would report a phantom success.
+  const failed = merged.added === 0 && errors.length > 0;
   await patchJob(jobId, {
-    status: "done",
+    status: failed ? "error" : "done",
     finished_at: nowIso(),
     progress: inlineSources.length,
     total: inlineSources.length,
