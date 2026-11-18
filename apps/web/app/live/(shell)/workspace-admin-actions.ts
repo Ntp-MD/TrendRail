@@ -298,13 +298,16 @@ export async function renameWorkspace(form: FormData): Promise<void> {
   const id = text(form, "id");
   const name = text(form, "name").slice(0, 80);
   if (!id || !name) redirect("/live/settings?workspaceError=name");
-  const { error } = await supabaseAdmin()
+  const { data, error } = await supabaseAdmin()
     .from("workspaces")
     .update({ name })
     .eq("id", id)
     .eq("owner_id", context.accountId)
-    .is("deleted_at", null);
-  if (error) redirect("/live/settings?workspaceError=workspace");
+    .is("deleted_at", null)
+    .select("id");
+  // PostgREST returns error:null even when zero rows matched (stale tab, archived row,
+  // or a non-owner POST), so an empty result must not be reported as a success.
+  if (error || !data?.length) redirect("/live/settings?workspaceError=workspace");
   await flashToast("Workspace renamed");
   revalidatePath("/live", "layout");
   redirect("/live/settings?workspaceRenamed=1");

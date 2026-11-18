@@ -435,6 +435,7 @@ export const EN: Record<string, string> = {
   // workspace admin
   "เก็บ workspace เข้าคลังแล้ว": "Workspace archived",
   "กู้ workspace กลับมาแล้ว": "Workspace restored",
+  "เปลี่ยนชื่อ workspace แล้ว": "Workspace renamed",
   "Workspace ที่เก็บถาวร": "Archived workspaces",
   "ชื่อ workspace": "Workspace name",
   "เปลี่ยนชื่อ workspace": "Rename workspace",

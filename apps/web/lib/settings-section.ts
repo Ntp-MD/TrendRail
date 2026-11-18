@@ -27,6 +27,7 @@ export type SettingsResponseFlags = {
   workspaceError?: string | null;
   workspaceArchived?: boolean | string | null;
   workspaceRestored?: boolean | string | null;
+  workspaceRenamed?: boolean | string | null;
   shareLink?: string | null;
   collect?: boolean | string | null;
   cancel?: boolean | string | null;
@@ -62,7 +63,8 @@ export function resolveSettingsSection(
     hasValue(flags.accountInvite) ||
     hasValue(flags.workspaceError) ||
     hasValue(flags.workspaceArchived) ||
-    hasValue(flags.workspaceRestored)
+    hasValue(flags.workspaceRestored) ||
+    hasValue(flags.workspaceRenamed)
   ) {
     return "workspace";
   }

@@ -64,6 +64,7 @@ export async function WorkspaceAdmin({
   workspaceError,
   workspaceArchived,
   workspaceRestored,
+  workspaceRenamed,
   focus,
 }: {
   workspace: WorkspaceMembership;
@@ -76,6 +77,7 @@ export async function WorkspaceAdmin({
   workspaceError?: string;
   workspaceArchived?: string;
   workspaceRestored?: string;
+  workspaceRenamed?: string;
   /** Filled by the focused Settings sections; omitted for the legacy full-page fallback. */
   focus?: "workspace" | "share";
 }) {
@@ -166,6 +168,11 @@ export async function WorkspaceAdmin({
             {workspaceRestored ? (
               <p className="chart-note">
                 <T th="กู้ workspace กลับมาแล้ว" />
+              </p>
+            ) : null}
+            {workspaceRenamed ? (
+              <p className="chart-note">
+                <T th="เปลี่ยนชื่อ workspace แล้ว" />
               </p>
             ) : null}
 
@@ -263,7 +270,7 @@ export async function WorkspaceAdmin({
                 <b>
                   <T th="เปลี่ยนชื่อ workspace" />
                 </b>
-                <input type="hidden" name="id" value={workspace.workspaceId} readOnly />
+                <input type="hidden" name="id" value={workspace.workspaceId} />
                 <label>
                   <T th="ชื่อ workspace ใหม่" />
                   <input

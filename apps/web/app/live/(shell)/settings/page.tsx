@@ -81,6 +81,7 @@ export default async function SettingsPage({
     workspaceError?: string;
     workspaceArchived?: string;
     workspaceRestored?: string;
+    workspaceRenamed?: string;
     passwordSet?: string;
     passwordError?: string;
   }>;
@@ -96,6 +97,7 @@ export default async function SettingsPage({
     workspaceError: sp.workspaceError,
     workspaceArchived: sp.workspaceArchived,
     workspaceRestored: sp.workspaceRestored,
+    workspaceRenamed: sp.workspaceRenamed,
     shareLink: sp.shareLink,
     collect: sp.collect,
     cancel: sp.cancel,
@@ -284,6 +286,7 @@ export default async function SettingsPage({
           workspaceError={sp.workspaceError}
           workspaceArchived={sp.workspaceArchived}
           workspaceRestored={sp.workspaceRestored}
+          workspaceRenamed={sp.workspaceRenamed}
         />
       ) : null}
 

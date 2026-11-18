@@ -1,4 +1,5 @@
-// Owner-scoped workspace rename: the action must update only the owner's active workspace.
+// Owner-scoped workspace rename: the action must update only the owner's active workspace,
+// and must never report success when no row was actually changed.
 // Loads the real server action with mocked server modules; no network, no Supabase.
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -30,7 +31,9 @@ function load(mocks = {}) {
 function harness({ accountId = "owner-1", isOwner = true } = {}) {
   const calls = [];
   const toasts = [];
+  const revalidated = [];
   let updateError = null;
+  let updateRows = [{ id: "row-1" }];
   const chain = {
     update: (body) => {
       calls.push(["update", body]);
@@ -44,10 +47,16 @@ function harness({ accountId = "owner-1", isOwner = true } = {}) {
       calls.push(["is", column, value]);
       return chain;
     },
-    then: (resolve, reject) => Promise.resolve({ error: updateError }).then(resolve, reject),
+    select: (columns) => {
+      calls.push(["select", columns]);
+      return chain;
+    },
+    then: (resolve, reject) => Promise.resolve({ data: updateRows, error: updateError }).then(resolve, reject),
   };
   const actions = load({
-    "next/cache": { revalidatePath: () => {} },
+    "next/cache": {
+      revalidatePath: (path, type) => revalidated.push([path, type]),
+    },
     "next/headers": { cookies: async () => ({ set: () => {}, delete: () => {} }) },
     "next/navigation": {
       redirect: (url) => {
@@ -95,7 +104,11 @@ function harness({ accountId = "owner-1", isOwner = true } = {}) {
       }),
     },
   });
-  return { actions, calls, toasts, setUpdateError: (e) => { updateError = e; } };
+  return {
+    actions, calls, toasts, revalidated,
+    setUpdateError: (e) => { updateError = e; },
+    setUpdateRows: (rows) => { updateRows = rows; },
+  };
 }
 
 function form(id, name) {
@@ -114,12 +127,13 @@ test("renames with owner and active-workspace guards", async () => {
   const { actions, calls } = harness();
   await assert.rejects(
     () => actions.renameWorkspace(form("ws-1", "  New Name  ")),
-    /REDIRECT:\/live\/settings/,
+    /REDIRECT:\/live\/settings\?workspaceRenamed=1/,
   );
   assert.equal(updatePayload(calls).name, "New Name");
   assert.ok(calls.some(([op, col, val]) => op === "eq" && col === "id" && val === "ws-1"));
   assert.ok(calls.some(([op, col, val]) => op === "eq" && col === "owner_id" && val === "owner-1"));
   assert.ok(calls.some(([op, col]) => op === "is" && col === "deleted_at"));
+  assert.ok(calls.some(([op, col]) => op === "select" && col === "id"));
 });
 
 test("empty name redirects without a DB write", async () => {
@@ -137,8 +151,40 @@ test("long name is truncated to 80 chars", async () => {
   assert.equal(updatePayload(calls).name.length, 80);
 });
 
-test("member context still scopes to that account id", async () => {
-  const { actions, calls } = harness({ accountId: "member-2", isOwner: false });
+test("success flashes toast, revalidates layout, and redirects with renamed flag", async () => {
+  const { actions, toasts, revalidated } = harness();
   await assert.rejects(() => actions.renameWorkspace(form("ws-1", "Name")), /REDIRECT/);
+  assert.deepEqual(toasts, [["Workspace renamed", undefined]]);
+  assert.deepEqual(revalidated, [["/live", "layout"]]);
+});
+
+test("DB error redirects to workspaceError without a success toast", async () => {
+  const { actions, toasts, setUpdateError } = harness();
+  setUpdateError(new Error("db down"));
+  await assert.rejects(
+    () => actions.renameWorkspace(form("ws-1", "Name")),
+    /REDIRECT:\/live\/settings\?workspaceError=workspace/,
+  );
+  assert.deepEqual(toasts, []);
+});
+
+test("zero matched rows never report success (stale tab or archived workspace)", async () => {
+  const { actions, toasts, setUpdateRows } = harness();
+  setUpdateRows([]);
+  await assert.rejects(
+    () => actions.renameWorkspace(form("ws-1", "Name")),
+    /REDIRECT:\/live\/settings\?workspaceError=workspace/,
+  );
+  assert.deepEqual(toasts, []);
+});
+
+test("member submit is blocked behaviorally when the owner predicate matches no row", async () => {
+  const { actions, toasts, calls, setUpdateRows } = harness({ accountId: "member-2", isOwner: false });
+  setUpdateRows([]); // the DB returns no row because owner_id <> 'member-2'
+  await assert.rejects(
+    () => actions.renameWorkspace(form("ws-1", "Name")),
+    /REDIRECT:\/live\/settings\?workspaceError=workspace/,
+  );
   assert.ok(calls.some(([op, col, val]) => op === "eq" && col === "owner_id" && val === "member-2"));
+  assert.deepEqual(toasts, []);
 });

@@ -63,6 +63,7 @@ test("legacy flags infer their focused consumer in plan order", () => {
   assert.equal(resolveSettingsSection(null, { workspaceError: "limit" }), "workspace");
   assert.equal(resolveSettingsSection(null, { workspaceArchived: true }), "workspace");
   assert.equal(resolveSettingsSection(null, { workspaceRestored: true }), "workspace");
+  assert.equal(resolveSettingsSection(null, { workspaceRenamed: true }), "workspace");
   assert.equal(resolveSettingsSection(null, { shareLink: "tok" }), "share");
   assert.equal(resolveSettingsSection(null, { collect: "1" }), "jobs");
   assert.equal(resolveSettingsSection(null, { cancel: "1" }), "jobs");
