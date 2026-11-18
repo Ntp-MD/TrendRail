@@ -1,6 +1,6 @@
 import "server-only";
 
-import { MOCK_JOBS, MOCK_QUEUED_JOB } from "@/lib/mock/fixtures";
+import { MOCK_JOBS, MOCK_QUEUED_JOB, MOCK_STALE_JOB } from "@/lib/mock/fixtures";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { appVariant } from "@/lib/variant";
 import { activeWorkspaceId } from "@/lib/workspaces/scoped";
@@ -141,9 +141,9 @@ export type RecentJob = {
 };
 
 export async function listRecentJobs(limit = 5): Promise<RecentJob[]> {
-  // Mockup: serve fixture jobs, no Supabase.
+  // Mockup: serve fixture jobs, no Supabase. The stale row exercises Discard.
   if (appVariant() === "mockup")
-    return [MOCK_QUEUED_JOB, ...MOCK_JOBS].slice(0, limit) as RecentJob[];
+    return [MOCK_STALE_JOB, MOCK_QUEUED_JOB, ...MOCK_JOBS].slice(0, limit) as RecentJob[];
   const userId = process.env.SUPABASE_USER_ID;
   if (!userId) return [];
   const workspaceId = await activeWorkspaceId();

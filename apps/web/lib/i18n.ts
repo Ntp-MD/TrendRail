@@ -405,6 +405,10 @@ export const EN: Record<string, string> = {
   ลองตรวจสถานะคิวอีกครั้ง: "Retry queue status",
   "มีสัญญาณจาก worker งานยังรอคิว": "Worker heartbeat detected. This job is still queued.",
   "ยังไม่มีสัญญาณล่าสุดจาก worker": "No recent worker heartbeat.",
+  "ไม่มี worker": "Worker offline",
+  เช็กครั้งล่าสุด: "Last seen",
+  ทิ้งงาน: "Discard",
+  "งานนี้รันไม่ได้เพราะไม่มี worker": "This job cannot run without a worker.",
   "งานนี้ต้องใช้ Python collector worker บนเครื่องเจ้าของ":
     "This job needs the Python collector worker on the owner's computer.",
   "งานนี้ต้องใช้ Node worker และ Python API บนเครื่องเจ้าของ":

@@ -37,6 +37,18 @@ test("regeneration cannot overwrite hand-maintained previews", () => {
   assert.ok(fixtures.includes("Hand-maintained preview fixtures"));
 });
 
+test("stale-job fixture is exported and wired into the mockup queue", () => {
+  const previews = fs.readFileSync(path.join(web, "lib/mock/previews.ts"), "utf8");
+  assert.match(previews, /export const MOCK_STALE_JOB\b/, "previews.ts must export MOCK_STALE_JOB");
+  const jobs = fs.readFileSync(path.join(web, "lib/data/jobs.ts"), "utf8");
+  const listRecentJobs = jobs.slice(jobs.indexOf("export async function listRecentJobs"));
+  assert.match(
+    listRecentJobs,
+    /\bMOCK_STALE_JOB\b/,
+    "the mockup branch of listRecentJobs must reference MOCK_STALE_JOB",
+  );
+});
+
 test("every mockup page is covered by the smoke audit", () => {
   const pages = [];
   for (const dir of walk(path.join(web, "app/live"))) {

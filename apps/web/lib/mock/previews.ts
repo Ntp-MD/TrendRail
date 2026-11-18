@@ -31,6 +31,22 @@ export const MOCK_QUEUED_JOB = {
   created_at: "2026-11-15T09:00:00Z",
 };
 
+/**
+ * Stale fetch job: queued with no lease and no worker ever claiming it, so the
+ * mockup can show the Discard control and the worker-health notice together.
+ */
+export const MOCK_STALE_JOB = {
+  id: 105,
+  kind: "fetch",
+  status: "queued",
+  progress: 0,
+  total: 0,
+  error: null,
+  created_at: "2026-11-17T14:30:00Z",
+  lease_until: null,
+  cancel_requested: false,
+};
+
 /** Fixed AI summary shown in mockup instead of calling the LLM. */
 export const MOCK_AI_CONCLUSION: AiConclusion = {
   issues: [

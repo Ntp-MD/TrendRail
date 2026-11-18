@@ -6,9 +6,9 @@ import { getBusinessProfile, PROFILE_KIND } from "@/lib/ai/store";
 import { isOwner } from "@/lib/auth/owner";
 import { getVerifiedUser } from "@/lib/auth/verified-user";
 import { getCounts } from "@/lib/data/counts";
-import { listRecentJobs, type RecentJob } from "@/lib/data/jobs";
+import { getQueueHealth, listRecentJobs, type RecentJob } from "@/lib/data/jobs";
 import { getSampleMetadata, listProfiles, sourceLabel } from "@/lib/data/live";
-import { canCancel } from "@/lib/job-feedback";
+import { canCancel, canDiscard } from "@/lib/job-feedback";
 import { resolveSettingsSection } from "@/lib/settings-section";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { appVariant, isWritable } from "@/lib/variant";
@@ -22,6 +22,7 @@ import {
   collectProfile,
   createProfile,
   deleteProfile,
+  discardJob,
   importItems,
   pruneOld,
   saveBusinessProfileAction,
@@ -141,6 +142,7 @@ export default async function SettingsPage({
 
   let jobs: RecentJob[] = [];
   let jobsUnavailable = false;
+  let queueHealth: Awaited<ReturnType<typeof getQueueHealth>> = { online: false, lastSeen: null };
   if (isFallback || section === "jobs") {
     try {
       jobs = await listRecentJobs(5);
@@ -148,7 +150,19 @@ export default async function SettingsPage({
       // The jobs migration may not be applied yet; keep the rest of Settings usable.
       jobsUnavailable = true;
     }
+    try {
+      queueHealth = await getQueueHealth();
+    } catch {
+      // Keep the offline default: a failed heartbeat read still explains a stale queue.
+    }
   }
+
+  const lastSeenLabel = ((): string | null => {
+    if (!queueHealth.lastSeen) return null;
+    const parsed = new Date(queueHealth.lastSeen);
+    if (Number.isNaN(parsed.getTime())) return null;
+    return parsed.toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" });
+  })();
 
   const accountName: string = verified.name || "—";
   const accountEmail = verified.email || "—";
@@ -503,6 +517,23 @@ export default async function SettingsPage({
             </h3>
             <span className="chart-note">Latest 5</span>
           </div>
+          <p className="account-note queue-health" data-online={queueHealth.online}>
+            {queueHealth.online ? (
+              <T th="มีสัญญาณจาก worker งานยังรอคิว" />
+            ) : (
+              <>
+                <T th="ไม่มี worker" />
+                {lastSeenLabel ? (
+                  <>
+                    {" · "}
+                    <T th="เช็กครั้งล่าสุด" /> {lastSeenLabel}
+                  </>
+                ) : null}
+                {" — "}
+                <T th="งานนี้รันไม่ได้เพราะไม่มี worker" />
+              </>
+            )}
+          </p>
           {sp.cancel ? (
             <p className="account-note">
               Cancellation requested for job #{sp.cancel}. The worker stops at its next checkpoint.
@@ -530,42 +561,66 @@ export default async function SettingsPage({
                   </tr>
                 </thead>
                 <tbody>
-                  {jobs.map((job) => (
-                    <tr key={job.id}>
-                      <td>#{job.id}</td>
-                      <td>
-                        <T
-                          th={
-                            job.kind === "fetch"
-                              ? "เริ่มค้นหาด้วยตนเอง"
-                              : job.kind === "refresh_views"
-                                ? "รีเฟรชยอดวิว"
-                                : "งานเก็บข้อมูล"
-                          }
-                        />
-                      </td>
-                      <td>{job.status}</td>
-                      <td>{job.total > 0 ? `${job.progress}/${job.total}` : "—"}</td>
-                      <td className="job-error" title={job.error ?? undefined}>
-                        {job.error ?? "—"}
-                      </td>
-                      <td>
-                        {canCancel(job) ? (
-                          <form
-                            action={preview ? undefined : cancelJob}
-                            hidden={!caps.collect && !preview}
-                          >
-                            <input type="hidden" name="id" value={job.id} />
-                            <button className="mini-btn danger" type="submit" disabled={preview}>
-                              Cancel
-                            </button>
-                          </form>
-                        ) : (
-                          "—"
-                        )}
-                      </td>
-                    </tr>
-                  ))}
+                  {jobs.map((job) => {
+                    const cancellable = canCancel(job);
+                    const discardable = canDiscard(job, queueHealth.online);
+                    return (
+                      <tr key={job.id}>
+                        <td>#{job.id}</td>
+                        <td>
+                          <T
+                            th={
+                              job.kind === "fetch"
+                                ? "เริ่มค้นหาด้วยตนเอง"
+                                : job.kind === "refresh_views"
+                                  ? "รีเฟรชยอดวิว"
+                                  : "งานเก็บข้อมูล"
+                            }
+                          />
+                        </td>
+                        <td>{job.status}</td>
+                        <td>{job.total > 0 ? `${job.progress}/${job.total}` : "—"}</td>
+                        <td className="job-error" title={job.error ?? undefined}>
+                          {job.error ?? "—"}
+                        </td>
+                        <td>
+                          <div className="row-actions">
+                            {cancellable ? (
+                              <form
+                                action={preview ? undefined : cancelJob}
+                                hidden={!caps.collect && !preview}
+                              >
+                                <input type="hidden" name="id" value={job.id} />
+                                <button
+                                  className="mini-btn danger"
+                                  type="submit"
+                                  disabled={preview}
+                                >
+                                  Cancel
+                                </button>
+                              </form>
+                            ) : null}
+                            {discardable ? (
+                              <form
+                                action={preview ? undefined : discardJob}
+                                hidden={!caps.collect && !preview}
+                              >
+                                <input type="hidden" name="id" value={job.id} />
+                                <button
+                                  className="mini-btn danger"
+                                  type="submit"
+                                  disabled={preview}
+                                >
+                                  <T th="ทิ้งงาน" />
+                                </button>
+                              </form>
+                            ) : null}
+                            {!cancellable && !discardable ? "—" : null}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>

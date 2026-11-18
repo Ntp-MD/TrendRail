@@ -2,12 +2,19 @@
 
 import Link from "next/link";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { cancelActiveJob } from "@/app/live/(shell)/settings/actions";
+import { cancelActiveJob, discardJob } from "@/app/live/(shell)/settings/actions";
 import { useLang, useT } from "@/components/i18n/language-provider";
 import { useJobProgress } from "@/components/live/use-job-progress";
 import { Spinner, SubmitButton } from "@/components/submit-button";
 import { trTemplate } from "@/lib/i18n";
-import { canCancel, type FeedbackJob, jobHref, jobStatusLabel, jobToast } from "@/lib/job-feedback";
+import {
+  canCancel,
+  canDiscard,
+  type FeedbackJob,
+  jobHref,
+  jobStatusLabel,
+  jobToast,
+} from "@/lib/job-feedback";
 
 const JOBS_HREF = "/live/settings?section=jobs";
 
@@ -206,6 +213,14 @@ function JobProgressOverlay({
       : jobStatusLabel(shown.status, lang);
   const keyword = (shown.payload?.keyword ?? shown.payload?.q ?? "").trim();
 
+  // The mockup has no worker; treat an unknown heartbeat as offline for the hint and
+  // discard rule. `job` keeps its real status even though `shown` fakes progress.
+  const workerOnlineShown = preview ? false : workerOnline === true;
+  const noWorker = !workerOnlineShown;
+  const showWorkerHint =
+    (preview || workerOnline !== null) && (noWorker || shown.status === "queued");
+  const discardable = canDiscard(job, workerOnlineShown);
+
   return (
     <div className="job-overlay" id={id} role="status" aria-live="polite">
       <div className="job-overlay-head">
@@ -239,9 +254,15 @@ function JobProgressOverlay({
             : ""}
         </span>
       </div>
-      {!preview && shown.status === "queued" && workerOnline !== null ? (
+      {showWorkerHint ? (
         <p className="job-overlay-hint">
-          {workerOnline ? t("มีสัญญาณจาก worker งานยังรอคิว") : t("ยังไม่มีสัญญาณล่าสุดจาก worker")}{" "}
+          {noWorker ? (
+            <>
+              {t("ไม่มี worker")} — {t("งานนี้รันไม่ได้เพราะไม่มี worker")}
+            </>
+          ) : (
+            t("มีสัญญาณจาก worker งานยังรอคิว")
+          )}{" "}
           {t(
             shown.kind === "collect"
               ? "งานนี้ต้องใช้ Python collector worker บนเครื่องเจ้าของ"
@@ -259,6 +280,18 @@ function JobProgressOverlay({
             <input type="hidden" name="id" value={shown.id} />
             <SubmitButton className="btn btn-ghost">{t("ยกเลิก")}</SubmitButton>
           </form>
+        ) : null}
+        {discardable && (preview || allowCancel) ? (
+          preview ? (
+            <button className="btn btn-ghost" type="button" disabled>
+              {t("ทิ้งงาน")}
+            </button>
+          ) : (
+            <form action={discardJob}>
+              <input type="hidden" name="id" value={shown.id} />
+              <SubmitButton className="btn btn-ghost">{t("ทิ้งงาน")}</SubmitButton>
+            </form>
+          )
         ) : null}
       </div>
       {preview ? <p className="job-overlay-note">{t("คิวตัวอย่าง")}</p> : null}
