@@ -8,6 +8,17 @@ Schema history is append-only in `supabase/migrations/`. Several headers still s
 
 Append a new migration. Never edit an applied one.
 
+## Applying migrations
+
+The Supabase CLI is pinned as a devDependency, so every machine uses the same version. Authenticate the CLI on your own machine; no access token belongs in this repository. Set `DO_NOT_TRACK=1` before CLI commands (`$env:DO_NOT_TRACK=1` in PowerShell) to disable telemetry; this also avoids write-permission failures in sandboxed environments.
+
+- `npx supabase projects list` — find the project ref and confirm the target project.
+- `npx supabase db query --remote=<ref> --file=supabase/migrations/<file>.sql --read-only` — inspect a migration's target before writing.
+- `npx supabase db query --remote=<ref> --file=supabase/migrations/<file>.sql --yes` — apply one migration to that project.
+- `supabase/.temp/` is gitignored. Migration files themselves are committed.
+
+Check the project ref against the `SUPABASE_URL` host in your local env before applying. Migrations from 2026-11-18 add `source_connections` and its `setup_kind` check.
+
 ## Core tables
 
 **`profiles`** — `id`, `user_id`, `name`, `keywords text[]`, `sources text[]`, `created_at`, `updated_at`. Unique on `(workspace_id, name)` when workspaces are applied, else `(user_id, name)`. `touch_updated_at()` keeps `updated_at` current.

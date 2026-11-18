@@ -24,6 +24,7 @@
     "node": "22.x"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.6.7"
+    "@biomejs/biome": "^2.6.7",
+    "supabase": "^3.2.0"
   }
 }
