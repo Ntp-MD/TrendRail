@@ -131,7 +131,6 @@ export async function cancelJob(form: FormData): Promise<void> {
     .update({ cancel_requested: true })
     .eq("id", id)
     .eq(scope.workspaceId ? "workspace_id" : "user_id", scope.workspaceId ?? scope.ownerId)
-    .eq("kind", "collect")
     .in("status", ["queued", "running"]);
   if (error) throw new Error(error.message);
   await flashToast("Cancellation requested");
@@ -151,11 +150,33 @@ export async function cancelActiveJob(form: FormData): Promise<void> {
     .update({ cancel_requested: true })
     .eq("id", id)
     .eq(scope.workspaceId ? "workspace_id" : "user_id", scope.workspaceId ?? scope.ownerId)
-    .eq("kind", "collect")
     .in("status", ["queued", "running"]);
   if (error) throw new Error(error.message);
   await flashToast("Cancellation requested");
   revalidatePath("/live", "layout");
+}
+
+/** Mark a stale job cancelled (never delete the row) when no worker will finish it. */
+export async function discardJob(form: FormData): Promise<void> {
+  assertWritable();
+  await requireWorkspacePermission("collect.run");
+  const scope = await writeScope();
+  const id = Number(form.get("id"));
+  if (!Number.isInteger(id) || id < 1) redirect("/live/settings?section=jobs&error=job");
+  const { error } = await supabaseAdmin()
+    .from("jobs")
+    .update({
+      status: "cancelled",
+      error: "stale: no worker heartbeat; discarded by owner",
+      finished_at: new Date().toISOString(),
+    })
+    .eq("id", id)
+    .eq(scope.workspaceId ? "workspace_id" : "user_id", scope.workspaceId ?? scope.ownerId)
+    .in("status", ["queued", "running"]);
+  if (error) throw new Error(error.message);
+  await flashToast("Job discarded");
+  revalidatePath("/live/settings");
+  redirect(`/live/settings?section=jobs&discard=${id}`);
 }
 
 type ImportItem = {
