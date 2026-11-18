@@ -11,25 +11,20 @@
 
 export type FetchSourceKey = "youtube" | "gnews" | "tiktok" | "fbads" | "ttads";
 
+/** How a source runs; only inline/playwright sources belong to Search Now. */
+export type RunMode = "inline" | "playwright" | "collector";
+
+/** What a user must provide before a source can appear in the picker. */
+export type SetupKind = "none" | "session" | "byok";
+
 export type FetchSource = {
   key: FetchSourceKey;
   label: string;
   detail: string;
   defaultChecked?: boolean;
+  runMode: RunMode;
+  setup: SetupKind;
 };
-
-export const FETCH_SOURCES: FetchSource[] = [
-  {
-    key: "youtube",
-    label: "YouTube",
-    detail: "youtube.com/results · stdlib scrape",
-    defaultChecked: true,
-  },
-  { key: "gnews", label: "Google News", detail: "news.google.com/rss · RSS" },
-  { key: "tiktok", label: "TikTok", detail: "tiktok.com/search · Playwright" },
-  { key: "fbads", label: "FB Ads", detail: "facebook.com/ads/library · Playwright" },
-  { key: "ttads", label: "TikTok Ads", detail: "ads.tiktok.com/creativecenter · Playwright" },
-];
 
 export const SOURCE_LABELS: Record<string, string> = {
   youtube: "YouTube",
@@ -75,6 +70,14 @@ export type RoadmapSource = {
   note: string;
   /** Shown on the source card so users know what to prepare before it can be enabled. */
   req: SourceRequirement;
+  /** Intrinsic pipeline; inline/playwright entries are Search Now fetch sources. */
+  runMode: RunMode;
+  /** Setup required before the worker reports a connection for this source. */
+  setup: SetupKind;
+  /** Picker copy; present only on Search Now fetch sources. */
+  label?: string;
+  detail?: string;
+  defaultChecked?: boolean;
 };
 
 /** Candidate list from docs/reference, with what is actually wired today. */
@@ -86,6 +89,11 @@ export const SOURCE_ROADMAP: RoadmapSource[] = [
     platform: "social",
     note: "Search Now · legacy scrape",
     req: "none",
+    runMode: "inline",
+    setup: "none",
+    label: "YouTube",
+    detail: "youtube.com/results · stdlib scrape",
+    defaultChecked: true,
   },
   {
     id: "gnews",
@@ -94,6 +102,10 @@ export const SOURCE_ROADMAP: RoadmapSource[] = [
     platform: "news",
     note: "Search Now + GNews collector",
     req: "none",
+    runMode: "inline",
+    setup: "none",
+    label: "Google News",
+    detail: "news.google.com/rss · RSS",
   },
   {
     id: "tiktok",
@@ -102,6 +114,10 @@ export const SOURCE_ROADMAP: RoadmapSource[] = [
     platform: "social",
     note: "Search Now · Playwright",
     req: "none",
+    runMode: "playwright",
+    setup: "session",
+    label: "TikTok",
+    detail: "tiktok.com/search · Playwright",
   },
   {
     id: "fbads",
@@ -110,6 +126,10 @@ export const SOURCE_ROADMAP: RoadmapSource[] = [
     platform: "ads",
     note: "Search Now · Playwright",
     req: "none",
+    runMode: "playwright",
+    setup: "session",
+    label: "FB Ads",
+    detail: "facebook.com/ads/library · Playwright",
   },
   {
     id: "ttads",
@@ -118,6 +138,10 @@ export const SOURCE_ROADMAP: RoadmapSource[] = [
     platform: "ads",
     note: "Search Now · Playwright",
     req: "none",
+    runMode: "playwright",
+    setup: "session",
+    label: "TikTok Ads",
+    detail: "ads.tiktok.com/creativecenter · Playwright",
   },
   {
     id: "gdelt",
@@ -126,6 +150,8 @@ export const SOURCE_ROADMAP: RoadmapSource[] = [
     platform: "news",
     note: "Collector worker · provider 429",
     req: "none",
+    runMode: "collector",
+    setup: "none",
   },
   {
     id: "S01",
@@ -134,6 +160,8 @@ export const SOURCE_ROADMAP: RoadmapSource[] = [
     platform: "social",
     note: "Keyword discovery · API",
     req: "account",
+    runMode: "collector",
+    setup: "byok",
   },
   {
     id: "S01b",
@@ -142,6 +170,8 @@ export const SOURCE_ROADMAP: RoadmapSource[] = [
     platform: "social",
     note: "Needs stream processing",
     req: "account",
+    runMode: "collector",
+    setup: "byok",
   },
   {
     id: "S03",
@@ -150,6 +180,8 @@ export const SOURCE_ROADMAP: RoadmapSource[] = [
     platform: "news",
     note: "Rising queries · RSS/CSV",
     req: "byok",
+    runMode: "collector",
+    setup: "byok",
   },
   {
     id: "S04",
@@ -158,6 +190,8 @@ export const SOURCE_ROADMAP: RoadmapSource[] = [
     platform: "news",
     note: "Removed 2026-11-12",
     req: "none",
+    runMode: "collector",
+    setup: "none",
   },
   {
     id: "S05",
@@ -166,6 +200,8 @@ export const SOURCE_ROADMAP: RoadmapSource[] = [
     platform: "social",
     note: "Per-instance access",
     req: "account",
+    runMode: "collector",
+    setup: "byok",
   },
   {
     id: "S06",
@@ -174,6 +210,8 @@ export const SOURCE_ROADMAP: RoadmapSource[] = [
     platform: "social",
     note: "Uploads, not keyword search",
     req: "none",
+    runMode: "collector",
+    setup: "none",
   },
   {
     id: "S07",
@@ -182,6 +220,8 @@ export const SOURCE_ROADMAP: RoadmapSource[] = [
     platform: "data",
     note: "Interest signal · rate-limited",
     req: "byok",
+    runMode: "collector",
+    setup: "byok",
   },
   {
     id: "S08",
@@ -190,6 +230,8 @@ export const SOURCE_ROADMAP: RoadmapSource[] = [
     platform: "data",
     note: "On-demand enrichment",
     req: "byok",
+    runMode: "collector",
+    setup: "byok",
   },
   {
     id: "S09",
@@ -198,6 +240,8 @@ export const SOURCE_ROADMAP: RoadmapSource[] = [
     platform: "data",
     note: "Per-dataset / registered API",
     req: "byok",
+    runMode: "collector",
+    setup: "byok",
   },
   {
     id: "S10",
@@ -206,6 +250,8 @@ export const SOURCE_ROADMAP: RoadmapSource[] = [
     platform: "data",
     note: "Tested routes only",
     req: "byok",
+    runMode: "collector",
+    setup: "byok",
   },
   {
     id: "S11",
@@ -214,6 +260,8 @@ export const SOURCE_ROADMAP: RoadmapSource[] = [
     platform: "ads",
     note: "Manual-first · API approval",
     req: "account",
+    runMode: "collector",
+    setup: "byok",
   },
   {
     id: "S12",
@@ -222,5 +270,22 @@ export const SOURCE_ROADMAP: RoadmapSource[] = [
     platform: "ads",
     note: "Research-first · no assumed API",
     req: "account",
+    runMode: "collector",
+    setup: "byok",
   },
 ];
+
+/**
+ * Search Now picker entries derived from the registry, so a capability change
+ * updates the picker and the Sources page together. Callers keep the same shape.
+ */
+export const FETCH_SOURCES: FetchSource[] = SOURCE_ROADMAP.filter(
+  (entry) => entry.runMode === "inline" || entry.runMode === "playwright",
+).map((entry) => ({
+  key: entry.id as FetchSourceKey,
+  label: entry.label ?? entry.name,
+  detail: entry.detail ?? entry.note,
+  defaultChecked: entry.defaultChecked,
+  runMode: entry.runMode,
+  setup: entry.setup,
+}));
