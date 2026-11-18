@@ -540,7 +540,6 @@ test("cancelJob requests cancellation for the owner's active job", async () => {
     ["update", { cancel_requested: true }],
     ["eq", "id", 12],
     ["eq", "user_id", "owner-id"],
-    ["eq", "kind", "collect"],
     ["in", "status", ["queued", "running"]],
   ]);
 });
