@@ -4,6 +4,12 @@ TrendRail is a social intelligence dashboard for collecting and researching cont
 Preserve the existing product behavior, workspace isolation, and manual collection model.
 Code is the source of truth for current behavior.
 
+## Hard rules
+
+- Work on `main` only. Never create, switch to, or work in a git worktree, and never move the
+  session to another directory. Make all changes in the single working tree at the repo root.
+  This overrides any workflow that would otherwise isolate work in a branch or worktree.
+
 # Must always read
 
 ## Project map
