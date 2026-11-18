@@ -34,10 +34,6 @@ export default async function JoinAccountPage({
 
   return (
     <>
-      <link rel="stylesheet" href="/assets/css/variables.css" />
-      <link rel="stylesheet" href="/assets/css/base.css" />
-      <link rel="stylesheet" href="/assets/css/component.css" />
-      <link rel="stylesheet" href="/assets/css/layout.css" />
       <main className="notice-shell">
         <Link className="notice-brand" href="/">
           <BrandLogo />

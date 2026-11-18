@@ -518,10 +518,6 @@ export default async function MockPage({
 
   return (
     <>
-      <link rel="stylesheet" href="/assets/css/variables.css" />
-      <link rel="stylesheet" href="/assets/css/base.css" />
-      <link rel="stylesheet" href="/assets/css/component.css" />
-      <link rel="stylesheet" href="/assets/css/layout.css" />
       <link rel="stylesheet" href="/assets/css/user-menu.css" />
       <div className="app">
         <aside className="sidebar" aria-label="Primary">

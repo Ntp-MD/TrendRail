@@ -55,14 +55,19 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang={lang} data-theme="light" suppressHydrationWarning>
       <body>
+        {/* Shared base styles live in the root layout so client-side navigation never
+            unmounts them. Route-local <link> tags are removed and re-added by React during
+            navigation, leaving a frame with browser-default body margin and no flex rules —
+            a full-page layout shift when moving between routes with different link sets. */}
+        <link rel="stylesheet" href="/assets/css/variables.css" />
+        <link rel="stylesheet" href="/assets/css/base.css" />
+        <link rel="stylesheet" href="/assets/css/component.css" />
+        <link rel="stylesheet" href="/assets/css/layout.css" />
+        <link rel="stylesheet" href="/assets/css/cookie.css" />
         {/* biome-ignore lint/security/noDangerouslySetInnerHtml: static theme bootstrap; must run before paint so a saved dark theme never flashes light, and applies on routes without the toggle */}
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
         <I18nProvider lang={lang}>
           {children}
-          {/* The notice is client-rendered (localStorage decides visibility), so its stylesheet
-              must ship with the document. Injecting it from the component paints the notice
-              unstyled for a frame on refresh — a giant cookie icon at the bottom of the page. */}
-          <link rel="stylesheet" href="/assets/css/cookie.css" />
           <CookieNotice initialVisible={noticeVisible} />
         </I18nProvider>
       </body>

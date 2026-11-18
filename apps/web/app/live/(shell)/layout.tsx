@@ -87,10 +87,6 @@ export default async function LiveLayout({ children }: { children: ReactNode }) 
 
   return (
     <>
-      <link rel="stylesheet" href="/assets/css/variables.css" />
-      <link rel="stylesheet" href="/assets/css/base.css" />
-      <link rel="stylesheet" href="/assets/css/component.css" />
-      <link rel="stylesheet" href="/assets/css/layout.css" />
       <link rel="stylesheet" href="/assets/css/user-menu.css" />
       <a className="skip-link" href="#live-content">
         Skip to content

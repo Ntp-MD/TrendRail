@@ -35,10 +35,6 @@ export default async function CompleteInvitePage({
   if (invite?.state !== "valid" || !invite.email) {
     return (
       <main className="client-shell">
-        <link rel="stylesheet" href="/assets/css/variables.css" />
-        <link rel="stylesheet" href="/assets/css/base.css" />
-        <link rel="stylesheet" href="/assets/css/component.css" />
-        <link rel="stylesheet" href="/assets/css/layout.css" />
         <link rel="stylesheet" href="/assets/css/summary.css" />
         <div className="client-card">
           <h1>ลิงก์เชิญนี้ใช้ไม่ได้แล้ว</h1>
@@ -55,10 +51,6 @@ export default async function CompleteInvitePage({
 
   return (
     <main className="client-shell">
-      <link rel="stylesheet" href="/assets/css/variables.css" />
-      <link rel="stylesheet" href="/assets/css/base.css" />
-      <link rel="stylesheet" href="/assets/css/component.css" />
-      <link rel="stylesheet" href="/assets/css/layout.css" />
       <link rel="stylesheet" href="/assets/css/summary.css" />
       <div className="client-card">
         <h1>ยืนยันอีเมลสำเร็จ</h1>
