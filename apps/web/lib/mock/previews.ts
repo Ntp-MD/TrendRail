@@ -47,6 +47,22 @@ export const MOCK_STALE_JOB = {
   cancel_requested: false,
 };
 
+/* ------------------------------------------------------------------ */
+/* Source connections fixture — hand-maintained. NOT part of the       */
+/* generated MOCK_* data blocks. Mockup-only, no network.              */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Fixed connection states for the mockup picker and Sources page: TikTok has a
+ * local login session (connected), FB Ads still needs setup. Neither value is a
+ * secret — only worker-reported status, never session or key contents.
+ */
+export const MOCK_SOURCE_CONNECTIONS: Record<string, "connected" | "needs_setup" | "disconnected"> =
+  {
+    tiktok: "connected",
+    fbads: "needs_setup",
+  };
+
 /** Fixed AI summary shown in mockup instead of calling the LLM. */
 export const MOCK_AI_CONCLUSION: AiConclusion = {
   issues: [

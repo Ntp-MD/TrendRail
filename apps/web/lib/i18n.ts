@@ -335,6 +335,13 @@ export const EN: Record<string, string> = {
   ไปสร้างสรุป: "Build summary",
   ไปสร้างคอนเทนต์: "Draft content",
   ไปวางแผน: "Plan content",
+  // sources page connection state
+  การเชื่อมต่อ: "Connection",
+  เชื่อมต่อแล้ว: "Connected",
+  ต้องตั้งค่า: "Needs setup",
+  ยังไม่เชื่อมต่อ: "Not connected",
+  ไม่ต้องตั้งค่า: "No setup needed",
+  "ต้องใช้ session login": "Needs a login session",
   // sources page groups
   โซเชียลและวิดีโอ: "Social & video",
   ข่าวและเทรนด์: "News & trends",

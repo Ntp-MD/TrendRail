@@ -1,11 +1,33 @@
 // Keep the mockup useful for UX/UI review without stale fixtures or unaudited pages.
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
+const Module = require("node:module");
 const path = require("node:path");
 const test = require("node:test");
+const ts = require("typescript");
 
 const root = path.resolve(__dirname, "..", "..");
 const web = path.join(root, "apps/web");
+
+/** Transpile a local TS module with alias/mock hooks (no Supabase, no network). */
+function loadTs(filename, mocks = {}) {
+  const source = fs.readFileSync(filename, "utf8");
+  const compiled = ts.transpileModule(source, {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  }).outputText;
+  const loaded = new Module(filename, module);
+  loaded.filename = filename;
+  loaded.paths = module.paths;
+  loaded.require = (id) => {
+    if (id === "server-only") return {};
+    if (Object.hasOwn(mocks, id)) return mocks[id];
+    if (id.startsWith("@/")) return loadTs(path.join(web, `${id.slice(2)}.ts`), mocks);
+    if (id.startsWith(".")) return loadTs(path.resolve(path.dirname(filename), `${id}.ts`), mocks);
+    return require(id);
+  };
+  loaded._compile(compiled, filename);
+  return loaded.exports;
+}
 
 function walk(dir) {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -68,4 +90,53 @@ test("the mockup smoke runs headless against the fixture build", () => {
   assert.ok(smoke.includes("headless=True"), "mockup smoke must not open a visible browser");
   assert.ok(smoke.includes("http://127.0.0.1:3000/mock"), "mockup smoke must target /mock");
   assert.ok(smoke.includes('"/api/"'), "mockup smoke must assert no backend calls");
+});
+
+test("mockup picker uses a connection fixture and derives only ready sources", () => {
+  const previews = fs.readFileSync(path.join(web, "lib/mock/previews.ts"), "utf8");
+  assert.match(
+    previews,
+    /export const MOCK_SOURCE_CONNECTIONS\b/,
+    "previews.ts must export MOCK_SOURCE_CONNECTIONS",
+  );
+
+  const overview = fs.readFileSync(path.join(web, "app/live/(shell)/page.tsx"), "utf8");
+  assert.match(overview, /\bgetSourceConnections\b/, "overview must read workspace connections");
+  assert.match(
+    overview,
+    /\bMOCK_SOURCE_CONNECTIONS\b/,
+    "mockup overview must use the connection fixture",
+  );
+  assert.match(overview, /\bpickerSources\s*\(/, "overview must derive the picker list");
+  assert.match(
+    overview,
+    /<FetchStrip[^>]*sources=/s,
+    "overview must pass the derived picker list to FetchStrip",
+  );
+  const strip = fs.readFileSync(path.join(web, "components/live/fetch-strip.tsx"), "utf8");
+  assert.doesNotMatch(
+    strip,
+    /import\s*\{[^}]*\bFETCH_SOURCES\b[^}]*\}\s*from/,
+    "FetchStrip must not import FETCH_SOURCES directly",
+  );
+
+  const fixture = loadTs(path.join(web, "lib/mock/previews.ts")).MOCK_SOURCE_CONNECTIONS;
+  const { pickerSources } = loadTs(path.join(web, "lib/data/source-connections.ts"), {
+    "@/lib/supabase/server": {
+      supabaseAdmin: () => {
+        throw new Error("mockup must not call Supabase");
+      },
+    },
+    "@/lib/variant": { appVariant: () => "mockup" },
+  });
+  assert.deepEqual(
+    pickerSources({}).map((source) => source.key),
+    ["youtube", "gnews"],
+    "without a connection fixture only the two no-setup sources appear",
+  );
+  assert.deepEqual(
+    pickerSources(fixture).map((source) => source.key),
+    ["youtube", "gnews", "tiktok"],
+    "the connected fixture adds its session source to the picker",
+  );
 });

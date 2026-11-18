@@ -1,16 +1,18 @@
 import { enqueueFetch } from "@/app/live/actions";
 import { T } from "@/components/i18n/language-provider";
 import { SearchPendingOverlay } from "@/components/live/search-pending-overlay";
-import { FETCH_SOURCES } from "@/lib/data/sources";
+import { type FetchSource, SOURCE_PIPELINE_NOTE } from "@/lib/data/sources";
 import type { Profile } from "@/lib/types";
 
 import { SourceIcon } from "./source-icon";
 
 export function FetchStrip({
+  sources,
   profiles = [],
   enabled = true,
   preview = false,
 }: {
+  sources: FetchSource[];
   profiles?: Profile[];
   enabled?: boolean;
   preview?: boolean;
@@ -73,7 +75,7 @@ export function FetchStrip({
             </summary>
             {/* biome-ignore lint/a11y/useSemanticElements: styled grouping div; fieldset would change layout */}
             <div className="src-picker" role="group" aria-label="fetch sources">
-              {FETCH_SOURCES.map((source) => (
+              {sources.map((source) => (
                 <label className="src-option" key={source.key}>
                   <input
                     type="checkbox"
@@ -88,9 +90,7 @@ export function FetchStrip({
                   </span>
                 </label>
               ))}
-              <p className="src-note">
-                <T th="Search Now ใช้ 5 ช่องทาง fetch; GDELT/GNews collectors รันจาก Settings → Collect" />
-              </p>
+              <p className="src-note">{SOURCE_PIPELINE_NOTE}</p>
             </div>
           </details>
         </div>

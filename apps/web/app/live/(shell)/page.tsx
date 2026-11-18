@@ -11,13 +11,16 @@ import { generateConclusion, generateSwotAction, regenerateConclusion } from "@/
 import { conclusionScopeKey, getBusinessProfile, getConclusion, getSwot } from "@/lib/ai/store";
 import { getSummary, listProfiles, sourceLabel } from "@/lib/data/live";
 import { resolveScope } from "@/lib/data/scope";
+import { getSourceConnections, pickerSources } from "@/lib/data/source-connections";
 import { getStartProgress } from "@/lib/get-started";
 import { tr, trTemplate } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n-server";
+import { MOCK_SOURCE_CONNECTIONS } from "@/lib/mock/fixtures";
 import type { Profile } from "@/lib/types";
 import { appVariant, isWritable } from "@/lib/variant";
 import { getWorkspaceContext } from "@/lib/workspaces/context";
 import { can } from "@/lib/workspaces/permissions";
+import { activeWorkspaceId } from "@/lib/workspaces/scoped";
 
 export const dynamic = "force-dynamic";
 
@@ -37,6 +40,11 @@ export default async function OverviewPage({
   const lang = await getLang();
   const writable = isWritable();
   const preview = appVariant() === "mockup";
+  // Mockup reads fixed fixtures; prod reads workspace-scoped rows written by the worker.
+  const statuses = preview
+    ? MOCK_SOURCE_CONNECTIONS
+    : await getSourceConnections(await activeWorkspaceId());
+  const pickerList = pickerSources(statuses);
   const platform = sp.platform ?? "all";
   const scope = await resolveScope({
     keyword: sp.keyword ?? sp.q,
@@ -160,7 +168,7 @@ export default async function OverviewPage({
       <h2 className="visually-hidden">
         <T th="ภาพรวม" />
       </h2>
-      <FetchStrip profiles={profiles} enabled={writable} preview={preview} />
+      <FetchStrip sources={pickerList} profiles={profiles} enabled={writable} preview={preview} />
       {sp.error === "keyword" ? (
         <div className="status err">
           <T th="กรุณาพิมพ์ keyword ก่อนกดค้นหา" />

@@ -2,8 +2,10 @@ import { T } from "@/components/i18n/language-provider";
 import { SourceIcon } from "@/components/live/source-icon";
 import { getCollectorStats, getSourceStatus } from "@/lib/data/items-query";
 import { getSampleMetadata } from "@/lib/data/live";
+import { type ConnectionStatus, getSourceConnections } from "@/lib/data/source-connections";
 import { type SourceHealthState, sourceHealth } from "@/lib/data/source-health";
 import {
+  type SetupKind,
   SOURCE_LABELS,
   SOURCE_PLATFORMS,
   SOURCE_ROADMAP,
@@ -11,7 +13,9 @@ import {
 } from "@/lib/data/sources";
 import { type Lang, tr, trTemplate } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n-server";
-import { isWritable } from "@/lib/variant";
+import { MOCK_SOURCE_CONNECTIONS } from "@/lib/mock/fixtures";
+import { appVariant, isWritable } from "@/lib/variant";
+import { activeWorkspaceId } from "@/lib/workspaces/scoped";
 
 export const dynamic = "force-dynamic";
 
@@ -85,6 +89,26 @@ const STATUS_LABEL: Record<string, string> = {
   removed: "ปิดใช้งาน",
 };
 
+/** Connection state reported by the worker; separate from collection health. */
+const CONNECTION_LABEL: Record<ConnectionStatus, string> = {
+  connected: "เชื่อมต่อแล้ว",
+  needs_setup: "ต้องตั้งค่า",
+  disconnected: "ยังไม่เชื่อมต่อ",
+};
+
+const CONNECTION_TONE: Record<ConnectionStatus, string> = {
+  connected: "pill-green",
+  needs_setup: "pill-yellow",
+  disconnected: "pill-gray",
+};
+
+/** Short setup hint when the worker has no row yet; account-vs-key detail stays in Notes. */
+const SETUP_HINT: Record<SetupKind, string> = {
+  none: "ไม่ต้องตั้งค่า",
+  session: "ต้องใช้ session login",
+  byok: "ต้องตั้งค่า",
+};
+
 const REASON_LABEL: Record<string, string> = {
   malformed: "รูปแบบไม่ถูกต้อง",
   bad_url: "ลิงก์ไม่ถูกต้อง",
@@ -110,6 +134,10 @@ const STATUS_RANK: Record<string, number> = {
 export default async function SourcesPage() {
   const writable = isWritable();
   const lang = await getLang();
+  const preview = appVariant() === "mockup";
+  const statuses = preview
+    ? MOCK_SOURCE_CONNECTIONS
+    : await getSourceConnections(await activeWorkspaceId());
   // Only per-source counts are rendered here, so read the narrow all-time sample metadata
   // instead of the full summary (no body/metric payload, no term extraction).
   const [metadata, status, stats] = await Promise.all([
@@ -123,12 +151,14 @@ export default async function SourcesPage() {
     const last = status[roadmap.id];
     const stat = stats[roadmap.id];
     const wired = roadmap.status === "fetch" || roadmap.status === "collector";
+    const connection = statuses[roadmap.id];
     return {
       ...roadmap,
       count,
       last,
       stat,
       wired,
+      connection,
       health: sourceHealth(last),
       name: SOURCE_LABELS[roadmap.id] ?? roadmap.name,
     };
@@ -166,6 +196,7 @@ export default async function SourcesPage() {
                   <tr>
                     <th scope="col">{tr(lang, "แหล่งข่าว")}</th>
                     <th scope="col">{tr(lang, "สถานะ")}</th>
+                    <th scope="col">{tr(lang, "การเชื่อมต่อ")}</th>
                     <th scope="col">{tr(lang, "รายการ")}</th>
                     <th scope="col">{tr(lang, "ตรวจล่าสุด")}</th>
                     <th scope="col">{tr(lang, "หมายเหตุ")}</th>
@@ -193,6 +224,15 @@ export default async function SourcesPage() {
                             <span className="pill pill-gray">
                               {tr(lang, STATUS_LABEL[source.status] ?? source.status)}
                             </span>
+                          </td>
+                          <td>
+                            {source.connection ? (
+                              <span className={`pill ${CONNECTION_TONE[source.connection]}`}>
+                                {tr(lang, CONNECTION_LABEL[source.connection])}
+                              </span>
+                            ) : (
+                              <span className="src-dim">{tr(lang, SETUP_HINT[source.setup])}</span>
+                            )}
                           </td>
                           <td className="src-dim">—</td>
                           <td className="src-dim">—</td>
@@ -238,6 +278,15 @@ export default async function SourcesPage() {
                         </td>
                         <td title={rawError || undefined}>
                           <span className={`pill ${HEALTH_TONE[health.state]}`}>{label}</span>
+                        </td>
+                        <td>
+                          {source.connection ? (
+                            <span className={`pill ${CONNECTION_TONE[source.connection]}`}>
+                              {tr(lang, CONNECTION_LABEL[source.connection])}
+                            </span>
+                          ) : (
+                            <span className="src-dim">{tr(lang, SETUP_HINT[source.setup])}</span>
+                          )}
                         </td>
                         <td className="src-dim">{count.toLocaleString("en-US")}</td>
                         <td className="src-dim">
