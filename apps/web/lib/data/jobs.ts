@@ -92,6 +92,23 @@ export async function getJob(id: number) {
   };
 }
 
+/** Worker presence for the queue; reuses the freshness window in getJob. */
+export async function getQueueHealth(): Promise<{ online: boolean; lastSeen: string | null }> {
+  // Mockup: no jobs table and no worker, so the queue is always offline.
+  if (appVariant() === "mockup") return { online: false, lastSeen: null };
+  const { data, error } = await supabaseAdmin()
+    .from("worker_status")
+    .select("last_seen")
+    .eq("id", 1)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  const lastSeen = (data as { last_seen?: string } | null)?.last_seen ?? null;
+  return {
+    lastSeen,
+    online: Boolean(lastSeen && Date.now() - Date.parse(lastSeen) < 30_000),
+  };
+}
+
 /** Oldest queued/running job in the active workspace for the shell indicator. */
 export async function getActiveJob(): Promise<JobSummary | null> {
   // Mockup: no jobs on a read-only demo; the indicator stays hidden.
@@ -119,17 +136,20 @@ export type RecentJob = {
   total: number;
   error: string | null;
   created_at: string;
+  cancel_requested: boolean;
+  lease_until: string | null;
 };
 
 export async function listRecentJobs(limit = 5): Promise<RecentJob[]> {
   // Mockup: serve fixture jobs, no Supabase.
-  if (appVariant() === "mockup") return [MOCK_QUEUED_JOB, ...MOCK_JOBS].slice(0, limit);
+  if (appVariant() === "mockup")
+    return [MOCK_QUEUED_JOB, ...MOCK_JOBS].slice(0, limit) as RecentJob[];
   const userId = process.env.SUPABASE_USER_ID;
   if (!userId) return [];
   const workspaceId = await activeWorkspaceId();
   let query = supabaseAdmin()
     .from("jobs")
-    .select("id,kind,status,progress,total,error,created_at")
+    .select("id,kind,status,progress,total,error,created_at,cancel_requested,lease_until")
     .order("created_at", { ascending: false })
     .limit(limit);
   query = workspaceId ? query.eq("workspace_id", workspaceId) : query.eq("user_id", userId);
