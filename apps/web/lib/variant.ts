@@ -1,11 +1,9 @@
 import "server-only";
 
-export type AppVariant = "prod" | "mockup" | "live";
+import { appVariant } from "./variant-core";
 
-export function appVariant(): AppVariant {
-  const value = process.env.APP_VARIANT;
-  return value === "mockup" || value === "live" ? value : "prod";
-}
+export type { AppVariant } from "./variant-core";
+export { appVariant };
 
 export function isWritable(): boolean {
   return appVariant() === "prod";

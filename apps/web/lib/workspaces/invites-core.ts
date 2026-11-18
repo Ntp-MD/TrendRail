@@ -1,7 +1,8 @@
 /** Pure invite rules shared by the server helpers, pages and tests. */
+import { EXPIRY_DAYS, isExpiryDays, type ExpiryDays } from "./expiry";
 
-export const INVITE_EXPIRY_DAYS = [3, 7, 15, 30] as const;
-export type InviteExpiryDays = (typeof INVITE_EXPIRY_DAYS)[number];
+export const INVITE_EXPIRY_DAYS = EXPIRY_DAYS;
+export type InviteExpiryDays = ExpiryDays;
 
 export type InviteInvitation = {
   email: string | null;
@@ -22,7 +23,7 @@ export function isValidEmail(email: string): boolean {
 }
 
 export function inviteExpiryAt(days: number, now = Date.now()): string | null {
-  if (!(INVITE_EXPIRY_DAYS as readonly number[]).includes(days)) return null;
+  if (!isExpiryDays(days)) return null;
   return new Date(now + days * 86_400_000).toISOString();
 }
 

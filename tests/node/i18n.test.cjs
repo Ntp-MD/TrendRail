@@ -1,0 +1,45 @@
+// Default language + Thai-source dictionary; pure module.
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const Module = require("node:module");
+const path = require("node:path");
+const test = require("node:test");
+const ts = require("typescript");
+
+function load(relativePath) {
+  const filename = path.resolve(__dirname, "..", "..", relativePath);
+  const source = fs.readFileSync(filename, "utf8");
+  const compiled = ts.transpileModule(source, {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  }).outputText;
+  const loaded = new Module(filename, module);
+  loaded.filename = filename;
+  loaded.paths = module.paths;
+  loaded._compile(compiled, filename);
+  return loaded.exports;
+}
+
+const i18n = load("apps/web/lib/i18n.ts");
+
+test("default language is English and unknown cookie values fall back to English", () => {
+  assert.equal(i18n.DEFAULT_LANG, "en");
+  assert.equal(i18n.normalizeLang(undefined), "en");
+  assert.equal(i18n.normalizeLang("de"), "en");
+  assert.equal(i18n.normalizeLang("th"), "th");
+  assert.equal(i18n.LANG_COOKIE, "trendrail-lang");
+});
+
+test("English translations cover shell copy and Thai keeps the source", () => {
+  assert.equal(i18n.tr("en", "ภาพรวม"), "Overview");
+  assert.equal(i18n.tr("en", "ตั้งค่า"), "Settings");
+  assert.equal(i18n.tr("th", "ภาพรวม"), "ภาพรวม");
+  assert.equal(i18n.tr("en", "missing-copy"), "missing-copy");
+});
+
+test("dynamic translations replace placeholders", () => {
+  assert.equal(
+    i18n.trTemplate("en", "{minutes} นาทีที่แล้ว", { minutes: "5" }),
+    "5 min ago",
+  );
+  assert.equal(i18n.trTemplate("th", "{minutes} นาทีที่แล้ว", { minutes: "5" }), "5 นาทีที่แล้ว");
+});

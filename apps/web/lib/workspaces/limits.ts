@@ -1,7 +1,8 @@
 /** Account-level workspace caps (v1, no paid plan). Pure helpers; DB enforces the same values. */
+import { WORKSPACE_LIMITS } from "./rules";
 
-export const MAX_OWNED_WORKSPACES = 3;
-export const MAX_SHARED_WORKSPACES = 2;
+export const MAX_OWNED_WORKSPACES = WORKSPACE_LIMITS.owned;
+export const MAX_SHARED_WORKSPACES = WORKSPACE_LIMITS.shared;
 export const MAX_TOTAL_WORKSPACES = MAX_OWNED_WORKSPACES + MAX_SHARED_WORKSPACES;
 
 export type WorkspaceSlots = {
@@ -37,8 +38,8 @@ export function workspaceSlotState({ owned, shared }: WorkspaceSlots): Workspace
 }
 
 export const LIMIT_MESSAGES = {
-  createOwned: "ใช้ workspace ที่คุณเป็นเจ้าของครบ 3/3 แล้ว — เก็บถาวรหรือลบ workspace เก่าก่อน",
-  acceptShared: "คุณเป็นสมาชิก workspace ของคนอื่นครบ 2/2 แล้ว — ออกจาก workspace อื่นก่อนแล้วลองใหม่",
+  createOwned: `ใช้ workspace ที่คุณเป็นเจ้าของครบ ${MAX_OWNED_WORKSPACES}/${MAX_OWNED_WORKSPACES} แล้ว — เก็บถาวรหรือลบ workspace เก่าก่อน`,
+  acceptShared: `คุณเป็นสมาชิก workspace ของคนอื่นครบ ${MAX_SHARED_WORKSPACES}/${MAX_SHARED_WORKSPACES} แล้ว — ออกจาก workspace อื่นก่อนแล้วลองใหม่`,
   createOwnedDb: "workspace_limit_owned",
   acceptSharedDb: "workspace_limit_shared",
 } as const;

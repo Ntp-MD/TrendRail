@@ -1,28 +1,8 @@
 /** Workspace permission catalog and role helpers (pure; shared by web/server/tests). */
+import { OWNER_ONLY_PERMISSIONS, WORKSPACE_PERMISSIONS, type WorkspacePermission } from "./rules";
 
-export const WORKSPACE_PERMISSIONS = [
-  "items.view",
-  "items.manage",
-  "collect.run",
-  "sources.manage",
-  "exports.run",
-  "members.manage",
-  "roles.manage",
-  "sharing.manage",
-  "workspace.settings",
-  "workspace.delete",
-  "workspace.transfer",
-] as const;
-
-export type WorkspacePermission = (typeof WORKSPACE_PERMISSIONS)[number];
-
-/** Never grantable to a custom role; owner actions only. */
-export const OWNER_ONLY_PERMISSIONS: readonly WorkspacePermission[] = [
-  "roles.manage",
-  "workspace.settings",
-  "workspace.delete",
-  "workspace.transfer",
-];
+export { WORKSPACE_PERMISSIONS, OWNER_ONLY_PERMISSIONS };
+export type { WorkspacePermission };
 
 export type WorkspaceRole = {
   name: string;

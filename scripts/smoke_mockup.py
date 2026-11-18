@@ -1,6 +1,6 @@
 """Read-only mockup smoke: screenshot every /live page and assert fixtures render.
 
-Usage: python scripts/smoke_mockup.py [--base http://127.0.0.1:3000] [--out shots/mockup-sync]
+Usage: python scripts/smoke_mockup.py [--base http://127.0.0.1:3000/mock] [--out screenshots/mockup-sync]
 Asserts the mockup serves /live/* from fixtures with no login and no Supabase/API calls,
 and that the regenerated prod-mirroring counts appear. Never writes.
 """
@@ -13,25 +13,28 @@ from playwright.sync_api import sync_playwright
 PAGES = [
     ("/live", "#page-overview", "153"),
     ("/live/items", "#page-items", None),
+    ("/live/ads", "#page-ads", None),
+    ("/live/plan", "#page-plan", None),
     ("/live/sources", "#page-sources", "Google News"),
+    ("/live/terms", "#page-terms", None),
+    ("/live/ideas", "#page-ideas", None),
     ("/live/archive", "#page-archive", None),
     ("/live/trash", "#page-trash", None),
-    ("/live/ideas", "#page-ideas", None),
     ("/live/settings", "#page-settings", None),
 ]
 
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--base", default="http://127.0.0.1:3000")
-    ap.add_argument("--out", default="shots/mockup-sync")
+    ap.add_argument("--base", default="http://127.0.0.1:3000/mock")
+    ap.add_argument("--out", default="screenshots/mockup-sync")
     args = ap.parse_args()
 
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     errors = []
     with sync_playwright() as p:
-        browser = p.chromium.launch()
+        browser = p.chromium.launch(headless=True)
         ctx = browser.new_context(viewport={"width": 1440, "height": 900})
         page = ctx.new_page()
         requests = []
@@ -66,7 +69,7 @@ def main():
         ctx.close()
         browser.close()
 
-    print(f"shots={len(list(out.glob('*.png')))} dir={out}")
+    print(f"screenshots={len(list(out.glob('*.png')))} dir={out}")
     print(f"errors={errors}")
 
 

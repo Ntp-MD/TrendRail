@@ -2,13 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { type NextRequest, NextResponse } from "next/server";
 import { loginPath } from "@/lib/auth/next";
 import { canAccess, isOwner } from "@/lib/auth/owner";
-
-type Variant = "prod" | "mockup" | "live";
-
-function variant(): Variant {
-  const value = process.env.APP_VARIANT;
-  return value === "mockup" || value === "live" ? value : "prod";
-}
+import { appVariant } from "@/lib/variant-core";
 
 function needsAuth(pathname: string): boolean {
   if (pathname === "/api/health") return false;
@@ -69,7 +63,7 @@ export async function proxy(request: NextRequest) {
 
 async function handleRequest(request: NextRequest, requestId: string) {
   const { pathname } = request.nextUrl;
-  const app = variant();
+  const app = appVariant();
 
   if (app === "mockup") {
     // Mockup serves /live/* from fixtures with no login and no Supabase: every data

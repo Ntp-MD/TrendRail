@@ -1,0 +1,225 @@
+/**
+ * Hand-maintained preview fixtures for the mockup. This file is never written by
+ * scripts/generate_fixtures.mjs, so regenerating the prod-mirroring data cannot
+ * overwrite these deterministic UI states.
+ */
+import type {
+  AiConclusion,
+  AiDraft,
+  AiSwot,
+  BusinessProfile,
+  PlanDay,
+  PlanInput,
+  PlanPillar,
+  PlanStrategy,
+} from "@/lib/ai/provider";
+
+/* ------------------------------------------------------------------ */
+/* AI fixtures (Phase 1) — hand-maintained. NOT part of the generated  */
+/* MOCK_* data blocks above; leave this section alone when re-running  */
+/* scripts/generate_fixtures.mjs. Mockup-only, no network.             */
+/* ------------------------------------------------------------------ */
+
+/** Fixed offline queue preview for the shared shell and Collection jobs. */
+export const MOCK_QUEUED_JOB = {
+  id: 104,
+  kind: "collect",
+  status: "queued",
+  progress: 0,
+  total: 0,
+  error: null,
+  created_at: "2026-11-15T09:00:00Z",
+};
+
+/** Fixed AI summary shown in mockup instead of calling the LLM. */
+export const MOCK_AI_CONCLUSION: AiConclusion = {
+  issues: [
+    "กระแสหลักยังเกาะข่าว Nvidia ฝั่งกูเกิลนิวส์ — หัวข้อซ้ำเรื่องผู้บริหารจนประเด็นอื่นถูกกลบ",
+    "คอนเทนต์ SEO/AI Search มาแรงในกลุ่มเอเจนซี — คีย์เวิร์ด “รับทำ SEO” แข่งกันดุ",
+    "โฆษณา FB/TikTok กลุ่ม Nvidia เป็นคอนเทนต์ขายสเปกคอม — reach สูงแต่ไม่ใช่ข่าว",
+  ],
+  risks: [
+    "พึ่งแหล่งข่าวเดียว (gnews) เสี่ยงประเด็นซ้ำและข่าวลือที่ยังไม่ยืนยัน",
+    "หัวข้อเซนซิทีฟเรื่องบุคคลเสี่ยงผิดนโยบายแพลตฟอร์มถ้านำไปทำคอนเทนต์ตรง ๆ",
+    "คีย์เวิร์ด “SEO” ปนกับชื่อบุคคล (Seo Ye Ji) ทำให้สัญญาณเสีย — ควรกรองก่อนต่อยอด",
+  ],
+  suggestions: [
+    "ทำคลิปสั้นสรุป “ประวัติเจนเซน หวง” แบบข้อเท็จจริงล้วน ไม่เล่นประเด็นข่าวลือ",
+    "เขียนโพสต์ SEO เปรียบเทียบ “เอเจนซี AI SEO” จาก 5 สำนักในกระแส",
+    "ทำ FAQ 3 ข้อตอบ “AI Watermark มีผลต่อ SEO จริงไหม” จากบทความ Marketing Oops!",
+  ],
+};
+
+/* ------------------------------------------------------------------ */
+/* AI content fixtures (Phase 2) — hand-maintained. NOT part of the   */
+/* generated MOCK_* data blocks above; leave this section alone when   */
+/* re-running scripts/generate_fixtures.mjs. Mockup-only, no network.  */
+/* One fixed draft per style × format (4 × 3 = 12). The Ideas page     */
+/* shows the collected item above the draft card, so these stay        */
+/* generic on purpose — swap the item, keep the style × format shape.   */
+/* ------------------------------------------------------------------ */
+
+/** Fixed AI drafts shown in mockup instead of calling the LLM. */
+export const MOCK_AI_DRAFTS: Record<string, string> = {
+  "formal|คลิปสั้น":
+    "HOOK: สรุปประเด็นสำคัญใน 60 วินาที\n1. เกิดอะไรขึ้น: เกริ่นข้อเท็จจริงหลักของข่าว\n2. ผลกระทบ: ใครได้รับผลกระทบบ้าง\n3. สิ่งที่ควรจับตา: ประเด็นต่อเนื่องในสัปดาห์นี้\nCTA: ติดตามสรุปข่าวประจำสัปดาห์ได้ที่เพจของเรา",
+  "formal|โพสต์ SEO":
+    "# สรุปประเด็นข่าว: ข้อเท็จจริงและสิ่งที่ควรจับตา\n\nบทความนี้สรุปประเด็นสำคัญจากข่าวที่กำลังได้รับความสนใจ พร้อมแหล่งอ้างอิงครบถ้วน\n\n- ประเด็นหลัก: ข้อเท็จจริงที่ยืนยันแล้ว\n- ที่มา: แหล่งข่าวต้นทางที่ตรวจสอบได้\n- ผลกระทบ: กลุ่มที่ได้รับผลกระทบโดยตรง\n\nสรุป: ติดตามพัฒนาการของประเด็นนี้ก่อนตัดสินใจต่อยอดทางธุรกิจ",
+  "formal|FAQ 3 ข้อ":
+    "คำถามที่พบบ่อยเกี่ยวกับประเด็นข่าวนี้\n\nQ1: ข่าวนี้มีที่มาอย่างไร?\nA1: สรุปที่มาของข่าวพร้อมแหล่งอ้างอิงที่ตรวจสอบได้\n\nQ2: ข้อเท็จจริงที่ยืนยันแล้วมีอะไรบ้าง?\nA2: เฉพาะประเด็นที่มีหลักฐานรองรับ ไม่รวมข่าวลือ\n\nQ3: ควรติดตามประเด็นนี้ต่ออย่างไร?\nA3: ติดตามแถลงการณ์อย่างเป็นทางการก่อนสรุปผล",
+  "casual|คลิปสั้น":
+    "HOOK: เรื่องนี้ต้องรู้! มาสรุปให้ฟังใน 1 นาที\n1. เกิดอะไรขึ้น: เล่าแบบสั้นๆ เข้าใจง่าย\n2. ทำไมต้องสนใจ: มันเกี่ยวกับเรายังไง\n3. เอาไปเมาท์ต่อ: ประโยคเด็ดไว้คุยกับเพื่อน\nCTA: กดติดตามไว้ เดี๋ยวมีเรื่องมาเมาท์อีก!",
+  "casual|โพสต์ SEO":
+    "# มาสรุปเรื่องนี้ให้ฟังแบบเข้าใจง่าย\n\nเห็นข่าวนี้กำลังเป็นกระแส เลยขอมาสรุปให้ฟังแบบไม่ต้องอ่านยาว\n\n- เรื่องมันเป็นแบบนี้: เกริ่นสั้นๆ ว่าเกิดอะไรขึ้น\n- ไฮไลต์ที่ต้องรู้: 3 ประเด็นเด็ด\n- แล้วไงต่อ: เรื่องนี้ส่งผลอะไรกับเรา\n\nสรุป: อ่านจบ เมาท์กับเพื่อนรู้เรื่องแน่นอน!",
+  "casual|FAQ 3 ข้อ":
+    "รวมคำถามที่ทุกคนสงสัยเกี่ยวกับเรื่องนี้\n\nQ1: สรุปสั้นๆ มันคือเรื่องอะไร?\nA1: อธิบายแบบภาษาคน ไม่ใช้ศัพท์ยาก\n\nQ2: ทำไมถึงเป็นกระแส?\nA2: เพราะมันแตะเรื่องที่ทุกคนกำลังสนใจอยู่\n\nQ3: แล้วเราต้องทำอะไรไหม?\nA3: แค่รู้ไว้คุยกับเพื่อนได้ก็พอ หรือหยิบไปทำคอนเทนต์ต่อก็ได้!",
+  "sales|คลิปสั้น":
+    "HOOK: หยุดเลื่อน! โอกาสแบบนี้ไม่ได้มีบ่อยๆ\n1. ปัญหา: กระแสนี้กำลังบอกอะไรตลาด\n2. ทางออก: สินค้า/บริการของเราช่วยได้ยังไง\n3. หลักฐาน: ลูกค้าที่ใช้แล้วเห็นผลจริง\nCTA: ทักแชทด่วนตอนนี้ รับข้อเสนอพิเศษเฉพาะวันนี้!",
+  "sales|โพสต์ SEO":
+    "# กระแสนี้คือโอกาส: วิธีเปลี่ยนความสนใจให้เป็นยอดขาย\n\nกระแสที่กำลังมาแรงคือสัญญาณความต้องการของตลาด มาดูวิธีเกาะกระแสให้คุ้ม\n\n- เทรนด์บอกอะไร: ความต้องการที่ซ่อนอยู่ในกระแส\n- ทำไมต้องเรา: จุดแข็งที่ตอบโจทย์เทรนด์นี้โดยตรง\n- รีวิวจากลูกค้าจริง: ผลลัพธ์ที่พิสูจน์แล้ว\n\nสรุป: อย่าปล่อยให้กระแสผ่านไป ทักมาปรึกษาฟรีวันนี้ รับส่วนลดพิเศษ!",
+  "sales|FAQ 3 ข้อ":
+    "คำถามที่พบบ่อยก่อนตัดสินใจ\n\nQ1: กระแสนี้เกี่ยวอะไรกับฉัน?\nA1: เกี่ยวโดยตรง เพราะมันสะท้อนปัญหาที่สินค้าของเราแก้ได้\n\nQ2: ทำไมต้องตัดสินใจตอนนี้?\nA2: เพราะข้อเสนอพิเศษมีจำนวนจำกัด และกระแสมาแล้วก็ไป\n\nQ3: เริ่มยังไงดี?\nA3: ทักแชทมาเลย ทีมงานช่วยวางแผนให้ฟรี ไม่มีค่าใช้จ่าย!",
+  "storytelling|คลิปสั้น":
+    "HOOK: วันนั้น...ทุกอย่างเปลี่ยนไปในพริบตา\n1. จุดเริ่ม: ตัวละครหลักเจอกับอะไร\n2. จุดพลิก: เหตุการณ์ที่ทำให้เรื่องพลิกผัน\n3. บทเรียน: สิ่งที่ตัวละครได้เรียนรู้\nCTA: เรื่องของคุณล่ะเป็นยังไง? คอมเมนต์มาเล่าให้ฟังหน่อย!",
+  "storytelling|โพสต์ SEO":
+    "# เรื่องเล่าจากกระแส: เบื้องหลังข่าวที่ไม่มีใครเล่า\n\nทุกข่าวมีเรื่องราวของคนซ่อนอยู่ มาฟังมุมที่ไม่มีใครเล่ากัน\n\n- ตัวละคร: ใครคือคนในข่าวนี้\n- จุดพลิกผัน: เหตุการณ์ที่เปลี่ยนทุกอย่าง\n- บทเรียน: สิ่งที่เราทุกคนเอาไปใช้ได้\n\nสรุป: เรื่องราวดีๆ สมควรถูกเล่าต่อ — แชร์โพสต์นี้ให้เพื่อนที่ต้องอ่าน!",
+  "storytelling|FAQ 3 ข้อ":
+    "คำถามจากคนอ่านที่อินกับเรื่องนี้\n\nQ1: เรื่องนี้เริ่มขึ้นได้ยังไง?\nA1: ย้อนกลับไปที่จุดเริ่มต้นของเหตุการณ์ทั้งหมด\n\nQ2: ตัวละครในเรื่องรู้สึกอย่างไร?\nA2: มุมมองความรู้สึกที่ข่าวทั่วไปไม่ได้เล่า\n\nQ3: เรื่องนี้จะจบลงอย่างไร?\nA3: บทสรุปและสิ่งที่เราทุกคนเรียนรู้ไปด้วยกัน",
+};
+
+/** Type-checked view of the fixture drafts (one per style × format). */
+export function mockDraftFor(style: string, format: string): AiDraft {
+  const key = `${style}|${format}`;
+  return { draft: MOCK_AI_DRAFTS[key] ?? MOCK_AI_DRAFTS["casual|คลิปสั้น"]! };
+}
+
+/* ------------------------------------------------------------------ */
+/* AI plan fixture (Phase 3) — hand-maintained. NOT part of the       */
+/* generated MOCK_* data blocks above; leave this section alone when  */
+/* re-running scripts/generate_fixtures.mjs. Mockup-only, no network. */
+/* Covers all three steps: F1 interview + strategy, F2 pillars,       */
+/* F3 weekly calendar. Deterministic Thai copy.                       */
+/* ------------------------------------------------------------------ */
+
+/** Fixed business interview shown in the mockup plan flow. */
+export const MOCK_AI_PLAN_INPUT: PlanInput = {
+  product: "ร้านกาแฟสเปเชียลตี้ใจกลางเมือง",
+  audience: "คนทำงานวัย 25-35 ปีที่ดื่มกาแฟทุกเช้า",
+  goal: "เพิ่มลูกค้าประจำและยอดขายช่วงเช้า",
+};
+
+/** Fixed strategy draft (F1) shown in mockup instead of calling the LLM. */
+export const MOCK_AI_PLAN_STRATEGY: PlanStrategy = {
+  summary:
+    "สื่อสารร้านกาแฟสเปเชียลตี้ให้คนทำงานวัย 25-35 ปีเข้าใจใน 1 ประโยค — กาแฟดีที่ไม่ต้องรอคิวนาน แล้วตอกย้ำด้วยรีวิวจริงทุกสัปดาห์เพื่อเพิ่มลูกค้าประจำและยอดขายช่วงเช้า",
+  angles: [
+    "เล่าประโยชน์ของกาแฟสเปเชียลตี้ให้ชัดใน 1 ประโยค สำหรับคนรีบตอนเช้า",
+    "ใช้รีวิว/ตัวอย่างจริงสร้างความเชื่อใจก่อนชวนแวะมาลอง",
+    "ทุกชิ้นปิดด้วยทางไปสู่เป้าหมาย “เพิ่มลูกค้าประจำและยอดขายช่วงเช้า”",
+  ],
+};
+
+/** Fixed pillars (F2) shown in mockup instead of calling the LLM. */
+export const MOCK_AI_PLAN_PILLARS: PlanPillar[] = [
+  {
+    name: "รู้จักร้านของเรา",
+    idea: "คลิปสั้นแนะนำร้านใน 60 วินาที: เมล็ดจากไหน ชงยังไง ทำไมเช้าๆ ต้องแวะ",
+    imagePrompt: "ภาพหน้าร้านตอนเช้า แสงอบอุ่น มีข้อความชื่อร้านตัวใหญ่",
+  },
+  {
+    name: "รีวิวและความเชื่อใจ",
+    idea: "โพสต์ SEO รวมรีวิวลูกค้าประจำ: สั่งเมนูไหนบ่อยสุด เร็วยังไง",
+    imagePrompt: "ภาพ quote รีวิวลูกค้า 3 ใบเรียงกัน โทนอบอุ่น",
+  },
+  {
+    name: "เกร็ดกาแฟยามเช้า",
+    idea: "FAQ 3 ข้อที่คนทำงานถามบ่อย: เอสเพรสโซต่างจากอเมริกาโน่อย่างไร",
+    imagePrompt: "ภาพอินโฟกราฟิกคำถาม 3 ข้อ ลายเส้นเรียบง่าย",
+  },
+  {
+    name: "เบื้องหลังและโปรเช้า",
+    idea: "คลิปสั้นเบื้องหลังบาริสต้าช่วงเร่งด่วน ปิดด้วยโปรเครื่องดื่มเช้า",
+    imagePrompt: "ภาพบาริสต้าขณะชงกาแฟ พร้อมป้ายข้อความโปรโมชัน",
+  },
+];
+
+/** Fixed weekly calendar (F3) shown in mockup instead of calling the LLM. */
+export const MOCK_AI_PLAN_CALENDAR: PlanDay[] = [
+  { day: "จันทร์", pillar: "รู้จักร้านของเรา", format: "คลิปสั้น", topic: "60 วินาทีในร้าน: เช้านี้มีอะไรบ้าง" },
+  {
+    day: "อังคาร",
+    pillar: "เกร็ดกาแฟยามเช้า",
+    format: "โพสต์ SEO",
+    topic: "เอสเพรสโซ vs อเมริกาโน่ เลือกแบบไหนดี",
+  },
+  {
+    day: "พุธ",
+    pillar: "รีวิวและความเชื่อใจ",
+    format: "FAQ 3 ข้อ",
+    topic: "ลูกค้าถามบ่อย: คิวยาวไหม รอเท่าไร",
+  },
+  {
+    day: "พฤหัสบดี",
+    pillar: "เบื้องหลังและโปรเช้า",
+    format: "คลิปสั้น",
+    topic: "เบื้องหลังบาริสต้าช่วง 7 โมงเช้า",
+  },
+  { day: "ศุกร์", pillar: "รีวิวและความเชื่อใจ", format: "โพสต์ SEO", topic: "3 เมนูขายดีที่ลูกค้าประจำสั่งซ้ำ" },
+  { day: "เสาร์", pillar: "รู้จักร้านของเรา", format: "FAQ 3 ข้อ", topic: "มาร้านครั้งแรกควรรู้อะไรบ้าง" },
+  { day: "อาทิตย์", pillar: "เกร็ดกาแฟยามเช้า", format: "คลิปสั้น", topic: "ชงกาแฟดื่มเองที่บ้านฉบับง่าย" },
+];
+
+/** Whole plan fixture (F1 + F2 + F3) for the mockup plan flow. */
+export const MOCK_AI_PLAN: {
+  input: PlanInput;
+  strategy: PlanStrategy;
+  pillars: PlanPillar[];
+  calendar: PlanDay[];
+} = {
+  input: MOCK_AI_PLAN_INPUT,
+  strategy: MOCK_AI_PLAN_STRATEGY,
+  pillars: MOCK_AI_PLAN_PILLARS,
+  calendar: MOCK_AI_PLAN_CALENDAR,
+};
+
+/* ------------------------------------------------------------------ */
+/* Business profile + quota + SWOT fixtures — hand-maintained. NOT part */
+/* of the generated MOCK_* data blocks above. Mockup-only, no network.  */
+/* ------------------------------------------------------------------ */
+
+/** Fixed business profile shown in mockup Settings (mirrors the plan brief). */
+export const MOCK_BUSINESS_PROFILE: BusinessProfile = {
+  business_name: "ร้านกาแฟสเปเชียลตี้",
+  products: "ร้านกาแฟสเปเชียลตี้ใจกลางเมือง",
+  audience: "คนทำงานวัย 25-35 ปีที่ดื่มกาแฟทุกเช้า",
+  goals: "เพิ่มลูกค้าประจำและยอดขายช่วงเช้า",
+  competitors: "ร้านกาแฟเจ้าดังในย่าน",
+  tone: "casual",
+};
+
+/** Fixed quota shown in mockup (100 MB cap for the demo workspace). */
+export const MOCK_QUOTA: { maxBytes: number | null } = { maxBytes: 100 * 1024 * 1024 };
+
+/** Fixed SWOT shown in mockup instead of calling the LLM. */
+export const MOCK_AI_SWOT: AiSwot = {
+  strengths: [
+    "เมล็ดกาแฟสเปเชียลตี้คุณภาพดี มีเรื่องเล่าชัดเจน",
+    "ทำเลใจกลางเมือง ใกล้กลุ่มคนทำงานตอนเช้า",
+    "มีลูกค้าประจำที่รีวิวให้จริง",
+  ],
+  weaknesses: [
+    "ช่วงเร่งด่วนคิวยาว ลูกค้าใหม่อาจหนี",
+    "เมนูเยอะ ลูกค้าใหม่เลือกไม่ถูก",
+    "ยังไม่มีระบบสะสมแต้มลูกค้าประจำ",
+  ],
+  opportunities: [
+    "กระแสรีวิวร้านกาแฟยามเช้ากำลังมาแรงในโซเชียล",
+    "ออฟฟิศรอบข้างเริ่มสั่งเดลิเวอรีเป็นกลุ่ม",
+    "คอนเทนต์เบื้องหลังบาริสต้ายังมีน้อย คู่แข่งทำไม่เยอะ",
+  ],
+  threats: [
+    "ร้านเจ้าใหญ่เปิดสาขาใหม่ห่างออกไป 200 เมตร",
+    "ราคาวัตถุดิบมีแนวโน้มขึ้น อาจกระทบกำไร",
+    "รีวิวเชิงลบเรื่องคิวช้าอาจลามถ้าไม่แก้",
+  ],
+};

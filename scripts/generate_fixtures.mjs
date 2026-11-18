@@ -268,6 +268,9 @@ export const MOCK_JOBS = [
 
 /** Latest item timestamp for the Freshness indicator (from the snapshot). */
 export const MOCK_LATEST_ITEM_AT = ${JSON.stringify(latest ?? "")};
+
+// Hand-maintained preview fixtures live in ./previews so regeneration never overwrites them.
+export * from "./previews";
 `;
 
 const target = new URL("../apps/web/lib/mock/fixtures.ts", import.meta.url);

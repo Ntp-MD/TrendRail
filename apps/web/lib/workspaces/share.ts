@@ -1,12 +1,9 @@
 /** Client share-link expiry options; pure so the UI and tests share one source of truth. */
+import { EXPIRY_DAYS, isExpiryDays, type ExpiryDays } from "./expiry";
 
-export const SHARE_EXPIRY_DAYS = [3, 7, 15, 30] as const;
-
-export type ShareExpiryDays = (typeof SHARE_EXPIRY_DAYS)[number];
-
-export function isShareExpiryDays(value: number): value is ShareExpiryDays {
-  return (SHARE_EXPIRY_DAYS as readonly number[]).includes(value);
-}
+export const SHARE_EXPIRY_DAYS = EXPIRY_DAYS;
+export type ShareExpiryDays = ExpiryDays;
+export const isShareExpiryDays = isExpiryDays;
 
 export function shareExpiryLabel(days: ShareExpiryDays): string {
   return `${days} วัน`;

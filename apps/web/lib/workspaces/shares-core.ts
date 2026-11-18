@@ -1,10 +1,5 @@
 /** Pure share-link rules (expiry, state, keyword scope) shared by server + tests. */
-
-const SHARE_EXPIRY_DAYS = [3, 7, 15, 30] as const;
-
-function isShareExpiryDays(value: number): boolean {
-  return (SHARE_EXPIRY_DAYS as readonly number[]).includes(value);
-}
+import { isExpiryDays as isShareExpiryDays } from "./expiry";
 
 export type ShareLink = {
   expires_at: string;
