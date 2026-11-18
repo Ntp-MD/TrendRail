@@ -43,3 +43,12 @@ test("dynamic translations replace placeholders", () => {
   );
   assert.equal(i18n.trTemplate("th", "{minutes} นาทีที่แล้ว", { minutes: "5" }), "5 นาทีที่แล้ว");
 });
+
+test("the fetch source pipeline note has a Thai source and an English mapping", () => {
+  const { SOURCE_PIPELINE_NOTE } = load("apps/web/lib/data/sources.ts");
+  // The registry string is the Thai source copy, not stale English text.
+  assert.match(SOURCE_PIPELINE_NOTE, /\p{Script=Thai}/u);
+  assert.ok(Object.hasOwn(i18n.EN, SOURCE_PIPELINE_NOTE), "EN mapping must exist for the note");
+  assert.notEqual(i18n.tr("en", SOURCE_PIPELINE_NOTE), SOURCE_PIPELINE_NOTE);
+  assert.equal(i18n.tr("th", SOURCE_PIPELINE_NOTE), SOURCE_PIPELINE_NOTE);
+});

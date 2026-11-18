@@ -77,12 +77,13 @@ class ReportSourceConnectionsTests(unittest.TestCase):
         self.assertNotIn("cookie", str(calls).lower())
         self.assertNotIn("api_key", str(calls).lower())
 
-    def test_upserts_with_merge_duplicates(self):
+    def test_upserts_on_workspace_source_conflict_target(self):
         calls, _ = self.report(set())
 
         method, path, _rows, prefer = calls[-1]
         self.assertEqual(method, "POST")
-        self.assertEqual(path, "source_connections")
+        # The PK is a generated id, so merge must target the real unique key.
+        self.assertEqual(path, "source_connections?on_conflict=workspace_id%2Csource_id")
         self.assertIn("resolution=merge-duplicates", prefer)
 
 

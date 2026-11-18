@@ -23,6 +23,8 @@ export const EN: Record<string, string> = {
   เริ่มค้นหาด้วยตนเอง: "Manual search",
   ค้นหาเพื่อเก็บข้อมูลตามคีย์เวิร์ดและช่องทางที่เลือก:
     "Search to collect content for the selected keyword and sources.",
+  "ช่องทางที่ไม่ต้องตั้งค่าจะค้นหาทันทีใน Search Now · ช่องทางที่ต้องใช้ session จะปรากฏเมื่อเชื่อมต่อแล้ว · GDELT รันจาก Settings → Collect":
+    "No-setup sources search right away in Search Now · session sources appear once connected · GDELT runs from Settings → Collect.",
   ตัวกรองข้อมูล: "Filter collected content",
   "สรุป AI": "AI summary",
   สร้างสรุป: "Generate summary",

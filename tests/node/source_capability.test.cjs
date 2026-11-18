@@ -70,26 +70,31 @@ function loadConnections(variant, rows = []) {
 const sources = loadSources();
 const row = (id) => sources.SOURCE_ROADMAP.find((entry) => entry.id === id);
 
-test("no-setup inline sources are always in the picker", () => {
+test("no-setup sources are always in the picker", () => {
   const { api } = loadConnections("prod");
   const keys = api.pickerSources({}).map((source) => source.key);
   assert.equal(row("youtube").setup, "none");
   assert.equal(row("gnews").setup, "none");
+  assert.equal(row("ttads").setup, "none");
   assert.equal(row("youtube").runMode, "inline");
   assert.equal(row("gnews").runMode, "inline");
-  assert.deepEqual(keys, ["youtube", "gnews"]);
+  assert.equal(row("ttads").runMode, "playwright");
+  assert.deepEqual(keys, ["youtube", "gnews", "ttads"]);
 });
 
-test("Playwright sources need a session", () => {
-  for (const id of ["tiktok", "fbads", "ttads"]) {
+test("session-gated Playwright sources need a connection", () => {
+  for (const id of ["tiktok", "fbads"]) {
     assert.equal(row(id).setup, "session");
     assert.equal(row(id).runMode, "playwright");
   }
   const { api } = loadConnections("prod");
   const keys = api.pickerSources({}).map((source) => source.key);
-  for (const id of ["tiktok", "fbads", "ttads"]) {
+  for (const id of ["tiktok", "fbads"]) {
     assert.equal(keys.includes(id), false);
   }
+  // ttads runs in a public context with no session to report, so it is no-setup.
+  assert.equal(row("ttads").setup, "none");
+  assert.equal(keys.includes("ttads"), true);
 });
 
 test("collector sources stay out of the picker", () => {
@@ -103,7 +108,7 @@ test("a connected session source enters the picker", () => {
   const { api } = loadConnections("prod");
   assert.deepEqual(
     api.pickerSources({ tiktok: "connected" }).map((source) => source.key),
-    ["youtube", "gnews", "tiktok"],
+    ["youtube", "gnews", "tiktok", "ttads"],
   );
   const unconnected = api
     .pickerSources({ tiktok: "needs_setup" })

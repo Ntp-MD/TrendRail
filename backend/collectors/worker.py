@@ -78,12 +78,7 @@ def report_source_connections() -> None:
                     "updated_at": now,
                 }
             )
-        db._request(
-            "POST",
-            "source_connections",
-            rows,
-            prefer="resolution=merge-duplicates",
-        )
+        db._upsert("source_connections", rows, on_conflict="workspace_id,source_id")
     except Exception as exc:  # noqa: BLE001 - status reporting must not stop the worker
         print(f"source connection report failed: {exc}", file=sys.stderr, flush=True)
 

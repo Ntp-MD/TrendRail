@@ -131,12 +131,12 @@ test("mockup picker uses a connection fixture and derives only ready sources", (
   });
   assert.deepEqual(
     pickerSources({}).map((source) => source.key),
-    ["youtube", "gnews"],
-    "without a connection fixture only the two no-setup sources appear",
+    ["youtube", "gnews", "ttads"],
+    "without a connection fixture the three no-setup sources appear",
   );
   assert.deepEqual(
     pickerSources(fixture).map((source) => source.key),
-    ["youtube", "gnews", "tiktok"],
+    ["youtube", "gnews", "tiktok", "ttads"],
     "the connected fixture adds its session source to the picker",
   );
 });

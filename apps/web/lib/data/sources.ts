@@ -41,9 +41,9 @@ export function sourceLabel(source: string): string {
   return SOURCE_LABELS[source] ?? source;
 }
 
-/** One-line explanation shown in the fetch source picker. */
+/** One-line explanation shown in the fetch source picker (Thai is the source copy). */
 export const SOURCE_PIPELINE_NOTE =
-  "Search Now uses the 5 legacy fetch channels. GDELT / GNews collectors run from Settings → Collect.";
+  "ช่องทางที่ไม่ต้องตั้งค่าจะค้นหาทันทีใน Search Now · ช่องทางที่ต้องใช้ session จะปรากฏเมื่อเชื่อมต่อแล้ว · GDELT รันจาก Settings → Collect";
 
 export type RoadmapStatus = "fetch" | "collector" | "planned" | "manual" | "removed";
 
@@ -139,7 +139,7 @@ export const SOURCE_ROADMAP: RoadmapSource[] = [
     note: "Search Now · Playwright",
     req: "none",
     runMode: "playwright",
-    setup: "session",
+    setup: "none",
     label: "TikTok Ads",
     detail: "ads.tiktok.com/creativecenter · Playwright",
   },

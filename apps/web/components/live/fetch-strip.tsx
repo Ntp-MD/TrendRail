@@ -90,7 +90,9 @@ export function FetchStrip({
                   </span>
                 </label>
               ))}
-              <p className="src-note">{SOURCE_PIPELINE_NOTE}</p>
+              <p className="src-note">
+                <T th={SOURCE_PIPELINE_NOTE} />
+              </p>
             </div>
           </details>
         </div>
