@@ -4476,9 +4476,16 @@ button.job-chip[aria-expanded="true"] {
   place-items: center;
   vertical-align: middle;
   margin-right: 8px;}
-.skel-num {display: inline-block;
-  min-width: 96px;
-  height: 1.1em;}
+/* Skeleton numbers must occupy the same box as the real value; changing display/size
+   when the class is removed is itself a layout shift. */
+.skel-num {display: block;
+  width: 100%;
+  min-height: 1.2em;}
+
+/* Legacy fills these regions from /api/summary after first paint. Reserve their
+   final height so the async content cannot push the page down. */
+.legacy .side-stack > .card:last-child {min-height: 232px;}
+.legacy .mid {min-height: 57px;}
 .skel-rows {display: flex;
   flex-direction: column;
   gap: 6px;

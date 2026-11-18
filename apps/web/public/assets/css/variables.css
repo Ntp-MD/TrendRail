@@ -3,43 +3,43 @@
   font-family:"Inter";
   src:url("../fonts/inter-latin-400-normal.woff2") format("woff2");
   font-weight:400;
-  font-display:swap;
+  font-display:optional;
 }
 @font-face{
   font-family:"Inter";
   src:url("../fonts/inter-latin-500-normal.woff2") format("woff2");
   font-weight:500;
-  font-display:swap;
+  font-display:optional;
 }
 @font-face{
   font-family:"Inter";
   src:url("../fonts/inter-latin-600-normal.woff2") format("woff2");
   font-weight:600;
-  font-display:swap;
+  font-display:optional;
 }
 @font-face{
   font-family:"Inter";
   src:url("../fonts/inter-latin-700-normal.woff2") format("woff2");
   font-weight:700;
-  font-display:swap;
+  font-display:optional;
 }
 @font-face{
   font-family:"LINE Seed Sans TH";
   src:url("../fonts/LINESeedSansTH-Regular.ttf") format("truetype");
   font-weight:400;
-  font-display:swap;
+  font-display:optional;
 }
 @font-face{
   font-family:"LINE Seed Sans TH";
   src:url("../fonts/LINESeedSansTH-Bold.ttf") format("truetype");
   font-weight:700;
-  font-display:swap;
+  font-display:optional;
 }
 @font-face{
   font-family:"LINE Seed Sans TH";
   src:url("../fonts/LINESeedSansTH-Heavy.ttf") format("truetype");
   font-weight:800;
-  font-display:swap;
+  font-display:optional;
 }
 :root{
   --brand:#22c55e;
