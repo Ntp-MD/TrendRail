@@ -2,10 +2,12 @@
 
 import { useEffect, useState } from "react";
 
+import { useT } from "@/components/i18n/language-provider";
 import { THEME_STORAGE_KEY } from "@/lib/theme";
 
 export function ThemeToggle() {
   const [dark, setDark] = useState(false);
+  const t = useT();
 
   useEffect(() => {
     const saved = localStorage.getItem(THEME_STORAGE_KEY);
@@ -38,7 +40,7 @@ export function ThemeToggle() {
         className="switch"
         role="switch"
         aria-checked={dark}
-        aria-label="Dark mode"
+        aria-label={t("โหมดมืด")}
         onClick={toggle}
         type="button"
       />

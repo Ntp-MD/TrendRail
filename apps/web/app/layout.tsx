@@ -1,7 +1,9 @@
 import type { Metadata, Viewport } from "next";
+import { cookies } from "next/headers";
 
 import { CookieNotice } from "@/components/cookie-notice";
 import { I18nProvider } from "@/components/i18n/language-provider";
+import { COOKIE_NOTICE_COOKIE, COOKIE_NOTICE_VALUE } from "@/lib/cookie-notice";
 import { getLang } from "@/lib/i18n-server";
 import { THEME_BOOT_SCRIPT } from "@/lib/theme";
 
@@ -48,6 +50,8 @@ export const viewport: Viewport = {
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const lang = await getLang();
+  const cookieStore = await cookies();
+  const noticeVisible = cookieStore.get(COOKIE_NOTICE_COOKIE)?.value !== COOKIE_NOTICE_VALUE;
   return (
     <html lang={lang} data-theme="light" suppressHydrationWarning>
       <body>
@@ -59,7 +63,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               must ship with the document. Injecting it from the component paints the notice
               unstyled for a frame on refresh — a giant cookie icon at the bottom of the page. */}
           <link rel="stylesheet" href="/assets/css/cookie.css" />
-          <CookieNotice />
+          <CookieNotice initialVisible={noticeVisible} />
         </I18nProvider>
       </body>
     </html>

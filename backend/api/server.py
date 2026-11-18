@@ -130,6 +130,11 @@ class Handler(BaseHTTPRequestHandler):
             rel = path[len("/fonts/") :]
             found = _resolve(runtime.ASSETS / "fonts", rel)
             _send(self, found) if found else _send_json(self, {"error": "not found"}, 404)
+        elif path.startswith("/assets/css/"):
+            # CSS is shared with apps/web; legacy only carries markup and images.
+            rel = path[len("/assets/css/") :]
+            found = _resolve(runtime.ROOT / "apps/web/public/assets/css", rel)
+            _send(self, found) if found else _send_json(self, {"error": "not found"}, 404)
         elif path.startswith("/assets/"):
             rel = path[len("/assets/") :]
             name = Path(rel).name

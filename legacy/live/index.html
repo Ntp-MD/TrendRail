@@ -36,8 +36,8 @@
       <!-- ================= Sidebar ================= -->
       <aside class="sidebar" aria-label="Primary">
         <div class="logo">
-          <img class="logo-img logo-img-light" src="../assets/trendrail-logo.png" alt="TrendRail" />
-          <img class="logo-img logo-img-dark" src="../assets/trendrail-logo-dark.png" alt="TrendRail" />
+          <img class="logo-img logo-img-light" src="../assets/trendrail-logo.png" alt="TrendRail" width="1080" height="360" />
+          <img class="logo-img logo-img-dark" src="../assets/trendrail-logo-dark.png" alt="TrendRail" width="1080" height="360" />
         </div>
         <nav class="nav">
           <a href="#page-overview" data-page="overview" class="active"
@@ -1093,7 +1093,7 @@
                   <textarea id="pfKws" rows="4" aria-label="Profile keywords"></textarea>
                 </div>
                 <div class="set-row wide">
-                  <div class="t"><b>Sources</b><span>5 ช่องทาง public ไม่ต้อง login · TikTok ใช้ session ได้ถ้าต้องการ (pw_login.py)</span></div>
+                  <div class="t"><b>Sources</b><span>5 ช่องทาง public ไม่ต้อง login · TikTok ใช้ session ได้ถ้าต้องการ (playwright_login.py)</span></div>
                   <div class="src-picker pf-src" style="display: flex; flex-direction: column; gap: 2px; font-size: 13px">
                     <label class="src-option"
                       ><input type="checkbox" id="pfSrcYt" checked /><span class="src-main"
@@ -1149,7 +1149,7 @@
                 <div id="srcToggles"></div>
                 <!-- 2.9 real session status (sessions/tiktok, sessions/facebook) -->
                 <div id="srcSessions" class="set-row" style="display: none"></div>
-                <p class="hint" style="margin: 10px 2px 0; line-height: 1.5">TikTok public อาจเจอ login wall — เลือก Mode: Login session แล้วรัน <code>python backend/pw_login.py tiktok</code> ครั้งเดียว</p>
+                <p class="hint" style="margin: 10px 2px 0; line-height: 1.5">TikTok public อาจเจอ login wall — เลือก Mode: Login session แล้วรัน <code>python backend/playwright_login.py tiktok</code> ครั้งเดียว</p>
               </div>
               <div class="card">
                 <div class="card-head"><h3>Data</h3></div>
@@ -2989,7 +2989,7 @@
         /* 2.9 session status warning — ไม่บล็อก fetch (ผู้ใช้อาจเพิ่ง login) */
         const missingSess = sessionNotReady(mode, pid ? (profileCache.find((p) => p.id === pid) || {}).sources : sources);
         if (missingSess) {
-          toast(`ยังไม่ได้ login session: ${missingSess.map((s) => SRC_LABELS[s] || s).join(", ")} — รัน python backend/pw_login.py`, { error: true });
+          toast(`ยังไม่ได้ login session: ${missingSess.map((s) => SRC_LABELS[s] || s).join(", ")} — รัน python backend/playwright_login.py`, { error: true });
         }
         setBusy(true);
         showLoading("กำลังดึงข้อมูล…", `${sources.length ? sources.map((s) => SRC_LABELS[s] || s).join(", ") : "profile"} · ${fresh > 0 ? fresh + " วัน" : "ทั้งหมด"}`);

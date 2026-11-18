@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { cancelActiveJob } from "@/app/live/(shell)/settings/actions";
 import { useLang, useT } from "@/components/i18n/language-provider";
 import { useJobProgress } from "@/components/live/use-job-progress";
 import { Spinner, SubmitButton } from "@/components/submit-button";
+import { trTemplate } from "@/lib/i18n";
 import { canCancel, type FeedbackJob, jobHref, jobStatusLabel, jobToast } from "@/lib/job-feedback";
 
 const JOBS_HREF = "/live/settings?section=jobs";
@@ -59,6 +60,15 @@ export function JobIndicator({ allowCancel }: { allowCancel: boolean }) {
   );
 }
 
+function formatEta(seconds: number, lang: "en" | "th"): string {
+  if (seconds < 60) {
+    const value = Math.max(1, Math.ceil(seconds));
+    return lang === "th" ? `${value} วินาที` : `${value}s`;
+  }
+  const value = Math.ceil(seconds / 60);
+  return lang === "th" ? `${value} นาที` : `${value} min`;
+}
+
 /** Also rendered with fixed fixture data in mockup, without starting a poller. */
 export function JobStatusMenu({
   job,
@@ -74,44 +84,31 @@ export function JobStatusMenu({
   const lang = useLang();
   const t = useT();
   const panelId = useId();
-  const [open, setOpen] = useState(false);
-  const rootRef = useRef<HTMLDivElement>(null);
+  const [open, setOpen] = useState(true);
   const triggerRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (!open) return;
-    function onPointerDown(event: PointerEvent) {
-      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
-    }
     function onKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") {
         setOpen(false);
         triggerRef.current?.focus();
       }
     }
-    document.addEventListener("pointerdown", onPointerDown);
     document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.removeEventListener("pointerdown", onPointerDown);
-      document.removeEventListener("keydown", onKeyDown);
-    };
+    return () => document.removeEventListener("keydown", onKeyDown);
   }, [open]);
 
   const progress = job.total > 0 ? ` ${job.progress}/${job.total}` : "";
   const waitingForWorker = job.status === "queued" && workerOnline === false;
-  const collecting = job.status === "running" && job.total <= 0;
   const label = preview
     ? t("คิวตัวอย่าง")
     : waitingForWorker
       ? t("รอ worker")
       : jobStatusLabel(job.status, lang);
-  const requiredWorker =
-    job.kind === "collect"
-      ? t("งานนี้ต้องใช้ Python collector worker บนเครื่องเจ้าของ")
-      : t("งานนี้ต้องใช้ Node worker และ Python API บนเครื่องเจ้าของ");
-  const workerHint = workerOnline ? t("มีสัญญาณจาก worker งานยังรอคิว") : t("ยังไม่มีสัญญาณล่าสุดจาก worker");
+
   return (
-    <div className="job-indicator" ref={rootRef}>
+    <div className="job-indicator">
       <button
         ref={triggerRef}
         className="job-chip"
@@ -120,7 +117,7 @@ export function JobStatusMenu({
         aria-controls={panelId}
         onClick={() => setOpen((current) => !current)}
       >
-        {collecting ? (
+        {job.status === "running" ? (
           <Spinner />
         ) : (
           <span className="job-chip-dot" data-status={job.status} aria-hidden="true" />
@@ -133,32 +130,147 @@ export function JobStatusMenu({
           <path d="m5 8 5 5 5-5" />
         </svg>
       </button>
-      <div className="job-panel" id={panelId} hidden={!open}>
-        <strong>
-          {t("งาน")} #{job.id}
-        </strong>
-        {preview ? <p>{t("สถานะจำลองสำหรับดูหน้าตาคิว การค้นหาจริงทำงานในโหมด Prod")}</p> : null}
-        {job.status === "queued" && workerOnline !== null ? (
-          <p>
-            {workerHint} {requiredWorker}
-          </p>
-        ) : null}
-        {collecting && job.kind !== "collect" ? (
-          <p>{t("กำลังประมวลผลบนเครื่องเจ้าของ ระบบจะแจ้งเมื่อได้รับผล")}</p>
-        ) : null}
-        {job.error ? <p>{job.error}</p> : null}
-        <div className="job-panel-actions">
-          <Link href={JOBS_HREF} onClick={() => setOpen(false)}>
-            {t("งานเก็บข้อมูล")}
-          </Link>
-          {allowCancel && canCancel(job) ? (
-            <form action={cancelActiveJob}>
-              <input type="hidden" name="id" value={job.id} />
-              <SubmitButton className="btn btn-ghost">{t("ยกเลิก")}</SubmitButton>
-            </form>
-          ) : null}
-        </div>
+      {open ? (
+        <JobProgressOverlay
+          id={panelId}
+          job={job}
+          workerOnline={workerOnline}
+          allowCancel={allowCancel}
+          preview={preview}
+          onClose={() => {
+            setOpen(false);
+            triggerRef.current?.focus();
+          }}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * Floating, translucent queue panel. Percent comes from progress/total; the ETA is
+ * derived from recent progress samples, so it says "estimating" until enough samples
+ * exist instead of inventing a number. Mockup uses a labelled deterministic preview.
+ */
+function JobProgressOverlay({
+  id,
+  job,
+  workerOnline,
+  allowCancel,
+  preview,
+  onClose,
+}: {
+  id: string;
+  job: FeedbackJob;
+  workerOnline: boolean | null;
+  allowCancel: boolean;
+  preview: boolean;
+  onClose: () => void;
+}) {
+  const lang = useLang();
+  const t = useT();
+  const [samples, setSamples] = useState<{ progress: number; at: number }[]>([]);
+  const lastId = useRef(job.id);
+
+  const shown = preview
+    ? { ...job, status: "running", progress: 2, total: 4 }
+    : job;
+
+  useEffect(() => {
+    if (lastId.current !== shown.id) {
+      lastId.current = shown.id;
+      setSamples([]);
+    }
+    if (preview || shown.total <= 0) return;
+    setSamples((current) =>
+      [...current, { progress: shown.progress, at: Date.now() }].slice(-8),
+    );
+  }, [preview, shown.id, shown.progress, shown.total]);
+
+  const percent =
+    shown.total > 0 ? Math.min(100, Math.round((shown.progress / shown.total) * 100)) : null;
+
+  const etaSeconds = useMemo(() => {
+    if (preview) return 60;
+    if (percent === null || percent >= 100 || samples.length < 2) return null;
+    const first = samples[0];
+    const last = samples[samples.length - 1];
+    const elapsed = (last.at - first.at) / 1000;
+    if (elapsed <= 0 || last.progress <= first.progress) return null;
+    const rate = (last.progress - first.progress) / elapsed;
+    const eta = Math.max(0, shown.total - shown.progress) / rate;
+    return Number.isFinite(eta) ? eta : null;
+  }, [percent, preview, samples, shown.progress, shown.total]);
+
+  const waitingForWorker = !preview && shown.status === "queued" && workerOnline === false;
+  const statusLabel = preview
+    ? t("คิวตัวอย่าง")
+    : waitingForWorker
+      ? t("รอ worker")
+      : jobStatusLabel(shown.status, lang);
+  const keyword = (shown.payload?.keyword ?? shown.payload?.q ?? "").trim();
+
+  return (
+    <div className="job-overlay" id={id} role="status" aria-live="polite">
+      <div className="job-overlay-head">
+        <span className="job-overlay-mark" aria-hidden="true">
+          <Spinner />
+        </span>
+        <span className="job-overlay-title">
+          <strong>{statusLabel}</strong>
+          <small>{keyword || t("งานเก็บข้อมูล")}</small>
+        </span>
+        <button
+          className="job-overlay-close"
+          type="button"
+          onClick={onClose}
+          aria-label={t("ปิด")}
+        >
+          ✕
+        </button>
       </div>
+      <div
+        className="job-overlay-bar"
+        role="progressbar"
+        aria-label={t("ความคืบหน้า")}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={percent ?? undefined}
+        data-indeterminate={percent === null}
+      >
+        <span style={percent === null ? undefined : { width: `${percent}%` }} />
+      </div>
+      <div className="job-overlay-meta">
+        <span>{percent === null ? t("ไม่สามารถประมาณเวลาได้") : `${percent}%`}</span>
+        <span>
+          {etaSeconds !== null
+            ? trTemplate(lang, "เหลืออีก {time}", { time: formatEta(etaSeconds, lang) })
+            : ""}
+        </span>
+      </div>
+      {!preview && shown.status === "queued" && workerOnline !== null ? (
+        <p className="job-overlay-hint">
+          {workerOnline ? t("มีสัญญาณจาก worker งานยังรอคิว") : t("ยังไม่มีสัญญาณล่าสุดจาก worker")}{" "}
+          {t(
+            shown.kind === "collect"
+              ? "งานนี้ต้องใช้ Python collector worker บนเครื่องเจ้าของ"
+              : "งานนี้ต้องใช้ Node worker และ Python API บนเครื่องเจ้าของ",
+          )}
+        </p>
+      ) : null}
+      {shown.error ? <p className="job-overlay-error">{shown.error}</p> : null}
+      <div className="job-overlay-actions">
+        <Link href={JOBS_HREF} onClick={onClose}>
+          {t("ดูงาน")}
+        </Link>
+        {allowCancel && canCancel(shown) ? (
+          <form action={cancelActiveJob}>
+            <input type="hidden" name="id" value={shown.id} />
+            <SubmitButton className="btn btn-ghost">{t("ยกเลิก")}</SubmitButton>
+          </form>
+        ) : null}
+      </div>
+      {preview ? <p className="job-overlay-note">{t("คิวตัวอย่าง")}</p> : null}
     </div>
   );
 }

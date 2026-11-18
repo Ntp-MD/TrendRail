@@ -2,26 +2,32 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { acknowledgeCookieNotice } from "@/app/cookie-notice-actions";
 import { useT } from "@/components/i18n/language-provider";
+import { COOKIE_NOTICE_COOKIE, COOKIE_NOTICE_VALUE } from "@/lib/cookie-notice";
 
-const STORAGE_KEY = "trendrail-cookie-notice-v1";
-
-export function CookieNotice({ variant = "bar" }: { variant?: "bar" | "brand" }) {
+/**
+ * `initialVisible` comes from a server-readable cookie so the notice is in the first
+ * paint. Reading localStorage in an effect used to mount it after layout and shift
+ * the page (a measured CLS source on /login).
+ */
+export function CookieNotice({
+  variant = "bar",
+  initialVisible = false,
+}: {
+  variant?: "bar" | "brand";
+  initialVisible?: boolean;
+}) {
   const t = useT();
   const pathname = usePathname();
-  const [visible, setVisible] = useState(false);
-
-  useEffect(() => {
-    if (localStorage.getItem(STORAGE_KEY) !== "acknowledged") {
-      setVisible(true);
-    }
-  }, []);
+  const [visible, setVisible] = useState(initialVisible);
 
   if (!visible) return null;
 
   function acknowledge() {
-    localStorage.setItem(STORAGE_KEY, "acknowledged");
+    localStorage.setItem(COOKIE_NOTICE_COOKIE, COOKIE_NOTICE_VALUE);
+    void acknowledgeCookieNotice();
     setVisible(false);
   }
 

@@ -26,7 +26,7 @@ export async function signInWithGoogle(form: FormData): Promise<void> {
   if (process.env.GOOGLE_LOGIN_ENABLED !== "1") {
     redirect(
       loginPath({
-        error: "Google sign-in is temporarily unavailable. Use your password.",
+        error: "การเข้าสู่ระบบด้วย Google ไม่พร้อมใช้งาน ใช้รหัสผ่านแทน",
         next,
       }),
     );
@@ -48,7 +48,7 @@ export async function signInWithGoogle(form: FormData): Promise<void> {
     console.error("signInWithOAuth failed:", error?.message ?? "missing redirect URL");
     redirect(
       loginPath({
-        error: "Google sign-in is unavailable right now. Use email instead.",
+        error: "การเข้าสู่ระบบด้วย Google ไม่สามารถใช้งานได้ตอนนี้ ใช้อีเมลแทน",
         next,
       }),
     );
@@ -62,7 +62,7 @@ export async function requestPasswordReset(form: FormData): Promise<void> {
     .trim()
     .toLowerCase();
   if (!email.includes("@")) {
-    redirect(loginPath({ error: "Enter a valid email address." }));
+    redirect(loginPath({ error: "ป้อนอีเมลที่ถูกต้อง" }));
   }
 
   const requestHeaders = await headers();
@@ -74,7 +74,7 @@ export async function requestPasswordReset(form: FormData): Promise<void> {
   });
   if (error) {
     console.error("resetPasswordForEmail failed:", error.message);
-    redirect(loginPath({ error: "Could not send the reset link. Try again." }));
+    redirect(loginPath({ error: "ไม่สามารถส่งลิงก์รีเซ็ตได้ ลองอีกครั้ง" }));
   }
   redirect(loginPath({ reset: true }));
 }
@@ -87,7 +87,7 @@ export async function signInWithPassword(form: FormData): Promise<void> {
   const next = safeNext(form.get("next"));
 
   if (!email || !password) {
-    redirect(loginPath({ error: "Enter email and password.", password: true, next }));
+    redirect(loginPath({ error: "ป้อนอีเมลและรหัสผ่าน", password: true, next }));
   }
 
   const supabase = await createSupabaseServerClient();
@@ -95,14 +95,14 @@ export async function signInWithPassword(form: FormData): Promise<void> {
 
   if (error) {
     console.error("signInWithPassword failed:", error.message);
-    redirect(loginPath({ error: "Invalid email or password.", password: true, next }));
+    redirect(loginPath({ error: "อีเมลหรือรหัสผ่านไม่ถูกต้อง", password: true, next }));
   }
 
   if (!(await canAppAccess(data.user?.id, data.user?.email))) {
     await supabase.auth.signOut({ scope: "local" });
     redirect(
       loginPath({
-        error: "This account does not have access. Ask the owner for an invite.",
+        error: "บัญชีนี้ไม่มีสิทธิ์เข้าถึง ขอคำเชิญจากเจ้าของ",
         password: true,
         next,
       }),
