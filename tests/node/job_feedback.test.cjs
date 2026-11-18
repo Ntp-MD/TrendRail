@@ -26,7 +26,7 @@ function load(relativePath, mocks = {}) {
 // job-feedback.ts imports the i18n helpers through the "@/lib/..." alias, which the bare
 // CommonJS require cannot resolve; map it to the real module so tr/trTemplate run for real.
 const i18n = load("apps/web/lib/i18n.ts");
-const { canCancel, isTerminal, jobHref, jobStatusLabel, jobToast } = load(
+const { canCancel, canDiscard, isTerminal, jobHref, jobStatusLabel, jobToast } = load(
   "apps/web/lib/job-feedback.ts",
   { "@/lib/i18n": i18n },
 );
@@ -47,11 +47,44 @@ function job(over = {}) {
   };
 }
 
-test("only collect jobs can be cancelled from the indicator", () => {
+test("active collect jobs can still be cancelled", () => {
   assert.equal(canCancel(job({ kind: "collect", status: "queued" })), true);
   assert.equal(canCancel(job({ kind: "collect", status: "running" })), true);
-  assert.equal(canCancel(job({ kind: "fetch", status: "running" })), false);
   assert.equal(canCancel(job({ kind: "collect", status: "done" })), false);
+});
+
+test("queued fetch job is cancellable", () => {
+  assert.equal(canCancel({ kind: "fetch", status: "queued" }), true);
+});
+
+test("running refresh_views job is cancellable", () => {
+  assert.equal(canCancel({ kind: "refresh_views", status: "running" }), true);
+});
+
+test("done job is not actionable", () => {
+  assert.equal(canCancel({ kind: "fetch", status: "done" }), false);
+  assert.equal(canDiscard({ status: "done" }, false), false);
+});
+
+test("queued job with offline worker is discardable", () => {
+  assert.equal(canDiscard({ status: "queued" }, false), true);
+});
+
+test("queued job with online worker is not discardable", () => {
+  assert.equal(canDiscard({ status: "queued" }, true), false);
+});
+
+test("running job with expired lease is discardable", () => {
+  const past = "2020-01-01T00:00:00.000Z";
+  assert.equal(canDiscard({ status: "running", lease_until: past }, true), true);
+});
+
+test("running job without a valid lease is not discardable", () => {
+  const future = "2999-01-01T00:00:00.000Z";
+  assert.equal(canDiscard({ status: "running" }, true), false);
+  assert.equal(canDiscard({ status: "running", lease_until: null }, true), false);
+  assert.equal(canDiscard({ status: "running", lease_until: "not-a-date" }, true), false);
+  assert.equal(canDiscard({ status: "running", lease_until: future }, true), false);
 });
 
 test("terminal statuses are recognised once", () => {

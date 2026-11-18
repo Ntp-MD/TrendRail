@@ -10,6 +10,8 @@ export type FeedbackJob = {
   total: number;
   error: string | null;
   payload?: { q?: string; keyword?: string } | null;
+  lease_until?: string | null;
+  created_at?: string;
 };
 
 const TERMINAL = new Set(["done", "error", "cancelled"]);
@@ -31,7 +33,21 @@ export function jobStatusLabel(status: string, lang: Lang): string {
 }
 
 export function canCancel(job: Pick<FeedbackJob, "kind" | "status">): boolean {
-  return job.kind === "collect" && (job.status === "queued" || job.status === "running");
+  return job.status === "queued" || job.status === "running";
+}
+
+/** A queued job with no worker to claim it, or a running job whose lease has lapsed. */
+export function canDiscard(
+  job: Pick<FeedbackJob, "status" | "lease_until">,
+  workerOnline: boolean,
+  now: number = Date.now(),
+): boolean {
+  if (job.status === "queued") return !workerOnline;
+  if (job.status === "running") {
+    const lease = job.lease_until ? Date.parse(job.lease_until) : NaN;
+    return Number.isFinite(lease) && lease <= now;
+  }
+  return false;
 }
 
 export function jobToast(job: FeedbackJob, lang: Lang): string {
