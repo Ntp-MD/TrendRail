@@ -92,6 +92,14 @@ def workspace_filter() -> str:
     return f"&workspace_id=eq.{urllib.parse.quote(value)}" if value else ""
 
 
+def require_workspace_scope() -> None:
+    """Fail closed: a configured adapter without a workspace reads and deletes every tenant."""
+    if configured() and not workspace_id():
+        raise RuntimeError(
+            "workspace context missing: send X-TrendRail-Workspace or set SUPABASE_WORKSPACE_ID"
+        )
+
+
 def scope_conflict(default: str) -> str:
     """Workspace-scoped upsert key; swap the legacy user_id for workspace_id.
 
@@ -334,6 +342,7 @@ def _save_items(cls: str, obj: list) -> bool:
 
 
 def load(path: Path, default):
+    require_workspace_scope()
     name = path.name
     try:
         if name in CLASS_BY_FILE:
@@ -394,6 +403,7 @@ def load(path: Path, default):
 def save(path: Path, obj) -> bool:
     if not configured():
         return False
+    require_workspace_scope()
     name = path.name
     try:
         if name in CLASS_BY_FILE:

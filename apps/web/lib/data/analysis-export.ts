@@ -63,7 +63,7 @@ const HEADER = [
   "exported_at",
 ];
 
-function csvCell(value: unknown): string {
+export function csvCell(value: unknown): string {
   const text = String(value ?? "").replace(/\r\n|\r|\n/g, " ");
   // Keep spreadsheet apps from evaluating text as a formula.
   const safe = /^[=+\-@\t]/.test(text) ? `'${text}` : text;

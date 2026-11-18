@@ -50,7 +50,7 @@ export async function GET() {
       }),
     );
     return Response.json(
-      { ok: false, error: message },
+      { ok: false, error: "health check failed" },
       { status: 500, headers: { "x-request-id": requestId } },
     );
   }

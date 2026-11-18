@@ -1,14 +1,10 @@
+import { csvCell } from "@/lib/data/analysis-export";
 import { queryItems, type SortKey } from "@/lib/data/items-query";
 import { logEvent } from "@/lib/log-event";
 import type { Item } from "@/lib/types";
 import { requireWorkspacePermission } from "@/lib/workspaces/scoped";
 
 const SORTS: SortKey[] = ["score", "published", "created_at", "source", "title"];
-
-function cell(value: unknown): string {
-  const text = value == null ? "" : String(value);
-  return `"${text.replace(/"/g, '""').replace(/\r?\n/g, " ")}"`;
-}
 
 export async function GET(request: Request) {
   try {
@@ -73,7 +69,7 @@ export async function GET(request: Request) {
       item.published,
       item.created_at,
     ]
-      .map(cell)
+      .map(csvCell)
       .join(","),
   );
   const csv = `\uFEFF${[header.join(","), ...rows].join("\r\n")}`;

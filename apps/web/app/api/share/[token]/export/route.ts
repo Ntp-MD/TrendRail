@@ -1,11 +1,7 @@
+import { csvCell } from "@/lib/data/analysis-export";
 import { queryItems } from "@/lib/data/items-query";
 import type { Item } from "@/lib/types";
 import { lookupWorkspaceShare } from "@/lib/workspaces/shares";
-
-function cell(value: unknown): string {
-  const text = value == null ? "" : String(value);
-  return `"${text.replace(/"/g, '""').replace(/\r?\n/g, " ")}"`;
-}
 
 export async function GET(_request: Request, { params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
@@ -55,7 +51,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ tok
       item.published,
       item.created_at,
     ]
-      .map(cell)
+      .map(csvCell)
       .join(","),
   );
   const csv = `\uFEFF${[header.join(","), ...rows].join("\r\n")}`;

@@ -64,7 +64,7 @@ class ReadOnlyTests(BrowserCase):
         for path, selector in (
             ("/live", "#page-overview"),
             ("/live/items", "#page-items form.items-filters"),
-            ("/live/sources", "#page-sources .src-card"),
+            ("/live/sources", "#page-sources .src-group"),
         ):
             response = self.page.goto(f"{MOCKUP_URL}{path}", wait_until="domcontentloaded")
             self.assertEqual(response.status, 200, path)

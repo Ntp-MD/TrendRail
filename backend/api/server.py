@@ -47,6 +47,18 @@ from services.status import keyword_list, log_source, status_payload
 
 from api.http import _cors, _redirect, _resolve, _send, _send_bytes, _send_download, _send_json
 
+# Browsers can send these cross-origin without a preflight; this API has no auth, so
+# mutating requests must use a non-simple Content-Type (JSON or binary upload).
+SIMPLE_CONTENT_TYPES = {"application/x-www-form-urlencoded", "multipart/form-data", "text/plain"}
+
+
+def _blocks_drive_by(handler) -> bool:
+    ctype = (handler.headers.get("Content-Type") or "").split(";")[0].strip().lower()
+    if not ctype or ctype in SIMPLE_CONTENT_TYPES:
+        _send_json(handler, {"error": "unsupported Content-Type"}, 415)
+        return True
+    return False
+
 
 class Handler(BaseHTTPRequestHandler):
     request_id = "-"
@@ -170,6 +182,8 @@ class Handler(BaseHTTPRequestHandler):
             body = json.loads(raw_body.decode("utf-8") or "{}")
         except Exception:
             body = {}
+        if _blocks_drive_by(self):
+            return
         q = str(body.get("q") or "").strip()
         try:
             max_age_days = int(body.get("max_age_days") or 0)
@@ -422,6 +436,8 @@ class Handler(BaseHTTPRequestHandler):
             body = json.loads(self.rfile.read(length).decode("utf-8") or "{}")
         except Exception:
             body = {}
+        if _blocks_drive_by(self):
+            return
         if parsed.path == "/api/items":
             result, err = update_item(
                 str(body.get("keyword") or ""),
@@ -469,6 +485,8 @@ class Handler(BaseHTTPRequestHandler):
             body = json.loads(self.rfile.read(length).decode("utf-8") or "{}")
         except Exception:
             body = {}
+        if _blocks_drive_by(self):
+            return
         if parsed.path == "/api/items":
             result, err = delete_item(str(body.get("keyword") or ""), str(body.get("url") or ""))
             if err:
