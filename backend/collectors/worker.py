@@ -16,6 +16,7 @@ import sys
 import time
 import urllib.parse
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 try:  # running as `python -m backend.collectors.worker`
     from backend import db
@@ -35,6 +36,10 @@ MAX_ATTEMPTS = int(os.environ.get("WORKER_MAX_ATTEMPTS") or 3)
 WORKER_ID = f"{os.environ.get('COMPUTERNAME') or 'worker'}-py-{os.getpid()}"
 CANCELLED_NOTE = "cancelled; {written} written; rerun is safe"
 
+# Source id -> Playwright session folder under sessions/ (mirrors playwright_login.py).
+SESSION_DIRS = {"tiktok": "tiktok", "fbads": "facebook"}
+SESSIONS_ROOT = Path(__file__).resolve().parents[2] / "sessions"
+
 
 def _now() -> str:
     return datetime.now(timezone.utc).isoformat()
@@ -48,6 +53,41 @@ def _user() -> str:
     return urllib.parse.quote(db.user_id())
 
 
+def report_source_connections() -> None:
+    """Upsert local Playwright session status for each workspace session source.
+
+    Only booleans and timestamps are reported: no cookies, keys, or session
+    contents ever leave the machine. A failure here is logged, never fatal — a
+    connection report must not stop the worker from claiming collect jobs.
+    """
+    try:
+        workspace = db.workspace_id()
+        if not workspace:
+            return
+        now = _now()
+        rows = []
+        for source_id, folder in SESSION_DIRS.items():
+            present = (SESSIONS_ROOT / folder).exists()
+            rows.append(
+                {
+                    "workspace_id": workspace,
+                    "source_id": source_id,
+                    "status": "connected" if present else "needs_setup",
+                    "setup_kind": "session",
+                    "connected_at": now if present else None,
+                    "updated_at": now,
+                }
+            )
+        db._request(
+            "POST",
+            "source_connections",
+            rows,
+            prefer="resolution=merge-duplicates",
+        )
+    except Exception as exc:  # noqa: BLE001 - status reporting must not stop the worker
+        print(f"source connection report failed: {exc}", file=sys.stderr, flush=True)
+
+
 def heartbeat() -> None:
     db._request(
         "POST",
@@ -55,6 +95,7 @@ def heartbeat() -> None:
         {"id": 1, "last_seen": _now(), "note": f"python-pid {os.getpid()}"},
         prefer="resolution=merge-duplicates",
     )
+    report_source_connections()
 
 
 def _recover_expired() -> None:
