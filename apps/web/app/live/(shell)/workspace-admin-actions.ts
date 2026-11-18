@@ -292,6 +292,24 @@ export async function createOwnedWorkspace(form: FormData): Promise<void> {
   redirect("/live");
 }
 
+export async function renameWorkspace(form: FormData): Promise<void> {
+  const context = await workspaceContext();
+  if (!context.accountId) redirect("/live/settings?workspaceError=auth");
+  const id = text(form, "id");
+  const name = text(form, "name").slice(0, 80);
+  if (!id || !name) redirect("/live/settings?workspaceError=name");
+  const { error } = await supabaseAdmin()
+    .from("workspaces")
+    .update({ name })
+    .eq("id", id)
+    .eq("owner_id", context.accountId)
+    .is("deleted_at", null);
+  if (error) redirect("/live/settings?workspaceError=workspace");
+  await flashToast("Workspace renamed");
+  revalidatePath("/live", "layout");
+  redirect("/live/settings?workspaceRenamed=1");
+}
+
 export async function leaveWorkspace(form: FormData): Promise<void> {
   const context = await workspaceContext();
   const id = text(form, "id");
