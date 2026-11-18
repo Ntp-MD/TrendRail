@@ -333,8 +333,6 @@ export async function saveQuotaAction(form: FormData): Promise<void> {
   await writeScope();
   const { saveQuotaBytes } = await import("@/lib/ai/store");
   await saveQuotaBytes(parsed.maxBytes);
-  await flashToast(
-    parsed.maxBytes == null ? "ยกเลิกเพดานโควตาแล้ว (ไม่จำกัด)" : "บันทึกเพดานโควตาแล้ว",
-  );
+  await flashToast(parsed.maxBytes == null ? "ยกเลิกเพดานโควตาแล้ว (ไม่จำกัด)" : "บันทึกเพดานโควตาแล้ว");
   revalidatePath("/live/settings");
 }

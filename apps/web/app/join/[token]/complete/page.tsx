@@ -95,9 +95,7 @@ export default async function CompleteInvitePage({
                   autoComplete="new-password"
                 />
               </label>
-              <SubmitButton pendingTh="กำลังตั้งค่า…">
-                ยืนยันและเข้า workspace ของฉัน
-              </SubmitButton>
+              <SubmitButton pendingTh="กำลังตั้งค่า…">ยืนยันและเข้า workspace ของฉัน</SubmitButton>
             </form>
           </>
         )}

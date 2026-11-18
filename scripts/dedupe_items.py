@@ -140,9 +140,7 @@ def main(argv: list[str] | None = None) -> int:
     backup_path = ROOT / "data" / "backups" / f"dedupe-deleted-{stamp}.json"
     backup_path.parent.mkdir(parents=True, exist_ok=True)
     losers_all = [row for _, losers in groups for row in losers]
-    backup_path.write_text(
-        json.dumps(losers_all, ensure_ascii=False, indent=1), encoding="utf-8"
-    )
+    backup_path.write_text(json.dumps(losers_all, ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"\nBacked up {len(losers_all)} row(s) to {backup_path.relative_to(ROOT)}")
 
     for _, losers in groups:

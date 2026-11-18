@@ -115,7 +115,11 @@ export default async function ArchivePage({
                   ? (item) => (
                       <div className="row-actions">
                         <form action={preview ? undefined : restoreItem.bind(null, item.id!)}>
-                          <SubmitButton className="mini-btn" disabled={preview} pendingTh="กำลังดำเนินการ…">
+                          <SubmitButton
+                            className="mini-btn"
+                            disabled={preview}
+                            pendingTh="กำลังดำเนินการ…"
+                          >
                             {tr(lang, "คืนค่า")}
                           </SubmitButton>
                         </form>

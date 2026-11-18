@@ -355,7 +355,9 @@ export async function getQuotaBytes(): Promise<number | null> {
     const payload = (data as { payload: unknown }).payload;
     if (!isWorkspaceQuota(payload)) return null;
     const maxBytes = (payload as WorkspaceQuota).maxBytes;
-    return typeof maxBytes === "number" && Number.isFinite(maxBytes) && maxBytes > 0 ? maxBytes : null;
+    return typeof maxBytes === "number" && Number.isFinite(maxBytes) && maxBytes > 0
+      ? maxBytes
+      : null;
   } catch {
     return null;
   }

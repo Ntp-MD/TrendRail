@@ -13,11 +13,13 @@ export type F1Values = {
 
 type F1Source = Partial<F1Values> | null | undefined;
 
-type F1Profile = {
-  products?: string | null;
-  audience?: string | null;
-  goals?: string | null;
-} | null
+type F1Profile =
+  | {
+      products?: string | null;
+      audience?: string | null;
+      goals?: string | null;
+    }
+  | null
   | undefined;
 
 function pick(value: unknown): string | undefined {
@@ -31,8 +33,7 @@ export function f1Defaults(args: {
 }): F1Values {
   const { override, interview, profile } = args;
   return {
-    product:
-      pick(override?.product) ?? pick(interview?.product) ?? pick(profile?.products) ?? "",
+    product: pick(override?.product) ?? pick(interview?.product) ?? pick(profile?.products) ?? "",
     audience:
       pick(override?.audience) ?? pick(interview?.audience) ?? pick(profile?.audience) ?? "",
     goal: pick(override?.goal) ?? pick(interview?.goal) ?? pick(profile?.goals) ?? "",

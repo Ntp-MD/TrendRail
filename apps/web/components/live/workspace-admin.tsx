@@ -283,8 +283,7 @@ export async function WorkspaceAdmin({
               </form>
             ) : (
               <p className="chart-note">
-                <T th="เพดานปัจจุบัน" />: {quotaLabel} ·{" "}
-                <T th="เฉพาะเจ้าของ workspace เปลี่ยนได้" />
+                <T th="เพดานปัจจุบัน" />: {quotaLabel} · <T th="เฉพาะเจ้าของ workspace เปลี่ยนได้" />
               </p>
             )}
           </div>
@@ -585,9 +584,7 @@ export async function WorkspaceAdmin({
                       </label>
                     ))}
                   </div>
-                  <SubmitButton pendingTh="กำลังสร้าง…">
-                    {tr(lang, "สร้าง role")}
-                  </SubmitButton>
+                  <SubmitButton pendingTh="กำลังสร้าง…">{tr(lang, "สร้าง role")}</SubmitButton>
                 </form>
               </details>
             ) : null}

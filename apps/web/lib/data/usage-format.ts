@@ -10,7 +10,10 @@ export type WorkspaceUsage = {
 };
 
 /** Fixed usage shown in mockup instead of calling the RPC. */
-export const MOCK_USAGE: Omit<WorkspaceUsage, "maxBytes"> = { bytes: 41_800_000, total: 384_000_000 };
+export const MOCK_USAGE: Omit<WorkspaceUsage, "maxBytes"> = {
+  bytes: 41_800_000,
+  total: 384_000_000,
+};
 
 const UNITS = ["B", "KB", "MB", "GB", "TB"];
 

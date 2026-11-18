@@ -97,7 +97,11 @@ export function titleTrigrams(norm: string): Set<string> {
 }
 
 /** Jaccard trigram near-duplicate test against a pool of prior titles. */
-export function nearDup(norm: string, pool: Set<string>[], threshold = NEAR_DUP_THRESHOLD): boolean {
+export function nearDup(
+  norm: string,
+  pool: Set<string>[],
+  threshold = NEAR_DUP_THRESHOLD,
+): boolean {
   if (norm.length < 20) return false;
   const grams = titleTrigrams(norm);
   for (const other of pool) {

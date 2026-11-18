@@ -52,9 +52,7 @@ export default async function JoinWorkspacePage({
             ) : (
               <form action={acceptInviteFromLink}>
                 <input type="hidden" name="token" value={token} />
-                <SubmitButton pendingTh="กำลังเข้าร่วม…">
-                  ยอมรับคำเชิญ
-                </SubmitButton>
+                <SubmitButton pendingTh="กำลังเข้าร่วม…">ยอมรับคำเชิญ</SubmitButton>
               </form>
             )}
           </>

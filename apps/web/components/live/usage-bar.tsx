@@ -11,7 +11,8 @@ function barShare(usage: { bytes: number; total: number; maxBytes: number | null
 
 /** "3.6 MB / 100 MB" with a cap, plain "40 MB" without one. */
 function barLabel(usage: { bytes: number; maxBytes: number | null }): string {
-  if (usage.maxBytes !== null) return `${formatBytes(usage.bytes)} / ${formatBytes(usage.maxBytes)}`;
+  if (usage.maxBytes !== null)
+    return `${formatBytes(usage.bytes)} / ${formatBytes(usage.maxBytes)}`;
   return formatBytes(usage.bytes);
 }
 

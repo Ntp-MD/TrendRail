@@ -389,8 +389,8 @@ export async function generateSwotAction(form: FormData): Promise<void> {
     try {
       const profiles = await listProfiles();
       keywords =
-        profiles.find((row) => String(row.id) === profileRef || row.name === profileRef)?.keywords ??
-        [];
+        profiles.find((row) => String(row.id) === profileRef || row.name === profileRef)
+          ?.keywords ?? [];
     } catch {
       keywords = [];
     }

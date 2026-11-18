@@ -133,10 +133,7 @@ function runsText(node: unknown): string {
   return "";
 }
 
-export async function collectYoutube(
-  q: string,
-  maxAgeDays: number,
-): Promise<CollectResult> {
+export async function collectYoutube(q: string, maxAgeDays: number): Promise<CollectResult> {
   const cutoff = cutoffIso(maxAgeDays);
   const sp = YT_SP[maxAgeDays] ?? "";
   const params = new URLSearchParams({
@@ -175,8 +172,9 @@ export async function collectYoutube(
     let channelUrl = "";
     const runs = (owner as Record<string, unknown>).runs;
     if (Array.isArray(runs) && runs.length) {
-      const browse = (runs[0] as { navigationEndpoint?: { browseEndpoint?: Record<string, string> } })
-        ?.navigationEndpoint?.browseEndpoint;
+      const browse = (
+        runs[0] as { navigationEndpoint?: { browseEndpoint?: Record<string, string> } }
+      )?.navigationEndpoint?.browseEndpoint;
       const base = browse?.canonicalBaseUrl ?? "";
       const cid = browse?.browseId ?? "";
       channelUrl = base
@@ -212,10 +210,7 @@ export async function collectYoutube(
   return { items, errors: [] };
 }
 
-export async function collectGnews(
-  q: string,
-  maxAgeDays: number,
-): Promise<CollectResult> {
+export async function collectGnews(q: string, maxAgeDays: number): Promise<CollectResult> {
   const cutoff = cutoffIso(maxAgeDays);
   const when = GNEWS_WHEN[maxAgeDays] ?? "";
   const query = `${q} ${when}`.trim();
@@ -238,10 +233,12 @@ export async function collectGnews(
   // Google News RSS <item> blocks; parse with a regex over the channel-free item bodies.
   const itemBlocks = xml.split(/<item[\s>]/i).slice(1);
   for (const block of itemBlocks) {
-    const title = (block.match(/<title>(?:<!\[CDATA\[)?([\s\S]*?)(?:\]\]>)?<\/title>/i)?.[1] ?? "")
-      .trim();
-    const link = (block.match(/<link>(?:<!\[CDATA\[)?([\s\S]*?)(?:\]\]>)?<\/link>/i)?.[1] ?? "")
-      .trim();
+    const title = (
+      block.match(/<title>(?:<!\[CDATA\[)?([\s\S]*?)(?:\]\]>)?<\/title>/i)?.[1] ?? ""
+    ).trim();
+    const link = (
+      block.match(/<link>(?:<!\[CDATA\[)?([\s\S]*?)(?:\]\]>)?<\/link>/i)?.[1] ?? ""
+    ).trim();
     const pub = (block.match(/<pubDate>([\s\S]*?)<\/pubDate>/i)?.[1] ?? "").trim();
     if (!title || !link) continue;
     const published = pub && !Number.isNaN(Date.parse(pub)) ? new Date(pub).toISOString() : "";

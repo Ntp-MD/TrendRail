@@ -64,7 +64,9 @@ export async function runInlineFetch(scope: InlineFetchScope): Promise<void> {
   for (const source of inlineSources) {
     try {
       const result =
-        source === "gnews" ? await collectGnews(q, scope.maxAgeDays) : await collectYoutube(q, scope.maxAgeDays);
+        source === "gnews"
+          ? await collectGnews(q, scope.maxAgeDays)
+          : await collectYoutube(q, scope.maxAgeDays);
       items.push(...result.items);
       errors.push(...result.errors);
     } catch (error) {

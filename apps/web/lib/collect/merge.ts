@@ -124,12 +124,14 @@ export async function mergeItems(
 function itemRow(item: CollectedItem, keyword: string) {
   const canonical = item.canonical_url || canonicalUrl(item.url || "") || item.url;
   const metric = ["views", "plays", "likes", "none"].includes(item.metric) ? item.metric : null;
-  const created = item.created_at && !Number.isNaN(Date.parse(item.created_at))
-    ? new Date(item.created_at).toISOString()
-    : undefined;
-  const published = item.published && !Number.isNaN(Date.parse(item.published))
-    ? new Date(item.published).toISOString()
-    : null;
+  const created =
+    item.created_at && !Number.isNaN(Date.parse(item.created_at))
+      ? new Date(item.created_at).toISOString()
+      : undefined;
+  const published =
+    item.published && !Number.isNaN(Date.parse(item.published))
+      ? new Date(item.published).toISOString()
+      : null;
   return {
     keyword,
     source: item.source,
@@ -141,7 +143,8 @@ function itemRow(item: CollectedItem, keyword: string) {
     channel_url: (item.channel_url ?? "").slice(0, 500),
     score: Math.max(0, Math.trunc(item.score || 0)),
     metric,
-    views: item.views === null || item.views === undefined ? null : Math.max(0, Math.trunc(item.views)),
+    views:
+      item.views === null || item.views === undefined ? null : Math.max(0, Math.trunc(item.views)),
     published,
     asset_path: item.asset || null,
     created_label: (item.created ?? "").slice(0, 100) || null,
