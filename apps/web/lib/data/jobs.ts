@@ -63,6 +63,12 @@ export type JobSummary = {
   payload: { q?: string; keyword?: string } | null;
 };
 
+/** One heartbeat freshness window shared by the overlay and the queue health read. */
+const WORKER_FRESH_MS = 30_000;
+function isWorkerOnline(lastSeen: string | null): boolean {
+  return Boolean(lastSeen && Date.now() - Date.parse(lastSeen) < WORKER_FRESH_MS);
+}
+
 export async function getJob(id: number) {
   // Mockup: no jobs table and no worker; the client polls /api/jobs/* which redirects
   // to / on mockup, so this only runs as defense-in-depth.
@@ -73,7 +79,9 @@ export async function getJob(id: number) {
   const workspaceId = await activeWorkspaceId();
   let jobQuery = db
     .from("jobs")
-    .select("id,kind,status,progress,total,error,payload,created_at,started_at,finished_at")
+    .select(
+      "id,kind,status,progress,total,error,payload,created_at,started_at,finished_at,lease_until,cancel_requested",
+    )
     .eq("id", id);
   if (workspaceId) jobQuery = jobQuery.eq("workspace_id", workspaceId);
   const [{ data, error }, worker] = await Promise.all([
@@ -87,7 +95,7 @@ export async function getJob(id: number) {
     job: data,
     worker: {
       lastSeen,
-      online: Boolean(lastSeen && Date.now() - Date.parse(lastSeen) < 30_000),
+      online: isWorkerOnline(lastSeen),
     },
   };
 }
@@ -105,7 +113,7 @@ export async function getQueueHealth(): Promise<{ online: boolean; lastSeen: str
   const lastSeen = (data as { last_seen?: string } | null)?.last_seen ?? null;
   return {
     lastSeen,
-    online: Boolean(lastSeen && Date.now() - Date.parse(lastSeen) < 30_000),
+    online: isWorkerOnline(lastSeen),
   };
 }
 

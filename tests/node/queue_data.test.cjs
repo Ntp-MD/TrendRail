@@ -106,6 +106,14 @@ test("getQueueHealth reports offline when last_seen is older than 30 seconds", a
       online: false,
       lastSeen: state.lastSeen,
     });
+    assert.ok(state.dbCalls.includes("worker_status"), "expected a worker_status read");
+    assert.ok(
+      state.filters.some(
+        (filter) =>
+          filter.table === "worker_status" && filter.column === "id" && filter.value === 1,
+      ),
+      "expected an eq(id, 1) filter on worker_status",
+    );
   } finally {
     Date.now = originalNow;
   }
@@ -133,6 +141,16 @@ test("getQueueHealth is offline in mockup without calling Supabase", async () =>
   state.lastSeen = new Date(Date.now()).toISOString();
   assert.deepEqual(await jobs.getQueueHealth(), { online: false, lastSeen: null });
   assert.deepEqual(state.dbCalls, []);
+});
+
+test("getJob selects the lease fields the overlay discard rule reads", async () => {
+  const { jobs, state } = harness();
+  state.lastSeen = new Date(NOW - 5_000).toISOString();
+  await jobs.getJob(12);
+  const select = state.selects.find((entry) => entry.table === "jobs");
+  assert.ok(select, "expected a jobs select");
+  assert.match(select.columns, /lease_until/);
+  assert.match(select.columns, /cancel_requested/);
 });
 
 test("listRecentJobs selects cancel_requested and lease_until", async () => {

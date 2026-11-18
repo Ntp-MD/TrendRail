@@ -517,7 +517,7 @@ export default async function SettingsPage({
             </h3>
             <span className="chart-note">Latest 5</span>
           </div>
-          <p className="account-note queue-health" data-online={queueHealth.online}>
+          <p className="account-note">
             {queueHealth.online ? (
               <T th="มีสัญญาณจาก worker งานยังรอคิว" />
             ) : (

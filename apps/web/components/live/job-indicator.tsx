@@ -219,7 +219,9 @@ function JobProgressOverlay({
   const noWorker = !workerOnlineShown;
   const showWorkerHint =
     (preview || workerOnline !== null) && (noWorker || shown.status === "queued");
-  const discardable = canDiscard(job, workerOnlineShown);
+  // An unknown heartbeat cannot prove staleness; suppress Discard until the worker hint
+  // can explain the state. The mockup preview is exempt because it has no worker at all.
+  const discardable = (preview || workerOnline !== null) && canDiscard(job, workerOnlineShown);
 
   return (
     <div className="job-overlay" id={id} role="status" aria-live="polite">

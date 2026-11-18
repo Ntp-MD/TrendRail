@@ -169,6 +169,8 @@ export async function discardJob(form: FormData): Promise<void> {
       status: "cancelled",
       error: "stale: no worker heartbeat; discarded by owner",
       finished_at: new Date().toISOString(),
+      lease_owner: null,
+      lease_until: null,
     })
     .eq("id", id)
     .eq(scope.workspaceId ? "workspace_id" : "user_id", scope.workspaceId ?? scope.ownerId)

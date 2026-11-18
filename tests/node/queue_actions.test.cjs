@@ -115,6 +115,8 @@ test("discard marks a queued job cancelled with a stale note", async () => {
   assert.equal(payload.error, "stale: no worker heartbeat; discarded by owner");
   assert.ok(payload.finished_at, "expected a finished_at timestamp");
   assert.ok(!Number.isNaN(Date.parse(payload.finished_at)), "finished_at must be a date");
+  assert.equal(payload.lease_owner, null, "discard must clear the lease owner");
+  assert.equal(payload.lease_until, null, "discard must clear the lease");
   assert.equal(calls.some(([op]) => op === "delete"), false, "discard must never delete a row");
   assert.equal(toasts[0]?.[0], "Job discarded");
   assert.deepEqual(permissions, ["collect.run"]);
