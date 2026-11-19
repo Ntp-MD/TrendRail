@@ -132,7 +132,9 @@ test("browser mode renders login and session-test buttons, not key controls", ()
     help: HELP_BROWSER,
   });
   assert.match(html, /Open browser to sign in/);
-  assert.match(html, /Test session/);
+  assert.match(html, /Sign in again to test session/, "session button is honest about reopening the browser");
+  assert.match(html, /Testing the session reopens the browser to sign in again\./);
+  assert.doesNotMatch(html, />Test session</, "the old misleading label is gone");
   assert.match(html, /https:\/\/www\.tiktok\.com\//);
   assert.doesNotMatch(html, /type="password"/);
   assert.doesNotMatch(html, /Test connection/);
@@ -166,7 +168,8 @@ test("every authored integration-control copy string has an English mapping", ()
     "คีย์ API",
     "บันทึกแล้ว",
     "ทดสอบการเชื่อมต่อ",
-    "ทดสอบ session",
+    "เข้าสู่ระบบอีกครั้งเพื่อทดสอบ session",
+    "การทดสอบ session จะเปิด browser ให้เข้าสู่ระบบอีกครั้ง",
     "เปิด browser เพื่อเข้าสู่ระบบ",
     "เปิดใช้งาน",
     "ต้องเปิดใช้งาน workspace ก่อนตั้งค่าแหล่งนี้",

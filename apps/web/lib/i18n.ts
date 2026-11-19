@@ -563,7 +563,9 @@ export const EN: Record<string, string> = {
   "คีย์ API": "API key",
   บันทึกแล้ว: "Saved",
   ทดสอบการเชื่อมต่อ: "Test connection",
-  "ทดสอบ session": "Test session",
+  "เข้าสู่ระบบอีกครั้งเพื่อทดสอบ session": "Sign in again to test session",
+  "การทดสอบ session จะเปิด browser ให้เข้าสู่ระบบอีกครั้ง":
+    "Testing the session reopens the browser to sign in again.",
   "เปิด browser เพื่อเข้าสู่ระบบ": "Open browser to sign in",
   เปิดใช้งาน: "Enable",
   "ต้องเปิดใช้งาน workspace ก่อนตั้งค่าแหล่งนี้": "Enable workspaces before configuring this source.",

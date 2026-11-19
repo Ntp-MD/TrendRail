@@ -282,9 +282,12 @@ export function IntegrationSetup({
               disabled={!canConfigure || busy}
               onClick={startRequest}
             >
-              {t("ทดสอบ session")}
+              {t("เข้าสู่ระบบอีกครั้งเพื่อทดสอบ session")}
             </button>
           </div>
+          <p className="src-dim setup-hint">
+            {t("การทดสอบ session จะเปิด browser ให้เข้าสู่ระบบอีกครั้ง")}
+          </p>
           {request ? (
             <p
               className={`setup-result setup-result-${request.status === "failed" ? "bad" : "ok"}`}
