@@ -39,7 +39,13 @@ function DoneTick() {
  * including completed ones, so a finished step still navigates to its section.
  * Reuses .onboarding-steps / .onboarding-num — the same list the first-login dialog uses.
  */
-function StepList({ progress }: { progress?: StartProgress }) {
+function StepList({
+  progress,
+  onNavigate,
+}: {
+  progress?: StartProgress;
+  onNavigate?: () => void;
+}) {
   const t = useT();
   return (
     <ol className="onboarding-steps has-action">
@@ -54,7 +60,7 @@ function StepList({ progress }: { progress?: StartProgress }) {
               {t(STEP_LABELS[key])}
               {done ? <span className="visually-hidden"> {t("เสร็จแล้ว")}</span> : null}
             </span>
-            <Link className="start-go" href={START_HREFS[key]}>
+            <Link className="start-go" href={START_HREFS[key]} onClick={onNavigate}>
               {t(START_ACTIONS[key])}
             </Link>
           </li>
@@ -189,7 +195,7 @@ export function GetStartedButton({ progress }: { progress: StartProgress }) {
                   </svg>
                 </button>
               </div>
-              <StepList progress={progress} />
+              <StepList progress={progress} onNavigate={() => close(true)} />
             </div>
           </div>,
           document.body,

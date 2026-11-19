@@ -102,3 +102,14 @@ test("layout streams computed progress into the dialog button", () => {
   assert.match(src, /<GetStartedButton progress=\{startProgress\} \/>/);
   assert.match(src, /<Suspense fallback=\{null\}>\s*<ShellGetStarted \/>\s*<\/Suspense>/);
 });
+
+test("step links close the dialog on navigation", () => {
+  const src = require("node:fs").readFileSync(
+    require("node:path").resolve(__dirname, "..", "..", "apps/web/components/live/get-started.tsx"),
+    "utf8",
+  );
+  assert.match(src, /onNavigate\?: \(\) => void/);
+  assert.match(src, /className="start-go"[\s\S]{0,120}onClick=\{onNavigate\}/);
+  const dialog = src.slice(src.indexOf("export function GetStartedButton"));
+  assert.match(dialog, /<StepList[\s\S]{0,120}onNavigate=\{\(\) => close\(true\)\}/);
+});
