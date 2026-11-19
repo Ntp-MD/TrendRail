@@ -10,7 +10,7 @@ The Integrations page (route `/live/sources`, formerly Sources) is today a read-
 - Let the owner enter a BYOK credential on the web, test it, and save it, with the value masked in the UI.
 - Let the owner start a Playwright session login from the web; the worker opens a browser on the owner's machine and reports the result back to the page.
 - Keep every credential and session on the server or worker side; never expose a secret to the browser.
-- Keep the existing status report and collection behaviour working unchanged.
+- Keep the existing status report and manual-only collection model; the only picker behaviour change is the explicit enable/disable flag decided by the owner.
 
 ## Non-goals
 
@@ -38,7 +38,7 @@ The Integrations page (route `/live/sources`, formerly Sources) is today a read-
 
 ## Approaches considered
 
-1. **Web plus local bridge (chosen).** The web page is the only UI the owner touches. A setup request is written to the database; the existing local worker picks it up on its normal tick, opens a headed browser for session sources or calls a provider API with a stored key for BYOK sources, then writes the result back. No new service or dependency. Cost: the worker must be running, and a browser window opens on the owner's machine during login.
+1. **Web plus local bridge (chosen).** The web page is the only UI the owner touches. A setup request is written to the database; the existing local worker picks it up on its normal tick, opens a headed browser for session sources or calls a provider API with the key attached to the request for BYOK sources, then writes the result back. No new service or dependency. Cost: the worker must be running, and a browser window opens on the owner's machine during login.
 2. **Browser on cloud.** A hosted browser or Chromium on the server performs the login and streams it to the web page. Everything happens in the browser tab, but it needs a new vendor, a new dependency, ongoing cost and owner approval, and the session moves off the owner's machine into the cloud.
 3. **BYOK only, now.** Build key entry and testing on the web and keep the existing local login script for session sources. Smallest change, but it does not meet the owner's requirement that setup happen from the web.
 
@@ -54,7 +54,7 @@ The owner chose approach 1.
 
 **Setup kinds and controls**
 
-- `none`: no credential; the row gets an enable/disable control only.
+- `none`: no credential; the row gets an enable/disable control backed by a per-workspace flag that `pickerSources()` honours.
 - `session`: a "Open browser to sign in" button and a "Test session" button. The worker uses the existing headed Playwright login flow with a persistent context under `sessions/<platform>/` and reports only boolean status and timestamps.
 - `byok`: a secret input, "Test connection", and "Save". The value is sent to a server action over HTTPS, encrypted at rest, and never echoed back. The UI shows only a hint such as the last four characters.
 
@@ -62,7 +62,7 @@ The owner chose approach 1.
 
 - A new append-only table records setup requests: workspace, source, action (`open_browser` or `test_connection`), status (`pending`, `running`, `done`, `failed`), and a short result message.
 - Server actions write requests with the service role after checking workspace membership. The web page polls its own request status while one is pending; this is UI refresh, not a collection scheduler.
-- The worker reads pending requests on its existing poll tick, executes the action locally, and updates the row. Session login reuses `backend/playwright_login.py`; BYOK tests use the stored key through the service role.
+- The worker reads pending requests on its existing poll tick, executes the action locally, and updates the row. Session login spawns `backend/playwright_login.py` as a separate process and detects completion from the session directory. BYOK tests use the transient encrypted key attached to the request; a separate Save action persists the key after the owner confirms.
 - The existing `source_connections` table remains the status projection the page and the Search Now picker read. The worker updates it when a setup succeeds.
 
 **Credential storage**
@@ -76,6 +76,14 @@ The owner chose approach 1.
 - BYOK with a real API test where an endpoint exists: `S01`, `S01b`, `S03`, `S05`, `S07`, `S08`, `S09`, `S10`, `S11`, `S12`.
 - No credential, enable/disable only: `youtube`, `gnews`, `ttads`, `gdelt`, `S06`.
 - Informational only, no control: `S04` (removed 2026-11-12).
+
+## Settled during builder check
+
+- **Session login completion (technical call).** The existing `playwright_login.py` blocks on terminal input, so the worker cannot call it inline. The worker will spawn it as a separate headed process and treat completion as a fresh session directory under `sessions/<platform>/` plus a valid browser context check. The request row is updated when that condition is observed or when a timeout elapses. No interactive stdin is added to the worker's tick loop.
+- **Request identity (from project rules).** AGENTS.md requires failing closed on identity. The request table carries a unique request id and the caller's user id. The server action stamps both from the authenticated session; the client polls by request id, and reads are scoped to the caller's workspace and user.
+
+- **Test timing (owner decision).** Test connection operates on the key currently typed in the form, before save. The key is sent once through a server action as a transient encrypted value, is never echoed back, and is persisted only if the owner presses Save. A test never creates a credential row by itself.
+- **Enable/disable (owner decision).** For `none`-setup sources the control persists an enabled flag per workspace. `pickerSources()` respects that flag, so disabling a source removes it from the Search Now picker. Existing rows default to enabled, which preserves current behaviour until the owner changes a toggle.
 
 ## What is left to the builder
 
