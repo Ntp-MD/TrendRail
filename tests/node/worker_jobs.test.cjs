@@ -96,14 +96,10 @@ test("failures requeue until the attempt limit", async () => {
   assert.match(patches[1].body.error, /fetch 500: boom/);
 });
 
-test("fetch jobs do not add a job id or dry_run", async () => {
+test("fetch jobs send the job id but not dry_run", async () => {
   const requests = [];
-  await runner.runJob(
-    { id: 7, kind: "fetch", payload: { q: "SEO", sources: ["youtube"] } },
-    1,
-    deps({ response: ok({ added: 1 }), requests }),
-  );
+  await runner.runJob(job(), 1, deps({ response: ok({ added: 1 }), requests }));
   assert.equal(requests[0].url, "http://127.0.0.1:8000/api/fetch");
-  assert.equal(Object.hasOwn(requests[0].body, "job_id"), false);
+  assert.equal(requests[0].body.job_id, 7);
   assert.equal(Object.hasOwn(requests[0].body, "dry_run"), false);
 });

@@ -34,7 +34,7 @@ function cancelledNote(out: JobOutput): string {
 export async function runJob(job: JobLike, attempts: number, deps: RunnerDeps): Promise<void> {
   const payload = job.payload ?? {};
   const scope = job.workspace_id ? { workspace_id: job.workspace_id } : {};
-  const body = { ...payload, ...scope };
+  const body = { ...payload, ...scope, job_id: job.id };
   try {
     const endpoint =
       job.kind === "refresh_views"
