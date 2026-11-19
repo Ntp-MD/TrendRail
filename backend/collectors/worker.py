@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import subprocess
 import sys
 import time
 import urllib.parse
@@ -39,6 +40,10 @@ CANCELLED_NOTE = "cancelled; {written} written; rerun is safe"
 # Source id -> Playwright session folder under sessions/ (mirrors playwright_login.py).
 SESSION_DIRS = {"tiktok": "tiktok", "fbads": "facebook"}
 SESSIONS_ROOT = Path(__file__).resolve().parents[2] / "sessions"
+LOGIN_SCRIPT = Path(__file__).resolve().parents[1] / "playwright_login.py"
+
+# Request id -> spawned login process, owned by this worker process (not by the DB).
+SETUP_ACTIVE: dict[str, subprocess.Popen] = {}
 
 
 def _now() -> str:
@@ -237,9 +242,71 @@ def _run_job_inner(job: dict) -> None:
     )
 
 
+def _patch_setup_request(request_id: str, body: dict) -> None:
+    db._request("PATCH", f"integration_setup_requests?id=eq.{request_id}", body)
+
+
+def process_setup_requests(active: dict[str, subprocess.Popen]) -> None:
+    """Advance browser-login setup requests without ever blocking the tick.
+
+    Login is interactive, so the worker spawns playwright_login.py as a separate
+    process and returns immediately. `active` is owned by the worker process: an
+    entry means the login is in flight, and its Popen is polled on later ticks.
+    Only short status text is written back — no cookies, keys, or session data.
+    """
+    try:
+        rows = (
+            db._request(
+                "GET",
+                "integration_setup_requests?select=id,source_id,status"
+                "&action=eq.open_browser&status=in.(pending,running)"
+                f"&user_id=eq.{_user()}&order=created_at&limit=100",
+            )
+            or []
+        )
+        for row in rows:
+            request_id = str(row.get("id") or "")
+            source_id = str(row.get("source_id") or "")
+            platform = SESSION_DIRS.get(source_id)
+            if not request_id or not platform:
+                continue
+
+            process = active.get(request_id)
+            if process is None:
+                if row.get("status") != "pending":
+                    continue  # orphaned from another worker lifetime; never respawn blindly
+                process = subprocess.Popen([sys.executable, str(LOGIN_SCRIPT), platform])
+                active[request_id] = process
+                _patch_setup_request(
+                    request_id,
+                    {"status": "running", "worker_pid": process.pid, "updated_at": _now()},
+                )
+                continue
+
+            if process.poll() is None:
+                continue  # still logging in; do not wait on input() in the worker
+            saved = (SESSIONS_ROOT / platform).exists()
+            active.pop(request_id, None)
+            _patch_setup_request(
+                request_id,
+                {
+                    "status": "done" if saved else "failed",
+                    "result_message": (
+                        f"Browser session saved for {platform}."
+                        if saved
+                        else f"Browser closed without saving a {platform} session."
+                    ),
+                    "updated_at": _now(),
+                },
+            )
+    except Exception as exc:  # noqa: BLE001 - the setup bridge must not stop collecting
+        print(f"setup request processing failed: {exc}", file=sys.stderr, flush=True)
+
+
 def tick() -> bool:
-    """Run one poll; returns True when a job was processed."""
+    """Run one poll; returns True when a collect job was processed."""
     heartbeat()
+    process_setup_requests(SETUP_ACTIVE)
     job = claim()
     if job is None:
         return False
