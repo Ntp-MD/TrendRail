@@ -106,6 +106,10 @@ test("toast copy reports completion, cancellation and errors", () => {
   );
   assert.equal(jobToast(job({ status: "cancelled" }), TH), "ยกเลิกงานแล้ว");
   assert.match(jobToast(job({ status: "error", error: "boom" }), TH), /ผิดพลาด · boom/);
+  assert.match(
+    jobToast(job({ status: "done", error: "partial write failed" }), TH),
+    /ผิดพลาด · partial write failed/,
+  );
   assert.equal(jobStatusLabel("queued", TH), "รอคิว");
 });
 

@@ -51,7 +51,7 @@ export function canDiscard(
 }
 
 export function jobToast(job: FeedbackJob, lang: Lang): string {
-  if (job.status === "done") {
+  if (job.status === "done" && !job.error) {
     if (job.kind === "fetch") return trTemplate(lang, "ค้นหาเสร็จแล้ว", {});
     if (job.kind === "refresh_views") return trTemplate(lang, "รีเฟรชยอดวิวเสร็จแล้ว", {});
     return trTemplate(lang, "เก็บข้อมูลเสร็จแล้ว", {});
