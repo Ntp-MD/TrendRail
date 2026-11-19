@@ -19,3 +19,15 @@ test("migration adds both worker rows without destructive SQL", () => {
   assert.match(sql, /on conflict \(id\) do update/i);
   assert.doesNotMatch(sql, /drop\s+table|delete\s+from|truncate/i);
 });
+
+test("each worker writes its own heartbeat row", () => {
+  const node = fs.readFileSync(path.resolve(__dirname, "..", "..", "apps/worker/src/index.ts"), "utf8");
+  const python = fs.readFileSync(
+    path.resolve(__dirname, "..", "..", "backend/collectors/worker.py"),
+    "utf8",
+  );
+  assert.match(node, /id:\s*1/);
+  assert.match(node, /note:\s*"node"/);
+  assert.match(python, /"id":\s*2/);
+  assert.match(python, /"note":\s*"python"/);
+});

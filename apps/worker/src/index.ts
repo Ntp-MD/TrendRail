@@ -48,7 +48,7 @@ async function heartbeat(): Promise<void> {
     body: JSON.stringify({
       id: 1,
       last_seen: new Date().toISOString(),
-      note: `pid ${process.pid}`,
+      note: "node",
     }),
   });
 }

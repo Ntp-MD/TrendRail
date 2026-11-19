@@ -98,7 +98,7 @@ def heartbeat() -> None:
     db._request(
         "POST",
         "worker_status",
-        {"id": 1, "last_seen": _now(), "note": f"python-pid {os.getpid()}"},
+        {"id": 2, "last_seen": _now(), "note": "python"},
         prefer="resolution=merge-duplicates",
     )
     report_source_connections()
