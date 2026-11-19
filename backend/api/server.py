@@ -41,6 +41,7 @@ from services.items import (
     restore_trash,
     update_item,
 )
+from services.job_per_source import set_source
 from services.profiles import fetch_profile, load_profiles, validate_profile
 from services.sources import COLLECTORS
 from services.status import keyword_list, log_source, status_payload
@@ -58,6 +59,46 @@ def _blocks_drive_by(handler) -> bool:
         _send_json(handler, {"error": "unsupported Content-Type"}, 415)
         return True
     return False
+
+
+def _run_fetch_sources(sources, q, mode, max_age_days, cancel, track):
+    """Run one fetch's collectors, reporting per-source progress via ``track``.
+
+    The handler binds ``track`` to the worker's job id; aggregate errors, items
+    and runtime progress stages stay exactly where they were before tracking.
+    """
+    new_items, errors = [], []
+    cancelled = False
+    for i, src in enumerate(sources):
+        if cancel.is_set():
+            cancelled = True
+            break
+        fn = COLLECTORS.get(src)
+        if fn is None:
+            message = f"{src}: not implemented yet"
+            errors.append(message)
+            track(src, {"status": "skipped", "error": message})
+            continue
+        track(src, {"status": "running", "startedAt": now_iso()})
+        runtime.progress_set(source=src, stage="starting", done=i, total=len(sources))
+        if src == "tiktok":
+            items, errs = fn(q, mode, max_age_days)
+        else:
+            items, errs = fn(q, max_age_days)
+        log_source(src, not errs, len(items), "; ".join(errs))
+        new_items += items
+        errors += errs
+        message = "; ".join(errs)
+        track(
+            src,
+            {
+                "status": "error" if errs else "done",
+                "finishedAt": now_iso(),
+                "items": len(items),
+                "error": message[:500],
+            },
+        )
+    return new_items, errors, cancelled
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -372,9 +413,12 @@ class Handler(BaseHTTPRequestHandler):
             if mode not in ("public", "session"):
                 _send_json(self, {"error": "bad mode (public|session)"}, 400)
                 return
-            new_items, errors = [], []
+            job_id = body.get("job_id")
+
+            def track(source, patch):
+                set_source(job_id, source, patch)
+
             cancel = runtime.new_fetch_cancel()
-            cancelled = False
             runtime.progress_set(
                 active=True,
                 keyword=q,
@@ -386,22 +430,9 @@ class Handler(BaseHTTPRequestHandler):
                 updated=time.time(),
             )
             try:
-                for i, src in enumerate(sources):
-                    if cancel.is_set():
-                        cancelled = True
-                        break
-                    fn = COLLECTORS.get(src)
-                    if fn is None:
-                        errors.append(f"{src}: not implemented yet")
-                        continue
-                    runtime.progress_set(source=src, stage="starting", done=i, total=len(sources))
-                    if src == "tiktok":
-                        items, errs = fn(q, mode, max_age_days)
-                    else:
-                        items, errs = fn(q, max_age_days)
-                    log_source(src, not errs, len(items), "; ".join(errs))
-                    new_items += items
-                    errors += errs
+                new_items, errors, cancelled = _run_fetch_sources(
+                    sources, q, mode, max_age_days, cancel, track
+                )
                 runtime.progress_set(source="disk", stage="saving items")
                 added, skipped, thumb_errors = merge_items(new_items, q, max_age_days)
                 errors += thumb_errors
