@@ -1,3 +1,4 @@
+import { deriveQueueHealth, getWorkerProgress } from "@/lib/data/jobs";
 import { countItems } from "@/lib/data/items";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { appVariant } from "@/lib/variant";
@@ -17,20 +18,36 @@ export async function GET() {
     ]);
 
     let worker: { lastSeen: string | null; stale: boolean } | null = null;
+    let workers: Awaited<ReturnType<typeof deriveQueueHealth>>["workers"] = [];
+    let progress: Awaited<ReturnType<typeof getWorkerProgress>> = {
+      lastJobId: null,
+      lastJobKind: null,
+      lastJobAt: null,
+      lastJobStatus: null,
+    };
     if (appVariant() !== "live") {
-      const { data, error } = await supabaseAdmin()
-        .from("worker_status")
-        .select("last_seen")
-        .eq("id", 1)
-        .maybeSingle();
+      const [{ data, error }, jobProgress] = await Promise.all([
+        supabaseAdmin().from("worker_status").select("id,last_seen,note"),
+        getWorkerProgress(),
+      ]);
       if (error) throw new Error(`worker_status: ${error.message}`);
-      const lastSeen = data?.last_seen ?? null;
-      const stale = !lastSeen || Date.now() - new Date(lastSeen).getTime() > WORKER_STALE_MS;
-      worker = { lastSeen, stale };
+      const rows = (data ?? []) as Array<{
+        id: number;
+        last_seen: string | null;
+        note?: string | null;
+      }>;
+      const health = deriveQueueHealth(rows, jobProgress, Date.now());
+      worker = {
+        lastSeen: health.lastSeen,
+        stale:
+          !health.lastSeen || Date.now() - Date.parse(health.lastSeen) > WORKER_STALE_MS,
+      };
+      workers = health.workers;
+      progress = health.progress;
     }
 
     return Response.json(
-      { ok: true, items: { active, archived, trash }, worker },
+      { ok: true, items: { active, archived, trash }, worker, workers, progress },
       {
         headers: {
           "x-request-id": requestId,
