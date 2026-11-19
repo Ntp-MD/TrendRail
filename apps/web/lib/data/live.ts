@@ -150,7 +150,10 @@ export async function getSummary(scope: SummaryScope = {}): Promise<Summary> {
     const to = Math.min(from + SUMMARY_PAGE_SIZE, SAMPLE_SIZE) - 1;
     let sampleQuery = db
       .from(itemsTable())
-      .select("keyword,title,body,source,metric,score,views")
+      // Project the fields summary consumers read: share pages need id/url/author/published/
+      // created_at, Overview links on url/created_at, AI inputs on url. Keep body for term
+      // extraction. Fields absent here render as undefined in production shares.
+      .select("id,keyword,title,body,source,metric,score,views,url,author,published,created_at")
       .is("deleted_at", null)
       .is("archived_at", null)
       .order("score", { ascending: false })

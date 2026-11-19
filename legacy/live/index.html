@@ -2787,9 +2787,24 @@
         const btn = $("loadCancel");
         if (btn) btn.disabled = true;
         $("loadStage").textContent = "กำลังยกเลิก…";
+        let cancelled = false;
         try {
-          await fetch("/api/cancel", { method: "POST" });
-        } catch {}
+          const r = await fetch("/api/cancel", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: "{}",
+          });
+          cancelled = r.ok;
+          if (!r.ok) toast("ยกเลิกไม่สำเร็จ: HTTP " + r.status, { error: true });
+        } catch (e) {
+          toast("ยกเลิกไม่สำเร็จ: " + e.message, { error: true });
+        }
+        if (!cancelled) {
+          /* the server did not accept the cancel — keep the run visible instead of faking it */
+          if (btn) btn.disabled = false;
+          $("loadStage").textContent = "ยกเลิกไม่สำเร็จ — กำลังทำงานต่อ";
+          return;
+        }
         if (activeAbort) activeAbort.abort();
         hideLoading();
         $("status").textContent = $("status").className = "status";
@@ -3275,7 +3290,11 @@
         const ok = await askConfirm({ title: "ล้าง Trash", msg: "ลบรายการใน Trash ทั้งหมดถาวร? (กู้คืนไม่ได้)", okText: "ลบถาวร", danger: true });
         if (!ok) return;
         try {
-          const r = await fetch("/api/trash", { method: "DELETE" });
+          const r = await fetch("/api/trash", {
+            method: "DELETE",
+            headers: { "Content-Type": "application/json" },
+            body: "{}",
+          });
           const d = await r.json();
           if (!r.ok) throw new Error(d.error || "HTTP " + r.status);
           toast(`ล้าง Trash แล้ว · ${d.purged || 0} รายการ`);

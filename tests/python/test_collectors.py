@@ -449,6 +449,8 @@ class StoreTests(unittest.TestCase):
                 return self.existing_records
             if table == "items":
                 return self.existing_items
+            if table == "workspaces":
+                return [{"owner_id": "owner-2"}]
             return []
         if table == "collector_records":
             return [
@@ -563,6 +565,63 @@ class StoreTests(unittest.TestCase):
         ]
         self.assertEqual(len(lineage), 1)
         self.assertIn("record_id=is.null", lineage[0][1])
+
+    def test_workspace_owned_by_another_user_scopes_reads_by_workspace(self):
+        # The configured platform owner is user-1; this customer workspace belongs to owner-2.
+        outcome = gate(
+            [raw(), raw(source_item_id="1002", url="https://example.com/second")],
+            TEST_CONNECTOR,
+            now=NOW,
+        )
+        self.existing_items = [
+            {
+                "id": "item-x",
+                "canonical_url": "https://example.com/story",
+                "deleted_at": None,
+                "record_id": None,
+            }
+        ]
+
+        with patch.object(store.db, "workspace_id", lambda: "ws-1"):
+            store.save_accepted(TEST_CONNECTOR, "Thailand", outcome.accepted, {})
+
+        record_get = next(
+            call[1]
+            for call in self.calls
+            if call[0] == "GET" and call[1].startswith("collector_records?")
+        )
+        item_get = next(
+            call[1] for call in self.calls if call[0] == "GET" and call[1].startswith("items?")
+        )
+        for path in (record_get, item_get):
+            self.assertIn("workspace_id=eq.ws-1", path)
+            self.assertNotIn("user_id=eq.user-1", path)
+
+        metric = next(
+            call
+            for call in self.calls
+            if call[0] == "PATCH" and call[2] == {"score": 10, "metric": "views"}
+        )
+        self.assertIn("workspace_id=eq.ws-1", metric[1])
+        self.assertNotIn("user_id=eq.user-1", metric[1])
+
+        # The existing URL was resolved, so it is not inserted again.
+        inserted = self.posts("items", "ignore-duplicates")[0]
+        self.assertEqual([row["canonical_url"] for row in inserted], ["https://example.com/second"])
+
+        lineage = [
+            call
+            for call in self.calls
+            if call[0] == "PATCH" and call[2] == {"record_id": "rec-1001"}
+        ]
+        self.assertEqual(len(lineage), 1)
+
+        # New rows carry the workspace owner in the legacy user column, not the platform owner.
+        self.assertEqual(self.posts("collector_records")[0][0]["user_id"], "owner-2")
+        self.assertEqual(self.posts("items", "ignore-duplicates")[0][0]["user_id"], "owner-2")
+        self.assertEqual(self.posts("collector_item_links")[0][0]["user_id"], "owner-2")
+        state = self.posts("collector_state")[0][0]
+        self.assertEqual((state["user_id"], state["workspace_id"]), ("owner-2", "ws-1"))
 
     def test_metric_refresh_batches_equal_values(self):
         outcome = gate(

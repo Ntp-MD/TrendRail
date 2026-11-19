@@ -269,6 +269,76 @@
   box-shadow:var(--shadow-lg);
 }
 }
+.recent-pop{
+  position:relative;
+}
+.recent-pop > summary{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  height:40px;
+  padding:0 12px;
+  border:1px solid var(--line);
+  border-radius:8px;
+  background:var(--input-bg);
+  font-size:12px;
+  color:var(--text);
+  list-style:none;
+}
+.recent-pop > summary::-webkit-details-marker{
+  display:none;
+}
+.recent-pop > summary svg{
+  color:var(--muted);
+  transition:transform .18s;
+}
+.recent-pop[open] > summary{
+  border-color:var(--action);
+}
+.recent-list{
+  position:absolute;
+  z-index:40;
+  top:calc(100% + 6px);
+  left:0;
+  right:0;
+  display:flex;
+  flex-direction:column;
+  gap:2px;
+  max-height:240px;
+  overflow:auto;
+  padding:6px;
+  background:var(--panel);
+  border:1px solid var(--line);
+  border-radius:12px;
+  box-shadow:var(--shadow-lg);
+}
+.recent-item{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  padding:8px 10px;
+  border:0;
+  border-radius:8px;
+  background:none;
+  color:var(--text);
+  font:inherit;
+  text-align:left;
+  cursor:pointer;
+}
+.recent-item:hover{
+  background:var(--input-bg);
+}
+.recent-item .recent-kw{
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+.recent-item .recent-age{
+  flex:0 0 auto;
+  font-size:11px;
+  color:var(--muted);
+}
 .src-option{
   border:1px solid transparent;
   border-radius:8px;
@@ -580,6 +650,17 @@
 .row-title:hover{
   color:var(--brand);
 }
+/* Freshness marker inline with the row title; flex keeps the title ellipsis working. */
+.row-title-line{
+  display:flex;
+  align-items:center;
+  gap:var(--space-1);
+  min-width:0;
+}
+.row-title-line > .row-title{
+  flex:1 1 auto;
+  min-width:0;
+}
 .row-channel-wrap{
   margin-top:2px;
 }
@@ -699,6 +780,31 @@ tr.row-yellow td{
 [data-theme="dark"] .pill-blue{
   background:rgba(34,197,94,.2);
   color:#86efac;
+}
+/* NEW marker for rows collected after the last visit; brand tokens only. */
+.pill-new{
+  background:var(--brand-soft);
+  color:var(--brand-dark);
+  font-size:10px;
+  font-weight:700;
+  letter-spacing:.04em;
+}
+[data-theme="dark"] .pill-new{
+  background:var(--row-green);
+  color:var(--link);
+}
+.items-freshness{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:var(--space-2);
+  flex-wrap:wrap;
+  min-height:32px;
+  margin-bottom:var(--space-1);
+}
+.items-freshness-btn{
+  padding:4px 10px;
+  font-size:11px;
 }
 
 .terms .empty{

@@ -1,8 +1,12 @@
 # TrendRail — agent instructions
 
-TrendRail is a social intelligence dashboard for collecting and researching content.
-Preserve the existing product behavior, workspace isolation, and manual collection model.
-Code is the source of truth for current behavior.
+## Always-on skills
+
+`lean-agent` for smallest correct repo change. On in every project and every session. Read its file once at session start and after compaction; do not announce:
+
+## Skill selection
+
+Global skills live at `.agents/skills/`. Zed exposes `name` + `description` in the catalog. Load on match; do not bulk-read. Call the `skill` tool with the exact name; `/name` or `@name` for manual use. Most specific match wins; project-local `.agents/skills/` overrides a global skill of the same name. No match, no skill. New or edited skills reach the next thread only. Zed Agent only.
 
 ## Hard rules
 
@@ -13,12 +17,6 @@ Code is the source of truth for current behavior.
   `apps/web/app/layout.tsx`. Never add these `<link rel="stylesheet">` tags to a page or route
   layout: React unmounts them on client navigation, leaving a frame with browser-default body
   margin and no flex rules (a full-page layout shift). `tests/node/css_loading.test.cjs` enforces this.
-
-# Must always read
-
-## Before starting work
-
-- Read `docs/handoff.md` before resuming work from the other computer.
 
 ## Project map
 
@@ -33,11 +31,7 @@ Code is the source of truth for current behavior.
 
 ## Boundaries
 
-- Keep service-role and AI keys server/worker-only. Never put them in `NEXT_PUBLIC_`, browser code, or committed env files.
 - Fail closed on identity, workspace membership, and scope. Prod is the only writable variant; mockup never calls Supabase; live stays retired except `/api/health`.
-- Collection is manual-only. Do not add schedulers, sources, dependencies, or change framework/toolchain without owner approval.
-- Append migrations; never edit an applied one. No destructive UI or user-data deletion without explicit confirmation.
-- Ask the owner before changing schema/RLS, auth, API contracts, deployment, or public exposure.
 
 ## Local development
 
@@ -47,6 +41,7 @@ Code is the source of truth for current behavior.
   Local prod uses the root `.env.local`. Writes affect the configured database.
 - The combined launcher manages a fixture-only Next.js process on the next loopback
   port. For fixture work without a local prod env, run `npm run dev:mockup` by itself.
+- allow supabase cli integrate any sql for feature
 
 ## Verification
 
@@ -89,8 +84,8 @@ whatever is still unfinished.
 
 ## Docs
 
-- Read `docs/handoff.md` when resuming work from another computer. Repository code
-  and reviewed docs remain authoritative.
+- Repository code and reviewed docs remain authoritative.
 
+- Delete every plan and spec document under `docs/superpowers/` once its tasks are complete and verified. Never keep a finished plan; unfinished plans stay until done.
 - Do not write tables in `.md` files. Use prose and lists instead.
 - Write all `.md` files in English only.

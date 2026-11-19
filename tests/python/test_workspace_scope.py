@@ -42,5 +42,34 @@ class WorkspaceScopeTest(unittest.TestCase):
         self.assertEqual(db.workspace_filter(), "")
 
 
+class RequestWorkspaceTest(unittest.TestCase):
+    """Header resolution for one request: the legacy UI sends no workspace header."""
+
+    def setUp(self) -> None:
+        self._saved = os.environ.get("SUPABASE_WORKSPACE_ID")
+        db.set_workspace_id(None)
+
+    def tearDown(self) -> None:
+        db.set_workspace_id(None)
+        if self._saved is None:
+            os.environ.pop("SUPABASE_WORKSPACE_ID", None)
+        else:
+            os.environ["SUPABASE_WORKSPACE_ID"] = self._saved
+
+    def test_headerless_request_falls_back_to_the_configured_default(self) -> None:
+        os.environ["SUPABASE_WORKSPACE_ID"] = "ws-default"
+        self.assertEqual(db.request_workspace_id(None), "ws-default")
+        # What parse_request installs must read as scoped rather than empty.
+        db.set_workspace_id(db.request_workspace_id(None))
+        self.assertEqual(db.workspace_id(), "ws-default")
+        self.assertEqual(db.workspace_filter(), "&workspace_id=eq.ws-default")
+
+    def test_header_wins_and_an_empty_header_stays_fail_closed(self) -> None:
+        os.environ["SUPABASE_WORKSPACE_ID"] = "ws-default"
+        self.assertEqual(db.request_workspace_id("ws-request"), "ws-request")
+        self.assertIsNone(db.request_workspace_id(""))
+        self.assertIsNone(db.request_workspace_id("  "))
+
+
 if __name__ == "__main__":
     unittest.main()

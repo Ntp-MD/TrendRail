@@ -6,7 +6,7 @@ shots/
 # tasteskill checker artifacts (browser profiles, audit logs)
 .taste-skill/
 # installed skills (machine-only, keep on disk)
-.agents/
+
 # runtime caches created by server.py
 /data/
 legacy/assets/*.jpg

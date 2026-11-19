@@ -51,6 +51,16 @@ export function canDiscard(
 }
 
 export function jobToast(job: FeedbackJob, lang: Lang): string {
+  const original = originalJobToast(job, lang);
+  const keyword = (job.payload?.keyword ?? job.payload?.q ?? "").trim();
+  if (job.status !== "done" || job.error || !keyword) return original;
+  if (job.kind === "fetch" || job.kind === "refresh_views") {
+    return `${original} '${keyword}'`;
+  }
+  return original;
+}
+
+function originalJobToast(job: FeedbackJob, lang: Lang): string {
   if (job.status === "done" && !job.error) {
     if (job.kind === "fetch") return trTemplate(lang, "ค้นหาเสร็จแล้ว", {});
     if (job.kind === "refresh_views") return trTemplate(lang, "รีเฟรชยอดวิวเสร็จแล้ว", {});

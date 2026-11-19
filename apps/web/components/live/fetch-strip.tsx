@@ -1,7 +1,17 @@
+"use client";
+
+import { type FormEvent, useRef, useState } from "react";
+
 import { enqueueFetch } from "@/app/live/actions";
 import { T } from "@/components/i18n/language-provider";
 import { SearchPendingOverlay } from "@/components/live/search-pending-overlay";
 import { type FetchSource, SOURCE_PIPELINE_NOTE } from "@/lib/data/sources";
+import {
+  formatRecentAge,
+  type RecentSearch,
+  readRecentSearches,
+  recordRecentSearch,
+} from "@/lib/recent-searches";
 import type { Profile } from "@/lib/types";
 
 import { SourceIcon } from "./source-icon";
@@ -17,6 +27,22 @@ export function FetchStrip({
   enabled?: boolean;
   preview?: boolean;
 }) {
+  const [recents, setRecents] = useState<RecentSearch[]>(() => readRecentSearches());
+  const detailsRef = useRef<HTMLDetailsElement>(null);
+  const keywordRef = useRef<HTMLInputElement>(null);
+
+  function fillRecent(keyword: string) {
+    if (detailsRef.current) detailsRef.current.open = false;
+    if (keywordRef.current) {
+      keywordRef.current.value = keyword;
+      keywordRef.current.focus();
+    }
+  }
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    setRecents(recordRecentSearch(String(new FormData(event.currentTarget).get("q") ?? "")));
+  }
+
   if (!enabled && !preview) {
     return (
       <div className="status">
@@ -35,7 +61,7 @@ export function FetchStrip({
           <T th="เริ่มค้นหาด้วยตนเอง" />
         </span>
       </div>
-      <form className="fetch-main" action={enqueueFetch}>
+      <form className="fetch-main" action={enqueueFetch} onSubmit={handleSubmit}>
         <SearchPendingOverlay />
         <div className="field">
           <label htmlFor="profileSel">
@@ -54,7 +80,37 @@ export function FetchStrip({
         </div>
         <div className="field grow">
           <label htmlFor="q">Keyword</label>
-          <input type="text" id="q" name="q" placeholder="Keyword…" />
+          <input type="text" id="q" name="q" placeholder="Keyword…" ref={keywordRef} />
+          {preview || recents.length === 0 ? null : (
+            <details ref={detailsRef} className="recent-pop" aria-label="Recent searches">
+              <summary>
+                <span><T th="ค้นหาล่าสุด" /></span>
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  aria-hidden="true"
+                >
+                  <circle cx="12" cy="12" r="9" />
+                  <path d="M12 7v5l2.5 2" />
+                </svg>
+              </summary>
+              <div className="recent-list">
+                {recents.map((row) => (
+                  <button
+                    type="button"
+                    key={`${row.keyword}|${row.at}`}
+                    className="recent-item"
+                    onClick={() => fillRecent(row.keyword)}
+                  >
+                    <span className="recent-kw">{row.keyword}</span>
+                    <span className="recent-age">{formatRecentAge(row.at)}</span>
+                  </button>
+                ))}
+              </div>
+            </details>
+          )}
         </div>
         <div className="field">
           <span className="field-label">Sources</span>

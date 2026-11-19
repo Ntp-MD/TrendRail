@@ -1,5 +1,6 @@
-// Inline Search Now must not report a phantom success when collection produced no items
-// but hit errors. Regression: runInlineFetch set status "done" even when merge added 0.
+// Inline Search Now: the runner claims the job atomically with a lease, keeps completion
+// guarded by lease ownership, and never reports a phantom success when collection produced
+// no items but hit errors. Dispatch also resolves one scope (keyword over profile).
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const Module = require("node:module");
@@ -28,62 +29,214 @@ function load(relativePath, mocks = {}) {
 const OWNER = "owner-user-0000";
 const WORKSPACE = "workspace-0000";
 
-function deps({ mergeResult, collectErrors = [] } = {}) {
+/**
+ * Fake jobs table. `claim` is the conditional `update(...).eq(id).eq(status).select("id")`;
+ * every other update is a lease-guarded patch awaited without `.select`.
+ */
+function deps({ mergeResult, collectErrors = [], claimSucceeds = true } = {}) {
   const patches = [];
+  const claims = [];
   const client = {
     from: () => ({
-      update: (body) => ({
-        eq: async () => {
-          patches.push(body);
-          return { error: null };
-        },
-      }),
+      update: (body) => {
+        const filters = [];
+        const builder = {
+          eq: (column, value) => {
+            filters.push([column, value]);
+            return builder;
+          },
+          select: async () => {
+            claims.push({ body, filters });
+            return { data: claimSucceeds ? [{ id: 9 }] : [], error: null };
+          },
+          then: (resolve, reject) =>
+            Promise.resolve({ data: null, error: null }).then(resolve, reject),
+        };
+        const originalThen = builder.then;
+        builder.then = (resolve, reject) => {
+          patches.push({ body, filters });
+          return originalThen(resolve, reject);
+        };
+        return builder;
+      },
     }),
   };
   const mocks = {
     "@/lib/supabase/server": { supabaseAdmin: () => client },
+    "@/lib/log-event": { logEvent: () => {} },
     "./merge": { mergeItems: async () => mergeResult },
     "./sources": {
-      collectYoutube: async () => ({ items: [{ url: "https://e.com/a", title: "T" }], errors: collectErrors }),
+      collectYoutube: async () => ({
+        items: [{ url: "https://e.com/a", title: "T" }],
+        errors: collectErrors,
+      }),
       collectGnews: async () => ({ items: [], errors: [] }),
     },
   };
-  return { patches, mocks };
+  return { patches, claims, mocks };
 }
 
 function loadRunner(mocks) {
   return load("apps/web/lib/collect/run-fetch.ts", mocks);
 }
 
-const scope = { jobId: 9, q: "AI", sources: ["youtube"], maxAgeDays: 30, workspaceId: WORKSPACE, ownerId: OWNER };
+const scope = {
+  jobId: 9,
+  q: "AI",
+  sources: ["youtube"],
+  maxAgeDays: 30,
+  workspaceId: WORKSPACE,
+  ownerId: OWNER,
+};
 
-test("zero items plus an error finishes the job as error", async () => {
-  const { patches, mocks } = deps({ mergeResult: { added: 0, duplicates: 0, errors: ["upsert: boom"] } });
+test("the runner claims a queued job atomically and stamps a lease", async () => {
+  const { claims, mocks } = deps({ mergeResult: { added: 1, duplicates: 0, errors: [] } });
+  await loadRunner(mocks).runInlineFetch(scope);
+
+  assert.equal(claims.length, 1);
+  assert.equal(claims[0].body.status, "running");
+  assert.equal(claims[0].body.lease_owner, "inline:9");
+  assert.ok(!Number.isNaN(Date.parse(claims[0].body.lease_until)));
+  assert.deepEqual(
+    claims[0].filters.filter(([column]) => column === "status"),
+    [["status", "queued"]],
+  );
+});
+
+test("a job claimed by another runner is left alone", async () => {
+  const { patches, mocks } = deps({
+    claimSucceeds: false,
+    mergeResult: { added: 1, duplicates: 0, errors: [] },
+  });
+  await loadRunner(mocks).runInlineFetch(scope);
+  assert.equal(patches.length, 0);
+});
+
+test("terminal updates are guarded by lease ownership", async () => {
+  const { patches, mocks } = deps({ mergeResult: { added: 2, duplicates: 0, errors: [] } });
   await loadRunner(mocks).runInlineFetch(scope);
   const final = patches[patches.length - 1];
-  assert.equal(final.status, "error");
-  assert.match(final.error, /upsert: boom/);
+  assert.equal(final.body.status, "done");
+  assert.deepEqual(
+    final.filters.filter(([column]) => column === "lease_owner"),
+    [["lease_owner", "inline:9"]],
+  );
+});
+
+test("zero items plus an error finishes the job as error", async () => {
+  const { patches, mocks } = deps({
+    mergeResult: { added: 0, duplicates: 0, errors: ["upsert: boom"] },
+  });
+  await loadRunner(mocks).runInlineFetch(scope);
+  const final = patches[patches.length - 1];
+  assert.equal(final.body.status, "error");
+  assert.match(final.body.error, /upsert: boom/);
+  assert.equal(final.body.lease_owner, null);
 });
 
 test("items written despite a warning still finishes as done", async () => {
-  const { patches, mocks } = deps({ mergeResult: { added: 3, duplicates: 0, errors: ["minor warning"] } });
+  const { patches, mocks } = deps({
+    mergeResult: { added: 3, duplicates: 0, errors: ["minor warning"] },
+  });
   await loadRunner(mocks).runInlineFetch(scope);
-  assert.equal(patches[patches.length - 1].status, "done");
+  const final = patches[patches.length - 1];
+  assert.equal(final.body.status, "done");
+  assert.match(final.body.error, /minor warning/);
 });
 
 test("a clean collect finishes as done with no error", async () => {
   const { patches, mocks } = deps({ mergeResult: { added: 5, duplicates: 0, errors: [] } });
   await loadRunner(mocks).runInlineFetch(scope);
   const final = patches[patches.length - 1];
-  assert.equal(final.status, "done");
-  assert.equal(final.error, null);
+  assert.equal(final.body.status, "done");
+  assert.equal(final.body.error, null);
 });
 
-test("Playwright-only selection leaves the job for the worker (no inline patch)", async () => {
+test("a thrown collect failure ends the job in error instead of leaving it running", async () => {
   const { patches, mocks } = deps({ mergeResult: { added: 0, duplicates: 0, errors: [] } });
-  await loadRunner(mocks).runInlineFetch({
-    ...scope,
-    sources: ["ttads"],
-  });
+  mocks["./merge"] = {
+    mergeItems: async () => {
+      throw new Error("db down");
+    },
+  };
+  await loadRunner(mocks).runInlineFetch(scope);
+  const final = patches[patches.length - 1];
+  assert.equal(final.body.status, "error");
+  assert.match(final.body.error, /db down/);
+});
+
+test("Playwright-only selection leaves the job for the worker (no inline claim)", async () => {
+  const { patches, claims, mocks } = deps({ mergeResult: { added: 0, duplicates: 0, errors: [] } });
+  await loadRunner(mocks).runInlineFetch({ ...scope, sources: ["ttads"] });
   assert.equal(patches.length, 0);
+  assert.equal(claims.length, 0);
+});
+
+function dispatchHarness() {
+  const calls = { jobs: [], inline: [] };
+  const afterCallbacks = [];
+  const form = new FormData();
+  const actions = load("apps/web/app/live/actions.ts", {
+    "next/cache": { revalidatePath: () => {} },
+    "next/navigation": {
+      redirect: (url) => {
+        throw new Error(`REDIRECT:${url}`);
+      },
+    },
+    "next/server": {
+      after: (callback) => {
+        afterCallbacks.push(callback);
+      },
+    },
+    "@/lib/collect/run-fetch": {
+      runInlineFetch: async (scopeIn) => {
+        calls.inline.push(scopeIn);
+      },
+    },
+    "@/lib/data/jobs": {
+      createFetchJob: async (payload) => {
+        calls.jobs.push(payload);
+        return 41;
+      },
+    },
+    "@/lib/log-event": { logEvent: () => {} },
+    "@/lib/toast": { flashToast: async () => {} },
+    "@/lib/variant": { assertWritable: () => {} },
+    "@/lib/workspaces/scoped": {
+      requireWorkspacePermission: async () => {},
+      writeScope: async () => ({ workspaceId: WORKSPACE, ownerId: OWNER }),
+    },
+  });
+  return { actions, calls, afterCallbacks, form };
+}
+
+test("keyword plus profile dispatches the keyword scope consistently", async () => {
+  const { actions, calls, afterCallbacks, form } = dispatchHarness();
+  form.set("q", "SEO");
+  form.set("profile", "profile-1");
+  form.set("mode", "public");
+  form.set("fresh", "30");
+  form.append("src", "youtube");
+
+  await assert.rejects(actions.enqueueFetch(form), /REDIRECT:\/live\?job=41/);
+  assert.equal(calls.jobs.length, 1);
+  assert.equal(calls.jobs[0].profile_id, undefined);
+  assert.equal(calls.jobs[0].q, "SEO");
+  assert.equal(afterCallbacks.length, 1, "the keyword scope must run the inline collector");
+  await afterCallbacks[0]();
+  assert.equal(calls.inline.length, 1);
+  assert.equal(calls.inline[0].q, "SEO");
+});
+
+test("a profile without a keyword queues the profile scope for the worker", async () => {
+  const { actions, calls, afterCallbacks, form } = dispatchHarness();
+  form.set("profile", "profile-1");
+  form.set("mode", "public");
+  form.set("fresh", "30");
+  form.append("src", "youtube");
+
+  await assert.rejects(actions.enqueueFetch(form), /REDIRECT:\/live\?job=41/);
+  assert.equal(calls.jobs[0].profile_id, "profile-1");
+  assert.equal(calls.jobs[0].q, undefined);
+  assert.equal(afterCallbacks.length, 0, "profile collection stays with the worker");
 });

@@ -116,6 +116,7 @@ export async function inviteWorkspaceMember(form: FormData): Promise<void> {
     email: email || undefined,
     days: days(form),
     createdBy: context.accountId ?? context.workspace.ownerId,
+    isOwner: context.workspace.isOwner,
   });
   await flashToast("Workspace invite created");
   revalidatePath("/live/settings");
@@ -152,9 +153,10 @@ export async function removeWorkspaceMember(form: FormData): Promise<void> {
     .eq("user_id", userId)
     .maybeSingle();
   if (!target || (target as { is_owner: boolean }).is_owner) return;
-  const roleRows = (target as unknown as { workspace_roles: { name: string }[] }).workspace_roles;
-  const roleName = roleRows?.[0]?.name;
-  if (roleName === "admin" && !context.workspace.isOwner) throw new Error("owner required");
+  // The membership foreign key returns one related role row, not an array. Read that shape
+  // so the admin protection check cannot be skipped.
+  const role = (target as unknown as { workspace_roles: { name: string } | null }).workspace_roles;
+  if (role?.name === "admin" && !context.workspace.isOwner) throw new Error("owner required");
 
   const { error } = await db
     .from("workspace_members")

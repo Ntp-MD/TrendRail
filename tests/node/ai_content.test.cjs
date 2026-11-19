@@ -60,6 +60,13 @@ function loadPermissions() {
   return loadTs(resolveApp("lib/workspaces/permissions.ts"), {});
 }
 
+const SAMPLE_PROFILE = {
+  business_name: "ร้านกาแฟสเปเชียลตี้",
+  products: "ร้านกาแฟสเปเชียลตี้ใจกลางเมือง",
+  audience: "คนทำงานวัย 25-35 ปี",
+  goals: "เพิ่มลูกค้าประจำ",
+};
+
 function sampleItem() {
   return {
     id: "mock-1",
@@ -296,8 +303,16 @@ test("role matrix: editor may generate content, viewer may not", () => {
 });
 
 /** Load the real actions module with local-adapter fakes (no Next, no Supabase). */
-function loadActions({ deny = false, remaining = 20, genSource = "llm" } = {}) {
-  const calls = { toasts: [], redirect: null, revalidate: [], generated: 0, saved: [], incremented: 0 };
+function loadActions({ deny = false, remaining = 20, genSource = "llm", profile = null } = {}) {
+  const calls = {
+    toasts: [],
+    redirect: null,
+    revalidate: [],
+    generated: 0,
+    saved: [],
+    incremented: 0,
+    contentInput: null,
+  };
   const mocks = {
     "next/cache": {
       revalidatePath: (...args) => {
@@ -313,8 +328,9 @@ function loadActions({ deny = false, remaining = 20, genSource = "llm" } = {}) {
     "@/lib/ai/provider": {
       // Real guards + real module shape; only the LLM call is stubbed per test.
       ...loadTs(resolveApp("lib/ai/provider.ts"), {}),
-      generateContentWithSource: async () => {
+      generateContentWithSource: async (input) => {
         calls.generated += 1;
+        calls.contentInput = input;
         return { draft: { draft: "DRAFT-TEXT" }, source: genSource };
       },
     },
@@ -328,6 +344,7 @@ function loadActions({ deny = false, remaining = 20, genSource = "llm" } = {}) {
     },
     "@/lib/ai/store": {
       contentScopeKey: (itemId, style, format) => `item:${itemId}|style:${style}|format:${format}`,
+      getBusinessProfile: async () => (profile ? { ...profile } : null),
       saveContent: async (scopeKey, draft) => {
         calls.saved.push({ scopeKey, draft });
       },
@@ -423,6 +440,19 @@ test("successful LLM generation saves, counts quota, and redirects to the draft"
     assert.ok(calls.redirect.includes("item=mock-1"));
     assert.ok(calls.redirect.includes("style=sales"));
     assert.ok(calls.redirect.includes(`format=${encodeURIComponent("คลิปสั้น")}`));
+  }));
+
+test("saved business profile is passed into the content provider input", () =>
+  withEnv({ APP_VARIANT: "prod" }, async () => {
+    const { actions, calls } = loadActions({ profile: SAMPLE_PROFILE });
+    await runAction(actions, contentForm(), calls);
+    assert.equal(calls.generated, 1);
+    assert.deepEqual(calls.contentInput.profile, SAMPLE_PROFILE);
+    assert.equal(calls.contentInput.item.id, "mock-1");
+    // No saved profile stays a null context rather than crashing generation.
+    const empty = loadActions({ profile: null });
+    await runAction(empty.actions, contentForm(), empty.calls);
+    assert.equal(empty.calls.contentInput.profile, null);
   }));
 
 test("fallback draft saves without counting quota", () =>

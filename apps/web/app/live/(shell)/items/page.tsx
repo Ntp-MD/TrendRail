@@ -3,6 +3,7 @@ import Link from "next/link";
 import { T } from "@/components/i18n/language-provider";
 import { ConfirmButton } from "@/components/live/confirm-button";
 import { ItemRows } from "@/components/live/item-rows";
+import { FreshBadge, ItemsFreshness } from "@/components/live/items-freshness";
 import { SubmitButton } from "@/components/submit-button";
 import { ANALYSIS_PROMPT } from "@/lib/data/analysis-export";
 import { queryItems, type SortKey } from "@/lib/data/items-query";
@@ -54,7 +55,7 @@ export default async function ItemsPage({
   const lang = await getLang();
   const q = sp.q ?? "";
   const source = sp.source ?? "";
-  const sort = (SORTS.find((s) => s.key === sp.sort)?.key ?? "score") as SortKey;
+  const sort = (SORTS.find((s) => s.key === sp.sort)?.key ?? "published") as SortKey;
   const dir = sp.dir === "asc" ? "asc" : "desc";
   const page = Math.max(1, Number(sp.page) || 1);
   const scope = await resolveScope({
@@ -103,6 +104,9 @@ export default async function ItemsPage({
     .filter(Boolean)
     .sort((a, b) => a.localeCompare(b));
   const profileValue = scope.profile ? String(scope.profile.id ?? scope.profile.name) : "";
+  // Overview's "New since last visit" card uses the same fingerprint, so one seen timestamp
+  // keeps both surfaces in sync.
+  const freshnessScopeKey = `${scope.profile?.id ?? "all"}|${keyword}|${days}`;
 
   const quickRanges = [
     { key: "all", label: "ทั้งหมด", from: "", to: "" },
@@ -130,7 +134,7 @@ export default async function ItemsPage({
     };
     for (const [key, value] of Object.entries(merged)) {
       if (value === undefined || value === "" || value === 0) continue;
-      if (key === "sort" && value === "score") continue;
+      if (key === "sort" && value === "published") continue;
       if (key === "dir" && value === "desc") continue;
       if (key === "page" && value === 1) continue;
       if (key === "size" && value === 25) continue;
@@ -152,7 +156,7 @@ export default async function ItemsPage({
     dir,
   })) {
     if (!value) continue;
-    if (key === "sort" && value === "score") continue;
+    if (key === "sort" && value === "published") continue;
     if (key === "dir" && value === "desc") continue;
     exportParams.set(key, value);
   }
@@ -448,6 +452,11 @@ export default async function ItemsPage({
           </div>
         </Form>
 
+        <ItemsFreshness
+          scopeKey={freshnessScopeKey}
+          rows={data.items.map((item) => ({ created_at: item.created_at }))}
+        />
+
         <form action={preview ? undefined : bulkArchive}>
           <div className="tbl-scroll">
             {data.items.length ? (
@@ -455,6 +464,9 @@ export default async function ItemsPage({
                 items={data.items}
                 lang={lang}
                 selectable={caps.manageItems || preview}
+                badge={(item) => (
+                  <FreshBadge scopeKey={freshnessScopeKey} createdAt={item.created_at} />
+                )}
                 actions={
                   caps.manageItems || preview
                     ? (item) => (

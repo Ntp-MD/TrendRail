@@ -37,15 +37,22 @@ export async function createWorkspaceInvite(input: {
   email?: string;
   days: number;
   createdBy: string;
+  /** Must match the caller's ownership: inviting to the admin role needs owner authority. */
+  isOwner: boolean;
 }): Promise<string> {
   const db = supabaseAdmin();
   const { data: role, error: roleError } = await db
     .from("workspace_roles")
-    .select("id")
+    .select("id,name")
     .eq("id", input.roleId)
     .eq("workspace_id", input.workspaceId)
     .maybeSingle();
   if (roleError || !role) throw new Error("role does not belong to this workspace");
+  // Same assignment authority as a direct role change: member managers cannot hand out
+  // admin, only the workspace owner can.
+  if ((role as { name: string }).name === "admin" && !input.isOwner) {
+    throw new Error("owner required");
+  }
 
   const expiresAt = inviteExpiryAt(input.days);
   if (!expiresAt) throw new Error("invalid invite expiry");
@@ -113,21 +120,16 @@ export async function acceptWorkspaceInvite(input: {
   if (inviteState(invite) !== "valid") throw new Error("invite expired or used");
   if (!inviteMatchesEmail(invite, input.email)) throw new Error("invite email mismatch");
 
-  const { error: memberError } = await db.from("workspace_members").insert({
-    workspace_id: invite.workspace_id,
-    user_id: input.userId,
-    role_id: invite.role_id,
-    is_owner: false,
-    status: "active",
+  // Claim and membership are one SQL function: the conditional UPDATE returns the invite to
+  // exactly one caller, and the membership insert runs in the same transaction. A second
+  // concurrent acceptance finds no row and admits nobody; a failed claim grants nothing.
+  const { data: workspaceId, error: claimError } = await db.rpc("claim_workspace_invite", {
+    p_token_hash: hashOpaqueToken(input.token),
+    p_user_id: input.userId,
+    p_email: input.email,
   });
-  if (memberError) throw new Error(memberError.message);
-
-  await db
-    .from("workspace_invites")
-    .update({ used_at: new Date().toISOString() })
-    .eq("id", invite.id)
-    .is("used_at", null);
-  return invite.workspace_id;
+  if (claimError || !workspaceId) throw new Error("invite expired or used");
+  return workspaceId as string;
 }
 
 /** Owner-generated, open single-use invite. Email is bound by the first claimant. */

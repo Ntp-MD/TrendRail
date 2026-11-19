@@ -68,6 +68,13 @@ function sampleInput() {
   };
 }
 
+const SAMPLE_PROFILE = {
+  business_name: "ร้านกาแฟสเปเชียลตี้",
+  products: "ร้านกาแฟสเปเชียลตี้ใจกลางเมือง",
+  audience: "คนทำงานวัย 25-35 ปี",
+  goals: "เพิ่มลูกค้าประจำ",
+};
+
 function withEnv(overrides, run) {
   const saved = {};
   for (const key of Object.keys(overrides)) {
@@ -149,6 +156,38 @@ test("missing API key falls back without fetching", () =>
     const result = await provider.generatePlan(sampleInput(), "strategy");
     assert.equal(fetched, false);
     assert.ok(result.strategy.summary.includes("ร้านกาแฟสเปเชียลตี้"));
+  }));
+
+test("calendar fallback keeps the approved F2 pillars instead of hardcoded names", () =>
+  withEnv({ APP_VARIANT: "prod", GEMINI_API_KEY: "test-key" }, async () => {
+    globalThis.fetch = async () => {
+      throw new TypeError("fetch failed");
+    };
+    const provider = loadProvider();
+    const approved = [
+      { name: "เสาคาเฟ่ยามเช้า", idea: "ไอเดีย 1", imagePrompt: "ภาพ 1" },
+      { name: "เสาเบเกอรี่โฮมเมด", idea: "ไอเดีย 2", imagePrompt: "ภาพ 2" },
+      { name: "เสารีวิวลูกค้าประจำ", idea: "ไอเดีย 3", imagePrompt: "ภาพ 3" },
+    ];
+    const { plan, source } = await provider.generatePlanWithSource(
+      sampleInput(),
+      "calendar",
+      "",
+      approved,
+    );
+    assert.equal(source, "fallback");
+    assert.equal(plan.calendar.length, 7);
+    const names = approved.map((pillar) => pillar.name);
+    for (const row of plan.calendar) {
+      assert.ok(names.includes(row.pillar), `unapproved pillar in calendar: ${row.pillar}`);
+    }
+    const joined = plan.calendar.map((row) => row.pillar).join("|");
+    for (const hardcoded of ["รู้จักสินค้า", "รีวิวและความเชื่อใจ", "เกร็ดน่ารู้", "เบื้องหลังและโปรโมชัน"]) {
+      assert.ok(!joined.includes(hardcoded), `hardcoded pillar leaked: ${hardcoded}`);
+    }
+    // Without approved pillars the legacy generic calendar still renders.
+    const generic = provider.fallbackPlan(sampleInput(), "calendar");
+    assert.ok(generic.calendar.some((row) => row.pillar === "รู้จักสินค้า"));
   }));
 
 test("unparseable LLM output falls back to rule-based plan", () =>
@@ -283,8 +322,25 @@ test("role matrix: editor may generate plans, viewer may not", () => {
 });
 
 /** Load the real plan actions with local-adapter fakes (no Next, no Supabase). */
-function loadActions({ deny = false, remaining = 20, genSource = "llm", stored = null } = {}) {
-  const calls = { toasts: [], redirect: null, revalidate: [], generated: 0, saved: [], incremented: 0 };
+function loadActions({
+  deny = false,
+  remaining = 20,
+  genSource = "llm",
+  stored = null,
+  profile = null,
+} = {}) {
+  const calls = {
+    toasts: [],
+    redirect: null,
+    revalidate: [],
+    generated: 0,
+    saved: [],
+    incremented: 0,
+    planInput: null,
+    planStep: null,
+    planContext: null,
+    approvedPillars: null,
+  };
   const mocks = {
     "next/cache": {
       revalidatePath: (...args) => {
@@ -300,8 +356,26 @@ function loadActions({ deny = false, remaining = 20, genSource = "llm", stored =
     "@/lib/ai/provider": {
       // Real guards + validators; only the LLM call is stubbed per test.
       ...loadTs(resolveApp("lib/ai/provider.ts"), {}),
-      generatePlanWithSource: async () => {
+      generatePlanWithSource: async (input, step, context, approvedPillars) => {
         calls.generated += 1;
+        calls.planInput = input;
+        calls.planStep = step;
+        calls.planContext = context;
+        calls.approvedPillars = approvedPillars;
+        if (step === "calendar") {
+          const pillarName = approvedPillars?.[0]?.name ?? "เสา";
+          return {
+            plan: {
+              calendar: Array.from({ length: 7 }, (_, index) => ({
+                day: `วัน ${index + 1}`,
+                pillar: pillarName,
+                format: "คลิปสั้น",
+                topic: "หัวข้อ",
+              })),
+            },
+            source: genSource === "fallback" ? "fallback" : genSource,
+          };
+        }
         if (genSource === "fallback") {
           return {
             plan: { strategy: { summary: "สำรอง", angles: ["มุมสำรอง"] } },
@@ -324,7 +398,9 @@ function loadActions({ deny = false, remaining = 20, genSource = "llm", stored =
     },
     "@/lib/ai/store": {
       planScopeKey: (planId, step) => `plan:${planId || "default"}|step:${step}`,
-      getPlan: async () => stored ?? { plan: null, stored: false },
+      getBusinessProfile: async () => (profile ? { ...profile } : null),
+      getPlan: async (scopeKey) =>
+        typeof stored === "function" ? stored(scopeKey) : (stored ?? { plan: null, stored: false }),
       savePlan: async (scopeKey, plan) => {
         calls.saved.push({ scopeKey, plan });
       },
@@ -458,6 +534,33 @@ test("calendar requires approved pillars and never generates without them", () =
     assert.equal(calls.generated, 0);
     assert.equal(calls.saved.length, 0);
     assert.equal(calls.incremented, 0);
+  }));
+
+test("calendar generation passes the saved profile and approved pillars through", () =>
+  withEnv({ APP_VARIANT: "prod" }, async () => {
+    const approvedPillars = [
+      { name: "เสาคาเฟ่ยามเช้า", idea: "ไอเดีย 1", imagePrompt: "ภาพ 1" },
+      { name: "เสาเบเกอรี่โฮมเมด", idea: "ไอเดีย 2", imagePrompt: "ภาพ 2" },
+      { name: "เสารีวิวลูกค้าประจำ", idea: "ไอเดีย 3", imagePrompt: "ภาพ 3" },
+    ];
+    const storedFor = (scopeKey) =>
+      scopeKey.endsWith("|step:pillars")
+        ? { plan: { pillars: approvedPillars, approved: true }, stored: true }
+        : {
+            plan: { strategy: { summary: "กลยุทธ์หลัก", angles: ["มุมหลัก"] } },
+            stored: true,
+          };
+    const { actions, calls } = loadActions({ stored: storedFor, profile: SAMPLE_PROFILE });
+    await runAction(actions, "generatePlanAction", planForm({ step: "calendar" }), calls);
+    assert.equal(calls.generated, 1);
+    assert.equal(calls.planStep, "calendar");
+    // Finding 14: the saved profile reaches the plan provider input.
+    assert.deepEqual(calls.planInput.profile, SAMPLE_PROFILE);
+    // Finding 15: the approved F2 pillars are handed to the provider fallback.
+    assert.deepEqual(calls.approvedPillars, approvedPillars);
+    assert.ok(calls.planContext.includes("เสาหลักที่อนุมัติ"));
+    assert.ok(calls.planContext.includes("เสาคาเฟ่ยามเช้า"));
+    assert.equal(calls.saved.length, 1);
   }));
 
 test("saving fewer than 3 pillars is rejected without writing", () =>

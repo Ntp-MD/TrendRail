@@ -2,7 +2,7 @@ import Form from "next/form";
 import Link from "next/link";
 import { deleteItem, restoreItem } from "@/app/live/(shell)/items/actions";
 import { T } from "@/components/i18n/language-provider";
-import { ConfirmButton } from "@/components/live/confirm-button";
+import { ConfirmForm } from "@/components/live/confirm-form";
 import { ItemRows } from "@/components/live/item-rows";
 import { SubmitButton } from "@/components/submit-button";
 import { countArchived, queryItems } from "@/lib/data/items-query";
@@ -123,16 +123,22 @@ export default async function ArchivePage({
                             {tr(lang, "คืนค่า")}
                           </SubmitButton>
                         </form>
-                        <ConfirmButton
-                          formAction={preview ? undefined : deleteItem.bind(null, item.id!)}
-                          disabled={preview}
-                          className="mini-btn danger"
-                          title="Delete item"
-                          message="The item moves to Trash, where you can restore it for 7 days."
-                          confirmLabel="Delete"
-                        >
-                          {tr(lang, "ลบ")}
-                        </ConfirmButton>
+                        {preview ? (
+                          <button className="mini-btn danger" type="button" disabled>
+                            {tr(lang, "ลบ")}
+                          </button>
+                        ) : (
+                          <ConfirmForm
+                            action={deleteItem.bind(null, item.id!)}
+                            title="Delete item"
+                            message="The item moves to Trash, where you can restore it for 7 days."
+                            confirmLabel="Delete"
+                          >
+                            <button className="mini-btn danger" type="submit">
+                              {tr(lang, "ลบ")}
+                            </button>
+                          </ConfirmForm>
+                        )}
                       </div>
                     )
                   : undefined

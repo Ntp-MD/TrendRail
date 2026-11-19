@@ -8,6 +8,10 @@ outside the repo or in the ignored data/ folder, and never commit it.
 Usage:
     python scripts/backup_supabase.py [--dir data/backups]
 
+A complete backup exports every table in TABLES without error. The manifest records
+`complete` and `failed_tables`, and the script exits nonzero when the backup is
+incomplete so automation cannot treat a partial export as a rollback point.
+
 Env: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, SUPABASE_USER_ID (loaded from .env.local).
 """
 
@@ -35,6 +39,16 @@ TABLES = (
     "profiles",
     "keyword_stats",
     "worker_status",
+    "workspaces",
+    "workspace_roles",
+    "workspace_members",
+    "workspace_invites",
+    "account_invites",
+    "workspace_shares",
+    "ai_outputs",
+    "source_connections",
+    "integration_settings",
+    "integration_setup_requests",
 )
 PAGE = 1000
 
@@ -100,10 +114,16 @@ def main(argv: list[str] | None = None) -> int:
         }
         print(f"{table}: {len(rows)} rows", flush=True)
 
+    failed = [table for table in TABLES if "error" in manifest["tables"][table]]
+    manifest["complete"] = not failed
+    manifest["failed_tables"] = failed
     (target / "manifest.json").write_text(
         json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8"
     )
-    print(f"backup: {target}")
+    print(f"backup: {target} complete={manifest['complete']}")
+    if failed:
+        print(f"backup INCOMPLETE: failed tables: {', '.join(failed)}", file=sys.stderr)
+        return 1
     return 0
 
 

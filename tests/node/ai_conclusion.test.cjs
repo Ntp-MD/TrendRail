@@ -157,6 +157,93 @@ test("valid LLM JSON is parsed and returned", () =>
     assert.ok(seen.options.body.includes("สรุปภาพรวม"));
   }));
 
+/** Load the real summary action with local-adapter fakes (no Next, no Supabase). */
+function loadSummaryAction({ profile = null } = {}) {
+  const calls = { generated: 0, summaryInput: null };
+  const mocks = {
+    "next/cache": { revalidatePath: () => {} },
+    "next/navigation": {
+      // Real redirect() never returns; the sentinel carries the target URL.
+      redirect: (url) => {
+        throw { __redirect: url };
+      },
+    },
+    "@/lib/ai/provider": {
+      // Real guards + validators; only the summary call is stubbed per test.
+      ...loadAi(),
+      summarizeWithSource: async (input) => {
+        calls.generated += 1;
+        calls.summaryInput = input;
+        return {
+          conclusion: { issues: ["ป1"], risks: ["ส1"], suggestions: ["ท1"] },
+          source: "llm",
+        };
+      },
+    },
+    "@/lib/ai/quota": {
+      AI_QUOTA_LIMIT: 20,
+      readQuota: async () => ({ used: 0, limit: 20, remaining: 20 }),
+      incrementQuota: async () => ({ used: 1, limit: 20, remaining: 19 }),
+    },
+    "@/lib/ai/store": {
+      conclusionScopeKey: (scope) =>
+        `kw:${scope.keyword || "all"}|days:${Number(scope.days) || 0}|2030-01-01`,
+      getBusinessProfile: async () => (profile ? { ...profile } : null),
+      saveConclusion: async () => {},
+    },
+    "@/lib/data/live": {
+      getSummary: async () => ({
+        items: [
+          {
+            title: "Nvidia ร่วงระนาว",
+            url: "https://x/1",
+            source: "gnews",
+            score: 9000,
+            keyword: "nvidia",
+          },
+        ],
+        topTerms: [["nvidia", 9]],
+      }),
+      listProfiles: async () => [],
+    },
+    "@/lib/toast": { flashToast: async () => {} },
+    "@/lib/variant": { assertWritable: () => {}, appVariant: () => "prod" },
+    "@/lib/workspaces/scoped": { requireWorkspacePermission: async () => {} },
+  };
+  const actions = loadTs(
+    path.resolve(__dirname, "..", "..", "apps/web/lib/ai/actions.ts"),
+    mocks,
+  );
+  return { actions, calls };
+}
+
+const SAMPLE_PROFILE = {
+  business_name: "ร้านกาแฟสเปเชียลตี้",
+  products: "ร้านกาแฟสเปเชียลตี้ใจกลางเมือง",
+  audience: "คนทำงานวัย 25-35 ปี",
+  goals: "เพิ่มลูกค้าประจำ",
+};
+
+function summaryForm() {
+  const form = new FormData();
+  form.set("keyword", "nvidia");
+  form.set("days", "7");
+  return form;
+}
+
+test("summary action loads the saved business profile into the provider input", () =>
+  withEnv({ APP_VARIANT: "prod" }, async () => {
+    const { actions, calls } = loadSummaryAction({ profile: SAMPLE_PROFILE });
+    await actions.generateConclusion(summaryForm());
+    assert.equal(calls.generated, 1);
+    assert.deepEqual(calls.summaryInput.profile, SAMPLE_PROFILE);
+    assert.ok(calls.summaryInput.items.length > 0);
+    // No saved profile stays a null context rather than crashing generation.
+    const empty = loadSummaryAction({ profile: null });
+    await empty.actions.generateConclusion(summaryForm());
+    assert.equal(empty.calls.summaryInput.profile, null);
+  }));
+
 /** Minimal chainable PostgREST stand-in for the quota usage row. */
 function quotaClient(state, captures) {
   const chain = {

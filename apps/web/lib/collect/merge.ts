@@ -47,15 +47,15 @@ export async function mergeItems(
   const errors: string[] = [];
   const client = supabaseAdmin();
 
-  // Load existing active items for this keyword to build the dedup sets. The Python path
-  // also prunes items older than the window here; the inline collector only ever adds, so
-  // pruning stays with the existing retention path.
+  // Load every stored item for this keyword — active, archived and trashed — to build the
+  // dedup sets. A re-collected URL must count as a duplicate even when the owner archived or
+  // trashed it, otherwise the conflict upsert would resurrect a row they removed. The Python
+  // path also prunes items older than the window here; the inline collector only ever adds,
+  // so pruning stays with the existing retention path.
   let query = client
     .from("items")
     .select("canonical_url,source,title")
     .eq("keyword", keyword)
-    .is("deleted_at", null)
-    .is("archived_at", null)
     .limit(2000);
   if (workspaceId) query = query.eq("workspace_id", workspaceId);
   const { data: existingRows, error: loadError } = await query;
@@ -110,15 +110,18 @@ export async function mergeItems(
 
   const rows = survivors.map((item) => itemRow(item, keyword, workspaceId, ownerId));
   const onConflict = itemsConflictKey(workspaceId);
-  const { error: upsertError } = await client
+  // Ignore conflicts instead of merging: a concurrent or unlisted row (e.g. an archived one
+  // outside the dedup window) keeps its archive/trash state and its user-edited title/body.
+  const { data: inserted, error: upsertError } = await client
     .from("items")
-    .upsert(rows, { onConflict })
+    .upsert(rows, { onConflict, ignoreDuplicates: true })
     .select("id");
   if (upsertError) {
     errors.push(`upsert: ${upsertError.message}`);
     return { added: 0, duplicates, errors };
   }
-  return { added: rows.length, duplicates, errors };
+  const added = Array.isArray(inserted) ? inserted.length : rows.length;
+  return { added, duplicates: duplicates + (rows.length - added), errors };
 }
 
 /** Shape one collected item into the `items` table row (mirrors `db._item_row`). */

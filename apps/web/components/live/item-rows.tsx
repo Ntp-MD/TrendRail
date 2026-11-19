@@ -16,19 +16,22 @@ export function ItemRows({
   items,
   withSignal = true,
   actions,
+  badge,
   selectable = false,
   lang = "en",
 }: {
   items: Item[];
   withSignal?: boolean;
   actions?: (item: Item) => ReactNode;
+  /** Optional per-row marker rendered before the title (e.g. a NEW badge). */
+  badge?: (item: Item) => ReactNode;
   selectable?: boolean;
   lang?: Lang;
 }) {
   const columns = 4 + (selectable ? 1 : 0) + (withSignal ? 1 : 0) + (actions ? 1 : 0);
   return (
     <table>
-      <caption className="visually-hidden">{tr(lang, "รายการเรียงตาม Reach")}</caption>
+      <caption className="visually-hidden">{tr(lang, "รายการ")}</caption>
       <thead>
         <tr>
           {selectable && (
@@ -86,14 +89,17 @@ export function ItemRows({
                   </span>
                 </td>
                 <td className="col-title" title={item.title}>
-                  <a
-                    className="row-title"
-                    href={item.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    {item.title}
-                  </a>
+                  <div className="row-title-line">
+                    {badge?.(item)}
+                    <a
+                      className="row-title"
+                      href={item.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      {item.title}
+                    </a>
+                  </div>
                   <div className="row-channel-wrap">
                     {item.author && <span className="row-channel">{item.author}</span>}
                     {/* Reach is hidden as its own column on phones; repeat it under the title. */}

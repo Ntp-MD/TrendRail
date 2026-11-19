@@ -2,13 +2,15 @@
 
 Usage: python scripts/smoke_mockup.py [--base http://127.0.0.1:3000/mock] [--out screenshots/mockup-sync]
 Asserts the mockup serves /live/* from fixtures with no login and no Supabase/API calls,
-and that the regenerated prod-mirroring counts appear. Never writes.
+and that the regenerated prod-mirroring counts appear. Never writes. Exits nonzero when
+any route, fixture selector, or isolation check fails.
+
+Playwright is imported inside run() so the test suite can load the exit rule without the
+browser dependency installed (the CI test job installs dev tools only).
 """
 
 import argparse
 from pathlib import Path
-
-from playwright.sync_api import sync_playwright
 
 PAGES = [
     ("/live", "#page-overview", "153"),
@@ -24,14 +26,9 @@ PAGES = [
 ]
 
 
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--base", default="http://127.0.0.1:3000/mock")
-    ap.add_argument("--out", default="screenshots/mockup-sync")
-    args = ap.parse_args()
+def run(base: str, out: Path) -> list[str]:
+    from playwright.sync_api import sync_playwright
 
-    out = Path(args.out)
-    out.mkdir(parents=True, exist_ok=True)
     errors = []
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True)
@@ -46,7 +43,7 @@ def main():
                 resp = None
                 for _ in range(4):
                     try:
-                        resp = page.goto(args.base + path, wait_until="domcontentloaded")
+                        resp = page.goto(base + path, wait_until="domcontentloaded")
                         break
                     except Exception:  # noqa: BLE001
                         page.wait_for_timeout(2500)
@@ -71,7 +68,20 @@ def main():
 
     print(f"screenshots={len(list(out.glob('*.png')))} dir={out}")
     print(f"errors={errors}")
+    return errors
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--base", default="http://127.0.0.1:3000/mock")
+    ap.add_argument("--out", default="screenshots/mockup-sync")
+    args = ap.parse_args(argv)
+
+    out = Path(args.out)
+    out.mkdir(parents=True, exist_ok=True)
+    errors = run(args.base, out)
+    return 1 if errors else 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

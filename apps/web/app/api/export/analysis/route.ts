@@ -28,7 +28,8 @@ function scopeFrom(sp: URLSearchParams): AnalysisScope {
     source: sp.get("source") ?? "",
     from: sp.get("from") ?? "",
     to: sp.get("to") ?? "",
-    sort: sortParam && SORTS.includes(sortParam) ? sortParam : "score",
+    // Match the All Items default: published descending. `score` stays selectable.
+    sort: sortParam && SORTS.includes(sortParam) ? sortParam : "published",
     dir: sp.get("dir") === "asc" ? "asc" : "desc",
   };
 }

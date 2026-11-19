@@ -34,11 +34,17 @@ function load(relativePath, mocks = {}) {
 const OWNER = "owner-user-0000";
 const WORKSPACE = "workspace-0000";
 
-function client(existing = [], upserted = []) {
+function client(existing = [], upserted = [], filters = []) {
   // Chainable, awaitable query: .eq/.is/.limit return the same thenable query object.
   const query = {
-    eq: () => query,
-    is: () => query,
+    eq: (column, value) => {
+      filters.push(["eq", column, value]);
+      return query;
+    },
+    is: (column, value) => {
+      filters.push(["is", column, value]);
+      return query;
+    },
     limit: () => query,
     then: (resolve, reject) => Promise.resolve({ data: existing, error: null }).then(resolve, reject),
   };
@@ -90,6 +96,33 @@ test("workspace collect stamps user_id and workspace_id on every row", async () 
   assert.equal(row.user_id, OWNER, "user_id must be set (NOT NULL column)");
   assert.equal(row.workspace_id, WORKSPACE, "workspace_id must carry the active workspace");
   assert.equal(upserted[0].opts.onConflict, "workspace_id,keyword_key,canonical_url");
+  assert.equal(
+    upserted[0].opts.ignoreDuplicates,
+    true,
+    "conflicts must not clear archive/trash state or overwrite saved edits",
+  );
+});
+
+test("re-collection dedupes against archived and trashed rows", async () => {
+  const upserted = [];
+  // The dedupe load must see non-active rows: a rejected URL is not "new" again.
+  const merge = loadMerge(
+    client([{ canonical_url: "https://example.com/a", source: "youtube", title: "A real title" }], upserted),
+  );
+  const result = await merge.mergeItems([item()], "AI", WORKSPACE, OWNER);
+  assert.equal(result.added, 0);
+  assert.equal(result.duplicates, 1);
+  assert.equal(upserted.length, 0, "a rejected row must not be re-inserted");
+});
+
+test("the dedupe load does not filter by lifecycle state", async () => {
+  const filters = [];
+  const merge = loadMerge(client([], [], filters));
+  await merge.mergeItems([], "AI", WORKSPACE, OWNER);
+  const lifecycle = filters.filter(
+    ([op, column]) => op === "is" && (column === "deleted_at" || column === "archived_at"),
+  );
+  assert.deepEqual(lifecycle, [], "archived/trashed rows must stay in the dedupe set");
 });
 
 test("legacy collect stamps user_id and omits workspace_id", async () => {

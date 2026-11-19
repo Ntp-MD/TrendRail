@@ -11,6 +11,7 @@ import {
   isContentStyle,
   isPlanStep,
   type PlanInput,
+  type PlanPillar,
   type PlanStep,
   type SummarizeInput,
   summarizeWithSource,
@@ -67,6 +68,7 @@ async function runGeneration(form: FormData, verb: "สร้าง" | "อั�
   const data = await getSummary(
     keyword ? { q: keyword, days } : keywords.length ? { keywords, days } : { days },
   );
+  const businessProfile = await getBusinessProfile().catch(() => null);
   const input: SummarizeInput = {
     items: data.items.slice(0, 12).map((item) => ({
       title: item.title ?? "",
@@ -76,6 +78,7 @@ async function runGeneration(form: FormData, verb: "สร้าง" | "อั�
       keyword: item.keyword ?? "",
     })),
     topTerms: data.topTerms.slice(0, 12),
+    profile: businessProfile,
   };
 
   const { conclusion, source } = await summarizeWithSource(input);
@@ -156,6 +159,7 @@ export async function generateContentAction(form: FormData): Promise<void> {
   }
 
   const scopeKey = contentScopeKey(itemId, styleRaw, formatRaw);
+  const businessProfile = await getBusinessProfile().catch(() => null);
   const { draft, source } = await generateContentWithSource(
     {
       item: {
@@ -166,6 +170,7 @@ export async function generateContentAction(form: FormData): Promise<void> {
         score: Number(text(form, "score")) || 0,
         keyword: text(form, "keyword"),
       },
+      profile: businessProfile,
     },
     styleRaw,
     formatRaw,
@@ -231,10 +236,12 @@ export async function generatePlanAction(form: FormData): Promise<void> {
     redirect(planUrl(form));
   }
   const step: PlanStep = stepRaw;
+  const businessProfile = await getBusinessProfile().catch(() => null);
   const input: PlanInput = {
     product: text(form, "product"),
     audience: text(form, "audience"),
     goal: text(form, "goal"),
+    profile: businessProfile,
   };
   if (!input.product || !input.audience || !input.goal) {
     await flashToast("กรอกสินค้า กลุ่มเป้าหมาย และเป้าหมายก่อนสร้างแผน", "error");
@@ -249,6 +256,7 @@ export async function generatePlanAction(form: FormData): Promise<void> {
 
   // Later steps reuse earlier drafts as context; F3 additionally requires approval.
   let context = text(form, "context");
+  let approvedPillars: PlanPillar[] = [];
   if (!mockup && (step === "pillars" || step === "calendar")) {
     const strategyRow = await getPlan(planScopeKey(planId, "strategy"));
     const summary = strategyRow.plan?.strategy?.summary?.trim();
@@ -261,11 +269,12 @@ export async function generatePlanAction(form: FormData): Promise<void> {
       await flashToast("กรุณาอนุมัติเสาหลัก (F2) ก่อนสร้างปฏิทิน", "error");
       redirect(planUrl(form));
     }
+    approvedPillars = pillars;
     context = `${context}\nเสาหลักที่อนุมัติ: ${pillars.map((pillar) => pillar.name).join(" · ")}`;
   }
 
   const scopeKey = planScopeKey(planId, step);
-  const { plan, source } = await generatePlanWithSource(input, step, context);
+  const { plan, source } = await generatePlanWithSource(input, step, context, approvedPillars);
   const previous = (await getPlan(scopeKey)).plan ?? {};
   let next: PlanPayload;
   if ("strategy" in plan) next = { ...previous, input, strategy: plan.strategy };

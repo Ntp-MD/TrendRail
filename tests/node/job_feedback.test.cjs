@@ -99,10 +99,18 @@ test("toast copy reports completion, cancellation and errors", () => {
     jobToast(job({ kind: "collect", status: "done", progress: 4, total: 4 }), TH),
     "เก็บข้อมูลเสร็จแล้ว",
   );
-  assert.equal(jobToast(job({ status: "done" }), "en"), "Search finished");
+  assert.equal(jobToast(job({ status: "done" }), "en"), "Search finished 'Nvidia'");
   assert.equal(
     jobToast(job({ kind: "refresh_views", status: "done" }), "en"),
-    "View refresh finished",
+    "View refresh finished 'Nvidia'",
+  );
+  assert.equal(
+    jobToast(job({ kind: "fetch", status: "done" }), TH),
+    "ค้นหาเสร็จแล้ว 'Nvidia'",
+  );
+  assert.equal(
+    jobToast(job({ kind: "refresh_views", status: "done" }), TH),
+    "รีเฟรชยอดวิวเสร็จแล้ว 'Nvidia'",
   );
   assert.equal(jobToast(job({ status: "cancelled" }), TH), "ยกเลิกงานแล้ว");
   assert.match(jobToast(job({ status: "error", error: "boom" }), TH), /ผิดพลาด · boom/);

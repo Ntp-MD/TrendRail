@@ -989,8 +989,16 @@ function fallbackAngles(input: PlanInput): string[] {
   ];
 }
 
-/** Rule-based plan step grounded in the interview answers — never throws, never empty. */
-export function fallbackPlan(input: PlanInput, step: PlanStep): PlanStepResult {
+/**
+ * Rule-based plan step grounded in the interview answers and the approved F2
+ * pillars — never throws, never empty. Approved pillar names win over the
+ * hardcoded calendar alternatives so a fallback calendar stays on-brand.
+ */
+export function fallbackPlan(
+  input: PlanInput,
+  step: PlanStep,
+  approvedPillars: PlanPillar[] = [],
+): PlanStepResult {
   const product = input.product.trim() || "สินค้า/บริการของเรา";
   const audience = input.audience.trim() || "กลุ่มเป้าหมายหลัก";
   const goal = input.goal.trim() || "เพิ่มยอดขายและการจดจำแบรนด์";
@@ -1020,7 +1028,12 @@ export function fallbackPlan(input: PlanInput, step: PlanStep): PlanStepResult {
     return { pillars };
   }
   if (step === "calendar") {
-    const names = ["รู้จักสินค้า", "รีวิวและความเชื่อใจ", "เกร็ดน่ารู้", "เบื้องหลังและโปรโมชัน"];
+    const approvedNames = (Array.isArray(approvedPillars) ? approvedPillars : [])
+      .map((pillar) => pillar.name.trim())
+      .filter(Boolean);
+    const names = approvedNames.length
+      ? approvedNames
+      : ["รู้จักสินค้า", "รีวิวและความเชื่อใจ", "เกร็ดน่ารู้", "เบื้องหลังและโปรโมชัน"];
     return {
       calendar: PLAN_DAYS.map((day, index) => ({
         day,
@@ -1042,6 +1055,7 @@ export async function generatePlanWithSource(
   input: PlanInput,
   step: PlanStep,
   context = "",
+  approvedPillars: PlanPillar[] = [],
 ): Promise<{ plan: PlanStepResult; source: PlanSource }> {
   // Mockup: fixture only, no fetch, no Supabase.
   if (appVariant() === "mockup") {
@@ -1053,7 +1067,7 @@ export async function generatePlanWithSource(
   try {
     return { plan: await callGeminiPlan(input, step, context), source: "llm" };
   } catch {
-    return { plan: fallbackPlan(input, step), source: "fallback" };
+    return { plan: fallbackPlan(input, step, approvedPillars), source: "fallback" };
   }
 }
 
@@ -1065,6 +1079,14 @@ export async function generatePlan(
   input: PlanInput,
   step: PlanStep,
   context = "",
+  approvedPillars: PlanPillar[] = [],
 ): Promise<PlanStepResult> {
-  return (await generatePlanWithSource(input, isPlanStep(step) ? step : "strategy", context)).plan;
+  return (
+    await generatePlanWithSource(
+      input,
+      isPlanStep(step) ? step : "strategy",
+      context,
+      approvedPillars,
+    )
+  ).plan;
 }

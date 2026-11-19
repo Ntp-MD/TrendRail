@@ -103,3 +103,43 @@ test("fetch jobs send the job id but not dry_run", async () => {
   assert.equal(requests[0].body.job_id, 7);
   assert.equal(Object.hasOwn(requests[0].body, "dry_run"), false);
 });
+
+test("an HTTP 200 with zero written rows and source errors retries, then fails", async () => {
+  const patches = [];
+  const empty = () => ok({ added: 0, duplicates: 0, errors: ["tiktok: login wall"] });
+
+  await runner.runJob(job(), 1, deps({ response: empty(), patches, maxAttempts: 3 }));
+  await runner.runJob(job(), 3, deps({ response: empty(), patches, maxAttempts: 3 }));
+
+  assert.equal(patches[0].body.status, "queued", "a failed collection must be retried");
+  assert.equal(patches[0].body.started_at, null);
+  assert.match(patches[0].body.error, /login wall/);
+  assert.equal(patches[1].body.status, "error", "retries exhausted must fail the job");
+  assert.match(patches[1].body.error, /login wall/);
+});
+
+test("a collector counter of zero with errors is a failure too", async () => {
+  const patches = [];
+  await runner.runJob(
+    job({ kind: "refresh_views" }),
+    3,
+    deps({
+      response: ok({ counters: { written: 0 }, errors: ["collect: blocked"] }),
+      patches,
+      maxAttempts: 3,
+    }),
+  );
+  assert.equal(patches[0].body.status, "error");
+  assert.match(patches[0].body.error, /blocked/);
+});
+
+test("items written despite errors stay done with the error note", async () => {
+  const patches = [];
+  await runner.runJob(
+    job(),
+    1,
+    deps({ response: ok({ added: 2, errors: ["gnews: rate limited"] }), patches }),
+  );
+  assert.equal(patches[0].body.status, "done");
+  assert.match(patches[0].body.error, /rate limited/);
+});

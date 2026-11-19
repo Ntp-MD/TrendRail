@@ -45,6 +45,10 @@ export const EN: Record<string, string> = {
   "ต้องเป็น Editor ขึ้นไปจึงจะวิเคราะห์ SWOT ได้": "An editor or owner can generate a SWOT analysis.",
   "ยังไม่มี Business Profile — ": "No business profile yet. ",
   "ไปกรอกใน Settings": "Add one in Settings",
+  "ข้อมูลนี้ใช้ประกอบการตอบของ AI และจะถูกส่งไปประมวลผลกับผู้ให้บริการ AI ภายนอก (Google Gemini) เมื่อสร้างสรุป คอนเทนต์ แผน หรือ SWOT":
+    "AI uses this information to shape its answers and sends it to the external AI provider (Google Gemini) when generating a summary, content draft, plan, or SWOT analysis.",
+  "กรอกสินค้า/บริการ กลุ่มเป้าหมาย หรือเป้าหมายอย่างน้อยหนึ่งข้อ":
+    "Fill in at least one of products/services, target audience, or goals.",
   คลังเก็บ: "Archive",
   แหล่งข่าว: "Sources",
   การเชื่อมต่อข้อมูล: "Integrations",
@@ -385,7 +389,6 @@ export const EN: Record<string, string> = {
   "คลังยังว่าง — ไปที่รายการทั้งหมดแล้วเลือกเก็บเข้าคลังจากแถวนั้น":
     "Archive is empty — open All items and archive rows there",
   // item rows table
-  "รายการเรียงตาม Reach": "Items sorted by Reach",
   ระดับ: "Signal",
   ลิงก์: "Link",
   "เปิด →": "Open →",
@@ -442,6 +445,7 @@ export const EN: Record<string, string> = {
   "ครั้งแรกในขอบเขตนี้ — แสดง {count} รายการล่าสุด":
     "First visit in this scope — showing the latest {count}",
   อัปเดตว่าอ่านแล้ว: "Mark as read",
+  "{count} รายการใหม่ในช่วงที่แสดง": "{count} new items in this view",
   "ยังไม่มีรายการใหม่ในขอบเขตนี้ — เก็บข้อมูลหรือเปลี่ยนช่วงเวลา":
     "No new items in this scope — collect data or change the range",
   // workspace admin

@@ -11,6 +11,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "backend"))
 import runtime
 import server
 import services.items as items_service
+from api import server as api_server
 
 
 class CoreTests(unittest.TestCase):
@@ -65,6 +66,51 @@ class CoreTests(unittest.TestCase):
             "created_at": server.now_iso(),
             "asset": None,
         }
+
+    def test_drive_by_guard_accepts_json_and_rejects_simple_types(self):
+        class FakeHandler:
+            def __init__(self, content_type):
+                self.headers = {"Content-Type": content_type} if content_type else {}
+
+        statuses = []
+        original = api_server._send_json
+        api_server._send_json = lambda handler, payload, status=200: statuses.append(status)
+        try:
+            self.assertTrue(api_server._blocks_drive_by(FakeHandler(None)))
+            self.assertTrue(api_server._blocks_drive_by(FakeHandler("text/plain")))
+            self.assertFalse(api_server._blocks_drive_by(FakeHandler("application/json")))
+        finally:
+            api_server._send_json = original
+        self.assertEqual(statuses, [415, 415])
+
+    def test_legacy_mutation_callers_send_json_content_type(self):
+        # Regression: headerless legacy Cancel/Empty Trash were rejected with 415, and Cancel
+        # hid the progress modal without checking the response.
+        html = (
+            pathlib.Path(api_server.__file__).resolve().parents[2] / "legacy/live/index.html"
+        ).read_text(encoding="utf-8")
+        self.assertRegex(
+            html,
+            r'fetch\("/api/cancel", \{\s*method: "POST",\s*headers: \{ "Content-Type": "application/json" \}',
+        )
+        self.assertRegex(
+            html,
+            r'fetch\("/api/trash", \{\s*method: "DELETE",\s*headers: \{ "Content-Type": "application/json" \}',
+        )
+
+    def test_gdelt_source_survives_legacy_row_normalization(self):
+        # Regression: GDELT was absent from the normalization allowlist, so legacy persistence
+        # rewrote the source to manual and corrupted attribution.
+        row = server.db._item_row(
+            {"url": "https://example.com/gdelt", "keyword": "kw", "source": "gdelt"}, "active"
+        )
+        self.assertIsNotNone(row)
+        self.assertEqual(row["source"], "gdelt")
+        unknown = server.db._item_row(
+            {"url": "https://example.com/unknown", "keyword": "kw", "source": "hackernews"},
+            "active",
+        )
+        self.assertEqual(unknown["source"], "manual")
 
     def test_canonical_url_variants(self):
         want = "https://www.youtube.com/watch?v=abc123"

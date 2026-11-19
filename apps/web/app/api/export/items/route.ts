@@ -23,7 +23,8 @@ export async function GET(request: Request) {
   const from = sp.get("from") ?? "";
   const to = sp.get("to") ?? "";
   const sortParam = sp.get("sort") as SortKey | null;
-  const sort = sortParam && SORTS.includes(sortParam) ? sortParam : "score";
+  // Match the All Items default: published descending. `score` stays selectable.
+  const sort = sortParam && SORTS.includes(sortParam) ? sortParam : "published";
   const dir = sp.get("dir") === "asc" ? "asc" : "desc";
 
   const items: Item[] = [];

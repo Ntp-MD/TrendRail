@@ -114,10 +114,11 @@ class Handler(BaseHTTPRequestHandler):
 
     def parse_request(self) -> bool:
         # Headers exist only after parse_request; setting the context any later leaks the
-        # previous request's workspace on keep-alive connections.
+        # previous request's workspace on keep-alive connections. A headerless legacy request
+        # falls back to the configured default instead of clearing the scope.
         ok = super().parse_request()
         if ok:
-            db.set_workspace_id(self.headers.get("X-TrendRail-Workspace"))
+            db.set_workspace_id(db.request_workspace_id(self.headers.get("X-TrendRail-Workspace")))
         return ok
 
     def log_message(self, fmt: str, *args) -> None:

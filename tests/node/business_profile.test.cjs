@@ -403,6 +403,23 @@ test("settings page wires the business section, form, and empty-state nudge", ()
   assert.ok(page.includes("อัปเดตล่าสุด"));
 });
 
+test("business-profile copy states external AI processing in both languages", () => {
+  const page = fs.readFileSync(resolveApp("app/live/(shell)/settings/page.tsx"), "utf8");
+  // The false claim that profile data is never sent anywhere is gone.
+  assert.ok(!page.includes("ไม่ถูกส่งออกไปไหน"));
+  const i18n = loadTs(resolveApp("lib/i18n.ts"), {});
+  const sources = [...page.matchAll(/<T th="([^"]+)"/g)].map((match) => match[1]);
+  assert.ok(sources.length > 0);
+  for (const source of sources) {
+    assert.match(source, /\p{Script=Thai}/u);
+    assert.ok(Object.hasOwn(i18n.EN, source), `EN mapping missing for ${source}`);
+    assert.notEqual(i18n.tr("en", source), source);
+  }
+  const external = sources.find((source) => source.includes("Google Gemini"));
+  assert.ok(external, "profile note must name the external AI provider");
+  assert.ok(i18n.tr("en", external).includes("Google Gemini"));
+});
+
 test("workspace admin gates the quota setter on isOwner with a read-only cap", () => {
   const admin = fs.readFileSync(resolveApp("components/live/workspace-admin.tsx"), "utf8");
   assert.ok(admin.includes("workspace.isOwner"));

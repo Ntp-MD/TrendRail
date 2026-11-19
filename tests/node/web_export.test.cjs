@@ -257,7 +257,8 @@ test("route returns paged CSV with export metadata and filters", async () => {
   assert.equal(calls[0].state, "active");
   assert.equal(calls[0].q, "SEO");
   assert.equal(calls[0].source, "youtube");
-  assert.equal(calls[0].sort, "score");
+  // Unknown sort falls back to the All Items default (published descending).
+  assert.equal(calls[0].sort, "published");
   assert.equal(calls[0].dir, "asc");
   assert.equal(calls[0].pageSize, 1000);
   const bytes = Buffer.from(await response.arrayBuffer());

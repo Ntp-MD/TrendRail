@@ -27,7 +27,7 @@ ENV_FILES = (ROOT / ".env.local", ROOT.parent / ".env.local")
 TIMEOUT = 30
 PAGE = 1000
 
-SOURCES = ("youtube", "gnews", "tiktok", "facebook", "fbads", "ttads", "manual")
+SOURCES = ("youtube", "gnews", "tiktok", "facebook", "fbads", "ttads", "gdelt", "manual")
 METRICS = ("views", "plays", "likes")
 CLASS_BY_FILE = {
     "items.json": "active",
@@ -72,13 +72,30 @@ _UNSET = object()
 _WORKSPACE_CTX: ContextVar[object] = ContextVar("trendrail_workspace", default=_UNSET)
 
 
+def default_workspace_id() -> str | None:
+    """Configured fallback for callers that send no workspace header (legacy UI)."""
+    legacy = (os.environ.get("SUPABASE_WORKSPACE_ID") or "").strip()
+    return legacy or None
+
+
+def request_workspace_id(header: str | None) -> str | None:
+    """Workspace for one request: an explicit header wins, headerless callers fall back.
+
+    Passing the header straight to ``set_workspace_id`` cleared the context and shadowed
+    the configured default, so headerless legacy requests failed the scope guard. An empty
+    header still means "no scope" and stays fail-closed.
+    """
+    if header is not None:
+        return header.strip() or None
+    return default_workspace_id()
+
+
 def workspace_id() -> str | None:
     """Active workspace for this thread/request (None keeps legacy owner mode)."""
     value = _WORKSPACE_CTX.get()
     if value is not _UNSET:
         return str(value) if value else None
-    legacy = (os.environ.get("SUPABASE_WORKSPACE_ID") or "").strip()
-    return legacy or None
+    return default_workspace_id()
 
 
 def set_workspace_id(value: str | None) -> None:

@@ -36,6 +36,25 @@ def _workspace_filter() -> str:
     return db.workspace_filter()
 
 
+def _tenancy_filter(user_id: str) -> str:
+    """Tenancy filter: the workspace id when scoped, else the legacy owner id."""
+    workspace = db.workspace_id()
+    if workspace:
+        return f"workspace_id=eq.{quote(workspace)}"
+    return f"user_id=eq.{quote(user_id)}"
+
+
+def _owner_id() -> str:
+    """Legacy user_id column: the workspace owner when scoped, else the configured owner."""
+    workspace = db.workspace_id()
+    if not workspace:
+        return db.user_id()
+    rows = db._request("GET", f"workspaces?select=owner_id&id=eq.{quote(workspace)}") or []
+    if not rows or not rows[0].get("owner_id"):
+        raise RuntimeError(f"workspace owner not found: {workspace}")
+    return str(rows[0]["owner_id"])
+
+
 def _conflict(default: str) -> str:
     return db.scope_conflict(default)
 
@@ -148,7 +167,7 @@ def _existing_records(user_id: str, connector: Connector, ids: list[str]) -> dic
         db._request(
             "GET",
             "collector_records?select=source_item_id,keywords_matched"
-            f"&user_id=eq.{quote(user_id)}{_workspace_filter()}"
+            f"&{_tenancy_filter(user_id)}"
             f"&source=eq.{quote(connector.source)}"
             f"&source_item_id={_in_list(ids)}",
         )
@@ -162,7 +181,7 @@ def _existing_items(user_id: str, keyword: str, urls: list[str]) -> dict[str, di
         db._request(
             "GET",
             "items?select=id,canonical_url,deleted_at,record_id"
-            f"&user_id=eq.{quote(user_id)}{_workspace_filter()}"
+            f"&{_tenancy_filter(user_id)}"
             f"&keyword_key=eq.{quote(keyword_key(keyword))}"
             f"&canonical_url={_in_list(urls)}",
         )
@@ -225,7 +244,7 @@ def _item_row(
     }
 
 
-def _update_items(user: str, keyword: str, records: list[CollectorRecord]) -> None:
+def _update_items(user_id: str, keyword: str, records: list[CollectorRecord]) -> None:
     """Refresh only the mutable metric columns of existing items.
 
     A partial upsert cannot work here: PostgREST validates the proposed row, and the
@@ -239,7 +258,7 @@ def _update_items(user: str, keyword: str, records: list[CollectorRecord]) -> No
     for (score, metric), urls in groups.items():
         db._request(
             "PATCH",
-            f"items?user_id=eq.{quote(user)}{_workspace_filter()}"
+            f"items?{_tenancy_filter(user_id)}"
             f"&keyword_key=eq.{quote(keyword_key(keyword))}"
             f"&deleted_at=is.null&canonical_url={_in_list(urls)}",
             {"score": score, "metric": metric},
@@ -251,13 +270,14 @@ def _write_state(
     keyword: str,
     now: str,
     *,
+    owner: str,
     status: str,
     error: str | None = None,
     counters: dict | None = None,
     cursor: dict | None = None,
 ) -> None:
     row: dict = {
-        "user_id": db.user_id(),
+        "user_id": owner,
         **_workspace_row(),
         "connector_id": connector.connector_id,
         "scope_key": scope_key(keyword),
@@ -277,6 +297,7 @@ def _write_outcome(
     keyword: str,
     now: str,
     *,
+    owner: str,
     ok: bool,
     error: str | None = None,
     counters: dict | None = None,
@@ -286,6 +307,7 @@ def _write_outcome(
         connector,
         keyword,
         now,
+        owner=owner,
         status="ok" if ok else "error",
         error=error,
         counters=counters,
@@ -295,7 +317,7 @@ def _write_outcome(
         "source_status",
         [
             {
-                "user_id": db.user_id(),
+                "user_id": owner,
                 **_workspace_row(),
                 "source": connector.source,
                 "checked_at": now,
@@ -321,20 +343,28 @@ def save_accepted(
     if not db.configured():
         raise RuntimeError("Supabase is not configured")
 
-    user = db.user_id()
+    owner = _owner_id()
     now = utc_now().isoformat()
     try:
-        written = _save_data(connector, keyword, records, counters, user, cancel_check)
+        written = _save_data(connector, keyword, records, counters, owner, cancel_check)
     except CancelledRun:
         raise
     except Exception as exc:  # noqa: BLE001 - record the failure, then re-raise
         try:
-            _write_outcome(connector, keyword, now, ok=False, error=str(exc)[:500])
+            _write_outcome(connector, keyword, now, owner=owner, ok=False, error=str(exc)[:500])
         except Exception:  # noqa: BLE001 - status is best effort; keep the real error
             pass
         raise
     _check_cancel(cancel_check, written)
-    _write_outcome(connector, keyword, now, ok=True, counters=written, cursor=cursor or {})
+    _write_outcome(
+        connector,
+        keyword,
+        now,
+        owner=owner,
+        ok=True,
+        counters=written,
+        cursor=cursor or {},
+    )
     return written
 
 
@@ -343,11 +373,11 @@ def _save_data(
     keyword: str,
     records: list[CollectorRecord],
     counters: dict,
-    user: str,
+    owner: str,
     cancel_check: Callable[[], bool] | None = None,
 ) -> dict:
     ids = [record.source_item_id for record in records]
-    existing_records = _existing_records(user, connector, ids) if ids else {}
+    existing_records = _existing_records(owner, connector, ids) if ids else {}
     stats = {
         **counters,
         "written": 0,
@@ -359,7 +389,7 @@ def _save_data(
     for record in records:
         prior = existing_records.get(record.source_item_id, [])
         keywords = list(dict.fromkeys([*prior, keyword]))
-        record_rows.append(_record_row(record, user, keywords))
+        record_rows.append(_record_row(record, owner, keywords))
     _check_cancel(cancel_check, stats)
     saved_records = _post(
         "collector_records",
@@ -372,7 +402,7 @@ def _save_data(
     record_ids = {row["source_item_id"]: row["id"] for row in saved_records}
 
     urls = list({record.canonical_url for record in records})
-    existing_items = _existing_items(user, keyword, urls) if urls else {}
+    existing_items = _existing_items(owner, keyword, urls) if urls else {}
     trashed = {url for url, row in existing_items.items() if row.get("deleted_at")}
 
     new_rows: dict[str, dict] = {}
@@ -380,7 +410,7 @@ def _save_data(
         if record.canonical_url not in existing_items:
             new_rows.setdefault(
                 record.canonical_url,
-                _item_row(record, user, keyword, record_ids.get(record.source_item_id)),
+                _item_row(record, owner, keyword, record_ids.get(record.source_item_id)),
             )
     inserted_items = _post(
         "items",
@@ -394,7 +424,7 @@ def _save_data(
     _check_cancel(cancel_check, stats)
 
     _update_items(
-        user, keyword, [record for record in records if record.canonical_url not in trashed]
+        owner, keyword, [record for record in records if record.canonical_url not in trashed]
     )
     _check_cancel(cancel_check, stats)
 
@@ -421,7 +451,7 @@ def _save_data(
         if record_id and item_id:
             link_rows.append(
                 {
-                    "user_id": user,
+                    "user_id": owner,
                     **_workspace_row(),
                     "record_id": record_id,
                     "item_id": item_id,

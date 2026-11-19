@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 
 import { useLang, useT } from "@/components/i18n/language-provider";
 import { trTemplate } from "@/lib/i18n";
+import { parseSeenAt, SEEN_EVENT, seenStorageKey } from "./items-freshness";
 
 export type SlimItem = {
   id?: string | number | null;
@@ -14,19 +15,16 @@ export type SlimItem = {
   created_at?: string | null;
 };
 
-const prefix = "trendrail-seen:";
-
 /** "New since last visit" uses a local timestamp per scope; no server state needed. */
 export function NewSinceVisit({ items, scopeKey }: { items: SlimItem[]; scopeKey: string }) {
   const lang = useLang();
   const t = useT();
-  const key = `${prefix}${scopeKey}`;
+  const key = seenStorageKey(scopeKey);
   const [seenAt, setSeenAt] = useState<number | null>(null);
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
-    const saved = Number(localStorage.getItem(key));
-    setSeenAt(Number.isFinite(saved) && saved > 0 ? saved : null);
+    setSeenAt(parseSeenAt(localStorage.getItem(key)));
     setMounted(true);
   }, [key]);
 
@@ -45,6 +43,7 @@ export function NewSinceVisit({ items, scopeKey }: { items: SlimItem[]; scopeKey
     const now = Date.now();
     localStorage.setItem(key, String(now));
     setSeenAt(now);
+    window.dispatchEvent(new Event(SEEN_EVENT));
   }
 
   return (

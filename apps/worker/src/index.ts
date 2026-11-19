@@ -93,11 +93,16 @@ async function claim(): Promise<Job | null> {
 }
 
 async function patch(id: number, body: Record<string, unknown>): Promise<void> {
-  await fetch(`${SUPABASE_URL}/rest/v1/jobs?id=eq.${id}`, {
-    method: "PATCH",
-    headers: headers(),
-    body: JSON.stringify(body),
-  });
+  // Lease-guarded: a worker whose lease lapsed (re-queried by the recovery sweep or claimed
+  // again) must not overwrite the outcome of the new owner.
+  await fetch(
+    `${SUPABASE_URL}/rest/v1/jobs?id=eq.${id}&lease_owner=eq.${encodeURIComponent(WORKER_ID)}`,
+    {
+      method: "PATCH",
+      headers: headers(),
+      body: JSON.stringify(body),
+    },
+  );
 }
 
 /**

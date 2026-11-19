@@ -1,5 +1,6 @@
 import "server-only";
 
+import { logEvent } from "@/lib/log-event";
 import { supabaseAdmin } from "@/lib/supabase/server";
 
 import { mergeItems } from "./merge";
@@ -9,9 +10,9 @@ import { type CollectedItem, collectGnews, collectYoutube } from "./sources";
  * Inline Search Now runner for the stdlib channels, executed via Next `after()` on Vercel.
  *
  * The job is created `queued` and the user is redirected immediately (Model B). This then
- * runs after the response: it collects the stdlib sources (YouTube, GNews) inline, writes
- * items, and updates the job status so the existing `?job=<id>` polling sees
- * queued -> running -> done.
+ * claims the row atomically (`status = queued` -> `running` with a lease), collects the
+ * stdlib sources (YouTube, GNews) inline, writes items, and updates the job status so the
+ * existing `?job=<id>` polling sees queued -> running -> done.
  *
  * Playwright sources (tiktok/fbads/ttads) cannot run here — no browser in a serverless
  * function. If any were selected they are written back into the payload and the job is
@@ -20,6 +21,13 @@ import { type CollectedItem, collectGnews, collectYoutube } from "./sources";
 
 /** Channels the Vercel inline collector can run (stdlib fetch + parse, no browser). */
 const INLINE_SOURCES = new Set(["youtube", "gnews"]);
+
+/**
+ * Matches the worker lease default: long enough that a slow collect is never re-claimed,
+ * short enough that a terminated serverless invocation is recoverable (both the worker's
+ * recovery sweep and the Discard rule key off `lease_until`).
+ */
+const INLINE_LEASE_MS = 60 * 60_000;
 
 export type InlineFetchScope = {
   jobId: number;
@@ -34,8 +42,53 @@ function nowIso(): string {
   return new Date().toISOString();
 }
 
-async function patchJob(jobId: number, body: Record<string, unknown>): Promise<void> {
-  await supabaseAdmin().from("jobs").update(body).eq("id", jobId);
+function leaseOwner(jobId: number): string {
+  return `inline:${jobId}`;
+}
+
+/**
+ * Take the job only if it is still queued, and stamp a lease. The local worker polls the same
+ * rows; without this conditional claim both runners could collect and race completion.
+ */
+async function claimJob(jobId: number, owner: string): Promise<boolean> {
+  const { data, error } = await supabaseAdmin()
+    .from("jobs")
+    .update({
+      status: "running",
+      started_at: nowIso(),
+      progress: 0,
+      error: null,
+      lease_owner: owner,
+      lease_until: new Date(Date.now() + INLINE_LEASE_MS).toISOString(),
+    })
+    .eq("id", jobId)
+    .eq("status", "queued")
+    .select("id");
+  if (error) throw new Error(`claim job: ${error.message}`);
+  return Array.isArray(data) && data.length > 0;
+}
+
+/** Update the job only while this runner still owns its lease. */
+async function patchOwnedJob(
+  jobId: number,
+  owner: string,
+  body: Record<string, unknown>,
+): Promise<void> {
+  const { error } = await supabaseAdmin()
+    .from("jobs")
+    .update(body)
+    .eq("id", jobId)
+    .eq("lease_owner", owner);
+  if (error) throw new Error(`patch job: ${error.message}`);
+}
+
+/** Fail-soft progress update: a lost progress write must not abort the collection. */
+async function patchProgress(jobId: number, owner: string, body: Record<string, unknown>) {
+  try {
+    await patchOwnedJob(jobId, owner, body);
+  } catch {
+    // Progress is advisory; the terminal update below records the real outcome.
+  }
 }
 
 /**
@@ -51,61 +104,83 @@ export async function runInlineFetch(scope: InlineFetchScope): Promise<void> {
   // Pure-Playwright selection: nothing to do inline; the external worker owns this job.
   if (!inlineSources.length) return;
 
-  await patchJob(jobId, {
-    status: "running",
-    started_at: nowIso(),
-    progress: 0,
-    total: inlineSources.length,
-    error: null,
-  });
-
-  const items: CollectedItem[] = [];
-  const errors: string[] = [];
-  let done = 0;
-  for (const source of inlineSources) {
-    try {
-      const result =
-        source === "gnews"
-          ? await collectGnews(q, scope.maxAgeDays)
-          : await collectYoutube(q, scope.maxAgeDays);
-      items.push(...result.items);
-      errors.push(...result.errors);
-    } catch (error) {
-      errors.push(`${source}: ${error instanceof Error ? error.message : String(error)}`);
-    }
-    done++;
-    await patchJob(jobId, { progress: done, total: inlineSources.length });
-  }
-
-  const merged = await mergeItems(items, q, workspaceId, ownerId);
-  errors.push(...merged.errors);
-
-  // Hand any Playwright sources back to the external worker: shrink the payload to just
-  // those and return the job to `queued` so the Node worker claims it as before.
-  if (workerSources.length) {
-    await patchJob(jobId, {
-      status: "queued",
-      payload: { q, sources: workerSources, max_age_days: scope.maxAgeDays },
-      progress: 0,
-      total: workerSources.length,
-      started_at: null,
-      lease_owner: null,
-      lease_until: null,
-      error: errors.length ? errors.join(" · ").slice(0, 500) : null,
+  const owner = leaseOwner(jobId);
+  try {
+    if (!(await claimJob(jobId, owner))) return;
+  } catch (error) {
+    // The row stays queued; the worker can claim it, so do not overwrite its status.
+    logEvent("collect_inline_claim_failed", {
+      jobId,
+      message: error instanceof Error ? error.message : String(error),
     });
     return;
   }
 
-  // A collect that wrote nothing but hit errors is a failure, not a success: the polling
-  // toast keys off status, so leaving it "done" would report a phantom success.
-  const failed = merged.added === 0 && errors.length > 0;
-  await patchJob(jobId, {
-    status: failed ? "error" : "done",
-    finished_at: nowIso(),
-    progress: inlineSources.length,
-    total: inlineSources.length,
-    lease_owner: null,
-    lease_until: null,
-    error: errors.length ? errors.join(" · ").slice(0, 500) : null,
-  });
+  try {
+    await patchProgress(jobId, owner, { total: inlineSources.length });
+
+    const items: CollectedItem[] = [];
+    const errors: string[] = [];
+    let done = 0;
+    for (const source of inlineSources) {
+      try {
+        const result =
+          source === "gnews"
+            ? await collectGnews(q, scope.maxAgeDays)
+            : await collectYoutube(q, scope.maxAgeDays);
+        items.push(...result.items);
+        errors.push(...result.errors);
+      } catch (error) {
+        errors.push(`${source}: ${error instanceof Error ? error.message : String(error)}`);
+      }
+      done++;
+      await patchProgress(jobId, owner, { progress: done });
+    }
+
+    const merged = await mergeItems(items, q, workspaceId, ownerId);
+    errors.push(...merged.errors);
+
+    // Hand any Playwright sources back to the external worker: shrink the payload to just
+    // those and return the job to `queued` so the Node worker claims it as before.
+    if (workerSources.length) {
+      await patchOwnedJob(jobId, owner, {
+        status: "queued",
+        payload: { q, sources: workerSources, max_age_days: scope.maxAgeDays },
+        progress: 0,
+        total: workerSources.length,
+        started_at: null,
+        lease_owner: null,
+        lease_until: null,
+        error: errors.length ? errors.join(" · ").slice(0, 500) : null,
+      });
+      return;
+    }
+
+    // A collect that wrote nothing but hit errors is a failure, not a success: the polling
+    // toast keys off status, so leaving it "done" would report a phantom success.
+    const failed = merged.added === 0 && errors.length > 0;
+    await patchOwnedJob(jobId, owner, {
+      status: failed ? "error" : "done",
+      finished_at: nowIso(),
+      progress: inlineSources.length,
+      total: inlineSources.length,
+      lease_owner: null,
+      lease_until: null,
+      error: errors.length ? errors.join(" · ").slice(0, 500) : null,
+    });
+  } catch (error) {
+    // Never leave the job running: a thrown collect or write is a terminal failure.
+    const message = error instanceof Error ? error.message : String(error);
+    try {
+      await patchOwnedJob(jobId, owner, {
+        status: "error",
+        finished_at: nowIso(),
+        error: message.slice(0, 500),
+        lease_owner: null,
+        lease_until: null,
+      });
+    } catch {
+      // Lease lost (the worker recovered the row): the new owner handles the outcome.
+    }
+  }
 }

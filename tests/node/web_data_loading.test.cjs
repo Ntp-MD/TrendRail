@@ -279,3 +279,20 @@ test("a full climb to the sample ceiling sets limitReached, a partial page does 
   assert.equal(partialResult.limitReached, false);
   assert.equal(partialResult.sampleSize, SAMPLE_SIZE - 1);
 });
+
+test("summary projects the fields its consumers read, including share links", async () => {
+  process.env.APP_VARIANT = "prod";
+  const { live, captures } = loadWithRows(1, "ws-1");
+  await live.getSummary({});
+
+  const itemsSelect = captures.selects.find(
+    (select) => select.table === "items" && select.columns.includes("keyword,title"),
+  );
+  assert.ok(itemsSelect, "summary sample select was captured");
+  const fields = itemsSelect.columns.split(",");
+  // Share pages read id/url/author/published/created_at; Overview reads id/url/created_at;
+  // AI summary inputs read url. A summary row missing these renders broken client links.
+  for (const field of ["id", "url", "author", "published", "created_at"]) {
+    assert.equal(fields.includes(field), true, `summary select includes ${field}`);
+  }
+});
