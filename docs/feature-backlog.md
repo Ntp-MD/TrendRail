@@ -2,8 +2,8 @@
 
 - landing page for presentaion platform include pricing
 - select one or multi items content and let analyzed by preset direct
-- Generate content from a plan and choose a writing style, plus content plan flow F1–F3 — LLM free tier and UI work only.
-- SWOT / STP / Chart of Product — computed from collected data plus LLM.
+- Generate content from a plan and choose a writing style, plus content plan flow F1–F3 — shipped and exercised end-to-end on 2026-11-18: content generation lives in Content ideas (`apps/web/app/live/(shell)/ideas/page.tsx`) and the F1–F3 plan in Content plan (`apps/web/app/live/(shell)/plan/page.tsx`).
+- SWOT / STP / Chart of Product — SWOT shipped and exercised end-to-end on 2026-11-18 in the Overview SWOT action (`apps/web/lib/ai/actions.ts`); STP and Chart of Product remain pending.
 - Business Center (pick three things for AI to handle) and feature-unlock gating — engineering work only.
 - Monitor a specific target seeking คู่แข่งเราอาจจะใส่ link web for scout at intervals such as every 30 minutes; on update, alert and send the detail link.
 - Alerts and notifications to email — free SMTP.
@@ -23,19 +23,19 @@ Not free (rights, not money — on hold):
 
 ### From the Business OS sheet — missing from the app (compared with current code, 2026-11)
 
-Already present: items/sources/trends, charts, Ads page (competitor fbads/ttads), Ideas page (content ideas from collected items, not using AI), GDELT/GNews news collectors plus TikTok and ads.
+Already present: items/sources/trends, charts, Ads page (competitor fbads/ttads), Ideas page (content ideas from collected items and AI content generation), GDELT/GNews news collectors plus TikTok and ads.
 
 Missing:
 
 - Dedicated Competitor Watch: three channels side by side, Top Content of Competitor, and AI Conclusion. Items are currently mixed across all sources with no per-competitor view.
-- AI Conclusion / AI Suggestion Highlight: an AI layer that summarizes issues, risks, and recommended actions. Ideas is currently rule-based only.
+- AI Conclusion / AI Suggestion Highlight: an AI layer that summarizes issues, risks, and recommended actions — shipped and exercised end-to-end on 2026-11-18 as the Overview summary (`apps/web/app/live/(shell)/page.tsx`).
 - Alerts and notifications: warn about a campaign in trouble or a competitor gaining traction, sent to LINE or email. Not built yet because email is free but has no alert structure; LINE needs an OA, the customer must add it, and there is a monthly message quota (Notify is shut down). Time-based scouting conflicts with the manual-only collection rule and needs owner approval before a scheduler is added.
 - Overall/Highlight Performance for the customer's own ad accounts. The Ads page only holds competitor ads. Customer account results cannot be scraped for free; they require a token from the customer and Meta/TikTok app review, which is onboarding work, not a free channel.
 - Channel Growth / Top Content across channels: Instagram, Google, Shopee, Lazada. Instagram is almost closed by login walls; Google Trends is an unofficial, fragile endpoint; Shopee/Lazada have heavy anti-bot. None is worth doing first. Every new channel needs owner approval before a collector is added.
 - Top New Engage of Facebook Group. Most groups are closed or require login to see posts and engagement. Public groups can be scraped but it is fragile and risks Meta ToS.
-- Generating real content from a plan and choosing a writing style. Ideas suggests formats but does not generate content.
-- Content plan flow F1–F3: AI strategy → pillars / sample content / sample image → Content Calendar.
-- SWOT / STP / Chart of Product (Business Opportunities).
+- Generating real content from a plan and choosing a writing style — shipped and exercised end-to-end on 2026-11-18 in Content ideas (`apps/web/app/live/(shell)/ideas/page.tsx`).
+- Content plan flow F1–F3: AI strategy → pillars / sample content / sample image → Content Calendar — shipped and exercised end-to-end on 2026-11-18 in Content plan (`apps/web/app/live/(shell)/plan/page.tsx`).
+- SWOT / STP / Chart of Product (Business Opportunities) — SWOT shipped and exercised end-to-end on 2026-11-18 in the Overview SWOT action (`apps/web/lib/ai/actions.ts`); STP and Chart of Product remain pending.
 - Lead Detect plus collection of missed leads and broadcast. Intent can be detected from public data, but actual broadcasting is limited by LINE quotas and email consent (PDPA). Defining "lead" is a business decision that must be asked of the owner.
 - Business Center: let the customer pick three things they want AI to handle.
 - Feature unlocking. AI Suggest Implementation needs unlocking — a monetization/gating system.
