@@ -39,13 +39,7 @@ function DoneTick() {
  * including completed ones, so a finished step still navigates to its section.
  * Reuses .onboarding-steps / .onboarding-num — the same list the first-login dialog uses.
  */
-function StepList({
-  progress,
-  onNavigate,
-}: {
-  progress?: StartProgress;
-  onNavigate?: () => void;
-}) {
+function StepList({ progress, onNavigate }: { progress?: StartProgress; onNavigate?: () => void }) {
   const t = useT();
   return (
     <ol className="onboarding-steps has-action">
