@@ -17,10 +17,9 @@ Local prod needs a root `.env.local` with Supabase and auth settings. With it in
 npm run dev
 ```
 
-- `http://127.0.0.1:3000/` — authenticated prod-backed app, redirects to `/live`. Writes hit the database configured in `.env.local`.
-- `http://127.0.0.1:3000/mock` — fixture-only dashboard, no login or Supabase.
+- `http://127.0.0.1:3000/live` — authenticated prod-backed app. Writes hit the database configured in `.env.local`.
 
-Without a prod env, run `npm run dev:mockup` for the fixture-only dashboard alone.
+Without a prod env, run `npm run dev:mockup` for the fixture-only dashboard at `http://127.0.0.1:3000/live`. Stop the prod server first: only one Next process runs on port 3000 at a time, and there is no separate `/mock` origin.
 
 The Python API is separate. `python backend/server.py` serves the collector API and the legacy static UI on `127.0.0.1:8000`.
 

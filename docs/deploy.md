@@ -49,14 +49,9 @@ Never force-push. Keep secrets out of commits. The three deployments share one U
 
 ## Local development
 
-`npm run dev` / `npm run dev:prod` starts two Next processes on one origin. Requires root `.env.local` for prod.
+`npm run dev` / `npm run dev:prod` starts a single Next process on port 3000 and requires root `.env.local`. It uses `distDir=".next-local-prod"` and serves the authenticated app at `/live`.
 
-- Port 3000, prod: `TRENDRAIL_LOCAL_MOCKUP_PORT=3001`, `NEXT_PUBLIC_MOCKUP_URL=/mock`, `distDir=".next-local-prod"`.
-- Port 3001, mockup: `TRENDRAIL_MOCK_BASE_PATH=/mock`, `basePath="/mock"`, `distDir=".next-mockup"`.
-
-`next.config.ts` rewrites `/mock/:path*` to `http://127.0.0.1:3001/mock/:path*`. So `http://127.0.0.1:3000/` opens the authenticated app at `/live`, and `/mock` opens the fixture-only dashboard.
-
-`npm run dev:mockup` starts only the mockup process, on port 3001 with no basePath. `scripts/dev-env.mjs` blanks `SUPABASE_*`, `NEXT_PUBLIC_SUPABASE_*`, `VERCEL_*`, and `E2E_PROD_*` in the mockup process.
+`npm run dev:mockup` starts the fixture process instead, also on port 3000, with no basePath and `distDir=".next-mockup"`. Stop the prod server before starting the mockup server; only one variant runs at a time. There is no second port and no `/mock` rewrite. `scripts/dev-env.mjs` blanks `SUPABASE_*`, `NEXT_PUBLIC_SUPABASE_*`, `VERCEL_*`, and `E2E_PROD_*` in the mockup process.
 
 The Python API also serves the legacy static UI: `python backend/server.py` binds `127.0.0.1:8000`, serving `/` and `/live` from `legacy/`. It is local-only and separate from the Next `live` variant.
 
@@ -111,7 +106,7 @@ Variant, AI, collector, worker:
 - `WORKER_MAX_ATTEMPTS` — `3`, both workers
 - `NEXT_PUBLIC_MOCKUP_URL` — mockup origin, demo link on the login page
 
-Internal vars set by tooling or platform: `NODE_ENV`, `TRENDRAIL_DEV_MODE`, `TRENDRAIL_LOCAL_MOCKUP_PORT`, `TRENDRAIL_MOCK_BASE_PATH`, `HOST`, `PORT`, `COMPUTERNAME` (worker id), `VERCEL_URL`, `VERCEL_PROJECT_PRODUCTION_URL`, `HEALTH_URLS`, `E2E_*`.
+Internal vars set by tooling or platform: `NODE_ENV`, `TRENDRAIL_DEV_MODE`, `HOST`, `PORT`, `COMPUTERNAME` (worker id), `VERCEL_URL`, `VERCEL_PROJECT_PRODUCTION_URL`, `HEALTH_URLS`, `E2E_*`.
 
 ## Workers
 

@@ -88,7 +88,7 @@ test("every mockup page is covered by the smoke audit", () => {
 
 test("the mockup smoke runs headless against the fixture build", () => {
   assert.ok(smoke.includes("headless=True"), "mockup smoke must not open a visible browser");
-  assert.ok(smoke.includes("http://127.0.0.1:3000/mock"), "mockup smoke must target /mock");
+  assert.ok(smoke.includes('default="http://127.0.0.1:3000"'), "mockup smoke must target port 3000 at the root");
   assert.ok(smoke.includes('"/api/"'), "mockup smoke must assert no backend calls");
 });
 

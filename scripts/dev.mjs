@@ -6,12 +6,12 @@ import { fileURLToPath } from "node:url";
 import { makeDevEnv } from "./dev-env.mjs";
 
 const mode = process.argv[2];
-const port = Number(process.argv[3] ?? (mode === "mockup" ? 3001 : 3000));
+const port = Number(process.argv[3] ?? 3000);
 if (mode !== "mockup" && mode !== "prod") {
   console.error("Usage: node scripts/dev.mjs <mockup|prod> [port]");
   process.exit(1);
 }
-if (!Number.isInteger(port) || port < 1 || port > (mode === "prod" ? 65534 : 65535)) {
+if (!Number.isInteger(port) || port < 1 || port > 65535) {
   console.error("Invalid dev port.");
   process.exit(1);
 }
@@ -68,10 +68,7 @@ process.on("SIGTERM", () => stop(143));
 if (mode === "prod") {
   start(port, {
     ...makeDevEnv("prod", process.env, [readFileSync(prodEnvFile, "utf8")]),
-    TRENDRAIL_LOCAL_MOCKUP_PORT: String(port + 1),
-    NEXT_PUBLIC_MOCKUP_URL: "/mock",
   });
-  start(port + 1, { ...loadMockupEnv(), TRENDRAIL_MOCK_BASE_PATH: "/mock" });
 } else {
-  start(port, { ...loadMockupEnv(), TRENDRAIL_MOCK_BASE_PATH: "" });
+  start(port, loadMockupEnv());
 }

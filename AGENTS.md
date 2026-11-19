@@ -37,12 +37,13 @@ Global skills live at `.agents/skills/`. Zed exposes `name` + `description` in t
 
 ## Local development
 
-- `npm run dev` or `npm run dev:prod` serves both local entry points on the same origin.
-  `http://127.0.0.1:3000/` opens the authenticated production-backed app at `/live`.
-  `http://127.0.0.1:3000/mock` opens the fixture-only dashboard at `/mock/live`.
-  Local prod uses the root `.env.local`. Writes affect the configured database.
-- The combined launcher manages a fixture-only Next.js process on the next loopback
-  port. For fixture work without a local prod env, run `npm run dev:mockup` by itself.
+- One local Next.js process on port 3000 at a time. `npm run dev`/`npm run dev:prod` serves
+  the authenticated production-backed app at `http://127.0.0.1:3000/live` and uses the root
+  `.env.local`; writes affect the configured database.
+- For fixture-only work, run `npm run dev:mockup` instead. It serves the same `/live` dashboard
+  from fixtures on `http://127.0.0.1:3000`, with no Supabase and no backend calls. Stop the
+  prod dev server first; do not run both variants simultaneously. There is no second port and
+  no `/mock` proxy.
 - allow supabase cli integrate any sql for feature
 
 ## Verification

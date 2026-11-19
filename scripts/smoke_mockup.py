@@ -1,6 +1,6 @@
 """Read-only mockup smoke: screenshot every /live page and assert fixtures render.
 
-Usage: python scripts/smoke_mockup.py [--base http://127.0.0.1:3000/mock] [--out screenshots/mockup-sync]
+Usage: python scripts/smoke_mockup.py [--base http://127.0.0.1:3000] [--out screenshots/mockup-sync]
 Asserts the mockup serves /live/* from fixtures with no login and no Supabase/API calls,
 and that the regenerated prod-mirroring counts appear. Never writes. Exits nonzero when
 any route, fixture selector, or isolation check fails.
@@ -73,7 +73,7 @@ def run(base: str, out: Path) -> list[str]:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--base", default="http://127.0.0.1:3000/mock")
+    ap.add_argument("--base", default="http://127.0.0.1:3000")
     ap.add_argument("--out", default="screenshots/mockup-sync")
     args = ap.parse_args(argv)
 
