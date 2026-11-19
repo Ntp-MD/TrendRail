@@ -64,9 +64,66 @@ export type JobSummary = {
 };
 
 /** One heartbeat freshness window shared by the overlay and the queue health read. */
-const WORKER_FRESH_MS = 30_000;
-function isWorkerOnline(lastSeen: string | null): boolean {
-  return Boolean(lastSeen && Date.now() - Date.parse(lastSeen) < WORKER_FRESH_MS);
+export const WORKER_FRESH_MS = 30_000;
+
+export type WorkerId = 1 | 2;
+export type WorkerLiveness = {
+  id: WorkerId;
+  name: "node" | "python";
+  lastSeen: string | null;
+  online: boolean;
+};
+export type WorkerProgress = {
+  lastJobId: number | null;
+  lastJobKind: string | null;
+  lastJobAt: string | null;
+  lastJobStatus: string | null;
+};
+export type QueueHealth = {
+  workers: WorkerLiveness[];
+  online: boolean;
+  lastSeen: string | null;
+  progress: WorkerProgress;
+};
+
+const EMPTY_PROGRESS: WorkerProgress = {
+  lastJobId: null,
+  lastJobKind: null,
+  lastJobAt: null,
+  lastJobStatus: null,
+};
+
+function isWorkerOnline(lastSeen: string | null, now: number): boolean {
+  return Boolean(lastSeen && now - Date.parse(lastSeen) < WORKER_FRESH_MS);
+}
+
+/** Pure: judge each worker from its own row; the aggregate is "any worker online". */
+export function deriveQueueHealth(
+  rows: Array<{ id: number; last_seen: string | null; note?: string | null }>,
+  progress: WorkerProgress,
+  now: number,
+): QueueHealth {
+  const workers: WorkerLiveness[] = ([1, 2] as const).map((id) => {
+    const row = rows.find((entry) => entry.id === id);
+    const lastSeen = row?.last_seen ?? null;
+    return {
+      id,
+      name: id === 1 ? "node" : "python",
+      lastSeen,
+      online: isWorkerOnline(lastSeen, now),
+    };
+  });
+  const lastSeen =
+    workers
+      .map((worker) => worker.lastSeen)
+      .filter((value): value is string => Boolean(value))
+      .sort((a, b) => Date.parse(b) - Date.parse(a))[0] ?? null;
+  return {
+    workers,
+    online: workers.some((worker) => worker.online),
+    lastSeen,
+    progress,
+  };
 }
 
 export async function getJob(id: number) {
@@ -84,37 +141,74 @@ export async function getJob(id: number) {
     )
     .eq("id", id);
   if (workspaceId) jobQuery = jobQuery.eq("workspace_id", workspaceId);
-  const [{ data, error }, worker] = await Promise.all([
+  const [{ data, error }, workerRows] = await Promise.all([
     jobQuery.maybeSingle(),
-    db.from("worker_status").select("last_seen").eq("id", 1).maybeSingle(),
+    db.from("worker_status").select("id,last_seen,note"),
   ]);
   if (error) throw new Error(error.message);
 
-  const lastSeen = (worker.data as { last_seen?: string } | null)?.last_seen ?? null;
+  const rows = (workerRows.data ?? []) as Array<{
+    id: number;
+    last_seen: string | null;
+    note?: string | null;
+  }>;
+  const health = deriveQueueHealth(rows, EMPTY_PROGRESS, Date.now());
   return {
     job: data,
     worker: {
-      lastSeen,
-      online: isWorkerOnline(lastSeen),
+      lastSeen: health.lastSeen,
+      online: health.online,
     },
   };
 }
 
-/** Worker presence for the queue; reuses the freshness window in getJob. */
-export async function getQueueHealth(): Promise<{ online: boolean; lastSeen: string | null }> {
-  // Mockup: no jobs table and no worker, so the queue is always offline.
-  if (appVariant() === "mockup") return { online: false, lastSeen: null };
-  const { data, error } = await supabaseAdmin()
-    .from("worker_status")
-    .select("last_seen")
-    .eq("id", 1)
-    .maybeSingle();
+/** Newest job a worker actually started, scoped exactly like getActiveJob. */
+export async function getWorkerProgress(): Promise<WorkerProgress> {
+  if (appVariant() === "mockup") return EMPTY_PROGRESS;
+  const userId = process.env.SUPABASE_USER_ID;
+  if (!userId) return EMPTY_PROGRESS;
+  const workspaceId = await activeWorkspaceId();
+  let query = supabaseAdmin()
+    .from("jobs")
+    .select("id,kind,status,started_at")
+    .in("status", ["done", "error", "running"])
+    .order("started_at", { ascending: false })
+    .limit(1);
+  query = workspaceId ? query.eq("workspace_id", workspaceId) : query.eq("user_id", userId);
+  const { data, error } = await query.maybeSingle();
   if (error) throw new Error(error.message);
-  const lastSeen = (data as { last_seen?: string } | null)?.last_seen ?? null;
+  const row = data as {
+    id: number;
+    kind: string;
+    status: string;
+    started_at: string | null;
+  } | null;
+  if (!row?.started_at) return EMPTY_PROGRESS;
   return {
-    lastSeen,
-    online: isWorkerOnline(lastSeen),
+    lastJobId: row.id,
+    lastJobKind: row.kind,
+    lastJobAt: row.started_at,
+    lastJobStatus: row.status,
   };
+}
+
+/** Worker presence for the queue; reuses the freshness window in getJob. */
+export async function getQueueHealth(): Promise<QueueHealth> {
+  // Mockup: no jobs table and no worker, so the queue is always offline.
+  if (appVariant() === "mockup") {
+    return { workers: [], online: false, lastSeen: null, progress: EMPTY_PROGRESS };
+  }
+  const [{ data, error }, progress] = await Promise.all([
+    supabaseAdmin().from("worker_status").select("id,last_seen,note"),
+    getWorkerProgress(),
+  ]);
+  if (error) throw new Error(error.message);
+  const rows = (data ?? []) as Array<{
+    id: number;
+    last_seen: string | null;
+    note?: string | null;
+  }>;
+  return deriveQueueHealth(rows, progress, Date.now());
 }
 
 /** Oldest queued/running job in the active workspace for the shell indicator. */

@@ -144,7 +144,12 @@ export default async function SettingsPage({
 
   let jobs: RecentJob[] = [];
   let jobsUnavailable = false;
-  let queueHealth: Awaited<ReturnType<typeof getQueueHealth>> = { online: false, lastSeen: null };
+  let queueHealth: Awaited<ReturnType<typeof getQueueHealth>> = {
+    workers: [],
+    online: false,
+    lastSeen: null,
+    progress: { lastJobId: null, lastJobKind: null, lastJobAt: null, lastJobStatus: null },
+  };
   if (isFallback || section === "jobs") {
     try {
       jobs = await listRecentJobs(5);

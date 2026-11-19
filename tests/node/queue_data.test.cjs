@@ -1,4 +1,4 @@
-// Queue data signal: worker health and the extra columns recent jobs need.
+// Queue data signal: per-worker liveness, job progress, and the extra columns recent jobs need.
 // Fixtures + a scripted PostgREST client only; never touches Supabase or the network.
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -17,7 +17,6 @@ function loadTs(filename, mocks) {
   loaded.filename = filename;
   loaded.paths = module.paths;
   loaded.require = (id) => {
-    // `server-only` throws outside a React Server Component; the fixture stubs it out.
     if (id === "server-only") return {};
     if (Object.hasOwn(mocks, id)) return mocks[id];
     if (id.startsWith("@/")) {
@@ -32,14 +31,11 @@ function loadTs(filename, mocks) {
   return loaded.exports;
 }
 
-/**
- * Load jobs.ts with every boundary mocked. `state` is mutable so each test controls
- * the variant, the worker heartbeat, the jobs rows, and the active workspace.
- */
+/** Scripted DB: two heartbeat rows and a job list filtered like PostgREST would be. */
 function harness() {
   const state = {
     variant: "prod",
-    lastSeen: null,
+    heartbeats: [],
     jobs: [],
     workspaceId: null,
     selects: [],
@@ -48,6 +44,28 @@ function harness() {
     limits: [],
     dbCalls: [],
   };
+  function filteredJobs() {
+    let rows = state.jobs;
+    const status = state.filters.find((f) => f.table === "jobs" && f.column === "status");
+    if (status) rows = rows.filter((row) => status.values.includes(row.status));
+    const workspace = state.filters.find((f) => f.table === "jobs" && f.column === "workspace_id");
+    if (workspace) rows = rows.filter((row) => row.workspace_id === workspace.value);
+    const user = state.filters.find((f) => f.table === "jobs" && f.column === "user_id");
+    if (user) rows = rows.filter((row) => row.user_id === user.value);
+    const order = state.orders[state.orders.length - 1];
+    if (order) {
+      rows = [...rows].sort((a, b) => {
+        const av = a[order.column] ?? "";
+        const bv = b[order.column] ?? "";
+        if (av === bv) return 0;
+        const asc = av < bv ? -1 : 1;
+        return order.ascending === false ? -asc : asc;
+      });
+    }
+    const limit = state.limits[state.limits.length - 1];
+    if (limit) rows = rows.slice(0, limit.n);
+    return rows;
+  }
   const supabaseAdmin = () => ({
     from(table) {
       state.dbCalls.push(table);
@@ -73,13 +91,16 @@ function harness() {
           return builder;
         },
         maybeSingle() {
-          return Promise.resolve({
-            data: state.lastSeen ? { last_seen: state.lastSeen } : null,
-            error: null,
-          });
+          if (table === "worker_status") {
+            const id = state.filters.find((f) => f.table === "worker_status" && f.column === "id");
+            const row = id ? state.heartbeats.find((r) => r.id === id.value) : state.heartbeats[0];
+            return Promise.resolve({ data: row ?? null, error: null });
+          }
+          return Promise.resolve({ data: filteredJobs()[0] ?? null, error: null });
         },
         then(resolve, reject) {
-          return Promise.resolve({ data: state.jobs, error: null }).then(resolve, reject);
+          const rows = table === "worker_status" ? state.heartbeats : filteredJobs();
+          return Promise.resolve({ data: rows, error: null }).then(resolve, reject);
         },
       };
       return builder;
@@ -95,57 +116,134 @@ function harness() {
 }
 
 const NOW = Date.parse("2026-11-18T12:00:00Z");
+const ago = (ms) => new Date(NOW - ms).toISOString();
+const emptyProgress = {
+  lastJobId: null,
+  lastJobKind: null,
+  lastJobAt: null,
+  lastJobStatus: null,
+};
+function bothHeartbeats(nodeAge, pythonAge) {
+  return [
+    { id: 1, last_seen: ago(nodeAge), note: "node" },
+    { id: 2, last_seen: ago(pythonAge), note: "python" },
+  ];
+}
 
-test("getQueueHealth reports offline when last_seen is older than 30 seconds", async () => {
+test("deriveQueueHealth judges each worker from its own row", () => {
+  const { jobs } = harness();
+  const health = jobs.deriveQueueHealth(bothHeartbeats(10_000, 86_400_000), emptyProgress, NOW);
+  assert.deepEqual(
+    health.workers.map((w) => [w.name, w.online]),
+    [
+      ["node", true],
+      ["python", false],
+    ],
+  );
+  assert.equal(health.online, true, "one fresh worker makes the aggregate online");
+  assert.equal(health.lastSeen, ago(10_000), "aggregate last seen is the newest row");
+});
+
+test("deriveQueueHealth treats a missing row as offline", () => {
+  const { jobs } = harness();
+  const health = jobs.deriveQueueHealth(
+    [{ id: 1, last_seen: ago(70_000), note: "node" }],
+    emptyProgress,
+    NOW,
+  );
+  assert.deepEqual(
+    health.workers.map((w) => [w.name, w.online]),
+    [
+      ["node", false],
+      ["python", false],
+    ],
+  );
+  assert.equal(health.lastSeen, ago(70_000));
+});
+
+test("getQueueHealth reports both rows and reads the progress signal", async () => {
   const { jobs, state } = harness();
   const originalNow = Date.now;
+  const originalUserId = process.env.SUPABASE_USER_ID;
+  process.env.SUPABASE_USER_ID = "user-1";
   Date.now = () => NOW;
-  state.lastSeen = new Date(NOW - 60_000).toISOString();
+  state.workspaceId = "ws-1";
+  state.heartbeats = bothHeartbeats(60_000, 60_000);
+  state.jobs = [
+    { id: 19, kind: "collect", status: "done", started_at: ago(120_000), workspace_id: "ws-1" },
+  ];
   try {
-    assert.deepEqual(await jobs.getQueueHealth(), {
-      online: false,
-      lastSeen: state.lastSeen,
-    });
-    assert.ok(state.dbCalls.includes("worker_status"), "expected a worker_status read");
+    const health = await jobs.getQueueHealth();
+    assert.equal(health.online, false);
+    assert.equal(health.workers.length, 2);
+    assert.equal(health.progress.lastJobId, 19);
+    assert.ok(state.dbCalls.includes("worker_status"));
     assert.ok(
-      state.filters.some(
-        (filter) =>
-          filter.table === "worker_status" && filter.column === "id" && filter.value === 1,
+      state.selects.some(
+        (entry) => entry.table === "worker_status" && /id,\s*last_seen,\s*note/.test(entry.columns),
       ),
-      "expected an eq(id, 1) filter on worker_status",
+      "expected one read of both heartbeat rows",
     );
   } finally {
     Date.now = originalNow;
-  }
-});
-
-test("getQueueHealth reports online for a fresh last_seen", async () => {
-  const { jobs, state } = harness();
-  const originalNow = Date.now;
-  Date.now = () => NOW;
-  state.lastSeen = new Date(NOW - 5_000).toISOString();
-  try {
-    assert.deepEqual(await jobs.getQueueHealth(), {
-      online: true,
-      lastSeen: state.lastSeen,
-    });
-  } finally {
-    Date.now = originalNow;
+    if (originalUserId === undefined) delete process.env.SUPABASE_USER_ID;
+    else process.env.SUPABASE_USER_ID = originalUserId;
   }
 });
 
 test("getQueueHealth is offline in mockup without calling Supabase", async () => {
   const { jobs, state } = harness();
   state.variant = "mockup";
-  // Even a fresh heartbeat is ignored: the read-only demo has no worker.
-  state.lastSeen = new Date(Date.now()).toISOString();
-  assert.deepEqual(await jobs.getQueueHealth(), { online: false, lastSeen: null });
+  state.heartbeats = bothHeartbeats(5_000, 5_000);
+  const health = await jobs.getQueueHealth();
+  assert.equal(health.online, false);
+  assert.equal(health.workers.length, 0);
+  assert.deepEqual(health.progress, emptyProgress);
   assert.deepEqual(state.dbCalls, []);
+});
+
+test("getWorkerProgress returns the newest job a worker actually started", async () => {
+  const { jobs, state } = harness();
+  const originalUserId = process.env.SUPABASE_USER_ID;
+  process.env.SUPABASE_USER_ID = "user-1";
+  state.jobs = [
+    { id: 18, kind: "collect", status: "done", started_at: ago(300_000), user_id: "user-1" },
+    { id: 19, kind: "collect", status: "running", started_at: ago(60_000), user_id: "user-1" },
+    { id: 20, kind: "collect", status: "queued", started_at: null, user_id: "user-1" },
+  ];
+  try {
+    assert.deepEqual(await jobs.getWorkerProgress(), {
+      lastJobId: 19,
+      lastJobKind: "collect",
+      lastJobAt: ago(60_000),
+      lastJobStatus: "running",
+    });
+  } finally {
+    if (originalUserId === undefined) delete process.env.SUPABASE_USER_ID;
+    else process.env.SUPABASE_USER_ID = originalUserId;
+  }
+});
+
+test("getWorkerProgress ignores a job from another workspace", async () => {
+  const { jobs, state } = harness();
+  const originalUserId = process.env.SUPABASE_USER_ID;
+  process.env.SUPABASE_USER_ID = "user-1";
+  state.workspaceId = "ws-1";
+  state.jobs = [
+    { id: 18, kind: "collect", status: "done", started_at: ago(60_000), workspace_id: "ws-2" },
+    { id: 19, kind: "collect", status: "done", started_at: ago(120_000), workspace_id: "ws-1" },
+  ];
+  try {
+    assert.equal((await jobs.getWorkerProgress()).lastJobId, 19);
+  } finally {
+    if (originalUserId === undefined) delete process.env.SUPABASE_USER_ID;
+    else process.env.SUPABASE_USER_ID = originalUserId;
+  }
 });
 
 test("getJob selects the lease fields the overlay discard rule reads", async () => {
   const { jobs, state } = harness();
-  state.lastSeen = new Date(NOW - 5_000).toISOString();
+  state.heartbeats = bothHeartbeats(5_000, 5_000);
   await jobs.getJob(12);
   const select = state.selects.find((entry) => entry.table === "jobs");
   assert.ok(select, "expected a jobs select");
