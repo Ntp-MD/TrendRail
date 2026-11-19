@@ -9,6 +9,7 @@ The Integrations page (route `/live/sources`, formerly Sources) is today a read-
 - Give every row in `SOURCE_ROADMAP` a real setup control appropriate to its `setup` kind.
 - Let the owner enter a BYOK credential on the web, test it, and save it, with the value masked in the UI.
 - Let the owner start a Playwright session login from the web; the worker opens a browser on the owner's machine and reports the result back to the page.
+- Give every setup-required source an expandable "How to set up" panel with steps and a link that opens the provider's site in a new tab, so the owner can obtain a key or grant access themselves.
 - Keep every credential and session on the server or worker side; never expose a secret to the browser.
 - Keep the existing status report and manual-only collection model; the only picker behaviour change is the explicit enable/disable flag decided by the owner.
 
@@ -58,6 +59,11 @@ The owner chose approach 1.
 - `session`: a "Open browser to sign in" button and a "Test session" button. The worker uses the existing headed Playwright login flow with a persistent context under `sessions/<platform>/` and reports only boolean status and timestamps.
 - `byok`: a secret input, "Test connection", and "Save". The value is sent to a server action over HTTPS, encrypted at rest, and never echoed back. The UI shows only a hint such as the last four characters.
 
+**How-to panel**
+
+- Each setup-required row has a "How to set up" disclosure that expands underneath that row. It contains short Thai-authored steps and a link to the provider's site or API-key page, opened in a new tab with `target="_blank"` and `rel="noopener noreferrer"`.
+- The panel is part of the Integrations page; no new route is added. `none`-setup and informational rows have no panel.
+
 **Request bridge**
 
 - A new append-only table records setup requests: workspace, source, action (`open_browser` or `test_connection`), status (`pending`, `running`, `done`, `failed`), and a short result message.
@@ -87,7 +93,7 @@ The owner chose approach 1.
 
 ## What is left to the builder
 
-- Determine the exact field labels, placeholder, and real test endpoint for each BYOK source, source by source, during implementation. Where no endpoint exists, use format validation and the explicit "awaiting collector" message.
+- Determine the exact field labels, placeholder, help steps, provider URL, and real test endpoint for each setup-required source, source by source, during implementation. Where no endpoint exists, use format validation and the explicit "awaiting collector" message.
 - Write the append-only migrations, server actions, worker request handler, encrypted storage helper, UI components, and tests.
 - Provision and document the server-side encryption secret; call out the owner action.
 - Keep the mockup fixture-based: it shows the controls and simulated results but never calls Supabase.
