@@ -47,7 +47,7 @@ export const EN: Record<string, string> = {
   "ไปกรอกใน Settings": "Add one in Settings",
   คลังเก็บ: "Archive",
   แหล่งข่าว: "Sources",
-  "การเชื่อมต่อข้อมูล": "Integrations",
+  การเชื่อมต่อข้อมูล: "Integrations",
   คิวงาน: "Queue",
   โฆษณา: "Ads",
   ตั้งค่า: "Settings",
@@ -525,6 +525,11 @@ export const EN: Record<string, string> = {
   "กำลังย้าย…": "Moving…",
   "กำลังเข้าร่วม…": "Joining…",
   "กำลังเข้าคิวค้นหา…": "Queuing search…",
+  // integration setup
+  วิธีตั้งค่า: "How to set up",
+  "เปิดเว็บ provider": "Open provider website",
+  "รอ collector": "Awaiting collector",
+  "กำลังรอ worker": "Waiting for worker",
 };
 
 export function tr(lang: Lang, thai: string): string {

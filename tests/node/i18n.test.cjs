@@ -81,3 +81,17 @@ test("the fetch source pipeline note has a Thai source and an English mapping", 
   assert.notEqual(i18n.tr("en", SOURCE_PIPELINE_NOTE), SOURCE_PIPELINE_NOTE);
   assert.equal(i18n.tr("th", SOURCE_PIPELINE_NOTE), SOURCE_PIPELINE_NOTE);
 });
+
+test("integration setup copy has Thai sources and English mappings", () => {
+  for (const [source, english] of [
+    ["วิธีตั้งค่า", "How to set up"],
+    ["เปิดเว็บ provider", "Open provider website"],
+    ["รอ collector", "Awaiting collector"],
+    ["กำลังรอ worker", "Waiting for worker"],
+  ]) {
+    assert.match(source, /\p{Script=Thai}/u);
+    assert.ok(Object.hasOwn(i18n.EN, source), `EN mapping must exist for ${source}`);
+    assert.equal(i18n.tr("en", source), english);
+    assert.equal(i18n.tr("th", source), source);
+  }
+});
