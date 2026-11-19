@@ -94,18 +94,6 @@ export function JobStatusMenu({
   const [open, setOpen] = useState(true);
   const triggerRef = useRef<HTMLButtonElement>(null);
 
-  useEffect(() => {
-    if (!open) return;
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") {
-        setOpen(false);
-        triggerRef.current?.focus();
-      }
-    }
-    document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
-  }, [open]);
-
   const progress = job.total > 0 ? ` ${job.progress}/${job.total}` : "";
   const waitingForWorker = job.status === "queued" && workerOnline === false;
   const label = preview
@@ -115,7 +103,15 @@ export function JobStatusMenu({
       : jobStatusLabel(job.status, lang);
 
   return (
-    <div className="job-indicator">
+    <div
+      className="job-indicator"
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && open) {
+          setOpen(false);
+          triggerRef.current?.focus();
+        }
+      }}
+    >
       <button
         ref={triggerRef}
         className="job-chip"
