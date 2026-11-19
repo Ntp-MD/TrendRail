@@ -78,3 +78,27 @@ test("every step has its own action label", () => {
 test("AI kinds list matches the four non-item steps", () => {
   assert.deepEqual([...core.AI_OUTPUT_KINDS], ["profile", "conclusion", "content", "plan"]);
 });
+
+test("dialog button forwards progress into its step list", () => {
+  const src = require("node:fs").readFileSync(
+    require("node:path").resolve(__dirname, "..", "..", "apps/web/components/live/get-started.tsx"),
+    "utf8",
+  );
+  // Scope to the dialog function: the Overview card already passes progress, so an
+  // unscoped match would pass before the fix. Allow the onNavigate prop added in Task 2.
+  const dialog = src.slice(src.indexOf("export function GetStartedButton"));
+  assert.match(dialog, /GetStartedButton\(\{\s*progress\s*\}/);
+  assert.match(dialog, /<StepList\s+progress=\{progress\}[\s\S]{0,160}\/>/);
+  assert.match(dialog, /className="chart-note start-count"/);
+});
+
+test("layout streams computed progress into the dialog button", () => {
+  const src = require("node:fs").readFileSync(
+    require("node:path").resolve(__dirname, "..", "..", "apps/web/app/live/(shell)/layout.tsx"),
+    "utf8",
+  );
+  assert.match(src, /async function ShellGetStarted\(\)/);
+  assert.match(src, /getStartProgress\(counts\.items > 0\)/);
+  assert.match(src, /<GetStartedButton progress=\{startProgress\} \/>/);
+  assert.match(src, /<Suspense fallback=\{null\}>\s*<ShellGetStarted \/>\s*<\/Suspense>/);
+});

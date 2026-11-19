@@ -16,6 +16,7 @@ import { WorkspaceSwitcher } from "@/components/live/workspace-switcher";
 import { getVerifiedUser } from "@/lib/auth/verified-user";
 import { type Counts, getCounts } from "@/lib/data/counts";
 import { latestItemAt } from "@/lib/data/freshness";
+import { getStartProgress } from "@/lib/get-started";
 import { MOCK_QUEUED_JOB } from "@/lib/mock/fixtures";
 import { readToast } from "@/lib/toast";
 import { appVariant, isWritable } from "@/lib/variant";
@@ -36,6 +37,12 @@ async function ShellSidebar({ writable }: { writable: boolean }) {
 async function ShellFreshness() {
   const at = await latestItemAt().catch(() => null);
   return <Freshness at={at} />;
+}
+
+async function ShellGetStarted() {
+  const counts = await getCounts().catch(() => ZERO_COUNTS);
+  const startProgress = await getStartProgress(counts.items > 0);
+  return <GetStartedButton progress={startProgress} />;
 }
 
 export default async function LiveLayout({ children }: { children: ReactNode }) {
@@ -135,7 +142,9 @@ export default async function LiveLayout({ children }: { children: ReactNode }) 
               <Suspense fallback={null}>
                 <ShellFreshness />
               </Suspense>
-              <GetStartedButton />
+              <Suspense fallback={null}>
+                <ShellGetStarted />
+              </Suspense>
               <LanguageToggle compact />
               <ThemeToggle />
               <UserMenu

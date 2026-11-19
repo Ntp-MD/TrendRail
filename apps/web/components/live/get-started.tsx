@@ -35,7 +35,8 @@ function DoneTick() {
 
 /**
  * One checklist, two surfaces: the Overview card shows live progress, the sidebar
- * dialog is the same list without a progress read (every row links out).
+ * dialog is the same list without a progress read. Every row keeps its action link,
+ * including completed ones, so a finished step still navigates to its section.
  * Reuses .onboarding-steps / .onboarding-num — the same list the first-login dialog uses.
  */
 function StepList({ progress }: { progress?: StartProgress }) {
@@ -53,11 +54,9 @@ function StepList({ progress }: { progress?: StartProgress }) {
               {t(STEP_LABELS[key])}
               {done ? <span className="visually-hidden"> {t("เสร็จแล้ว")}</span> : null}
             </span>
-            {done ? null : (
-              <Link className="start-go" href={START_HREFS[key]}>
-                {t(START_ACTIONS[key])}
-              </Link>
-            )}
+            <Link className="start-go" href={START_HREFS[key]}>
+              {t(START_ACTIONS[key])}
+            </Link>
           </li>
         );
       })}
@@ -116,7 +115,7 @@ export function GetStartedCard({ progress }: { progress: StartProgress }) {
 }
 
 /** Sidebar entry: opens the checklist as a dialog (portal keeps it above the shell). */
-export function GetStartedButton() {
+export function GetStartedButton({ progress }: { progress: StartProgress }) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -163,7 +162,10 @@ export function GetStartedButton() {
               <div className="notes-head">
                 <div>
                   <div className="loading-title" id="get-started-title">
-                    {t("เริ่มใช้งาน")}
+                    {t("เริ่มใช้งาน")}{" "}
+                    <span className="chart-note start-count">
+                      {progress.completed}/{progress.total}
+                    </span>
                   </div>
                   <div className="loading-sub">
                     {t("ทำครบทุกข้อแล้ว AI จะรู้จักธุรกิจคุณและให้ผลลัพธ์ที่ตรงจุดขึ้น")}
@@ -187,7 +189,7 @@ export function GetStartedButton() {
                   </svg>
                 </button>
               </div>
-              <StepList />
+              <StepList progress={progress} />
             </div>
           </div>,
           document.body,
