@@ -1,9 +1,0 @@
-{
-  "mcpServers": {
-    "ruflo": {
-      "command": "node",
-      "args": ["scripts/ruflo-mcp.mjs"],
-      "timeout": 120000
-    }
-  }
-}

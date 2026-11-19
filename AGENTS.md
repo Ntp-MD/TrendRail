@@ -18,18 +18,6 @@ Code is the source of truth for current behavior.
 
 ## Before starting work
 
-- Before project work in every new agent session, after a pull, or after switching
-  computers, run `node scripts/setup-ruflo.mjs` from the repository root. Do this
-  automatically; do not ask the owner to repeat the setup steps.
-- The script checks the lockfile-pinned Ruflo dependencies, installs them with
-  `npm ci --include=dev` only when missing or mismatched, creates memory only when
-  absent, verifies the existing store, and refreshes machine-local MCP settings.
-  This authorizes restoring committed dependencies, not adding or upgrading them.
-- Never reset memory, use `--force`, bypass host trust, or change existing agent
-  routing/provider settings to make the check pass. If it fails, report the exact
-  error and resolve safe local setup issues before relying on Ruflo. Missing Node,
-  blocked installs, or damaged memory may require owner action; never claim ready
-  when the check failed. Host trust and MCP reload/new-thread steps still apply.
 - Read `docs/handoff.md` before resuming work from the other computer.
 
 ## Project map
@@ -101,10 +89,8 @@ whatever is still unfinished.
 
 ## Docs
 
-- For Ruflo setup and switching between computers, follow `docs/ruflo.md`.
-  Read `docs/handoff.md` when resuming work from another computer. Treat local
-  Ruflo memory as machine-specific context; repository code and reviewed docs
-  remain authoritative. Ruflo does not override any project rule above.
+- Read `docs/handoff.md` when resuming work from another computer. Repository code
+  and reviewed docs remain authoritative.
 
 - Do not write tables in `.md` files. Use prose and lists instead.
 - Write all `.md` files in English only.
