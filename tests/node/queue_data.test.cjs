@@ -304,8 +304,8 @@ test("listRecentJobs selects and returns the per-source payload", async () => {
   const originalUserId = process.env.SUPABASE_USER_ID;
   process.env.SUPABASE_USER_ID = "user-1";
   const payload = {
-    perSource: [
-      {
+    perSource: {
+      gnews: {
         source: "gnews",
         status: "done",
         startedAt: "2026-11-18T11:59:00Z",
@@ -315,7 +315,7 @@ test("listRecentJobs selects and returns the per-source payload", async () => {
         items: 114,
         error: null,
       },
-    ],
+    },
   };
   state.jobs = [
     {

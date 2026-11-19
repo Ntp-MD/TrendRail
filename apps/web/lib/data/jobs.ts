@@ -242,16 +242,19 @@ export type RecentJob = {
   cancel_requested: boolean;
   lease_until: string | null;
   payload: {
-    perSource?: Array<{
-      source: string;
-      status: string;
-      startedAt: string | null;
-      finishedAt: string | null;
-      done?: number;
-      total?: number;
-      items?: number;
-      error?: string | null;
-    }>;
+    perSource?: Record<
+      string,
+      {
+        source: string;
+        status: string;
+        startedAt: string | null;
+        finishedAt: string | null;
+        done?: number;
+        total?: number;
+        items?: number;
+        error?: string | null;
+      }
+    >;
   } | null;
 };
 
