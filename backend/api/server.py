@@ -81,10 +81,14 @@ def _run_fetch_sources(sources, q, mode, max_age_days, cancel, track):
             continue
         track(src, {"status": "running", "startedAt": now_iso()})
         runtime.progress_set(source=src, stage="starting", done=i, total=len(sources))
-        if src == "tiktok":
-            items, errs = fn(q, mode, max_age_days)
-        else:
-            items, errs = fn(q, max_age_days)
+        try:
+            if src == "tiktok":
+                items, errs = fn(q, mode, max_age_days)
+            else:
+                items, errs = fn(q, max_age_days)
+        except Exception as exc:  # noqa: BLE001 - record the crash, then keep existing propagation
+            track(src, {"status": "error", "finishedAt": now_iso(), "error": str(exc)[:500]})
+            raise
         log_source(src, not errs, len(items), "; ".join(errs))
         new_items += items
         errors += errs

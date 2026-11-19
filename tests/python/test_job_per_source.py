@@ -151,6 +151,37 @@ class FetchLoopTests(unittest.TestCase):
         self.assertEqual(events[3][1]["error"], "tiktok down")
         self.assertEqual(events[4][1], {"status": "skipped", "error": "gnews: not implemented yet"})
 
+    def test_raising_collector_marks_error_and_propagates(self):
+        events = []
+        stamp = "2026-01-01T00:00:00Z"
+
+        def boom(q, days):
+            raise RuntimeError("collector crashed")
+
+        with (
+            patch.object(server, "COLLECTORS", {"youtube": boom}),
+            patch.object(server.runtime, "progress_set"),
+            patch.object(server, "log_source") as log_source,
+            patch.object(server, "now_iso", return_value=stamp),
+        ):
+            with self.assertRaisesRegex(RuntimeError, "collector crashed"):
+                server._run_fetch_sources(
+                    ["youtube"],
+                    "kw",
+                    "public",
+                    7,
+                    _Cancel(False),
+                    track=lambda src, patch_data: events.append((src, dict(patch_data))),
+                )
+
+        self.assertEqual([src for src, _ in events], ["youtube", "youtube"])
+        self.assertEqual(events[0][1], {"status": "running", "startedAt": stamp})
+        self.assertEqual(
+            events[1][1],
+            {"status": "error", "finishedAt": stamp, "error": "collector crashed"},
+        )
+        log_source.assert_not_called()
+
     def test_cancel_stops_before_any_collector(self):
         events = []
 
