@@ -36,6 +36,22 @@ test("English translations cover shell copy and Thai keeps the source", () => {
   assert.equal(i18n.tr("en", "missing-copy"), "missing-copy");
 });
 
+test("worker status copy has a Thai source and an English mapping", () => {
+  const strings = [
+    "สถานะ worker",
+    "ออนไลน์",
+    "ออฟไลน์",
+    "งานล่าสุดที่ worker รับไป",
+    "ยังไม่มีงานที่ worker รับไป",
+  ];
+  for (const source of strings) {
+    assert.match(source, /\p{Script=Thai}/u);
+    assert.ok(Object.hasOwn(i18n.EN, source), `EN mapping must exist for ${source}`);
+    assert.notEqual(i18n.tr("en", source), source);
+    assert.equal(i18n.tr("th", source), source);
+  }
+});
+
 test("dynamic translations replace placeholders", () => {
   assert.equal(
     i18n.trTemplate("en", "{minutes} นาทีที่แล้ว", { minutes: "5" }),

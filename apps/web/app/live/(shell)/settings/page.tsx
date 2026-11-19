@@ -164,12 +164,14 @@ export default async function SettingsPage({
     }
   }
 
-  const lastSeenLabel = ((): string | null => {
-    if (!queueHealth.lastSeen) return null;
-    const parsed = new Date(queueHealth.lastSeen);
+  const seenLabel = (value: string | null): string | null => {
+    if (!value) return null;
+    const parsed = new Date(value);
     if (Number.isNaN(parsed.getTime())) return null;
     return parsed.toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" });
-  })();
+  };
+  const lastSeenLabel = seenLabel(queueHealth.lastSeen);
+  const progressLabel = seenLabel(queueHealth.progress.lastJobAt);
 
   const accountName: string = verified.name || "—";
   const accountEmail = verified.email || "—";
@@ -526,22 +528,54 @@ export default async function SettingsPage({
             <span className="chart-note">Latest 5</span>
           </div>
           <p className="account-note">
-            {queueHealth.online ? (
-              <T th="มีสัญญาณจาก worker งานยังรอคิว" />
+            <T th="สถานะ worker" />
+            {queueHealth.workers.length === 0 ? (
+              <>
+                {" — "}
+                <T th="ไม่มี worker" />
+              </>
+            ) : (
+              queueHealth.workers.map((worker) => (
+                <span key={worker.id} style={{ marginLeft: 10 }}>
+                  {worker.name}: <T th={worker.online ? "ออนไลน์" : "ออฟไลน์"} />
+                  {seenLabel(worker.lastSeen) ? (
+                    <>
+                      {" · "}
+                      <T th="เช็กครั้งล่าสุด" /> {seenLabel(worker.lastSeen)}
+                    </>
+                  ) : null}
+                </span>
+              ))
+            )}
+          </p>
+          <p className="account-note">
+            <T th="งานล่าสุดที่ worker รับไป" />
+            {queueHealth.progress.lastJobId === null ? (
+              <>
+                {" — "}
+                <T th="ยังไม่มีงานที่ worker รับไป" />
+              </>
             ) : (
               <>
-                <T th="ไม่มี worker" />
-                {lastSeenLabel ? (
-                  <>
-                    {" · "}
-                    <T th="เช็กครั้งล่าสุด" /> {lastSeenLabel}
-                  </>
-                ) : null}
-                {" — "}
-                <T th="งานนี้รันไม่ได้เพราะไม่มี worker" />
+                {" #"}
+                {queueHealth.progress.lastJobId} · {queueHealth.progress.lastJobStatus}
+                {progressLabel ? ` · ${progressLabel}` : ""}
               </>
             )}
           </p>
+          {!queueHealth.online ? (
+            <p className="account-note">
+              <T th="ไม่มี worker" />
+              {lastSeenLabel ? (
+                <>
+                  {" · "}
+                  <T th="เช็กครั้งล่าสุด" /> {lastSeenLabel}
+                </>
+              ) : null}
+              {" — "}
+              <T th="งานนี้รันไม่ได้เพราะไม่มี worker" />
+            </p>
+          ) : null}
           {sp.cancel ? (
             <p className="account-note">
               Cancellation requested for job #{sp.cancel}. The worker stops at its next checkpoint.

@@ -410,6 +410,11 @@ export const EN: Record<string, string> = {
   "สถานะจำลองสำหรับดูหน้าตาคิว การค้นหาจริงทำงานในโหมด Prod":
     "This queue is a preview. Searches run in the Prod app.",
   "รอ worker": "Waiting for worker",
+  "สถานะ worker": "Worker status",
+  ออนไลน์: "Online",
+  ออฟไลน์: "Offline",
+  "งานล่าสุดที่ worker รับไป": "Last job claimed by a worker",
+  "ยังไม่มีงานที่ worker รับไป": "No job has been claimed by a worker yet",
   "กำลังตรวจสถานะคิว…": "Checking queue…",
   ลองตรวจสถานะคิวอีกครั้ง: "Retry queue status",
   "มีสัญญาณจาก worker งานยังรอคิว": "Worker heartbeat detected. This job is still queued.",
