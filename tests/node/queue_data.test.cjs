@@ -298,3 +298,48 @@ test("listRecentJobs selects cancel_requested and lease_until", async () => {
     else process.env.SUPABASE_USER_ID = originalUserId;
   }
 });
+
+test("listRecentJobs selects and returns the per-source payload", async () => {
+  const { jobs, state } = harness();
+  const originalUserId = process.env.SUPABASE_USER_ID;
+  process.env.SUPABASE_USER_ID = "user-1";
+  const payload = {
+    perSource: [
+      {
+        source: "gnews",
+        status: "done",
+        startedAt: "2026-11-18T11:59:00Z",
+        finishedAt: "2026-11-18T12:00:00Z",
+        done: 114,
+        total: 114,
+        items: 114,
+        error: null,
+      },
+    ],
+  };
+  state.jobs = [
+    {
+      id: 30,
+      kind: "collect",
+      status: "done",
+      progress: 114,
+      total: 114,
+      error: null,
+      created_at: ago(60_000),
+      cancel_requested: false,
+      lease_until: null,
+      user_id: "user-1",
+      payload,
+    },
+  ];
+  try {
+    const rows = await jobs.listRecentJobs(5);
+    assert.deepEqual(rows[0].payload, payload, "returned row exposes the payload");
+    const select = state.selects.find((entry) => entry.table === "jobs");
+    assert.ok(select, "expected a jobs select");
+    assert.match(select.columns, /payload/, "jobs select includes payload");
+  } finally {
+    if (originalUserId === undefined) delete process.env.SUPABASE_USER_ID;
+    else process.env.SUPABASE_USER_ID = originalUserId;
+  }
+});

@@ -241,6 +241,18 @@ export type RecentJob = {
   created_at: string;
   cancel_requested: boolean;
   lease_until: string | null;
+  payload: {
+    perSource?: Array<{
+      source: string;
+      status: string;
+      startedAt: string | null;
+      finishedAt: string | null;
+      done?: number;
+      total?: number;
+      items?: number;
+      error?: string | null;
+    }>;
+  } | null;
 };
 
 export async function listRecentJobs(limit = 5): Promise<RecentJob[]> {
@@ -252,7 +264,7 @@ export async function listRecentJobs(limit = 5): Promise<RecentJob[]> {
   const workspaceId = await activeWorkspaceId();
   let query = supabaseAdmin()
     .from("jobs")
-    .select("id,kind,status,progress,total,error,created_at,cancel_requested,lease_until")
+    .select("id,kind,status,progress,total,error,created_at,cancel_requested,lease_until,payload")
     .order("created_at", { ascending: false })
     .limit(limit);
   query = workspaceId ? query.eq("workspace_id", workspaceId) : query.eq("user_id", userId);
