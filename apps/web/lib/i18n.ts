@@ -558,6 +558,25 @@ export const EN: Record<string, string> = {
     "Use Meta Ad Library manually for now — API access requires approval",
   "ใช้ TikTok Creative Center เพื่อค้นคว้าก่อน — ยังไม่มี API ที่รับรอง":
     "Use TikTok Creative Center for research for now — no official API yet",
+  // integration setup controls (Task 7)
+  การตั้งค่า: "Setup",
+  "คีย์ API": "API key",
+  บันทึกแล้ว: "Saved",
+  ทดสอบการเชื่อมต่อ: "Test connection",
+  "ทดสอบ session": "Test session",
+  "เปิด browser เพื่อเข้าสู่ระบบ": "Open browser to sign in",
+  เปิดใช้งาน: "Enable",
+  "ต้องเปิดใช้งาน workspace ก่อนตั้งค่าแหล่งนี้": "Enable workspaces before configuring this source.",
+  "เกิดข้อผิดพลาด กรุณาลองใหม่": "Something went wrong. Try again.",
+  เชื่อมต่อสำเร็จ: "Connection successful",
+  "คีย์สั้นเกินไป — ต้องมีอย่างน้อย 16 ตัวอักษร": "Key too short — minimum 16 characters",
+  "รูปแบบคีย์ใช้ได้ — รอ collector": "Key format accepted — awaiting collector",
+  "ไม่มี endpoint สำหรับทดสอบแหล่งนี้": "No test endpoint configured for this source",
+  ตรวจสอบการเชื่อมต่อไม่สำเร็จ: "Connection check failed",
+  ไม่มีการทดสอบการเชื่อมต่อสำหรับแหล่งนี้: "No connection test for this source",
+  "provider ปฏิเสธคีย์ ({status})": "Provider rejected the key ({status})",
+  "บันทึก session ของ browser แล้ว": "Browser session saved",
+  "ปิด browser โดยยังไม่ได้บันทึก session": "Browser closed without saving a session",
 };
 
 export function tr(lang: Lang, thai: string): string {

@@ -1,5 +1,7 @@
 import { T } from "@/components/i18n/language-provider";
+import { IntegrationSetup } from "@/components/live/integration-setup";
 import { SourceIcon } from "@/components/live/source-icon";
+import { getVerifiedUser } from "@/lib/auth/verified-user";
 import { getCollectorStats, getSourceStatus } from "@/lib/data/items-query";
 import { getSampleMetadata } from "@/lib/data/live";
 import { type ConnectionStatus, getSourceConnections } from "@/lib/data/source-connections";
@@ -13,6 +15,12 @@ import {
 } from "@/lib/data/sources";
 import { type Lang, tr, trTemplate } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n-server";
+import {
+  getIntegrationSettings,
+  getSetupRequest,
+  type IntegrationSettingView,
+} from "@/lib/integrations/settings";
+import { SETUP_HELP } from "@/lib/integrations/source-help";
 import { MOCK_SOURCE_CONNECTIONS } from "@/lib/mock/fixtures";
 import { appVariant, isWritable } from "@/lib/variant";
 import { activeWorkspaceId } from "@/lib/workspaces/scoped";
@@ -122,6 +130,17 @@ function reasonLabel(reason: string, lang: Lang): string {
   return tr(lang, REASON_LABEL[reason] ?? "เหตุผลอื่น");
 }
 
+/**
+ * Mockup-only fixture settings. These are display hints, never credentials, and the
+ * mockup branch never reaches Supabase or the server actions.
+ */
+const MOCK_INTEGRATION_SETTINGS: IntegrationSettingView[] = [
+  { sourceId: "tiktok", enabled: true, keyHint: null },
+  { sourceId: "S01", enabled: false, keyHint: "1234" },
+  { sourceId: "S03", enabled: false, keyHint: null },
+  { sourceId: "youtube", enabled: true, keyHint: null },
+];
+
 /** Wired first, then sources that can be connected, then retired ones. */
 const STATUS_RANK: Record<string, number> = {
   fetch: 0,
@@ -135,9 +154,34 @@ export default async function SourcesPage() {
   const writable = isWritable();
   const lang = await getLang();
   const preview = appVariant() === "mockup";
-  const statuses = preview
-    ? MOCK_SOURCE_CONNECTIONS
-    : await getSourceConnections(await activeWorkspaceId());
+  const workspaceId = preview ? null : await activeWorkspaceId();
+  const statuses = preview ? MOCK_SOURCE_CONNECTIONS : await getSourceConnections(workspaceId);
+  // Without a workspace (legacy owner mode) the scoped actions throw, so the controls are
+  // shown but disabled with an explanation rather than offering a guaranteed failure.
+  const canConfigure = preview || workspaceId !== null;
+  const settings = preview
+    ? MOCK_INTEGRATION_SETTINGS
+    : workspaceId
+      ? await getIntegrationSettings(workspaceId)
+      : [];
+  const settingFor = (sourceId: string): IntegrationSettingView =>
+    settings.find((row) => row.sourceId === sourceId) ?? {
+      sourceId,
+      enabled: false,
+      keyHint: null,
+    };
+
+  // Inline server action: the client polls by request id only; identity and workspace are
+  // resolved here and fail closed. Mockup keeps its simulated flow and never calls this.
+  async function pollSetupRequest(requestId: string) {
+    "use server";
+    if (preview) return null;
+    const user = await getVerifiedUser();
+    const scope = await activeWorkspaceId();
+    if (!user.id || !scope) return null;
+    return getSetupRequest(scope, user.id, requestId);
+  }
+
   // Only per-source counts are rendered here, so read the narrow all-time sample metadata
   // instead of the full summary (no body/metric payload, no term extraction).
   const [metadata, status, stats] = await Promise.all([
@@ -200,6 +244,7 @@ export default async function SourcesPage() {
                     <th scope="col">{tr(lang, "รายการ")}</th>
                     <th scope="col">{tr(lang, "ตรวจล่าสุด")}</th>
                     <th scope="col">{tr(lang, "หมายเหตุ")}</th>
+                    <th scope="col">{tr(lang, "การตั้งค่า")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -239,6 +284,16 @@ export default async function SourcesPage() {
                           <td className="src-note">
                             {source.note}
                             {reqLabel ? ` · ${reqLabel}` : ""}
+                          </td>
+                          <td className="src-setup">
+                            <IntegrationSetup
+                              sourceId={source.id}
+                              setting={settingFor(source.id)}
+                              help={SETUP_HELP[source.id] ?? null}
+                              canConfigure={canConfigure}
+                              simulate={preview}
+                              pollRequest={pollSetupRequest}
+                            />
                           </td>
                         </tr>
                       );
@@ -313,6 +368,16 @@ export default async function SourcesPage() {
                                 : ""}
                             </span>
                           ) : null}
+                        </td>
+                        <td className="src-setup">
+                          <IntegrationSetup
+                            sourceId={source.id}
+                            setting={settingFor(source.id)}
+                            help={SETUP_HELP[source.id] ?? null}
+                            canConfigure={canConfigure}
+                            simulate={preview}
+                            pollRequest={pollSetupRequest}
+                          />
                         </td>
                       </tr>
                     );
