@@ -3281,6 +3281,123 @@ button.job-chip[aria-expanded="true"] {
   .job-overlay-bar[data-indeterminate="true"] > span { animation: none; }
 }
 
+/* Recent jobs: one summary row plus an expandable per-source detail row. */
+.job-expand {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--link);
+  font: inherit;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.job-expand:focus-visible {
+  outline: 2px solid var(--link);
+  outline-offset: 2px;
+}
+.job-expand svg {
+  width: 14px;
+  height: 14px;
+  stroke-width: 2;
+  transition: transform 0.15s ease-out;
+}
+.job-expand[aria-expanded="true"] svg {
+  transform: rotate(90deg);
+}
+.queue-detail-row > td {
+  padding: 0 12px 12px;
+  background: var(--panel-2);
+}
+.queue-detail {
+  padding: 10px 12px;
+  border-left: 3px solid var(--brand);
+  border-radius: 0 8px 8px 0;
+  background: var(--panel);
+}
+.queue-source-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.queue-source {
+  display: grid;
+  grid-template-columns: minmax(90px, 1fr) auto auto minmax(80px, 140px);
+  align-items: center;
+  gap: 4px 12px;
+  color: var(--text);
+  font-size: 11px;
+}
+.queue-source-name {
+  font-weight: 600;
+}
+.queue-source-status,
+.queue-source-time,
+.queue-source-items {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.queue-source-status[data-status="running"] {
+  color: var(--link);
+}
+.queue-source-status[data-status="done"],
+.queue-source-status[data-status="skipped"] {
+  color: var(--brand-dark);
+}
+.queue-source-status[data-status="error"] {
+  color: var(--danger);
+}
+.queue-source-bar {
+  height: 5px;
+  border-radius: 999px;
+  background: var(--line-2);
+  overflow: hidden;
+}
+.queue-source-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--brand);
+  transition: width 0.25s ease-out;
+}
+.queue-source-bar[data-status="running"] > span {
+  background: var(--link);
+}
+.queue-source-bar[data-status="error"] > span {
+  background: var(--danger);
+}
+.queue-source-error {
+  grid-column: 1 / -1;
+  color: var(--danger);
+  overflow-wrap: anywhere;
+}
+.queue-empty {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
+}
+@media (max-width: 600px) {
+  .queue-source {
+    grid-template-columns: 1fr auto;
+  }
+  .queue-source-bar {
+    grid-column: 1 / -1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .job-expand svg,
+  .queue-source-bar > span {
+    transition: none;
+  }
+}
+
 /* Worker log uses the floating panel language but sits opposite the job overlay. */
 .worker-log { right: auto; left: 18px; z-index: 94; }
 

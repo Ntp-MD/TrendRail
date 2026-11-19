@@ -65,6 +65,19 @@ test("renamed menu copy has a Thai source and an English mapping", () => {
   }
 });
 
+test("per-source queue detail copy has Thai sources and English mappings", () => {
+  for (const [source, english] of [
+    ["ไม่มีข้อมูลแยกตามแหล่งข่าว", "No per-source data recorded for this job"],
+    ["กำลังดำเนินการ", "In progress"],
+    ["ข้ามแล้ว", "Skipped"],
+  ]) {
+    assert.match(source, /\p{Script=Thai}/u);
+    assert.ok(Object.hasOwn(i18n.EN, source), `EN mapping must exist for ${source}`);
+    assert.equal(i18n.tr("en", source), english);
+    assert.equal(i18n.tr("th", source), source);
+  }
+});
+
 test("dynamic translations replace placeholders", () => {
   assert.equal(
     i18n.trTemplate("en", "{minutes} นาทีที่แล้ว", { minutes: "5" }),

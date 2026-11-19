@@ -1,5 +1,6 @@
 import { T } from "@/components/i18n/language-provider";
 import { ConfirmForm } from "@/components/live/confirm-form";
+import { QueueJobs } from "@/components/live/queue-jobs";
 import { WorkerLogOverlay } from "@/components/live/worker-log-overlay";
 import { WorkspaceAdmin } from "@/components/live/workspace-admin";
 import { SubmitButton } from "@/components/submit-button";
@@ -9,7 +10,7 @@ import { getVerifiedUser } from "@/lib/auth/verified-user";
 import { getCounts } from "@/lib/data/counts";
 import { getQueueHealth, listRecentJobs, type RecentJob } from "@/lib/data/jobs";
 import { getSampleMetadata, listProfiles, sourceLabel } from "@/lib/data/live";
-import { canCancel, canDiscard } from "@/lib/job-feedback";
+import { getLang } from "@/lib/i18n-server";
 import { resolveSettingsSection } from "@/lib/settings-section";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { appVariant, isWritable } from "@/lib/variant";
@@ -88,6 +89,7 @@ export default async function SettingsPage({
   }>;
 }) {
   const sp = await searchParams;
+  const lang = await getLang();
   const writable = isWritable();
   const preview = appVariant() === "mockup";
   const section = resolveSettingsSection(sp.section, {
@@ -532,82 +534,15 @@ export default async function SettingsPage({
             </p>
           ) : jobs.length ? (
             <div className="tbl-scroll">
-              <table>
-                <thead>
-                  <tr>
-                    <th scope="col">Job</th>
-                    <th scope="col">
-                      <T th="ประเภทงาน" />
-                    </th>
-                    <th scope="col">Status</th>
-                    <th scope="col">Progress</th>
-                    <th scope="col">Error</th>
-                    <th scope="col">Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {jobs.map((job) => {
-                    const cancellable = canCancel(job);
-                    const discardable = canDiscard(job, queueHealth.online);
-                    return (
-                      <tr key={job.id}>
-                        <td>#{job.id}</td>
-                        <td>
-                          <T
-                            th={
-                              job.kind === "fetch"
-                                ? "เริ่มค้นหาด้วยตนเอง"
-                                : job.kind === "refresh_views"
-                                  ? "รีเฟรชยอดวิว"
-                                  : "งานเก็บข้อมูล"
-                            }
-                          />
-                        </td>
-                        <td>{job.status}</td>
-                        <td>{job.total > 0 ? `${job.progress}/${job.total}` : "—"}</td>
-                        <td className="job-error" title={job.error ?? undefined}>
-                          {job.error ?? "—"}
-                        </td>
-                        <td>
-                          <div className="row-actions">
-                            {cancellable ? (
-                              <form
-                                action={preview ? undefined : cancelJob}
-                                hidden={!caps.collect && !preview}
-                              >
-                                <input type="hidden" name="id" value={job.id} />
-                                <button
-                                  className="mini-btn danger"
-                                  type="submit"
-                                  disabled={preview}
-                                >
-                                  Cancel
-                                </button>
-                              </form>
-                            ) : null}
-                            {discardable ? (
-                              <form
-                                action={preview ? undefined : discardJob}
-                                hidden={!caps.collect && !preview}
-                              >
-                                <input type="hidden" name="id" value={job.id} />
-                                <button
-                                  className="mini-btn danger"
-                                  type="submit"
-                                  disabled={preview}
-                                >
-                                  <T th="ทิ้งงาน" />
-                                </button>
-                              </form>
-                            ) : null}
-                            {!cancellable && !discardable ? "—" : null}
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+              <QueueJobs
+                jobs={jobs}
+                lang={lang}
+                preview={preview}
+                canManage={caps.collect}
+                workerOnline={queueHealth.online}
+                cancelAction={cancelJob}
+                discardAction={discardJob}
+              />
             </div>
           ) : (
             <div className="empty">

@@ -154,6 +154,10 @@ export const EN: Record<string, string> = {
   "เหลืออีก {time}": "{time} left",
   ความคืบหน้า: "Progress",
   ดูงาน: "View jobs",
+  // expandable per-source queue detail
+  ไม่มีข้อมูลแยกตามแหล่งข่าว: "No per-source data recorded for this job",
+  กำลังดำเนินการ: "In progress",
+  ข้ามแล้ว: "Skipped",
   // cookie notice
   ประกาศการใช้คุกกี้: "Cookie notice",
   ประกาศคุกกี้: "Cookie notice",
