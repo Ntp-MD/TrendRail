@@ -1,5 +1,6 @@
 import { T } from "@/components/i18n/language-provider";
 import { ConfirmForm } from "@/components/live/confirm-form";
+import { WorkerLogOverlay } from "@/components/live/worker-log-overlay";
 import { WorkspaceAdmin } from "@/components/live/workspace-admin";
 import { SubmitButton } from "@/components/submit-button";
 import { getBusinessProfile, PROFILE_KIND } from "@/lib/ai/store";
@@ -163,15 +164,6 @@ export default async function SettingsPage({
       // Keep the offline default: a failed heartbeat read still explains a stale queue.
     }
   }
-
-  const seenLabel = (value: string | null): string | null => {
-    if (!value) return null;
-    const parsed = new Date(value);
-    if (Number.isNaN(parsed.getTime())) return null;
-    return parsed.toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" });
-  };
-  const lastSeenLabel = seenLabel(queueHealth.lastSeen);
-  const progressLabel = seenLabel(queueHealth.progress.lastJobAt);
 
   const accountName: string = verified.name || "—";
   const accountEmail = verified.email || "—";
@@ -527,55 +519,6 @@ export default async function SettingsPage({
             </h3>
             <span className="chart-note">Latest 5</span>
           </div>
-          <p className="account-note">
-            <T th="สถานะ worker" />
-            {queueHealth.workers.length === 0 ? (
-              <>
-                {" — "}
-                <T th="ไม่มี worker" />
-              </>
-            ) : (
-              queueHealth.workers.map((worker) => (
-                <span key={worker.id} style={{ marginLeft: 10 }}>
-                  {worker.name}: <T th={worker.online ? "ออนไลน์" : "ออฟไลน์"} />
-                  {seenLabel(worker.lastSeen) ? (
-                    <>
-                      {" · "}
-                      <T th="เช็กครั้งล่าสุด" /> {seenLabel(worker.lastSeen)}
-                    </>
-                  ) : null}
-                </span>
-              ))
-            )}
-          </p>
-          <p className="account-note">
-            <T th="งานล่าสุดที่ worker รับไป" />
-            {queueHealth.progress.lastJobId === null ? (
-              <>
-                {" — "}
-                <T th="ยังไม่มีงานที่ worker รับไป" />
-              </>
-            ) : (
-              <>
-                {" #"}
-                {queueHealth.progress.lastJobId} · {queueHealth.progress.lastJobStatus}
-                {progressLabel ? ` · ${progressLabel}` : ""}
-              </>
-            )}
-          </p>
-          {!queueHealth.online ? (
-            <p className="account-note">
-              <T th="ไม่มี worker" />
-              {lastSeenLabel ? (
-                <>
-                  {" · "}
-                  <T th="เช็กครั้งล่าสุด" /> {lastSeenLabel}
-                </>
-              ) : null}
-              {" — "}
-              <T th="งานนี้รันไม่ได้เพราะไม่มี worker" />
-            </p>
-          ) : null}
           {sp.cancel ? (
             <p className="account-note">
               Cancellation requested for job #{sp.cancel}. The worker stops at its next checkpoint.
@@ -833,6 +776,11 @@ export default async function SettingsPage({
           </div>
         </>
       ) : null}
+      <WorkerLogOverlay
+        workers={queueHealth.workers}
+        online={queueHealth.online}
+        progress={queueHealth.progress}
+      />
     </section>
   );
 }

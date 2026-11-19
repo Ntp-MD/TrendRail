@@ -410,6 +410,7 @@ export const EN: Record<string, string> = {
   "สถานะจำลองสำหรับดูหน้าตาคิว การค้นหาจริงทำงานในโหมด Prod":
     "This queue is a preview. Searches run in the Prod app.",
   "รอ worker": "Waiting for worker",
+  "บันทึก worker": "Worker log",
   "สถานะ worker": "Worker status",
   ออนไลน์: "Online",
   ออฟไลน์: "Offline",

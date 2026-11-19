@@ -3281,6 +3281,9 @@ button.job-chip[aria-expanded="true"] {
   .job-overlay-bar[data-indeterminate="true"] > span { animation: none; }
 }
 
+/* Worker log uses the floating panel language but sits opposite the job overlay. */
+.worker-log { right: auto; left: 18px; z-index: 94; }
+
 @media (max-width: 700px) {
   .topbar {
     position: relative;

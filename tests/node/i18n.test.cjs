@@ -38,6 +38,7 @@ test("English translations cover shell copy and Thai keeps the source", () => {
 
 test("worker status copy has a Thai source and an English mapping", () => {
   const strings = [
+    "บันทึก worker",
     "สถานะ worker",
     "ออนไลน์",
     "ออฟไลน์",
