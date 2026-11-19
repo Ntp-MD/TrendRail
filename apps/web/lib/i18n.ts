@@ -399,6 +399,7 @@ export const EN: Record<string, string> = {
   ใช้ตัวกรอง: "Apply filters",
   กำลังดู: "Viewing",
   // fetch strip
+  "ค้นหาล่าสุด": "Recent searches",
   "Search Now ใช้ 5 ช่องทาง fetch; GDELT/GNews collectors รันจาก Settings → Collect":
     "Search Now fetches 5 channels; GDELT/GNews collectors run from Settings → Collect",
   // job feedback
