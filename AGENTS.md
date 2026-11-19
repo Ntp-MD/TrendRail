@@ -8,6 +8,8 @@
 
 Global skills live at `.agents/skills/`. Zed exposes `name` + `description` in the catalog. Load on match; do not bulk-read. Call the `skill` tool with the exact name; `/name` or `@name` for manual use. Most specific match wins; project-local `.agents/skills/` overrides a global skill of the same name. No match, no skill. New or edited skills reach the next thread only. Zed Agent only.
 
+`obscura` is installed project-locally at `.agents/skills/obscura/SKILL.md` and is the default browser skill. Load it for any headless browser, screenshot, CDP, MCP, or scraping work.
+
 ## Hard rules
 
 - Work on `main` only. Never create, switch to, or work in a git worktree, and never move the
@@ -62,10 +64,19 @@ Pick the checks by what changed:
 - Mockup — when a feature is added or removed, update its preview fixture and run `npm run audit:mockup`.
 - Docs — confirm the relative links you changed still resolve.
 
-Python Playwright and Chromium are installed. For a browser check, write a separate headless
-script in a temporary location and run it as a background process. Use Playwright's bundled
-Chromium with `headless=True` and a fresh temporary profile. Never attach to the owner's
-browser over CDP, reuse their profile, or open a visible window in their session.
+Obscura is installed on this machine at `%LOCALAPPDATA%\Programs\obscura` and is on the user
+PATH. It is the default tool for browser checks. Use `obscura fetch <url> --allow-private-network
+--screenshot <file>` for a headless screenshot, `--eval` for DOM assertions, and
+`--dump text|markdown|links` for content checks. Run every check with a fresh process and
+never attach to the owner's browser, reuse their profile, or open a visible window in their
+session. Local dev servers need `--allow-private-network`. The installed release is the
+rendering, non-stealth build; `--stealth` requires the stealth archive or a stealth source build.
+
+Keep the Python Playwright e2e suite as-is: `python -m unittest discover -s e2e -v` still uses
+bundled Chromium in a fresh context. Obscura is also the general-purpose browser tool for
+scraping and CI: `obscura scrape ... --format json` for parallel extraction,
+`obscura serve --port 9222` for CDP with Playwright or Puppeteer, and `obscura mcp` for MCP
+browser tools. Load the project-local `obscura` skill before using these workflows.
 
 On code changes, run the relevant Biome/Ruff lint and format checks on the files you touched.
 CI runs `npm run lint` and `npm run format:check` over the tree. Windows CRLF creates
