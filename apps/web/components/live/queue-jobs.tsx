@@ -80,12 +80,13 @@ export function QueueJobs({
 }) {
   const idPrefix = useId();
   const [expanded, setExpanded] = useState<Set<number>>(() => new Set());
-  const [now, setNow] = useState(() => Date.now());
+  const [now, setNow] = useState(0);
 
   const hasRunningSource = jobs.some((job) =>
     sourcesOf(job).some((source) => source.status === "running"),
   );
   useEffect(() => {
+    setNow(Date.now());
     if (!hasRunningSource) return;
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);

@@ -44,6 +44,19 @@ test("each source renders a label, status, elapsed time and a bar", () => {
   assert.match(source, /done \/ total/, "bar prefers reported done/total counts");
 });
 
+test("running elapsed time starts from an SSR-stable clock", () => {
+  const source = read(COMPONENT);
+  assert.match(source, /useState\(0\)/, "server and first client render must agree on now");
+  assert.doesNotMatch(source, /useState\(\(\) => Date\.now\(\)\)/);
+  const effect = source.match(/useEffect\(\(\) => \{[\s\S]*?\}, \[hasRunningSource\]\)/);
+  assert.ok(effect, "expected the existing ticking effect");
+  assert.match(
+    effect[0],
+    /useEffect\(\(\) => \{\s*setNow\(Date\.now\(\)\);/,
+    "the real clock is set after mount, before the ticking guard",
+  );
+});
+
 test("jobs without per-source data show the honest empty state", () => {
   const source = read(COMPONENT);
   assert.match(source, /ไม่มีข้อมูลแยกตามแหล่งข่าว/);
