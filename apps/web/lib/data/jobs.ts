@@ -172,6 +172,7 @@ export async function getWorkerProgress(): Promise<WorkerProgress> {
     .from("jobs")
     .select("id,kind,status,started_at")
     .in("status", ["done", "error", "running"])
+    .not("started_at", "is", null)
     .order("started_at", { ascending: false })
     .limit(1);
   query = workspaceId ? query.eq("workspace_id", workspaceId) : query.eq("user_id", userId);

@@ -61,6 +61,9 @@ test("health reports each worker and the last claimed job, keeping the legacy wo
         in() {
           return builder;
         },
+        not() {
+          return builder;
+        },
         order() {
           return builder;
         },

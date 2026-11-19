@@ -40,6 +40,7 @@ function harness() {
     workspaceId: null,
     selects: [],
     filters: [],
+    notFilters: [],
     orders: [],
     limits: [],
     dbCalls: [],
@@ -52,11 +53,21 @@ function harness() {
     if (workspace) rows = rows.filter((row) => row.workspace_id === workspace.value);
     const user = state.filters.find((f) => f.table === "jobs" && f.column === "user_id");
     if (user) rows = rows.filter((row) => row.user_id === user.value);
+    const notNull = state.notFilters.find(
+      (f) => f.table === "jobs" && f.column === "started_at" && f.op === "is" && f.value === null,
+    );
+    if (notNull) rows = rows.filter((row) => row.started_at != null);
     const order = state.orders[state.orders.length - 1];
     if (order) {
+      // Match PostgreSQL: DESC sorts NULLS FIRST, ASC sorts NULLS LAST.
       rows = [...rows].sort((a, b) => {
-        const av = a[order.column] ?? "";
-        const bv = b[order.column] ?? "";
+        const an = a[order.column] == null;
+        const bn = b[order.column] == null;
+        if (an && bn) return 0;
+        if (an) return order.ascending === false ? -1 : 1;
+        if (bn) return order.ascending === false ? 1 : -1;
+        const av = a[order.column];
+        const bv = b[order.column];
         if (av === bv) return 0;
         const asc = av < bv ? -1 : 1;
         return order.ascending === false ? -asc : asc;
@@ -80,6 +91,10 @@ function harness() {
         },
         in(column, values) {
           state.filters.push({ table, column, values });
+          return builder;
+        },
+        not(column, op, value) {
+          state.notFilters.push({ table, column, op, value });
           return builder;
         },
         order(column, options) {
@@ -218,6 +233,22 @@ test("getWorkerProgress returns the newest job a worker actually started", async
       lastJobAt: ago(60_000),
       lastJobStatus: "running",
     });
+  } finally {
+    if (originalUserId === undefined) delete process.env.SUPABASE_USER_ID;
+    else process.env.SUPABASE_USER_ID = originalUserId;
+  }
+});
+
+test("getWorkerProgress skips in-scope jobs with no started_at", async () => {
+  const { jobs, state } = harness();
+  const originalUserId = process.env.SUPABASE_USER_ID;
+  process.env.SUPABASE_USER_ID = "user-1";
+  state.jobs = [
+    { id: 18, kind: "collect", status: "done", started_at: null, user_id: "user-1" },
+    { id: 19, kind: "collect", status: "running", started_at: ago(60_000), user_id: "user-1" },
+  ];
+  try {
+    assert.equal((await jobs.getWorkerProgress()).lastJobId, 19);
   } finally {
     if (originalUserId === undefined) delete process.env.SUPABASE_USER_ID;
     else process.env.SUPABASE_USER_ID = originalUserId;
