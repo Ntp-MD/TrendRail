@@ -4,7 +4,9 @@
 
 **Goal:** Make the Get Started sidebar dialog reflect the same live progress as the Overview card, close when a step link is followed, and stop the job toast from reporting success on a job that carries an error.
 
-**Architecture:** The Overview card already receives a `StartProgress` computed by `getStartProgress()`. The dialog is rendered in the shell layout (`GetStartedButton`), which currently renders a `StepList` with no progress and no close hook. Lift the existing count read into the layout so both surfaces share one progress value, pass it into the dialog, and add a navigation callback. The toast fix is a pure change in `job-feedback.ts`. No schema, API, or variant changes.
+**Architecture:** The Overview card already receives a `StartProgress` computed by `getStartProgress()`. The dialog is rendered in the shell layout (`GetStartedButton`), which currently renders a `StepList` with no progress and no close hook. Add a small async server component `ShellGetStarted` beside the existing `ShellFreshness`, wrapped in its own Suspense boundary, so progress streams in without blocking first paint. `getCounts()` is already wrapped in React `cache()`, so reading it again for progress reuses the same per-request batch as the sidebar. Pass the progress into the dialog and add a navigation callback. The toast fix is a pure change in `job-feedback.ts`. No schema, API, or variant changes.
+
+**Owner decisions recorded 2026-11-19:** Step links stay visible on every row, including completed ones — this is an existing uncommitted edit in `get-started.tsx` and must be preserved, not reverted. To keep first paint stable, progress is computed in a Suspense boundary instead of awaiting in `LiveLayout`.
 
 **Tech Stack:** Next.js App Router server/client components, Node fixture tests via `typescript.transpileModule`, headless Playwright smoke scripts in the OS temp folder.
 
@@ -20,11 +22,13 @@
 - Browser checks: headless Chromium, fresh temporary profile, never attach to the owner's browser.
 - Verify with `npm test` (Python 121 + Node fixtures), `npm run lint`, `npm run format:check`, `npx tsc --noEmit -p apps/web/tsconfig.json`, and `npm run build`.
 - Do not push; `main` is ahead of `origin/main` and the owner pushes.
+- Preserve the owner's uncommitted edit that keeps `.start-go` links on every step row; never hide completed links or overwrite that file's working-tree state.
+- Keep optional shell reads inside Suspense boundaries; do not add blocking awaits to `LiveLayout`.
 
 ## Review Focus
 
 - Brand-new workspace (0/5): the dialog shows five numbered rows with action links and no ticks, matching the card.
-- Workspace at 4/5 (the observed state): the dialog shows four ticks and hides those four action links, matching the card.
+- Workspace at 4/5 (the observed state): the dialog shows four ticks and keeps the action link on every row, including completed ones, matching the card.
 - Completed workspace (5/5): the Overview card is hidden by design, but the topbar `Get started` button still opens the dialog and must show five ticks.
 - Clicking a step link inside the dialog: the dialog unmounts and navigation completes; no overlay left covering the destination.
 - A job with `status: "done"` and a non-null `error` (worker/collect paths other than the inline collector): the toast reports the error, not success.
@@ -36,12 +40,12 @@
 
 **Files:**
 - Modify: `apps/web/components/live/get-started.tsx` (StepList, GetStartedButton)
-- Modify: `apps/web/app/live/(shell)/layout.tsx` (lift count read, pass progress)
+- Modify: `apps/web/app/live/(shell)/layout.tsx` (add streaming `ShellGetStarted` boundary, pass progress)
 - Test: `tests/node/get_started.test.cjs`
 
 **Interfaces:**
-- Consumes: `getStartProgress(hasItems: boolean): Promise<StartProgress>` from `apps/web/lib/get-started.ts`; `getCounts()` from `apps/web/lib/data/counts.ts`; `ZERO_COUNTS` already defined in the layout.
-- Produces: `GetStartedButton({ progress }: { progress: StartProgress })`; `StepList` gains an optional `progress?: StartProgress` prop (already present — the dialog just stops omitting it).
+- Consumes: `getStartProgress(hasItems: boolean): Promise<StartProgress>` from `apps/web/lib/get-started.ts`; `getCounts()` from `apps/web/lib/data/counts.ts` (already React-`cache`d per request); `ZERO_COUNTS` already defined in the layout.
+- Produces: `GetStartedButton({ progress }: { progress: StartProgress })`; `StepList` keeps its existing optional `progress?: StartProgress` prop — the dialog just stops omitting it. Step links remain visible on every row.
 
 - [ ] **Step 1: Write the failing test**
 
@@ -54,20 +58,21 @@ test("dialog button forwards progress into its step list", () => {
     "utf8",
   );
   // Scope to the dialog function: the Overview card already passes progress, so an
-  // unscoped match would pass before the fix.
+  // unscoped match would pass before the fix. Allow the onNavigate prop added in Task 2.
   const dialog = src.slice(src.indexOf("export function GetStartedButton"));
   assert.match(dialog, /GetStartedButton\(\{\s*progress\s*\}/);
-  assert.match(dialog, /<StepList\s+progress=\{progress\}/);
+  assert.match(dialog, /<StepList\s+progress=\{progress\}[\s\S]{0,160}\/>/);
 });
 
-test("layout passes computed progress to the dialog button and shares the count read", () => {
+test("layout streams computed progress into the dialog button", () => {
   const src = require("node:fs").readFileSync(
     require("node:path").resolve(__dirname, "..", "..", "apps/web/app/live/(shell)/layout.tsx"),
     "utf8",
   );
+  assert.match(src, /async function ShellGetStarted\(\)/);
   assert.match(src, /getStartProgress\(counts\.items > 0\)/);
   assert.match(src, /<GetStartedButton progress=\{startProgress\} \/>/);
-  assert.match(src, /<ShellSidebar counts=\{counts\}/);
+  assert.match(src, /<Suspense fallback=\{null\}>\s*<ShellGetStarted \/>\s*<\/Suspense>/);
 });
 ```
 
@@ -76,17 +81,27 @@ test("layout passes computed progress to the dialog button and shares the count 
 Run: `node --test tests/node/get_started.test.cjs`
 Expected: FAIL on both new assertions (dialog has no progress prop; layout has no progress call).
 
-- [ ] **Step 3: Lift the count read and compute progress in the layout**
+- [ ] **Step 3: Stream progress into the dialog from a new boundary**
 
 In `apps/web/app/live/(shell)/layout.tsx`:
-- Change `ShellSidebar` to accept `counts: Counts` as a prop and use it instead of calling `getCounts()` internally.
-- In `LiveLayout`, after the existing `Promise.all([readToast(), getWorkspaceContext()])`, add `const counts = await getCounts().catch(() => ZERO_COUNTS);` and `const startProgress = await getStartProgress(counts.items > 0);`.
 - Import `getStartProgress` from `@/lib/get-started`.
-- Pass `counts={counts}` to `<ShellSidebar .../>` and `progress={startProgress}` to `<GetStartedButton .../>`.
+- Add an async server component beside `ShellFreshness`:
+
+  ```tsx
+  async function ShellGetStarted() {
+    const counts = await getCounts().catch(() => ZERO_COUNTS);
+    const startProgress = await getStartProgress(counts.items > 0);
+    return <GetStartedButton progress={startProgress} />;
+  }
+  ```
+
+- Replace the direct `<GetStartedButton />` in the topbar with `<Suspense fallback={null}><ShellGetStarted /></Suspense>`.
+- Leave `ShellSidebar` and the existing `LiveLayout` awaits unchanged — no blocking count read is added to the layout.
 
 In `apps/web/components/live/get-started.tsx`:
 - Change the signature to `GetStartedButton({ progress }: { progress: StartProgress })`.
 - Change the dialog's `<StepList />` to `<StepList progress={progress} />`.
+- Do not touch the existing link rendering: every row keeps its `.start-go` link.
 
 - [ ] **Step 4: Run test to verify it passes**
 
@@ -95,7 +110,7 @@ Expected: PASS (all tests, including the two new ones).
 
 - [ ] **Step 5: Real browser smoke**
 
-Write a temporary headless script in `C:\Users\ITOP\AppData\Local\Temp\opencode\`: log in with `E2E_PROD_EMAIL`/`E2E_PROD_PASSWORD` from `.env.local` (never print values), open `/live`, wait for `.start-card`, read its `.start-count`, open the `Get started` dialog, and assert the dialog's `li.is-done` count equals the card's completed count and that its text shows the same `N/5`. Screenshot both surfaces.
+Write a temporary headless script in `C:\Users\ITOP\AppData\Local\Temp\opencode\`: log in with `E2E_PROD_EMAIL`/`E2E_PROD_PASSWORD` from `.env.local` (never print values), open `/live`, wait for `.start-card`, read its `.start-count`, open the `Get started` dialog, and assert the dialog's `li.is-done` count equals the card's completed count, that its text shows the same `N/5`, and that every `li` in the dialog has a `.start-go` link including the done rows. Screenshot both surfaces.
 
 - [ ] **Step 6: Commit**
 
@@ -114,7 +129,7 @@ git commit -m "feat: show live progress in the Get Started dialog"
 
 **Interfaces:**
 - Consumes: `StepList` and `GetStartedButton` from Task 1.
-- Produces: `StepList` gains `onNavigate?: () => void`; each `.start-go` link calls it.
+- Produces: `StepList` gains `onNavigate?: () => void`; every `.start-go` link calls it, including links on completed rows.
 
 - [ ] **Step 1: Write the failing test**
 
@@ -142,8 +157,8 @@ Expected: FAIL (no `onNavigate` in StepList yet).
 
 In `apps/web/components/live/get-started.tsx`:
 - Add `onNavigate?: () => void` to `StepList`'s props.
-- On each `<Link className="start-go" ...>` add `onClick={onNavigate}`.
-- In the dialog's `<StepList>` pass `onNavigate={() => close(true)}`.
+- On each `<Link className="start-go" ...>` add `onClick={onNavigate}`. Every row keeps its link, so done rows close the dialog too.
+- In the dialog's `<StepList>` pass `onNavigate={() => close(true)}` (the list already receives `progress={progress}` from Task 1).
 - Do not pass `onNavigate` from the Overview card's `<StepList>` — that list unmounts on navigation already.
 
 - [ ] **Step 4: Run test to verify it passes**
@@ -218,7 +233,7 @@ git commit -m "fix: report errors carried by done jobs in the toast"
 - Consumes: none.
 - Produces: none.
 
-**Precondition:** The owner has uncommitted edits in `docs/feature-backlog.md` and `docs/core.md`. Confirm those are committed before starting, and edit only the lines named below. New prose must be English (AGENTS.md rule).
+**Precondition:** As of 2026-11-19 `docs/feature-backlog.md` and `docs/core.md` are clean in git; the earlier uncommitted edits are already committed. Re-check `git status --short` before starting and preserve any new owner edits. Edit only the lines named below. New prose must be English (AGENTS.md rule).
 
 - [ ] **Step 1: Mark the shipped features**
 
@@ -247,5 +262,6 @@ git commit -m "docs: mark shipped AI features in the backlog"
 
 - There **is** a CI workflow at `.github/workflows/ci.yml`. It runs `npm run lint`, `npm run format:check`, Python tests, py_compile, web typecheck, `node --test tests/node/*.test.cjs`, worker typecheck, and build on every push to `main` and every PR. A separate `.github/workflows/health.yml` runs every 30 minutes. No CI work is needed; this corrects an earlier statement.
 - `npm test` now runs Python and Node fixtures locally; CI keeps its explicit steps, so no workflow change is required for new `tests/node/*.test.cjs` files — the glob already picks them up.
+- `getCounts()` is already wrapped in React `cache()` in `apps/web/lib/data/counts.ts`, so the sidebar and the new progress boundary share one per-request read without extra wiring.
 - After all four tasks, run the full verification block from Global Constraints and a real browser pass through the Get Started flow on `/live` in both TH and EN.
 - The repo is on `main`, ahead of `origin/main`; do not push without the owner's explicit instruction.
