@@ -28,7 +28,8 @@ export async function GET() {
     if (appVariant() !== "live") {
       const [{ data, error }, jobProgress] = await Promise.all([
         supabaseAdmin().from("worker_status").select("id,last_seen,note"),
-        getWorkerProgress(),
+        // Progress needs a workspace context; health must still answer when it is absent.
+        getWorkerProgress().catch(() => progress),
       ]);
       if (error) throw new Error(`worker_status: ${error.message}`);
       const rows = (data ?? []) as Array<{

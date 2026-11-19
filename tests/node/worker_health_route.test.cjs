@@ -29,6 +29,47 @@ function loadTs(filename, mocks) {
   return loaded.exports;
 }
 
+test("health stays ok when workspace context is missing for progress", async () => {
+  const originalUserId = process.env.SUPABASE_USER_ID;
+  process.env.SUPABASE_USER_ID = "user-1";
+  const supabaseAdmin = () => ({
+    from() {
+      const builder = {
+        select() {
+          return builder;
+        },
+        then(resolve) {
+          return Promise.resolve({ data: [], error: null }).then(resolve);
+        },
+      };
+      return builder;
+    },
+  });
+  const route = loadTs(
+    path.resolve(__dirname, "..", "..", "apps/web/app/api/health/route.ts"),
+    {
+      "@/lib/data/items": { countItems: async () => 5 },
+      "@/lib/supabase/server": { supabaseAdmin },
+      "@/lib/variant": { appVariant: () => "prod" },
+      "@/lib/workspaces/scoped": {
+        activeWorkspaceId: async () => {
+          throw new Error("workspace context missing");
+        },
+      },
+      "@/lib/mock/fixtures": { MOCK_JOBS: [], MOCK_QUEUED_JOB: null, MOCK_STALE_JOB: null },
+    },
+  );
+  try {
+    const response = await route.GET();
+    const data = await response.json();
+    assert.equal(data.ok, true);
+    assert.equal(data.progress.lastJobId, null);
+  } finally {
+    if (originalUserId === undefined) delete process.env.SUPABASE_USER_ID;
+    else process.env.SUPABASE_USER_ID = originalUserId;
+  }
+});
+
 test("health reports each worker and the last claimed job, keeping the legacy worker shape", async () => {
   const NOW = Date.parse("2026-11-19T12:00:00Z");
   const originalNow = Date.now;
