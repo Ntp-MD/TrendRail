@@ -1,6 +1,6 @@
 // Machine-enforced agent boundaries: branch, worktrees, and applied migrations.
 const assert = require("node:assert/strict");
-const { execFileSync } = require("node:child_process");
+const { execFileSync, spawnSync } = require("node:child_process");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
@@ -63,4 +63,68 @@ test("npm test runs the preflight checker", () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
   assert.ok(pkg.scripts.preflight, "preflight script must exist");
   assert.match(pkg.scripts.test, /preflight/);
+});
+
+function runChecker(dir, env = {}) {
+  return spawnSync(process.execPath, [CHECKER], {
+    cwd: dir,
+    encoding: "utf8",
+    env: { ...process.env, ...env },
+  });
+}
+
+test("a boundary violation fails and tells the owner to type approve", async () => {
+  const { dir, git } = tempRepo();
+  try {
+    git("checkout", "-qb", "feature/test");
+    const result = runChecker(dir);
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /type ['"]approve['"]/i);
+    assert.match(result.stderr, /do not (argue|work around)/i);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("approval token plus a reason allows a violation with a loud warning", () => {
+  const { dir, git } = tempRepo();
+  try {
+    git("checkout", "-qb", "feature/test");
+    const result = runChecker(dir, {
+      AGENT_BOUNDARY_APPROVE: "approve",
+      AGENT_BOUNDARY_REASON: "maintenance window",
+    });
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, /OVERRIDE/i);
+    assert.match(result.stdout, /maintenance window/);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("an approval token without a reason is rejected", () => {
+  const { dir, git } = tempRepo();
+  try {
+    git("checkout", "-qb", "feature/test");
+    const result = runChecker(dir, { AGENT_BOUNDARY_APPROVE: "approve" });
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /reason/i);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a wrong approval word is rejected", () => {
+  const { dir, git } = tempRepo();
+  try {
+    git("checkout", "-qb", "feature/test");
+    const result = runChecker(dir, {
+      AGENT_BOUNDARY_APPROVE: "yes",
+      AGENT_BOUNDARY_REASON: "maintenance window",
+    });
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /type ['"]approve['"]/i);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });

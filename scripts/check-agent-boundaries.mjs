@@ -65,9 +65,25 @@ export function checkBoundaries(root) {
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const errors = checkBoundaries(process.cwd());
+  const approval = process.env.AGENT_BOUNDARY_APPROVE;
+  const reason = (process.env.AGENT_BOUNDARY_REASON ?? "").trim();
+
+  if (errors.length && approval === "approve" && reason) {
+    console.log("=== BOUNDARY OVERRIDE ACTIVE (owner typed approve) ===");
+    console.log(`reason: ${reason}`);
+    for (const error of errors) console.log(`  overridden: ${error}`);
+    console.log("This override is visible in the transcript. Do not repeat without new approval.");
+    process.exit(0);
+  }
+
   if (errors.length) {
     for (const error of errors) console.error(`boundary violation: ${error}`);
+    if (approval === "approve" && !reason) console.error("A reason is required for an override.");
+    console.error("STOP. Do not argue, work around, or edit this checker.");
+    console.error("Ask the owner to type 'approve'. Only after they do, re-run with:");
+    console.error("AGENT_BOUNDARY_APPROVE=approve AGENT_BOUNDARY_REASON='<reason>' <command>");
     process.exit(1);
   }
+
   console.log("agent boundaries OK");
 }
