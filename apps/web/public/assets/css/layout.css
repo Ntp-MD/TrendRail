@@ -714,7 +714,7 @@
       
       .mid {
         display: grid;
-        grid-template-columns: minmax(0, 2.3fr) minmax(0, 1fr);
+        grid-template-columns: minmax(0, 1fr);
         gap: 18px;
         margin-top: 18px;
         align-items: stretch;
@@ -2550,6 +2550,16 @@
   }
 }
 
+/* Live shell: keep the last card clear of the fixed cookie bar. */
+body:has(.cookie-notice) #live-content {
+  padding-bottom: 96px;
+}
+@media (max-width: 600px) {
+  body:has(.cookie-notice) #live-content {
+    padding-bottom: 180px;
+  }
+}
+
 @media (max-width: 600px) {
   .login-brand {
     gap: 14px;
@@ -2623,7 +2633,7 @@
 }
 .latest-list span {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 .src-grid .src-detail.src-status {
   white-space: normal;
@@ -2834,7 +2844,7 @@
   background: var(--brand);
 }
 .freshness.stale {
-  color: var(--warning);
+  color: var(--warning-ink);
 }
 .freshness.stale i {
   background: var(--warning);
@@ -3271,7 +3281,7 @@ button.job-chip[aria-expanded="true"] {
   background: transparent;
   color: #f8fafc;
 }
-.job-overlay-note { margin: 8px 0 0; color: rgba(255, 255, 255, 0.6); font-size: 10px; }
+.job-overlay-note { margin: 8px 0 0; color: rgba(255, 255, 255, 0.6); font-size: 12px; }
 .job-overlay :focus-visible { outline: 2px solid #86efac; outline-offset: 2px; }
 @media (max-width: 600px) {
   .job-overlay { right: 12px; bottom: 12px; left: 12px; width: auto; }
@@ -3736,7 +3746,7 @@ button.job-chip[aria-expanded="true"] {
 .onboarding-copy { margin: 0 0 14px; color: var(--muted); font-size:12px; }
 .onboarding-steps { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
 .onboarding-steps li { display: grid; grid-template-columns: 26px 1fr; gap: 10px; align-items: start; }
-.onboarding-num { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--brand-soft, #d9f2e5); color: var(--brand); font-size: 12px; font-weight: 700; }
+.onboarding-num { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--brand-soft, #d9f2e5); color: var(--brand-ink); font-size: 12px; font-weight: 700; }
 .onboarding-steps b { font-size:12px; }
 .onboarding-steps p { margin: 2px 0 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
 .onboarding-note { margin: 14px 0 0; padding: 10px; border-radius: 8px; background: var(--panel-2); color: var(--muted); font-size: 12px; line-height: 1.5; }
@@ -3849,7 +3859,7 @@ button.job-chip[aria-expanded="true"] {
 .workspace-form .btn-ghost { min-width:140px; }
 .workspace-form details { display:flex; flex-direction:column; gap:12px; }
 .workspace-form details > summary { align-self:flex-start; }
-.card-head .chart-note { font-size:11.5px; font-weight:500; }
+.card-head .chart-note { font-size:12px; font-weight:500; }
 /* Long explanatory notes: .chart-note is nowrap for chart legends, these must wrap. */
 .chart-note-wrap { white-space: normal; line-height: 1.55; }
 /* Narrow screens: header actions and the per-page control wrap under the title instead of
@@ -4158,7 +4168,7 @@ button.job-chip[aria-expanded="true"] {
 .nav-label {
   padding: 8px 12px 2px;
   color: var(--muted-2);
-  font-size: 10px;
+  font-size: 12px;
   font-weight:700;
   letter-spacing: 0.08em;
   text-transform: uppercase;

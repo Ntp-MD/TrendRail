@@ -48,6 +48,8 @@
   --accent:#a855f7;
   --danger:#dc2626;
   --warning:#ffb800;
+  --warning-ink:#8a5a00;
+  --brand-ink:#166534;
 
   --brand-soft:#d9f2e5;
   --danger-soft:#fde2e1;
@@ -106,6 +108,8 @@
   --muted-2:#8f99b5;
   --link:#4ade80;
   --danger:#f87171;
+  --warning-ink:#ffd166;
+  --brand-ink:#052e16;
   --side-active-bg:#22c55e;
   --side-active-text:#052e16;
   --input-bg:#171a26;

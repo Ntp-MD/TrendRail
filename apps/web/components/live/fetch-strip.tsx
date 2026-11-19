@@ -65,7 +65,7 @@ export function FetchStrip({
         <SearchPendingOverlay />
         <div className="field">
           <label htmlFor="profileSel">
-            <T th="โปรไฟล์" />
+            <T th="ลูกค้า / โปรไฟล์" />
           </label>
           <select id="profileSel" name="profile" defaultValue="">
             <option value="">
@@ -79,7 +79,9 @@ export function FetchStrip({
           </select>
         </div>
         <div className="field grow">
-          <label htmlFor="q">Keyword</label>
+          <label htmlFor="q">
+            <T th="คีย์เวิร์ด" />
+          </label>
           <input type="text" id="q" name="q" placeholder="Keyword…" ref={keywordRef} />
           {preview || recents.length === 0 ? null : (
             <details ref={detailsRef} className="recent-pop" aria-label="Recent searches">
@@ -182,7 +184,7 @@ export function FetchStrip({
             </option>
           </select>
         </div>
-        <button className="btn btn-primary fetch-btn" type="submit" disabled={!enabled}>
+        <button className="btn btn-ghost fetch-btn" type="submit" disabled={!enabled}>
           Search Now
         </button>
       </form>

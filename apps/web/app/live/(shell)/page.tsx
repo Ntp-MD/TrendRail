@@ -527,37 +527,11 @@ export default async function OverviewPage({
             </h3>
             <span className="chart-note">
               {trTemplate(lang, "{count} รายการ", { count: data.total.toLocaleString("en-US") })} ·{" "}
-              {compact(data.metrics.views)} <T th="วิว" /> · {compact(data.metrics.plays)}{" "}
-              <T th="เพลย์" /> · {compact(data.metrics.likes)} <T th="ไลก์" />
+              {compact(data.metrics.plays)} <T th="เพลย์" /> · {compact(data.metrics.likes)}{" "}
+              <T th="ไลก์" />
             </span>
           </div>
           <Bars share={share} lang={lang} />
-        </div>
-        <div className="mid-side">
-          <div className="card inv">
-            <div className="label">
-              <span>
-                <T th="ยอดวิวรวม" />
-              </span>
-            </div>
-            <div className="amount">{compact(data.metrics.views)}</div>
-            <div className="sub">
-              <T th="จากรายการวิดีโอในขอบเขตนี้" />
-            </div>
-          </div>
-          <div className="card inv">
-            <div className="label">
-              <span>
-                <T th="คำยอดนิยม" />
-              </span>
-            </div>
-            <div className="amount">
-              {trTemplate(lang, "{count} คำ", { count: String(data.topTerms.length) })}
-            </div>
-            <div className="sub">
-              <T th="หลังตัด stopwords" />
-            </div>
-          </div>
         </div>
       </div>
 

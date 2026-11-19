@@ -91,7 +91,7 @@ export function JobStatusMenu({
   const lang = useLang();
   const t = useT();
   const panelId = useId();
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
 
   const progress = job.total > 0 ? ` ${job.progress}/${job.total}` : "";
@@ -103,50 +103,53 @@ export function JobStatusMenu({
       : jobStatusLabel(job.status, lang);
 
   return (
-    <div
-      className="job-indicator"
-      onKeyDown={(event) => {
-        if (event.key === "Escape" && open) {
-          setOpen(false);
-          triggerRef.current?.focus();
-        }
-      }}
-    >
-      <button
-        ref={triggerRef}
-        className="job-chip"
-        type="button"
-        aria-expanded={open}
-        aria-controls={panelId}
-        onClick={() => setOpen((current) => !current)}
-      >
-        {job.status === "running" ? (
-          <Spinner />
-        ) : (
-          <span className="job-chip-dot" data-status={job.status} aria-hidden="true" />
-        )}
-        <span aria-live="polite">
-          {label}
-          {progress}
-        </span>
-        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" aria-hidden="true">
-          <path d="m5 8 5 5 5-5" />
-        </svg>
-      </button>
-      {open ? (
-        <JobProgressOverlay
-          id={panelId}
-          job={job}
-          workerOnline={workerOnline}
-          allowCancel={allowCancel}
-          preview={preview}
-          onClose={() => {
+    <>
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: Escape is scoped to this disclosure subtree */}
+      <div
+        className="job-indicator"
+        onKeyDown={(event) => {
+          if (event.key === "Escape" && open) {
             setOpen(false);
             triggerRef.current?.focus();
-          }}
-        />
-      ) : null}
-    </div>
+          }
+        }}
+      >
+        <button
+          ref={triggerRef}
+          className="job-chip"
+          type="button"
+          aria-expanded={open}
+          aria-controls={panelId}
+          onClick={() => setOpen((current) => !current)}
+        >
+          {job.status === "running" ? (
+            <Spinner />
+          ) : (
+            <span className="job-chip-dot" data-status={job.status} aria-hidden="true" />
+          )}
+          <span aria-live="polite">
+            {label}
+            {progress}
+          </span>
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" aria-hidden="true">
+            <path d="m5 8 5 5 5-5" />
+          </svg>
+        </button>
+        {open ? (
+          <JobProgressOverlay
+            id={panelId}
+            job={job}
+            workerOnline={workerOnline}
+            allowCancel={allowCancel}
+            preview={preview}
+            onClose={() => {
+              setOpen(false);
+              triggerRef.current?.focus();
+            }}
+          />
+        ) : null}
+      </div>
+    </>
   );
 }
 
