@@ -63,6 +63,21 @@ export const MOCK_SOURCE_CONNECTIONS: Record<string, "connected" | "needs_setup"
     fbads: "needs_setup",
   };
 
+/**
+ * Mockup-only enable settings for the Search Now picker. Hints are display-only,
+ * never credentials, and this branch never reaches Supabase or a server action.
+ */
+export const MOCK_INTEGRATION_SETTINGS: {
+  sourceId: string;
+  enabled: boolean;
+  keyHint: string | null;
+}[] = [
+  { sourceId: "tiktok", enabled: true, keyHint: null },
+  { sourceId: "S01", enabled: false, keyHint: "1234" },
+  { sourceId: "S03", enabled: false, keyHint: null },
+  { sourceId: "youtube", enabled: true, keyHint: null },
+];
+
 /** Fixed AI summary shown in mockup instead of calling the LLM. */
 export const MOCK_AI_CONCLUSION: AiConclusion = {
   issues: [

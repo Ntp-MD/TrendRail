@@ -17,6 +17,10 @@ type TestResult = { ok: boolean; message: string };
 
 const KEY_MIN = 16;
 const POLL_MS = 2_500;
+// ~10 minutes at POLL_MS, matching the worker's SETUP_REQUEST_TIMEOUT_S default.
+const MAX_POLLS = 240;
+// A null snapshot three times in a row means the scoped request cannot be read.
+const MAX_MISSES = 3;
 
 /** Short English literals from the action are rendered as Thai source copy through `t`. */
 const RESULT_COPY: Record<string, string> = {
@@ -28,9 +32,11 @@ const RESULT_COPY: Record<string, string> = {
   "No connection test for this source": "ไม่มีการทดสอบการเชื่อมต่อสำหรับแหล่งนี้",
 };
 
-/** Translate an action result; unknown text falls back to the server message verbatim. */
-function resultCopy(message: string, t: (thai: string) => string): string {
+/** Translate an action result. Unknown server text gets an honest generic fallback. */
+export function resultCopy(message: string, t: (thai: string) => string): string {
   if (message === "SAVED") return t("บันทึกแล้ว");
+  if (message === "LOGIN_TIMED_OUT") return t("หมดเวลาการเข้าสู่ระบบ browser — กรุณาลองใหม่");
+  if (message === "REQUEST_STATUS_UNAVAILABLE") return t("ไม่ได้รับสถานะจาก worker — กรุณาลองใหม่");
   const exact = RESULT_COPY[message];
   if (exact) return t(exact);
   if (message.startsWith("Provider rejected the key (")) {
@@ -41,7 +47,8 @@ function resultCopy(message: string, t: (thai: string) => string): string {
   if (lower.includes("browser session saved")) return t("บันทึก session ของ browser แล้ว");
   if (lower.includes("browser closed without saving")) return t("ปิด browser โดยยังไม่ได้บันทึก session");
   if (message.includes("awaiting collector")) return t("รอ collector");
-  return message;
+  // Never echo raw server English into the Thai UI; use a stable, translated copy.
+  return t("ไม่สามารถแปลข้อความสถานะได้ — กรุณาลองใหม่");
 }
 
 function resultTone(message: string, ok: boolean): string {
@@ -94,15 +101,19 @@ export function IntegrationSetup({
   const [enabled, setEnabled] = useState(setting.enabled);
   const simTick = useRef(0);
 
-  // Poll a browser-login request by id until the worker reports a terminal status.
+  // Poll a browser-login request by id until a terminal status, an unreadable
+  // request, or the bounded attempt budget ends the wait.
   useEffect(() => {
     const id: string = requestId ?? "";
     if (!id) return;
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let attempts = 0;
+    let misses = 0;
 
     async function poll() {
-      let snapshot: RequestSnapshot | null;
+      attempts += 1;
+      let snapshot: RequestSnapshot | null = null;
       if (simulate) {
         simTick.current += 1;
         snapshot =
@@ -115,12 +126,18 @@ export function IntegrationSetup({
         } catch {
           snapshot = null;
         }
-      } else {
-        snapshot = null;
       }
       if (cancelled) return;
-      setRequest(snapshot);
+
+      misses = snapshot ? 0 : misses + 1;
+      if (snapshot) setRequest(snapshot);
       if (snapshot && (snapshot.status === "done" || snapshot.status === "failed")) {
+        setRequestId(null);
+        return;
+      }
+      // Terminal instead of rescheduling forever on null snapshots / repeated errors.
+      if (misses >= MAX_MISSES || attempts >= MAX_POLLS) {
+        setRequest({ status: "failed", resultMessage: "REQUEST_STATUS_UNAVAILABLE" });
         setRequestId(null);
         return;
       }
@@ -207,7 +224,6 @@ export function IntegrationSetup({
             aria-expanded={howOpen}
             aria-controls={`setup-how-${sourceId}`}
             onClick={() => setHowOpen((open) => !open)}
-            disabled={!canConfigure}
           >
             {t("วิธีตั้งค่า")}
           </button>

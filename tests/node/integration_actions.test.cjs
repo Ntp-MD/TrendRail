@@ -245,7 +245,7 @@ test("api mode reports a rejected key and has no endpoint for an unknown source"
   assert.equal(fetched, 1, "an unknown source must not call the network");
 });
 
-test("all four api-mode sources have distinct real https endpoints", async () => {
+test("only S01 has a real api test; per-instance and public sources are format-only", async () => {
   const { testProviderConnection } = loadConnection();
   const calls = [];
 
@@ -255,17 +255,27 @@ test("all four api-mode sources have distinct real https endpoints", async () =>
       return { ok: true, status: 200 };
     },
     async () => {
-      for (const sourceId of ["S01", "S05", "S09", "S10"]) {
-        const result = await testProviderConnection(sourceId, "test-key-1234567890", "api");
-        assert.equal(result.ok, true, `${sourceId} has no working endpoint`);
+      // S05 needs the user's own instance; S09/S10 are unauthenticated public
+      // endpoints. None may report a connection success from any key.
+      for (const sourceId of ["S05", "S09", "S10"]) {
+        const result = await testProviderConnection(sourceId, "test-key-1234567890", "format");
+        assert.equal(result.ok, false, `${sourceId} falsely reported a connection success`);
+        assert.match(result.message, /awaiting collector/i);
       }
+      const real = await testProviderConnection("S01", "test-key-1234567890", "api");
+      assert.equal(real.ok, true);
     },
   );
 
-  assert.equal(calls.length, 4);
-  assert.equal(new Set(calls.map((call) => call.url)).size, 4, "endpoints must not be duplicated");
-  for (const call of calls) {
-    assert.match(call.url, /^https:\/\//, `${call.url} is not https`);
-    assert.match(call.auth, /test-key-1234567890/, "the key must be sent as a header");
-  }
+  assert.equal(calls.length, 1, "only the one real endpoint may call the network");
+  assert.match(calls[0].url, /^https:\/\/api\.bsky\.app\//);
+  assert.match(calls[0].auth, /test-key-1234567890/, "the key must be sent as a header");
+});
+
+test("requestTestConnection uses the descriptor mode so format sources cannot fake success", async () => {
+  const { actions, calls } = harness();
+  // The harness returns a canned success, so assert the mode handed to the tester
+  // comes from SETUP_HELP rather than a client-supplied value.
+  await actions.requestTestConnection("S09", "test-key-1234567890");
+  assert.deepEqual(calls.testProviderConnection, [["S09", "test-key-1234567890", "format"]]);
 });

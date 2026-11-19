@@ -7,6 +7,7 @@ import re
 import sys
 import tempfile
 import unittest
+from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "backend"))
@@ -22,9 +23,14 @@ class FakeProcess:
     def __init__(self, pid: int):
         self.pid = pid
         self.returncode = None
+        self.terminated = False
 
     def poll(self):
         return self.returncode
+
+    def terminate(self):
+        self.terminated = True
+        self.returncode = -15
 
 
 class SetupRequestTests(unittest.TestCase):
@@ -70,19 +76,23 @@ class SetupRequestTests(unittest.TestCase):
         return self
 
     @staticmethod
-    def _pending(source_id="tiktok", request_id="req-1"):
+    def _pending(source_id="tiktok", request_id="req-1", updated_at=None):
         return {
             "id": request_id,
             "source_id": source_id,
             "status": "pending",
             "action": "open_browser",
+            "updated_at": updated_at or datetime.now(timezone.utc).isoformat(),
         }
 
     def row(self, request_id="req-1"):
         return next(r for r in self.rows if r["id"] == request_id)
 
     def save_session(self, platform="tiktok"):
-        (self.sessions_root / platform).mkdir(parents=True, exist_ok=True)
+        """Simulate the login script's completion sentinel after a clean close."""
+        session_dir = self.sessions_root / platform
+        session_dir.mkdir(parents=True, exist_ok=True)
+        (session_dir / worker.LOGIN_SENTINEL).write_text("ok\n", encoding="utf-8")
 
     def test_pending_request_spawns_tiktok_login_and_stays_running(self):
         self.rows = [self._pending("tiktok")]
@@ -90,10 +100,11 @@ class SetupRequestTests(unittest.TestCase):
 
         self.assertEqual(len(self.spawns), 1)
         args = self.spawns[0]
-        self.assertEqual(len(args), 3)
+        self.assertEqual(len(args), 4)
         self.assertEqual(args[0], sys.executable)
         self.assertEqual(pathlib.Path(args[1]).name, "playwright_login.py")
         self.assertEqual(args[2], "tiktok")
+        self.assertEqual(args[3], worker.LOGIN_WORKER_FLAG)
         self.assertIn("req-1", self.active)
         row = self.row()
         self.assertEqual(row["status"], "running")
@@ -159,6 +170,7 @@ class SetupRequestTests(unittest.TestCase):
         path = self.get_paths[0]
         self.assertIn("action=eq.open_browser", path)
         self.assertIn("status=in.(pending,running)", path)
+        self.assertIn("select=id,source_id,status,updated_at", path)
         self.assertIn("user_id=eq.", path)
 
     def test_orphan_running_request_is_not_respawned(self):
@@ -179,8 +191,13 @@ class SetupRequestTests(unittest.TestCase):
         self.rows = [self._pending("tiktok"), self._pending("fbads", "req-2")]
         self.run_setup()
 
+        # Exact argv: interpreter, script, platform, non-interactive flag — nothing else.
         for args in self.spawns:
-            self.assertEqual(len(args), 3)
+            self.assertEqual(len(args), 4)
+            self.assertEqual(args[0], sys.executable)
+            self.assertEqual(pathlib.Path(args[1]).name, "playwright_login.py")
+            self.assertIn(args[2], worker.SESSION_DIRS.values())
+            self.assertEqual(args[3], worker.LOGIN_WORKER_FLAG)
             self.assertEqual(
                 set(args) & {"--key", "--api-key", "--secret", "--cookie", "--token"}, set()
             )
@@ -190,6 +207,70 @@ class SetupRequestTests(unittest.TestCase):
                 self.assertNotIn("key", lowered)
                 self.assertNotIn("secret", lowered)
                 self.assertNotIn("cookie", lowered)
+
+    def test_directory_without_sentinel_is_failed(self):
+        """A pre-existing session folder must not be mistaken for a successful login."""
+        self.rows = [self._pending("tiktok")]
+        self.run_setup()
+        # Persistent context creates this directory at launch, before any login.
+        (self.sessions_root / "tiktok").mkdir(parents=True, exist_ok=True)
+
+        self.active["req-1"].returncode = 0
+        self.run_setup()
+
+        self.assertEqual(self.row()["status"], "failed")
+        self.assertNotEqual(self.row()["result_message"], worker.TIMEOUT_MESSAGE)
+
+    def test_stale_orphan_running_request_is_failed(self):
+        old = (
+            datetime.now(timezone.utc) - timedelta(seconds=worker.SETUP_TIMEOUT_S + 60)
+        ).isoformat()
+        self.rows = [
+            {
+                "id": "req-1",
+                "source_id": "tiktok",
+                "status": "running",
+                "action": "open_browser",
+                "updated_at": old,
+            }
+        ]
+        self.run_setup()
+
+        self.assertEqual(self.spawns, [])
+        self.assertEqual(self.active, {})
+        self.assertEqual(self.row()["status"], "failed")
+        self.assertEqual(self.row()["result_message"], worker.TIMEOUT_MESSAGE)
+
+    def test_fresh_orphan_running_request_is_not_failed_yet(self):
+        self.rows = [
+            {
+                "id": "req-1",
+                "source_id": "tiktok",
+                "status": "running",
+                "action": "open_browser",
+                "updated_at": datetime.now(timezone.utc).isoformat(),
+            }
+        ]
+        self.run_setup()
+        self.assertEqual(self.patches, [])
+        self.assertEqual(self.spawns, [])
+
+    def test_active_past_timeout_is_terminated_and_failed(self):
+        self.rows = [self._pending("tiktok")]
+        self.run_setup()
+        process = self.active["req-1"]
+        self.assertIsNone(process.poll())
+
+        old = (
+            datetime.now(timezone.utc) - timedelta(seconds=worker.SETUP_TIMEOUT_S + 60)
+        ).isoformat()
+        self.row()["updated_at"] = old
+        self.run_setup()
+
+        self.assertTrue(process.terminated)
+        self.assertNotIn("req-1", self.active)
+        self.assertEqual(self.row()["status"], "failed")
+        self.assertEqual(self.row()["result_message"], worker.TIMEOUT_MESSAGE)
 
 
 if __name__ == "__main__":

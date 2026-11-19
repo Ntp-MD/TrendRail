@@ -21,7 +21,7 @@ import {
   type IntegrationSettingView,
 } from "@/lib/integrations/settings";
 import { SETUP_HELP } from "@/lib/integrations/source-help";
-import { MOCK_SOURCE_CONNECTIONS } from "@/lib/mock/fixtures";
+import { MOCK_INTEGRATION_SETTINGS, MOCK_SOURCE_CONNECTIONS } from "@/lib/mock/fixtures";
 import { appVariant, isWritable } from "@/lib/variant";
 import { activeWorkspaceId } from "@/lib/workspaces/scoped";
 
@@ -129,17 +129,6 @@ const REASON_LABEL: Record<string, string> = {
 function reasonLabel(reason: string, lang: Lang): string {
   return tr(lang, REASON_LABEL[reason] ?? "เหตุผลอื่น");
 }
-
-/**
- * Mockup-only fixture settings. These are display hints, never credentials, and the
- * mockup branch never reaches Supabase or the server actions.
- */
-const MOCK_INTEGRATION_SETTINGS: IntegrationSettingView[] = [
-  { sourceId: "tiktok", enabled: true, keyHint: null },
-  { sourceId: "S01", enabled: false, keyHint: "1234" },
-  { sourceId: "S03", enabled: false, keyHint: null },
-  { sourceId: "youtube", enabled: true, keyHint: null },
-];
 
 /** Wired first, then sources that can be connected, then retired ones. */
 const STATUS_RANK: Record<string, number> = {

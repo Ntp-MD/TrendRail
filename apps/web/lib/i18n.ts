@@ -579,6 +579,10 @@ export const EN: Record<string, string> = {
   "provider ปฏิเสธคีย์ ({status})": "Provider rejected the key ({status})",
   "บันทึก session ของ browser แล้ว": "Browser session saved",
   "ปิด browser โดยยังไม่ได้บันทึก session": "Browser closed without saving a session",
+  // Setup request outcomes: worker machine codes + client terminal states.
+  "หมดเวลาการเข้าสู่ระบบ browser — กรุณาลองใหม่": "Browser login timed out — please try again.",
+  "ไม่ได้รับสถานะจาก worker — กรุณาลองใหม่": "Worker status unavailable — please try again.",
+  "ไม่สามารถแปลข้อความสถานะได้ — กรุณาลองใหม่": "Status message unavailable — please try again.",
 };
 
 export function tr(lang: Lang, thai: string): string {

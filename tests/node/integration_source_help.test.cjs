@@ -58,6 +58,10 @@ test("setupModeFor routes sessions, known APIs, format-only sources and informat
   assert.equal(setupModeFor("fbads"), "browser");
   assert.equal(setupModeFor("S01"), "api");
   assert.equal(setupModeFor("S01b"), "format");
+  // S05 needs a per-instance endpoint; S09/S10 are unauthenticated public APIs.
+  assert.equal(setupModeFor("S05"), "format");
+  assert.equal(setupModeFor("S09"), "format");
+  assert.equal(setupModeFor("S10"), "format");
   assert.equal(setupModeFor("S04"), "none");
   assert.equal(setupModeFor("youtube"), "none");
   assert.equal(setupModeFor("unknown-source"), "none");
@@ -72,6 +76,13 @@ test("browser entries are session sources and BYOK entries use api or format", (
     }
   }
   assert.equal(Object.keys(SETUP_HELP).length, 12, "12 setup-required sources are described");
+});
+
+test("only a source with a key-validating endpoint is classified api", () => {
+  const apiSources = Object.entries(SETUP_HELP)
+    .filter(([, help]) => help.mode === "api")
+    .map(([id]) => id);
+  assert.deepEqual(apiSources, ["S01"], "S05/S09/S10 must not report a real connection test");
 });
 
 test("every help step has an English mapping", () => {

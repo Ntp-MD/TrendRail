@@ -60,3 +60,11 @@ test("decryptSecret rejects a tampered ciphertext", () => {
 test("keyHint returns the last four characters", () => {
   assert.equal(crypto.keyHint(PLAINTEXT), "3456");
 });
+
+test("keyHint keeps a surrogate pair intact", () => {
+  // "x😀abc" has 6 UTF-16 units; slice(-4) starts on the emoji's low surrogate.
+  const hint = crypto.keyHint("x😀abc");
+  assert.equal(hint, "😀abc");
+  assert.equal(Array.from(hint).length, 4, "the hint must be four whole code points");
+  assert.ok(hint.includes("\uD83D") && hint.includes("\uDE00"), "both surrogates are preserved");
+});

@@ -15,7 +15,8 @@ import { getSourceConnections, pickerSources } from "@/lib/data/source-connectio
 import { getStartProgress } from "@/lib/get-started";
 import { tr, trTemplate } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n-server";
-import { MOCK_SOURCE_CONNECTIONS } from "@/lib/mock/fixtures";
+import { getIntegrationSettings } from "@/lib/integrations/settings";
+import { MOCK_INTEGRATION_SETTINGS, MOCK_SOURCE_CONNECTIONS } from "@/lib/mock/fixtures";
 import type { Profile } from "@/lib/types";
 import { appVariant, isWritable } from "@/lib/variant";
 import { getWorkspaceContext } from "@/lib/workspaces/context";
@@ -41,10 +42,18 @@ export default async function OverviewPage({
   const writable = isWritable();
   const preview = appVariant() === "mockup";
   // Mockup reads fixed fixtures; prod reads workspace-scoped rows written by the worker.
-  const statuses = preview
-    ? MOCK_SOURCE_CONNECTIONS
-    : await getSourceConnections(await activeWorkspaceId());
-  const pickerList = pickerSources(statuses);
+  const workspaceId = preview ? null : await activeWorkspaceId();
+  const statuses = preview ? MOCK_SOURCE_CONNECTIONS : await getSourceConnections(workspaceId);
+  // The owner's enable/disable flags decide which sources Search Now may run.
+  const settings = preview
+    ? MOCK_INTEGRATION_SETTINGS
+    : workspaceId
+      ? await getIntegrationSettings(workspaceId)
+      : [];
+  const enabled: Record<string, boolean> = Object.fromEntries(
+    settings.map((row) => [row.sourceId, row.enabled]),
+  );
+  const pickerList = pickerSources(statuses, enabled);
   const platform = sp.platform ?? "all";
   const scope = await resolveScope({
     keyword: sp.keyword ?? sp.q,

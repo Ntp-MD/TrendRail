@@ -63,10 +63,11 @@ const providerMocks = {
   useT: () => (thai) => tr("en", thai),
   T: ({ th }) => React.createElement(React.Fragment, null, tr("en", th)),
 };
-const { IntegrationSetup } = load(COMPONENT, {
+const componentModule = load(COMPONENT, {
   "@/app/live/(shell)/sources/actions": actionMocks,
   "@/components/i18n/language-provider": providerMocks,
 });
+const { IntegrationSetup, resultCopy } = componentModule;
 
 const HELP_API = {
   mode: "api",
@@ -100,6 +101,9 @@ test("integration-setup.tsx has the required control structure", () => {
   assert.match(source, /requestTestConnection\s*\(/, "calls the test-connection action");
   assert.match(source, /requestOpenBrowser\s*\(/, "calls the open-browser action");
   assert.match(source, /aria-expanded=/, "the disclosure exposes its expanded state");
+  assert.match(source, /MAX_POLLS/, "the poll has a bounded attempt budget");
+  assert.match(source, /MAX_MISSES/, "repeated null snapshots end the poll");
+  assert.match(source, /REQUEST_STATUS_UNAVAILABLE/, "the poll ends in a terminal state");
 });
 
 test("sources page renders IntegrationSetup with setting and help", () => {
@@ -148,10 +152,22 @@ test("none mode renders only an enable switch, with no disclosure or key input",
   assert.doesNotMatch(html, /type="password"/);
 });
 
-test("controls are disabled with an explanation when workspaces are unavailable", () => {
+test("only action controls are disabled when workspaces are unavailable", () => {
   const html = render({ canConfigure: false });
   assert.match(html, /Enable workspaces before configuring this source\./);
-  assert.match(html, /disabled/, "at least one control is gated");
+  assert.match(html, /disabled/, "at least one action control is gated");
+  const toggle = html.match(/<button[^>]*setup-how-toggle[^>]*>/)?.[0] ?? "";
+  assert.ok(toggle, "the how-to disclosure is rendered");
+  assert.doesNotMatch(toggle, /disabled/, "instructions stay readable without a workspace");
+});
+
+test("unknown server messages never leak raw English into the Thai UI", () => {
+  const th = (source) => tr("th", source);
+  const en = (source) => tr("en", source);
+  assert.equal(resultCopy("Some mystery worker failure", th), "ไม่สามารถแปลข้อความสถานะได้ — กรุณาลองใหม่");
+  assert.equal(resultCopy("Some mystery worker failure", en), "Status message unavailable — please try again.");
+  assert.equal(resultCopy("LOGIN_TIMED_OUT", th), "หมดเวลาการเข้าสู่ระบบ browser — กรุณาลองใหม่");
+  assert.equal(resultCopy("REQUEST_STATUS_UNAVAILABLE", en), "Worker status unavailable — please try again.");
 });
 
 test("mockup renders the same controls without calling any server action", () => {
@@ -183,6 +199,9 @@ test("every authored integration-control copy string has an English mapping", ()
     "provider ปฏิเสธคีย์ ({status})",
     "บันทึก session ของ browser แล้ว",
     "ปิด browser โดยยังไม่ได้บันทึก session",
+    "หมดเวลาการเข้าสู่ระบบ browser — กรุณาลองใหม่",
+    "ไม่ได้รับสถานะจาก worker — กรุณาลองใหม่",
+    "ไม่สามารถแปลข้อความสถานะได้ — กรุณาลองใหม่",
   ];
   for (const thai of authored) {
     assert.ok(Object.hasOwn(i18n.EN, thai), `EN mapping must exist for ${thai}`);

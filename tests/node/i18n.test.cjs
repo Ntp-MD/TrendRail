@@ -88,6 +88,9 @@ test("integration setup copy has Thai sources and English mappings", () => {
     ["เปิดเว็บ provider", "Open provider website"],
     ["รอ collector", "Awaiting collector"],
     ["กำลังรอ worker", "Waiting for worker"],
+    ["หมดเวลาการเข้าสู่ระบบ browser — กรุณาลองใหม่", "Browser login timed out — please try again."],
+    ["ไม่ได้รับสถานะจาก worker — กรุณาลองใหม่", "Worker status unavailable — please try again."],
+    ["ไม่สามารถแปลข้อความสถานะได้ — กรุณาลองใหม่", "Status message unavailable — please try again."],
   ]) {
     assert.match(source, /\p{Script=Thai}/u);
     assert.ok(Object.hasOwn(i18n.EN, source), `EN mapping must exist for ${source}`);

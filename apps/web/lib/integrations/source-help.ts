@@ -57,12 +57,13 @@ export const SETUP_HELP: Record<string, SetupHelp> = {
     steps: ["เปิดเว็บ provider", "เลือกหัวข้อที่สนใจแล้วเตรียมลิงก์ RSS/CSV", "รอ collector"],
   },
   S05: {
-    mode: "api",
+    // Mastodon is per-instance; no single endpoint can validate a user's token.
+    mode: "format",
     providerUrl: "https://joinmastodon.org/",
     steps: [
       "เปิดเว็บ provider",
       "สร้าง access token ในหน้า Preferences → Development ของ instance ที่คุณใช้",
-      "วาง token ในช่อง API key แล้วกด ทดสอบการเชื่อมต่อ",
+      "รอ collector",
     ],
   },
   S07: {
@@ -80,21 +81,19 @@ export const SETUP_HELP: Record<string, SetupHelp> = {
     steps: ["เปิดเว็บ provider", "เลือกชุดข้อมูล Common Crawl ที่ต้องการใช้เสริม", "รอ collector"],
   },
   S09: {
-    mode: "api",
+    // data.go.th's package_list is public: any key would report a false success.
+    mode: "format",
     providerUrl: "https://data.go.th/",
-    steps: [
-      "เปิดเว็บ provider",
-      "ลงทะเบียนเพื่อรับ API key ของชุดข้อมูลที่ต้องการ",
-      "วาง key ในช่อง API key แล้วกด ทดสอบการเชื่อมต่อ",
-    ],
+    steps: ["เปิดเว็บ provider", "ลงทะเบียนเพื่อรับ API key ของชุดข้อมูลที่ต้องการ", "รอ collector"],
   },
   S10: {
-    mode: "api",
+    // Public RSSHub does not authenticate keys; a self-hosted route is needed first.
+    mode: "format",
     providerUrl: "https://docs.rsshub.app/",
     steps: [
       "เปิดเว็บ provider",
       "เตรียม RSSHub instance แบบ self-hosted และ route ที่ต้องการทดสอบ",
-      "วาง key หรือ URL ของ instance แล้วกด ทดสอบการเชื่อมต่อ",
+      "รอ collector",
     ],
   },
   S11: {

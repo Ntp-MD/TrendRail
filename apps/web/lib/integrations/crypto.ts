@@ -34,7 +34,8 @@ export function decryptSecret(ciphertext: string, secret: string): string {
   return Buffer.concat([decipher.update(data), decipher.final()]).toString("utf8");
 }
 
-/** Non-secret display hint: the last four characters of the credential. */
+/** Non-secret display hint: the last four code points of the credential. */
 export function keyHint(plaintext: string): string {
-  return plaintext.slice(-4);
+  // slice(-4) can split a surrogate pair and produce a broken half-character.
+  return Array.from(plaintext).slice(-4).join("");
 }

@@ -15,7 +15,8 @@ type ApiEndpoint = {
 /**
  * Single source of truth for real key-test endpoints. Only sources whose mode is
  * `api` in SETUP_HELP belong here; a source without an endpoint must fail closed
- * rather than report a fake success.
+ * rather than report a fake success. Per-instance (S05) and unauthenticated
+ * public endpoints (S09, S10) are deliberately absent: they are `format` only.
  */
 const API_ENDPOINTS: Record<string, ApiEndpoint> = {
   // Bluesky AppView: documented read endpoint that accepts the app token as a bearer.
@@ -23,25 +24,6 @@ const API_ENDPOINTS: Record<string, ApiEndpoint> = {
     url: "https://api.bsky.app/xrpc/app.bsky.actor.getProfile?actor=bsky.app",
     header: "Authorization",
     prefix: "Bearer ",
-  },
-  // Mastodon: per-instance; verify_credentials on the flagship instance is the
-  // documented way to check that an access token works.
-  S05: {
-    url: "https://mastodon.social/api/v1/accounts/verify_credentials",
-    header: "Authorization",
-    prefix: "Bearer ",
-  },
-  // data.go.th exposes a CKAN action API; a raw key goes in the Authorization header.
-  S09: {
-    url: "https://data.go.th/api/3/action/package_list",
-    header: "Authorization",
-    prefix: "",
-  },
-  // RSSHub is self-hosted; the official public instance is the only fixed URL.
-  S10: {
-    url: "https://rsshub.app/",
-    header: "Authorization",
-    prefix: "",
   },
 };
 

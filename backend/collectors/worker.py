@@ -41,6 +41,11 @@ CANCELLED_NOTE = "cancelled; {written} written; rerun is safe"
 SESSION_DIRS = {"tiktok": "tiktok", "fbads": "facebook"}
 SESSIONS_ROOT = Path(__file__).resolve().parents[2] / "sessions"
 LOGIN_SCRIPT = Path(__file__).resolve().parents[1] / "playwright_login.py"
+# The login script writes this only after a clean finish, and removes it at startup.
+LOGIN_SENTINEL = ".login-complete"
+LOGIN_WORKER_FLAG = "--worker"
+SETUP_TIMEOUT_S = int(os.environ.get("SETUP_REQUEST_TIMEOUT_S") or 600)
+TIMEOUT_MESSAGE = "LOGIN_TIMED_OUT"
 
 # Request id -> spawned login process, owned by this worker process (not by the DB).
 SETUP_ACTIVE: dict[str, subprocess.Popen] = {}
@@ -246,19 +251,45 @@ def _patch_setup_request(request_id: str, body: dict) -> None:
     db._request("PATCH", f"integration_setup_requests?id=eq.{request_id}", body)
 
 
+def _fail_setup_request(request_id: str, active: dict[str, subprocess.Popen], message: str) -> None:
+    """Append-only status change: a request cannot hang in `running` forever."""
+    active.pop(request_id, None)
+    _patch_setup_request(
+        request_id,
+        {"status": "failed", "result_message": message, "updated_at": _now()},
+    )
+
+
+def _is_stale(row: dict) -> bool:
+    """True once a running request is older than the bounded login window."""
+    raw = row.get("updated_at") or row.get("created_at")
+    if not raw:
+        return False  # no timestamp to prove staleness; fail safe by waiting
+    try:
+        updated = datetime.fromisoformat(str(raw).replace("Z", "+00:00"))
+    except (TypeError, ValueError):
+        return False
+    if updated.tzinfo is None:
+        updated = updated.replace(tzinfo=timezone.utc)
+    return (datetime.now(timezone.utc) - updated).total_seconds() >= SETUP_TIMEOUT_S
+
+
 def process_setup_requests(active: dict[str, subprocess.Popen]) -> None:
     """Advance browser-login setup requests without ever blocking the tick.
 
-    Login is interactive, so the worker spawns playwright_login.py as a separate
-    process and returns immediately. `active` is owned by the worker process: an
-    entry means the login is in flight, and its Popen is polled on later ticks.
-    Only short status text is written back — no cookies, keys, or session data.
+    Login is interactive, so the worker spawns playwright_login.py in --worker mode
+    as a separate process and returns immediately. `active` is owned by this worker
+    process: an entry means the login is in flight, and its Popen is polled later.
+    A run succeeds only when the script writes its completion sentinel after a clean
+    close — a pre-existing session directory is not proof. Stale requests fail with
+    a machine code instead of polling forever. Only short status text is written
+    back — no cookies, keys, or session data.
     """
     try:
         rows = (
             db._request(
                 "GET",
-                "integration_setup_requests?select=id,source_id,status"
+                "integration_setup_requests?select=id,source_id,status,updated_at"
                 "&action=eq.open_browser&status=in.(pending,running)"
                 f"&user_id=eq.{_user()}&order=created_at&limit=100",
             )
@@ -274,8 +305,14 @@ def process_setup_requests(active: dict[str, subprocess.Popen]) -> None:
             process = active.get(request_id)
             if process is None:
                 if row.get("status") != "pending":
-                    continue  # orphaned from another worker lifetime; never respawn blindly
-                process = subprocess.Popen([sys.executable, str(LOGIN_SCRIPT), platform])
+                    # Orphaned from another worker lifetime: never respawn blindly,
+                    # but do not let it wait in `running` forever either.
+                    if _is_stale(row):
+                        _fail_setup_request(request_id, active, TIMEOUT_MESSAGE)
+                    continue
+                process = subprocess.Popen(
+                    [sys.executable, str(LOGIN_SCRIPT), platform, LOGIN_WORKER_FLAG]
+                )
                 active[request_id] = process
                 _patch_setup_request(
                     request_id,
@@ -284,8 +321,16 @@ def process_setup_requests(active: dict[str, subprocess.Popen]) -> None:
                 continue
 
             if process.poll() is None:
+                if _is_stale(row):
+                    try:
+                        process.terminate()
+                    except Exception:  # noqa: BLE001 - already gone is fine
+                        pass
+                    _fail_setup_request(request_id, active, TIMEOUT_MESSAGE)
                 continue  # still logging in; do not wait on input() in the worker
-            saved = (SESSIONS_ROOT / platform).exists()
+
+            sentinel = SESSIONS_ROOT / platform / LOGIN_SENTINEL
+            saved = process.returncode == 0 and sentinel.exists()
             active.pop(request_id, None)
             _patch_setup_request(
                 request_id,
