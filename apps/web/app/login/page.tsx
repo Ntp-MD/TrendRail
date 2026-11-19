@@ -59,7 +59,7 @@ export default async function LoginPage({
     <>
       <link rel="stylesheet" href="/assets/css/demo.css" />
       <main className="login-shell">
-        <section className="login-brand" aria-labelledby="login-brand-title">
+        <section className="login-brand" data-enter aria-labelledby="login-brand-title">
           <div className="login-wordmark">
             <BrandLogo />
           </div>

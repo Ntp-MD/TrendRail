@@ -1388,3 +1388,33 @@ input[type="file"]::file-selector-button{
 .card-head { padding-bottom:10px; margin-bottom:10px; }
 .card-head h3 { display:inline-flex; align-items:center; gap:8px; margin:0; }
 .card-head .badge-n { margin-left:auto; }
+
+/* Taste motion layer: one hover/press language on every page and card. */
+@media (hover:hover) and (pointer:fine){
+  .btn:not([disabled]){
+    transition:color var(--dur-color) var(--ease-out),background-color var(--dur-color) var(--ease-out),
+      border-color var(--dur-color) var(--ease-out),transform 180ms var(--ease-out),box-shadow 180ms var(--ease-out);
+  }
+  .btn:not([disabled]):hover{ transform:translateY(-1px); box-shadow:0 4px 12px rgba(15,23,42,.12); }
+  .btn:not([disabled]):active{ transform:translateY(1px) scale(.985); box-shadow:none; }
+  .card{ transition:transform 180ms var(--ease-out),box-shadow 180ms var(--ease-out); }
+  .card:hover{ transform:translateY(-2px); box-shadow:0 10px 24px rgba(15,23,42,.12); }
+  .nav a:not(.locked){ position:relative; }
+  .nav a:not(.locked)::after{
+    content:""; position:absolute; left:12px; right:12px; bottom:3px; height:2px;
+    background:currentColor; transform:scaleX(0); transform-origin:right;
+    transition:transform 180ms var(--ease-out); pointer-events:none;
+  }
+  .nav a:not(.locked):hover::after,
+  .nav a:not(.locked):focus-visible::after,
+  .nav a:not(.locked).active::after{ transform:scaleX(1); transform-origin:left; }
+}
+@media (prefers-reduced-motion:reduce){
+  .btn,.card,.nav a:not(.locked)::after{ transition:none; }
+  .btn:hover,.btn:active,.card:hover{ transform:none; box-shadow:none; }
+}
+
+/* One hero entrance on load; never a fade on scroll. */
+@keyframes hero-enter{ from{ opacity:0; transform:translateY(12px); } to{ opacity:1; transform:none; } }
+[data-enter]{ animation:hero-enter 600ms var(--ease-out) both; }
+@media (prefers-reduced-motion:reduce){ [data-enter]{ animation:none; } }
