@@ -21,6 +21,7 @@ function load(relativePath) {
 
 const { SOURCE_ROADMAP } = load("apps/web/lib/data/sources.ts");
 const { SETUP_HELP, setupModeFor } = load("apps/web/lib/integrations/source-help.ts");
+const { EN, tr } = load("apps/web/lib/i18n.ts");
 
 const MODES = new Set(["browser", "api", "format", "none"]);
 
@@ -71,4 +72,13 @@ test("browser entries are session sources and BYOK entries use api or format", (
     }
   }
   assert.equal(Object.keys(SETUP_HELP).length, 12, "12 setup-required sources are described");
+});
+
+test("every help step has an English mapping", () => {
+  for (const [id, help] of Object.entries(SETUP_HELP)) {
+    for (const step of help.steps) {
+      assert.ok(Object.hasOwn(EN, step), `${id} step "${step}" needs an EN mapping`);
+      assert.notEqual(tr("en", step), step, `${id} step "${step}" must translate in English mode`);
+    }
+  }
 });

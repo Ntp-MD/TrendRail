@@ -530,6 +530,34 @@ export const EN: Record<string, string> = {
   "เปิดเว็บ provider": "Open provider website",
   "รอ collector": "Awaiting collector",
   "กำลังรอ worker": "Waiting for worker",
+  // integration setup steps (Thai source copy used by SETUP_HELP)
+  "เข้าสู่ระบบด้วยบัญชี TikTok แล้วอนุญาตการเข้าถึง": "Sign in with your TikTok account and grant access",
+  "เข้าสู่ระบบด้วยบัญชี Facebook ที่เข้าถึง Ads Library ได้":
+    "Sign in with a Facebook account that can access Ads Library",
+  "กลับมาที่หน้านี้แล้วกด ทดสอบ session": "Return here and press Test session",
+  "สร้าง token สำหรับเข้าถึง AppView จากหน้า account ของ Bluesky":
+    "Create an AppView access token from your Bluesky account page",
+  "สร้าง access token ในหน้า Preferences → Development ของ instance ที่คุณใช้":
+    "Create an access token under Preferences → Development on your instance",
+  "เตรียม token สำหรับเชื่อมต่อ Bluesky Jetstream":
+    "Prepare a token for the Bluesky Jetstream connection",
+  "เลือกหัวข้อที่สนใจแล้วเตรียมลิงก์ RSS/CSV": "Pick a topic and prepare an RSS/CSV link",
+  "เตรียม key สำหรับเรียกข้อมูล Analytics ที่จำกัดอัตราการเรียก":
+    "Prepare a key for the rate-limited Analytics API",
+  "เลือกชุดข้อมูล Common Crawl ที่ต้องการใช้เสริม": "Choose the Common Crawl dataset to use for enrichment",
+  "ลงทะเบียนเพื่อรับ API key ของชุดข้อมูลที่ต้องการ": "Register to get an API key for the dataset you need",
+  "เตรียม RSSHub instance แบบ self-hosted และ route ที่ต้องการทดสอบ":
+    "Prepare a self-hosted RSSHub instance and the route to test",
+  "วาง token ในช่อง API key แล้วกด ทดสอบการเชื่อมต่อ":
+    "Paste the token into the API key field and press Test connection",
+  "วาง key ในช่อง API key แล้วกด ทดสอบการเชื่อมต่อ":
+    "Paste the key into the API key field and press Test connection",
+  "วาง key หรือ URL ของ instance แล้วกด ทดสอบการเชื่อมต่อ":
+    "Paste the key or instance URL and press Test connection",
+  "ใช้ Meta Ad Library แบบ manual ก่อน — การเข้าถึง API ต้องได้รับการอนุมัติ":
+    "Use Meta Ad Library manually for now — API access requires approval",
+  "ใช้ TikTok Creative Center เพื่อค้นคว้าก่อน — ยังไม่มี API ที่รับรอง":
+    "Use TikTok Creative Center for research for now — no official API yet",
 };
 
 export function tr(lang: Lang, thai: string): string {
