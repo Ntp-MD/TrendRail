@@ -6,7 +6,7 @@ import { useT } from "@/components/i18n/language-provider";
 import { resolveSettingsSection, type SettingsSection } from "@/lib/settings-section";
 
 const TITLES: [string, string][] = [
-  ["/live/sources", "แหล่งข่าว"],
+  ["/live/sources", "การเชื่อมต่อข้อมูล"],
   ["/live/terms", "คำยอดนิยม"],
   ["/live/ideas", "ไอเดียคอนเทนต์"],
   ["/live/plan", "แผนคอนเทนต์"],
@@ -25,7 +25,7 @@ const SETTINGS_SECTION_TITLES: Record<SettingsSection, string> = {
   share: "แชร์ให้ลูกค้า",
   data: "เครื่องมือข้อมูล",
   profiles: "โปรไฟล์คำค้น",
-  jobs: "งานเก็บข้อมูล",
+  jobs: "คิวงาน",
   business: "ข้อมูลธุรกิจ",
 };
 

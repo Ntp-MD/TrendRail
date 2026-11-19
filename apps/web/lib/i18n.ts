@@ -47,6 +47,8 @@ export const EN: Record<string, string> = {
   "ไปกรอกใน Settings": "Add one in Settings",
   คลังเก็บ: "Archive",
   แหล่งข่าว: "Sources",
+  "การเชื่อมต่อข้อมูล": "Integrations",
+  คิวงาน: "Queue",
   โฆษณา: "Ads",
   ตั้งค่า: "Settings",
   บัญชี: "Account",

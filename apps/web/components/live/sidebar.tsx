@@ -60,12 +60,12 @@ const COLLECTION: NavItem[] = [
   },
   {
     href: "/live/sources",
-    label: "แหล่งข่าว",
+    label: "การเชื่อมต่อข้อมูล",
     icon: <path d="M4 7h16M4 7v13h16V7M4 7l2-4h12l2 4" />,
   },
   {
     href: "/live/settings?section=jobs",
-    label: "งานเก็บข้อมูล",
+    label: "คิวงาน",
     icon: <path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 8v4l3 2" />,
   },
 ];

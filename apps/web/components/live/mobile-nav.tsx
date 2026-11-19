@@ -21,8 +21,8 @@ const ARCHIVE: NavItem = { href: "/live/archive", label: "คลังเก็�
 const TRASH: NavItem = { href: "/live/trash", label: "ถังขยะ" };
 const SETTINGS: NavItem = { href: "/live/settings", label: "ตั้งค่า" };
 const PROFILES: NavItem = { href: "/live/settings?section=profiles", label: "โปรไฟล์คำค้น" };
-const SOURCES: NavItem = { href: "/live/sources", label: "แหล่งข่าว" };
-const JOBS: NavItem = { href: "/live/settings?section=jobs", label: "งานเก็บข้อมูล" };
+const SOURCES: NavItem = { href: "/live/sources", label: "การเชื่อมต่อข้อมูล" };
+const JOBS: NavItem = { href: "/live/settings?section=jobs", label: "คิวงาน" };
 
 const RESEARCH_PANEL_ID = "mobile-research-panel";
 const COLLECTION_PANEL_ID = "mobile-collection-panel";
