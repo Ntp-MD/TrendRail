@@ -107,10 +107,8 @@ class ReadOnlyTests(BrowserCase):
         expect(research).to_be_focused()
 
         collection.click()
-        expect(panel.get_by_role("link")).to_have_text(
-            ["Search profiles", "Sources", "Collection jobs"]
-        )
-        panel.get_by_role("link", name="Collection jobs", exact=True).click()
+        expect(panel.get_by_role("link")).to_have_text(["Search profiles", "Integrations", "Queue"])
+        panel.get_by_role("link", name="Queue", exact=True).click()
         self.page.wait_for_url("**/live/settings?section=jobs")
         expect(panel).to_have_count(0)
         expect(sidebar.locator('a[aria-current="page"]')).to_have_count(1)
@@ -181,7 +179,9 @@ class ReadOnlyTests(BrowserCase):
             response = self.page.goto(f"{LIVE_URL}{path}", wait_until="domcontentloaded")
             self.assertEqual(response.status, 200)
             self.assertEqual(self.path(), "/retired", path)
-            expect(self.page.locator("body")).to_contain_text("ลิงก์สรุปแบบเดิมปิดให้บริการแล้ว")
+            expect(self.page.locator("body")).to_contain_text(
+                "หน้า public summary แบบเดิมปิดให้บริการแล้ว"
+            )
 
     def test_live_health_stays_green(self):
         response = self.context.request.get(f"{LIVE_URL}/api/health")
