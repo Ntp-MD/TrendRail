@@ -154,3 +154,16 @@ test("mockup reader never calls Supabase and returns an empty map", async () => 
   assert.deepEqual(await api.getSourceConnections("ws-42"), {});
   assert.equal(dbCalls(), 0);
 });
+
+test("picker scoping: an explicit disabled flag removes a source; one-arg call still includes it", () => {
+  const { api } = loadConnections("prod");
+  const enabled = { youtube: false };
+
+  const scoped = api.pickerSources({}, enabled).map((source) => source.key);
+  assert.equal(scoped.includes("youtube"), false, "disabled youtube must be excluded");
+  // Unlisted keys default to enabled, so the other no-setup sources remain.
+  assert.deepEqual(scoped, ["gnews", "ttads"]);
+
+  const unscoped = api.pickerSources({}).map((source) => source.key);
+  assert.deepEqual(unscoped, ["youtube", "gnews", "ttads"], "one-arg behavior changed");
+});

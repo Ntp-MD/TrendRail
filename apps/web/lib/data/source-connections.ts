@@ -38,10 +38,15 @@ export async function getSourceConnections(workspaceId: string | null): Promise<
  * Search Now picker list: no-setup inline sources plus any source the worker
  * reports as connected. Pure so it can be derived from fixtures in the mockup.
  */
-export function pickerSources(statuses: SourceConnections): FetchSource[] {
+export function pickerSources(
+  statuses: SourceConnections,
+  enabled?: Record<string, boolean>,
+): FetchSource[] {
   return FETCH_SOURCES.filter(
     (source) =>
-      (source.setup === "none" && source.runMode !== "collector") ||
-      statuses[source.key] === "connected",
+      ((source.setup === "none" && source.runMode !== "collector") ||
+        statuses[source.key] === "connected") &&
+      // Unlisted (and the one-argument default) stay enabled: current behavior is preserved.
+      enabled?.[source.key] !== false,
   );
 }
