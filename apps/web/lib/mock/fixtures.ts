@@ -9,6 +9,8 @@
  */
 import type { Item } from "@/lib/types";
 
+import { MOCK_AGENT_DEVICE_IDS } from "./agent-fixtures";
+
 /** Active items mirroring prod (score/views are deterministic demo stand-ins). */
 export const MOCK_ITEMS: Item[] = [
   {
@@ -3566,3 +3568,129 @@ export const MOCK_LATEST_ITEM_AT = "2026-11-14T15:08:11.545781+00:00";
 
 // Hand-maintained preview fixtures live in ./previews so regeneration never overwrites them.
 export * from "./previews";
+
+/* ------------------------------------------------------------------ */
+/* Device-mode queue previews — hand-maintained. NOT part of the       */
+/* generated MOCK_* data blocks above; keep these when regenerating.    */
+/* Mockup-only, fully offline. Device ids resolve against               */
+/* mockAgentDevices() in ./agent-fixtures.                              */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Queued device job whose assigned computer has been offline long enough to show the
+ * waiting state. `error_reason` marks the interrupted earlier attempt; it never runs.
+ */
+export const MOCK_DEVICE_OFFLINE_JOB = {
+  id: 106,
+  kind: "fetch",
+  status: "queued",
+  progress: 0,
+  total: 0,
+  error: null,
+  execution_target: "device",
+  device_id: MOCK_AGENT_DEVICE_IDS.offline,
+  error_reason: "attempt_expired",
+  created_at: "2026-11-20T14:30:00Z",
+  cancel_requested: false,
+  lease_until: null,
+  payload: {
+    q: "nvidia",
+    sources: ["tiktok"],
+    execution_target: "device",
+    device_id: MOCK_AGENT_DEVICE_IDS.offline,
+  },
+};
+
+/** Queued device job waiting because the customer paused the device. */
+export const MOCK_DEVICE_PAUSED_JOB = {
+  id: 107,
+  kind: "fetch",
+  status: "queued",
+  progress: 0,
+  total: 0,
+  error: null,
+  execution_target: "device",
+  device_id: MOCK_AGENT_DEVICE_IDS.paused,
+  error_reason: null,
+  created_at: "2026-11-20T14:20:00Z",
+  cancel_requested: false,
+  lease_until: null,
+  payload: {
+    q: "tiktok ads",
+    sources: ["tiktok"],
+    execution_target: "device",
+    device_id: MOCK_AGENT_DEVICE_IDS.paused,
+  },
+};
+
+/** Device job running on the online preview device; per-source detail shows live progress. */
+export const MOCK_DEVICE_RUNNING_JOB = {
+  id: 108,
+  kind: "fetch",
+  status: "running",
+  progress: 3,
+  total: 12,
+  error: null,
+  execution_target: "device",
+  device_id: MOCK_AGENT_DEVICE_IDS.online,
+  error_reason: null,
+  created_at: "2026-11-20T14:10:00Z",
+  cancel_requested: false,
+  lease_until: null,
+  payload: {
+    q: "seo",
+    sources: ["tiktok"],
+    execution_target: "device",
+    device_id: MOCK_AGENT_DEVICE_IDS.online,
+    perSource: {
+      tiktok: {
+        source: "tiktok",
+        status: "running",
+        startedAt: "2026-11-20T14:10:05Z",
+        finishedAt: null,
+        done: 3,
+        total: 12,
+        items: 3,
+      },
+    },
+  },
+};
+
+/** Device job that finished on the preview device: attributed to that computer. */
+export const MOCK_DEVICE_DONE_JOB = {
+  id: 109,
+  kind: "fetch",
+  status: "done",
+  progress: 12,
+  total: 12,
+  error: null,
+  execution_target: "device",
+  device_id: MOCK_AGENT_DEVICE_IDS.online,
+  error_reason: null,
+  created_at: "2026-11-20T13:50:00Z",
+  cancel_requested: false,
+  lease_until: null,
+  payload: {
+    q: "nvidia",
+    sources: ["tiktok"],
+    execution_target: "device",
+    device_id: MOCK_AGENT_DEVICE_IDS.online,
+    perSource: {
+      tiktok: {
+        source: "tiktok",
+        status: "done",
+        startedAt: "2026-11-20T13:50:05Z",
+        finishedAt: "2026-11-20T13:54:12Z",
+        items: 12,
+      },
+    },
+  },
+};
+
+/** Device queue previews shown before the older server-mode fixtures. */
+export const MOCK_DEVICE_JOBS = [
+  MOCK_DEVICE_OFFLINE_JOB,
+  MOCK_DEVICE_PAUSED_JOB,
+  MOCK_DEVICE_RUNNING_JOB,
+  MOCK_DEVICE_DONE_JOB,
+];

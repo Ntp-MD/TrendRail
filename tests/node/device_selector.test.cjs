@@ -121,3 +121,18 @@ test("the fetch strip offers server and named devices", () => {
   assert.match(src, /deviceId/);
   assert.match(src, /<T th=/);
 });
+
+test("device mode shows the selected device state and the stay-awake hint", () => {
+  const src = fs.readFileSync(path.join(ROOT, "apps/web/components/live/fetch-strip.tsx"), "utf8");
+  // State copy for online/offline/paused/revoked comes from the device's own row.
+  assert.match(src, /deviceStateLabel/);
+  assert.match(src, /deviceModeHint/);
+  assert.match(src, /เพิกถอนแล้ว/);
+  assert.match(src, /หยุดชั่วคราว/);
+  assert.match(src, /คอมพิวเตอร์ต้องเปิดอยู่และเชื่อมต่ออินเทอร์เน็ตจนกว่าค้นหาจะเสร็จ/);
+  // The device dropdown is only enabled in device mode.
+  assert.match(src, /target !== "device"/);
+  // Scope limits stay server-enforced: no duplicated client-side source count logic.
+  assert.doesNotMatch(src, /sources\.length\s*!==\s*1/);
+  assert.doesNotMatch(src, /sources\.length\s*>\s*1/);
+});

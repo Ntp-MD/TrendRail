@@ -1,7 +1,7 @@
 import { createAgentAuth } from "@/lib/agent/auth";
 import { checkDurableRateLimit, type RateLimitClient } from "@/lib/agent/durable-store";
 import { machineError } from "@/lib/agent/http";
-import { createPairingHandler } from "@/lib/agent/routes";
+import { createPairingStartHandler } from "@/lib/agent/routes";
 import { createSupabaseAgentStore, type SupabaseLike } from "@/lib/agent/supabase-store";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { appVariant } from "@/lib/variant";
@@ -17,7 +17,7 @@ export async function POST(request: Request) {
     return machineError(403, "agent_disabled") as Response;
   }
   const client = supabaseAdmin() as unknown as SupabaseLike & RateLimitClient;
-  const handler = createPairingHandler({
+  const handler = createPairingStartHandler({
     auth: createAgentAuth(createSupabaseAgentStore(client)),
     rateStore: null,
     rateCheck: (_store, key, now) => checkDurableRateLimit(client, key, now, RATE),

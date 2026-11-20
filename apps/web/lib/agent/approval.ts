@@ -32,10 +32,12 @@ export async function previewPairing(
     return { ok: false, reason: "permission_denied" };
   }
   const row = await args.lookup(args.hash(code));
-  if (!row || row.workspaceId !== args.session.workspaceId) {
+  if (!row) return { ok: false, reason: "invalid_code" };
+  // A pairing binds no workspace until approval; only a foreign bound workspace is invalid.
+  if (row.workspaceId && row.workspaceId !== args.session.workspaceId) {
     return { ok: false, reason: "invalid_code" };
   }
-  return { ok: true, label: row.label, workspaceId: row.workspaceId };
+  return { ok: true, label: row.label, workspaceId: args.session.workspaceId };
 }
 
 type ApprovalArgs = {

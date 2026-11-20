@@ -82,3 +82,34 @@ test("settings page renders QueueJobs with the existing actions and language", (
   assert.match(source, /lang=\{lang\}/);
   assert.match(source, /getLang\(\)/);
 });
+
+test("queued device jobs render a waiting state with a next action", () => {
+  const source = read(COMPONENT);
+  assert.match(source, /device_wait/);
+  assert.match(source, /DEVICE_WAIT_LABEL/);
+  assert.match(source, /DEVICE_WAIT_NEXT/);
+  assert.match(source, /statusLabelOf/);
+  assert.match(source, /nextActionOf/);
+  assert.match(source, /error_reason/);
+  assert.match(source, /รออุปกรณ์ออนไลน์/);
+  assert.match(source, /รออุปกรณ์ที่หยุดชั่วคราว/);
+  // Waiting copy never claims the job is running.
+  assert.doesNotMatch(source, /status === "queued"[\s\S]{0,40}Running/);
+});
+
+test("device jobs are attributed to the assigned device for running and completed states", () => {
+  const source = read(COMPONENT);
+  assert.match(source, /กำลังทำงานบนอุปกรณ์/);
+  assert.match(source, /เสร็จแล้วบนอุปกรณ์/);
+  assert.match(source, /queue-device-name/);
+  assert.match(source, /data-target=/);
+  assert.match(source, /execution_target === "device"/);
+});
+
+test("settings attaches the assigned device heartbeat and wait reason to device jobs", () => {
+  const source = read(PAGE);
+  assert.match(source, /deviceWaitReason/);
+  assert.match(source, /execution_target === "device"/);
+  assert.match(source, /device_wait/);
+  assert.match(source, /lastSeenAt/);
+});

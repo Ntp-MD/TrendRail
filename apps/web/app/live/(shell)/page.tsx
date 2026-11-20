@@ -10,6 +10,7 @@ import { SubmitButton } from "@/components/submit-button";
 import { listDevicesForSession } from "@/lib/agent/devices";
 import { generateConclusion, generateSwotAction, regenerateConclusion } from "@/lib/ai/actions";
 import { conclusionScopeKey, getBusinessProfile, getConclusion, getSwot } from "@/lib/ai/store";
+import { isDeviceOnline } from "@/lib/data/jobs";
 import { getSummary, listProfiles, sourceLabel } from "@/lib/data/live";
 import { resolveScope } from "@/lib/data/scope";
 import { getSourceConnections, pickerSources } from "@/lib/data/source-connections";
@@ -17,6 +18,7 @@ import { getStartProgress } from "@/lib/get-started";
 import { tr, trTemplate } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n-server";
 import { getIntegrationSettings } from "@/lib/integrations/settings";
+import { mockAgentDevices } from "@/lib/mock/agent-fixtures";
 import { MOCK_INTEGRATION_SETTINGS, MOCK_SOURCE_CONNECTIONS } from "@/lib/mock/fixtures";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import type { Profile } from "@/lib/types";
@@ -154,26 +156,41 @@ export default async function OverviewPage({
   // no profile is saved (generation still works — generic fallback).
   const workspaceContext = await getWorkspaceContext();
   const pairedDevices = writable
-    ? await listDevicesForSession({
-        list: async () => {
-          const { data } = await supabaseAdmin()
-            .from("agent_devices")
-            .select("id,label,user_id,workspace_id");
-          return ((data ?? []) as Array<Record<string, unknown>>).map((row) => ({
-            id: String(row.id),
-            label: String(row.label ?? "Unnamed device"),
-            ownerUserId: String(row.user_id ?? ""),
-            workspaceId: String(row.workspace_id ?? ""),
-          }));
-        },
-        session: {
-          userId: workspaceContext.accountId ?? "",
-          workspaceId: workspaceContext.workspace?.workspaceId ?? null,
-          membershipActive: Boolean(workspaceContext.workspace),
-          isOwner: Boolean(workspaceContext.workspace?.isOwner),
-        },
-      })
-    : [];
+    ? (
+        await listDevicesForSession({
+          list: async () => {
+            const { data } = await supabaseAdmin()
+              .from("agent_devices")
+              .select("id,label,user_id,workspace_id,paused,revoked_at,last_seen_at,app_version");
+            return ((data ?? []) as Array<Record<string, unknown>>).map((row) => ({
+              id: String(row.id),
+              label: String(row.label ?? "Unnamed device"),
+              ownerUserId: String(row.user_id ?? ""),
+              workspaceId: String(row.workspace_id ?? ""),
+              paused: Boolean(row.paused),
+              revoked: Boolean(row.revoked_at),
+              lastSeenAt: typeof row.last_seen_at === "string" ? row.last_seen_at : null,
+              appVersion: String(row.app_version ?? ""),
+              sources: [],
+            }));
+          },
+          session: {
+            userId: workspaceContext.accountId ?? "",
+            workspaceId: workspaceContext.workspace?.workspaceId ?? null,
+            membershipActive: Boolean(workspaceContext.workspace),
+            isOwner: Boolean(workspaceContext.workspace?.isOwner),
+          },
+        })
+      ).map((device) => ({
+        ...device,
+        online: isDeviceOnline(device.lastSeenAt, Date.now()),
+      }))
+    : preview
+      ? mockAgentDevices(Date.now()).map((device) => ({
+          ...device,
+          online: isDeviceOnline(device.lastSeenAt, Date.now()),
+        }))
+      : [];
   const [swot, businessProfile] = await Promise.all([getSwot(aiScopeKey), getBusinessProfile()]);
   // Get Started checklist: item presence comes from the summary already loaded.
   const startProgress = await getStartProgress(data.total > 0);

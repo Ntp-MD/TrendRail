@@ -6,12 +6,21 @@ export type JobRow = Record<string, unknown> & { id: number };
 export type JobStore = {
   findQueued: (scope: JobScope) => Promise<JobRow | null>;
   findRunning: (scope: JobScope, attemptId: string) => Promise<JobRow | null>;
+  /** Attempt lookup for completion: a committed attempt is `done`, and its replay must still work. */
+  findAttempt: (scope: JobScope, attemptId: string) => Promise<JobRow | null>;
   claim: (jobId: number, scope: JobScope, attemptId: string, leaseUntil: string) => Promise<JobRow>;
-  renew: (jobId: number, scope: JobScope, attemptId: string, leaseUntil: string) => Promise<JobRow>;
+  renew: (
+    jobId: number,
+    scope: JobScope,
+    attemptId: string,
+    leaseUntil: string,
+    progress?: number,
+  ) => Promise<JobRow>;
 };
 
 type Chain = {
   eq: (column: string, value: unknown) => Chain;
+  in: (column: string, values: unknown[]) => Chain;
   order: (column: string, options?: { ascending?: boolean }) => Chain;
   limit: (count: number) => Chain;
   select: () => Chain;
@@ -58,6 +67,18 @@ export function createSupabaseJobStore(client: Client): JobStore {
       if (error) throw new Error("device job read failed");
       return data;
     },
+    async findAttempt(scope, attemptId) {
+      const { data, error } = await scoped(
+        client
+          .from("jobs")
+          .select("*")
+          .in("status", ["running", "done"])
+          .eq("attempt_id", attemptId),
+        scope,
+      ).maybeSingle();
+      if (error) throw new Error("device job read failed");
+      return data;
+    },
     async claim(jobId, scope, attemptId, leaseUntil) {
       const { data, error } = await client.rpc("agent_claim_job", {
         p_device: scope.deviceId,
@@ -70,11 +91,15 @@ export function createSupabaseJobStore(client: Client): JobStore {
       if (error || !data) throw new Error("device job claim failed");
       return data;
     },
-    async renew(jobId, scope, attemptId, leaseUntil) {
+    async renew(jobId, scope, attemptId, leaseUntil, progress) {
+      const patch: Record<string, unknown> = { lease_until: leaseUntil };
+      if (typeof progress === "number" && Number.isFinite(progress)) {
+        patch.progress = Math.max(0, Math.trunc(progress));
+      }
       const { data, error } = await scoped(
         client
           .from("jobs")
-          .update({ lease_until: leaseUntil })
+          .update(patch)
           .eq("id", jobId)
           .eq("attempt_id", attemptId)
           .eq("status", "running")

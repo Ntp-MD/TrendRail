@@ -56,7 +56,7 @@ export async function enqueueFetch(form: FormData): Promise<void> {
       async (id) => {
         const { data } = await supabaseAdmin()
           .from("agent_devices")
-          .select("id,label,user_id,workspace_id")
+          .select("id,label,user_id,workspace_id,paused,revoked_at,last_seen_at,app_version")
           .eq("id", id)
           .maybeSingle();
         return data
@@ -65,6 +65,11 @@ export async function enqueueFetch(form: FormData): Promise<void> {
               label: String(data.label ?? ""),
               ownerUserId: String(data.user_id ?? ""),
               workspaceId: String(data.workspace_id ?? ""),
+              paused: Boolean(data.paused),
+              revoked: Boolean(data.revoked_at),
+              lastSeenAt: typeof data.last_seen_at === "string" ? data.last_seen_at : null,
+              appVersion: String(data.app_version ?? ""),
+              sources: [],
             }
           : null;
       },

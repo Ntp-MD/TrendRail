@@ -29,6 +29,7 @@ class AgentConfig:
     origin: str
     data_dir: Path
     protocol_version: int
+    device_id: str = ""
 
 
 def load_agent_config(env: dict[str, str] | None = None) -> AgentConfig:
@@ -46,8 +47,10 @@ def load_agent_config(env: dict[str, str] | None = None) -> AgentConfig:
     if not base:
         local_app_data = values.get("LOCALAPPDATA", "").strip()
         base = str(Path(local_app_data) / "TrendRailAgent") if local_app_data else "."
+    device_id = values.get("TRENDRAIL_AGENT_DEVICE_ID", "").strip()
     return AgentConfig(
         origin=origin,
         data_dir=Path(base),
         protocol_version=PROTOCOL_VERSION,
+        device_id=device_id,
     )

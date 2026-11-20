@@ -10,11 +10,11 @@ import { createSupabaseJobStore } from "./job-store";
 import { createMachineHandlers } from "./machine";
 import { createSupabaseAgentStore, type SupabaseLike } from "./supabase-store";
 
-export type MachineRouteKind = "heartbeat" | "claim" | "renew" | "complete";
+export type MachineRouteKind = "heartbeat" | "claim" | "renew" | "complete" | "sourceReady";
 
 const RATE = { limit: 30, windowMs: 60_000 };
 
-/** Shared wiring for the four device job-lifecycle endpoints. */
+/** Shared wiring for the device lifecycle endpoints. */
 export function createMachineRoute(kind: MachineRouteKind) {
   return async function handleMachineRequest(request: Request): Promise<Response> {
     if (appVariant() !== "prod" || process.env.DEVICE_AGENT_ENABLED !== "1") {
@@ -28,7 +28,6 @@ export function createMachineRoute(kind: MachineRouteKind) {
     }
     const handlers = createMachineHandlers({
       authStore: createSupabaseAgentStore(client),
-      jobs: [],
       jobStore: createSupabaseJobStore(client as never),
       complete: createDurableComplete(client as never),
       now: () => Date.now(),

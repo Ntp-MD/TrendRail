@@ -25,6 +25,81 @@ const JOB_KIND: Record<string, string> = {
   collect: "งานเก็บข้อมูล",
 };
 
+const JOB_STATUS: Record<string, string> = {
+  queued: "รอคิว",
+  running: "กำลังทำงาน",
+  done: "เสร็จแล้ว",
+  error: "ผิดพลาด",
+  cancelled: "ยกเลิกแล้ว",
+};
+
+/** Waiting-state copy for a queued device job; the page derives `device_wait`. */
+const DEVICE_WAIT_LABEL: Record<string, string> = {
+  offline: "รออุปกรณ์ออนไลน์",
+  paused: "รออุปกรณ์ที่หยุดชั่วคราว",
+  revoked: "อุปกรณ์ถูกเพิกถอน",
+  login_required: "รอเข้าสู่ระบบแหล่งข่าว",
+  challenge: "รอการยืนยันจากแหล่งข่าว",
+  unsupported: "แหล่งข่าวไม่รองรับบนอุปกรณ์นี้",
+};
+
+/** The useful next step for a waiting or finished device job. */
+const DEVICE_WAIT_NEXT: Record<string, string> = {
+  offline: "เปิดคอมพิวเตอร์และเชื่อมต่ออินเทอร์เน็ต — งานจะเริ่มเองเมื่ออุปกรณ์กลับมาออนไลน์",
+  paused: "ไปที่ Settings → อุปกรณ์ แล้วกดทำงานต่อ",
+  revoked: "จับคู่อุปกรณ์ใหม่แล้วเริ่มงานอีกครั้ง",
+  login_required: "เปิดแอป TrendRail Agent แล้วเชื่อมต่อแหล่งข่าวอีกครั้ง",
+  challenge: "เปิดแอปแล้วผ่านการยืนยันจากแหล่งข่าวก่อน",
+  unsupported: "เลือกแหล่งข่าวอื่นหรือรันบนเซิร์ฟเวอร์แทน",
+};
+
+/** Sanitized server reason codes (raw codes are never echoed to the page). */
+const DEVICE_ERROR_REASON: Record<string, string> = {
+  attempt_expired: "ความพยายามครั้งก่อนหมดอายุ — งานจะถูกมอบหมายใหม่เมื่ออุปกรณ์พร้อม",
+  device_offline: "อุปกรณ์ออฟไลน์",
+  device_paused: "อุปกรณ์หยุดชั่วคราว",
+  login_required: "แหล่งข่าวต้องเข้าสู่ระบบใหม่",
+  interrupted: "งานถูกขัดจังหวะ",
+};
+
+const DEVICE_DONE_NEXT = "ดูผลลัพธ์";
+const DEVICE_RETRY_NEXT = "กดค้นหาอีกครั้งเพื่อเริ่มงานใหม่";
+const DEVICE_FAILED_NEXT = "เปิดแอป TrendRail Agent แล้วลองอีกครั้ง";
+
+function isDeviceJob(job: RecentJob): boolean {
+  return job.execution_target === "device";
+}
+
+/** Running/completed device labels are attributed to the assigned computer. */
+function statusLabelOf(job: RecentJob, lang: Lang): string {
+  if (isDeviceJob(job)) {
+    if (job.status === "queued" && job.device_wait) {
+      return tr(lang, DEVICE_WAIT_LABEL[job.device_wait] ?? "รออุปกรณ์");
+    }
+    if (job.status === "running") return tr(lang, "กำลังทำงานบนอุปกรณ์");
+    if (job.status === "done") return tr(lang, "เสร็จแล้วบนอุปกรณ์");
+    if (job.status === "error") return tr(lang, "ผิดพลาดบนอุปกรณ์");
+  }
+  return tr(lang, JOB_STATUS[job.status] ?? job.status);
+}
+
+function nextActionOf(job: RecentJob, lang: Lang): string | null {
+  if (!isDeviceJob(job)) return null;
+  if (job.status === "queued" && job.device_wait) {
+    return tr(lang, DEVICE_WAIT_NEXT[job.device_wait] ?? "");
+  }
+  if (job.status === "done") return tr(lang, DEVICE_DONE_NEXT);
+  if (job.status === "cancelled") return tr(lang, DEVICE_RETRY_NEXT);
+  if (job.status === "error") return tr(lang, DEVICE_FAILED_NEXT);
+  return null;
+}
+
+function errorTextOf(job: RecentJob, lang: Lang): string | null {
+  if (job.error) return job.error;
+  if (!job.error_reason) return null;
+  return tr(lang, DEVICE_ERROR_REASON[job.error_reason] ?? "อุปกรณ์ไม่พร้อม");
+}
+
 /** Backend writes perSource as an object keyed by source, not an array. */
 function sourcesOf(job: RecentJob): PerSourceEntry[] {
   return Object.values(job.payload?.perSource ?? {});
@@ -119,9 +194,12 @@ export function QueueJobs({
           const detailId = `${idPrefix}-${job.id}`;
           const cancellable = canCancel(job);
           const discardable = canDiscard(job, workerOnline);
+          const deviceJob = isDeviceJob(job);
+          const nextAction = nextActionOf(job, lang);
+          const errorText = errorTextOf(job, lang);
           return (
             <Fragment key={job.id}>
-              <tr className="job-summary-row">
+              <tr className="job-summary-row" data-target={job.execution_target ?? "server"}>
                 <td>
                   <button
                     className="job-expand"
@@ -137,10 +215,22 @@ export function QueueJobs({
                   </button>
                 </td>
                 <td>{tr(lang, JOB_KIND[job.kind] ?? "งานเก็บข้อมูล")}</td>
-                <td>{job.status}</td>
+                <td>
+                  <span className="queue-job-status" data-status={job.status}>
+                    {statusLabelOf(job, lang)}
+                  </span>
+                  {deviceJob && job.device ? (
+                    <span className="queue-device-name"> · {job.device.label}</span>
+                  ) : null}
+                  {nextAction ? (
+                    <span className="chart-note" style={{ display: "block", whiteSpace: "normal" }}>
+                      {nextAction}
+                    </span>
+                  ) : null}
+                </td>
                 <td>{job.total > 0 ? `${job.progress}/${job.total}` : "—"}</td>
-                <td className="job-error" title={job.error ?? undefined}>
-                  {job.error ?? "—"}
+                <td className="job-error" title={errorText ?? undefined}>
+                  {errorText ?? "—"}
                 </td>
                 <td>
                   <div className="row-actions">

@@ -1,6 +1,7 @@
 import "server-only";
 
-import { MOCK_JOBS, MOCK_QUEUED_JOB, MOCK_STALE_JOB } from "@/lib/mock/fixtures";
+import type { SourceState } from "@/lib/agent/source-state";
+import { MOCK_DEVICE_JOBS, MOCK_JOBS, MOCK_QUEUED_JOB, MOCK_STALE_JOB } from "@/lib/mock/fixtures";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { appVariant } from "@/lib/variant";
 import { activeWorkspaceId } from "@/lib/workspaces/scoped";
@@ -262,6 +263,15 @@ export type RecentJob = {
   created_at: string;
   cancel_requested: boolean;
   lease_until: string | null;
+  /** "server" for every existing job row; "device" for customer-computer work. */
+  execution_target?: "server" | "device";
+  device_id?: string | null;
+  /** Machine-readable interruption reason written by the server (never raw provider text). */
+  error_reason?: string | null;
+  /** Assigned device snapshot attached by the page from the verified device list. */
+  device?: JobDevice | null;
+  /** Why a queued device job is not running yet; derived with the helper below. */
+  device_wait?: DeviceWaitReason | null;
   payload: {
     perSource?: Record<
       string,
@@ -276,19 +286,101 @@ export type RecentJob = {
         error?: string | null;
       }
     >;
+    q?: string;
+    keyword?: string;
+    sources?: string[];
+    execution_target?: "server" | "device";
+    device_id?: string | null;
   } | null;
 };
 
+export type JobDeviceSource = {
+  source: string;
+  state: SourceState;
+  reasonCode: string;
+};
+
+/** The only heartbeat that matters for a device job: the assigned device's own row. */
+export type JobDevice = {
+  id: string;
+  label: string;
+  paused: boolean;
+  revoked: boolean;
+  lastSeenAt: string | null;
+  sources: JobDeviceSource[];
+};
+
+export type DevicePhase = "revoked" | "paused" | "online" | "offline";
+
+export type DeviceWaitReason =
+  | "offline"
+  | "paused"
+  | "revoked"
+  | "login_required"
+  | "challenge"
+  | "unsupported";
+
+/** Device heartbeat interval is 15s; the UI shows offline after 60s without one. */
+export const DEVICE_FRESH_MS = 60_000;
+
+/** Pure: online only while the device's own heartbeat is fresh. */
+export function isDeviceOnline(lastSeenAt: string | null, now: number): boolean {
+  if (!lastSeenAt) return false;
+  const seen = Date.parse(lastSeenAt);
+  if (!Number.isFinite(seen)) return false;
+  return now - seen <= DEVICE_FRESH_MS;
+}
+
+/** Pure: revoked and paused win over heartbeat freshness; only a fresh heartbeat is online. */
+export function devicePhase(
+  device: Pick<JobDevice, "revoked" | "paused" | "lastSeenAt">,
+  now: number,
+): DevicePhase {
+  if (device.revoked) return "revoked";
+  if (device.paused) return "paused";
+  return isDeviceOnline(device.lastSeenAt, now) ? "online" : "offline";
+}
+
+/**
+ * Pure: why a queued device job is still waiting. The owner worker heartbeat is never
+ * consulted — an offline assigned device is a waiting job, not a running one. A
+ * `null` result means the device looks ready and the agent simply has not claimed it yet.
+ */
+export function deviceWaitReason(
+  job: Pick<RecentJob, "status" | "execution_target" | "device">,
+  now: number = Date.now(),
+): DeviceWaitReason | null {
+  if (job.status !== "queued" || job.execution_target !== "device") return null;
+  const device = job.device;
+  if (!device) return "offline";
+  if (device.revoked) return "revoked";
+  if (device.paused) return "paused";
+  if (!isDeviceOnline(device.lastSeenAt, now)) return "offline";
+  const blocked = device.sources.find(
+    (source) =>
+      source.state === "login_required" ||
+      source.state === "challenge" ||
+      source.state === "unsupported",
+  );
+  return (blocked?.state as DeviceWaitReason | undefined) ?? null;
+}
+
 export async function listRecentJobs(limit = 5): Promise<RecentJob[]> {
-  // Mockup: serve fixture jobs, no Supabase. The stale row exercises Discard.
+  // Mockup: serve fixture jobs, no Supabase. Device previews come first so the
+  // waiting-state, running, done and stale/discard states are all on screen.
   if (appVariant() === "mockup")
-    return [MOCK_STALE_JOB, MOCK_QUEUED_JOB, ...MOCK_JOBS].slice(0, limit) as RecentJob[];
+    return [...MOCK_DEVICE_JOBS, MOCK_STALE_JOB, MOCK_QUEUED_JOB, ...MOCK_JOBS].slice(
+      0,
+      limit,
+    ) as RecentJob[];
   const userId = process.env.SUPABASE_USER_ID;
   if (!userId) return [];
   const workspaceId = await activeWorkspaceId();
   let query = supabaseAdmin()
     .from("jobs")
-    .select("id,kind,status,progress,total,error,created_at,cancel_requested,lease_until,payload")
+    .select(
+      "id,kind,status,progress,total,error,created_at,cancel_requested,lease_until,payload,execution_target,device_id,error_reason",
+    )
     .order("created_at", { ascending: false })
     .limit(limit);
   query = workspaceId ? query.eq("workspace_id", workspaceId) : query.eq("user_id", userId);

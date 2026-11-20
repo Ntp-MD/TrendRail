@@ -1,4 +1,4 @@
-// Phase 2 gap: real machine route handlers for pairing start and token exchange.
+// Machine entry points: pairing start, polling-secret exchange, credential exchange.
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const Module = require("node:module");
@@ -30,69 +30,74 @@ function load(relativePath, mocks) {
   return loaded.exports;
 }
 
-function makeHandler(exchangeThrows = null) {
-  const rateStore = new Map();
+function handlers() {
   const auth = {
-    startPairing: (label) => ({
+    startPairing: async (label) => ({
       code: "12345678",
       pollingSecret: "polling-secret-value",
       verificationPath: "/join/device",
       expiresInSeconds: 600,
       label,
     }),
-    exchangeToken: (secret) => {
-      if (exchangeThrows) throw new Error(exchangeThrows);
+    exchangePairing: async (secret) => {
       if (secret !== "polling-secret-value") throw new Error("invalid");
-      return { token: "issued-token-value", expiresInSeconds: 600 };
+      return {
+        deviceId: "d1",
+        credential: "durable-credential-value",
+        credentialExpiresAt: "2026-12-20T00:00:00.000Z",
+        expiresInSeconds: 2_592_000,
+        protocolVersion: 1,
+      };
+    },
+    exchangeCredential: async (deviceId, credential) => {
+      if (deviceId !== "d1" || credential !== "durable-credential-value") {
+        throw new Error("invalid credential");
+      }
+      return { deviceId: "d1", token: "issued-token-value", expiresInSeconds: 600 };
     },
   };
   const mocks = {
-    "./auth": { createAgentAuth: () => auth },
-    "./store": { createAgentStore: () => ({ pairings: new Map(), devices: new Map(), tokens: new Map() }) },
     "./http": {
       machineJson: (status, body) => ({ status, body, headers: { "Cache-Control": "no-store" } }),
       machineError: (status, code, retryAfter) => ({
         status,
         body: { error: code },
-        headers: { "Cache-Control": "no-store", ...(retryAfter ? { "Retry-After": String(retryAfter) } : {}) },
+        headers: {
+          "Cache-Control": "no-store",
+          ...(retryAfter ? { "Retry-After": String(retryAfter) } : {}),
+        },
       }),
     },
-    "./rate-limit": {
-      checkRateLimit: (store, key, now, opts) => {
-        const row = store.get(key) || { count: 0, resetAt: now + opts.windowMs };
-        if (now >= row.resetAt) {
-          store.set(key, { count: 1, resetAt: now + opts.windowMs });
-          return { allowed: true, retryAfter: 0 };
-        }
-        if (row.count >= opts.limit) return { allowed: false, retryAfter: 30 };
-        row.count += 1;
-        store.set(key, row);
-        return { allowed: true, retryAfter: 0 };
-      },
-    },
+    "./rate-limit": { checkRateLimit: () => ({ allowed: true, retryAfter: 0 }) },
   };
-  const { createPairingHandler } = load("apps/web/lib/agent/routes.ts", mocks);
+  const routes = load("apps/web/lib/agent/routes.ts", mocks);
+  const rateStore = new Map();
+  const deps = {
+    auth,
+    rateStore,
+    now: () => 0,
+    rateOptions: { limit: 2, windowMs: 60_000 },
+  };
   return {
-    handler: createPairingHandler({
-      auth,
-      rateStore,
-      now: () => 0,
-      rateOptions: { limit: 2, windowMs: 60_000 },
-    }),
+    start: routes.createPairingStartHandler(deps),
+    exchange: routes.createPairingExchangeHandler(deps),
+    credential: routes.createCredentialExchangeHandler(deps),
     rateStore,
   };
 }
 
 function jsonRequest(body) {
   return {
-    headers: { get: (name) => (name.toLowerCase() === "x-forwarded-for" ? "198.51.100.7" : null) },
+    headers: {
+      get: (name) => (name.toLowerCase() === "x-forwarded-for" ? "198.51.100.7" : null),
+    },
     json: async () => body,
   };
 }
 
 test("pairing start returns the code and secret with no-store headers", async () => {
-  const { handler } = makeHandler();
-  const response = await handler(jsonRequest({ label: "Office PC" }));
+  const { start } = handlers();
+  const response = await start(jsonRequest({ label: "Office PC" }));
   assert.equal(response.status, 200);
   assert.equal(response.headers["Cache-Control"], "no-store");
   assert.equal(response.body.code, "12345678");
@@ -100,19 +105,62 @@ test("pairing start returns the code and secret with no-store headers", async ()
 });
 
 test("pairing start is rate limited with Retry-After", async () => {
-  const { handler } = makeHandler();
-  await handler(jsonRequest({ label: "Office PC" }));
-  await handler(jsonRequest({ label: "Office PC" }));
-  const blocked = await handler(jsonRequest({ label: "Office PC" }));
+  const routes = load("apps/web/lib/agent/routes.ts", {
+    "./http": {
+      machineJson: (status, body) => ({ status, body, headers: {} }),
+      machineError: (status, code, retryAfter) => ({
+        status,
+        body: { error: code },
+        headers: { "Retry-After": String(retryAfter) },
+      }),
+    },
+    "./rate-limit": { checkRateLimit: () => ({ allowed: true, retryAfter: 0 }) },
+  });
+  let calls = 0;
+  const handler = routes.createPairingStartHandler({
+    auth: {
+      startPairing: async () => ({}),
+      exchangePairing: async () => ({}),
+      exchangeCredential: async () => ({}),
+    },
+    rateStore: new Map(),
+    now: () => 0,
+    rateOptions: { limit: 2, windowMs: 60_000 },
+    rateCheck: () => {
+      calls += 1;
+      return calls > 2
+        ? { allowed: false, retryAfter: 30 }
+        : { allowed: true, retryAfter: 0 };
+    },
+  });
+  await handler(jsonRequest({}));
+  await handler(jsonRequest({}));
+  const blocked = await handler(jsonRequest({}));
   assert.equal(blocked.status, 429);
   assert.equal(blocked.headers["Retry-After"], "30");
 });
 
-test("token exchange validates the polling secret and issues an opaque token", async () => {
-  const { handler } = makeHandler();
-  const bad = await handler(jsonRequest({ pollingSecret: "wrong" }));
+test("pairing exchange returns a durable credential, not an access token", async () => {
+  const { exchange } = handlers();
+  const bad = await exchange(jsonRequest({ pollingSecret: "wrong" }));
   assert.equal(bad.status, 401);
-  const ok = await handler(jsonRequest({ pollingSecret: "polling-secret-value" }));
+  assert.equal(bad.body.error, "invalid_polling_secret");
+  const ok = await exchange(jsonRequest({ pollingSecret: "polling-secret-value" }));
+  assert.equal(ok.status, 200);
+  assert.equal(ok.body.credential, "durable-credential-value");
+  assert.equal(ok.body.deviceId, "d1");
+  assert.equal(ok.body.token, undefined);
+});
+
+test("credential exchange issues a short-lived access token", async () => {
+  const { credential } = handlers();
+  const bad = await credential(jsonRequest({ deviceId: "d1", credential: "nope" }));
+  assert.equal(bad.status, 401);
+  const missing = await credential(jsonRequest({ deviceId: "d1" }));
+  assert.equal(missing.status, 422);
+  const ok = await credential(
+    jsonRequest({ deviceId: "d1", credential: "durable-credential-value" }),
+  );
   assert.equal(ok.status, 200);
   assert.equal(ok.body.token, "issued-token-value");
 });

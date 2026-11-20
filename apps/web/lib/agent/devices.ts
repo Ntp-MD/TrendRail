@@ -1,5 +1,7 @@
 import "server-only";
 
+import type { SourceState } from "./source-state";
+
 export type DeviceSession = {
   userId: string;
   workspaceId: string | null;
@@ -7,11 +9,23 @@ export type DeviceSession = {
   isOwner: boolean;
 };
 
+export type AgentDeviceSource = {
+  source: string;
+  state: SourceState;
+  reasonCode: string;
+  verifiedAt: string | null;
+};
+
 export type AgentDevice = {
   id: string;
   label: string;
   ownerUserId: string;
   workspaceId: string;
+  paused: boolean;
+  revoked: boolean;
+  lastSeenAt: string | null;
+  appVersion: string;
+  sources: AgentDeviceSource[];
 };
 
 /** Assert that a named device belongs to the requester's active workspace. */
@@ -45,16 +59,40 @@ export async function revokeDeviceForSession(args: {
   session: DeviceSession;
   deviceId: string;
 }): Promise<{ ok: true } | { ok: false; reason: string }> {
-  if (!args.session.membershipActive || !args.session.workspaceId) {
+  const allowed = await canManageDevice(args.session, args.deviceId, args.lookup);
+  if (!allowed.ok) return allowed;
+  await args.revoke(args.deviceId);
+  return { ok: true };
+}
+
+/** Pause/resume: same authority as revoke; a paused device stops claiming new work. */
+export async function setDevicePausedForSession(args: {
+  lookup: (deviceId: string) => Promise<AgentDevice | null>;
+  setPaused: (deviceId: string, paused: boolean) => Promise<void>;
+  session: DeviceSession;
+  deviceId: string;
+  paused: boolean;
+}): Promise<{ ok: true } | { ok: false; reason: string }> {
+  const allowed = await canManageDevice(args.session, args.deviceId, args.lookup);
+  if (!allowed.ok) return allowed;
+  await args.setPaused(args.deviceId, args.paused);
+  return { ok: true };
+}
+
+async function canManageDevice(
+  session: DeviceSession,
+  deviceId: string,
+  lookup: (id: string) => Promise<AgentDevice | null>,
+): Promise<{ ok: true } | { ok: false; reason: string }> {
+  if (!session.membershipActive || !session.workspaceId) {
     return { ok: false, reason: "no_membership" };
   }
-  const device = await args.lookup(args.deviceId);
-  if (!device || device.workspaceId !== args.session.workspaceId) {
+  const device = await lookup(deviceId);
+  if (!device || device.workspaceId !== session.workspaceId || device.revoked) {
     return { ok: false, reason: "not_allowed" };
   }
-  if (!args.session.isOwner && device.ownerUserId !== args.session.userId) {
+  if (!session.isOwner && device.ownerUserId !== session.userId) {
     return { ok: false, reason: "not_allowed" };
   }
-  await args.revoke(args.deviceId);
   return { ok: true };
 }

@@ -25,7 +25,7 @@ export const EN: Record<string, string> = {
   ต้องเข้าสู่ระบบใหม่: "Needs sign-in",
   เชื่อถือคอมพิวเตอร์เครื่องนี้: "Trust this computer",
   "ป้อนรหัสจับคู่ 8 หลัก": "Enter the 8-digit pairing code",
-  "จับคู่เครื่องนี้": "Pair this device",
+  จับคู่เครื่องนี้: "Pair this device",
   รหัสจับคู่: "Pairing code",
   เริ่มค้นหาด้วยตนเอง: "Manual search",
   ค้นหาเพื่อเก็บข้อมูลตามคีย์เวิร์ดและช่องทางที่เลือก:
@@ -406,7 +406,7 @@ export const EN: Record<string, string> = {
   ใช้ตัวกรอง: "Apply filters",
   กำลังดู: "Viewing",
   // fetch strip
-  "ค้นหาล่าสุด": "Recent searches",
+  ค้นหาล่าสุด: "Recent searches",
   "Search Now ใช้ 5 ช่องทาง fetch; GDELT/GNews collectors รันจาก Settings → Collect":
     "Search Now fetches 5 channels; GDELT/GNews collectors run from Settings → Collect",
   // job feedback
@@ -599,6 +599,92 @@ export const EN: Record<string, string> = {
   "หมดเวลาการเข้าสู่ระบบ browser — กรุณาลองใหม่": "Browser login timed out — please try again.",
   "ไม่ได้รับสถานะจาก worker — กรุณาลองใหม่": "Worker status unavailable — please try again.",
   "ไม่สามารถแปลข้อความสถานะได้ — กรุณาลองใหม่": "Status message unavailable — please try again.",
+  // customer device manager (phase 5)
+  เครื่อง: "devices",
+  ยังไม่ได้จับคู่อุปกรณ์: "No device paired yet",
+  "ติดตั้งแอป TrendRail Agent บนคอมพิวเตอร์ แล้วกรอกรหัสจับคู่ 8 หลักเพื่อเชื่อมอุปกรณ์":
+    "Install the TrendRail Agent on the computer, then enter the 8-digit pairing code to connect it.",
+  จับคู่อุปกรณ์ใหม่: "Pair a new device",
+  เห็นล่าสุด: "Last seen",
+  ไม่เคยเห็นออนไลน์: "Never seen online",
+  ไม่ทราบเวลา: "Time unknown",
+  เวอร์ชันแอป: "App version",
+  ไม่ทราบเวอร์ชัน: "Unknown version",
+  ความพร้อมของแหล่งข่าว: "Source readiness",
+  ยังไม่มีข้อมูลความพร้อมของแหล่งข่าว: "No source readiness reported yet",
+  เพิกถอน: "Revoke",
+  เพิกถอนแล้ว: "Revoked",
+  หยุดชั่วคราว: "Paused",
+  หยุดรับงานชั่วคราว: "Pause",
+  ทำงานต่อ: "Resume",
+  "อุปกรณ์นี้ถูกเพิกถอนแล้ว — จับคู่ใหม่เพื่อใช้งาน": "This device was revoked — pair it again to use it.",
+  ต้องยืนยันจากแหล่งข่าว: "Provider verification needed",
+  ไม่รองรับบนอุปกรณ์นี้: "Not supported on this device",
+  ยังไม่ทราบสถานะ: "Status unknown",
+  เซสชันหมดอายุ: "Session expired",
+  ต้องเข้าสู่ระบบที่หน้าเว็บของแหล่งข่าว: "Sign in on the source website",
+  แหล่งข่าวแสดงหน้าตรวจสอบ: "The source shows a verification page",
+  หน้าเว็บของแหล่งข่าวเปลี่ยนไป: "The source page changed",
+  ยังไม่ได้ตรวจสอบ: "Not checked yet",
+  "ตรวจสอบล่าสุด {time}": "Checked {time}",
+  คอมพิวเตอร์ต้องเปิดอยู่และเชื่อมต่ออินเทอร์เน็ตจนกว่าค้นหาจะเสร็จ:
+    "The computer must stay awake and online until the search finishes.",
+  สถานะตัวอย่าง: "Preview states",
+  "สถานะพรีวิวสำหรับ mockup — การจับคู่จริงทำงานในโหมด Prod":
+    "Preview states for the mockup — real pairing runs in the Prod app.",
+  // offline agent preview states
+  ยังไม่จับคู่: "Not paired yet",
+  งานเก่าหมดอายุ: "Expired attempt",
+  "ออนไลน์ · TikTok พร้อม": "Online · TikTok ready",
+  "ไม่ตอบสนอง — งานจะรอจนกว่าจะเปิดเครื่อง": "Not responding — jobs wait until this computer wakes up.",
+  ติดตั้งแอปแล้วเปิดหน้าจับคู่เพื่อเชื่อมอุปกรณ์: "Install the app and open the pairing page to connect a device.",
+  "เชื่อม TikTok อีกครั้งในแอปก่อนสั่งงาน": "Reconnect TikTok in the app before running a search.",
+  "อุปกรณ์ออนไลน์แต่หยุดรับงาน — กดทำงานต่อได้จาก Settings": "Online but paused — resume it from Settings.",
+  "lease หมดแล้ว — งานจะถูกอ้างใหม่เมื่ออุปกรณ์กลับมา":
+    "Lease expired — the job is reclaimed when the device returns.",
+  // device queue states (phase 5)
+  รออุปกรณ์: "Waiting for device",
+  รออุปกรณ์ออนไลน์: "Waiting for the device to come online",
+  รออุปกรณ์ที่หยุดชั่วคราว: "Waiting because the device is paused",
+  อุปกรณ์ถูกเพิกถอน: "Device revoked",
+  รอเข้าสู่ระบบแหล่งข่าว: "Waiting for source sign-in",
+  รอการยืนยันจากแหล่งข่าว: "Waiting for source verification",
+  แหล่งข่าวไม่รองรับบนอุปกรณ์นี้: "Source not supported on this device",
+  กำลังทำงานบนอุปกรณ์: "Running on device",
+  เสร็จแล้วบนอุปกรณ์: "Done on device",
+  ผิดพลาดบนอุปกรณ์: "Failed on device",
+  "ความพยายามครั้งก่อนหมดอายุ — งานจะถูกมอบหมายใหม่เมื่ออุปกรณ์พร้อม":
+    "The previous attempt expired — the job is reassigned when the device is ready.",
+  อุปกรณ์ออฟไลน์: "Device offline",
+  อุปกรณ์หยุดชั่วคราว: "Device paused",
+  แหล่งข่าวต้องเข้าสู่ระบบใหม่: "The source needs a fresh sign-in",
+  งานถูกขัดจังหวะ: "Job interrupted",
+  อุปกรณ์ไม่พร้อม: "Device unavailable",
+  "เปิดคอมพิวเตอร์และเชื่อมต่ออินเทอร์เน็ต — งานจะเริ่มเองเมื่ออุปกรณ์กลับมาออนไลน์":
+    "Turn the computer on and connect it to the internet — the job starts when it is back online.",
+  "ไปที่ Settings → อุปกรณ์ แล้วกดทำงานต่อ": "Open Settings → Devices and press Resume",
+  จับคู่อุปกรณ์ใหม่แล้วเริ่มงานอีกครั้ง: "Pair the device again, then start the job",
+  "เปิดแอป TrendRail Agent แล้วเชื่อมต่อแหล่งข่าวอีกครั้ง":
+    "Open the TrendRail Agent and reconnect the source",
+  เปิดแอปแล้วผ่านการยืนยันจากแหล่งข่าวก่อน: "Open the app and clear the source verification first",
+  เลือกแหล่งข่าวอื่นหรือรันบนเซิร์ฟเวอร์แทน: "Pick another source or run the job on the server",
+  กดค้นหาอีกครั้งเพื่อเริ่มงานใหม่: "Run the search again to start a new job",
+  "เปิดแอป TrendRail Agent แล้วลองอีกครั้ง": "Open the TrendRail Agent and try again",
+  // search strip device mode (phase 5)
+  ตำแหน่งที่รัน: "Execution target",
+  รันบนเซิร์ฟเวอร์: "Run on the server",
+  รันบนอุปกรณ์ของฉัน: "Run on my computer",
+  ยังไม่มีอุปกรณ์ที่จับคู่: "No paired devices yet",
+  "ยังไม่มีอุปกรณ์ที่จับคู่ — จับคู่ก่อนหรือเลือกเซิร์ฟเวอร์":
+    "No paired device yet — pair one first or run on the server.",
+  เลือกอุปกรณ์ก่อนค้นหา: "Select a device before searching.",
+  "อุปกรณ์ที่เลือกถูกเพิกถอนแล้ว — เลือกเครื่องอื่น": "The selected device was revoked — choose another one.",
+  "อุปกรณ์ที่เลือกหยุดชั่วคราว — กดทำงานต่อใน Settings ก่อนค้นหา":
+    "The selected device is paused — resume it in Settings before searching.",
+  "อุปกรณ์ที่เลือกออฟไลน์อยู่ — งานจะรอในคิวจนกว่าจะเปิดเครื่อง":
+    "The selected device is offline — the job waits in the queue until it wakes up.",
+  "อุปกรณ์ที่เลือกออนไลน์อยู่ พร้อมรับงาน": "The selected device is online and ready.",
+  งานจะรันบนอุปกรณ์ที่เลือก: "The job runs on the selected computer.",
 };
 
 export function tr(lang: Lang, thai: string): string {

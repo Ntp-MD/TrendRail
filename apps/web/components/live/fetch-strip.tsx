@@ -3,7 +3,7 @@
 import { type FormEvent, useRef, useState } from "react";
 
 import { enqueueFetch } from "@/app/live/actions";
-import { T } from "@/components/i18n/language-provider";
+import { T, useT } from "@/components/i18n/language-provider";
 import { SearchPendingOverlay } from "@/components/live/search-pending-overlay";
 import { type FetchSource, SOURCE_PIPELINE_NOTE } from "@/lib/data/sources";
 import {
@@ -27,11 +27,46 @@ export function FetchStrip({
   profiles?: Profile[];
   enabled?: boolean;
   preview?: boolean;
-  devices?: Array<{ id: string; label: string }>;
+  /** Paired devices with the assigned device's own heartbeat state, when known. */
+  devices?: Array<{
+    id: string;
+    label: string;
+    online?: boolean;
+    paused?: boolean;
+    revoked?: boolean;
+  }>;
 }) {
+  const t = useT();
   const [recents, setRecents] = useState<RecentSearch[]>(() => readRecentSearches());
+  const [target, setTarget] = useState("server");
+  const [deviceId, setDeviceId] = useState(devices[0]?.id ?? "");
   const detailsRef = useRef<HTMLDetailsElement>(null);
   const keywordRef = useRef<HTMLInputElement>(null);
+  const selectedDevice = devices.find((device) => device.id === deviceId) ?? null;
+
+  function deviceStateLabel(device: (typeof devices)[number]): string {
+    if (device.revoked) return t("เพิกถอนแล้ว");
+    if (device.paused) return t("หยุดชั่วคราว");
+    if (device.online === true) return t("ออนไลน์");
+    if (device.online === false) return t("ออฟไลน์");
+    return "";
+  }
+
+  /** Display-only state; the server still validates scope and target at submit time. */
+  function deviceModeHint(): string {
+    const stayAwake = t("คอมพิวเตอร์ต้องเปิดอยู่และเชื่อมต่ออินเทอร์เน็ตจนกว่าค้นหาจะเสร็จ");
+    if (!devices.length) return t("ยังไม่มีอุปกรณ์ที่จับคู่ — จับคู่ก่อนหรือเลือกเซิร์ฟเวอร์");
+    if (!selectedDevice) return t("เลือกอุปกรณ์ก่อนค้นหา");
+    if (selectedDevice.revoked) return t("อุปกรณ์ที่เลือกถูกเพิกถอนแล้ว — เลือกเครื่องอื่น");
+    if (selectedDevice.paused) {
+      return `${t("อุปกรณ์ที่เลือกหยุดชั่วคราว — กดทำงานต่อใน Settings ก่อนค้นหา")} ${stayAwake}`;
+    }
+    if (selectedDevice.online === false) {
+      return `${t("อุปกรณ์ที่เลือกออฟไลน์อยู่ — งานจะรอในคิวจนกว่าจะเปิดเครื่อง")} ${stayAwake}`;
+    }
+    if (selectedDevice.online === undefined) return `${t("งานจะรันบนอุปกรณ์ที่เลือก")} ${stayAwake}`;
+    return `${t("อุปกรณ์ที่เลือกออนไลน์อยู่ พร้อมรับงาน")} ${stayAwake}`;
+  }
 
   function fillRecent(keyword: string) {
     if (detailsRef.current) detailsRef.current.open = false;
@@ -169,30 +204,47 @@ export function FetchStrip({
           <label htmlFor="executionTarget">
             <T th="ตำแหน่งที่รัน" />
           </label>
-          <select id="executionTarget" name="executionTarget" defaultValue="server">
+          <select
+            id="executionTarget"
+            name="executionTarget"
+            value={target}
+            onChange={(event) => setTarget(event.target.value)}
+          >
             <option value="server">
               <T th="รันบนเซิร์ฟเวอร์" />
             </option>
-            {devices.map((device) => (
-              <option key={device.id} value="device">
-                {device.label}
-              </option>
-            ))}
+            <option value="device">
+              <T th="รันบนอุปกรณ์ของฉัน" />
+            </option>
           </select>
         </div>
         <div className="field">
           <label htmlFor="deviceId">
-            <T th="รหัสอุปกรณ์" />
+            <T th="เลือกอุปกรณ์" />
           </label>
-          <input id="deviceId" name="deviceId" list="paired-devices" placeholder="Device ID" />
-          <datalist id="paired-devices">
-            {devices.map((device) => (
-              <option key={device.id} value={device.id}>
-                {device.label}
-              </option>
-            ))}
-          </datalist>
+          <select
+            id="deviceId"
+            name="deviceId"
+            value={deviceId}
+            onChange={(event) => setDeviceId(event.target.value)}
+            disabled={target !== "device" || devices.length === 0}
+          >
+            {devices.length === 0 ? <option value="">{t("ยังไม่มีอุปกรณ์ที่จับคู่")}</option> : null}
+            {devices.map((device) => {
+              const state = deviceStateLabel(device);
+              return (
+                <option key={device.id} value={device.id}>
+                  {state ? `${device.label} · ${state}` : device.label}
+                </option>
+              );
+            })}
+          </select>
         </div>
+        {target === "device" ? (
+          <p className="src-detail src-note" role="status" aria-live="polite">
+            {deviceModeHint()}
+          </p>
+        ) : null}
         <div className="field">
           <label htmlFor="freshDays">Fresh</label>
           <select id="freshDays" name="fresh" defaultValue="30">
