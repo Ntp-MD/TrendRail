@@ -16,7 +16,7 @@ How TrendRail is built, configured, and run. Derived from the current tree. No `
 - **live**: `LIVE_RETIRED=1` sends everything except `/retired` and `/api/health` to `/retired`. Keep `/api/health` green. Rollback (`LIVE_RETIRED!=1`) sends `/` to `/live`, blocks writes with 403, gates `/live/settings*`, `/live/trash*`, edit and share routes, and uses live read views via `LIVE_READ_ANON`.
 - **prod**: missing `SUPABASE_USER_ID` or Supabase public config gives 503. Unexpected auth errors give 503. No user gives 401 for writes and a redirect to `/login` for reads. Access requires owner or active workspace membership when `WORKSPACES_ENABLED=1`; `/live/join/*` is exempt. Fails closed.
 
-`/` is not in the auth matcher. In prod it renders `apps/web/app/page.tsx`; in mockup and live it redirects to `/live`.
+`/` is in the auth matcher. A `beforeFiles` rewrite maps `/` to `/live` internally in every variant. In prod an unauthenticated `/` redirects to `/login`; in mockup it serves the fixture dashboard without login; in live the retired branch redirects `/` to `/live`.
 
 Live rollback only: `LIVE_RETIRED=0` serves read-only `/live`, `LIVE_READ_ANON=1` uses the anon key with `live_items` / `live_source_status` views. Never merge variants or put service credentials in mockup or live.
 
@@ -49,9 +49,9 @@ Never force-push. Keep secrets out of commits. The three deployments share one U
 
 ## Local development
 
-`npm run dev` / `npm run dev:prod` starts a single Next process on port 3000 and requires root `.env.local`. It uses `distDir=".next-local-prod"` and serves the authenticated app at `/live`.
+Two local Next processes can run at the same time. `npm run dev:mockup` serves fixtures on `http://127.0.0.1:3000/` with `distDir=".next-mockup"`. `npm run dev:prod -- 3001` serves the authenticated production-backed app on `http://127.0.0.1:3001/` with `distDir=".next-local-prod"` and root `.env.local`. Each port opens directly on its dashboard through the internal `/` → `/live` rewrite. There is no `/mock` proxy or path-based variant. `scripts/dev.mjs` sets `NEXT_PUBLIC_SITE_URL` from the chosen port so login callbacks resolve; Supabase Auth must allow `http://localhost:3001/auth/callback` as a redirect URL.
 
-`npm run dev:mockup` starts the fixture process instead, also on port 3000, with no basePath and `distDir=".next-mockup"`. Stop the prod server before starting the mockup server; only one variant runs at a time. There is no second port and no `/mock` rewrite. `scripts/dev-env.mjs` blanks `SUPABASE_*`, `NEXT_PUBLIC_SUPABASE_*`, `VERCEL_*`, and `E2E_PROD_*` in the mockup process.
+`scripts/dev-env.mjs` blanks `SUPABASE_*`, `NEXT_PUBLIC_SUPABASE_*`, `VERCEL_*`, and `E2E_PROD_*` in the mockup process, so that process cannot reach the database even while prod runs beside it.
 
 The Python API also serves the legacy static UI: `python backend/server.py` binds `127.0.0.1:8000`, serving `/` and `/live` from `legacy/`. It is local-only and separate from the Next `live` variant.
 
