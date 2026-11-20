@@ -23,6 +23,10 @@ export const EN: Record<string, string> = {
   อุปกรณ์ที่จับคู่แล้ว: "Paired devices",
   เลือกอุปกรณ์: "Choose device",
   ต้องเข้าสู่ระบบใหม่: "Needs sign-in",
+  เชื่อถือคอมพิวเตอร์เครื่องนี้: "Trust this computer",
+  "ป้อนรหัสจับคู่ 8 หลัก": "Enter the 8-digit pairing code",
+  "จับคู่เครื่องนี้": "Pair this device",
+  รหัสจับคู่: "Pairing code",
   เริ่มค้นหาด้วยตนเอง: "Manual search",
   ค้นหาเพื่อเก็บข้อมูลตามคีย์เวิร์ดและช่องทางที่เลือก:
     "Search to collect content for the selected keyword and sources.",

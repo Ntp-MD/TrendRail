@@ -12,6 +12,32 @@ export type ApprovalSession = {
 
 export type ApprovalScope = { userId: string; workspaceId: string; deviceId: string };
 
+type PreviewArgs = {
+  lookup: (codeHash: string) => Promise<{ label: string; workspaceId: string } | null>;
+  hash: (code: string) => string;
+  session: ApprovalSession;
+  code: string;
+};
+
+/** Show what is about to be approved, without ever returning the polling secret. */
+export async function previewPairing(
+  args: PreviewArgs,
+): Promise<{ ok: true; label: string; workspaceId: string } | { ok: false; reason: string }> {
+  const code = args.code.trim();
+  if (!/^\d{8}$/.test(code)) return { ok: false, reason: "invalid_code" };
+  if (!args.session.membershipActive || !args.session.workspaceId) {
+    return { ok: false, reason: "no_membership" };
+  }
+  if (!args.session.permissions.includes("collect.run")) {
+    return { ok: false, reason: "permission_denied" };
+  }
+  const row = await args.lookup(args.hash(code));
+  if (!row || row.workspaceId !== args.session.workspaceId) {
+    return { ok: false, reason: "invalid_code" };
+  }
+  return { ok: true, label: row.label, workspaceId: row.workspaceId };
+}
+
 type ApprovalArgs = {
   approve: (code: string, scope: ApprovalScope) => Promise<ApprovalScope>;
   session: ApprovalSession;

@@ -26,7 +26,7 @@ function load(relativePath) {
   return loaded.exports;
 }
 
-const { approveForSession } = load("apps/web/lib/agent/approval.ts");
+const { approveForSession, previewPairing } = load("apps/web/lib/agent/approval.ts");
 
 const SESSION = {
   userId: "u1",
@@ -105,4 +105,42 @@ test("approval page action reads session, not a pasted device id", () => {
   assert.match(page, /approveForSession/);
   assert.match(page, /getVerifiedUser/);
   assert.match(page, /getWorkspaceContext/);
+});
+
+test("pairing preview shows the device label without exposing the secret", async () => {
+  const preview = await previewPairing({
+    lookup: async (codeHash) =>
+      codeHash === "hash-ok" ? { label: "Office PC", workspaceId: "w1" } : null,
+    hash: () => "hash-ok",
+    session: deps().session,
+    code: "12345678",
+  });
+  assert.equal(preview.ok, true);
+  assert.equal(preview.label, "Office PC");
+  assert.equal(preview.workspaceId, "w1");
+  assert.equal(JSON.stringify(preview).includes("polling"), false);
+
+  const missing = await previewPairing({
+    lookup: async () => null,
+    hash: () => "hash-missing",
+    session: deps().session,
+    code: "12345678",
+  });
+  assert.equal(missing.ok, false);
+  assert.match(missing.reason, /invalid_code/);
+});
+
+test("approval page copy is translated and renders a preview", () => {
+  const page = fs.readFileSync(path.join(ROOT, "apps/web/app/join/device/page.tsx"), "utf8");
+  assert.match(page, /<T th=/);
+  assert.match(page, /previewPairing/);
+  const i18n = fs.readFileSync(path.join(ROOT, "apps/web/lib/i18n.ts"), "utf8");
+  for (const [thai, english] of [
+    ["เชื่อถือคอมพิวเตอร์เครื่องนี้", "Trust this computer"],
+    ["ป้อนรหัสจับคู่ 8 หลัก", "Enter the 8-digit pairing code"],
+    ["จับคู่เครื่องนี้", "Pair this device"],
+  ]) {
+    assert.ok(i18n.includes(thai), `missing Thai source: ${thai}`);
+    assert.ok(i18n.includes(english), `missing English mapping: ${english}`);
+  }
 });
