@@ -1,19 +1,12 @@
 # dev screenshots, not part of the site
 screenshots/
-baseline-screenshots/
-shots/
-.tmp-shots/
-# tasteskill checker artifacts (browser profiles, audit logs)
-.taste-skill/
 # installed skills (machine-only, keep on disk)
 
 # runtime caches created by server.py
 /data/
-legacy/assets/*.jpg
 sessions/
 __pycache__/
 .ruff_cache/
-.pytest_cache/
 # Supabase secrets (service role key, owner uuid)
 .env.local
 .env
@@ -23,23 +16,14 @@ apps/web/.next/
 apps/web/.next-mockup/
 apps/web/.next-local-prod/
 apps/worker/dist/
-.playwright-mcp
 *.tsbuildinfo
 
 .vercel
 # never commit secrets or ad-hoc env copies (.env.example stays tracked)
 .env*
 !.env.example
-# local Playwright CLI logs and generated screenshots
-.playwright-cli/
-/output/
-# sandbox workaround artifacts (temporary Next server).tmp-next-dev.mjs.tmp-smoke/
-.tmp-next-dev.mjs
-.tmp-smoke/
-.tmp-screenshots/
 # Supabase CLI link/cache artifacts
 supabase/.temp/
 # raw prod dump used to regenerate the mockup fixtures (local-only intermediate;
 # the committed apps/web/lib/mock/fixtures.ts is the reproducible output)
 scripts/prod-snapshot.json
-/.qoder/settings.local.json
