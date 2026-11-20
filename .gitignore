@@ -27,3 +27,8 @@ supabase/.temp/
 # raw prod dump used to regenerate the mockup fixtures (local-only intermediate;
 # the committed apps/web/lib/mock/fixtures.ts is the reproducible output)
 scripts/prod-snapshot.json
+# Windows agent packaging: build venv, PyInstaller work/output, checksums and installers
+packaging/.venv/
+packaging/build/
+packaging/dist/
+packaging/output/

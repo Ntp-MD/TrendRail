@@ -1,0 +1,21 @@
+# Build-only Python requirements for the Windows TrendRail Agent package.
+#
+# These packages are installed into the isolated build virtual environment
+# (packaging/.venv) by scripts/package_agent.ps1. They are never runtime requirements of
+# the API or worker, and nothing here is imported by backend/device_agent at run time
+# beyond Playwright itself, which the application already needs locally.
+#
+# Versions were checked against the vendor sources on 2026-11-20:
+#   PyInstaller 6.22.3 is the current stable release on PyPI
+#   (https://pypi.org/pypi/pyinstaller/json) and supports Python 3.8 through 3.15.
+#   Playwright stays on the repository runtime pin in requirements.txt (1.64.1) so the
+#   bundled Chromium matches the browser API the collectors were written against; PyPI
+#   currently offers 1.65.2. Playwright's PyInstaller guidance is at
+#   https://playwright.dev/python/docs/library#pyinstaller and the browser cache
+#   behavior used by the runtime hook is documented at
+#   https://playwright.dev/python/docs/browsers.
+#
+# Rebuild the pinned Chromium whenever these versions change: Playwright only works with
+# the browser build that matches the installed Playwright release.
+playwright==1.64.1
+pyinstaller==6.22.3
