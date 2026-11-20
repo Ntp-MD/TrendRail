@@ -8,11 +8,19 @@ export type PairingAuth = {
   exchangeToken: (pollingSecret: string) => Promise<Record<string, unknown>>;
 };
 
+export type RateCheck = (
+  store: unknown,
+  key: string,
+  now: number,
+  options: { limit: number; windowMs: number },
+) => Promise<{ allowed: boolean; retryAfter: number }> | { allowed: boolean; retryAfter: number };
+
 export type PairingHandlerDeps = {
   auth: PairingAuth;
-  rateStore: Map<string, { count: number; resetAt: number }>;
+  rateStore: unknown;
   now: () => number;
   rateOptions?: { limit: number; windowMs: number };
+  rateCheck?: RateCheck;
 };
 
 /**
@@ -27,7 +35,12 @@ export function createPairingHandler(deps: PairingHandlerDeps) {
   }) {
     const now = deps.now();
     const clientKey = request.headers.get("x-forwarded-for")?.trim() || "unknown";
-    const rate = checkRateLimit(deps.rateStore, clientKey, now, options);
+    const rate = await (deps.rateCheck ?? checkRateLimit)(
+      deps.rateStore as Map<string, { count: number; resetAt: number }>,
+      clientKey,
+      now,
+      options,
+    );
     if (!rate.allowed) return machineError(429, "rate_limited", rate.retryAfter);
 
     const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;

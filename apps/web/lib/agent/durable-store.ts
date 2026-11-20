@@ -4,7 +4,7 @@ export type RateLimitClient = {
   rpc: (
     name: string,
     args: Record<string, unknown>,
-  ) => Promise<{ data: { allowed: boolean; retry_after: number } | null; error: unknown }>;
+  ) => PromiseLike<{ data: { allowed: boolean; retry_after: number } | null; error: unknown }>;
 };
 
 export type RateLimitOptions = { limit: number; windowMs: number };

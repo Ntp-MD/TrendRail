@@ -4,14 +4,14 @@ import type { AgentStore, DeviceRow, PairingRow, TokenRow } from "./auth";
 
 type Row = Record<string, unknown>;
 
-type SupabaseLike = {
+export type SupabaseLike = {
   from: (table: string) => {
     select: (columns: string) => {
       eq: (
         column: string,
         value: unknown,
       ) => {
-        maybeSingle: () => Promise<{ data: Row | null; error: unknown }>;
+        maybeSingle: () => PromiseLike<{ data: Row | null; error: unknown }>;
         then: (
           resolve: (value: { data: Row[]; error: unknown }) => void,
           reject: (error: unknown) => void,
