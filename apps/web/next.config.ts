@@ -15,6 +15,9 @@ const nextConfig: NextConfig = {
       { source: "/app/dashboard.html", destination: "/live", permanent: false },
     ];
   },
+  async rewrites() {
+    return [{ source: "/", destination: "/live" }];
+  },
 };
 
 export default nextConfig;
