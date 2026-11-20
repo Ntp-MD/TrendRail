@@ -20,6 +20,9 @@ export const EN: Record<string, string> = {
   ไอเดียคอนเทนต์: "Content ideas",
   แผนคอนเทนต์: "Content plan",
   เก็บข้อมูล: "Collect content",
+  อุปกรณ์ที่จับคู่แล้ว: "Paired devices",
+  เลือกอุปกรณ์: "Choose device",
+  ต้องเข้าสู่ระบบใหม่: "Needs sign-in",
   เริ่มค้นหาด้วยตนเอง: "Manual search",
   ค้นหาเพื่อเก็บข้อมูลตามคีย์เวิร์ดและช่องทางที่เลือก:
     "Search to collect content for the selected keyword and sources.",
