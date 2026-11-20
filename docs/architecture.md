@@ -58,7 +58,7 @@ A job starts in the UI or Settings. The worker claims it, sets a lease, heartbea
 
 Three Vercel projects share the repository and the same UI: prod carries data and writes, mockup carries fixtures, and live is retired with a health endpoint kept green. There is no `vercel.json`; Vercel settings live in the dashboard. CI runs lint, format, tests, typechecks, and build but has no deploy step.
 
-Local development runs one Next process at a time on port 3000: `npm run dev`/`npm run dev:prod` serves the prod-backed app, and `npm run dev:mockup` serves the fixture-only dashboard instead. There is no second port and no `/mock` proxy. The Python API is separate on port 8000. Both workers run on the owner's machine; health monitoring treats an offline worker as a warning, not a failure.
+Local development runs two Next processes at the same time: `npm run dev:mockup` serves the fixture-only dashboard on port 3000, and `npm run dev:prod -- 3001` serves the prod-backed app on port 3001. An internal `/` → `/live` rewrite gives each port a clean root entry; there is no `/mock` proxy or path-based variant. The Python API is separate on port 8000. Both workers run on the owner's machine; health monitoring treats an offline worker as a warning, not a failure.
 
 ## Boundaries
 

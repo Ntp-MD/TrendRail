@@ -1,6 +1,6 @@
 # Mockup as a UX/UI audit surface
 
-The mockup is the fixture-only build of the same dashboard used in prod. It needs no login, no Supabase, and no workers, so it is the safe place to review layout, states, copy, and both languages. `npm run dev:mockup` runs it alone; `npm run dev` exposes it at `/mock`.
+The mockup is the fixture-only build of the same dashboard used in prod. It needs no login, no Supabase, and no workers, so it is the safe place to review layout, states, copy, and both languages. `npm run dev:mockup` serves it at `http://127.0.0.1:3000/`; the prod-backed app runs separately with `npm run dev:prod -- 3001` at `http://127.0.0.1:3001/`. There is no `/mock` origin or path prefix.
 
 ## Data layers
 
