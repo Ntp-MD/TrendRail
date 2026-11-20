@@ -52,6 +52,7 @@ TABLES = (
     "agent_pairings",
     "agent_devices",
     "agent_access_tokens",
+    "agent_source_connections",
     "agent_rate_limits",
 )
 PAGE = 1000

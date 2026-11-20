@@ -1,6 +1,11 @@
 # Customer device headless worker implementation plan
 
-Status: Planned. Implementation has not started.
+Status: Implemented through the fixture, local-runtime, and packaging-artifact level on
+2026-11-20. External verification (real-provider sessions, a clean Windows install from the
+generated installer, SQL execution on disposable PostgreSQL, and the authorized production
+pilot) is still open, so this file stays until those items close. Durable operating
+instructions now live in [architecture](../../architecture.md), [deployment](../../deploy.md)
+and [database](../../db.md).
 
 Build a Windows application, TrendRail Agent, that receives an authorized search job and runs a separate headless browser on the customer's computer. The application returns collected records through the TrendRail API. Customers install and pair it once; ordinary searches run without a visible browser window. The customer's computer supplies the processing power and network connection.
 
@@ -223,6 +228,26 @@ Unverified until exercised: real-provider collection success, headed-to-headless
 The owner supplies a disposable provider account or arranges an authorized customer pilot when live login verification is needed, and controls production rollout and public distribution. Complete all fixture, local build, and review work that does not depend on those inputs first.
 
 After the implementation is complete and verified, preserve durable instructions in [architecture](../../architecture.md), [deployment](../../deploy.md), [database](../../db.md), and relevant user documentation, then delete this finished plan.
+
+## Implementation status on 2026-11-20
+
+Phases 1 to 6 are implemented and covered by fixture, local-runtime, and packaging tests. Phase 7 is partially complete.
+
+Verified locally:
+
+- Shared versioned protocol (`backend/device_agent/protocol.json`) with TypeScript and Python bindings, limits, endpoints, source URL rules, and error vocabulary.
+- Device identity: append-only migrations, conditional pairing approval/consumption, DPAPI-protected durable credential, hashed short-lived access tokens with a per-device cap, revocation, durable rate limiting, and a machine API boundary exempted only on the exact routes in prod with the flag enabled.
+- Job targeting and fencing: `execution_target`, requester, device, per-claim attempt id, targeted atomic claim, renewal with cancellation acknowledgement, owner-worker and inline-runner exclusions, and one source-generalized completion transaction with digest receipts and replay.
+- Local runtime: pairing, credential storage, outbound client, supervised collection subprocess with process-tree cleanup and deadline, profile lock, heartbeat, claim/renew/complete loop, pending-receipt replay, local controls and CLI, logging redaction, and storage-free TikTok, Facebook Ads, and TikTok Ads collectors.
+- Product flow: device management (last seen, pause/resume, revoke, per-source readiness), server-or-device search choice, waiting/offline queue states, bilingual copy, and offline mockup previews.
+- Packaging artifacts: PyInstaller spec, runtime hook, isolated build script with artifact secret scanning and checksums, per-user Inno Setup installer with sign-in startup and profile-retention choice, and packaging tests. No build artifact is committed.
+
+Still outstanding, requiring environments this session did not have:
+
+- Real-provider collection and headed-to-headless session reuse for TikTok, Facebook Ads, and TikTok Ads.
+- Executable two-session PostgreSQL concurrency transcript on disposable local PostgreSQL.
+- Clean Windows user-profile install, pair, hidden collection, pause/restart/stop/revoke, upgrade, and uninstall from the generated installer; signing/distribution details.
+- Authorized production pilot with a real customer and a rollout/rollback rehearsal.
 
 ## Technical references
 

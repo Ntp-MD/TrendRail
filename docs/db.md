@@ -17,7 +17,7 @@ The Supabase CLI is pinned as a devDependency, so every machine uses the same ve
 - `npx supabase db query --remote=<ref> --file=supabase/migrations/<file>.sql --yes` — apply one migration to that project.
 - `supabase/.temp/` is gitignored. Migration files themselves are committed.
 
-Check the project ref against the `SUPABASE_URL` host in your local env before applying. Migrations from 2026-11-18 add `source_connections` and its `setup_kind` check.
+Check the project ref against the `SUPABASE_URL` host in your local env before applying. Migrations from 2026-11-18 add `source_connections` and its `setup_kind` check; migrations from 2026-11-20 add the customer device agent tables, functions, and job targeting columns described below.
 
 ## Core tables
 
@@ -31,7 +31,7 @@ Effective source CHECK: `youtube, gnews, tiktok, facebook, fbads, ttads, manual,
 
 **`source_status`** — primary key `(workspace_id, source)`, or `(user_id, source)` in legacy mode. Holds `checked_at`, `ok`, `count`, `error`. Effective source CHECK omits `manual` and includes `gdelt`.
 
-**`jobs`** — `id bigserial`, `user_id`, `workspace_id`, `kind`, `status`, `payload jsonb`, `progress`, `total`, `error`, `cancel_requested`, `created_at`, `started_at`, `finished_at`, plus `lease_owner`, `lease_until`, `attempts`, `schedule_key`. Kinds are `fetch` (default), `refresh_views`, `collect`. Statuses run `queued`, `running`, `done`, `error`, `cancelled`. Index `jobs_status_created_idx`. Service-role only.
+**`jobs`** — `id bigserial`, `user_id`, `workspace_id`, `kind`, `status`, `payload jsonb`, `progress`, `total`, `error`, `cancel_requested`, `created_at`, `started_at`, `finished_at`, plus `lease_owner`, `lease_until`, `attempts`, `schedule_key`. Device work adds `execution_target` (`server` default, `device`), `device_id`, `requested_by`, `attempt_id`, `error_reason`, and `completion_receipt jsonb`. Kinds are `fetch` (default), `refresh_views`, `collect`. Statuses run `queued`, `running`, `done`, `error`, `cancelled`. Index `jobs_status_created_idx`, a queued-device index, and a partial unique index that allows at most one running attempt per device. Service-role only.
 
 **`worker_status`** — singleton `id=1`, `last_seen`, `note`. Both workers heartbeat here. Service-role only.
 
@@ -95,6 +95,22 @@ Triggers enforce limits and invariants. `provision_workspace()` seeds system rol
 `createFetchJob`, `createRefreshJob`, and `createCollectJob` live in `apps/web/lib/data/jobs.ts`. `backend/collectors/job.py` validates collect payloads: only `mode='manual'`, keyword at most 120 characters, `max_records` from 1 to 100, quality rules version matching `QUALITY_RULES_VERSION`, and `dry_run` required when writes are disabled. `apps/web/lib/job-feedback.ts` defines terminal statuses. Cancel is limited to `collect` jobs that are queued or running.
 
 The Node worker (`apps/worker/src/index.ts`) claims `kind != collect`; the Python worker (`backend/collectors/worker.py`) claims `kind = collect`. Both recover expired leases, increment attempts on claim, honor `cancel_requested`, retry to `queued` until `WORKER_MAX_ATTEMPTS=3`, then mark `error`. No scheduler creates jobs; `schedule_key` is unused.
+
+## Customer device tables
+
+These tables back the optional customer device agent. Every one has RLS enabled with no anon/authenticated grants or policies; all access goes through the verified machine routes with the service role.
+
+**`agent_pairings`** — `id`, `code_hash`, `polling_secret_hash`, `device_label`, `created_at`, `expires_at`, `approved_at`, `consumed_at`, `exchanged_at`, plus the approved `user_id`, `workspace_id`, `device_id`. Unique on `code_hash` and on the polling-secret hash. Approval and exchange are conditional statements, so a replayed or expired code changes nothing.
+
+**`agent_devices`** — `id uuid`, `user_id`, `workspace_id`, `label`, `app_version`, `credential_hash`, `credential_expires_at`, `created_at`, `revoked_at`, `last_seen_at`, `paused`, `capabilities jsonb`. One row per paired installation; pause and presence live here, not on jobs.
+
+**`agent_access_tokens`** — `device_id` FK, `token_hash` unique, `created_at`, `expires_at`, `revoked_at`. Tokens are short-lived and hashed; the per-device cap revokes only the oldest live tokens, so an overlapping exchange keeps the current token valid.
+
+**`agent_source_connections`** — primary key `(device_id, source)`, with `state` (`ready`, `login_required`, `challenge`, `unsupported`, `unknown`), `reason_code`, `verified_at`, `updated_at`. Device-scoped readiness; the workspace-wide `source_connections` rows stay untouched.
+
+**`agent_rate_limits`** — `key`, `count`, `reset_at`, `updated_at`. Durable fixed-window counters for the unauthenticated machine entry points, using a transaction-level advisory lock.
+
+Privileged functions are `agent_approve_pairing`, `agent_consume_pairing`, `agent_issue_credential`, `agent_issue_token`, `agent_heartbeat`, `agent_set_source_state`, `agent_set_device_paused`, `agent_revoke_device`, `agent_claim_job`, `agent_complete_job`, and `agent_rate_limit`. All are `security definer` with `search_path = public, pg_temp`, revoked from `public`, and executable only by `service_role`. `agent_claim_job` fences device, requester, workspace, queued status, and the named job id. `agent_complete_job` locks the job, derives the source from the stored payload, validates item URLs per source, inserts with the existing workspace conflict key, stores a digest receipt, and returns a replay without writing.
 
 ## AI outputs
 

@@ -104,6 +104,7 @@ Variant, AI, collector, worker:
 - `WORKER_POLL_MS` — `2000` in `.env.example` and the Python worker, but `3000` in Node worker code
 - `WORKER_LEASE_MS` — `3600000`, both workers
 - `WORKER_MAX_ATTEMPTS` — `3`, both workers
+- `DEVICE_AGENT_ENABLED` — unset (disabled); `1` enables the `/api/agent/v1` machine routes and device job creation on prod only
 - `NEXT_PUBLIC_MOCKUP_URL` — mockup origin, demo link on the login page
 
 Internal vars set by tooling or platform: `NODE_ENV`, `TRENDRAIL_DEV_MODE`, `HOST`, `PORT`, `COMPUTERNAME` (worker id), `VERCEL_URL`, `VERCEL_PROJECT_PRODUCTION_URL`, `HEALTH_URLS`, `E2E_*`.
@@ -131,6 +132,39 @@ python -m backend.collectors.worker --once   # one tick
 It claims `kind=collect` jobs, scopes `db.workspace_id()` to the job's workspace, runs the connector dry-run, and writes collector records when `COLLECTOR_WRITE_ENABLED=1`. Lease, retry, and cancel mirror the Node worker.
 
 Both write the same `worker_status` row that `/api/health` reads.
+
+## Customer device agent
+
+The device agent is a per-user Windows application that runs browser searches on the customer's computer. It is disabled by default and does not run in this repository's workers. Keep `DEVICE_AGENT_ENABLED` unset until the migrations, the compatible owner-worker code, and a minimum agent version are deployed together.
+
+Rollout order:
+
+1. Apply the device migrations (`20261120000000` through `20261120000005`) with the service role.
+2. Deploy the web app with `DEVICE_AGENT_ENABLED` still unset. Machine routes answer `403 agent_disabled`.
+3. Update or drain owner Node and Python workers: their claim and lease-recovery queries must filter `execution_target = eq.server` before any device job exists.
+4. Enable `DEVICE_AGENT_ENABLED=1` on prod and pair one authorized device for the pilot.
+5. Create device jobs only for the source/version combinations demonstrated in the pilot.
+
+Building the agent: `scripts/package_agent.ps1` creates `packaging/.venv`, installs `requirements-agent-build.txt`, stages a Chromium build, runs PyInstaller with `packaging/TrendRailAgent.spec`, scans the artifact for credentials/runtime data, and writes SHA256 checksums. Add `-Installer` to build the per-user Inno Setup installer from `packaging/agent.iss` when ISCC is installed. Output stays under `packaging/dist/` and `packaging/output/` and is git-ignored. Full build and installer notes, signing requirements, and artifact layout are in `packaging/README.md`.
+
+Running the agent locally from source (development only):
+
+```
+python -m backend.device_agent pair       # prints the code and waits for approval
+python -m backend.device_agent run        # opens the local control window and polls for work
+python -m backend.device_agent run --no-ui
+```
+
+The runtime needs `TRENDRAIL_AGENT_ORIGIN`; `TRENDRAIL_AGENT_DATA_DIR` overrides the default `%LOCALAPPDATA%\TrendRailAgent`. These are customer-runtime variables, not server ones, so they live outside `.env.example`. It refuses to start if it inherits `SUPABASE_*`, `BROWSERLESS_TOKEN`, `GEMINI_API_KEY`, `INTEGRATION_KEY_SECRET`, or `DATABASE_URL`, so never launch it from a shell that has the server environment. The durable credential is encrypted with Windows DPAPI under `%LOCALAPPDATA%\TrendRailAgent`; profiles are one per pairing and source. In the dashboard, Settings lists paired devices with last-seen, pause/resume, revoke, and per-source readiness, and Search Now offers server or one named device for a single-keyword, single-source browser search.
+
+Recovery:
+
+- An offline or paused device keeps its queued job waiting; the server and the UI report it as waiting, never running, and never switch it to the server path.
+- A login-required or challenged source pauses that device's queued work until the customer reconnects the source in the local controls.
+- A revoked device, removed membership, or expired 30-day credential fails closed; the customer re-pairs. Completed items and receipts are preserved.
+- To roll back, unset `DEVICE_AGENT_ENABLED`. New pairings, claims, and renewals stop; revoke devices through Settings so running attempts are invalidated and queued device work is cancelled explicitly. Leave the additive migrations in place and keep completed receipts.
+
+Verification outstanding before an external release: a clean Windows user-profile install from the generated installer, pairing and hidden collection against the packaged app with the bundled Chromium, pause/resume/stop/restart/uninstall behavior, signed-artifact and SmartScreen behavior, and real-provider session behavior for each advertised source. A local build or a fixture pass does not close these items.
 
 ## Health
 
