@@ -1,9 +1,5 @@
 # TrendRail — agent instructions
 
-## Always-on skills
-
-`lean-agent` for smallest correct repo change. On in every project and every session. Read its file once at session start and after compaction; do not announce:
-
 ## Skill selection
 
 Global skills live at `.agents/skills/`. Zed exposes `name` + `description` in the catalog. Load on match; do not bulk-read. Call the `skill` tool with the exact name; `/name` or `@name` for manual use. Most specific match wins; project-local `.agents/skills/` overrides a global skill of the same name. No match, no skill. New or edited skills reach the next thread only. Zed Agent only.
