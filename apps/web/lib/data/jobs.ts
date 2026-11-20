@@ -11,6 +11,8 @@ export type FetchPayload = {
   sources?: string[];
   mode?: string;
   max_age_days?: number;
+  execution_target?: "server" | "device";
+  device_id?: string | null;
 };
 
 export type CollectPayload = {
@@ -48,7 +50,8 @@ async function createJob(
         .insert({
           user_id: userId,
           requested_by: userId,
-          execution_target: "server",
+          execution_target: payload.execution_target ?? "server",
+          device_id: payload.device_id ?? null,
           kind,
           payload,
           workspace_id: workspaceId,
@@ -60,7 +63,8 @@ async function createJob(
         .insert({
           user_id: userId,
           requested_by: userId,
-          execution_target: "server",
+          execution_target: payload.execution_target ?? "server",
+          device_id: payload.device_id ?? null,
           kind,
           payload,
         })

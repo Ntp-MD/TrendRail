@@ -14,6 +14,20 @@ export type AgentDevice = {
   workspaceId: string;
 };
 
+/** Assert that a named device belongs to the requester's active workspace. */
+export async function assertDeviceForSession(
+  deviceId: string,
+  session: DeviceSession,
+  lookup: (id: string) => Promise<AgentDevice | null>,
+): Promise<void> {
+  const device = await lookup(deviceId);
+  const allowed = await listDevicesForSession({
+    list: async () => (device ? [device] : []),
+    session,
+  });
+  if (!allowed.length) throw new Error("device not allowed");
+}
+
 /** List only devices bound to the active workspace; no membership means no read. */
 export async function listDevicesForSession(args: {
   list: () => Promise<AgentDevice[]>;

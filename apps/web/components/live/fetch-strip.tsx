@@ -21,11 +21,13 @@ export function FetchStrip({
   profiles = [],
   enabled = true,
   preview = false,
+  devices = [],
 }: {
   sources: FetchSource[];
   profiles?: Profile[];
   enabled?: boolean;
   preview?: boolean;
+  devices?: Array<{ id: string; label: string }>;
 }) {
   const [recents, setRecents] = useState<RecentSearch[]>(() => readRecentSearches());
   const detailsRef = useRef<HTMLDetailsElement>(null);
@@ -86,7 +88,9 @@ export function FetchStrip({
           {preview || recents.length === 0 ? null : (
             <details ref={detailsRef} className="recent-pop" aria-label="Recent searches">
               <summary>
-                <span><T th="ค้นหาล่าสุด" /></span>
+                <span>
+                  <T th="ค้นหาล่าสุด" />
+                </span>
                 <svg
                   viewBox="0 0 24 24"
                   fill="none"
@@ -160,6 +164,34 @@ export function FetchStrip({
             <option value="public">Public</option>
             <option value="session">Login session</option>
           </select>
+        </div>
+        <div className="field">
+          <label htmlFor="executionTarget">
+            <T th="ตำแหน่งที่รัน" />
+          </label>
+          <select id="executionTarget" name="executionTarget" defaultValue="server">
+            <option value="server">
+              <T th="รันบนเซิร์ฟเวอร์" />
+            </option>
+            {devices.map((device) => (
+              <option key={device.id} value="device">
+                {device.label}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="field">
+          <label htmlFor="deviceId">
+            <T th="รหัสอุปกรณ์" />
+          </label>
+          <input id="deviceId" name="deviceId" list="paired-devices" placeholder="Device ID" />
+          <datalist id="paired-devices">
+            {devices.map((device) => (
+              <option key={device.id} value={device.id}>
+                {device.label}
+              </option>
+            ))}
+          </datalist>
         </div>
         <div className="field">
           <label htmlFor="freshDays">Fresh</label>

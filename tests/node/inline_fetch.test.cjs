@@ -64,6 +64,8 @@ function deps({ mergeResult, collectErrors = [], claimSucceeds = true } = {}) {
   const mocks = {
     "@/lib/supabase/server": { supabaseAdmin: () => client },
     "@/lib/log-event": { logEvent: () => {} },
+    "@/lib/agent/devices": { assertDeviceForSession: async () => {} },
+    "@/lib/agent/scope": { validateDeviceScope: () => ({ ok: true }) },
     "./merge": { mergeItems: async () => mergeResult },
     "./sources": {
       collectYoutube: async () => ({
@@ -200,6 +202,13 @@ function dispatchHarness() {
       },
     },
     "@/lib/log-event": { logEvent: () => {} },
+    "@/lib/agent/devices": { assertDeviceForSession: async () => {} },
+    "@/lib/agent/scope": { validateDeviceScope: () => ({ ok: true }) },
+    "@/lib/supabase/server": {
+      supabaseAdmin: () => ({
+        from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => null }) }) }),
+      }),
+    },
     "@/lib/toast": { flashToast: async () => {} },
     "@/lib/variant": { assertWritable: () => {} },
     "@/lib/workspaces/scoped": {

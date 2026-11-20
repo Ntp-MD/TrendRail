@@ -7,6 +7,7 @@ import { GetStartedCard } from "@/components/live/get-started";
 import { formatScore, ItemRows } from "@/components/live/item-rows";
 import { NewSinceVisit } from "@/components/live/new-since";
 import { SubmitButton } from "@/components/submit-button";
+import { listDevicesForSession } from "@/lib/agent/devices";
 import { generateConclusion, generateSwotAction, regenerateConclusion } from "@/lib/ai/actions";
 import { conclusionScopeKey, getBusinessProfile, getConclusion, getSwot } from "@/lib/ai/store";
 import { getSummary, listProfiles, sourceLabel } from "@/lib/data/live";
@@ -17,6 +18,7 @@ import { tr, trTemplate } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n-server";
 import { getIntegrationSettings } from "@/lib/integrations/settings";
 import { MOCK_INTEGRATION_SETTINGS, MOCK_SOURCE_CONNECTIONS } from "@/lib/mock/fixtures";
+import { supabaseAdmin } from "@/lib/supabase/server";
 import type { Profile } from "@/lib/types";
 import { appVariant, isWritable } from "@/lib/variant";
 import { getWorkspaceContext } from "@/lib/workspaces/context";
@@ -151,6 +153,27 @@ export default async function OverviewPage({
   // SWOT shares the conclusion scope fingerprint; the profile nudge shows when
   // no profile is saved (generation still works — generic fallback).
   const workspaceContext = await getWorkspaceContext();
+  const pairedDevices = writable
+    ? await listDevicesForSession({
+        list: async () => {
+          const { data } = await supabaseAdmin()
+            .from("agent_devices")
+            .select("id,label,user_id,workspace_id");
+          return ((data ?? []) as Array<Record<string, unknown>>).map((row) => ({
+            id: String(row.id),
+            label: String(row.label ?? "Unnamed device"),
+            ownerUserId: String(row.user_id ?? ""),
+            workspaceId: String(row.workspace_id ?? ""),
+          }));
+        },
+        session: {
+          userId: workspaceContext.accountId ?? "",
+          workspaceId: workspaceContext.workspace?.workspaceId ?? null,
+          membershipActive: Boolean(workspaceContext.workspace),
+          isOwner: Boolean(workspaceContext.workspace?.isOwner),
+        },
+      })
+    : [];
   const [swot, businessProfile] = await Promise.all([getSwot(aiScopeKey), getBusinessProfile()]);
   // Get Started checklist: item presence comes from the summary already loaded.
   const startProgress = await getStartProgress(data.total > 0);
@@ -177,7 +200,13 @@ export default async function OverviewPage({
       <h2 className="visually-hidden">
         <T th="ภาพรวม" />
       </h2>
-      <FetchStrip sources={pickerList} profiles={profiles} enabled={writable} preview={preview} />
+      <FetchStrip
+        sources={pickerList}
+        profiles={profiles}
+        enabled={writable}
+        preview={preview}
+        devices={pairedDevices}
+      />
       {sp.error === "keyword" ? (
         <div className="status err">
           <T th="กรุณาพิมพ์ keyword ก่อนกดค้นหา" />

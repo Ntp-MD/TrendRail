@@ -1,0 +1,123 @@
+// Device selector: the form offers server or a named device; the server enforces the scope.
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const Module = require("node:module");
+const path = require("node:path");
+const test = require("node:test");
+const ts = require("typescript");
+
+const ROOT = path.resolve(__dirname, "..", "..");
+
+function load(relativePath, mocks = {}) {
+  const filename = path.join(ROOT, relativePath);
+  const compiled = ts.transpileModule(fs.readFileSync(filename, "utf8"), {
+    compilerOptions: {
+      module: ts.ModuleKind.CommonJS,
+      target: ts.ScriptTarget.ES2022,
+      esModuleInterop: true,
+    },
+  }).outputText;
+  const loaded = new Module(filename, module);
+  const moduleRequire = Module.createRequire(filename);
+  loaded.filename = filename;
+  loaded.paths = module.paths;
+  loaded.require = (id) => {
+    if (Object.hasOwn(mocks, id)) return mocks[id];
+    if (id === "server-only") return {};
+    return moduleRequire(id);
+  };
+  loaded._compile(compiled, filename);
+  return loaded.exports;
+}
+
+function actionMocks(calls) {
+  return {
+    "next/cache": { revalidatePath: () => {} },
+    "next/navigation": { redirect: () => { throw new Error("redirect"); } },
+    "next/server": { after: (fn) => calls.after.push(fn) },
+    "@/lib/collect/run-fetch": { runInlineFetch: async () => calls.inline++ },
+    "@/lib/data/jobs": {
+      createFetchJob: async (payload) => {
+        calls.payloads.push(payload);
+        return 9;
+      },
+    },
+    "@/lib/log-event": { logEvent: () => {} },
+    "@/lib/supabase/server": {
+      supabaseAdmin: () => ({
+        from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => null }) }) }),
+      }),
+    },
+    "@/lib/toast": { flashToast: async () => {} },
+    "@/lib/variant": { assertWritable: () => {} },
+    "@/lib/workspaces/scoped": {
+      requireWorkspacePermission: async () => {},
+      writeScope: async () => ({ workspaceId: "w1", ownerId: "u1" }),
+    },
+    "@/lib/agent/scope": {
+      validateDeviceScope: (input) => {
+        calls.scopes.push(input);
+        if (input.executionTarget !== "device") return { ok: true };
+        if (input.sources.length !== 1) return { ok: false, reason: "single_source" };
+        return { ok: true };
+      },
+    },
+    "@/lib/agent/devices": {
+      assertDeviceForSession: async (id) => {
+        calls.devices.push(id);
+        if (id !== "d1") throw new Error("device not allowed");
+      },
+    },
+  };
+}
+
+function form(fields) {
+  return { get: (key) => fields[key] ?? null, getAll: (key) => fields[key] ?? [] };
+}
+
+test("device selection stamps target, device and requester on the job", async () => {
+  const calls = { after: [], inline: 0, payloads: [], scopes: [], devices: [] };
+  const { enqueueFetch } = load("apps/web/app/live/actions.ts", actionMocks(calls));
+  await assert.rejects(
+    enqueueFetch(
+      form({
+        q: "AI",
+        src: ["tiktok"],
+        mode: "public",
+        fresh: "30",
+        executionTarget: "device",
+        deviceId: "d1",
+      }),
+    ),
+    /redirect/,
+  );
+  assert.deepEqual(calls.devices, ["d1"]);
+  assert.equal(calls.payloads[0].execution_target, "device");
+  assert.equal(calls.payloads[0].device_id, "d1");
+  assert.equal(calls.inline, 0, "device jobs must not run inline");
+});
+
+test("an invalid device scope is rejected before creating a job", async () => {
+  const calls = { after: [], inline: 0, payloads: [], scopes: [], devices: [] };
+  const { enqueueFetch } = load("apps/web/app/live/actions.ts", actionMocks(calls));
+  await assert.rejects(
+    enqueueFetch(
+      form({
+        q: "AI",
+        src: ["tiktok", "youtube"],
+        executionTarget: "device",
+        deviceId: "d1",
+      }),
+    ),
+    /redirect/,
+  );
+  assert.equal(calls.payloads.length, 0);
+  assert.equal(calls.devices.length, 0);
+});
+
+test("the fetch strip offers server and named devices", () => {
+  const src = fs.readFileSync(path.join(ROOT, "apps/web/components/live/fetch-strip.tsx"), "utf8");
+  assert.match(src, /executionTarget/);
+  assert.match(src, /deviceId/);
+  assert.match(src, /<T th=/);
+});

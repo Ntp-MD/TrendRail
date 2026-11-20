@@ -41,7 +41,7 @@ test("overview page derives the picker enable map from settings in both variants
   assert.match(page, /getIntegrationSettings\(workspaceId\)/, "prod reads workspace settings");
   assert.match(page, /MOCK_INTEGRATION_SETTINGS/, "mockup uses fixture settings");
   assert.match(page, /pickerSources\(statuses, enabled\)/, "the enable map reaches the picker");
-  assert.match(page, /<FetchStrip sources=\{pickerList\}/, "the picker feeds Search Now");
+  assert.match(page, /<FetchStrip\s+sources=\{pickerList\}/, "the picker feeds Search Now");
   assert.doesNotMatch(
     page,
     /getIntegrationSettings\(await activeWorkspaceId\(\)\)/,
