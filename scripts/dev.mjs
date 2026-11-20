@@ -66,9 +66,9 @@ process.on("SIGINT", () => stop(130, "SIGINT"));
 process.on("SIGTERM", () => stop(143));
 
 if (mode === "prod") {
-  start(port, {
-    ...makeDevEnv("prod", process.env, [readFileSync(prodEnvFile, "utf8")]),
-  });
+  const env = makeDevEnv("prod", process.env, [readFileSync(prodEnvFile, "utf8")]);
+  env.NEXT_PUBLIC_SITE_URL = `http://localhost:${port}`;
+  start(port, env);
 } else {
   start(port, loadMockupEnv());
 }
