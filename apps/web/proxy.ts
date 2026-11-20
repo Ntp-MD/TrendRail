@@ -4,6 +4,25 @@ import { loginPath } from "@/lib/auth/next";
 import { canAccess, isOwner } from "@/lib/auth/owner";
 import { appVariant } from "@/lib/variant-core";
 
+/** Exact machine routes only: no broad prefix exemption for future /api paths. */
+const AGENT_MACHINE_PATHS = new Set([
+  "/api/agent/v1/pairing/start",
+  "/api/agent/v1/pairing/token",
+  "/api/agent/v1/token",
+  "/api/agent/v1/heartbeat",
+  "/api/agent/v1/source-ready",
+  "/api/agent/v1/claim",
+  "/api/agent/v1/renew",
+  "/api/agent/v1/complete",
+]);
+
+function agentMachineResponse(status: number, code: string): Response {
+  return new Response(JSON.stringify({ error: code }), {
+    status,
+    headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
+  });
+}
+
 function needsAuth(pathname: string): boolean {
   if (pathname === "/api/health") return false;
   if (pathname === "/api/share" || pathname.startsWith("/api/share/")) return false;
@@ -69,6 +88,18 @@ export async function proxy(request: NextRequest) {
 async function handleRequest(request: NextRequest, requestId: string) {
   const { pathname } = request.nextUrl;
   const app = appVariant();
+
+  // Machine endpoints authenticate with their own device credential. Reject them before
+  // any Supabase client is created in mockup/live, and only exempt the exact allowlist.
+  if (pathname.startsWith("/api/agent/v1/")) {
+    if (app !== "prod" || process.env.DEVICE_AGENT_ENABLED !== "1") {
+      return agentMachineResponse(403, "agent_disabled");
+    }
+    if (!AGENT_MACHINE_PATHS.has(pathname)) {
+      return agentMachineResponse(404, "unknown_agent_route");
+    }
+    return NextResponse.next();
+  }
 
   if (app === "mockup") {
     // Mockup serves /live/* from fixtures with no login and no Supabase: every data
