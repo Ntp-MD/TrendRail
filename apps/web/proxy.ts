@@ -7,7 +7,12 @@ import { appVariant } from "@/lib/variant-core";
 function needsAuth(pathname: string): boolean {
   if (pathname === "/api/health") return false;
   if (pathname === "/api/share" || pathname.startsWith("/api/share/")) return false;
-  return pathname === "/live" || pathname.startsWith("/live/") || pathname.startsWith("/api/");
+  return (
+    pathname === "/" ||
+    pathname === "/live" ||
+    pathname.startsWith("/live/") ||
+    pathname.startsWith("/api/")
+  );
 }
 
 /**

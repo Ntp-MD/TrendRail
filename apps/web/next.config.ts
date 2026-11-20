@@ -16,7 +16,7 @@ const nextConfig: NextConfig = {
     ];
   },
   async rewrites() {
-    return [{ source: "/", destination: "/live" }];
+    return { beforeFiles: [{ source: "/", destination: "/live" }] };
   },
 };
 

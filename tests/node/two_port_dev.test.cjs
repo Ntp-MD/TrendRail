@@ -10,8 +10,8 @@ test("root is rewritten to the live dashboard", () => {
   assert.match(nextConfig, /async rewrites\(\)/, "next.config must declare rewrites");
   assert.match(
     nextConfig,
-    /source:\s*"\/"\s*,\s*destination:\s*"\/live"/,
-    "the root must rewrite internally to /live",
+    /beforeFiles:\s*\[\s*\{\s*source:\s*"\/"\s*,\s*destination:\s*"\/live"/,
+    "the root rewrite must run before the filesystem so it overrides the / page",
   );
 });
 
@@ -22,4 +22,22 @@ test("prod dev derives the site URL from the chosen port", () => {
     devScript.includes("env.NEXT_PUBLIC_SITE_URL = `http://localhost:${port}`"),
     "prod site URL must follow the dev port",
   );
+});
+
+const proxySource = fs.readFileSync(path.join(root, "apps/web/proxy.ts"), "utf8");
+
+test("root is gated by the proxy auth check", () => {
+  assert.match(
+    proxySource,
+    /pathname === "\/"\s*\|\|\s*pathname === "\/live"/,
+    "the rewritten root must pass through the same auth gate as /live",
+  );
+});
+
+const agents = fs.readFileSync(path.join(root, "AGENTS.md"), "utf8");
+
+test("agent instructions document both dev ports", () => {
+  assert.match(agents, /npm run dev:mockup/, "mockup command must be documented");
+  assert.match(agents, /npm run dev:prod -- 3001/, "prod-on-3001 command must be documented");
+  assert.doesNotMatch(agents, /There is no second port/, "old one-port rule must be removed");
 });
