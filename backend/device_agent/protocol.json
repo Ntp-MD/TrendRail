@@ -1,0 +1,21 @@
+{
+  "protocol_version": 1,
+  "description": "Single versioned source for TrendRail Agent limits and enums.",
+  "limits": {
+    "max_records": 100,
+    "completion_body_bytes": 1048576,
+    "collection_deadline_seconds": 300,
+    "claim_lease_seconds": 120,
+    "renew_every_seconds": 15,
+    "offline_after_seconds": 60,
+    "idle_poll_seconds": 5,
+    "idle_poll_max_seconds": 30,
+    "failure_backoff_max_seconds": 60,
+    "max_attempts": 3,
+    "pairing_expiry_seconds": 600,
+    "access_token_ttl_seconds": 600,
+    "device_credential_ttl_days": 30
+  },
+  "supported_sources": ["tiktok", "fbads", "ttads"],
+  "job_kinds": ["fetch"]
+}
