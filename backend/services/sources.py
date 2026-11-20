@@ -7,6 +7,7 @@ one. Every function is fail-soft and reports through progress stages.
 from __future__ import annotations
 
 import json
+import os
 import re
 import urllib.parse
 import urllib.request
@@ -176,9 +177,77 @@ def _pw_locked():
         yield
 
 
+class _PwRemoteCtx:
+    """Adapt a CDP browser's default context to the persistent-context interface callers use."""
+
+    def __init__(self, browser):
+        self._browser = browser
+        self._context = browser.contexts[0]
+
+    def new_page(self):
+        return self._context.new_page()
+
+    def close(self):
+        self._browser.close()
+
+
+def _bless_api(method: str, origin: str, path: str, token: str, payload=None):
+    """Small REST helper for Browserless profile management (server-only token)."""
+    url = f"https://{origin}{path}?token={token}"
+    data = json.dumps(payload).encode() if payload is not None else None
+    request = urllib.request.Request(
+        url,
+        data=data,
+        method=method,
+        headers={"Content-Type": "application/json"} if data else {},
+    )
+    with urllib.request.urlopen(request, timeout=runtime.PW_TIMEOUT_MS) as response:
+        body = response.read().decode()
+        return json.loads(body) if body else {}
+
+
+def _pw_remote_profile(kind: str) -> tuple[str, str, str]:
+    """Return (origin, token, profile) for the remote browser path."""
+    token = os.environ.get("BROWSERLESS_TOKEN", "").strip()
+    origin = os.environ.get("BROWSERLESS_ORIGIN", "production-sfo.browserless.io").strip()
+    profile = os.environ.get("BROWSERLESS_PROFILE", "").strip()
+    if not profile:
+        workspace = db.workspace_id()
+        profile = f"tr-{workspace}-{kind}" if workspace else f"tr-{kind}"
+    return origin, token, urllib.parse.quote(profile)
+
+
+def _pw_remote_context(playwright, kind: str):
+    """Browserless CDP path, enabled only when BROWSERLESS_TOKEN is set.
+
+    Profile names are workspace-scoped so one tenant's login state cannot be reused by
+    another. A missing profile fails closed with the login command instead of silently
+    running unauthenticated. The token is scrubbed from any error surfaced to the UI.
+    """
+    origin, token, quoted = _pw_remote_profile(kind)
+    profile = urllib.parse.unquote(quoted)
+    try:
+        profiles = _bless_api("GET", origin, "/profiles", token)
+        names = {row.get("name") for row in profiles if isinstance(row, dict)}
+        if profile not in names:
+            return None, (
+                f"{kind}: no Browserless profile — run "
+                f"`python backend/playwright_login.py {kind}` and log in once"
+            )
+        browser = playwright.chromium.connect_over_cdp(
+            f"wss://{origin}/?token={token}&profile={quoted}", timeout=runtime.PW_TIMEOUT_MS
+        )
+    except Exception as exc:  # noqa: BLE001 - fail soft with a token-free message
+        message = str(exc).replace(token, "***")
+        return None, f"{kind}: remote browser failed: {message}"
+    return _PwRemoteCtx(browser), None
+
+
 def _pw_context(playwright, kind: str):
     """Start a persistent headless context for TikTok/Facebook.
     First run needs one headed login by the owner (stored in user_data_dir)."""
+    if os.environ.get("BROWSERLESS_TOKEN", "").strip():
+        return _pw_remote_context(playwright, kind)
     if not (runtime.PW_SESSIONS / kind).exists():
         return None, (
             f"{kind}: no login session — run `python backend/playwright_login.py {kind}`, "
