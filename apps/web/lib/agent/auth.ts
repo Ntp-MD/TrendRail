@@ -4,7 +4,7 @@ import { createHash, randomBytes, randomInt } from "node:crypto";
 
 import spec from "../../../../backend/device_agent/protocol.json";
 
-type PairingRow = {
+export type PairingRow = {
   codeHash: string;
   secretHash: string;
   label: string;
@@ -17,7 +17,7 @@ type PairingRow = {
   deviceId?: string;
 };
 
-type DeviceRow = {
+export type DeviceRow = {
   id: string;
   userId: string;
   workspaceId: string;
@@ -25,7 +25,7 @@ type DeviceRow = {
   revoked: boolean;
 };
 
-type TokenRow = {
+export type TokenRow = {
   tokenHash: string;
   deviceId: string;
   userId: string;
@@ -35,25 +35,64 @@ type TokenRow = {
 };
 
 export type AgentStore = {
-  pairings: Map<string, PairingRow>;
-  devices: Map<string, DeviceRow>;
-  tokens: Map<string, TokenRow>;
+  getPairingByCodeHash(hash: string): Promise<PairingRow | null>;
+  getPairingBySecretHash(hash: string): Promise<PairingRow | null>;
+  savePairing(row: PairingRow): Promise<void>;
+  getDevice(id: string): Promise<DeviceRow | null>;
+  saveDevice(row: DeviceRow): Promise<void>;
+  listTokensByDevice(deviceId: string): Promise<TokenRow[]>;
+  getTokenByHash(hash: string): Promise<TokenRow | null>;
+  saveToken(row: TokenRow): Promise<void>;
 };
 
 export type AgentScope = { deviceId: string; userId: string; workspaceId: string };
 
 const hash = (value: string): string => createHash("sha256").update(value).digest("hex");
 
-/** Injected storage and clock keep expiry/replay tests deterministic and offline. */
+/** Async adapter over Maps, used by fixtures and by an in-process fallback. */
+export function createMemoryAgentStore(maps: {
+  pairings: Map<string, PairingRow>;
+  devices: Map<string, DeviceRow>;
+  tokens: Map<string, TokenRow>;
+}): AgentStore {
+  return {
+    async getPairingByCodeHash(value) {
+      return maps.pairings.get(value) ?? null;
+    },
+    async getPairingBySecretHash(value) {
+      return [...maps.pairings.values()].find((row) => row.secretHash === value) ?? null;
+    },
+    async savePairing(row) {
+      maps.pairings.set(row.codeHash, row);
+    },
+    async getDevice(id) {
+      return maps.devices.get(id) ?? null;
+    },
+    async saveDevice(row) {
+      maps.devices.set(row.id, row);
+    },
+    async listTokensByDevice(deviceId) {
+      return [...maps.tokens.values()].filter((row) => row.deviceId === deviceId);
+    },
+    async getTokenByHash(value) {
+      return maps.tokens.get(value) ?? null;
+    },
+    async saveToken(row) {
+      maps.tokens.set(row.tokenHash, row);
+    },
+  };
+}
+
+/** Injected async storage and clock keep expiry/replay tests deterministic and offline. */
 export function createAgentAuth(store: AgentStore, now: () => number = Date.now) {
   const pairingTtl = spec.limits.pairing_expiry_seconds * 1000;
   const tokenTtl = spec.limits.access_token_ttl_seconds * 1000;
 
-  function startPairing(label: string) {
+  async function startPairing(label: string) {
     const code = String(randomInt(0, 100_000_000)).padStart(8, "0");
     const pollingSecret = randomBytes(24).toString("base64url");
     const expiresAt = now() + pairingTtl;
-    store.pairings.set(hash(code), {
+    await store.savePairing({
       codeHash: hash(code),
       secretHash: hash(pollingSecret),
       label,
@@ -70,11 +109,11 @@ export function createAgentAuth(store: AgentStore, now: () => number = Date.now)
     };
   }
 
-  function approvePairing(
+  async function approvePairing(
     code: string,
     scope: { userId: string; workspaceId: string; deviceId: string },
-  ): AgentScope {
-    const row = store.pairings.get(hash(code));
+  ): Promise<AgentScope> {
+    const row = await store.getPairingByCodeHash(hash(code));
     if (!row) throw new Error("invalid pairing code");
     if (now() >= row.expiresAt) throw new Error("pairing code expired");
     if (row.consumed) throw new Error("pairing code already consumed");
@@ -83,7 +122,8 @@ export function createAgentAuth(store: AgentStore, now: () => number = Date.now)
     row.userId = scope.userId;
     row.workspaceId = scope.workspaceId;
     row.deviceId = scope.deviceId;
-    store.devices.set(scope.deviceId, {
+    await store.savePairing(row);
+    await store.saveDevice({
       id: scope.deviceId,
       userId: scope.userId,
       workspaceId: scope.workspaceId,
@@ -93,8 +133,8 @@ export function createAgentAuth(store: AgentStore, now: () => number = Date.now)
     return scope;
   }
 
-  function exchangeToken(pollingSecret: string) {
-    const row = [...store.pairings.values()].find((p) => p.secretHash === hash(pollingSecret));
+  async function exchangeToken(pollingSecret: string) {
+    const row = await store.getPairingBySecretHash(hash(pollingSecret));
     if (!row) throw new Error("invalid polling secret");
     if (now() >= row.expiresAt) throw new Error("pairing expired");
     if (!row.approved || !row.userId || !row.workspaceId || !row.deviceId) {
@@ -104,7 +144,8 @@ export function createAgentAuth(store: AgentStore, now: () => number = Date.now)
     const token = randomBytes(32).toString("base64url");
     const expiresAt = now() + tokenTtl;
     row.exchanged = true;
-    store.tokens.set(hash(token), {
+    await store.savePairing(row);
+    await store.saveToken({
       tokenHash: hash(token),
       deviceId: row.deviceId,
       userId: row.userId,
@@ -115,21 +156,24 @@ export function createAgentAuth(store: AgentStore, now: () => number = Date.now)
     return { token, expiresAt, expiresInSeconds: spec.limits.access_token_ttl_seconds };
   }
 
-  function verifyToken(token: string): AgentScope {
-    const row = store.tokens.get(hash(token));
+  async function verifyToken(token: string): Promise<AgentScope> {
+    const row = await store.getTokenByHash(hash(token));
     if (!row) throw new Error("invalid device token");
-    if (row.revoked || store.devices.get(row.deviceId)?.revoked) {
-      throw new Error("device revoked");
-    }
+    const device = await store.getDevice(row.deviceId);
+    if (row.revoked || device?.revoked) throw new Error("device revoked");
     if (now() >= row.expiresAt) throw new Error("device token expired");
     return { deviceId: row.deviceId, userId: row.userId, workspaceId: row.workspaceId };
   }
 
-  function revokeDevice(deviceId: string): void {
-    const device = store.devices.get(deviceId);
-    if (device) device.revoked = true;
-    for (const token of store.tokens.values()) {
-      if (token.deviceId === deviceId) token.revoked = true;
+  async function revokeDevice(deviceId: string): Promise<void> {
+    const device = await store.getDevice(deviceId);
+    if (device) {
+      device.revoked = true;
+      await store.saveDevice(device);
+    }
+    for (const token of await store.listTokensByDevice(deviceId)) {
+      token.revoked = true;
+      await store.saveToken(token);
     }
   }
 

@@ -4,8 +4,8 @@ import { machineError, machineJson } from "./http";
 import { checkRateLimit } from "./rate-limit";
 
 export type PairingAuth = {
-  startPairing: (label: string) => Record<string, unknown>;
-  exchangeToken: (pollingSecret: string) => Record<string, unknown>;
+  startPairing: (label: string) => Promise<Record<string, unknown>>;
+  exchangeToken: (pollingSecret: string) => Promise<Record<string, unknown>>;
 };
 
 export type PairingHandlerDeps = {
@@ -34,14 +34,14 @@ export function createPairingHandler(deps: PairingHandlerDeps) {
     const pollingSecret = typeof body.pollingSecret === "string" ? body.pollingSecret : "";
     if (pollingSecret) {
       try {
-        return machineJson(200, deps.auth.exchangeToken(pollingSecret));
+        return machineJson(200, await deps.auth.exchangeToken(pollingSecret));
       } catch {
         return machineError(401, "invalid_polling_secret");
       }
     }
     const label = typeof body.label === "string" ? body.label.slice(0, 120) : "";
     try {
-      return machineJson(200, deps.auth.startPairing(label));
+      return machineJson(200, await deps.auth.startPairing(label));
     } catch {
       return machineError(422, "invalid_pairing_request");
     }
