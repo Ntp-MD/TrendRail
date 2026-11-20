@@ -24,6 +24,7 @@ body{
   font-family:var(--font);
   font-size:14px;
   line-height:1.5;
+  font-kerning:normal;
   -webkit-font-smoothing:antialiased;
 }
 a{
@@ -52,9 +53,6 @@ select optgroup{
   background:var(--input-bg);
   color:var(--text);
 }
-[data-theme="dark"] select{
-  color-scheme:dark;
-}
 select:disabled,
 input:disabled,
 textarea:disabled,
@@ -72,12 +70,34 @@ legend{
   padding:0;
 }
 :focus-visible{
-  outline:2px solid var(--brand-dark);
+  outline:2px solid var(--link);
   outline-offset:2px;
-  border-radius:6px;
 }
 ::selection{
-  background:#d1fae5;
+  background:var(--selection);
+  color:var(--text);
+}
+/* One scrollbar language from the palette; nav strips that hide theirs still win. */
+*{
+  scrollbar-width:thin;
+  scrollbar-color:var(--scroll-thumb) transparent;
+}
+::-webkit-scrollbar{
+  width:10px;
+  height:10px;
+}
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner{
+  background:transparent;
+}
+::-webkit-scrollbar-thumb{
+  background:var(--scroll-thumb);
+  border-radius:999px;
+  border:2px solid transparent;
+  background-clip:padding-box;
+}
+::-webkit-scrollbar-thumb:hover{
+  background:var(--scroll-thumb-hover);
 }
 table{
   border-collapse:separate;

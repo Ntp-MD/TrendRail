@@ -232,6 +232,19 @@ body {
   body {
     background: #fff;
   }
+  /* Paper is always light: restore the light palette even under a dark screen theme. */
+  html[data-theme] {
+    color-scheme: light;
+    --bg: #fff;
+    --panel: #ffffff;
+    --panel-2: #f8fafc;
+    --line: #e7ebf3;
+    --line-2: #eef2f8;
+    --text: #0f172a;
+    --muted: #5b6b80;
+    --muted-2: #64748b;
+    --link: #15803d;
+  }
   .client-shell {
     max-width: none;
     padding: 0;
@@ -239,7 +252,7 @@ body {
   .client-card,
   .client-stat {
     break-inside: avoid;
-    border-color: #d6d3d1;
+    border-color: #e7ebf3;
   }
   .client-list li {
     break-inside: avoid;

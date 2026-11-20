@@ -45,7 +45,9 @@
   --brand:#22c55e;
   --brand-dark:#15803d;
   --action:var(--brand-dark);
-  --accent:#a855f7;
+  --action-hover:#116232;
+  /* Chart series fallback (charts.tsx): cyan keeps the set separable from gnews blue. */
+  --accent:#0891b2;
   --danger:#dc2626;
   --warning:#ffb800;
   --warning-ink:#8a5a00;
@@ -71,8 +73,14 @@
   --font:"Inter","LINE Seed Sans TH","Noto Sans Thai","Segoe UI",Arial,sans-serif;
   --shadow:0 6px 24px rgba(15,23,42,.08);
   --shadow-lg:0 12px 40px rgba(15,23,42,.12);
+  --shadow-hover:0 10px 24px rgba(15,23,42,.12);
+  --ring:0 0 0 3px rgba(21,128,61,.22);
+  --selection:#d1fae5;
+  --scroll-thumb:#c3ccd9;
+  --scroll-thumb-hover:#a8b3c4;
 }
 [data-theme="light"]{
+  color-scheme:light;
   --bg:#f4f6fb;
   --panel:#ffffff;
   --panel-2:#f8fafc;
@@ -98,6 +106,7 @@
   --src-ttads:#334155;
 }
 [data-theme="dark"]{
+  color-scheme:dark;
   --bg:#171a26;
   --panel:#212533;
   --panel-2:#1b1f2d;
@@ -109,13 +118,25 @@
   --link:#4ade80;
   --danger:#f87171;
   --warning-ink:#ffd166;
-  --brand-ink:#052e16;
+  --brand-ink:#86efac;
+  --action-hover:#1f9d55;
+  --accent:#22d3ee;
+  --brand-soft:rgba(34,197,94,.16);
+  --danger-soft:rgba(248,113,113,.16);
+  --info-soft:rgba(122,162,255,.16);
   --side-active-bg:#22c55e;
   --side-active-text:#052e16;
   --input-bg:#171a26;
   --donut-track:#2b3044;
   --row-green:rgba(34,197,94,.18);
   --row-yellow:rgba(251,191,36,.16);
+  --shadow:0 6px 24px rgba(0,0,0,.35);
+  --shadow-lg:0 12px 40px rgba(0,0,0,.45);
+  --shadow-hover:0 10px 28px rgba(0,0,0,.5);
+  --ring:0 0 0 3px rgba(74,222,128,.28);
+  --selection:rgba(34,197,94,.32);
+  --scroll-thumb:#3a4157;
+  --scroll-thumb-hover:#4a5270;
   --src-youtube:#ff4d6d;
   --src-gnews:#7aa2ff;
   --src-tiktok:#e2e8f0;
