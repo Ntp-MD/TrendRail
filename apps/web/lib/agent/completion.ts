@@ -23,7 +23,7 @@ export type CompletionResult =
   | { ok: true; receiptId: string; inserted: number; replay: boolean }
   | { ok: false; reason: string };
 
-function digestOf(request: CompletionRequest): string {
+export function digestOf(request: CompletionRequest): string {
   const normalized = request.items
     .map((item) => ({ url: String(item.url ?? ""), title: String(item.title ?? "") }))
     .sort((a, b) => a.url.localeCompare(b.url));

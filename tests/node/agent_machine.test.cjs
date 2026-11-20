@@ -69,7 +69,14 @@ function makeMachine({ revoked = false, verifyThrows = null } = {}) {
     },
   };
   const { createMachineHandlers } = load("apps/web/lib/agent/machine.ts", mocks);
-  const handlers = createMachineHandlers({ jobs, now: () => T0, completionStore: {} });
+  const handlers = createMachineHandlers({
+    jobs,
+    now: () => T0,
+    complete: async () => {
+      completionCalls += 1;
+      return { ok: true, receiptId: "r1", inserted: 1, replay: false };
+    },
+  });
   return { handlers, jobs, completionCalls: () => completionCalls };
 }
 

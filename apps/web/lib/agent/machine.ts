@@ -1,7 +1,7 @@
 import "server-only";
 
 import { type AgentStore, createAgentAuth } from "./auth";
-import { type CompletionStore, completeAttempt } from "./completion";
+import type { CompletionRequest, CompletionResult } from "./completion";
 import { machineError, machineJson } from "./http";
 import type { JobStore } from "./job-store";
 
@@ -12,7 +12,7 @@ export type MachineRequest = {
 
 export type MachineDeps = {
   authStore: AgentStore;
-  completionStore?: CompletionStore;
+  complete?: (request: CompletionRequest, now: number) => Promise<CompletionResult>;
   jobs: Array<Record<string, unknown>>;
   now: () => number;
   leaseMs?: number;
@@ -121,12 +121,11 @@ export function createMachineHandlers(deps: MachineDeps) {
   }
 
   async function complete(request: MachineRequest) {
-    if (!deps.completionStore) return machineError(503, "completion_store_not_ready");
+    if (!deps.complete) return machineError(503, "completion_store_not_ready");
     const identity = await identify(request);
     if (!identity.ok) return identity.response;
     const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
-    const result = await completeAttempt(
-      deps.completionStore,
+    const result = await deps.complete(
       {
         jobId: Number(body.jobId),
         attemptId: String(body.attemptId ?? ""),

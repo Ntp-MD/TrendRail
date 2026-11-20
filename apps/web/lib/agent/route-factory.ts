@@ -3,6 +3,7 @@ import "server-only";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { appVariant } from "@/lib/variant";
 
+import { createDurableComplete } from "./completion-store";
 import { checkDurableRateLimit, type RateLimitClient } from "./durable-store";
 import { machineError } from "./http";
 import { createSupabaseJobStore } from "./job-store";
@@ -19,10 +20,6 @@ export function createMachineRoute(kind: MachineRouteKind) {
     if (appVariant() !== "prod" || process.env.DEVICE_AGENT_ENABLED !== "1") {
       return machineError(403, "agent_disabled") as Response;
     }
-    // Completion needs a durable transactional store; until then, fail closed.
-    if (kind === "complete") {
-      return machineError(503, "completion_store_not_ready") as Response;
-    }
     const client = supabaseAdmin() as unknown as SupabaseLike & RateLimitClient;
     const ip = request.headers.get("x-forwarded-for")?.trim() || "unknown";
     const rate = await checkDurableRateLimit(client, `${kind}:${ip}`, Date.now(), RATE);
@@ -33,6 +30,7 @@ export function createMachineRoute(kind: MachineRouteKind) {
       authStore: createSupabaseAgentStore(client),
       jobs: [],
       jobStore: createSupabaseJobStore(client as never),
+      complete: createDurableComplete(client as never),
       now: () => Date.now(),
     });
     return handlers[kind](request) as unknown as Response;
