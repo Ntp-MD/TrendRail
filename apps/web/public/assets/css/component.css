@@ -1421,15 +1421,6 @@ input[type="file"]::file-selector-button{
   .btn:not([disabled]):active{ transform:translateY(1px) scale(.985); box-shadow:none; }
   .card{ transition:transform 180ms var(--ease-out),box-shadow 180ms var(--ease-out); }
   .card:hover{ transform:translateY(-2px); box-shadow:var(--shadow-hover); }
-  .nav a:not(.locked){ position:relative; }
-  .nav a:not(.locked)::after{
-    content:""; position:absolute; left:12px; right:12px; bottom:3px; height:2px;
-    background:currentColor; transform:scaleX(0); transform-origin:right;
-    transition:transform 180ms var(--ease-out); pointer-events:none;
-  }
-  .nav a:not(.locked):hover::after,
-  .nav a:not(.locked):focus-visible::after,
-  .nav a:not(.locked).active::after{ transform:scaleX(1); transform-origin:left; }
   /* Small controls step and press with the same language as .btn. */
   .mini-btn,.tbl-tabs a,.pager a,.sort-btn,.job-chip,.workspace-option,
   .user-menu-link,.user-menu-signout,.recent-item,.mobile-nav a,.mobile-nav > button,
@@ -1461,7 +1452,7 @@ input[type="file"]::file-selector-button{
   .suggest li:hover,.cal-day .post:hover{ background:var(--panel); }
 }
 @media (prefers-reduced-motion:reduce){
-  .btn,.card,.nav a:not(.locked)::after{ transition:none; }
+  .btn,.card{ transition:none; }
   .btn:hover,.btn:active,.card:hover{ transform:none; box-shadow:none; }
   .mini-btn:hover,.tbl-tabs a:hover,.pager a:hover,.job-chip:hover,
   .workspace-option:hover,.user-menu-link:hover,.user-menu-signout:hover,
