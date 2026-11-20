@@ -1,7 +1,5 @@
 import { T } from "@/components/i18n/language-provider";
-import { type DeviceSession, revokeDeviceForSession } from "@/lib/agent/devices";
-
-type DeviceRow = { id: string; label: string; ownerUserId: string; workspaceId: string };
+import { type AgentDevice, type DeviceSession, revokeDeviceForSession } from "@/lib/agent/devices";
 
 /** Server-rendered device list with a revoke action for each row. */
 export function AgentDevices({
@@ -10,9 +8,9 @@ export function AgentDevices({
   lookup,
   revoke,
 }: {
-  devices: DeviceRow[];
+  devices: AgentDevice[];
   session: DeviceSession;
-  lookup: (deviceId: string) => Promise<DeviceRow | null>;
+  lookup: (deviceId: string) => Promise<AgentDevice | null>;
   revoke: (deviceId: string) => Promise<void>;
 }) {
   async function revokeDevice(formData: FormData) {

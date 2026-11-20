@@ -15,6 +15,7 @@ export const SETTINGS_SECTIONS = [
   "profiles",
   "jobs",
   "business",
+  "devices",
 ] as const;
 
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number];

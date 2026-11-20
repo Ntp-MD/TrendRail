@@ -28,7 +28,7 @@ const {
   workspaceSwitchNext,
 } = load("apps/web/lib/settings-section.ts");
 
-test("allowlist accepts only the seven focused sections", () => {
+test("allowlist accepts only the eight focused sections", () => {
   assert.deepEqual([...SETTINGS_SECTIONS], [
     "account",
     "workspace",
@@ -37,6 +37,7 @@ test("allowlist accepts only the seven focused sections", () => {
     "profiles",
     "jobs",
     "business",
+    "devices",
   ]);
   for (const section of SETTINGS_SECTIONS) assert.equal(isSettingsSection(section), true);
   for (const bad of ["", "Account", "admin", "items", null, undefined, 3, {}]) {

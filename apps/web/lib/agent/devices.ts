@@ -7,11 +7,26 @@ export type DeviceSession = {
   isOwner: boolean;
 };
 
-type DeviceRow = { id: string; ownerUserId: string; workspaceId: string };
+export type AgentDevice = {
+  id: string;
+  label: string;
+  ownerUserId: string;
+  workspaceId: string;
+};
+
+/** List only devices bound to the active workspace; no membership means no read. */
+export async function listDevicesForSession(args: {
+  list: () => Promise<AgentDevice[]>;
+  session: DeviceSession;
+}): Promise<AgentDevice[]> {
+  if (!args.session.membershipActive || !args.session.workspaceId) return [];
+  const rows = await args.list();
+  return rows.filter((row) => row.workspaceId === args.session.workspaceId);
+}
 
 /** Revoke authority: the owning account or the workspace owner, never a peer member. */
 export async function revokeDeviceForSession(args: {
-  lookup: (deviceId: string) => Promise<DeviceRow | null>;
+  lookup: (deviceId: string) => Promise<AgentDevice | null>;
   revoke: (deviceId: string) => Promise<void>;
   session: DeviceSession;
   deviceId: string;

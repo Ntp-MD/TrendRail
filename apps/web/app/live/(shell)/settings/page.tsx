@@ -1,9 +1,11 @@
 import { T } from "@/components/i18n/language-provider";
+import { AgentDevices } from "@/components/live/agent-devices";
 import { ConfirmForm } from "@/components/live/confirm-form";
 import { QueueJobs } from "@/components/live/queue-jobs";
 import { WorkerLogOverlay } from "@/components/live/worker-log-overlay";
 import { WorkspaceAdmin } from "@/components/live/workspace-admin";
 import { SubmitButton } from "@/components/submit-button";
+import { listDevicesForSession } from "@/lib/agent/devices";
 import { getBusinessProfile, PROFILE_KIND } from "@/lib/ai/store";
 import { isOwner } from "@/lib/auth/owner";
 import { getVerifiedUser } from "@/lib/auth/verified-user";
@@ -69,6 +71,26 @@ async function getBusinessProfileUpdatedAt(): Promise<string | null> {
   }
 }
 
+type AgentDeviceRow = { id: string; label: string; ownerUserId: string; workspaceId: string };
+
+function mapAgentDevice(row: Record<string, unknown>): AgentDeviceRow {
+  return {
+    id: String(row.id),
+    label: String(row.label ?? "Unnamed device"),
+    ownerUserId: String(row.user_id ?? ""),
+    workspaceId: String(row.workspace_id ?? ""),
+  };
+}
+
+async function listAgentDevices(): Promise<AgentDeviceRow[]> {
+  if (appVariant() === "mockup") return [];
+  const { data, error } = await supabaseAdmin()
+    .from("agent_devices")
+    .select("id,label,user_id,workspace_id");
+  if (error) return [];
+  return ((data ?? []) as Array<Record<string, unknown>>).map(mapAgentDevice);
+}
+
 export default async function SettingsPage({
   searchParams,
 }: {
@@ -113,6 +135,7 @@ export default async function SettingsPage({
   const showsJobs = isFallback || section === "jobs";
   const showsData = isFallback || section === "data";
   const showsBusiness = isFallback || section === "business";
+  const showsDevices = isFallback || section === "devices";
 
   // Shared per-request verified user (same read as the shell and workspace context),
   // started alongside the section reads instead of after them. Profiles + Data read the
@@ -139,7 +162,8 @@ export default async function SettingsPage({
     section === "data" ||
     section === "profiles" ||
     section === "jobs" ||
-    section === "business"
+    section === "business" ||
+    section === "devices"
       ? await getWorkspaceContext()
       : null;
   const caps = workspaceCapabilities(workspaceContext?.workspace ?? null);
@@ -170,6 +194,35 @@ export default async function SettingsPage({
   const accountName: string = verified.name || "—";
   const accountEmail = verified.email || "—";
   const accountId = verified.id;
+
+  const devices = showsDevices
+    ? await listDevicesForSession({
+        list: listAgentDevices,
+        session: {
+          userId: accountId ?? "",
+          workspaceId: workspaceContext?.workspace?.workspaceId ?? null,
+          membershipActive: Boolean(workspaceContext?.workspace),
+          isOwner: Boolean(workspaceContext?.workspace?.isOwner),
+        },
+      })
+    : [];
+
+  const deviceLookup = async (id: string): Promise<AgentDeviceRow | null> => {
+    if (preview) return null;
+    const { data } = await supabaseAdmin()
+      .from("agent_devices")
+      .select("id,label,user_id,workspace_id")
+      .eq("id", id)
+      .maybeSingle();
+    return data ? mapAgentDevice(data as Record<string, unknown>) : null;
+  };
+  const revokeAgentDevice = async (id: string): Promise<void> => {
+    if (preview) return;
+    await supabaseAdmin()
+      .from("agent_devices")
+      .update({ revoked_at: new Date().toISOString() })
+      .eq("id", id);
+  };
 
   const workspaceRole = workspaceContext?.workspace
     ? workspaceContext.workspace.isOwner
@@ -710,6 +763,21 @@ export default async function SettingsPage({
             </div>
           </div>
         </>
+      ) : null}
+      {showsDevices ? (
+        <div className="card">
+          <AgentDevices
+            devices={devices}
+            session={{
+              userId: accountId ?? "",
+              workspaceId: workspaceContext?.workspace?.workspaceId ?? null,
+              membershipActive: Boolean(workspaceContext?.workspace),
+              isOwner: Boolean(workspaceContext?.workspace?.isOwner),
+            }}
+            lookup={deviceLookup}
+            revoke={revokeAgentDevice}
+          />
+        </div>
       ) : null}
       <WorkerLogOverlay
         workers={queueHealth.workers}

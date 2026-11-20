@@ -27,6 +27,7 @@ const SETTINGS_SECTION_TITLES: Record<SettingsSection, string> = {
   profiles: "โปรไฟล์คำค้น",
   jobs: "คิวงาน",
   business: "ข้อมูลธุรกิจ",
+  devices: "อุปกรณ์ที่จับคู่แล้ว",
 };
 
 /** Page name in the topbar so the shell says where you are. */
