@@ -3,6 +3,7 @@ import "server-only";
 import { type AgentStore, createAgentAuth } from "./auth";
 import { type CompletionStore, completeAttempt } from "./completion";
 import { machineError, machineJson } from "./http";
+import type { JobStore } from "./job-store";
 
 export type MachineRequest = {
   headers: { get: (name: string) => string | null };
@@ -11,10 +12,11 @@ export type MachineRequest = {
 
 export type MachineDeps = {
   authStore: AgentStore;
-  completionStore: CompletionStore;
+  completionStore?: CompletionStore;
   jobs: Array<Record<string, unknown>>;
   now: () => number;
   leaseMs?: number;
+  jobStore?: JobStore;
 };
 
 /** Pure device endpoints. Identity comes from the token, never from the request body. */
@@ -44,19 +46,36 @@ export function createMachineHandlers(deps: MachineDeps) {
   async function claim(request: MachineRequest) {
     const identity = await identify(request);
     if (!identity.ok) return identity.response;
-    const job = deps.jobs.find(
-      (row) =>
-        row.execution_target === "device" &&
-        row.status === "queued" &&
-        row.device_id === identity.scope.deviceId &&
-        row.requested_by === identity.scope.userId &&
-        row.workspace_id === identity.scope.workspaceId,
-    );
+    const scope = {
+      deviceId: identity.scope.deviceId,
+      userId: identity.scope.userId,
+      workspaceId: identity.scope.workspaceId,
+    };
+    const job = deps.jobStore
+      ? await deps.jobStore.findQueued(scope)
+      : deps.jobs.find(
+          (row) =>
+            row.execution_target === "device" &&
+            row.status === "queued" &&
+            row.device_id === scope.deviceId &&
+            row.requested_by === scope.userId &&
+            row.workspace_id === scope.workspaceId,
+        );
     if (!job) return machineJson(204, {});
+    const attemptId = `a${deps.now()}`;
+    const leaseUntil = new Date(deps.now() + leaseMs).toISOString();
+    if (deps.jobStore) {
+      try {
+        const claimed = await deps.jobStore.claim(Number(job.id), scope, attemptId, leaseUntil);
+        return machineJson(200, { job: claimed });
+      } catch {
+        return machineError(409, "claim_conflict");
+      }
+    }
     job.status = "running";
-    job.attempt_id = `a${deps.now()}`;
-    job.lease_until = new Date(deps.now() + leaseMs).toISOString();
-    job.lease_owner = identity.scope.deviceId;
+    job.attempt_id = attemptId;
+    job.lease_until = leaseUntil;
+    job.lease_owner = scope.deviceId;
     return machineJson(200, { job });
   }
 
@@ -64,23 +83,45 @@ export function createMachineHandlers(deps: MachineDeps) {
     const identity = await identify(request);
     if (!identity.ok) return identity.response;
     const body = (await request.json().catch(() => ({}))) as { attemptId?: string };
-    const job = deps.jobs.find(
-      (row) =>
-        row.device_id === identity.scope.deviceId &&
-        row.status === "running" &&
-        row.attempt_id === body.attemptId,
-    );
+    const scope = {
+      deviceId: identity.scope.deviceId,
+      userId: identity.scope.userId,
+      workspaceId: identity.scope.workspaceId,
+    };
+    const job = deps.jobStore
+      ? await deps.jobStore.findRunning(scope, String(body.attemptId ?? ""))
+      : deps.jobs.find(
+          (row) =>
+            row.device_id === scope.deviceId &&
+            row.status === "running" &&
+            row.attempt_id === body.attemptId,
+        );
     if (
       !job ||
       (typeof job.lease_until === "string" && deps.now() >= Date.parse(job.lease_until))
     ) {
       return machineError(409, "attempt_conflict");
     }
-    job.lease_until = new Date(deps.now() + leaseMs).toISOString();
+    const leaseUntil = new Date(deps.now() + leaseMs).toISOString();
+    if (deps.jobStore) {
+      try {
+        const renewed = await deps.jobStore.renew(
+          Number(job.id),
+          scope,
+          String(body.attemptId ?? ""),
+          leaseUntil,
+        );
+        return machineJson(200, { leaseUntil: renewed.lease_until });
+      } catch {
+        return machineError(409, "attempt_conflict");
+      }
+    }
+    job.lease_until = leaseUntil;
     return machineJson(200, { leaseUntil: job.lease_until });
   }
 
   async function complete(request: MachineRequest) {
+    if (!deps.completionStore) return machineError(503, "completion_store_not_ready");
     const identity = await identify(request);
     if (!identity.ok) return identity.response;
     const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;

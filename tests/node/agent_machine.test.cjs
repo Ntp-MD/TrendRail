@@ -69,7 +69,7 @@ function makeMachine({ revoked = false, verifyThrows = null } = {}) {
     },
   };
   const { createMachineHandlers } = load("apps/web/lib/agent/machine.ts", mocks);
-  const handlers = createMachineHandlers({ jobs, now: () => T0 });
+  const handlers = createMachineHandlers({ jobs, now: () => T0, completionStore: {} });
   return { handlers, jobs, completionCalls: () => completionCalls };
 }
 
