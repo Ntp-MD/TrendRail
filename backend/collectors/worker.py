@@ -119,7 +119,8 @@ def _recover_expired() -> None:
     now = urllib.parse.quote(_now())
     db._request(
         "PATCH",
-        f"jobs?status=eq.running&kind=eq.collect&lease_until=lt.{now}&user_id=eq.{_user()}",
+        f"jobs?status=eq.running&kind=eq.collect&lease_until=lt.{now}&user_id=eq.{_user()}"
+        "&execution_target=eq.server",
         {"status": "queued", "lease_owner": None, "lease_until": None, "started_at": None},
     )
 
@@ -131,7 +132,8 @@ def claim() -> dict | None:
         db._request(
             "GET",
             "jobs?status=eq.queued&kind=eq.collect&user_id=eq."
-            f"{_user()}&order=created_at&limit=1&select=id,payload,attempts,workspace_id",
+            f"{_user()}&execution_target=eq.server"
+            "&order=created_at&limit=1&select=id,payload,attempts,workspace_id",
         )
         or []
     )
@@ -158,7 +160,12 @@ def claim() -> dict | None:
 
 
 def _patch_job(job_id: int, body: dict) -> None:
-    db._request("PATCH", f"jobs?id=eq.{int(job_id)}", body)
+    # Lease-guarded: a timed-out worker must not overwrite the new owner's outcome.
+    db._request(
+        "PATCH",
+        f"jobs?id=eq.{int(job_id)}&lease_owner=eq.{urllib.parse.quote(WORKER_ID)}",
+        body,
+    )
 
 
 def cancelled(job_id: int, written: int = 0) -> None:

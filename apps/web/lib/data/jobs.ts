@@ -45,10 +45,27 @@ async function createJob(
   const { data, error } = workspaceId
     ? await client
         .from("jobs")
-        .insert({ user_id: userId, kind, payload, workspace_id: workspaceId })
+        .insert({
+          user_id: userId,
+          requested_by: userId,
+          execution_target: "server",
+          kind,
+          payload,
+          workspace_id: workspaceId,
+        })
         .select("id")
         .single()
-    : await client.from("jobs").insert({ user_id: userId, kind, payload }).select("id").single();
+    : await client
+        .from("jobs")
+        .insert({
+          user_id: userId,
+          requested_by: userId,
+          execution_target: "server",
+          kind,
+          payload,
+        })
+        .select("id")
+        .single();
   if (error) throw new Error(error.message);
   return Number((data as { id: number }).id);
 }

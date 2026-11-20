@@ -36,6 +36,7 @@ export type InlineFetchScope = {
   maxAgeDays: number;
   workspaceId: string | null;
   ownerId: string;
+  executionTarget?: "server" | "device";
 };
 
 function nowIso(): string {
@@ -96,6 +97,9 @@ async function patchProgress(jobId: number, owner: string, body: Record<string, 
  * job so the polling UI shows it rather than hanging.
  */
 export async function runInlineFetch(scope: InlineFetchScope): Promise<void> {
+  // Device jobs belong to a paired customer machine; the inline Vercel runner must not
+  // claim them even if a stale caller dispatches one here.
+  if (scope.executionTarget === "device") return;
   const { jobId, q, workspaceId, ownerId } = scope;
   const selected = scope.sources.length ? scope.sources : ["youtube"];
   const inlineSources = selected.filter((source) => INLINE_SOURCES.has(source));

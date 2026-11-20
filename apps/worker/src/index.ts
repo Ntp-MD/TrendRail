@@ -56,7 +56,7 @@ async function heartbeat(): Promise<void> {
 async function claim(): Promise<Job | null> {
   const now = new Date().toISOString();
   await fetch(
-    `${SUPABASE_URL}/rest/v1/jobs?status=eq.running&lease_until=lt.${encodeURIComponent(now)}&user_id=eq.${USER_ID}`,
+    `${SUPABASE_URL}/rest/v1/jobs?status=eq.running&lease_until=lt.${encodeURIComponent(now)}&user_id=eq.${USER_ID}&execution_target=eq.server`,
     {
       method: "PATCH",
       headers: headers(),
@@ -67,7 +67,7 @@ async function claim(): Promise<Job | null> {
   // `collect` jobs belong to the Python collector worker (backend/collectors/worker.py);
   // this worker keeps the legacy fetch and refresh jobs.
   const list = await fetch(
-    `${SUPABASE_URL}/rest/v1/jobs?status=eq.queued&kind=neq.collect&user_id=eq.${USER_ID}&order=created_at&limit=1&select=id,kind,payload,attempts,workspace_id`,
+    `${SUPABASE_URL}/rest/v1/jobs?status=eq.queued&kind=neq.collect&user_id=eq.${USER_ID}&execution_target=eq.server&order=created_at&limit=1&select=id,kind,payload,attempts,workspace_id`,
     {
       headers: headers(),
     },
