@@ -49,6 +49,9 @@ TABLES = (
     "source_connections",
     "integration_settings",
     "integration_setup_requests",
+    "agent_pairings",
+    "agent_devices",
+    "agent_access_tokens",
 )
 PAGE = 1000
 
