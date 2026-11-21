@@ -6,6 +6,8 @@ const path = require("node:path");
 const test = require("node:test");
 const ts = require("typescript");
 
+const ROOT = path.resolve(__dirname, "..", "..");
+
 function load(relativePath, mocks = {}) {
   const filename = path.resolve(__dirname, "..", "..", relativePath);
   const source = fs.readFileSync(filename, "utf8");
@@ -26,10 +28,8 @@ function load(relativePath, mocks = {}) {
 // job-feedback.ts imports the i18n helpers through the "@/lib/..." alias, which the bare
 // CommonJS require cannot resolve; map it to the real module so tr/trTemplate run for real.
 const i18n = load("apps/web/lib/i18n.ts");
-const { canCancel, canDiscard, isTerminal, jobHref, jobStatusLabel, jobToast } = load(
-  "apps/web/lib/job-feedback.ts",
-  { "@/lib/i18n": i18n },
-);
+const feedback = load("apps/web/lib/job-feedback.ts", { "@/lib/i18n": i18n });
+const { canCancel, canDiscard, isTerminal, jobHref, jobStatusLabel, jobToast } = feedback;
 
 // Thai is the source copy, so tr(..., "th") returns the source string verbatim.
 const TH = "th";
@@ -126,4 +126,59 @@ test("toast links back to the affected scope", () => {
   assert.equal(jobHref(job({ kind: "refresh_views" })), "/live/items?keyword=Nvidia");
   assert.equal(jobHref(job({ kind: "collect", payload: { keyword: "Nvidia" } })), "/live/settings");
   assert.equal(jobHref(job({ kind: "fetch", payload: null })), "/live");
+});
+
+test("polling endpoints project jobs to the fields the chip and toast read", async () => {
+  const hugePayload = {
+    q: "Nvidia",
+    keyword: "Nvidia",
+    perSource: Object.fromEntries(
+      Array.from({ length: 40 }, (_, index) => [
+        `source-${index}`,
+        { status: "done", items: index, note: "x".repeat(200) },
+      ]),
+    ),
+  };
+  const fullJob = {
+    id: 77,
+    kind: "fetch",
+    status: "running",
+    progress: 2,
+    total: 5,
+    error: null,
+    payload: hugePayload,
+    execution_target: "device",
+    lease_until: "2026-11-21T10:00:00Z",
+    created_at: "2026-11-21T09:00:00Z",
+  };
+  const activeModule = load("apps/web/app/api/jobs/active/route.ts", {
+    "@/lib/data/jobs": { getActiveJob: async () => fullJob },
+    "@/lib/variant": { isWritable: () => true },
+    "@/lib/job-feedback": feedback,
+  });
+  const response = await activeModule.GET();
+  const body = await response.json();
+  assert.deepEqual(body.job, {
+    id: 77,
+    kind: "fetch",
+    status: "running",
+    progress: 2,
+    total: 5,
+    error: null,
+    execution_target: "device",
+    payload: { q: "Nvidia", keyword: "Nvidia" },
+    lease_until: "2026-11-21T10:00:00Z",
+    created_at: "2026-11-21T09:00:00Z",
+  });
+  assert.ok(JSON.stringify(body).length < 500, "poll body stays small");
+  assert.doesNotMatch(JSON.stringify(body), /perSource/);
+});
+
+test("both polling routes slim the job payload", () => {
+  for (const route of [
+    "apps/web/app/api/jobs/active/route.ts",
+    "apps/web/app/api/jobs/[id]/route.ts",
+  ]) {
+    assert.match(fs.readFileSync(path.join(ROOT, route), "utf8"), /slimFeedbackJob/);
+  }
 });

@@ -89,3 +89,37 @@ export function jobHref(job: Pick<FeedbackJob, "kind" | "payload">): string {
   }
   return "/live/settings";
 }
+
+/**
+ * Polling endpoint projection. A job payload can carry per-source details, but the chip and
+ * toast only read the keyword; sending the whole payload every 2.5s wastes bandwidth.
+ */
+export function slimFeedbackJob(job: unknown): FeedbackJob | null {
+  if (!job || typeof job !== "object") return null;
+  const raw = job as Record<string, unknown>;
+  if (typeof raw.id !== "number" || !Number.isFinite(raw.id)) return null;
+  const payloadRaw = raw.payload;
+  let payload: FeedbackJob["payload"] = null;
+  if (payloadRaw && typeof payloadRaw === "object") {
+    const source = payloadRaw as Record<string, unknown>;
+    const slim: NonNullable<FeedbackJob["payload"]> = {};
+    if (typeof source.q === "string") slim.q = source.q;
+    if (typeof source.keyword === "string") slim.keyword = source.keyword;
+    payload = Object.keys(slim).length ? slim : null;
+  }
+  return {
+    id: raw.id,
+    kind: String(raw.kind ?? ""),
+    status: String(raw.status ?? ""),
+    progress: Number(raw.progress ?? 0),
+    total: Number(raw.total ?? 0),
+    error: typeof raw.error === "string" ? raw.error : null,
+    execution_target:
+      raw.execution_target === "server" || raw.execution_target === "device"
+        ? raw.execution_target
+        : undefined,
+    payload,
+    lease_until: typeof raw.lease_until === "string" ? raw.lease_until : null,
+    created_at: typeof raw.created_at === "string" ? raw.created_at : undefined,
+  };
+}
