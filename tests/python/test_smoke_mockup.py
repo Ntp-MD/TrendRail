@@ -25,6 +25,18 @@ class SmokeExitStatusTests(unittest.TestCase):
                 self.assertEqual(smoke_mockup.main(["--base", "http://x", "--out", tmp]), 0)
             run.assert_called_once_with("http://x", pathlib.Path(tmp))
 
+    def test_previous_screenshots_are_cleared_before_the_run(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = pathlib.Path(tmp)
+            stale = out / "live-from-an-old-audit.png"
+            stale.write_bytes(b"stale")
+            keep = out / "notes.txt"
+            keep.write_text("not a screenshot", encoding="utf-8")
+            with patch.object(smoke_mockup, "run", return_value=[]):
+                self.assertEqual(smoke_mockup.main(["--out", tmp]), 0)
+            self.assertFalse(stale.exists(), "a previous run's screenshots must not survive")
+            self.assertTrue(keep.exists(), "only screenshot evidence is cleared")
+
 
 if __name__ == "__main__":
     unittest.main()

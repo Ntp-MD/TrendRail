@@ -71,6 +71,11 @@ never attach to the owner's browser, reuse their profile, or open a visible wind
 session. Local dev servers need `--allow-private-network`. The installed release is the
 rendering, non-stealth build; `--stealth` requires the stealth archive or a stealth source build.
 
+Clear previous audit evidence before every new audit or screenshot pass: delete the PNGs in
+`screenshots/` and any other screenshot output directory first, and cite only screenshots
+captured in the current run. `npm run audit:mockup` also clears its own output directory
+automatically. The screenshot tree is gitignored, so clearing it never touches tracked files.
+
 Keep the Python Playwright e2e suite as-is: `python -m unittest discover -s e2e -v` still uses
 bundled Chromium in a fresh context. Obscura is also the general-purpose browser tool for
 scraping and CI: `obscura scrape ... --format json` for parallel extraction,

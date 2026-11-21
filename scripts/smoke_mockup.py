@@ -79,6 +79,12 @@ def main(argv: list[str] | None = None) -> int:
 
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
+    # Evidence must come from this run only: never leave a previous pass's screenshots behind.
+    stale = list(out.glob("*.png"))
+    for old in stale:
+        old.unlink()
+    if stale:
+        print(f"cleared {len(stale)} previous screenshots in {out}")
     errors = run(args.base, out)
     return 1 if errors else 0
 
