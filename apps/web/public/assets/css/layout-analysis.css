@@ -40,15 +40,15 @@
   color: var(--muted);
 }
 
-.analysis-panel table input,
-.analysis-panel table textarea {
+.workbench-panel table input,
+.workbench-panel table textarea {
   max-width: 100%;
 }
 
-.analysis-panel .card {
+.workbench-panel .card {
   margin-top: var(--space-3);
 }
 
-.analysis-panel .notice {
+.workbench-panel .notice {
   white-space: pre-wrap;
 }

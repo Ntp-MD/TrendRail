@@ -416,8 +416,8 @@ export function Workbench({
         </p>
       ) : null}
 
-      <div className="analysis-grid">
-        <fieldset className="analysis-panel">
+      <div className="workbench-grid">
+        <fieldset className="workbench-panel">
           <legend>{t("เลือกข้อมูลจากคลัง", "Select library records")}</legend>
           {candidates.map((candidate) => (
             <label key={candidate.id} className="analysis-pick">
@@ -433,7 +433,7 @@ export function Workbench({
           ))}
         </fieldset>
 
-        <div className="analysis-panel">
+        <div className="workbench-panel">
           <h3>{t("เปรียบเทียบและบันทึก", "Compare and annotate")}</h3>
           {rows.length === 0 ? (
             <p>{t("ยังไม่ได้เลือกข้อมูล", "No records selected")}</p>
@@ -469,8 +469,8 @@ export function Workbench({
         </div>
       </div>
 
-      <div className="analysis-grid">
-        <div className="analysis-panel">
+      <div className="workbench-grid">
+        <div className="workbench-panel">
           <h3>{t("ข้อค้นพบ", "Findings")}</h3>
           {findings.map((finding, index) => (
             <div key={finding.id}>
@@ -522,7 +522,7 @@ export function Workbench({
           </button>
         </div>
 
-        <div className="analysis-panel">
+        <div className="workbench-panel">
           <h3>{t("คำหลักที่เสนอ", "Suggested keywords")}</h3>
           <button type="button" className="btn btn-ghost" onClick={onSuggest}>
             {t("แนะนำจากข้อมูลที่เลือก", "Suggest from selection")}
@@ -575,7 +575,7 @@ export function Workbench({
       </div>
 
       {Object.keys(context).length ? (
-        <div className="analysis-panel">
+        <div className="workbench-panel">
           <h3>{t("บริบทธุรกิจที่ยืนยันแล้ว", "Confirmed business context")}</h3>
           <ul>
             {Object.entries(context).map(([key, value]) => (
@@ -585,7 +585,7 @@ export function Workbench({
         </div>
       ) : null}
 
-      <div className="analysis-panel">
+      <div className="workbench-panel">
         <h3>{t("ข้อเสนอเชิงธุรกิจ", "Business action")}</h3>
         <button type="button" className="btn btn-ghost" onClick={onBuildAction}>
           {t("สร้างข้อเสนอจากหลักฐาน", "Build action from evidence")}
@@ -609,7 +609,7 @@ export function Workbench({
         ))}
       </div>
 
-      <div className="analysis-panel">
+      <div className="workbench-panel">
         <h3>{t("นำเข้าจากสเปรดชีต", "Bring in a spreadsheet")}</h3>
         <input
           type="file"
@@ -643,7 +643,7 @@ export function Workbench({
         ) : null}
       </div>
 
-      <div className="analysis-panel">
+      <div className="workbench-panel">
         <h3>{t("ช่องว่างของข้อมูล", "Coverage gaps")}</h3>
         <textarea value={gaps} onChange={(e) => setGaps(e.target.value)} disabled={!writable} />
         <h3>{t("นำเข้าไฟล์การวิเคราะห์", "Import an analysis file")}</h3>
