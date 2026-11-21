@@ -106,6 +106,24 @@ export async function createAnalysis(origin: "manual" | "file_import" = "manual"
   return String((data as { id: string }).id);
 }
 
+/** Save an observed or suggested keyword as its own search profile for a manual run. */
+export async function saveSearchKeyword(keyword: string): Promise<void> {
+  if (appVariant() === "mockup") return;
+  const scope = await writeScope();
+  if (!scope.workspaceId) throw new Error("workspace context missing");
+  const { error } = await supabaseAdmin().from("profiles").upsert(
+    {
+      user_id: scope.ownerId,
+      workspace_id: scope.workspaceId,
+      name: keyword,
+      keywords: [keyword],
+      sources: [],
+    },
+    { onConflict: "workspace_id,name" },
+  );
+  if (error) throw new Error(`keyword profile write: ${error.message}`);
+}
+
 /** Find an already-imported revision so a retried confirmation creates one copy. */
 export async function findImportByRequest(
   requestId: string,

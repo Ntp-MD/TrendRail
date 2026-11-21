@@ -43,13 +43,13 @@ function document() {
     snapshots: [{ id: "s1", channel: "facebook", url: "https://a.example", excerpt: "set", metrics: [] }],
     rows: [{ id: "r1", snapshotId: "s1", message: "set", offer: "199", terms: [], note: "", includeInCsv: true }],
     findings: [{ id: "f1", text: "one set", snapshotIds: ["s1"] }],
-    keywords: [{ id: "k1", text: "lunch set", observed: true, rationale: "occurs in passage", findingId: "f1" }],
+    keywords: [{ id: "k1", text: "set", observed: true, rationale: "occurs in passage", findingId: "f1" }],
     gaps: [],
   };
 }
 
 function loadActions(overrides = {}) {
-  const calls = { creates: [], saves: [], denied: 0, writes: 0 };
+  const calls = { creates: [], saves: [], keywords: [], content: [], denied: 0, writes: 0 };
   const mocks = {
     "@/lib/variant": {
       assertWritable: () => {
@@ -65,10 +65,20 @@ function loadActions(overrides = {}) {
         }
       },
     },
+    "@/lib/ai/store": {
+      contentScopeKey: (itemId, style, format) => `${itemId}:${style}:${format}`,
+      saveContent: async (key, draft) => {
+        calls.content.push([key, draft]);
+      },
+    },
     "@/lib/data/analysis-store": {
       createAnalysis: async (origin) => {
         calls.creates.push(origin);
         return "new-analysis";
+      },
+      getAnalysis: async (id, revision) => overrides.stored ?? null,
+      saveSearchKeyword: async (keyword) => {
+        calls.keywords.push(keyword);
       },
       findImportByRequest: async (requestId) => overrides.importedFor?.(requestId) ?? null,
       saveRevision: async (input) => {
@@ -148,6 +158,59 @@ test("a retried import reuses the stored copy without creating another", async (
   });
   assert.deepEqual(calls.creates, []);
   assert.deepEqual(calls.saves, []);
+});
+
+function storedAnalysis() {
+  return {
+    id: "a-1",
+    workspaceId: "ws-1",
+    currentRevision: 1,
+    revision: 1,
+    origin: "manual",
+    updatedAt: "2026-11-21T00:00:00Z",
+    document: document(),
+  };
+}
+
+test("handoff saves a content draft anchored on the cited passage", async () => {
+  const { actions, calls } = loadActions({ stored: storedAnalysis() });
+  const result = await actions.handoffFindingToIdeas("a-1", 1, "f1");
+  assert.equal(result.itemId, "https://a.example");
+  assert.equal(result.style, "formal");
+  assert.equal(calls.content.length, 1);
+  assert.ok(calls.content[0][1].draft.includes("one set"));
+  assert.ok(calls.content[0][1].draft.includes("https://a.example"));
+});
+
+test("handoff rejects a finding with no cited passage", async () => {
+  const stored = storedAnalysis();
+  stored.document.findings[0].snapshotIds = [];
+  const { actions, calls } = loadActions({ stored });
+  await assert.rejects(() => actions.handoffFindingToIdeas("a-1", 1, "f1"));
+  assert.deepEqual(calls.content, []);
+});
+
+test("an observed keyword must occur in its cited passage", async () => {
+  const { actions, calls } = loadActions({ stored: storedAnalysis() });
+  const result = await actions.saveKeywordForSearch("a-1", 1, "k1");
+  assert.deepEqual(result, { ok: true, keyword: "set" });
+  assert.deepEqual(calls.keywords, ["set"]);
+});
+
+test("an observed keyword absent from its passage is rejected", async () => {
+  const stored = storedAnalysis();
+  stored.document.keywords[0].text = "not in passage";
+  const { actions, calls } = loadActions({ stored });
+  await assert.rejects(() => actions.saveKeywordForSearch("a-1", 1, "k1"));
+  assert.deepEqual(calls.keywords, []);
+});
+
+test("a suggested keyword needs a rationale", async () => {
+  const stored = storedAnalysis();
+  stored.document.keywords[0].observed = false;
+  stored.document.keywords[0].rationale = "";
+  const { actions } = loadActions({ stored });
+  await assert.rejects(() => actions.saveKeywordForSearch("a-1", 1, "k1"));
 });
 
 test("create uses the manual origin after the permission gate", async () => {

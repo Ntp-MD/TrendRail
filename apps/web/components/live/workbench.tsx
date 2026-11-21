@@ -3,8 +3,10 @@
 import { useMemo, useRef, useState, useTransition } from "react";
 import {
   createAnalysisAction,
+  handoffFindingToIdeas,
   importAnalysis,
   saveAnalysis,
+  saveKeywordForSearch,
 } from "@/app/live/(shell)/analysis/actions";
 import {
   type AnalysisDocument,
@@ -102,6 +104,7 @@ export function Workbench({
   const [keywords, setKeywords] = useState<Keyword[]>(initial?.keywords ?? []);
   const [gaps, setGaps] = useState(initial?.gaps ?? "");
   const [message, setMessage] = useState("");
+  const [ideasHref, setIdeasHref] = useState("");
   const [preview, setPreview] = useState<AnalysisDocument | null>(null);
   const [importRequestId, setImportRequestId] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
@@ -191,6 +194,35 @@ export function Workbench({
         }
         setRevision(result.revision);
         setMessage(t(`บันทึกเวอร์ชัน ${result.revision} แล้ว`, `Saved revision ${result.revision}`));
+      } catch (error) {
+        setMessage(error instanceof Error ? error.message : String(error));
+      }
+    });
+  }
+
+  function onHandoffFinding(findingId: string) {
+    if (!analysisId) return;
+    setMessage("");
+    startTransition(async () => {
+      try {
+        const result = await handoffFindingToIdeas(analysisId, revision, findingId);
+        setIdeasHref(
+          `/live/ideas?item=${encodeURIComponent(result.itemId)}&style=${result.style}&format=${result.format}`,
+        );
+        setMessage(t("บันทึกข้อค้นพบเป็นไอเดียแล้ว", "Finding saved to Ideas"));
+      } catch (error) {
+        setMessage(error instanceof Error ? error.message : String(error));
+      }
+    });
+  }
+
+  function onSaveKeyword(keywordId: string) {
+    if (!analysisId) return;
+    setMessage("");
+    startTransition(async () => {
+      try {
+        const result = await saveKeywordForSearch(analysisId, revision, keywordId);
+        setMessage(t(`บันทึกคำหลัก ${result.keyword} แล้ว`, `Saved keyword ${result.keyword}`));
       } catch (error) {
         setMessage(error instanceof Error ? error.message : String(error));
       }
@@ -287,6 +319,11 @@ export function Workbench({
       </div>
 
       {message ? <p className="notice" role="status">{message}</p> : null}
+      {ideasHref ? (
+        <p>
+          <a href={ideasHref}>{t("เปิดในไอเดียคอนเทนต์", "Open in Ideas")}</a>
+        </p>
+      ) : null}
 
       <div className="analysis-grid">
         <fieldset className="analysis-panel">
@@ -377,6 +414,14 @@ export function Workbench({
                   {row.snapshotId}
                 </label>
               ))}
+              <button
+                type="button"
+                className="btn btn-ghost"
+                disabled={!writable || !analysisId || pending}
+                onClick={() => onHandoffFinding(finding.id)}
+              >
+                {t("ส่งไปไอเดียคอนเทนต์", "Send to Ideas")}
+              </button>
             </div>
           ))}
           <button type="button" className="btn btn-ghost" disabled={!writable} onClick={() =>
@@ -417,6 +462,14 @@ export function Workbench({
               >
                 {findings.map((finding) => <option key={finding.id} value={finding.id}>{finding.id}</option>)}
               </select>
+              <button
+                type="button"
+                className="btn btn-ghost"
+                disabled={!writable || !analysisId || pending}
+                onClick={() => onSaveKeyword(keyword.id)}
+              >
+                {t("บันทึกคำหลักสำหรับค้นหา", "Save keyword for search")}
+              </button>
             </div>
           ))}
           <button type="button" className="btn btn-ghost" disabled={!writable || findings.length === 0} onClick={() =>
