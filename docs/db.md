@@ -98,7 +98,7 @@ The Node worker (`apps/worker/src/index.ts`) claims `kind != collect`; the Pytho
 
 ## Customer device tables
 
-These tables back the optional customer device agent. Every one has RLS enabled with no anon/authenticated grants or policies; all access goes through the verified machine routes with the service role.
+These tables back the optional customer device agent. Every one has RLS enabled with no anon/authenticated grants or policies; all access goes through the verified machine routes with the service role. Supabase's public-schema default privileges grant new tables and functions to `anon` and `authenticated` automatically, so `20261120000006_agent_privileges.sql` revokes those explicit grants from every agent table and function; `agent_*` objects are reachable only by `service_role`.
 
 **`agent_pairings`** — `id`, `code_hash`, `polling_secret_hash`, `device_label`, `created_at`, `expires_at`, `approved_at`, `consumed_at`, `exchanged_at`, plus the approved `user_id`, `workspace_id`, `device_id`. Unique on `code_hash` and on the polling-secret hash. Approval and exchange are conditional statements, so a replayed or expired code changes nothing.
 
@@ -110,7 +110,7 @@ These tables back the optional customer device agent. Every one has RLS enabled 
 
 **`agent_rate_limits`** — `key`, `count`, `reset_at`, `updated_at`. Durable fixed-window counters for the unauthenticated machine entry points, using a transaction-level advisory lock.
 
-Privileged functions are `agent_approve_pairing`, `agent_consume_pairing`, `agent_issue_credential`, `agent_issue_token`, `agent_heartbeat`, `agent_set_source_state`, `agent_set_device_paused`, `agent_revoke_device`, `agent_claim_job`, `agent_complete_job`, and `agent_rate_limit`. All are `security definer` with `search_path = public, pg_temp`, revoked from `public`, and executable only by `service_role`. `agent_claim_job` fences device, requester, workspace, queued status, and the named job id. `agent_complete_job` locks the job, derives the source from the stored payload, validates item URLs per source, inserts with the existing workspace conflict key, stores a digest receipt, and returns a replay without writing.
+Privileged functions are `agent_approve_pairing`, `agent_consume_pairing`, `agent_issue_credential`, `agent_issue_token`, `agent_heartbeat`, `agent_set_source_state`, `agent_set_device_paused`, `agent_revoke_device`, `agent_claim_job`, `agent_recover_expired`, `agent_cancel_ack`, `agent_complete_job`, and `agent_rate_limit`. All are `security definer` with `search_path = public, pg_temp`, revoked from `public`, and executable only by `service_role`; `20261120000006_agent_privileges.sql` additionally revokes the Supabase default `anon`/`authenticated` grants. `agent_claim_job` fences device, requester, workspace, queued status, and the named job id. `agent_recover_expired` returns only this device's expired running attempts to the queue, cancellation, or a terminal attempt error. `agent_cancel_ack` terminalizes the running attempt after the agent confirms it stopped. `agent_complete_job` locks the job, derives the source from the stored payload, validates item URLs per source, inserts with the existing workspace conflict key, stores a digest receipt, and returns a replay without writing.
 
 ## AI outputs
 

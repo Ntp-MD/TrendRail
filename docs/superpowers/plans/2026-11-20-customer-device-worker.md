@@ -245,9 +245,24 @@ Verified locally:
 Still outstanding, requiring environments this session did not have:
 
 - Real-provider collection and headed-to-headless session reuse for TikTok, Facebook Ads, and TikTok Ads.
-- Executable two-session PostgreSQL concurrency transcript on disposable local PostgreSQL.
 - Clean Windows user-profile install, pair, hidden collection, pause/restart/stop/revoke, upgrade, and uninstall from the generated installer; signing/distribution details.
 - Authorized production pilot with a real customer and a rollout/rollback rehearsal.
+
+## Live verification on 2026-11-21
+
+A supervised live pass against the configured Supabase project and a local production-backed app found and fixed issues that the fixture suites could not see:
+
+- The seven pending migrations (workspace authz and the six device migrations) were applied through the Supabase CLI and recorded in migration history.
+- Supabase default privileges grant new public functions and tables to `anon`/`authenticated`; `20261120000006_agent_privileges.sql` revokes them so only the service role reaches agent objects.
+- The durable rate-limit RPC used wrong argument names and epoch milliseconds, and read a one-row array as an object; the completion RPC had the same array assumption. Both now match PostgREST and the SQL signatures.
+- A 204 response was constructed with a JSON body, which throws in the Fetch `Response` constructor; `machineJson` now returns a body-less response for 204/205/304.
+- Browser pairing approval denied workspace owners, whose membership carries no role permissions; approval now uses the owner-bypass permission helper. The approval action also moved to module scope so Next does not try to serialize the Supabase store.
+- Cancellation and crash recovery were missing: a cancelled or lost attempt stayed `running`. `20261120000007_agent_recovery.sql` adds `agent_recover_expired` and `agent_cancel_ack`; the agent now recovers its own expired attempts on claim and acknowledges cancellation, and a transient token-refresh failure no longer marks the device as needing re-pairing.
+- Applying migrations to production and browsing the device flow used test data that was removed afterwards (device, pairings, jobs, tokens, readiness rows, rate limits); the database was backed up before the schema change.
+
+Verified live: pairing start/approval/credential/token, heartbeat, source-ready, claim with one-attempt fencing, a completed TikTok Ads attempt (zero items, terminal `done`), cancellation acknowledgement to `cancelled`, expired-attempt recovery after an agent crash, owner and Python workers ignoring a queued device job, and a packaged `TrendRailAgent.exe` reporting status and refusing inherited server credentials. The generated installer was built and checksummed, but installing it hit Windows SmartScreen because the artifact is unsigned; signing remains an owner release step.
+
+A zero-cost live Google News discovery probe with trial (not owner-confirmed) inputs returned four successful queries and fourteen results, but the results were mostly older listicles and Google News redirect URLs. That confirms discovery works and that publisher-URL resolution, extraction, and recency filtering are the next steps of the coverage experiment; it does not pass the coverage gate.
 
 ## Technical references
 

@@ -160,6 +160,8 @@ The runtime needs `TRENDRAIL_AGENT_ORIGIN`; `TRENDRAIL_AGENT_DATA_DIR` overrides
 Recovery:
 
 - An offline or paused device keeps its queued job waiting; the server and the UI report it as waiting, never running, and never switch it to the server path.
+- If the agent restarts, its next claim recovers its own expired attempts: a requested cancellation becomes cancelled, an attempt at the automatic limit becomes a terminal error, and anything else returns to the queue for the next attempt.
+- A cancellation requested against a running attempt becomes terminal only after the agent acknowledges that it stopped; the job then shows `cancelled` with the `cancelled` reason instead of staying `running`.
 - A login-required or challenged source pauses that device's queued work until the customer reconnects the source in the local controls.
 - A revoked device, removed membership, or expired 30-day credential fails closed; the customer re-pairs. Completed items and receipts are preserved.
 - To roll back, unset `DEVICE_AGENT_ENABLED`. New pairings, claims, and renewals stop; revoke devices through Settings so running attempts are invalidated and queued device work is cancelled explicitly. Leave the additive migrations in place and keep completed receipts.
