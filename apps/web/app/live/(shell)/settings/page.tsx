@@ -5,12 +5,8 @@ import { QueueJobs } from "@/components/live/queue-jobs";
 import { WorkerLogOverlay } from "@/components/live/worker-log-overlay";
 import { WorkspaceAdmin } from "@/components/live/workspace-admin";
 import { SubmitButton } from "@/components/submit-button";
-import {
-  type AgentDevice,
-  type AgentDeviceSource,
-  listDevicesForSession,
-} from "@/lib/agent/devices";
-import { isSourceState, sourceReasonCode } from "@/lib/agent/source-state";
+import { listAgentDevices } from "@/lib/agent/device-store";
+import { type AgentDevice, listDevicesForSession } from "@/lib/agent/devices";
 import { getBusinessProfile, PROFILE_KIND } from "@/lib/ai/store";
 import { isOwner } from "@/lib/auth/owner";
 import { getVerifiedUser } from "@/lib/auth/verified-user";
@@ -75,61 +71,6 @@ async function getBusinessProfileUpdatedAt(): Promise<string | null> {
   } catch {
     return null;
   }
-}
-
-function mapAgentSource(row: Record<string, unknown>): AgentDeviceSource {
-  const state = String(row.state ?? "unknown");
-  return {
-    source: String(row.source ?? ""),
-    state: isSourceState(state) ? state : "unknown",
-    reasonCode: sourceReasonCode(row.reason_code),
-    verifiedAt: typeof row.verified_at === "string" ? row.verified_at : null,
-  };
-}
-
-function mapAgentDevice(row: Record<string, unknown>, sources: AgentDeviceSource[]): AgentDevice {
-  return {
-    id: String(row.id),
-    label: String(row.label ?? "—"),
-    ownerUserId: String(row.user_id ?? ""),
-    workspaceId: String(row.workspace_id ?? ""),
-    paused: row.paused === true,
-    revoked: Boolean(row.revoked_at),
-    lastSeenAt: typeof row.last_seen_at === "string" ? row.last_seen_at : null,
-    appVersion: typeof row.app_version === "string" ? row.app_version : "",
-    sources,
-  };
-}
-
-/**
- * Per-device source readiness comes from `agent_source_connections`; it never overwrites
- * the workspace-wide `source_connections` rows used by the server path.
- */
-async function readAgentSourceConnections(
-  deviceIds: string[],
-): Promise<Map<string, AgentDeviceSource[]>> {
-  const byDevice = new Map<string, AgentDeviceSource[]>();
-  if (!deviceIds.length) return byDevice;
-  const { data, error } = await supabaseAdmin()
-    .from("agent_source_connections")
-    .select("device_id,source,state,reason_code,verified_at")
-    .in("device_id", deviceIds);
-  if (error) return byDevice;
-  for (const row of (data ?? []) as Array<Record<string, unknown>>) {
-    const deviceId = String(row.device_id ?? "");
-    byDevice.set(deviceId, [...(byDevice.get(deviceId) ?? []), mapAgentSource(row)]);
-  }
-  return byDevice;
-}
-
-async function listAgentDevices(): Promise<AgentDevice[]> {
-  const { data, error } = await supabaseAdmin()
-    .from("agent_devices")
-    .select("id,label,user_id,workspace_id,paused,revoked_at,last_seen_at,app_version");
-  if (error) return [];
-  const rows = (data ?? []) as Array<Record<string, unknown>>;
-  const sources = await readAgentSourceConnections(rows.map((row) => String(row.id)));
-  return rows.map((row) => mapAgentDevice(row, sources.get(String(row.id)) ?? []));
 }
 
 export default async function SettingsPage({
@@ -252,30 +193,6 @@ export default async function SettingsPage({
           session: deviceSession,
         })
       : [];
-
-  const deviceLookup = async (id: string): Promise<AgentDevice | null> => {
-    if (preview) return null;
-    const { data, error } = await supabaseAdmin()
-      .from("agent_devices")
-      .select("id,label,user_id,workspace_id,paused,revoked_at,last_seen_at,app_version")
-      .eq("id", id)
-      .maybeSingle();
-    if (error || !data) return null;
-    const sources = await readAgentSourceConnections([id]);
-    return mapAgentDevice(data as Record<string, unknown>, sources.get(id) ?? []);
-  };
-  const revokeAgentDevice = async (id: string): Promise<void> => {
-    if (preview) return;
-    await supabaseAdmin()
-      .from("agent_devices")
-      .update({ revoked_at: new Date().toISOString() })
-      .eq("id", id);
-  };
-  const setAgentDevicePaused = async (id: string, paused: boolean): Promise<void> => {
-    if (preview) return;
-    const { error } = await supabaseAdmin().from("agent_devices").update({ paused }).eq("id", id);
-    if (error) throw new Error(error.message);
-  };
 
   // Attach the assigned device's own heartbeat/readiness to device jobs. The owner
   // worker heartbeat is never consulted: an offline device is a waiting job, not running.
@@ -840,17 +757,7 @@ export default async function SettingsPage({
           </div>
         </>
       ) : null}
-      {showsDevices ? (
-        <AgentDevices
-          devices={devices}
-          session={deviceSession}
-          lookup={deviceLookup}
-          revoke={revokeAgentDevice}
-          setPaused={setAgentDevicePaused}
-          lang={lang}
-          preview={preview}
-        />
-      ) : null}
+      {showsDevices ? <AgentDevices devices={devices} lang={lang} preview={preview} /> : null}
       <WorkerLogOverlay
         workers={queueHealth.workers}
         online={queueHealth.online}

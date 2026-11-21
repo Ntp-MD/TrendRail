@@ -1,10 +1,9 @@
-import { T } from "@/components/i18n/language-provider";
 import {
-  type AgentDevice,
-  type DeviceSession,
-  revokeDeviceForSession,
-  setDevicePausedForSession,
-} from "@/lib/agent/devices";
+  revokeAgentDevice,
+  setAgentDevicePaused,
+} from "@/app/live/(shell)/settings/device-actions";
+import { T } from "@/components/i18n/language-provider";
+import type { AgentDevice } from "@/lib/agent/devices";
 import { type DevicePhase, devicePhase } from "@/lib/data/jobs";
 import { sourceLabel } from "@/lib/data/sources";
 import { type Lang, tr, trTemplate } from "@/lib/i18n";
@@ -72,48 +71,20 @@ function reasonOf(reasonCode: string, lang: Lang): string {
 
 /**
  * Server-rendered device list: state, last seen, app version, per-device source readiness,
- * and pause/resume + revoke actions. Both actions re-check the verified session through the
- * session helpers, so a stale or foreign form post fails closed.
+ * and pause/resume + revoke actions. The actions are server actions exported from the
+ * settings route, so this client component never receives function props across the RSC
+ * boundary; the server re-checks the verified session before writing.
  */
 export function AgentDevices({
   devices,
-  session,
-  lookup,
-  revoke,
-  setPaused,
   lang,
   preview = false,
 }: {
   devices: AgentDevice[];
-  session: DeviceSession;
-  lookup: (deviceId: string) => Promise<AgentDevice | null>;
-  revoke: (deviceId: string) => Promise<void>;
-  setPaused: (deviceId: string, paused: boolean) => Promise<void>;
   lang: Lang;
   preview?: boolean;
 }) {
   const now = Date.now();
-
-  async function togglePausedDevice(formData: FormData): Promise<void> {
-    "use server";
-    await setDevicePausedForSession({
-      session,
-      lookup,
-      setPaused,
-      deviceId: String(formData.get("id") ?? ""),
-      paused: String(formData.get("paused") ?? "") === "1",
-    });
-  }
-
-  async function revokeDevice(formData: FormData): Promise<void> {
-    "use server";
-    await revokeDeviceForSession({
-      session,
-      lookup,
-      revoke,
-      deviceId: String(formData.get("id") ?? ""),
-    });
-  }
 
   return (
     <section className="card agent-devices" id="devices" aria-label={tr(lang, "อุปกรณ์ที่จับคู่แล้ว")}>
@@ -203,14 +174,14 @@ export function AgentDevices({
                   </p>
                 ) : (
                   <div className="row-actions">
-                    <form action={preview ? undefined : togglePausedDevice}>
+                    <form action={preview ? undefined : setAgentDevicePaused}>
                       <input type="hidden" name="id" value={device.id} />
                       <input type="hidden" name="paused" value={device.paused ? "0" : "1"} />
                       <button className="mini-btn" type="submit" disabled={preview}>
                         {device.paused ? tr(lang, "ทำงานต่อ") : tr(lang, "หยุดรับงานชั่วคราว")}
                       </button>
                     </form>
-                    <form action={preview ? undefined : revokeDevice}>
+                    <form action={preview ? undefined : revokeAgentDevice}>
                       <input type="hidden" name="id" value={device.id} />
                       <button className="mini-btn danger" type="submit" disabled={preview}>
                         {tr(lang, "เพิกถอน")}

@@ -125,22 +125,40 @@ test("settings reads device state and per-device readiness from agent_source_con
     path.join(ROOT, "apps/web/app/live/(shell)/settings/page.tsx"),
     "utf8",
   );
+  const store = fs.readFileSync(path.join(ROOT, "apps/web/lib/agent/device-store.ts"), "utf8");
   // Full verified device row: state, heartbeat, version.
-  assert.match(src, /paused/);
-  assert.match(src, /revoked_at/);
-  assert.match(src, /last_seen_at/);
-  assert.match(src, /app_version/);
+  assert.match(store, /paused/);
+  assert.match(store, /revoked_at/);
+  assert.match(store, /last_seen_at/);
+  assert.match(store, /app_version/);
   // Readiness is device-scoped and never overwrites workspace-wide source_connections.
-  assert.match(src, /agent_source_connections/);
-  assert.match(src, /reason_code/);
-  assert.doesNotMatch(src, /from\("source_connections"\)/);
+  assert.match(store, /agent_source_connections/);
+  assert.match(store, /reason_code/);
+  assert.doesNotMatch(store, /from\("source_connections"\)/);
   // Mockup previews come from local fixtures.
   assert.match(src, /mockAgentDevices/);
-  // Pause/resume is wired through the page's setter, which the server action re-checks.
-  assert.match(src, /setPaused=\{setAgentDevicePaused\}/);
+  // Pause/resume is wired through server actions imported by the client component.
+  assert.doesNotMatch(src, /setPaused=\{setAgentDevicePaused\}/);
+  assert.match(src, /listAgentDevices/);
   // Assigned device heartbeat is attached to device jobs for the queue.
   assert.match(src, /deviceWaitReason/);
   assert.match(src, /execution_target === "device"/);
+});
+
+test("device manager receives data only, never function props", () => {
+  const src = fs.readFileSync(
+    path.join(ROOT, "apps/web/app/live/(shell)/settings/page.tsx"),
+    "utf8",
+  );
+  const usage = src.slice(src.indexOf("<AgentDevices"), src.indexOf("/>", src.indexOf("<AgentDevices")));
+  assert.match(usage, /devices=\{devices\}/);
+  assert.match(usage, /lang=\{lang\}/);
+  assert.doesNotMatch(usage, /lookup=|revoke=|setPaused=|session=/);
+  assert.doesNotMatch(
+    src,
+    /const deviceLookup = async/,
+    "function props would throw the RSC serialization error again",
+  );
 });
 
 test("online state uses the device heartbeat only, with a 60 second window", () => {

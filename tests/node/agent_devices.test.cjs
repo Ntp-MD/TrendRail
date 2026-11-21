@@ -216,10 +216,21 @@ test("device management UI re-checks sessions and renders pause/resume plus revo
     path.join(ROOT, "apps/web/components/live/agent-devices.tsx"),
     "utf8",
   );
+  const actionSrc = fs.readFileSync(
+    path.join(ROOT, "apps/web/app/live/(shell)/settings/device-actions.ts"),
+    "utf8",
+  );
+  // The client component imports server actions; it must never receive function props
+  // across the RSC boundary (that threw "Functions cannot be passed directly" before).
+  assert.match(src, /setAgentDevicePaused/);
+  assert.match(src, /revokeAgentDevice/);
+  assert.doesNotMatch(src, /setPaused=\{lookup\}|lookup:/);
+  assert.doesNotMatch(src, /setDevicePausedForSession|revokeDeviceForSession/);
   // Both actions are server actions routed through the session helpers.
-  assert.match(src, /setDevicePausedForSession/);
-  assert.match(src, /revokeDeviceForSession/);
-  assert.match(src, /"use server"/);
+  assert.match(actionSrc, /"use server"/);
+  assert.match(actionSrc, /setDevicePausedForSession/);
+  assert.match(actionSrc, /revokeDeviceForSession/);
+  assert.match(actionSrc, /assertWritable/);
   // Bilingual copy uses the existing T / tr mechanism.
   assert.match(src, /<T th=/);
   assert.match(src, /tr\(lang,/);
