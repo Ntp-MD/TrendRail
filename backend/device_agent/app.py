@@ -13,6 +13,7 @@ import sys
 import time
 from typing import Sequence
 
+from backend.device_agent import collect_worker
 from backend.device_agent.config import (
     AgentConfig,
     CredentialInheritanceError,
@@ -149,7 +150,16 @@ def _print_pairing_prompt(prompt: PairingPrompt) -> None:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    args = parse_args(argv)
+    # A frozen windowed build re-executes itself for the supervised collection worker. This
+    # must run before config/credential checks: the worker only needs its job and result files.
+    raw_args = list(argv if argv is not None else sys.argv[1:])
+    if raw_args and raw_args[0] == "--collect-worker":
+        return collect_worker.main(raw_args[1:])
+    return _main(raw_args)
+
+
+def _main(raw_args: Sequence[str]) -> int:
+    args = parse_args(raw_args)
     try:
         config = _config_from(args)
     except CredentialInheritanceError as exc:

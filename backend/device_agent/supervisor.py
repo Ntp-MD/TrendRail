@@ -10,11 +10,14 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import signal
 import subprocess
 import sys
+import tempfile
 import threading
 import time
+from pathlib import Path
 from dataclasses import dataclass, field
 
 from backend.device_agent.protocol import LIMITS
@@ -36,8 +39,22 @@ class CollectionResult:
     errors: list[str] = field(default_factory=list)
 
 
-def worker_argv() -> list[str]:
-    return [sys.executable, "-m", WORKER_MODULE]
+def worker_argv(job_path: str | None = None, result_path: str | None = None) -> list[str]:
+    """Command for one collection worker.
+
+    A frozen windowed build cannot import modules with ``-m`` and has no usable stdio, so it
+    re-executes itself with an explicit worker flag and file arguments. Source checkouts keep
+    the module/stdin-stdout contract (and its tests).
+    """
+    if getattr(sys, "frozen", False):
+        argv = [sys.executable, "--collect-worker"]
+        if job_path is not None and result_path is not None:
+            argv.extend([str(job_path), str(result_path)])
+        return argv
+    argv = [sys.executable, "-m", WORKER_MODULE]
+    if job_path is not None and result_path is not None:
+        argv.extend([str(job_path), str(result_path)])
+    return argv
 
 
 def _creationflags() -> int:
@@ -147,9 +164,32 @@ def run_collection(
     deadline_seconds = min(float(deadline_seconds), float(LIMITS["collection_deadline_seconds"]))
     deadline = time.monotonic() + max(deadline_seconds, 0.001)
 
+    # Frozen windowed builds have no usable stdio: exchange the envelope through files in a
+    # short-lived directory below the agent data directory instead.
+    frozen = bool(getattr(sys, "frozen", False))
+    worker_dir: Path | None = None
+    job_path: str | None = None
+    result_path: str | None = None
+    if frozen:
+        try:
+            worker_dir = Path(tempfile.mkdtemp(prefix="agent-worker-", dir=str(config.data_dir)))
+        except OSError:
+            return CollectionResult(
+                "crashed", errors=["supervisor: worker workspace unavailable"]
+            )
+        job_path = str(worker_dir / "job.json")
+        result_path = str(worker_dir / "result.json")
+        try:
+            (worker_dir / "job.json").write_bytes(body)
+        except OSError:
+            shutil.rmtree(worker_dir, ignore_errors=True)
+            return CollectionResult("crashed", errors=["supervisor: worker workspace unavailable"])
+
     try:
-        child = spawn(worker_argv())
+        child = spawn(worker_argv(job_path, result_path))
     except (OSError, ValueError):
+        if worker_dir is not None:
+            shutil.rmtree(worker_dir, ignore_errors=True)
         return CollectionResult("crashed", errors=["supervisor: worker could not be started"])
 
     output: dict = {"stdout": b"", "stderr": b"", "error": None}
@@ -190,6 +230,13 @@ def run_collection(
     finally:
         if getattr(child, "poll", lambda: 0)() is None:
             terminate_process_tree(child)
+        if worker_dir is not None:
+            if result_path is not None:
+                try:
+                    output["stdout"] = Path(result_path).read_bytes()
+                except OSError:
+                    pass
+            shutil.rmtree(worker_dir, ignore_errors=True)
 
     if cancelled:
         return CollectionResult("cancelled", errors=[])

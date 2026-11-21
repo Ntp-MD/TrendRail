@@ -242,3 +242,32 @@ def _pid_alive(pid: int) -> bool:
 
 if __name__ == "__main__":
     unittest.main()
+
+class FrozenSupervisorTests(SupervisorTests):
+    def test_frozen_build_exchanges_files_and_cleans_up(self):
+        from unittest.mock import patch
+
+        result_payload = json.dumps(
+            {
+                "status": "done",
+                "items": [{"url": "https://www.tiktok.com/@a/video/1", "title": "One"}],
+                "errors": [],
+            }
+        ).encode("utf-8")
+        captured = {}
+
+        def spawn(argv):
+            captured["argv"] = list(argv)
+            job_file = Path(argv[2])
+            result_file = Path(argv[3])
+            captured["job"] = json.loads(job_file.read_text(encoding="utf-8"))
+            result_file.write_bytes(result_payload)
+            return FakeChild(exit_code=0)
+
+        with patch.object(supervisor.sys, "frozen", True, create=True):
+            result = supervisor.run_collection(job_payload(), self.config, spawn=spawn)
+        self.assertEqual(result.status, "done")
+        self.assertEqual(len(result.items), 1)
+        self.assertEqual(captured["argv"][1], "--collect-worker")
+        self.assertEqual(captured["job"]["pairingId"], "device-1")
+        self.assertFalse(Path(captured["argv"][2]).exists())

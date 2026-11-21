@@ -166,3 +166,10 @@ class AppStartupTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class FrozenDispatchTests(unittest.TestCase):
+    def test_collect_worker_flag_dispatches_before_config(self):
+        # No origin or credential is configured here: the worker path must not read them.
+        with patch("backend.device_agent.app.collect_worker.main", return_value=7) as worker:
+            self.assertEqual(main(["--collect-worker", "job.json", "result.json"]), 7)
+        worker.assert_called_once_with(["job.json", "result.json"])

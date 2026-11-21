@@ -121,7 +121,30 @@ def run_worker(payload: bytes, *, opener=browser.open_local_page, collector=coll
 
 
 def main(argv: list[str] | None = None) -> int:
-    _ = argv
+    """Run one collection.
+
+    Frozen builds invoke the packaged GUI executable again with
+    ``--collect-worker <job.json> <result.json>`` because a windowed PyInstaller build has no
+    usable stdin/stdout. Source checkouts keep the original stdin/stdout contract.
+    """
+    args = list(argv or [])
+    if len(args) == 2:
+        job_path, result_path = Path(args[0]), Path(args[1])
+        try:
+            raw = job_path.read_bytes()
+            if len(raw) > MAX_STDIN_BYTES:
+                raw = b""
+        except OSError:
+            raw = b""
+        code, result = run_worker(raw)
+        try:
+            result_path.write_text(
+                json.dumps(result, separators=(",", ":"), ensure_ascii=True),
+                encoding="utf-8",
+            )
+        except OSError:
+            return 1
+        return code
     raw = sys.stdin.buffer.read(MAX_STDIN_BYTES + 1)
     code, result = run_worker(raw)
     sys.stdout.write(json.dumps(result, separators=(",", ":"), ensure_ascii=True))

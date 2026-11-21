@@ -181,3 +181,22 @@ class WorkerTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class FrozenWorkerFileModeTests(unittest.TestCase):
+    def test_file_mode_writes_one_result_without_stdio(self):
+        from unittest.mock import patch
+
+        from backend.device_agent import collect_worker
+
+        with tempfile.TemporaryDirectory() as tmp:
+            job = Path(tmp) / "job.json"
+            result = Path(tmp) / "result.json"
+            job.write_text("{}", encoding="utf-8")
+            with patch.object(
+                collect_worker,
+                "run_worker",
+                return_value=(0, {"status": "done", "items": [], "errors": []}),
+            ):
+                code = collect_worker.main([str(job), str(result)])
+            self.assertEqual(code, 0)
+            self.assertEqual(json.loads(result.read_text(encoding="utf-8"))["status"], "done")
