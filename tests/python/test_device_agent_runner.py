@@ -227,6 +227,16 @@ class TokenTests(RunnerTestCase):
         self.assertFalse(runner.snapshot().needs_repair)
         self.assertEqual(self.api.job_status(1), "done")
 
+    def test_transient_token_refresh_does_not_require_repair(self):
+        self.api.force_status("claim", 401, error="invalid_token", count=1)
+        self.api.force_status("token", 500, error="unavailable", count=1)
+        runner, _client, _store = self.make_runner()
+        self.start(runner)
+        runner.step()
+        snapshot = runner.snapshot()
+        self.assertFalse(snapshot.needs_repair)
+        self.assertFalse(snapshot.paired is False)
+
     def test_401_twice_marks_needs_repair(self):
         self.api.force_status("claim", 401, error="invalid_token", count=2)
         runner, _client, _store = self.make_runner()
@@ -419,8 +429,8 @@ class ControlTests(RunnerTestCase):
         self.assertEqual(errors, [])
         self.assertTrue(collect.saw_cancel.wait(5))
         self.assertEqual(self.api.completion_requests, 0)
-        self.assertNotEqual(self.api.job_status(1), "done")
-        self.assertIn("cancel", (runner.snapshot().last_error or "").lower())
+        self.assertEqual(self.api.job_status(1), "cancelled")
+        self.assertEqual([job for job, _attempt in self.api.cancel_acks], [1])
 
     def test_idle_backoff_doubles_towards_the_protocol_cap(self):
         runner, _client, _store = self.make_runner(

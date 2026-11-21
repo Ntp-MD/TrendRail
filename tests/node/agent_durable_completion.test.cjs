@@ -67,7 +67,7 @@ function fakeClient(response) {
 test("durable completion maps the RPC result to a receipt", async () => {
   const { createDurableComplete } = load("apps/web/lib/agent/completion-store.ts");
   const client = fakeClient({
-    data: { accepted: 1, receipt_id: "r1", replay: false },
+    data: [{ accepted: 1, receipt_id: "r1", replay: false }],
     error: null,
   });
   const result = await createDurableComplete(client)(REQUEST, 0);
@@ -88,7 +88,7 @@ test("durable completion fails closed on RPC error or conflict", async () => {
   assert.equal(failed.ok, false);
   assert.match(failed.reason, /unavailable/);
   const conflict = await createDurableComplete(
-    fakeClient({ data: { accepted: 0, receipt_id: "", replay: false, conflict: true }, error: null }),
+    fakeClient({ data: [{ accepted: 0, receipt_id: "", replay: false, conflict: true }], error: null }),
   )(REQUEST, 0);
   assert.equal(conflict.ok, false);
 });

@@ -53,6 +53,8 @@ function fakeDb() {
     }),
     rpc: async (name, args) => {
       calls.push([name, args]);
+      if (name === "agent_recover_expired") return { data: 2, error: null };
+      if (name === "agent_cancel_ack") return { data: true, error: null };
       if (name === "agent_claim_job") {
         return {
           data: { ...row, status: "running", attempt_id: args.p_attempt },
@@ -81,6 +83,22 @@ test("job store finds only device-scoped queued work and claims through the RPC"
   assert.equal(rpcCall[1].p_workspace, "w1");
 });
 
+test("job store recovers expired attempts and acknowledges cancellation with ISO times", async () => {
+  const { createSupabaseJobStore } = load("apps/web/lib/agent/job-store.ts");
+  const db = fakeDb();
+  const store = createSupabaseJobStore(db, () => Date.parse("2026-11-21T00:00:00.000Z"));
+  assert.equal(await store.recoverExpired(SCOPE, 3), 2);
+  const recover = db.calls.find(([name]) => name === "agent_recover_expired");
+  assert.equal(recover[1].p_device, "d1");
+  assert.equal(recover[1].p_max_attempts, 3);
+  assert.match(recover[1].p_now, /^\d{4}-\d{2}-\d{2}T/);
+
+  assert.equal(await store.cancelAck(7, SCOPE, "a1"), true);
+  const ack = db.calls.find(([name]) => name === "agent_cancel_ack");
+  assert.equal(ack[1].p_job_id, 7);
+  assert.equal(ack[1].p_attempt, "a1");
+  assert.match(ack[1].p_now, /^\d{4}-\d{2}-\d{2}T/);
+});
 test("job store renewal keeps device and attempt predicates and records progress", async () => {
   const { createSupabaseJobStore } = load("apps/web/lib/agent/job-store.ts");
   const db = fakeDb();

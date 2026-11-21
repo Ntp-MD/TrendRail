@@ -13,6 +13,7 @@ const AGENT_MACHINE_PATHS = new Set([
   "/api/agent/v1/source-ready",
   "/api/agent/v1/claim",
   "/api/agent/v1/renew",
+  "/api/agent/v1/cancel-ack",
   "/api/agent/v1/complete",
 ]);
 

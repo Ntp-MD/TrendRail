@@ -21,7 +21,17 @@ function load(relativePath) {
   const moduleRequire = Module.createRequire(filename);
   loaded.filename = filename;
   loaded.paths = module.paths;
-  loaded.require = (id) => (id === "server-only" ? {} : moduleRequire(id));
+  loaded.require = (id) => {
+    if (id === "server-only") return {};
+    // Mirror the real owner-bypass semantics; alias imports are not resolvable here.
+    if (id === "@/lib/workspaces/permissions") {
+      return {
+        can: (role, permission, isOwner = false) =>
+          isOwner || Boolean(role?.permissions?.includes(permission)),
+      };
+    }
+    return moduleRequire(id);
+  };
   loaded._compile(compiled, filename);
   return loaded.exports;
 }
@@ -34,6 +44,7 @@ const SESSION = {
   email: "owner@example.test",
   membershipActive: true,
   permissions: ["collect.run"],
+  isOwner: false,
 };
 
 function deps(overrides = {}) {
@@ -100,11 +111,20 @@ test("a wrong code is reported without leaking the secret", async () => {
   assert.match(result.reason, /invalid_code/);
 });
 
-test("approval page action reads session, not a pasted device id", () => {
+test("approval action reads the session, not a pasted device id", () => {
   const page = fs.readFileSync(path.join(ROOT, "apps/web/app/join/device/page.tsx"), "utf8");
-  assert.match(page, /approveForSession/);
-  assert.match(page, /getVerifiedUser/);
-  assert.match(page, /getWorkspaceContext/);
+  const actions = fs.readFileSync(
+    path.join(ROOT, "apps/web/app/join/device/actions.ts"),
+    "utf8",
+  );
+  // The action must live at module scope: an inline closure would capture the Supabase
+  // store (functions) and Next cannot serialize it for progressive enhancement.
+  assert.match(page, /approvePairingAction/);
+  assert.doesNotMatch(page, /async function approve\(/);
+  assert.match(actions, /"use server"/);
+  assert.match(actions, /approveForSession/);
+  assert.match(actions, /getVerifiedUser/);
+  assert.match(actions, /getWorkspaceContext/);
 });
 
 test("pairing preview shows the device label without exposing the secret", async () => {
@@ -143,4 +163,23 @@ test("approval page copy is translated and renders a preview", () => {
     assert.ok(i18n.includes(thai), `missing Thai source: ${thai}`);
     assert.ok(i18n.includes(english), `missing English mapping: ${english}`);
   }
+});
+
+test("a workspace owner is allowed even without a role permission list", async () => {
+  const input = deps({ permissions: [], isOwner: true });
+  const result = await approveForSession({
+    approve: input.approve,
+    session: input.session,
+    body: { code: "12345678" },
+  });
+  assert.equal(result.ok, true);
+  assert.equal(input.calls.length, 1);
+
+  const preview = await previewPairing({
+    lookup: async () => ({ label: "Office PC", workspaceId: "" }),
+    hash: () => "hash-ok",
+    session: input.session,
+    code: "12345678",
+  });
+  assert.equal(preview.ok, true);
 });

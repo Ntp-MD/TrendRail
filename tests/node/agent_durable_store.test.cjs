@@ -37,11 +37,19 @@ function fakeClient() {
   return {
     rpc: async (name, args) => {
       assert.equal(name, "agent_rate_limit");
-      const { key, now, limit, window_ms: windowMs } = args;
+      // The SQL function is public.agent_rate_limit(p_key, p_now, p_limit, p_window_ms);
+      // PostgREST matches argument names exactly, so this guard mirrors the real contract.
+      assert.deepEqual(Object.keys(args).sort(), ["p_key", "p_limit", "p_now", "p_window_ms"]);
+      // PostgREST sends the JSON value straight to Postgres: timestamptz arguments must be
+      // ISO strings, never epoch milliseconds.
+      assert.equal(typeof args.p_now, "string");
+      assert.match(args.p_now, /^\d{4}-\d{2}-\d{2}T/);
+      const { p_key: key, p_now: nowIso, p_limit: limit, p_window_ms: windowMs } = args;
+      const now = Date.parse(nowIso);
       const row = rows.get(key);
       if (!row || now >= row.reset_at) {
         rows.set(key, { count: 1, reset_at: now + windowMs });
-        return { data: { allowed: true, retry_after: 0 }, error: null };
+        return { data: [{ allowed: true, retry_after: 0 }], error: null };
       }
       if (row.count >= limit) {
         return {
@@ -50,7 +58,7 @@ function fakeClient() {
         };
       }
       row.count += 1;
-      return { data: { allowed: true, retry_after: 0 }, error: null };
+      return { data: [{ allowed: true, retry_after: 0 }], error: null };
     },
   };
 }

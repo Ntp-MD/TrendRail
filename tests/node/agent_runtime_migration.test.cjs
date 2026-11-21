@@ -79,6 +79,63 @@ test("the SQL source URL prefixes match the shared protocol spec", () => {
   }
 });
 
+test("attempt recovery and cancellation acknowledgement are fenced service-role functions", () => {
+  const migration = path.join(ROOT, "supabase/migrations/20261120000007_agent_recovery.sql");
+  assert.ok(fs.existsSync(migration), "recovery migration is missing");
+  const sql = fs.readFileSync(migration, "utf8");
+  assert.match(sql, /create or replace function public\.agent_recover_expired/);
+  assert.match(sql, /create or replace function public\.agent_cancel_ack/);
+  assert.match(sql, /lease_until <= p_now/);
+  assert.match(sql, /execution_target = 'device'/);
+  assert.match(sql, /status = 'cancelled'/);
+  assert.match(sql, /attempts_exhausted/);
+  for (const fn of ["agent_recover_expired", "agent_cancel_ack"]) {
+    assert.match(
+      sql,
+      new RegExp(`revoke all on function public\\.${fn}\\([^)]*\\)\\s*from anon, authenticated`, "s"),
+      `${fn} must revoke the default anon/authenticated grants`,
+    );
+    assert.match(sql, new RegExp(`grant execute on function public\\.${fn}`));
+  }
+});
+test("agent functions and tables never carry Supabase default API grants", () => {
+  const migration = path.join(ROOT, "supabase/migrations/20261120000006_agent_privileges.sql");
+  assert.ok(fs.existsSync(migration), "privilege correction migration is missing");
+  const sql = fs.readFileSync(migration, "utf8");
+  for (const table of [
+    "agent_pairings",
+    "agent_devices",
+    "agent_access_tokens",
+    "agent_source_connections",
+    "agent_rate_limits",
+  ]) {
+    assert.match(sql, new RegExp(`revoke all on table public\\.${table} from anon, authenticated`));
+  }
+  for (const fn of [
+    "agent_approve_pairing",
+    "agent_consume_pairing",
+    "agent_issue_credential",
+    "agent_issue_token",
+    "agent_heartbeat",
+    "agent_set_source_state",
+    "agent_set_device_paused",
+    "agent_revoke_device",
+    "agent_claim_job",
+    "agent_complete_job",
+    "agent_rate_limit",
+  ]) {
+    const revoked = new RegExp(
+      `revoke execute on function public\\.${fn}\\([^)]*\\)\\s*from anon, authenticated`,
+      "s",
+    );
+    assert.match(sql, revoked, `${fn} must revoke the default anon/authenticated grant`);
+  }
+  assert.ok(
+    (sql.match(/grant execute on function public\.agent_/g) ?? []).length >= 11,
+    "service role grants must stay explicit",
+  );
+});
+
 test("proxy permits exactly the machine routes the protocol declares", () => {
   const proxy = fs.readFileSync(path.join(ROOT, "apps/web/proxy.ts"), "utf8");
   const spec = JSON.parse(fs.readFileSync(PROTOCOL, "utf8"));

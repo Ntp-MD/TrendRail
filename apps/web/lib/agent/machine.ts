@@ -121,6 +121,14 @@ export function createMachineHandlers(deps: MachineDeps) {
     if (device.revoked) return machineError(403, "device_revoked");
     if (device.paused) return machineJson(204, {});
 
+    // The device owns recovery of its own expired attempts: nobody else may touch a
+    // device job, so a crashed or slept agent must be able to requeue its own lease.
+    try {
+      await deps.jobStore.recoverExpired(scope, spec.limits.max_attempts);
+    } catch {
+      return machineError(503, "recovery_unavailable");
+    }
+
     const queued = await deps.jobStore.findQueued(scope);
     if (!queued) return machineJson(204, {});
     const source = payloadSource(queued);
@@ -231,5 +239,22 @@ export function createMachineHandlers(deps: MachineDeps) {
     return machineJson(200, { ok: true });
   }
 
-  return { heartbeat, claim, renew, complete, sourceReady };
+  /** The agent stopped after a cancellation request; make the job terminal. */
+  async function cancelAck(request: MachineRequest) {
+    const identity = await identify(request);
+    if (!identity.ok) return identity.response;
+    const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+    const jobId = Number(body.jobId);
+    const attemptId = typeof body.attemptId === "string" ? body.attemptId : "";
+    if (!Number.isFinite(jobId) || !attemptId) return machineError(422, "invalid_request");
+    try {
+      const acknowledged = await deps.jobStore.cancelAck(jobId, scopeOf(identity.scope), attemptId);
+      if (!acknowledged) return machineError(409, "attempt_conflict");
+      return machineJson(200, { ok: true });
+    } catch {
+      return machineError(409, "attempt_conflict");
+    }
+  }
+
+  return { heartbeat, claim, renew, complete, sourceReady, cancelAck };
 }

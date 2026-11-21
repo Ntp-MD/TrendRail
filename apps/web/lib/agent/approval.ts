@@ -2,12 +2,16 @@ import "server-only";
 
 import { randomUUID } from "node:crypto";
 
+import { can, type WorkspacePermission } from "@/lib/workspaces/permissions";
+
 export type ApprovalSession = {
   userId: string;
   workspaceId: string | null;
   email: string;
   membershipActive: boolean;
   permissions: string[];
+  /** The owner bypasses the permission catalog, exactly like every other workspace check. */
+  isOwner: boolean;
 };
 
 export type ApprovalScope = { userId: string; workspaceId: string; deviceId: string };
@@ -19,6 +23,14 @@ type PreviewArgs = {
   code: string;
 };
 
+function canCollect(session: ApprovalSession): boolean {
+  return can(
+    { permissions: session.permissions as WorkspacePermission[] },
+    "collect.run",
+    session.isOwner,
+  );
+}
+
 /** Show what is about to be approved, without ever returning the polling secret. */
 export async function previewPairing(
   args: PreviewArgs,
@@ -28,9 +40,7 @@ export async function previewPairing(
   if (!args.session.membershipActive || !args.session.workspaceId) {
     return { ok: false, reason: "no_membership" };
   }
-  if (!args.session.permissions.includes("collect.run")) {
-    return { ok: false, reason: "permission_denied" };
-  }
+  if (!canCollect(args.session)) return { ok: false, reason: "permission_denied" };
   const row = await args.lookup(args.hash(code));
   if (!row) return { ok: false, reason: "invalid_code" };
   // A pairing binds no workspace until approval; only a foreign bound workspace is invalid.
@@ -58,9 +68,7 @@ export async function approveForSession(
   if (!args.session.membershipActive || !args.session.workspaceId) {
     return { ok: false, reason: "no_membership" };
   }
-  if (!args.session.permissions.includes("collect.run")) {
-    return { ok: false, reason: "permission_denied" };
-  }
+  if (!canCollect(args.session)) return { ok: false, reason: "permission_denied" };
   try {
     const scope = await args.approve(code, {
       userId: args.session.userId,

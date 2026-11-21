@@ -365,6 +365,16 @@ class ClaimContractTests(unittest.TestCase):
             {"jobId", "attemptId", "receiptId", "items"},
         )
 
+    def test_cancel_ack_posts_the_fenced_attempt(self):
+        transport = RecordingTransport([(200, {"ok": True}, {})])
+        client = paired_client()
+        client._request = transport  # noqa: SLF001
+        client.cancel_ack(7, "attempt-7")
+        body = json.loads(transport.calls[0]["body"])
+        self.assertEqual(set(body), {"jobId", "attemptId"})
+        self.assertEqual(body["jobId"], 7)
+        self.assertEqual(body["attemptId"], "attempt-7")
+
     def test_completion_normalizes_optional_fields_and_drops_invalid_ones(self):
         transport = RecordingTransport(
             [(200, {"receiptId": "receipt-1", "inserted": 1, "replay": False}, {})]

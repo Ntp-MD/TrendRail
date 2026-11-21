@@ -527,7 +527,10 @@ class AgentRunner:
             return operation()
         except agent_client.Unauthorized:
             if not self._refresh_token():
-                raise
+                if self._needs_repair:
+                    raise
+                # The credential may still be fine; the exchange itself failed transiently.
+                raise agent_client.Transient("token refresh unavailable") from None
             try:
                 return operation()
             except agent_client.Unauthorized:
@@ -612,7 +615,8 @@ class AgentRunner:
             self._set_error("lease expired before the attempt could complete")
             return
         if session.cancel_requested:
-            self._set_error("server requested cancellation for this attempt")
+            self._ack_cancel(job)
+            self._logger.event(f"cancelled job {job.job_id} after the server request")
             return
         if session.aborted:
             if self._last_error is None:
@@ -668,6 +672,24 @@ class AgentRunner:
             session.cancel_requested = True
             session.cancel_event.set()
             self._logger.event(f"server requested cancellation for job {job.job_id}")
+
+    def _ack_cancel(self, job: Job) -> None:
+        """Tell the server the attempt stopped so the job can become terminal."""
+        try:
+            self._authed(lambda: self._client.cancel_ack(job.job_id, job.attempt_id))
+        except agent_client.Forbidden:
+            self._mark_repair("device authorization was revoked")
+        except agent_client.Unauthorized:
+            self._mark_repair("device credential was rejected; re-pair required")
+        except agent_client.Conflict:
+            # The server already terminalized the job or replaced the attempt.
+            self._logger.event(f"cancellation acknowledgement raced job {job.job_id}")
+        except (
+            agent_client.Transient,
+            agent_client.RateLimited,
+            agent_client.ProtocolError,
+        ) as exc:
+            self._set_error(_safe_error(exc))
 
     # Completion ----------------------------------------------------------------------------
 

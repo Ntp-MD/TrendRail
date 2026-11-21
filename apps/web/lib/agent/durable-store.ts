@@ -21,14 +21,19 @@ export async function checkDurableRateLimit(
   options: RateLimitOptions,
 ): Promise<RateLimitResult> {
   const { data, error } = await client.rpc("agent_rate_limit", {
-    key,
-    now,
-    limit: options.limit,
-    window_ms: options.windowMs,
+    p_key: key,
+    p_now: new Date(now).toISOString(),
+    p_limit: options.limit,
+    p_window_ms: options.windowMs,
   });
   if (error) throw new Error("durable rate limit unavailable");
+  // Functions declared `returns table (...)` come back from PostgREST as a one-row array.
+  const row = (Array.isArray(data) ? data[0] : data) as
+    | { allowed?: boolean; retry_after?: number }
+    | null
+    | undefined;
   return {
-    allowed: Boolean(data?.allowed),
-    retryAfter: Number(data?.retry_after) || 0,
+    allowed: Boolean(row?.allowed),
+    retryAfter: Number(row?.retry_after) || 0,
   };
 }

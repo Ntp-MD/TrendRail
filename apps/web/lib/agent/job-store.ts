@@ -16,6 +16,10 @@ export type JobStore = {
     leaseUntil: string,
     progress?: number,
   ) => Promise<JobRow>;
+  /** Return this device's expired running attempts to the queue or a terminal state. */
+  recoverExpired: (scope: JobScope, maxAttempts: number) => Promise<number>;
+  /** Terminalize an attempt after the agent confirms it stopped on cancellation. */
+  cancelAck: (jobId: number, scope: JobScope, attemptId: string) => Promise<boolean>;
 };
 
 type Chain = {
@@ -35,11 +39,11 @@ type Client = {
   rpc: (
     name: string,
     args: Record<string, unknown>,
-  ) => PromiseLike<{ data: JobRow | null; error: unknown }>;
+  ) => PromiseLike<{ data: unknown; error: unknown }>;
 };
 
 /** Device-scoped job access. Never uses a broad job query or the legacy owner predicates. */
-export function createSupabaseJobStore(client: Client): JobStore {
+export function createSupabaseJobStore(client: Client, now: () => number = Date.now): JobStore {
   const scoped = (chain: Chain, scope: JobScope): Chain =>
     chain
       .eq("execution_target", "device")
@@ -89,7 +93,7 @@ export function createSupabaseJobStore(client: Client): JobStore {
         p_job_id: jobId,
       });
       if (error || !data) throw new Error("device job claim failed");
-      return data;
+      return data as JobRow;
     },
     async renew(jobId, scope, attemptId, leaseUntil, progress) {
       const patch: Record<string, unknown> = { lease_until: leaseUntil };
@@ -110,6 +114,27 @@ export function createSupabaseJobStore(client: Client): JobStore {
         .maybeSingle();
       if (error || !data) throw new Error("device job renew failed");
       return data;
+    },
+    async recoverExpired(scope, maxAttempts) {
+      const { data, error } = await client.rpc("agent_recover_expired", {
+        p_device: scope.deviceId,
+        p_user: scope.userId,
+        p_workspace: scope.workspaceId,
+        p_now: new Date(now()).toISOString(),
+        p_max_attempts: maxAttempts,
+      });
+      if (error) throw new Error("device job recovery failed");
+      return Number(data) || 0;
+    },
+    async cancelAck(jobId, scope, attemptId) {
+      const { data, error } = await client.rpc("agent_cancel_ack", {
+        p_job_id: jobId,
+        p_device: scope.deviceId,
+        p_attempt: attemptId,
+        p_now: new Date(now()).toISOString(),
+      });
+      if (error) throw new Error("device cancellation acknowledgement failed");
+      return data === true;
     },
   };
 }

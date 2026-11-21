@@ -1,14 +1,12 @@
-import { redirect } from "next/navigation";
-
 import { T } from "@/components/i18n/language-provider";
-import { approveForSession, previewPairing } from "@/lib/agent/approval";
-import { createAgentAuth } from "@/lib/agent/auth";
+import { previewPairing } from "@/lib/agent/approval";
 import { createSupabaseAgentStore, type SupabaseLike } from "@/lib/agent/supabase-store";
 import { getVerifiedUser } from "@/lib/auth/verified-user";
 import { supabaseAdmin } from "@/lib/supabase/server";
-import { isWritable } from "@/lib/variant";
 import { getWorkspaceContext } from "@/lib/workspaces/context";
 import { hashOpaqueToken } from "@/lib/workspaces/tokens";
+
+import { approvePairingAction } from "./actions";
 
 export const dynamic = "force-dynamic";
 
@@ -31,6 +29,7 @@ export default async function JoinDevicePage({
     email: user?.email ?? "",
     membershipActive: Boolean(context.enabled && context.workspace),
     permissions: [...(context.workspace?.permissions ?? [])],
+    isOwner: Boolean(context.workspace?.isOwner),
   };
 
   const preview = /^\d{8}$/.test(code)
@@ -44,22 +43,6 @@ export default async function JoinDevicePage({
         code,
       })
     : null;
-
-  async function approve(formData: FormData) {
-    "use server";
-    if (!isWritable()) redirect("/join/device?error=read_only");
-    if (!session.userId) redirect("/login?next=/join/device");
-    if (!session.membershipActive || !session.workspaceId) {
-      redirect("/join/device?error=no_membership");
-    }
-    const result = await approveForSession({
-      approve: createAgentAuth(store).approvePairing,
-      session: { ...session, workspaceId: session.workspaceId },
-      body: { code: formData.get("code") },
-    });
-    if (!result.ok) redirect(`/join/device?error=${result.reason}`);
-    redirect("/live?device=paired");
-  }
 
   return (
     <main className="main" id="top">
@@ -93,7 +76,7 @@ export default async function JoinDevicePage({
             </p>
           </div>
         ) : null}
-        <form action={approve}>
+        <form action={approvePairingAction}>
           <label htmlFor="code">
             <T th="รหัสจับคู่" />
           </label>

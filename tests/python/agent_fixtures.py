@@ -173,6 +173,7 @@ class FakeMachineAPI:
         self.claim_count = 0
         self.renew_count = 0
         self.completion_requests = 0
+        self.cancel_acks: list[tuple[int, str]] = []
 
     # Fixture setup helpers --------------------------------------------------------------
 
@@ -334,6 +335,7 @@ class FakeMachineAPI:
             "source_ready": self._handle_sources,
             "claim": self._handle_claim,
             "renew": self._handle_renew,
+            "cancel_ack": self._handle_cancel_ack,
             "complete": self._handle_complete,
         }
         handler = routes.get(name)
@@ -498,6 +500,19 @@ class FakeMachineAPI:
             },
             None,
         )
+
+    def _handle_cancel_ack(self, device: _Device, payload: dict, raw_body: bytes):
+        _ = (device, raw_body)
+        job_id = payload.get("jobId")
+        attempt_id = payload.get("attemptId")
+        attempt = self._attempts.get(int(job_id)) if isinstance(job_id, int) else None
+        if attempt is None or attempt.attempt_id != attempt_id:
+            return 409, {"error": "attempt_conflict"}, None
+        if int(job_id) not in self._cancel_requests:
+            return 409, {"error": "attempt_conflict"}, None
+        self.cancel_acks.append((int(job_id), str(attempt_id)))
+        self._job_status[int(job_id)] = "cancelled"
+        return 200, {"ok": True}, None
 
     def _handle_complete(self, device: _Device, payload: dict, raw_body: bytes):
         _ = device

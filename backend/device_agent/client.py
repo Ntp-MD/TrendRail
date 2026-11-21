@@ -552,6 +552,16 @@ class AgentClient:
         """Public normalizer so the runner can persist exactly what it will upload."""
         return prepare_completion_items(items)
 
+    def cancel_ack(self, job_id: int, attempt_id: str) -> None:
+        """Confirm that the attempt stopped after a cancellation request."""
+        payload = self._post(
+            API["cancel_ack"],
+            {"jobId": int(job_id), "attemptId": str(attempt_id)},
+            authenticated=True,
+        )
+        if payload.get("ok") is not True:
+            raise ProtocolError("cancel acknowledgement was not accepted")
+
     def complete(
         self,
         job_id: int,

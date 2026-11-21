@@ -61,7 +61,7 @@ function machine({
   }),
   completeResult = { ok: true, receiptId: "r1", inserted: 1, replay: false },
 } = {}) {
-  const calls = { complete: 0, claim: [], source: [], heartbeat: 0 };
+  const calls = { complete: 0, claim: [], source: [], heartbeat: 0, recovered: 0, cancelAck: 0 };
   const auth = {
     verifyToken: async () => {
       if (verifyError) throw new Error(verifyError);
@@ -85,6 +85,14 @@ function machine({
       attemptId === running?.attempt_id ? running : null,
     findAttempt: async (_scope, attemptId) =>
       attemptId === running?.attempt_id ? running : null,
+    recoverExpired: async () => {
+      calls.recovered += 1;
+      return 0;
+    },
+    cancelAck: async () => {
+      calls.cancelAck += 1;
+      return true;
+    },
     claim: async (jobId, _scope, attemptId, leaseUntil) => {
       calls.claim.push({ jobId, attemptId, leaseUntil });
       return {
@@ -163,6 +171,7 @@ test("claim yields a bounded envelope for a queued device job", async () => {
     deadlineSeconds: 300,
   });
   assert.equal(claimed.body.job.attemptId, result.calls.claim[0].attemptId);
+  assert.equal(result.calls.recovered, 1);
 });
 
 test("claim has no work when paused or empty, and rejects unknown sources", async () => {
@@ -228,6 +237,21 @@ test("complete validates bounded source-specific items then delegates", async ()
   assert.equal(revoked.calls.complete, 0);
 });
 
+test("cancel acknowledgement terminalizes only the fenced attempt", async () => {
+  const result = machine();
+  const acked = await result.handlers.cancelAck(request({ jobId: 7, attemptId: "a1" }));
+  assert.equal(acked.status, 200);
+  assert.equal(result.calls.cancelAck, 1);
+  const invalid = await result.handlers.cancelAck(request({ jobId: 7 }));
+  assert.equal(invalid.status, 422);
+});
+
+test("claim recovers this device's expired attempts before looking for work", async () => {
+  const result = machine({ queued: null });
+  const response = await result.handlers.claim(request({}));
+  assert.equal(response.status, 204);
+  assert.equal(result.calls.recovered, 1);
+});
 test("source readiness accepts the shared vocabulary and rejects anything else", async () => {
   const result = machine();
   const stored = await result.handlers.sourceReady(

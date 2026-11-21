@@ -10,7 +10,13 @@ import { createSupabaseJobStore } from "./job-store";
 import { createMachineHandlers } from "./machine";
 import { createSupabaseAgentStore, type SupabaseLike } from "./supabase-store";
 
-export type MachineRouteKind = "heartbeat" | "claim" | "renew" | "complete" | "sourceReady";
+export type MachineRouteKind =
+  | "heartbeat"
+  | "claim"
+  | "renew"
+  | "cancelAck"
+  | "complete"
+  | "sourceReady";
 
 const RATE = { limit: 30, windowMs: 60_000 };
 

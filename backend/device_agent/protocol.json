@@ -32,6 +32,7 @@
     "source_ready": "/api/agent/v1/source-ready",
     "claim": "/api/agent/v1/claim",
     "renew": "/api/agent/v1/renew",
+    "cancel_ack": "/api/agent/v1/cancel-ack",
     "complete": "/api/agent/v1/complete"
   },
   "source_url_prefixes": {
