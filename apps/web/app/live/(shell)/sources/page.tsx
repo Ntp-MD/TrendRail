@@ -248,18 +248,18 @@ export default async function SourcesPage() {
                             : "";
                       return (
                         <tr key={source.id}>
-                          <td>
+                          <td data-label={tr(lang, "แหล่งข่าว")}>
                             <span className="src-name">
                               <SourceIcon source={source.id} size={18} />
                               {source.name}
                             </span>
                           </td>
-                          <td>
+                          <td data-label={tr(lang, "สถานะ")}>
                             <span className="pill pill-gray">
                               {tr(lang, STATUS_LABEL[source.status] ?? source.status)}
                             </span>
                           </td>
-                          <td>
+                          <td data-label={tr(lang, "การเชื่อมต่อ")}>
                             {source.connection ? (
                               <span className={`pill ${CONNECTION_TONE[source.connection]}`}>
                                 {tr(lang, CONNECTION_LABEL[source.connection])}
@@ -268,13 +268,13 @@ export default async function SourcesPage() {
                               <span className="src-dim">{tr(lang, SETUP_HINT[source.setup])}</span>
                             )}
                           </td>
-                          <td className="src-dim">—</td>
-                          <td className="src-dim">—</td>
-                          <td className="src-note">
+                          <td data-label={tr(lang, "รายการ")} className="src-dim">—</td>
+                          <td data-label={tr(lang, "ตรวจล่าสุด")} className="src-dim">—</td>
+                          <td data-label={tr(lang, "หมายเหตุ")} className="src-note">
                             {source.note}
                             {reqLabel ? ` · ${reqLabel}` : ""}
                           </td>
-                          <td className="src-setup">
+                          <td data-label={tr(lang, "การตั้งค่า")} className="src-setup">
                             <IntegrationSetup
                               sourceId={source.id}
                               setting={settingFor(source.id)}
@@ -314,16 +314,16 @@ export default async function SourcesPage() {
                     const stale = writable && health.stale;
                     return (
                       <tr key={source.id}>
-                        <td>
+                        <td data-label={tr(lang, "แหล่งข่าว")}>
                           <span className="src-name">
                             <SourceIcon source={source.id} size={18} />
                             {source.name}
                           </span>
                         </td>
-                        <td title={rawError || undefined}>
+                        <td data-label={tr(lang, "สถานะ")} title={rawError || undefined}>
                           <span className={`pill ${HEALTH_TONE[health.state]}`}>{label}</span>
                         </td>
-                        <td>
+                        <td data-label={tr(lang, "การเชื่อมต่อ")}>
                           {source.connection ? (
                             <span className={`pill ${CONNECTION_TONE[source.connection]}`}>
                               {tr(lang, CONNECTION_LABEL[source.connection])}
@@ -332,11 +332,11 @@ export default async function SourcesPage() {
                             <span className="src-dim">{tr(lang, SETUP_HINT[source.setup])}</span>
                           )}
                         </td>
-                        <td className="src-dim">{count.toLocaleString("en-US")}</td>
-                        <td className="src-dim">
+                        <td data-label={tr(lang, "รายการ")} className="src-dim">{count.toLocaleString("en-US")}</td>
+                        <td data-label={tr(lang, "ตรวจล่าสุด")} className="src-dim">
                           {last ? `${relativeTime(last.at, lang)} ${tr(lang, "ที่แล้ว")}` : "—"}
                         </td>
-                        <td className="src-note">
+                        <td data-label={tr(lang, "หมายเหตุ")} className="src-note">
                           {detail}
                           {stale ? ` · ${tr(lang, "ข้อมูลเก่า")}` : ""}
                           {writable && stat ? (
@@ -358,7 +358,7 @@ export default async function SourcesPage() {
                             </span>
                           ) : null}
                         </td>
-                        <td className="src-setup">
+                        <td data-label={tr(lang, "การตั้งค่า")} className="src-setup">
                           <IntegrationSetup
                             sourceId={source.id}
                             setting={settingFor(source.id)}

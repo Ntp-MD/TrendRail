@@ -2894,15 +2894,20 @@ body:has(.cookie-notice) #live-content {
 /* Sources page: platform groups as one card + table each (replaces per-source cards). */
 .src-group { margin-bottom: 12px; }
 .src-group .tbl-scroll { padding: 0 12px 8px; }
-.src-group th:nth-child(2),
-.src-group td:nth-child(2) { width: 130px; }
-.src-group th:nth-child(3),
-.src-group td:nth-child(3) { width: 78px; }
-.src-group th:nth-child(4),
-.src-group td:nth-child(4) { width: 120px; }
+.src-group table { font-size: 12px; }
+/* Fixed-layout columns sized for the widest real content, not equal thirds: the old
+   Connection column clipped "No setup needed" and the setup column wasted width. */
+.src-group th:nth-child(1) { width: 200px; }
+.src-group th:nth-child(2) { width: 128px; }
+.src-group th:nth-child(3) { width: 140px; }
+.src-group th:nth-child(4) { width: 92px; }
+.src-group th:nth-child(5) { width: 118px; }
+.src-group th:nth-child(7) { width: 176px; }
+.src-group td { min-width: 0; }
 .src-name { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; }
 .src-dim { color: var(--muted); white-space: nowrap; }
-.src-note { color: var(--muted); min-width: 220px; }
+.src-note { color: var(--muted); min-width: 0; }
+.src-group .src-note { font-size: 12px; }
 .src-stats { display: block; margin-top: 2px; font-size: 11px; }
 @media (max-width: 640px) {
   .src-group .tbl-scroll { padding: 0 8px 6px; }
@@ -4673,3 +4678,96 @@ table td { font-variant-numeric: tabular-nums; }
   flex-wrap: wrap;
   margin-bottom: 12px;}
 .comp-tab {padding: 6px 14px;}
+
+/* Tablet-width topbars: let the action cluster wrap instead of widening the page. */
+@media (max-width: 1100px) {
+  .topbar {
+    gap: 8px 10px;
+  }
+  .topbar .top-actions {
+    flex-wrap: wrap;
+    min-width: 0;
+    justify-content: flex-end;
+    row-gap: 8px;
+  }
+}
+
+/* Sources table on tablet/mobile: one readable card per source instead of a seven-column
+   horizontal scroller. A visually hidden header keeps table semantics while each cell shows
+   its own translated label through data-label. */
+@media (max-width: 1280px) {
+  .src-group .tbl-scroll {
+    max-height: none;
+    overflow: visible;
+    padding: 0 4px 4px;
+  }
+  .src-group .tbl-scroll table {
+    display: block;
+    width: 100%;
+    table-layout: auto;
+  }
+  .src-group thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .src-group tbody {
+    display: block;
+  }
+  .src-group tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 2px 12px;
+    padding: 10px 0;
+    border-top: 1px solid var(--line);
+  }
+  .src-group tbody tr:first-child {
+    border-top: 0;
+  }
+  .src-group tbody td {
+    display: block;
+    width: auto;
+    min-width: 0;
+    padding: 2px 8px;
+    border: 0;
+    font-size: 12px;
+  }
+  .src-group tbody td::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 1px;
+    color: var(--muted-2);
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: .03em;
+    text-transform: uppercase;
+  }
+  .src-group tbody td:nth-child(1) {
+    grid-column: 1 / -1;
+    font-size: 13px;
+  }
+  .src-group tbody td:nth-child(1)::before {
+    display: none;
+  }
+  .src-group tbody td:nth-child(6),
+  .src-group tbody td:nth-child(7) {
+    grid-column: 1 / -1;
+  }
+  .src-group .src-dim,
+  .src-group .src-note {
+    white-space: normal;
+  }
+  .src-group tbody td.src-setup {
+    padding-top: 6px;
+  }
+  .src-group tbody td.src-setup .btn,
+  .src-group tbody td.src-setup .setup-open-toggle {
+    min-height: 44px;
+  }
+  .src-group .src-stats {
+    margin-top: 4px;
+  }
+}
