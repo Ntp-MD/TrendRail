@@ -15,6 +15,7 @@ import {
   type Finding,
   type Keyword,
   parseImport,
+  suggestFromSelection,
 } from "@/lib/analysis/document";
 
 type Candidate = {
@@ -205,6 +206,20 @@ export function Workbench({
         setMessage(error instanceof Error ? error.message : String(error));
       }
     });
+  }
+
+  function onSuggest() {
+    const result = suggestFromSelection(document);
+    const fresh = result.keywords.filter(
+      (candidate) => !keywords.some((keyword) => keyword.text === candidate.text),
+    );
+    if (fresh.length) setKeywords([...keywords, ...fresh]);
+    setMessage(
+      t(
+        `ตัวอย่าง ${result.sampleSize} ข้อความ · ไม่ทราบเมตริก ${result.unknownMetrics} รายการ · คำแนะนำ ${fresh.length} คำ`,
+        `Sample ${result.sampleSize} passages · ${result.unknownMetrics} with unknown metrics · ${fresh.length} suggestions`,
+      ),
+    );
   }
 
   function onBuildAction() {
@@ -455,6 +470,9 @@ export function Workbench({
 
         <div className="analysis-panel">
           <h3>{t("คำหลักที่เสนอ", "Suggested keywords")}</h3>
+          <button type="button" className="btn btn-ghost" onClick={onSuggest}>
+            {t("แนะนำจากข้อมูลที่เลือก", "Suggest from selection")}
+          </button>
           {keywords.map((keyword, index) => (
             <div key={keyword.id}>
               <input

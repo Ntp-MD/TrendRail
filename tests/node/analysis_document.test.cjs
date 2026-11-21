@@ -149,6 +149,36 @@ test("parseImport rejects a document with too many rows", () => {
   assert.ok(result.errors.some((error) => error.includes("rows")));
 });
 
+test("suggestFromSelection only returns terms found in cited passages", () => {
+  const { suggestFromSelection } = load();
+  const doc = document();
+  doc.rows[1].terms = ["weekday"];
+  const result = suggestFromSelection(doc);
+  assert.equal(result.sampleSize, 2);
+  assert.ok(result.keywords.some((keyword) => keyword.text === "weekday" && keyword.observed));
+  assert.ok(!result.keywords.some((keyword) => keyword.text === "not present"));
+  for (const keyword of result.keywords) {
+    assert.ok(doc.findings.some((finding) => finding.id === keyword.findingId));
+  }
+});
+
+test("suggestFromSelection reports unknown metrics without guessing a value", () => {
+  const { suggestFromSelection } = load();
+  const doc = document();
+  const result = suggestFromSelection(doc);
+  assert.equal(result.unknownMetrics, 1);
+  assert.ok(result.keywords.every((keyword) => keyword.observed));
+});
+
+test("suggestFromSelection returns nothing when no passage is cited by a finding", () => {
+  const { suggestFromSelection } = load();
+  const doc = document();
+  doc.findings = [];
+  const result = suggestFromSelection(doc);
+  assert.deepEqual(result.keywords, []);
+  assert.equal(result.sampleSize, 2);
+});
+
 test("buildActionCard uses cited passages and never invents a lift", () => {
   const { buildActionCard } = load();
   const result = buildActionCard(document());

@@ -194,6 +194,55 @@ export function parseImport(text: string): ImportResult {
   };
 }
 
+export type SuggestionResult = {
+  keywords: Keyword[];
+  sampleSize: number;
+  unknownMetrics: number;
+};
+
+/**
+ * Deterministic assistance over the selected passages. A term is suggested only when it
+ * actually occurs in a passage cited by a finding, so suggestions cannot invent evidence
+ * or point at a foreign finding. Unknown metrics stay unknown.
+ */
+export function suggestFromSelection(document: AnalysisDocument): SuggestionResult {
+  const cited = new Set(document.findings.flatMap((finding) => finding.snapshotIds));
+  const terms = new Set<string>();
+  for (const row of document.rows) {
+    for (const term of row.terms) {
+      if (term.trim()) terms.add(term.trim());
+    }
+  }
+
+  const keywords: Keyword[] = [];
+  let index = 1;
+  for (const term of terms) {
+    const lower = term.toLowerCase();
+    const matches = document.snapshots.filter(
+      (snapshot) => cited.has(snapshot.id) && snapshot.excerpt.toLowerCase().includes(lower),
+    );
+    if (!matches.length) continue;
+    const finding = document.findings.find((item) =>
+      matches.some((snapshot) => item.snapshotIds.includes(snapshot.id)),
+    );
+    if (!finding) continue;
+    keywords.push({
+      id: `suggested-${index++}`,
+      text: term,
+      observed: true,
+      rationale: `Observed in ${matches.length} of ${document.rows.length} selected passages; cited by ${finding.id}.`,
+      findingId: finding.id,
+    });
+  }
+
+  const unknownMetrics = document.rows.filter((row) => {
+    const snapshot = document.snapshots.find((item) => item.id === row.snapshotId);
+    return !snapshot || snapshot.metrics.length === 0;
+  }).length;
+
+  return { keywords, sampleSize: document.rows.length, unknownMetrics };
+}
+
 export type ActionResult =
   | { ok: true; action: BusinessAction }
   | { ok: false; question: string; action?: undefined };
