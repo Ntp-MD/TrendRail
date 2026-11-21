@@ -51,6 +51,17 @@ export type Keyword = {
   findingId: string;
 };
 
+export type BusinessAction = {
+  id: string;
+  objective: string;
+  findingIds: string[];
+  evidence: string[];
+  uncertainty: string;
+  downside: string;
+  steps: string[];
+  successMeasure: string;
+};
+
 export type AnalysisDocument = {
   question: string;
   context: { businessName?: string; topic?: string; market?: string };
@@ -59,6 +70,7 @@ export type AnalysisDocument = {
   findings: Finding[];
   keywords: Keyword[];
   gaps: string[];
+  actions?: BusinessAction[];
 };
 
 export type ExportedAnalysis = {
@@ -120,6 +132,19 @@ export function validateDocument(document: unknown): string[] {
       errors.push(`keyword ${keyword.id} cites unknown finding ${keyword.findingId}`);
     }
   }
+  for (const action of Array.isArray(doc.actions) ? doc.actions : []) {
+    if (!isText(action?.objective) || !action.objective.trim()) {
+      errors.push("action objective is required");
+    }
+    for (const id of Array.isArray(action?.findingIds) ? action.findingIds : []) {
+      if (!findingIds.has(id)) errors.push(`action ${action.id} cites unknown finding ${id}`);
+    }
+    if (!isText(action?.downside) || !action.downside.trim()) errors.push("action downside is required");
+    if (!Array.isArray(action?.steps) || action.steps.length === 0) errors.push("action steps are required");
+    if (!isText(action?.successMeasure) || !action.successMeasure.trim()) {
+      errors.push("action success measure is required");
+    }
+  }
   return errors;
 }
 
@@ -166,6 +191,61 @@ export function parseImport(text: string): ImportResult {
       findings: document.findings.length,
     },
     errors: [],
+  };
+}
+
+export type ActionResult =
+  | { ok: true; action: BusinessAction }
+  | { ok: false; question: string; action?: undefined };
+
+/**
+ * Rule-based action card from the current evidence. An empty or unsupported evidence set
+ * returns the open question instead of inventing a recommendation or a lift estimate.
+ */
+export function buildActionCard(document: AnalysisDocument): ActionResult {
+  const usable = document.findings.filter((finding) =>
+    finding.snapshotIds.some((id) => document.snapshots.some((snapshot) => snapshot.id === id)),
+  );
+  if (!usable.length || !document.question.trim()) {
+    const open = [document.question.trim() || "the stated question"];
+    open.push(
+      document.findings.length
+        ? "a finding that cites an available passage"
+        : "at least one finding citing a source passage",
+    );
+    open.push(...document.gaps);
+    return { ok: false, question: `Still open: ${open.join("; ")}.` };
+  }
+
+  const finding = usable[0];
+  const cited = document.snapshots.filter((snapshot) => finding.snapshotIds.includes(snapshot.id));
+  const evidence = cited.map((snapshot) => {
+    const date = snapshot.publishedAt
+      ? `published ${snapshot.publishedAt}`
+      : snapshot.observedAt
+        ? `observed ${snapshot.observedAt}`
+        : "date unknown";
+    return `${snapshot.channel}: ${snapshot.excerpt}${snapshot.url ? ` — ${snapshot.url}` : ""} (${date})`;
+  });
+  return {
+    ok: true,
+    action: {
+      id: `action-${finding.id}`,
+      objective: document.question.trim(),
+      findingIds: [finding.id],
+      evidence,
+      uncertainty: document.gaps.length
+        ? document.gaps.join("; ")
+        : "No recorded gaps; confirm the passage and dates with the owner before acting.",
+      downside: "Expected benefit is unknown until measured; the trial may not improve the outcome and consumes owner time.",
+      steps: [
+        "Confirm each cited passage against its original source.",
+        "Run the change for a bounded trial with the confirmed audience.",
+        "Compare the trial against the restaurant's own baseline.",
+      ],
+      successMeasure:
+        "Measure weekday lunch orders and margin during the trial against the recorded baseline; expected lift is unknown until measured.",
+    },
   };
 }
 

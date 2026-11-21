@@ -149,6 +149,46 @@ test("parseImport rejects a document with too many rows", () => {
   assert.ok(result.errors.some((error) => error.includes("rows")));
 });
 
+test("buildActionCard uses cited passages and never invents a lift", () => {
+  const { buildActionCard } = load();
+  const result = buildActionCard(document());
+  assert.equal(result.ok, true);
+  assert.ok(result.action.objective.includes("lunch offers"));
+  assert.ok(result.action.evidence.some((item) => item.includes("199 baht")));
+  assert.ok(result.action.uncertainty.includes("third competitor"));
+  assert.ok(result.action.downside.length > 0);
+  assert.ok(result.action.steps.length > 0);
+  assert.ok(result.action.successMeasure.includes("unknown"));
+});
+
+test("buildActionCard with no cited findings reports the open question", () => {
+  const { buildActionCard } = load();
+  const doc = document();
+  doc.findings = [];
+  const result = buildActionCard(doc);
+  assert.equal(result.ok, false);
+  assert.ok(result.question.includes("lunch offers"));
+  assert.deepEqual(result.action, undefined);
+});
+
+test("validateDocument rejects an action that cites an unknown finding", () => {
+  const { validateDocument } = load();
+  const doc = document();
+  doc.actions = [
+    {
+      id: "a1",
+      objective: "Match the lunch offer",
+      findingIds: ["missing"],
+      evidence: [],
+      uncertainty: "",
+      downside: "",
+      steps: [],
+      successMeasure: "",
+    },
+  ];
+  assert.ok(validateDocument(doc).some((error) => error.includes("missing")));
+});
+
 test("csvProjection keeps Thai text and prefixes formula-like cells", () => {
   const { csvProjection } = load();
   const doc = document();

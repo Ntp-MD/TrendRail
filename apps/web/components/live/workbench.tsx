@@ -10,6 +10,8 @@ import {
 } from "@/app/live/(shell)/analysis/actions";
 import {
   type AnalysisDocument,
+  type BusinessAction,
+  buildActionCard,
   type Finding,
   type Keyword,
   parseImport,
@@ -54,6 +56,7 @@ function fromDocument(doc: AnalysisDocument): {
   findings: Finding[];
   keywords: Keyword[];
   gaps: string;
+  actions: BusinessAction[];
 } {
   const byId = new Map(doc.snapshots.map((snapshot) => [snapshot.id, snapshot]));
   const rows: Row[] = doc.rows.map((row) => {
@@ -82,6 +85,7 @@ function fromDocument(doc: AnalysisDocument): {
     findings: doc.findings,
     keywords: doc.keywords,
     gaps: doc.gaps.join("\n"),
+    actions: doc.actions ?? [],
   };
 }
 
@@ -103,6 +107,8 @@ export function Workbench({
   const [findings, setFindings] = useState<Finding[]>(initial?.findings ?? []);
   const [keywords, setKeywords] = useState<Keyword[]>(initial?.keywords ?? []);
   const [gaps, setGaps] = useState(initial?.gaps ?? "");
+  const [actions, setActions] = useState<BusinessAction[]>(initial?.actions ?? []);
+  const [openQuestion, setOpenQuestion] = useState("");
   const [message, setMessage] = useState("");
   const [ideasHref, setIdeasHref] = useState("");
   const [preview, setPreview] = useState<AnalysisDocument | null>(null);
@@ -138,8 +144,9 @@ export function Workbench({
       findings,
       keywords,
       gaps: gaps.split("\n").map((line) => line.trim()).filter(Boolean),
+      actions,
     }),
-    [question, rows, findings, keywords, gaps],
+    [question, rows, findings, keywords, gaps, actions],
   );
 
   function toggle(candidate: Candidate) {
@@ -198,6 +205,19 @@ export function Workbench({
         setMessage(error instanceof Error ? error.message : String(error));
       }
     });
+  }
+
+  function onBuildAction() {
+    const result = buildActionCard(document);
+    if (result.ok) {
+      setActions([
+        ...actions.filter((action) => action.id !== result.action.id),
+        result.action,
+      ]);
+      setOpenQuestion("");
+    } else {
+      setOpenQuestion(result.question);
+    }
   }
 
   function onHandoffFinding(findingId: string) {
@@ -261,6 +281,8 @@ export function Workbench({
         setFindings(loaded.findings);
         setKeywords(loaded.keywords);
         setGaps(loaded.gaps);
+        setActions(loaded.actions);
+        setOpenQuestion("");
         setPreview(null);
         setMessage(t("นำเข้าสำเร็จ", "Imported successfully"));
       } catch (error) {
@@ -478,6 +500,30 @@ export function Workbench({
             {t("เพิ่มคำหลัก", "Add keyword")}
           </button>
         </div>
+      </div>
+
+      <div className="analysis-panel">
+        <h3>{t("ข้อเสนอเชิงธุรกิจ", "Business action")}</h3>
+        <button type="button" className="btn btn-ghost" onClick={onBuildAction}>
+          {t("สร้างข้อเสนอจากหลักฐาน", "Build action from evidence")}
+        </button>
+        {openQuestion ? <p className="notice" role="status">{openQuestion}</p> : null}
+        {actions.map((action) => (
+          <div key={action.id} className="card">
+            <h4>{action.objective}</h4>
+            <p><strong>{t("หลักฐาน", "Evidence")}</strong></p>
+            <ul>
+              {action.evidence.map((item) => <li key={item}>{item}</li>)}
+            </ul>
+            <p><strong>{t("ความไม่แน่นอน", "Uncertainty")}</strong> {action.uncertainty}</p>
+            <p><strong>{t("ผลเสียที่อาจเกิด", "Downside")}</strong> {action.downside}</p>
+            <p><strong>{t("ขั้นตอน", "Practical steps")}</strong></p>
+            <ol>
+              {action.steps.map((step) => <li key={step}>{step}</li>)}
+            </ol>
+            <p><strong>{t("ตัวชี้วัดความสำเร็จ", "Success measure")}</strong> {action.successMeasure}</p>
+          </div>
+        ))}
       </div>
 
       <div className="analysis-panel">

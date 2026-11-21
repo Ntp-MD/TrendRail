@@ -21,7 +21,7 @@ Check source availability against the [runtime registry](../apps/web/lib/data/so
 ## What is not ready
 
 - The research pilot currently requires exactly three confirmed competitors. The [planner](../backend/research/planner.py) enforces that fixture assumption. The workbench needs to accept the competitors relevant to each question, including topic-only research.
-- The workbench carries a finding into Ideas and saves observed or suggested keywords for a later manual search. Observed keywords must occur in a cited passage and suggested keywords need a rationale. It does not yet produce a business-action card with objective, downside, steps and success measure, or an insufficient-evidence brief. AI suggestions from the selected passages, inbound CSV mapping and direct Google Sheets export remain later work.
+- The workbench carries a finding into Ideas and saves observed or suggested keywords for a later manual search. Observed keywords must occur in a cited passage and suggested keywords need a rationale. It builds a rule-based business-action card with evidence, uncertainty, downside, practical steps and a success measure, and shows the open question when the evidence is insufficient. AI suggestions from the selected passages, inbound CSV mapping and direct Google Sheets export remain later work.
 - Real source coverage remains unverified. A trial Google News probe returned 14 results, mostly older listicles and redirect URLs. GDELT returned HTTP 429.
 - Scheduled monitoring, recurring briefs, alerts, and notification delivery are not implemented.
 - The last production health check observed on 21 November 2026 at 11:17 UTC reported the Node and Python workers offline with stale heartbeats. Recheck worker health before any production job pilot.
