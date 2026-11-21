@@ -34,7 +34,7 @@ For the Bangkok lunch-offer case, use the competitors the owner selects. General
 
 ### 2. Ship a workbench for existing material
 
-Build this slice on fixtures alongside the real-source coverage trial. First let a marketer select items or ads, compare their messages and offers, annotate them, and save a cited finding. Next add download and restore for one analysis revision, plus CSV export of the selected table. Use the existing workspace, library, and export permissions. The [workbench design](architecture.md#proposed-analysis-workbench) defines the data and file contracts.
+Build this slice on fixtures alongside the real-source coverage trial. First let a marketer select items or ads, compare their messages and offers, annotate them, and save a cited finding. Next add download and restore for one analysis revision, plus CSV export of the selected table. Use the existing workspace, library, and export permissions. The [workbench design](architecture.md#analysis-workbench) defines the data and file contracts.
 
 Acceptance walk-through:
 

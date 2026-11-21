@@ -18,7 +18,7 @@ The Supabase CLI is pinned as a devDependency, so every machine uses the same ve
 - `npx supabase db query --remote=<ref> --file=supabase/migrations/<file>.sql --yes` — apply one migration to that project.
 - `supabase/.temp/` is gitignored. Migration files themselves are committed.
 
-Check the project ref against the `SUPABASE_URL` host in your local env before applying. Migrations from 2026-11-18 add `source_connections` and its `setup_kind` check; 2026-11-19 adds worker heartbeat rows and integration setup storage; 2026-11-20 adds the customer device agent tables, functions, and job targeting columns described below.
+Check the project ref against the `SUPABASE_URL` host in your local env before applying. Migrations from 2026-11-18 add `source_connections` and its `setup_kind` check; 2026-11-19 adds worker heartbeat rows and integration setup storage; 2026-11-20 adds the customer device agent tables, functions, and job targeting columns described below; 2026-11-21 adds the analysis workbench tables described below.
 
 ## Core tables
 
@@ -128,6 +128,12 @@ Privileged functions are `agent_approve_pairing`, `agent_consume_pairing`, `agen
 - `swot` — conclusion-style fingerprint requiring `|days:` and a trailing date
 
 `AI_QUOTA_LIMIT` in `apps/web/lib/ai/quota.ts` is 20 LLM calls per workspace per day, shared across conclusion, content, and plan. The daily `usage` row counts them. `workspace_usage()` supplies the byte-footprint display with `maxBytes` from the `quota` row. Mockup reads fixtures and never touches this table.
+
+## Analysis workbench
+
+`20261121000000_analysis_workbench.sql` adds `analyses` and `analysis_revisions`. Both are workspace scoped, have RLS enabled with member `select` policies, and are written only by the service role. `analyses` holds the creator, origin (`manual` or `file_import`), current revision and timestamps; `analysis_revisions` holds the bounded JSON document, revision number, optional import request ID and creator, keyed by `(workspace_id, analysis_id, revision)`. A partial unique index on `(workspace_id, request_id)` makes a retried import safe.
+
+`save_analysis_revision(workspace, analysis, expected_revision, document, request_id, user)` is the only write path for revisions. It returns the stored revision for a replayed request ID, locks the analysis row, returns a conflict when the expected revision is stale, and otherwise appends the revision and advances the current revision in one transaction. It is `security definer`, uses `search_path = public, pg_temp`, is revoked from `public`, `anon` and `authenticated`, and is executable only by `service_role`. The workbench reads and writes through `apps/web/lib/data/analysis-store.ts`, which resolves the active workspace on every operation and returns fixture data in mockup.
 
 ## Operational rules
 

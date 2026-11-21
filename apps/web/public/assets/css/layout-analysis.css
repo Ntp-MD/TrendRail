@@ -1,0 +1,54 @@
+/* Workbench layout. Route-local: only /live/analysis links this file. */
+.analysis-workbench {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.analysis-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3);
+}
+
+.analysis-bar label {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  flex: 1 1 280px;
+}
+
+.analysis-bar input {
+  width: 100%;
+}
+
+.analysis-pick {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line-2);
+}
+
+.analysis-pick span {
+  flex: 1;
+  min-width: 0;
+}
+
+.analysis-pick small {
+  color: var(--muted);
+}
+
+.analysis-panel table input,
+.analysis-panel table textarea {
+  max-width: 100%;
+}
+
+.analysis-panel .card {
+  margin-top: var(--space-3);
+}
+
+.analysis-panel .notice {
+  white-space: pre-wrap;
+}

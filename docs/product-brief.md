@@ -34,7 +34,7 @@ A marketer can select posts or ads from available channels and examine their mes
 
 Start each comparison with columns suited to the task. For ads, show the channel, main message, offer, observed terms, and source link. Let the team edit its interpretation and add notes while preserving the original copy and its attribution.
 
-The team should be able to reopen an analysis with its findings and sources intact, download a portable copy, or share just the selected comparison table with a colleague who uses a spreadsheet. These are separate actions so the user controls which working notes leave the workspace. The [workbench design](architecture.md#proposed-analysis-workbench) defines what each file carries.
+The team should be able to reopen an analysis with its findings and sources intact, download a portable copy, or share just the selected comparison table with a colleague who uses a spreadsheet. These are separate actions so the user controls which working notes leave the workspace. The [workbench design](architecture.md#analysis-workbench) defines what each file carries.
 
 For example, if selected lunch ads mention “weekday set” and “takeaway,” the workbench can show which ads used each phrase. The marketer can save an observed phrase for a follow-up search or use it to develop a content angle for the restaurant. Label any newly suggested keyword and show the examples and business context behind it. Claims about search volume, advertising performance, or sales require measurements of their own.
 
