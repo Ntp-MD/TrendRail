@@ -3286,7 +3286,7 @@ button.job-chip[aria-expanded="true"] {
 .job-overlay-error {
   margin: 8px 0 0;
   color: rgba(255, 255, 255, 0.72);
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.5;
 }
 .job-overlay-error {
@@ -3835,6 +3835,8 @@ body:has(.cookie-notice) .job-overlay { bottom: 82px; }
 .login-provider-note { margin: 8px 0 0; color: var(--muted); font-size: 12px; line-height: 1.4; text-align: center; }
 
 .src-note { margin: 4px 2px 0; color: var(--muted); font-size: 11px; line-height: 1.4; }
+/* Desktop measure: long help/notes wrap at a readable width instead of running wide. */
+.src-detail.src-note { max-width: 76ch; font-size: 12px; line-height: 1.5; }
 
 /* ---------------------------------------------------------------------------
    Login: language/theme controls align with the form column, not the viewport.
@@ -3903,7 +3905,7 @@ body:has(.cookie-notice) .job-overlay { bottom: 82px; }
 .workspace-form details > summary { align-self:flex-start; }
 .card-head .chart-note { font-size:12px; font-weight:500; }
 /* Long explanatory notes: .chart-note is nowrap for chart legends, these must wrap. */
-.chart-note-wrap { white-space: normal; line-height: 1.55; }
+.chart-note-wrap { white-space: normal; line-height: 1.55; max-width: 76ch; }
 /* Narrow screens: header actions and the per-page control wrap under the title instead of
    overflowing the card (All items was 568px wide on a 390px phone). */
 @media (max-width: 760px) {
