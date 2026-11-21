@@ -466,7 +466,7 @@
 .setup-controls{display:flex;flex-direction:column;gap:8px;align-items:flex-start;}
 .setup-actions{display:flex;flex-direction:column;gap:6px;align-items:stretch;}
 .setup-actions .btn{justify-content:center;white-space:normal;}
-.setup-hint{margin:0;font-size:10.5px;line-height:1.45;}
+.setup-hint{margin:0;font-size:11px;line-height:1.45;}
 .setup-result{margin:0;max-width:240px;white-space:normal;font-size:11px;line-height:1.45;font-weight:600;}
 .setup-result-ok{color:var(--brand-ink);}
 .setup-result-bad{color:var(--danger);}
@@ -727,7 +727,7 @@ a.row-channel:hover{
   color:var(--link);
 }
 .metric-unit{
-  font-size:10px;
+  font-size:11px;
   font-weight:700;
   color:var(--muted-2);
   letter-spacing:.02em;
@@ -757,7 +757,7 @@ tr.row-yellow td{
 }
 .pill-yellow{
   background:rgba(251,191,36,.22);
-  color:#b45309;
+  color:#92400e;
 }
 .pill-red{
   background:rgba(255,107,107,.18);
@@ -769,7 +769,7 @@ tr.row-yellow td{
 }
 .pill-gray{
   background:rgba(100,116,139,.16);
-  color:#475569;
+  color:#334155;
 }
 
 .pill.hot{
@@ -782,7 +782,7 @@ tr.row-yellow td{
 }
 .pill.steady{
   background:rgba(100,116,139,.16);
-  color:#475569;
+  color:#334155;
 }
 [data-theme="dark"] .pill.hot{
   background:rgba(255,107,107,.2);
@@ -818,10 +818,10 @@ tr.row-yellow td{
 /* NEW marker for rows collected after the last visit; brand tokens only. */
 .pill-new{
   background:var(--brand-soft);
-  color:var(--brand-dark);
-  min-height:18px;
+  color:var(--brand-ink);
+  min-height:20px;
   padding:0 6px;
-  font-size:10px;
+  font-size:11px;
   font-weight:700;
   letter-spacing:.04em;
 }
@@ -937,7 +937,7 @@ tr.row-yellow td{
   font-variant-numeric:tabular-nums;
 }
 .src-metrics .m span{
-  font-size:10.5px;
+  font-size:11px;
   color:var(--muted);
 }
 .metric-grid .m{
@@ -999,7 +999,7 @@ tr.row-yellow td{
   border-left-color:var(--warning);
 }
 .idea .tags .pill{
-  font-size:10.5px;
+  font-size:11px;
 }
 .idea h4{
   font-size:14px;
@@ -1289,7 +1289,7 @@ input[type="file"]::file-selector-button{
   font-size:12px;
 }
 .tag{
-  font-size:10px;
+  font-size:11px;
   font-weight:700;
   border-radius:999px;
   background:var(--donut-track);
