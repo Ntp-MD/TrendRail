@@ -399,7 +399,7 @@ if ($Installer) {
     } else {
         Write-Host "Using $iscc"
         Invoke-Native "Inno Setup compilation" $iscc @(
-            "--define=AppVersion=$appVersion", "--output-dir=$OutputDir", $IssFile
+            "/DAppVersion=$appVersion", "/O$OutputDir", $IssFile
         )
         $installerPath = Join-Path $OutputDir "TrendRailAgent-Setup-$appVersion.exe"
         Assert-RequiredFile $installerPath "Generated installer"

@@ -97,8 +97,8 @@ begin
   if not DirExists(DataDir) then
     exit;
 
-  if MsgBox('Remove the local TrendRail Agent data for this Windows account?' + #13#10 +
-            #13#10 + DataDir + #13#10 + #13#10 +
+  if MsgBox('Remove the local TrendRail Agent data for this Windows account?' + Chr(13) + Chr(10) +
+            Chr(13) + Chr(10) + DataDir + Chr(13) + Chr(10) + Chr(13) + Chr(10) +
             'This folder contains the pairing credential and the private browser profiles ' +
             'used for connected sources. Choose No to keep it, so reinstalling the agent ' +
             'can reuse the pairing and source sign-ins.',
