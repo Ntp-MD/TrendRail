@@ -15,8 +15,3 @@ TrendRail is currently a manual, on-demand business-intelligence platform. Users
 - [Deploy and operations](deploy.md) — environments, workers, health, and recovery.
 - [Design system](design.md) — visual tokens and component guidance.
 - [Mockup workflow](mockup.md) — fixture dashboard review and audit process.
-
-## Evidence and active work
-
-- [Fixture research coverage report](research/2026-11-20-coverage-pilot-fixtures.md) — a reproducible fixture result, not live market evidence.
-- [Customer Device Agent plan](superpowers/plans/2026-11-20-customer-device-worker.md) — paused verification record; not an available collection method.

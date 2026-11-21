@@ -386,8 +386,8 @@ def context_from_payload(payload: dict[str, Any]) -> BusinessContext:
     if language not in ("th", "en"):
         raise ValueError("business_context.language must be 'th' or 'en'")
     competitors_payload = payload.get("competitors")
-    if not isinstance(competitors_payload, list) or not competitors_payload:
-        raise ValueError("business_context.competitors must be a non-empty list")
+    if not isinstance(competitors_payload, list):
+        raise ValueError("business_context.competitors must be a list (empty for topic-only)")
     competitors: list[Competitor] = []
     for index, item in enumerate(competitors_payload):
         if not isinstance(item, dict):

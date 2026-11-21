@@ -1,6 +1,6 @@
 # Architecture
 
-Current working tree only. Code is the source of truth; this document describes how the parts fit together, not how they were intended to.
+The system and operations sections describe the current implementation. The [proposed analysis workbench](#proposed-analysis-workbench) records the design for the next delivery stages. Release status lives in the [roadmap](roadmap.md).
 
 ## System shape
 
@@ -36,11 +36,10 @@ The pieces:
 
 ## Collection pipeline
 
-There are three manual collection paths, depending on where the job runs:
+Manual server collection runs through the web app and the owner's workers.
 
 - **Inline on Vercel** — Search Now calls `lib/collect/run-fetch.ts` through Next `after()`. Standard-library sources such as `youtube` and `gnews` run in-process, write items, and patch job status. Playwright-based sources cannot run there and are re-queued for the local Node worker.
 - **Local Python collector** — `backend/collectors/` is a target-driven framework. `registry.py` is the allowlist; only `gdelt_doc` and `gnews_search` are enabled, both dry-run by default. `quality.py` gates records, `store.py` performs workspace-aware upserts when `COLLECTOR_WRITE_ENABLED=1`, and `worker.py` claims `collect` jobs with lease, retry, and cancel.
-- **Customer device** — when the flag is enabled and the user selects a named device, a single browser source and keyword become a device job. The paired agent claims it, runs the supervised collector locally, and uploads items through the completion transaction. Owner workers filter to server-target jobs, so they never touch it.
 
 The Node worker (`apps/worker/src/index.ts`) handles the remaining job kinds. It polls Supabase `jobs`, heartbeats `worker_status`, claims the oldest `queued` job where `kind != collect`, and drives the local Python API at `LOCAL_API`. It never creates jobs or fetches on a timer.
 
@@ -48,15 +47,7 @@ The Python API (`backend/server.py` over `backend/api/server.py`) is the local c
 
 ## Customer device agent
 
-The customer device agent is a separate Windows runtime for browser searches that must run on the customer's own computer. It is off by default: every machine route checks prod plus `DEVICE_AGENT_ENABLED=1`, and the web UI only offers device execution when that path is enabled.
-
-The runtime lives in `backend/device_agent/`. `config.py` loads the server origin and refuses inherited server credentials (Supabase, Browserless, Gemini, database URLs). `state.py` keeps the durable device credential encrypted with Windows DPAPI under `%LOCALAPPDATA%/TrendRailAgent` and never falls back to plaintext. `pairing.py` runs the device-code exchange, `client.py` is a bounded stdlib HTTP client for the versioned machine API, and `runner.py` is the state machine: heartbeat thread, claim polling with backoff, one supervised collection attempt at a time, lease renewal with a monotonic safety margin, cancellation, and idempotent completion upload. `supervisor.py` owns the collection subprocess and terminates the whole process tree on deadline, cancel, crash, or exit. `collectors.py` maps TikTok, Facebook Ads, and TikTok Ads records from an injected page, and `browser.py` creates an isolated local Chromium profile per pairing and source with no remote CDP endpoint. `ui.py`, `app.py`, and `__main__.py` provide the local controls and CLI. Protocol limits, enums, endpoints, and per-source URL rules come from `backend/device_agent/protocol.json` and are shared with the web app.
-
-The machine API lives under `apps/web/app/api/agent/v1/`. Pairing start, polling-secret exchange, and credential exchange are the only unauthenticated entry points; they are rate limited in Postgres and never put secrets in URLs. The other routes require an opaque access token. The proxy exempts exactly those routes and rejects them in mockup and retired live before any Supabase client is created. `lib/agent/` holds the pure handlers, the Supabase-backed store, completion validation, and the source-readiness vocabulary. The Settings device manager is a server component that receives data only and submits to the server actions in `app/live/(shell)/settings/device-actions.ts`, which rebuild the verified session and re-check the device before pausing or revoking; the reads live in `lib/agent/device-store.ts`. Only the service role reaches `agent_*` tables and functions; RLS is enabled with no anon/authenticated grants or policies.
-
-Device work uses the existing `jobs` table with `execution_target = 'device'`, a `device_id`, a `requested_by` user, an `attempt_id` per claim, and lease fields. The owner Node and Python workers filter to `execution_target = 'server'`, so they never claim, recover, or overwrite device jobs. Claim, renewal, cancellation acknowledgement, and completion are fenced by device, requester, workspace, attempt, running status, and an unexpired lease. On each claim the agent first recovers its own expired attempts: a requested cancellation becomes `cancelled`, an attempt at the automatic limit becomes a terminal error, and anything else returns to the queue for the next attempt. When the agent observes a cancellation it stops the attempt and acknowledges it, which is the only path that turns a running device job into `cancelled`. Completion runs in one Postgres transaction that derives the source from the stored job, validates the item URLs against the shared per-source prefixes, inserts with the existing workspace conflict key, stores a receipt keyed by payload digest, and marks the job terminal; a replay with the same receipt and digest returns the stored receipt without writing.
-
-Device presence is separate from job status. Heartbeats from the paired runtime update `agent_devices.last_seen_at`; the UI shows a device offline after 60 seconds without its own heartbeat and never treats the owner worker heartbeat as device presence. Per-device source readiness is stored in `agent_source_connections`, not in the workspace-wide `source_connections` table.
+Customer-device collection is disabled in production. The Windows runtime uses the [machine API protocol](../backend/device_agent/protocol.json). Owner workers claim only server jobs. See [deployment and reactivation](deploy.md#customer-device-agent) and [device tables](db.md#customer-device-tables) for operational details.
 
 ## Data and tenancy
 
@@ -85,6 +76,50 @@ Local development runs two Next processes at the same time: `npm run dev:mockup`
 - Append migrations; never edit an applied one.
 - Do not add schedulers, new sources, dependencies, auth changes, or public exposure without owner approval.
 - Browser checks run as a separate headless Playwright process in a temporary location; never attach to the owner's browser.
+
+## Proposed analysis workbench
+
+Design for the next manual workflow. A workspace holds a team's analyses. An **analysis** holds one question, the material selected to answer it, and what the team concluded. Users can do a first comparison with items they already have, even while the collection workers are offline.
+
+```mermaid
+flowchart LR
+    Library["Items and Ads"] -->|Select records| Workbench["Analysis in the workspace"]
+    Request["User starts Search Now"] --> Library
+    Workbench -->|Save revision| DB[("Workspace Postgres")]
+    DB -->|Reopen| Workbench
+    Workbench -->|Cited finding| Output["Brief, content idea or keyword"]
+    Workbench -->|Download analysis| File["Versioned JSON file"]
+    File -->|Preview and import a copy| Workbench
+    Workbench -->|Export selected table| CSV["CSV for Sheets or Excel"]
+```
+
+### What the user works on
+
+1. From Items or Ads, select records and open them together in an analysis. Enter the question once. A topic can stand alone. For a comparison, add the relevant businesses and confirm identities using details such as branch, account or official URL when available.
+2. For ads, start with channel, original copy, main message, offer, observed terms and source link. Put the exact supporting passage, dates and native metrics in the source details. The marketer can group rows, edit interpretations and add notes. A blank metric stays unknown. A like keeps its channel and unit.
+3. Save a finding against selected passages. For example, if two selected ads mention “weekday lunch”, the finding can describe those two ads and list their channels. A proposed keyword such as “office lunch set” carries the marketer's rationale and links back to the finding. The marketer can send it to Ideas or save it for a later manual search.
+
+### Storage and ownership
+
+Use the existing Next.js app and workspace Postgres. Keep the library as the current view of collected items. When a user selects an item, capture the particular passage and source details they saw. A later source refresh can then be compared with the saved passage. Saving, opening and exporting an analysis are ordinary workspace operations. A new source search uses the existing manual job path.
+
+The first slice needs two proposed tables, added through an append-only migration at implementation time:
+
+- `analyses` identifies the work by workspace and analysis ID. It holds the creator, current revision and update time for listing and editing.
+- `analysis_revisions` stores a bounded document for each explicit save, keyed by workspace, analysis ID and revision. The document contains the question, confirmed context used, selected rows and notes, evidence snapshots, findings, derived ideas or keywords, and any coverage gaps. Store each snapshot once per document and refer to it by a document-local ID. A snapshot records the channel, original URL, excerpt, published time if known, observation time if known, and metrics with units when present. Internal item references can provide navigation to the library.
+
+The server reads membership and the active workspace on each operation. Apply workspace RLS and the existing permissions for viewing, editing, exporting and starting a search. Prod handles writes, mockup uses offline fixtures, and live stays retired. On save, check the editor's expected revision, validate the references, append the revision and advance the current revision in one transaction. A stale editor keeps their draft and can reload the newer version. An idea or brief saved in TrendRail cites its analysis ID, revision and finding, so an edit tomorrow preserves what the team acted on today.
+
+**Analysis assistance.** A user can annotate and save the comparison manually. When they request suggestions, pass the selected passages, channel labels and confirmed business context to the existing AI layer. Treat source text as quoted data. Validate the result against the current selection. An observed keyword must occur in its cited passage. A suggested keyword carries a rationale and references the finding that prompted it. Missing or foreign references block the suggestion from being saved. Count mentions within the selected sample and show its size. An unknown like or view count stays unknown when comparing channels.
+
+### File and spreadsheet contracts
+
+- **Download or open an analysis.** Export one selected revision as UTF-8 JSON with `format: "trendrail.analysis"`, `version: 1`, an export timestamp and the portable document. Include the quoted material and references needed to reopen it. Omit account identities, permissions, credentials and internal storage paths. On import, preview the question, row and finding counts, destination workspace and any errors. Validate the format, supported version, file and row limits, field types and all local references before writing. Create a new analysis in the active workspace with fresh server IDs. Record file import as its origin and preserve the supplied attribution separately. A retry of the same confirmed import reuses its request ID. An invalid file leaves the workspace untouched.
+- **Export this table.** Write the selected rows and visible columns in their displayed order as a UTF-8 CSV. Include a source-link column by default and let the user preview which notes will be shared. Reuse the existing CSV escaping and Thai encoding handling. The existing Settings JSON contract `social-tracker.items` continues to import and export library items. Its importer currently assigns YouTube when the source is missing. Resolve an unknown channel during preview or retain it as unknown in the analysis. [Existing item import](../apps/web/app/live/%28shell%29/settings/actions.ts) and [CSV writer](../apps/web/app/api/export/items/route.ts).
+- **Bring in a team's spreadsheet.** After the first slice, accept a CSV saved from Sheets or Excel. Map the team's column headings to source URL, channel, quoted text and analyst notes. Preview duplicate rows and unmapped fields before applying the selection. Rows with insufficient provenance can be kept as team notes. They need supporting material before they can serve as evidence for a factual finding.
+- **Connect Google Sheets directly.** Start with file exchange. If teams repeatedly export the same analysis to Sheets, the next step is a user-triggered export to a new tab in a file the user selects. Reuse the table projection and write text as literal values. Check TrendRail export permission as well as the user's Google authorization. Google scopes apply at spreadsheet-file level. The selected tab is an application choice. Revisit inbound updates or two-way editing when pilot users demonstrate a need to reconcile changes in both places. [Google authorization scopes](https://developers.google.com/workspace/sheets/api/scopes) and [value input options](https://developers.google.com/workspace/sheets/api/reference/rest/v4/ValueInputOption).
+
+The first release provides a file users can keep on their computer and import when connected. A local database becomes useful if customers need to open, edit and save inside TrendRail throughout a disconnected session. That decision would add device storage, recovery and reconciliation after reconnecting.
 
 ## Related documents
 

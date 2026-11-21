@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from typing import Any
 
 PROVIDER = "gnews"
-REQUIRED_COMPETITORS = 3
+MAX_COMPETITORS = 10
 DEFAULT_MAX_RESULTS = 5
 MAX_PAGES_PER_QUERY = 2
 SUPPORTED_LANGUAGES = ("th", "en")
@@ -197,12 +197,6 @@ def _validate_context(context: BusinessContext) -> None:
     _require_text(context.city, "empty_city", "market city is required before planning")
     _require_text(context.industry, "empty_industry", "industry is required before planning")
 
-    if not context.competitors:
-        raise PlanningError(
-            "missing_confirmations",
-            "three confirmed competitors are required before planning",
-            competitors=0,
-        )
     unconfirmed = [c.name for c in context.competitors if not c.confirmed or not c.name.strip()]
     if unconfirmed:
         raise PlanningError(
@@ -210,10 +204,10 @@ def _validate_context(context: BusinessContext) -> None:
             "every competitor must be confirmed with a stable name",
             unconfirmed=unconfirmed,
         )
-    if len(context.competitors) != REQUIRED_COMPETITORS:
+    if len(context.competitors) > MAX_COMPETITORS:
         raise PlanningError(
             "competitor_count",
-            f"exactly {REQUIRED_COMPETITORS} confirmed competitors are required",
+            f"at most {MAX_COMPETITORS} confirmed competitors are supported",
             competitors=len(context.competitors),
         )
 
@@ -252,7 +246,7 @@ def _select_topic(context: BusinessContext, question: ResearchQuestion) -> Topic
 
 
 def plan_queries(context: BusinessContext, question: ResearchQuestion) -> tuple[PlannedQuery, ...]:
-    """Return exactly four queries: three competitors (declaration order) then market."""
+    """Return one query per confirmed competitor in declaration order, then the market query."""
     _validate_context(context)
     topic = _select_topic(context, question)
     if not question.text.strip():

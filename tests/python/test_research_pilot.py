@@ -8,6 +8,7 @@ import tempfile
 import unittest
 import urllib.request
 from contextlib import contextmanager
+from dataclasses import replace
 from datetime import datetime, timezone
 from unittest.mock import patch
 
@@ -19,7 +20,7 @@ from research import cases, discovery  # noqa: E402
 from research.discovery import run_discovery  # noqa: E402
 from research.extraction import ExtractedPage, extract_page  # noqa: E402
 from research.pilot import render_markdown, run_pilot  # noqa: E402
-from research.planner import plan_queries  # noqa: E402
+from research.planner import Competitor, plan_queries  # noqa: E402
 
 NOW = datetime(2026, 11, 20, 15, 0, tzinfo=timezone.utc)
 
@@ -241,17 +242,19 @@ class FixturePilotTests(unittest.TestCase):
         self.assertEqual(round_tripped, self.data)
         self.assertEqual(round_tripped["evidence"], self.data["evidence"])
 
-    def test_render_markdown_is_prose_lists_with_relative_links(self):
+    def test_render_markdown_is_a_standalone_fixture_report(self):
         markdown = render_markdown(self.report)
         self.assertIn("# Research pilot coverage report", markdown)
-        self.assertIn("## The four generated queries", markdown)
+        self.assertIn("## The generated queries", markdown)
+        self.assertNotIn("four discovery queries", markdown)
+        self.assertNotIn("its three competitors", markdown)
         self.assertIn("## Coverage verdict", markdown)
         self.assertIn("Overall coverage: partial", markdown)
         self.assertIn(cases.PUBLISHER_ARTICLE_URL, markdown)
         self.assertIn("Publisher date: unknown", markdown)
         self.assertIn("The real owner-confirmed live run is still required", markdown)
-        self.assertIn("../backend/research/planner.py", markdown)
-        self.assertIn("../roadmap.md", markdown)
+        self.assertIn("python scripts/run_research_pilot.py --case fixtures", markdown)
+        self.assertNotIn("](../", markdown)
         self.assertIn("same-name business outside the target market", markdown)
         self.assertIn("syndicated copy", markdown)
         self.assertIn("unsupported non-HTML page", markdown)
@@ -301,6 +304,15 @@ class OwnerInputsTests(unittest.TestCase):
             [query.as_dict() for query in planned_queries()],
         )
 
+    def test_loader_accepts_topic_only_inputs(self):
+        payload = cases.example_inputs_payload()
+        payload["business_context"]["competitors"] = []
+        context, question = cases.load_inputs(self.write_inputs(payload))
+        self.assertEqual(context.competitors, ())
+        queries = plan_queries(context, question)
+        self.assertEqual(len(queries), 1)
+        self.assertEqual(queries[0].purpose, "market")
+
     def test_loader_uses_the_known_topic_catalogue(self):
         payload = cases.example_inputs_payload()
         payload["business_context"]["topics"] = [{"id": "menu_pricing"}]
@@ -328,6 +340,60 @@ class OwnerInputsTests(unittest.TestCase):
         payload["business_context"]["topics"] = [{"id": "lunch_offers", "terms_en": []}]
         with self.assertRaises(ValueError):
             cases.load_inputs(self.write_inputs(payload))
+
+
+class VariableCoverageTests(unittest.TestCase):
+    def run_case(self, case):
+        with blocking_network():
+            return run_pilot(
+                case, cases.fixture_discovery_fetch(), cases.fixture_page_fetch, now=NOW
+            )
+
+    def test_one_competitor_plan_completes_through_the_pilot(self):
+        base = cases.fixture_case()
+        case = replace(
+            base, context=replace(base.context, competitors=base.context.competitors[:1])
+        )
+        report = self.run_case(case)
+        self.assertEqual(len(report.queries), 2)
+        self.assertEqual(list(report.coverage), [base.context.competitors[0].name])
+
+    def test_four_competitor_plan_adds_a_bounded_query(self):
+        base = cases.fixture_case()
+        extra = Competitor("Extra Place", urls=("https://extra.example",))
+        case = replace(
+            base, context=replace(base.context, competitors=base.context.competitors + (extra,))
+        )
+        report = self.run_case(case)
+        self.assertEqual(len(report.queries), 5)
+        self.assertEqual(list(report.coverage)[-1], "Extra Place")
+        for query in report.queries:
+            self.assertEqual(query["page"], 1)
+            self.assertLessEqual(query["max_results"], 10)
+
+    def test_topic_only_run_keeps_the_market_signal(self):
+        base = cases.fixture_case()
+        case = replace(base, context=replace(base.context, competitors=()))
+        report = self.run_case(case)
+        self.assertEqual(len(report.queries), 1)
+        self.assertEqual(report.coverage, {})
+        self.assertIn(report.market_signal, ("covered", "partial"))
+        self.assertIn("## The generated queries", render_markdown(report))
+
+    def test_thai_topic_only_query_keeps_thai_terms(self):
+        base = cases.fixture_case()
+        context = replace(
+            base.context,
+            language="th",
+            city="กรุงเทพมหานคร",
+            industry="ร้านอาหารญี่ปุ่น",
+            competitors=(),
+        )
+        question = replace(base.question, text="ควรตอบสนองโปรโมชั่นกลางวันไหนดี")
+        queries = plan_queries(context, question)
+        self.assertEqual(len(queries), 1)
+        self.assertIn("โปรโมชั่นกลางวัน", queries[0].query)
+        self.assertNotIn("lunch special", queries[0].query)
 
 
 if __name__ == "__main__":

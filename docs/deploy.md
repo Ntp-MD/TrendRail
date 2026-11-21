@@ -173,7 +173,7 @@ Recovery:
 - A revoked device, removed membership, or expired 30-day credential fails closed; the customer re-pairs. Completed items and receipts are preserved.
 - To roll back, unset or set `DEVICE_AGENT_ENABLED=0`. New pairings, claims, and renewals stop; revoke devices through Settings so running attempts are invalidated and queued device work is cancelled explicitly. Leave the additive migrations in place and keep completed receipts.
 
-Verified on this machine: pairing and heartbeat, claim and completion, cancellation acknowledgement, crash recovery to a second attempt, pause/resume, and a packaged TikTok Ads attempt that ended terminal with a stored receipt (zero items). The owner excluded device installation checks from the current review; clean-profile installation, signing and SmartScreen behavior, upgrade, and uninstall remain unverified. Real-provider collection with non-zero results for TikTok, Facebook Ads, and TikTok Ads, plus an authorized production pilot and rollback rehearsal, also remain open. These gates are not part of the active roadmap while the method is paused.
+The packaged TikTok Ads attempt produced a receipt with zero items. Before a future release, verify non-zero results and headed-to-headless session reuse for each advertised source, concurrent job claims and completions on disposable local PostgreSQL, and an authorized pilot and rollback rehearsal. General Windows distribution also requires a signed installer, clean-profile install, SmartScreen, upgrade and uninstall checks. See the [SQL harness](../tests/sql/agent_completion_concurrency.sql) and [packaging guide](../packaging/README.md).
 
 ## Health
 

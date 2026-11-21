@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Run the four-query research pilot.
+"""Run the bounded research pilot.
 
 Default mode is a fully offline fixture experiment: it writes the report Markdown and JSON
-under ``docs/research/`` and prints the coverage verdict. The ``--live --inputs`` mode is an
+under ``data/reports/research/`` and prints the coverage verdict. The ``--live --inputs`` mode is an
 explicit Google News discovery-only probe for owner-confirmed inputs; it never crawls pages
 and never calls a paid provider.
 
@@ -35,12 +35,13 @@ from research.discovery import run_discovery  # noqa: E402
 from research.pilot import render_markdown, run_pilot  # noqa: E402
 from research.planner import PlanningError, plan_queries  # noqa: E402
 
-FIXTURE_OUTPUT = ROOT / "docs" / "research" / "2026-11-20-coverage-pilot-fixtures.md"
-LIVE_OUTPUT = ROOT / "docs" / "research" / "2026-11-20-live-discovery-probe.json"
+REPORT_DIR = ROOT / "data" / "reports" / "research"
+FIXTURE_OUTPUT = REPORT_DIR / "coverage-pilot-fixtures.md"
+LIVE_OUTPUT = REPORT_DIR / "live-discovery-probe.json"
 LIVE_LIMIT_MAX = 10
 LIVE_REQUIREMENTS = (
-    "Owner-confirmed inputs are required: restaurant, three competitors with stable names, "
-    "aliases and URLs, market, focus topic and question.",
+    "Owner-confirmed inputs are required: restaurant, confirmed competitors if any with "
+    "stable names, aliases and URLs, market, focus topic and question.",
     "Permitted-source review is required before any publisher page is fetched or quoted.",
     "This probe performs Google News RSS discovery only. It does not crawl arbitrary pages "
     "and does not call paid providers.",

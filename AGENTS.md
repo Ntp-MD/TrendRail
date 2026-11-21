@@ -101,6 +101,6 @@ whatever is still unfinished.
 
 - Repository code and reviewed docs remain authoritative.
 
-- Delete every plan and spec document under `docs/superpowers/` once its tasks are complete and verified. Never keep a finished plan; unfinished plans stay until done.
+- Keep `docs/superpowers/plans/` for features queued for implementation or currently being built. Remove plans and specs when delivery is verified or the feature is shelved. Keep any reactivation conditions in the relevant operating guide. Write generated research reports under the ignored `data/reports/` directory.
 - Do not write tables in `.md` files. Use prose and lists instead.
 - Write all `.md` files in English only.

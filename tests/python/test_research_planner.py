@@ -8,9 +8,9 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "backend"))
 
 from research.planner import (  # noqa: E402
     DEFAULT_MAX_RESULTS,
+    MAX_COMPETITORS,
     MAX_PAGES_PER_QUERY,
     PROVIDER,
-    REQUIRED_COMPETITORS,
     BusinessContext,
     Competitor,
     PlanningError,
@@ -57,10 +57,10 @@ def question(topic_id: str = "lunch_offers", text: str = "Which lunch offers sho
 
 
 class PlanShapeTests(unittest.TestCase):
-    def test_plans_exactly_four_queries_in_deterministic_order(self):
+    def test_default_three_competitors_plan_four_queries_in_deterministic_order(self):
         queries = plan_queries(context(), question())
         self.assertEqual(len(queries), 4)
-        self.assertEqual(len(queries), REQUIRED_COMPETITORS + 1)
+        self.assertEqual(len(queries), len(COMPETITORS) + 1)
         self.assertEqual(
             [query.purpose for query in queries],
             ["competitor", "competitor", "competitor", "market"],
@@ -101,6 +101,44 @@ class PlanShapeTests(unittest.TestCase):
         self.assertIn("lunch special", market.query)
         self.assertIn("Bangkok", market.query)
         self.assertIn("Japanese restaurant", market.query)
+
+    def test_one_competitor_yields_two_queries(self):
+        queries = plan_queries(context(competitors=COMPETITORS[:1]), question())
+        self.assertEqual(len(queries), 2)
+        self.assertEqual([query.purpose for query in queries], ["competitor", "market"])
+        self.assertEqual(
+            [query.intended_entity for query in queries],
+            [COMPETITORS[0].name, "market:Bangkok"],
+        )
+
+    def test_variable_competitor_counts_yield_bounded_plans(self):
+        cases = (
+            COMPETITORS[:1],
+            COMPETITORS + (Competitor("Extra Place"),),
+            COMPETITORS + tuple(Competitor(f"Extra {index}") for index in range(7)),
+        )
+        for competitors in cases:
+            with self.subTest(count=len(competitors)):
+                queries = plan_queries(context(competitors=competitors), question())
+                self.assertEqual(len(queries), len(competitors) + 1)
+                self.assertEqual(
+                    [query.purpose for query in queries[:-1]],
+                    ["competitor"] * len(competitors),
+                )
+                self.assertEqual(queries[-1].purpose, "market")
+                for query in queries:
+                    self.assertEqual(query.provider, PROVIDER)
+                    self.assertEqual(query.page, 1)
+                    self.assertEqual(query.max_results, DEFAULT_MAX_RESULTS)
+                    self.assertLessEqual(query.max_results, 10)
+
+    def test_topic_only_yields_only_the_market_query(self):
+        queries = plan_queries(context(competitors=()), question())
+        self.assertEqual(len(queries), 1)
+        self.assertEqual(queries[0].purpose, "market")
+        self.assertIn("lunch special", queries[0].query)
+        self.assertIn("Bangkok", queries[0].query)
+        self.assertIn("Japanese restaurant", queries[0].query)
 
 
 class LanguageTests(unittest.TestCase):
@@ -181,16 +219,17 @@ class StructuredFailureTests(unittest.TestCase):
     def test_unknown_topic_is_not_guessed(self):
         self.assert_code("unknown_topic", context(), question(topic_id="dinner_offers"))
 
-    def test_competitor_count_must_be_three(self):
-        self.assert_code("competitor_count", context(competitors=COMPETITORS[:2]), question())
-        self.assert_code(
-            "competitor_count",
-            context(competitors=COMPETITORS + (Competitor("Extra Place"),)),
-            question(),
-        )
+    def test_competitor_count_only_rejects_above_the_cap(self):
+        self.assertEqual(len(plan_queries(context(competitors=COMPETITORS[:1]), question())), 2)
+        four = COMPETITORS + (Competitor("Extra Place"),)
+        self.assertEqual(len(plan_queries(context(competitors=four), question())), 5)
+        ten = COMPETITORS + tuple(Competitor(f"Extra {index}") for index in range(7))
+        self.assertEqual(len(plan_queries(context(competitors=ten), question())), 11)
+        eleven = COMPETITORS + tuple(Competitor(f"Extra {index}") for index in range(8))
+        exception = self.assert_code("competitor_count", context(competitors=eleven), question())
+        self.assertEqual(exception.details["competitors"], MAX_COMPETITORS + 1)
 
     def test_missing_confirmations(self):
-        self.assert_code("missing_confirmations", context(competitors=()), question())
         unconfirmed = (
             COMPETITORS[0],
             Competitor("Ramen Taro", ()),
