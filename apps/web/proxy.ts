@@ -2,6 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { type NextRequest, NextResponse } from "next/server";
 import { loginPath } from "@/lib/auth/next";
 import { canAccess, isOwner } from "@/lib/auth/owner";
+import { isStaleSessionError } from "@/lib/auth/session-error";
 import { appVariant } from "@/lib/variant-core";
 
 /** Exact machine routes only: no broad prefix exemption for future /api paths. */
@@ -53,6 +54,14 @@ async function canAccessAccount(
   return canAccess(userId, email);
 }
 
+/** Clear the Supabase SSR auth cookie and any chunked variants after a stale session. */
+function clearAuthCookies(request: NextRequest, response: NextResponse): void {
+  for (const { name } of request.cookies.getAll()) {
+    if (name.includes("-auth-token")) {
+      response.cookies.set(name, "", { maxAge: 0, path: "/" });
+    }
+  }
+}
 export async function proxy(request: NextRequest) {
   const requestId = request.headers.get("x-request-id") ?? crypto.randomUUID();
   const started = Date.now();
@@ -205,7 +214,7 @@ async function handleRequest(request: NextRequest, requestId: string) {
 
   const sessionMissing =
     error?.name === "AuthSessionMissingError" || error?.message === "Auth session missing!";
-  if (error && !sessionMissing) {
+  if (error && !sessionMissing && !isStaleSessionError(error)) {
     console.error(
       JSON.stringify({
         level: "error",
@@ -222,7 +231,11 @@ async function handleRequest(request: NextRequest, requestId: string) {
       return new NextResponse("Unauthorized", { status: 401 });
     }
     const login = new URL(loginPath({ next: `${pathname}${request.nextUrl.search}` }), request.url);
-    return NextResponse.redirect(login);
+    const redirectToLogin = NextResponse.redirect(login);
+    // An expired or corrupted session must not keep returning 503 on every refresh: clear
+    // the unusable SSR cookie (and its chunks) so the login page starts clean.
+    if (error) clearAuthCookies(request, redirectToLogin);
+    return redirectToLogin;
   }
 
   // Invited accounts are not members yet, so the invite acceptance page itself must be
