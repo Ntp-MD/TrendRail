@@ -92,6 +92,7 @@ export function IntegrationSetup({
   const mode = help?.mode ?? "none";
 
   const [howOpen, setHowOpen] = useState(false);
+  const [setupOpen, setSetupOpen] = useState(false);
   const [key, setKey] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
@@ -216,109 +217,6 @@ export function IntegrationSetup({
         </p>
       ) : null}
 
-      {help ? (
-        <div className="setup-how">
-          <button
-            type="button"
-            className="btn btn-ghost setup-how-toggle"
-            aria-expanded={howOpen}
-            aria-controls={`setup-how-${sourceId}`}
-            onClick={() => setHowOpen((open) => !open)}
-          >
-            {t("วิธีตั้งค่า")}
-          </button>
-          <div className="setup-how-body" id={`setup-how-${sourceId}`} hidden={!howOpen}>
-            <ol>
-              {help.steps.map((step) => (
-                <li key={step}>{t(step)}</li>
-              ))}
-            </ol>
-            <a href={help.providerUrl} target="_blank" rel="noopener noreferrer">
-              {t("เปิดเว็บ provider")}
-            </a>
-          </div>
-        </div>
-      ) : null}
-
-      {mode === "api" || mode === "format" ? (
-        <div className="setup-controls">
-          <label htmlFor={`key-${sourceId}`}>{t("คีย์ API")}</label>
-          <input
-            id={`key-${sourceId}`}
-            type="password"
-            value={key}
-            onChange={(event) => {
-              setKey(event.target.value);
-              setError(false);
-            }}
-            disabled={!canConfigure || busy}
-            autoComplete="off"
-            placeholder={setting.keyHint ? `•••• ${setting.keyHint}` : undefined}
-          />
-          {setting.keyHint ? (
-            <span className="src-dim">
-              {t("บันทึกแล้ว")}: {setting.keyHint}
-            </span>
-          ) : null}
-          <div className="setup-actions">
-            <button
-              type="button"
-              className="btn btn-ghost"
-              disabled={!canConfigure || busy || !key.trim()}
-              onClick={onTest}
-            >
-              {t("ทดสอบการเชื่อมต่อ")}
-            </button>
-            <button
-              type="button"
-              className="btn btn-primary"
-              disabled={!canConfigure || busy || !key.trim()}
-              onClick={onSave}
-            >
-              {t("บันทึก")}
-            </button>
-          </div>
-        </div>
-      ) : null}
-
-      {mode === "browser" ? (
-        <div className="setup-controls">
-          <div className="setup-actions">
-            <button
-              type="button"
-              className="btn btn-ghost"
-              disabled={!canConfigure || busy}
-              onClick={startRequest}
-            >
-              {t("เปิด browser เพื่อเข้าสู่ระบบ")}
-            </button>
-            <button
-              type="button"
-              className="btn btn-ghost"
-              disabled={!canConfigure || busy}
-              onClick={startRequest}
-            >
-              {t("เข้าสู่ระบบอีกครั้งเพื่อทดสอบ session")}
-            </button>
-          </div>
-          <p className="src-dim setup-hint">
-            {t("การทดสอบ session จะเปิด browser ให้เข้าสู่ระบบอีกครั้ง")}
-          </p>
-          {request ? (
-            <p
-              className={`setup-result setup-result-${request.status === "failed" ? "bad" : "ok"}`}
-              role="status"
-            >
-              {request.resultMessage ? resultCopy(request.resultMessage, t) : t("กำลังรอ worker")}
-            </p>
-          ) : requestId ? (
-            <p className="setup-result setup-result-info" role="status">
-              {t("กำลังรอ worker")}
-            </p>
-          ) : null}
-        </div>
-      ) : null}
-
       {mode === "none" ? (
         <div className="setup-controls">
           <button
@@ -332,7 +230,124 @@ export function IntegrationSetup({
             {t("เปิดใช้งาน")}
           </button>
         </div>
-      ) : null}
+      ) : (
+        <div className="setup-open">
+          <button
+            type="button"
+            className="btn btn-ghost setup-open-toggle"
+            aria-expanded={setupOpen}
+            aria-controls={`setup-panel-${sourceId}`}
+            onClick={() => setSetupOpen((open) => !open)}
+          >
+            {setupOpen ? t("ซ่อนการตั้งค่า") : t("ตั้งค่าช่องทาง")}
+          </button>
+          <div className="setup-panel" id={`setup-panel-${sourceId}`} hidden={!setupOpen}>
+            {help ? (
+              <div className="setup-how">
+                <button
+                  type="button"
+                  className="btn btn-ghost setup-how-toggle"
+                  aria-expanded={howOpen}
+                  aria-controls={`setup-how-${sourceId}`}
+                  onClick={() => setHowOpen((open) => !open)}
+                >
+                  {t("วิธีตั้งค่า")}
+                </button>
+                <div className="setup-how-body" id={`setup-how-${sourceId}`} hidden={!howOpen}>
+                  <ol>
+                    {help.steps.map((step) => (
+                      <li key={step}>{t(step)}</li>
+                    ))}
+                  </ol>
+                  <a href={help.providerUrl} target="_blank" rel="noopener noreferrer">
+                    {t("เปิดเว็บ provider")}
+                  </a>
+                </div>
+              </div>
+            ) : null}
+            {mode === "api" || mode === "format" ? (
+              <div className="setup-controls">
+                <label htmlFor={`key-${sourceId}`}>{t("คีย์ API")}</label>
+                <input
+                  id={`key-${sourceId}`}
+                  type="password"
+                  value={key}
+                  onChange={(event) => {
+                    setKey(event.target.value);
+                    setError(false);
+                  }}
+                  disabled={!canConfigure || busy}
+                  autoComplete="off"
+                  placeholder={setting.keyHint ? `•••• ${setting.keyHint}` : undefined}
+                />
+                {setting.keyHint ? (
+                  <span className="src-dim">
+                    {t("บันทึกแล้ว")}: {setting.keyHint}
+                  </span>
+                ) : null}
+                <div className="setup-actions">
+                  <button
+                    type="button"
+                    className="btn btn-ghost"
+                    disabled={!canConfigure || busy || !key.trim()}
+                    onClick={onTest}
+                  >
+                    {t("ทดสอบการเชื่อมต่อ")}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    disabled={!canConfigure || busy || !key.trim()}
+                    onClick={onSave}
+                  >
+                    {t("บันทึก")}
+                  </button>
+                </div>
+              </div>
+            ) : null}
+
+            {mode === "browser" ? (
+              <div className="setup-controls">
+                <div className="setup-actions">
+                  <button
+                    type="button"
+                    className="btn btn-ghost"
+                    disabled={!canConfigure || busy}
+                    onClick={startRequest}
+                  >
+                    {t("เปิด browser เพื่อเข้าสู่ระบบ")}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-ghost"
+                    disabled={!canConfigure || busy}
+                    onClick={startRequest}
+                  >
+                    {t("เข้าสู่ระบบอีกครั้งเพื่อทดสอบ session")}
+                  </button>
+                </div>
+                <p className="src-dim setup-hint">
+                  {t("การทดสอบ session จะเปิด browser ให้เข้าสู่ระบบอีกครั้ง")}
+                </p>
+                {request ? (
+                  <p
+                    className={`setup-result setup-result-${request.status === "failed" ? "bad" : "ok"}`}
+                    role="status"
+                  >
+                    {request.resultMessage
+                      ? resultCopy(request.resultMessage, t)
+                      : t("กำลังรอ worker")}
+                  </p>
+                ) : requestId ? (
+                  <p className="setup-result setup-result-info" role="status">
+                    {t("กำลังรอ worker")}
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
+        </div>
+      )}
 
       {result ? (
         <p

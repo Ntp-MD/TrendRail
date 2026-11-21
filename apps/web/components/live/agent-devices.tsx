@@ -18,10 +18,10 @@ const PHASE_LABEL: Record<DevicePhase, string> = {
 };
 
 const PHASE_PILL: Record<DevicePhase, string> = {
-  revoked: "pill pill-red",
-  paused: "pill pill-yellow",
-  online: "pill pill-green",
-  offline: "pill pill-gray",
+  revoked: "pill-red",
+  paused: "pill-yellow",
+  online: "pill-green",
+  offline: "pill-gray",
 };
 
 const READINESS_LABEL: Record<string, string> = {
@@ -33,11 +33,11 @@ const READINESS_LABEL: Record<string, string> = {
 };
 
 const READINESS_PILL: Record<string, string> = {
-  ready: "pill pill-green",
-  login_required: "pill pill-yellow",
-  challenge: "pill pill-yellow",
-  unsupported: "pill pill-red",
-  unknown: "pill pill-gray",
+  ready: "pill-green",
+  login_required: "pill-yellow",
+  challenge: "pill-yellow",
+  unsupported: "pill-red",
+  unknown: "pill-gray",
 };
 
 /**

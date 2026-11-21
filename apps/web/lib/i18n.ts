@@ -569,6 +569,8 @@ export const EN: Record<string, string> = {
   "กำลังเข้าคิวค้นหา…": "Queuing search…",
   // integration setup
   วิธีตั้งค่า: "How to set up",
+  ตั้งค่าช่องทาง: "Configure source",
+  ซ่อนการตั้งค่า: "Hide setup",
   "เปิดเว็บ provider": "Open provider website",
   "รอ collector": "Awaiting collector",
   "กำลังรอ worker": "Waiting for worker",

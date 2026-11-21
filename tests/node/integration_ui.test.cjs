@@ -209,3 +209,15 @@ test("every authored integration-control copy string has an English mapping", ()
     assert.equal(tr("th", thai), thai, `${thai} stays Thai in th`);
   }
 });
+
+test("byok setup controls start collapsed behind a configure disclosure", () => {
+  const html = render();
+  assert.match(html, /setup-open-toggle/, "a compact configure button is rendered");
+  assert.match(html, /Configure source/);
+  assert.match(
+    html,
+    /class="setup-panel"[^>]*id="setup-panel-S01"[^>]*hidden/,
+    "the setup panel starts hidden",
+  );
+  assert.match(html, /aria-expanded="false"/, "the disclosure exposes its collapsed state");
+});

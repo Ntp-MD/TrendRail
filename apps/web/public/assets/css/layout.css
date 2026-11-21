@@ -955,10 +955,6 @@
         padding: 10px 12px;
       }
       
-      .pill {
-        display: inline-block;
-        padding: 3px 12px;
-      }
       .terms {
         display: flex;
         flex-wrap: wrap;
@@ -4034,6 +4030,15 @@ body:has(.cookie-notice) .job-overlay { bottom: 82px; }
    cannot push Reach / Signal / Link / actions out of the card. Items keeps its
    own column set (see #page-items rules above).
    --------------------------------------------------------------------------- */
+/* One control height for filter rows, forms and table toolbars. */
+.items-filters .filter-buttons .btn,
+.overview-filters .btn,
+.context-bar .btn { min-height:40px; height:40px; }
+/* Device rows nest the status pill inside a text column; keep the shared pill size. */
+.set-row .t .pill { font-size:11px; }
+/* Metrics and counts line up across every table, whatever the column width. */
+table th,
+table td { font-variant-numeric: tabular-nums; }
 .tbl-scroll table:not(.heatmap) { table-layout: fixed; width: 100%; }
 .tbl-scroll .sel-cell { width: 34px; }
 .tbl-scroll .col-source { width: 122px; }
@@ -4248,7 +4253,7 @@ body:has(.cookie-notice) .job-overlay { bottom: 82px; }
   margin: 0;
   color: var(--text);
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 700;
 }
 .fetch-heading > span {
   color: var(--muted);

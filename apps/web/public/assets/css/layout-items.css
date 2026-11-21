@@ -26,9 +26,9 @@
   justify-content: space-between;
 }
 #page-items .items-filters .filter-actions .quick-dates { flex-direction: row; }
-#page-items .items-filters .quick-dates-chips { flex-wrap: nowrap; min-height: 38px; align-items: center; }
+#page-items .items-filters .quick-dates-chips { flex-wrap: nowrap; min-height: 40px; align-items: center; }
 #page-items .items-filters .filter-buttons { display: flex; gap: 8px; margin-left: auto; }
-#page-items .items-filters .filter-buttons .btn { height: 38px; min-height: 38px; }
+#page-items .items-filters .filter-buttons .btn { height: 40px; min-height: 40px; }
 #page-items .items-card-head { align-items: center; gap: var(--space-2); }
 #page-items .items-heading { flex: 1 1 240px; min-width: 0; }
 #page-items .items-heading .chart-note { display: block; margin-top: var(--space-1); white-space: normal; }
