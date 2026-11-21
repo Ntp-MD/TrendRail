@@ -35,7 +35,7 @@ Details: [docs/deploy.md](docs/deploy.md).
 
 ## Project map
 
-- `apps/web/` — Next.js App Router app. Three variants selected by `APP_VARIANT`; the real dashboard is `app/live/(shell)/`.
+- `apps/web/` — Next.js App Router app. Three variants selected by `APP_VARIANT`; the real dashboard is `app/live/(shell)/`. The manual analysis workbench lives at `/live/analysis`, with pure document and CSV helpers in `lib/analysis/`.
 - `apps/worker/` — Node worker for legacy `fetch` and `refresh_views` jobs.
 - `backend/` — Python API, storage adapter, collector framework, the Python worker for `collect` jobs, and the customer device agent runtime in `backend/device_agent/`.
 - `packaging/` — Windows packaging inputs for the customer device agent; build output is ignored.
