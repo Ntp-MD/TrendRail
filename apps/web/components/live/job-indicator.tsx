@@ -95,12 +95,15 @@ export function JobStatusMenu({
   const triggerRef = useRef<HTMLButtonElement>(null);
 
   const progress = job.total > 0 ? ` ${job.progress}/${job.total}` : "";
+  const waitingForDevice = job.status === "queued" && job.execution_target === "device";
   const waitingForWorker = job.status === "queued" && workerOnline === false;
   const label = preview
     ? t("คิวตัวอย่าง")
-    : waitingForWorker
-      ? t("รอ worker")
-      : jobStatusLabel(job.status, lang);
+    : waitingForDevice
+      ? t("รออุปกรณ์")
+      : waitingForWorker
+        ? t("รอ worker")
+        : jobStatusLabel(job.status, lang);
 
   return (
     <>
@@ -204,12 +207,17 @@ function JobProgressOverlay({
     return Number.isFinite(eta) ? eta : null;
   }, [percent, preview, samples, shown.progress, shown.total]);
 
-  const waitingForWorker = !preview && shown.status === "queued" && workerOnline === false;
+  const waitingForDevice =
+    !preview && shown.status === "queued" && shown.execution_target === "device";
+  const waitingForWorker =
+    !waitingForDevice && !preview && shown.status === "queued" && workerOnline === false;
   const statusLabel = preview
     ? t("คิวตัวอย่าง")
-    : waitingForWorker
-      ? t("รอ worker")
-      : jobStatusLabel(shown.status, lang);
+    : waitingForDevice
+      ? t("รออุปกรณ์")
+      : waitingForWorker
+        ? t("รอ worker")
+        : jobStatusLabel(shown.status, lang);
   const keyword = (shown.payload?.keyword ?? shown.payload?.q ?? "").trim();
 
   // The mockup has no worker; treat an unknown heartbeat as offline for the hint and
@@ -217,7 +225,9 @@ function JobProgressOverlay({
   const workerOnlineShown = preview ? false : workerOnline === true;
   const noWorker = !workerOnlineShown;
   const showWorkerHint =
-    (preview || workerOnline !== null) && (noWorker || shown.status === "queued");
+    !waitingForDevice &&
+    (preview || workerOnline !== null) &&
+    (noWorker || shown.status === "queued");
   // An unknown heartbeat cannot prove staleness; suppress Discard until the worker hint
   // can explain the state. The mockup preview is exempt because it has no worker at all.
   const discardable = (preview || workerOnline !== null) && canDiscard(job, workerOnlineShown);
@@ -255,6 +265,11 @@ function JobProgressOverlay({
             : ""}
         </span>
       </div>
+      {waitingForDevice ? (
+        <p className="job-overlay-hint">
+          {t("งานนี้จะเริ่มเมื่ออุปกรณ์ออนไลน์ — เปิดแอป TrendRail Agent ไว้")}
+        </p>
+      ) : null}
       {showWorkerHint ? (
         <p className="job-overlay-hint">
           {noWorker ? (

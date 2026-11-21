@@ -9,6 +9,7 @@ export type FeedbackJob = {
   progress: number;
   total: number;
   error: string | null;
+  execution_target?: "server" | "device";
   payload?: { q?: string; keyword?: string } | null;
   lease_until?: string | null;
   created_at?: string;
@@ -23,6 +24,10 @@ const LABELS: Record<string, string> = {
   error: "ผิดพลาด",
   cancelled: "ยกเลิกแล้ว",
 };
+
+export function isWaitingForDevice(job: Pick<FeedbackJob, "status" | "execution_target">): boolean {
+  return job.status === "queued" && job.execution_target === "device";
+}
 
 export function isTerminal(status: string): boolean {
   return TERMINAL.has(status);

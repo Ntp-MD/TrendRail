@@ -27,6 +27,32 @@ export const EN: Record<string, string> = {
   "ป้อนรหัสจับคู่ 8 หลัก": "Enter the 8-digit pairing code",
   จับคู่เครื่องนี้: "Pair this device",
   รหัสจับคู่: "Pairing code",
+  "เปิดแอป TrendRail Agent บนเครื่องที่ต้องการจับคู่":
+    "Open the TrendRail Agent app on the computer you want to pair.",
+  "กด “Pair” ในแอป แล้วคัดลอกรหัส 8 หลักที่แสดง":
+    "Press “Pair” in the app and copy the 8-digit code it shows.",
+  "กรอกรหัสด้านล่างแล้วกด “จับคู่เครื่องนี้”": "Enter the code below and press “Pair this device”.",
+  "ตรวจสอบชื่อเครื่องและพื้นที่ทำงานก่อนกดอนุมัติ — หลังจับคู่แล้วจะเลือกเครื่องนี้ได้ใน Search Now":
+    "Check the device name and workspace before approving — afterwards you can pick this computer in Search Now.",
+  "จัดการอุปกรณ์ที่จับคู่แล้วใน Settings": "Manage paired devices in Settings",
+  "จับคู่อุปกรณ์สำเร็จ — เลือกเครื่องนี้ในช่อง “ตำแหน่งที่รัน”": "Device paired — choose it under “Run on”.",
+  "ระบบอยู่ในโหมดอ่านอย่างเดียว — จับคู่อุปกรณ์ได้เฉพาะ production":
+    "This deployment is read-only — pair devices on production.",
+  "บัญชีนี้ยังไม่ได้อยู่ใน workspace — ขอคำเชิญหรือสลับ workspace ก่อน":
+    "This account is not in a workspace yet — ask for an invite or switch workspace.",
+  "บัญชีนี้ไม่มีสิทธิ์ collect.run ใน workspace นี้ — ขอสิทธิ์จากเจ้าของ":
+    "This account lacks collect.run in this workspace — ask the owner.",
+  "รหัสจับคู่ไม่ถูกต้องหรือหมดอายุ — สร้างโค้ดใหม่จากแอปแล้วลองอีกครั้ง":
+    "The pairing code is invalid or expired — generate a new code in the app and try again.",
+  "คำขอจับคู่ไม่ถูกต้อง — สร้างโค้ดใหม่จากแอปแล้วลองอีกครั้ง":
+    "The pairing request was invalid — generate a new code in the app and try again.",
+  "เซสชันหมดอายุ — เข้าสู่ระบบใหม่แล้วลองอีกครั้ง": "Your session expired — sign in again and retry.",
+  "จับคู่ไม่สำเร็จ — ลองอีกครั้งหรือสร้างโค้ดใหม่จากแอป":
+    "Pairing failed — try again or generate a new code in the app.",
+  รออุปกรณ์: "Waiting for device",
+  "งานนี้จะเริ่มเมื่ออุปกรณ์ออนไลน์ — เปิดแอป TrendRail Agent ไว้":
+    "This job starts when the device is online — keep the TrendRail Agent app open.",
+  "จับคู่อุปกรณ์ใน Settings": "Pair a device in Settings",
   เริ่มค้นหาด้วยตนเอง: "Manual search",
   ค้นหาเพื่อเก็บข้อมูลตามคีย์เวิร์ดและช่องทางที่เลือก:
     "Search to collect content for the selected keyword and sources.",
@@ -643,7 +669,6 @@ export const EN: Record<string, string> = {
   "lease หมดแล้ว — งานจะถูกอ้างใหม่เมื่ออุปกรณ์กลับมา":
     "Lease expired — the job is reclaimed when the device returns.",
   // device queue states (phase 5)
-  รออุปกรณ์: "Waiting for device",
   รออุปกรณ์ออนไลน์: "Waiting for the device to come online",
   รออุปกรณ์ที่หยุดชั่วคราว: "Waiting because the device is paused",
   อุปกรณ์ถูกเพิกถอน: "Device revoked",

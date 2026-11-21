@@ -4,7 +4,7 @@ const Module = require("node:module");
 const path = require("node:path");
 const ts = require("typescript");
 
-function loadTsModule(filename) {
+function loadTsModule(filename, overrides = {}) {
   const source = fs.readFileSync(filename, "utf8");
   const compiled = ts.transpileModule(source, {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
@@ -13,6 +13,7 @@ function loadTsModule(filename) {
   loaded.filename = filename;
   loaded.paths = module.paths;
   loaded.require = (id) => {
+    if (Object.hasOwn(overrides, id)) return overrides[id];
     if (id.startsWith(".")) {
       const base = path.resolve(path.dirname(filename), id);
       return loadTsModule(base.endsWith(".ts") ? base : `${base}.ts`);

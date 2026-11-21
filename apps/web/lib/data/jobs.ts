@@ -77,6 +77,7 @@ async function createJob(
 
 export type JobSummary = {
   id: number;
+  execution_target?: "server" | "device";
   kind: string;
   status: string;
   progress: number;
@@ -243,7 +244,7 @@ export async function getActiveJob(): Promise<JobSummary | null> {
   const workspaceId = await activeWorkspaceId();
   let query = supabaseAdmin()
     .from("jobs")
-    .select("id,kind,status,progress,total,error,payload")
+    .select("id,kind,status,progress,total,error,payload,execution_target")
     .in("status", ["queued", "running"])
     .order("created_at", { ascending: true })
     .limit(1);

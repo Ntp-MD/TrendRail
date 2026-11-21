@@ -1,5 +1,6 @@
 import { T } from "@/components/i18n/language-provider";
 import { previewPairing } from "@/lib/agent/approval";
+import { pairingErrorCopy } from "@/lib/agent/pairing-copy";
 import { createSupabaseAgentStore, type SupabaseLike } from "@/lib/agent/supabase-store";
 import { getVerifiedUser } from "@/lib/auth/verified-user";
 import { supabaseAdmin } from "@/lib/supabase/server";
@@ -45,23 +46,25 @@ export default async function JoinDevicePage({
     : null;
 
   return (
-    <main className="main" id="top">
-      <div className="card login-card">
-        <h1>
-          <T th="เชื่อถือคอมพิวเตอร์เครื่องนี้" />
-        </h1>
-        <p>
-          <T th="ป้อนรหัสจับคู่ 8 หลัก" />
-        </p>
-        {error ? (
-          <p className="error" role="alert">
-            {error}
+    <main className="pairing-shell">
+      <section className="card login-card" aria-labelledby="pairing-title">
+        <div className="login-card-head">
+          <h2 id="pairing-title">
+            <T th="เชื่อถือคอมพิวเตอร์เครื่องนี้" />
+          </h2>
+          <p>
+            <T th="ป้อนรหัสจับคู่ 8 หลัก" />
           </p>
+        </div>
+        {error ? (
+          <div className="login-alert login-alert-err" role="alert">
+            <T th={pairingErrorCopy(error)} />
+          </div>
         ) : null}
         {preview && !preview.ok ? (
-          <p className="error" role="alert">
-            {preview.reason}
-          </p>
+          <div className="login-alert login-alert-err" role="alert">
+            <T th={pairingErrorCopy(preview.reason)} />
+          </div>
         ) : null}
         {preview?.ok ? (
           <div className="pairing-preview">
@@ -74,27 +77,47 @@ export default async function JoinDevicePage({
             <p>
               <T th="สิทธิ์" />: collect.run
             </p>
+            <p className="chart-note">
+              <T th="ตรวจสอบชื่อเครื่องและพื้นที่ทำงานก่อนกดอนุมัติ — หลังจับคู่แล้วจะเลือกเครื่องนี้ได้ใน Search Now" />
+            </p>
           </div>
-        ) : null}
-        <form action={approvePairingAction}>
+        ) : (
+          <ol className="pairing-steps chart-note">
+            <li>
+              <T th="เปิดแอป TrendRail Agent บนเครื่องที่ต้องการจับคู่" />
+            </li>
+            <li>
+              <T th="กด “Pair” ในแอป แล้วคัดลอกรหัส 8 หลักที่แสดง" />
+            </li>
+            <li>
+              <T th="กรอกรหัสด้านล่างแล้วกด “จับคู่เครื่องนี้”" />
+            </li>
+          </ol>
+        )}
+        <form className="login-form" action={approvePairingAction}>
           <label htmlFor="code">
             <T th="รหัสจับคู่" />
+            <input
+              id="code"
+              name="code"
+              inputMode="numeric"
+              pattern="[0-9]{8}"
+              maxLength={8}
+              defaultValue={preview?.ok ? code : ""}
+              readOnly={Boolean(preview?.ok)}
+              required
+            />
           </label>
-          <input
-            id="code"
-            name="code"
-            inputMode="numeric"
-            pattern="[0-9]{8}"
-            maxLength={8}
-            defaultValue={preview?.ok ? code : ""}
-            readOnly={Boolean(preview?.ok)}
-            required
-          />
-          <button className="btn" type="submit">
+          <button className="btn btn-primary" type="submit">
             <T th="จับคู่เครื่องนี้" />
           </button>
         </form>
-      </div>
+        <p className="chart-note">
+          <a href="/live/settings?section=devices">
+            <T th="จัดการอุปกรณ์ที่จับคู่แล้วใน Settings" />
+          </a>
+        </p>
+      </section>
     </main>
   );
 }

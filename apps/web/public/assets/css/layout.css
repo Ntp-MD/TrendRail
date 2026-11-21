@@ -2383,6 +2383,39 @@
 }
 
 /* The invite-only note reuses .chart-note, which is nowrap for chart legends; it has to wrap. */
+/* Device pairing: one centered auth card with its code preview and setup steps. */
+.pairing-shell {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: clamp(24px, 5vw, 64px);
+  background: var(--bg);
+}
+.pairing-preview {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 18px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel-2);
+  font-size: 12px;
+}
+.pairing-preview p {
+  margin: 0;
+}
+.pairing-steps {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 18px;
+  padding-left: 20px;
+  font-size: 12px;
+}
+.pairing-steps li {
+  line-height: 1.5;
+}
 .login-card .chart-note {
   margin: 14px 0 0;
   white-space: normal;

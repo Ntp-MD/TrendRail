@@ -31,6 +31,11 @@ function load(relativePath, mocks = {}) {
     if (id === "@/lib/workspaces/invites-core") {
       return { normalizeEmail: (value) => String(value).trim().toLowerCase() };
     }
+    // Stale-session classification has its own fixture test; these proxy fixtures only
+    // exercise non-stale identity failures, so the real helper's out-of-scope branch is off.
+    if (id === "@/lib/auth/session-error") {
+      return { isStaleSessionError: () => false };
+    }
     return require(id);
   };
   loaded._compile(compiled, filename);

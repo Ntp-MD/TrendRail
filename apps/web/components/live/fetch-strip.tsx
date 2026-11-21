@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { type FormEvent, useRef, useState } from "react";
 
 import { enqueueFetch } from "@/app/live/actions";
@@ -241,9 +242,21 @@ export function FetchStrip({
           </select>
         </div>
         {target === "device" ? (
-          <p className="src-detail src-note" role="status" aria-live="polite">
-            {deviceModeHint()}
-          </p>
+          <>
+            <p className="src-detail src-note" role="status" aria-live="polite">
+              {deviceModeHint()}
+            </p>
+            {!devices.length ||
+            selectedDevice?.paused ||
+            selectedDevice?.revoked ||
+            selectedDevice?.online === false ? (
+              <p className="src-detail src-note">
+                <Link href="/live/settings?section=devices">
+                  <T th="จับคู่อุปกรณ์ใน Settings" />
+                </Link>
+              </p>
+            ) : null}
+          </>
         ) : null}
         <div className="field">
           <label htmlFor="freshDays">Fresh</label>

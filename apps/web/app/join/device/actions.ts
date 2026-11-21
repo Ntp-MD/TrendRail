@@ -7,6 +7,7 @@ import { createAgentAuth } from "@/lib/agent/auth";
 import { createSupabaseAgentStore, type SupabaseLike } from "@/lib/agent/supabase-store";
 import { getVerifiedUser } from "@/lib/auth/verified-user";
 import { supabaseAdmin } from "@/lib/supabase/server";
+import { flashToast } from "@/lib/toast";
 import { isWritable } from "@/lib/variant";
 import { getWorkspaceContext } from "@/lib/workspaces/context";
 
@@ -43,5 +44,6 @@ export async function approvePairingAction(formData: FormData): Promise<void> {
     body: { code: formData.get("code") },
   });
   if (!result.ok) redirect(`/join/device?error=${result.reason}`);
+  await flashToast("จับคู่อุปกรณ์สำเร็จ — เลือกเครื่องนี้ในช่อง “ตำแหน่งที่รัน”");
   redirect("/live?device=paired");
 }
