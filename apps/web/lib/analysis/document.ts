@@ -64,7 +64,16 @@ export type BusinessAction = {
 
 export type AnalysisDocument = {
   question: string;
-  context: { businessName?: string; topic?: string; market?: string };
+  context: {
+    businessName?: string;
+    products?: string;
+    audience?: string;
+    goals?: string;
+    competitors?: string;
+    tone?: string;
+    topic?: string;
+    market?: string;
+  };
   snapshots: Snapshot[];
   rows: AnalysisRow[];
   findings: Finding[];
@@ -99,6 +108,15 @@ export function validateDocument(document: unknown): string[] {
   if (!document || typeof document !== "object") return ["document must be an object"];
   const doc = document as Partial<AnalysisDocument>;
   if (!isText(doc.question) || !doc.question.trim()) errors.push("question is required");
+  if (doc.context !== undefined) {
+    if (!doc.context || typeof doc.context !== "object" || Array.isArray(doc.context)) {
+      errors.push("context must be an object");
+    } else {
+      for (const [key, value] of Object.entries(doc.context)) {
+        if (!isText(value)) errors.push(`context.${key} must be text`);
+      }
+    }
+  }
 
   const snapshots = Array.isArray(doc.snapshots) ? doc.snapshots : [];
   const rows = Array.isArray(doc.rows) ? doc.rows : [];

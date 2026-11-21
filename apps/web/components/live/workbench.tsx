@@ -48,6 +48,7 @@ type Props = {
   initialId: string;
   initialRevision: number;
   initialDocument: AnalysisDocument | null;
+  confirmedContext: AnalysisDocument["context"];
   writable: boolean;
 };
 
@@ -58,6 +59,7 @@ function fromDocument(doc: AnalysisDocument): {
   keywords: Keyword[];
   gaps: string;
   actions: BusinessAction[];
+  context: AnalysisDocument["context"];
 } {
   const byId = new Map(doc.snapshots.map((snapshot) => [snapshot.id, snapshot]));
   const rows: Row[] = doc.rows.map((row) => {
@@ -87,6 +89,7 @@ function fromDocument(doc: AnalysisDocument): {
     keywords: doc.keywords,
     gaps: doc.gaps.join("\n"),
     actions: doc.actions ?? [],
+    context: doc.context,
   };
 }
 
@@ -97,6 +100,7 @@ export function Workbench({
   initialId,
   initialRevision,
   initialDocument,
+  confirmedContext,
   writable,
 }: Props) {
   const t = (th: string, en: string) => (lang === "en" ? en : th);
@@ -109,6 +113,9 @@ export function Workbench({
   const [keywords, setKeywords] = useState<Keyword[]>(initial?.keywords ?? []);
   const [gaps, setGaps] = useState(initial?.gaps ?? "");
   const [actions, setActions] = useState<BusinessAction[]>(initial?.actions ?? []);
+  const [context, setContext] = useState<AnalysisDocument["context"]>(
+    initial?.context ?? confirmedContext,
+  );
   const [openQuestion, setOpenQuestion] = useState("");
   const [message, setMessage] = useState("");
   const [ideasHref, setIdeasHref] = useState("");
@@ -120,7 +127,7 @@ export function Workbench({
   const document = useMemo<AnalysisDocument>(
     () => ({
       question,
-      context: {},
+      context,
       snapshots: rows.map((row) => ({
         id: row.snapshotId,
         channel: row.channel,
@@ -147,7 +154,7 @@ export function Workbench({
       gaps: gaps.split("\n").map((line) => line.trim()).filter(Boolean),
       actions,
     }),
-    [question, rows, findings, keywords, gaps, actions],
+    [question, rows, findings, keywords, gaps, actions, context],
   );
 
   function toggle(candidate: Candidate) {
@@ -297,6 +304,7 @@ export function Workbench({
         setKeywords(loaded.keywords);
         setGaps(loaded.gaps);
         setActions(loaded.actions);
+        setContext(loaded.context);
         setOpenQuestion("");
         setPreview(null);
         setMessage(t("นำเข้าสำเร็จ", "Imported successfully"));
@@ -519,6 +527,17 @@ export function Workbench({
           </button>
         </div>
       </div>
+
+      {Object.keys(context).length ? (
+        <div className="analysis-panel">
+          <h3>{t("บริบทธุรกิจที่ยืนยันแล้ว", "Confirmed business context")}</h3>
+          <ul>
+            {Object.entries(context).map(([key, value]) => (
+              <li key={key}><strong>{key}</strong> {value}</li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
 
       <div className="analysis-panel">
         <h3>{t("ข้อเสนอเชิงธุรกิจ", "Business action")}</h3>

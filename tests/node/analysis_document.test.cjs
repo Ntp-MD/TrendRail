@@ -76,6 +76,27 @@ test("validateDocument accepts a consistent document", () => {
   assert.deepEqual(validateDocument(document()), []);
 });
 
+test("validateDocument keeps confirmed business context in the document", () => {
+  const { validateDocument } = load();
+  const doc = document();
+  doc.context = {
+    businessName: "Sakura House",
+    products: "Japanese lunch sets",
+    audience: "Office workers in Sukhumvit",
+    goals: "Grow weekday lunch orders",
+    competitors: "Sushi House; Ramen Taro",
+    tone: "casual",
+  };
+  assert.deepEqual(validateDocument(doc), []);
+});
+
+test("validateDocument rejects a non-text context field", () => {
+  const { validateDocument } = load();
+  const doc = document();
+  doc.context = { businessName: 42 };
+  assert.ok(validateDocument(doc).some((error) => error.includes("context")));
+});
+
 test("validateDocument rejects a finding that cites an unknown snapshot", () => {
   const { validateDocument } = load();
   const doc = document();

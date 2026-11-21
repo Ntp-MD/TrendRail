@@ -1,5 +1,6 @@
 import { T } from "@/components/i18n/language-provider";
 import { Workbench } from "@/components/live/workbench";
+import { getBusinessProfile } from "@/lib/ai/store";
 import { getAnalysis, listAnalyses } from "@/lib/data/analysis-store";
 import { queryItems } from "@/lib/data/items-query";
 import { getLang } from "@/lib/i18n-server";
@@ -16,11 +17,22 @@ export default async function AnalysisPage({
 }) {
   const params = searchParams ? await searchParams : {};
   const lang = await getLang();
-  const [analyses, items, ads] = await Promise.all([
+  const [analyses, items, ads, profile] = await Promise.all([
     listAnalyses(),
     queryItems({ state: "active", pageSize: 60 }),
     queryItems({ state: "active", source: "fbads", pageSize: 60 }),
+    getBusinessProfile(),
   ]);
+  const context = profile
+    ? {
+        businessName: profile.business_name,
+        products: profile.products,
+        audience: profile.audience,
+        goals: profile.goals,
+        ...(profile.competitors ? { competitors: profile.competitors } : {}),
+        ...(profile.tone ? { tone: profile.tone } : {}),
+      }
+    : {};
   const requested = typeof params.analysis === "string" ? params.analysis : "";
   const requestedRevision = Number(typeof params.revision === "string" ? params.revision : 0);
   const stored = requested
@@ -51,6 +63,7 @@ export default async function AnalysisPage({
         initialId={stored?.id ?? ""}
         initialRevision={stored?.revision ?? 0}
         initialDocument={stored?.document ?? null}
+        confirmedContext={stored?.document?.context ?? context}
         writable={isWritable()}
       />
     </section>
