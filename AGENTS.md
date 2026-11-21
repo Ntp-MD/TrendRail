@@ -4,7 +4,7 @@
 
 Global skills live at `.agents/skills/`. Zed exposes `name` + `description` in the catalog. Load on match; do not bulk-read. Call the `skill` tool with the exact name; `/name` or `@name` for manual use. Most specific match wins; project-local `.agents/skills/` overrides a global skill of the same name. No match, no skill. New or edited skills reach the next thread only. Zed Agent only.
 
-`obscura` is installed project-locally at `.agents/skills/obscura/SKILL.md` and is the default browser skill. Load it for any headless browser, screenshot, CDP, MCP, or scraping work.
+`obscura` is the default browser tool. The CLI is installed at `%LOCALAPPDATA%\Programs\obscura` and is on the user PATH; load the `obscura` skill when the session catalog offers it. Use it for headless browser, screenshot, CDP, MCP, or scraping work.
 
 ## Hard rules
 
@@ -80,7 +80,7 @@ Keep the Python Playwright e2e suite as-is: `python -m unittest discover -s e2e 
 bundled Chromium in a fresh context. Obscura is also the general-purpose browser tool for
 scraping and CI: `obscura scrape ... --format json` for parallel extraction,
 `obscura serve --port 9222` for CDP with Playwright or Puppeteer, and `obscura mcp` for MCP
-browser tools. Load the project-local `obscura` skill before using these workflows.
+browser tools. Load the `obscura` skill when the session catalog offers it; otherwise use the CLI directly.
 
 On code changes, run the relevant Biome/Ruff lint and format checks on the files you touched.
 CI runs `npm run lint` and `npm run format:check` over the tree. Windows CRLF creates

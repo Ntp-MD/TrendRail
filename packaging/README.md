@@ -176,28 +176,32 @@ Completed collected items and completion receipts exist only on the server and a
 deleted by an uninstall. If the server has already raised its minimum protocol version, keep
 the newer build installed instead of downgrading.
 
-## Still to verify on a clean Windows profile
+## Verification status
 
-This repository environment cannot exercise the installed application, so the following
-acceptance checks remain outstanding and must be completed on a clean Windows user profile
-without Python, Node, or a development checkout before calling the packaging done:
+Verified on the owner's Windows machine with a manual copy of `packaging/dist/TrendRailAgent`
+into `%LOCALAPPDATA%\Programs\TrendRailAgent` (the unsigned installer is blocked by Windows
+SmartScreen): launch and local status, pairing against the production platform, heartbeat,
+claim and completion, cancellation acknowledgement, crash recovery on the next claim,
+pause/resume from the web settings, and a packaged TikTok Ads attempt that ended terminal with
+a stored receipt (zero items). The frozen windowed build required the supervisor re-exec with
+`--collect-worker`; that path is now exercised by the live attempt.
 
-- clean-machine install from the installer, including the per-user location, shortcuts, and
-  the uninstall entry;
-- pairing against the fake machine API and the first launch after pairing;
-- hidden collection, including a headless run with the bundled Chromium and no visible
-  browser window;
-- pause, resume, and stopping the current job;
-- restart of the agent and of Windows, including the optional sign-in startup task;
-- revoking the device from the web settings and confirming the installed agent stops
-  claiming work;
-- uninstall in both variants: keep the local data, and remove it;
-- upgrade from a previous build with the same `AppId`, and rollback to a compatible older
-  build while keeping local data;
-- signature, publisher, and timestamp verification of a signed release, plus SmartScreen
-  behavior on a machine that has never seen the publisher;
-- re-pairing after revocation or after the thirty-day device credential expires.
+The following acceptance checks remain outstanding and must be completed before calling the
+packaging done:
+
+- a clean Windows user profile install from a signed installer, after comparing the published
+  checksum, including the per-user location, shortcuts, sign-in startup, and the uninstall
+  entry;
+- signed-artifact, publisher and timestamp verification, plus SmartScreen behavior on a
+  machine that has never seen the publisher;
+- hidden headless collection with non-zero real-provider results for TikTok, Facebook Ads and
+  TikTok Ads, including headed-to-headless session reuse;
+- restart of the agent and of Windows, stopping the current job, upgrade with the same `AppId`,
+  rollback to a compatible build, and uninstall in both variants (keep or remove the local
+  data);
+- revoking the device from settings and confirming the installed agent stops claiming, plus
+  re-pairing after revocation or after the thirty-day device credential expires.
 
 A successful local build, a passing packaging test, or an unsigned installer does not prove
-any of the checks above. Record the actual outcomes, including provider and login
-limitations observed during a pilot, rather than treating the build as a release.
+any of the signed-release checks above. Record the actual outcomes, including provider and
+login limitations observed during a pilot, rather than treating the build as a release.

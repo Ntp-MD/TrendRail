@@ -2,8 +2,9 @@
 
 > **Live UI tokens (the real ones in `apps/web/public/assets/css/variables.css`):** primary `#22c55e`
 > (variable name `--brand`), borders `#e7ebf3`/`#2b3044`, text `#0f172a`/`#f1f5f9`,
-> card radius `16px`, fonts Inter + LINE Seed Sans TH (self-hosted, no CDN), button radius
-> `9px`, minimum height `42px`, light/dark switch variables via `data-theme`.
+> card radius `16px`, fonts Inter and LINE Seed Sans TH (self-hosted, no CDN; LINE Seed
+> ships as woff2 with a ttf fallback), button radius `8px`, minimum height `42px`,
+> light/dark switch variables via `data-theme`.
 > CSS layers: `apps/web/public/assets/css/variables.css` (tokens) → `base.css`
 > (global/tag defaults) → `component.css` (reusable appearance) →
 > `layout.css` (layout, no inline `<style>` in HTML). The Python API serves these

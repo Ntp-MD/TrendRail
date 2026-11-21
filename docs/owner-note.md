@@ -9,8 +9,8 @@
 # Scrap shot solution
 
 1. Owner Hub - queue and store on account user request supabase
-2. Backend api severless - quene
-3. installer additional worker on user pc (stall)
+2. Backend API serverless - queue
+3. Installer additional worker on the user's PC — customer device agent is built, packaged, and in the owner pilot; see [deploy](deploy.md)
 
 # Source condition
 

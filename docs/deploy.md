@@ -104,7 +104,8 @@ Variant, AI, collector, worker:
 - `WORKER_POLL_MS` — `2000` in `.env.example` and the Python worker, but `3000` in Node worker code
 - `WORKER_LEASE_MS` — `3600000`, both workers
 - `WORKER_MAX_ATTEMPTS` — `3`, both workers
-- `DEVICE_AGENT_ENABLED` — unset (disabled); `1` enables the `/api/agent/v1` machine routes and device job creation on prod only
+- `INTEGRATION_KEY_SECRET` — empty; server only, encrypts saved source API keys at rest
+- `DEVICE_AGENT_ENABLED` — unset outside prod; `1` enables the `/api/agent/v1` machine routes and device job creation on prod only. Production runs `1` for the owner pilot (2026-11-21).
 - `NEXT_PUBLIC_MOCKUP_URL` — mockup origin, demo link on the login page
 
 Internal vars set by tooling or platform: `NODE_ENV`, `TRENDRAIL_DEV_MODE`, `HOST`, `PORT`, `COMPUTERNAME` (worker id), `VERCEL_URL`, `VERCEL_PROJECT_PRODUCTION_URL`, `HEALTH_URLS`, `E2E_*`.
@@ -120,7 +121,9 @@ npm run build -w apps/worker
 node --env-file=../../.env.local dist/index.js   # from apps/worker
 ```
 
-It polls Supabase `jobs`, heartbeats `worker_status` id=1, claims the oldest `queued` job where `kind != collect`, drives `LOCAL_API`, and handles cancel, lease, and retry. It never creates jobs or fetches on a timer.
+It polls Supabase `jobs`, heartbeats `worker_status` id=1, claims the oldest `queued` job where `kind != collect` and `execution_target = server`, drives `LOCAL_API`, and handles cancel, lease, and retry. It never creates jobs or fetches on a timer.
+
+The Python API it calls is `python backend/server.py` (default `127.0.0.1:8000`). It needs a workspace scope from `SUPABASE_WORKSPACE_ID` or the `X-TrendRail-Workspace` header and refuses to start without one.
 
 Python collector worker, `collect` jobs:
 
@@ -131,21 +134,23 @@ python -m backend.collectors.worker --once   # one tick
 
 It claims `kind=collect` jobs, scopes `db.workspace_id()` to the job's workspace, runs the connector dry-run, and writes collector records when `COLLECTOR_WRITE_ENABLED=1`. Lease, retry, and cancel mirror the Node worker.
 
-Both write the same `worker_status` row that `/api/health` reads.
+Both write their own `worker_status` row (`id=1` node, `id=2` python); `/api/health` reports both and treats either stale heartbeat as a warning.
 
 ## Customer device agent
 
-The device agent is a per-user Windows application that runs browser searches on the customer's computer. It is disabled by default and does not run in this repository's workers. Keep `DEVICE_AGENT_ENABLED` unset until the migrations, the compatible owner-worker code, and a minimum agent version are deployed together.
+The device agent is a per-user Windows application that runs browser searches on the customer's computer. Every machine route and device job creation requires prod plus `DEVICE_AGENT_ENABLED=1`; mockup and retired live reject the routes. It does not run in this repository's owner workers.
+
+Pilot state on 2026-11-21: the flag is enabled on production, every device migration is applied, one owner device is paired, and the packaged build was installed on this machine and verified through pairing, heartbeat, claim, completion, cancellation, crash recovery, pause and resume. The generated installer is unsigned, so it is blocked by Windows SmartScreen; the pilot install was made by copying the packaged output into `%LOCALAPPDATA%\Programs\TrendRailAgent`. Treat this as an owner pilot, not a customer release.
 
 Rollout order:
 
-1. Apply the device migrations (`20261120000000` through `20261120000005`) with the service role.
+1. Apply the device migrations (`20261120000000` through `20261120000007`) with the service role. `000006` fixes Supabase's default anon/authenticated grants on agent objects, and `000007` adds attempt recovery and cancellation acknowledgement.
 2. Deploy the web app with `DEVICE_AGENT_ENABLED` still unset. Machine routes answer `403 agent_disabled`.
 3. Update or drain owner Node and Python workers: their claim and lease-recovery queries must filter `execution_target = eq.server` before any device job exists.
 4. Enable `DEVICE_AGENT_ENABLED=1` on prod and pair one authorized device for the pilot.
 5. Create device jobs only for the source/version combinations demonstrated in the pilot.
 
-Building the agent: `scripts/package_agent.ps1` creates `packaging/.venv`, installs `requirements-agent-build.txt`, stages a Chromium build, runs PyInstaller with `packaging/TrendRailAgent.spec`, scans the artifact for credentials/runtime data, and writes SHA256 checksums. Add `-Installer` to build the per-user Inno Setup installer from `packaging/agent.iss` when ISCC is installed. Output stays under `packaging/dist/` and `packaging/output/` and is git-ignored. Full build and installer notes, signing requirements, and artifact layout are in `packaging/README.md`.
+Building the agent: `scripts/package_agent.ps1` creates `packaging/.venv`, installs `requirements-agent-build.txt`, stages a Chromium build, runs PyInstaller with `packaging/TrendRailAgent.spec`, scans the artifact for credentials/runtime data, and writes SHA256 checksums. Add `-Installer` to build the per-user Inno Setup installer from `packaging/agent.iss` when ISCC is installed. The packaged windowed build cannot run the collection worker with `python -m`, so the supervisor re-executes the same executable with `--collect-worker` and exchanges the job and result through temporary files. Output stays under `packaging/dist/` and `packaging/output/` and is git-ignored. Full build and installer notes, signing requirements, and artifact layout are in `packaging/README.md`.
 
 Running the agent locally from source (development only):
 
@@ -166,7 +171,7 @@ Recovery:
 - A revoked device, removed membership, or expired 30-day credential fails closed; the customer re-pairs. Completed items and receipts are preserved.
 - To roll back, unset `DEVICE_AGENT_ENABLED`. New pairings, claims, and renewals stop; revoke devices through Settings so running attempts are invalidated and queued device work is cancelled explicitly. Leave the additive migrations in place and keep completed receipts.
 
-Verification outstanding before an external release: a clean Windows user-profile install from the generated installer, pairing and hidden collection against the packaged app with the bundled Chromium, pause/resume/stop/restart/uninstall behavior, signed-artifact and SmartScreen behavior, and real-provider session behavior for each advertised source. A local build or a fixture pass does not close these items.
+Verified on this machine: packaged install by copying the build output, pairing and heartbeat, claim and completion, cancellation acknowledgement, crash-recovery to a second attempt, pause/resume, and a packaged TikTok Ads attempt that ended terminal with a stored receipt (zero items). Still outstanding before an external release: a clean Windows profile install from a signed installer, signed-artifact and SmartScreen behavior, upgrade and uninstall, real-provider collection with non-zero results for TikTok, Facebook Ads and TikTok Ads, and the authorized production pilot.
 
 ## Health
 

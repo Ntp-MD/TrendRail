@@ -4,8 +4,9 @@ Supabase Postgres is the source of truth. Schema lives in append-only `supabase/
 
 ## Migration state
 
-Schema history is append-only in `supabase/migrations/`. Several headers still say DRAFT while `.env.example` records workspaces as applied on 2026-11-15; verify columns against the live database before relying on them.
-
+Schema history is append-only in `supabase/migrations/`. The configured production project
+has every migration through `20261120000007_agent_recovery.sql` applied (verified 2026-11-21);
+the three older migration headers that say `DRAFT` are cosmetic and their changes are live.
 Append a new migration. Never edit an applied one.
 
 ## Applying migrations
@@ -17,7 +18,7 @@ The Supabase CLI is pinned as a devDependency, so every machine uses the same ve
 - `npx supabase db query --remote=<ref> --file=supabase/migrations/<file>.sql --yes` — apply one migration to that project.
 - `supabase/.temp/` is gitignored. Migration files themselves are committed.
 
-Check the project ref against the `SUPABASE_URL` host in your local env before applying. Migrations from 2026-11-18 add `source_connections` and its `setup_kind` check; migrations from 2026-11-20 add the customer device agent tables, functions, and job targeting columns described below.
+Check the project ref against the `SUPABASE_URL` host in your local env before applying. Migrations from 2026-11-18 add `source_connections` and its `setup_kind` check; 2026-11-19 adds worker heartbeat rows and integration setup storage; 2026-11-20 adds the customer device agent tables, functions, and job targeting columns described below.
 
 ## Core tables
 
@@ -33,7 +34,7 @@ Effective source CHECK: `youtube, gnews, tiktok, facebook, fbads, ttads, manual,
 
 **`jobs`** — `id bigserial`, `user_id`, `workspace_id`, `kind`, `status`, `payload jsonb`, `progress`, `total`, `error`, `cancel_requested`, `created_at`, `started_at`, `finished_at`, plus `lease_owner`, `lease_until`, `attempts`, `schedule_key`. Device work adds `execution_target` (`server` default, `device`), `device_id`, `requested_by`, `attempt_id`, `error_reason`, and `completion_receipt jsonb`. Kinds are `fetch` (default), `refresh_views`, `collect`. Statuses run `queued`, `running`, `done`, `error`, `cancelled`. Index `jobs_status_created_idx`, a queued-device index, and a partial unique index that allows at most one running attempt per device. Service-role only.
 
-**`worker_status`** — singleton `id=1`, `last_seen`, `note`. Both workers heartbeat here. Service-role only.
+**`worker_status`** — one heartbeat row per worker: `id=1` is `node`, `id=2` is `python`, each with `last_seen` and `note`. `/api/health` reports both. Service-role only.
 
 ## Collector tables
 
@@ -42,6 +43,10 @@ Effective source CHECK: `youtube, gnews, tiktok, facebook, fbads, ttads, manual,
 **`collector_item_links`** — `record_id` and `item_id` as cascading FKs, plus `user_id`, `workspace_id`, `keyword`, `connector_id`, `first_seen_at`. Unique on `(record_id, item_id)`; the first keyword wins.
 
 **`collector_state`** — primary key `(workspace_id, connector_id, scope_key)`. Holds `cursor jsonb`, `cache_validators jsonb`, `last_run_at`, `last_status`, `last_error`, `counters jsonb`, `next_due_at`, `updated_at`.
+
+**`source_connections`** — `id uuid`, `workspace_id`, `source_id`, `status` (`connected`, `needs_setup`, `disconnected`), `setup_kind`, `connected_at`, `updated_at`; unique on `(workspace_id, source_id)`. Workspace members can select through RLS; the Integrations page writes it through server actions. Device-scoped readiness lives separately in `agent_source_connections`.
+
+**`integration_settings`** and **`integration_setup_requests`** — workspace-scoped, service-role-only integration setup storage. `integration_settings` keeps `enabled`, encrypted `key_ciphertext` (only `key_hint` reaches the browser) and `updated_at` per `(workspace_id, source_id)`. `integration_setup_requests` records `source_id`, `user_id`, `action`, `status`, `result_message`, `worker_pid` and timestamps; the browser-login worker polls it.
 
 ## Workspaces and access
 
@@ -61,8 +66,7 @@ Triggers enforce limits and invariants. `provision_workspace()` seeds system rol
 
 ## Views, functions, storage
 
-- `live_items` is a read-only projection of `items` where `deleted_at is null`, with no `user_id` or `workspace_id`, granted to `anon`. The retired live variant uses it.
-- `live_source_status` exposes `source`, `checked_at`, `ok`, `count`, `error`, granted to `anon`.
+- `live_items` is a read-only projection of `items` where `deleted_at is null`, with no `user_id` or `workspace_id`. `live_source_status` exposes `source`, `checked_at`, `ok`, `count`, `error`. Both views were originally granted to `anon`; `20261118000002_revoke_anon_live_views.sql` revoked that public read path because it exposed every workspace. The live variant is retired; re-enabling `LIVE_READ_ANON` requires re-granting select.
 - `v_keyword_totals` and `v_workspace_keyword_totals` are aggregates with `security_invoker=true`, so RLS still applies. The workspace view is granted to `authenticated`.
 - `workspace_usage(uuid)` is a plpgsql `stable security definer` function that estimates the workspace share of table sizes across 9 tables. It is revoked from `public` and granted to `service_role` only.
 - Storage bucket `thumbnails` is private. Policy `own thumbnails` restricts authenticated users to folder `<auth.uid()>`; the app uploads and reads via service role under `<user_id>/<filename>`.
@@ -74,8 +78,8 @@ Triggers enforce limits and invariants. `provision_workspace()` seeds system rol
 - Workspace management writes are owner-only: workspaces, roles, members, invites.
 - `ai_outputs` grants members `select` through `ai_outputs_ws_read`; all writes use service role.
 - `jobs`, `worker_status`, `account_invites`, `workspace_shares`, and the `workspace_usage` RPC are service-role only.
-- `live_items` and `live_source_status` are the only anon read paths.
-- When workspaces are off, legacy `own ...` policies key on `user_id = auth.uid()`. Workspace scoping is gated by `WORKSPACES_ENABLED='1' && appVariant()==='prod'`; other variants stay in legacy owner mode.
+- No anon read path remains: the live views were revoked from `anon` and the live variant is retired.
+- Workspaces are mandatory. `WORKSPACES_ENABLED=0` is unsupported and untested; the old owner-only `own ...` policies are retained in migrations but are not a supported mode.
 
 ## How the app reaches the DB
 
@@ -92,9 +96,9 @@ Triggers enforce limits and invariants. `provision_workspace()` seeds system rol
 
 ## Jobs and workers
 
-`createFetchJob`, `createRefreshJob`, and `createCollectJob` live in `apps/web/lib/data/jobs.ts`. `backend/collectors/job.py` validates collect payloads: only `mode='manual'`, keyword at most 120 characters, `max_records` from 1 to 100, quality rules version matching `QUALITY_RULES_VERSION`, and `dry_run` required when writes are disabled. `apps/web/lib/job-feedback.ts` defines terminal statuses. Cancel is limited to `collect` jobs that are queued or running.
+`createFetchJob`, `createRefreshJob`, and `createCollectJob` live in `apps/web/lib/data/jobs.ts`. `backend/collectors/job.py` validates collect payloads: only `mode='manual'`, keyword at most 120 characters, `max_records` from 1 to 100, quality rules version matching `QUALITY_RULES_VERSION`, and `dry_run` required when writes are disabled. `apps/web/lib/job-feedback.ts` defines terminal statuses. Queued and running jobs can be cancelled; a cancelled device attempt becomes terminal only after the agent acknowledges it stopped.
 
-The Node worker (`apps/worker/src/index.ts`) claims `kind != collect`; the Python worker (`backend/collectors/worker.py`) claims `kind = collect`. Both recover expired leases, increment attempts on claim, honor `cancel_requested`, retry to `queued` until `WORKER_MAX_ATTEMPTS=3`, then mark `error`. No scheduler creates jobs; `schedule_key` is unused.
+The Node worker (`apps/worker/src/index.ts`) claims `kind != collect`; the Python worker (`backend/collectors/worker.py`) claims `kind = collect`. Both filter to `execution_target = 'server'`, so device jobs are never claimed or recovered by them. Both recover expired leases, increment attempts on claim, honor `cancel_requested`, retry to `queued` until `WORKER_MAX_ATTEMPTS=3`, then mark `error`. No scheduler creates jobs; `schedule_key` is unused for manual work.
 
 ## Customer device tables
 
@@ -102,7 +106,7 @@ These tables back the optional customer device agent. Every one has RLS enabled 
 
 **`agent_pairings`** — `id`, `code_hash`, `polling_secret_hash`, `device_label`, `created_at`, `expires_at`, `approved_at`, `consumed_at`, `exchanged_at`, plus the approved `user_id`, `workspace_id`, `device_id`. Unique on `code_hash` and on the polling-secret hash. Approval and exchange are conditional statements, so a replayed or expired code changes nothing.
 
-**`agent_devices`** — `id uuid`, `user_id`, `workspace_id`, `label`, `app_version`, `credential_hash`, `credential_expires_at`, `created_at`, `revoked_at`, `last_seen_at`, `paused`, `capabilities jsonb`. One row per paired installation; pause and presence live here, not on jobs.
+**`agent_devices`** — `id uuid`, `user_id`, `workspace_id`, `label`, `app_version`, `credential_hash`, `credential_expires_at`, `created_at`, `revoked_at`, `last_seen_at`, `paused`, `capabilities jsonb`, `payload jsonb`. One row per paired installation; pause and presence live here, not on jobs.
 
 **`agent_access_tokens`** — `device_id` FK, `token_hash` unique, `created_at`, `expires_at`, `revoked_at`. Tokens are short-lived and hashed; the per-device cap revokes only the oldest live tokens, so an overlapping exchange keeps the current token valid.
 
@@ -123,7 +127,7 @@ Privileged functions are `agent_approve_pairing`, `agent_consume_pairing`, `agen
 - `profile` and `quota` — `default`
 - `swot` — conclusion-style fingerprint requiring `|days:` and a trailing date
 
-`AI_QUOTA_LIMIT=20` LLM calls per workspace per day, shared across conclusion, content, and plan. The daily `usage` row counts them. `workspace_usage()` supplies the byte-footprint display with `maxBytes` from the `quota` row. Mockup reads fixtures and never touches this table.
+`AI_QUOTA_LIMIT` in `apps/web/lib/ai/quota.ts` is 20 LLM calls per workspace per day, shared across conclusion, content, and plan. The daily `usage` row counts them. `workspace_usage()` supplies the byte-footprint display with `maxBytes` from the `quota` row. Mockup reads fixtures and never touches this table.
 
 ## Operational rules
 

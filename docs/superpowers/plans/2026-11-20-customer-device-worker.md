@@ -40,7 +40,7 @@ These are bounded implementation defaults, not claims that the application alrea
 - [Proxy](../../../apps/web/proxy.ts): protects API paths through browser-cookie authentication. Machine authentication requires a deliberately scoped integration; a device token cannot simply reuse these cookie-dependent helpers.
 - [Workspace scope](../../../apps/web/lib/workspaces/scoped.ts) and [opaque tokens](../../../apps/web/lib/workspaces/tokens.ts): reuse permission and token primitives without making machine requests depend on browser cookies.
 - [Item merge](../../../apps/web/lib/collect/merge.ts) and [deduplication](../../../apps/web/lib/collect/dedup.ts): preserve item mapping, canonical URLs, and archive/trash behavior. Their current sequence of separate storage calls is not an atomic device completion transaction.
-- [Job feedback](../../../apps/web/lib/job-feedback.ts), [queue UI](../../../apps/web/components/live/queue-jobs.tsx), and [settings actions](../../../apps/web/app/live/(shell)/settings/actions.ts): inspect the actual cancellation and discard paths. Some architecture prose predates current cancellation behavior.
+- [Job feedback](../../../apps/web/lib/job-feedback.ts), [queue UI](../../../apps/web/components/live/queue-jobs.tsx), and [settings actions](../../../apps/web/app/live/%28shell%29/settings/actions.ts): inspect the actual cancellation and discard paths. Some architecture prose predates current cancellation behavior.
 
 Code remains authoritative. Re-read changed areas before editing and preserve unrelated working-tree changes. Work in the repository root on `main` only, without branches or worktrees.
 

@@ -34,14 +34,15 @@ The pieces:
 
 ## Collection pipeline
 
-There are two manual collection paths, depending on where the job runs:
+There are three manual collection paths, depending on where the job runs:
 
 - **Inline on Vercel** — Search Now calls `lib/collect/run-fetch.ts` through Next `after()`. Standard-library sources such as `youtube` and `gnews` run in-process, write items, and patch job status. Playwright-based sources cannot run there and are re-queued for the local Node worker.
 - **Local Python collector** — `backend/collectors/` is a target-driven framework. `registry.py` is the allowlist; only `gdelt_doc` and `gnews_search` are enabled, both dry-run by default. `quality.py` gates records, `store.py` performs workspace-aware upserts when `COLLECTOR_WRITE_ENABLED=1`, and `worker.py` claims `collect` jobs with lease, retry, and cancel.
+- **Customer device** — when the flag is enabled and the user selects a named device, a single browser source and keyword become a device job. The paired agent claims it, runs the supervised collector locally, and uploads items through the completion transaction. Owner workers filter to server-target jobs, so they never touch it.
 
 The Node worker (`apps/worker/src/index.ts`) handles the remaining job kinds. It polls Supabase `jobs`, heartbeats `worker_status`, claims the oldest `queued` job where `kind != collect`, and drives the local Python API at `LOCAL_API`. It never creates jobs or fetches on a timer.
 
-The Python API (`backend/server.py` over `backend/api/server.py`) is the local collector endpoint and also serves the legacy UI. `backend/db.py` is a urllib PostgREST adapter that maps JSON-file shapes onto tables, threads workspace scope through a `ContextVar`, and controls Supabase strictness with `SUPABASE_STRICT`. `backend/playwright_login.py` performs one-time headed logins for TikTok and Facebook when those collectors are explicitly enabled; sessions live in `sessions/`.
+The Python API (`backend/server.py` over `backend/api/server.py`) is the local collector endpoint and also serves the legacy UI. It requires a workspace scope from `SUPABASE_WORKSPACE_ID` or the `X-TrendRail-Workspace` header and fails closed without one. `backend/db.py` is a urllib PostgREST adapter that maps JSON-file shapes onto tables, threads workspace scope through a `ContextVar`, and controls Supabase strictness with `SUPABASE_STRICT`. `backend/playwright_login.py` performs one-time headed logins for TikTok and Facebook when those collectors are explicitly enabled; sessions live in `sessions/`.
 
 ## Customer device agent
 
@@ -49,7 +50,7 @@ The customer device agent is a separate Windows runtime for browser searches tha
 
 The runtime lives in `backend/device_agent/`. `config.py` loads the server origin and refuses inherited server credentials (Supabase, Browserless, Gemini, database URLs). `state.py` keeps the durable device credential encrypted with Windows DPAPI under `%LOCALAPPDATA%/TrendRailAgent` and never falls back to plaintext. `pairing.py` runs the device-code exchange, `client.py` is a bounded stdlib HTTP client for the versioned machine API, and `runner.py` is the state machine: heartbeat thread, claim polling with backoff, one supervised collection attempt at a time, lease renewal with a monotonic safety margin, cancellation, and idempotent completion upload. `supervisor.py` owns the collection subprocess and terminates the whole process tree on deadline, cancel, crash, or exit. `collectors.py` maps TikTok, Facebook Ads, and TikTok Ads records from an injected page, and `browser.py` creates an isolated local Chromium profile per pairing and source with no remote CDP endpoint. `ui.py`, `app.py`, and `__main__.py` provide the local controls and CLI. Protocol limits, enums, endpoints, and per-source URL rules come from `backend/device_agent/protocol.json` and are shared with the web app.
 
-The machine API lives under `apps/web/app/api/agent/v1/`. Pairing start, polling-secret exchange, and credential exchange are the only unauthenticated entry points; they are rate limited in Postgres and never put secrets in URLs. The other routes require an opaque access token. The proxy exempts exactly those routes and rejects them in mockup and retired live before any Supabase client is created. `lib/agent/` holds the pure handlers, the Supabase-backed store, completion validation, and the source-readiness vocabulary. Only the service role reaches `agent_*` tables and functions; RLS is enabled with no anon/authenticated grants or policies.
+The machine API lives under `apps/web/app/api/agent/v1/`. Pairing start, polling-secret exchange, and credential exchange are the only unauthenticated entry points; they are rate limited in Postgres and never put secrets in URLs. The other routes require an opaque access token. The proxy exempts exactly those routes and rejects them in mockup and retired live before any Supabase client is created. `lib/agent/` holds the pure handlers, the Supabase-backed store, completion validation, and the source-readiness vocabulary. The Settings device manager is a server component that receives data only and submits to the server actions in `app/live/(shell)/settings/device-actions.ts`, which rebuild the verified session and re-check the device before pausing or revoking; the reads live in `lib/agent/device-store.ts`. Only the service role reaches `agent_*` tables and functions; RLS is enabled with no anon/authenticated grants or policies.
 
 Device work uses the existing `jobs` table with `execution_target = 'device'`, a `device_id`, a `requested_by` user, an `attempt_id` per claim, and lease fields. The owner Node and Python workers filter to `execution_target = 'server'`, so they never claim, recover, or overwrite device jobs. Claim, renewal, cancellation acknowledgement, and completion are fenced by device, requester, workspace, attempt, running status, and an unexpired lease. On each claim the agent first recovers its own expired attempts: a requested cancellation becomes `cancelled`, an attempt at the automatic limit becomes a terminal error, and anything else returns to the queue for the next attempt. When the agent observes a cancellation it stops the attempt and acknowledges it, which is the only path that turns a running device job into `cancelled`. Completion runs in one Postgres transaction that derives the source from the stored job, validates the item URLs against the shared per-source prefixes, inserts with the existing workspace conflict key, stores a receipt keyed by payload digest, and marks the job terminal; a replay with the same receipt and digest returns the stored receipt without writing.
 
@@ -57,7 +58,7 @@ Device presence is separate from job status. Heartbeats from the paired runtime 
 
 ## Data and tenancy
 
-Supabase is the source of truth. Core tables are items, profiles, keyword_stats, source_status, jobs, worker_status, collector records and state, workspace tables and shares, and AI outputs. RLS scopes member reads to the active workspace and gates writes by permission. Jobs, worker status, account invites, shares, and the usage RPC are service-role only. The retired live variant uses anon read views. The full schema, including which migration headers are still marked DRAFT, is in `docs/db.md`.
+Supabase is the source of truth. Core tables are items, profiles, keyword_stats, source_status, connections and integration setup, jobs, worker_status, collector records and state, workspace tables and shares, AI outputs, and the device-agent tables. RLS scopes member reads to the active workspace and gates writes by permission. Jobs, worker status, account invites, shares, device-agent tables, integration setup storage, and the usage RPC are service-role only. The retired live variant uses disabled anon views. The full schema is in `docs/db.md`; every migration through `20261120000007_agent_recovery.sql` is applied to the configured production project.
 
 Workspace scope is enforced in three places: the `ContextVar` in Python, the `X-TrendRail-Workspace` header between workers and the API, and the workspace helpers plus RLS in Next. Every data read adds the active workspace id. Every write checks permission. Limits are three owned and two shared workspaces, mirrored in SQL triggers and web helpers.
 
@@ -88,6 +89,7 @@ Local development runs two Next processes at the same time: `npm run dev:mockup`
 - `docs/db.md` — schema, RLS, and workspace scope.
 - `docs/deploy.md` — variants, environment variables, workers, health, and CI.
 - `docs/design.md` — visual tokens and design reference.
-- `docs/feature-backlog.md` — stalled and planned work.
+- `docs/feature-backlog.md` — remaining planned work.
 - `docs/market-intelligence-roadmap.md` — product roadmap, pilot plan, and the first research work item.
 - `docs/patch-notes.md` — user-facing release notes.
+- `packaging/README.md` — device-agent build, installer, signing, and verification status.
