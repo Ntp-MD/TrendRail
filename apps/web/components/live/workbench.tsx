@@ -9,6 +9,11 @@ import {
   saveKeywordForSearch,
 } from "@/app/live/(shell)/analysis/actions";
 import {
+  applyCsvImport,
+  type CsvPreview,
+  previewCsvImport,
+} from "@/lib/analysis/csv-import";
+import {
   type AnalysisDocument,
   type BusinessAction,
   buildActionCard,
@@ -121,6 +126,7 @@ export function Workbench({
   const [ideasHref, setIdeasHref] = useState("");
   const [preview, setPreview] = useState<AnalysisDocument | null>(null);
   const [importRequestId, setImportRequestId] = useState("");
+  const [csvPreview, setCsvPreview] = useState<CsvPreview | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const [pending, startTransition] = useTransition();
 
@@ -225,6 +231,46 @@ export function Workbench({
       t(
         `ตัวอย่าง ${result.sampleSize} ข้อความ · ไม่ทราบเมตริก ${result.unknownMetrics} รายการ · คำแนะนำ ${fresh.length} คำ`,
         `Sample ${result.sampleSize} passages · ${result.unknownMetrics} with unknown metrics · ${fresh.length} suggestions`,
+      ),
+    );
+  }
+
+  async function onSpreadsheetPreview(file: File | undefined) {
+    if (!file) return;
+    const result = previewCsvImport(await file.text());
+    setCsvPreview(result);
+    if (!result.ok) setMessage(result.errors.join("; "));
+  }
+
+  function onSpreadsheetConfirm() {
+    if (!csvPreview?.ok) return;
+    const applied = applyCsvImport(csvPreview);
+    const added = applied.snapshots.map((snapshot, index) => ({
+      id: snapshot.id,
+      snapshotId: snapshot.id,
+      channel: snapshot.channel,
+      url: snapshot.url,
+      title: "",
+      excerpt: snapshot.excerpt,
+      publishedAt: null,
+      observedAt: null,
+      metric: "none",
+      score: 0,
+      message: snapshot.excerpt,
+      offer: "",
+      terms: [],
+      note: applied.rows[index]?.note ?? "",
+      includeInCsv: true,
+    }));
+    setRows([...rows, ...added]);
+    if (applied.notes.length) {
+      setGaps([gaps, ...applied.notes].filter(Boolean).join("\n"));
+    }
+    setCsvPreview(null);
+    setMessage(
+      t(
+        `เพิ่ม ${added.length} แถวที่มีแหล่งที่มา · ${applied.notes.length} รายการเก็บเป็นหมายเหตุ`,
+        `Added ${added.length} sourced rows · ${applied.notes.length} kept as notes`,
       ),
     );
   }
@@ -561,6 +607,40 @@ export function Workbench({
             <p><strong>{t("ตัวชี้วัดความสำเร็จ", "Success measure")}</strong> {action.successMeasure}</p>
           </div>
         ))}
+      </div>
+
+      <div className="analysis-panel">
+        <h3>{t("นำเข้าจากสเปรดชีต", "Bring in a spreadsheet")}</h3>
+        <input
+          type="file"
+          accept=".csv,text/csv"
+          disabled={!writable}
+          onChange={(event) => onSpreadsheetPreview(event.target.files?.[0])}
+        />
+        {csvPreview ? (
+          <div>
+            <p>
+              {t(
+                `แถว ${csvPreview.rows.length} · ใช้เป็นหลักฐานได้ ${csvPreview.rows.filter((row) => row.usable).length}`,
+                `${csvPreview.rows.length} rows · ${csvPreview.rows.filter((row) => row.usable).length} usable as evidence`,
+              )}
+            </p>
+            {csvPreview.duplicates.length ? (
+              <p>{t(`ลิงก์ซ้ำ ${csvPreview.duplicates.length} รายการ`, `${csvPreview.duplicates.length} duplicate links`)}</p>
+            ) : null}
+            {csvPreview.unmapped.length ? (
+              <p>{t(`คอลัมน์ที่ไม่จับคู่ ${csvPreview.unmapped.join(", ")}`, `Unmapped columns: ${csvPreview.unmapped.join(", ")}`)}</p>
+            ) : null}
+            <button
+              type="button"
+              className="btn btn-primary"
+              disabled={!csvPreview.ok || !csvPreview.rows.some((row) => row.usable)}
+              onClick={onSpreadsheetConfirm}
+            >
+              {t("ยืนยันเพิ่มแถว", "Confirm rows")}
+            </button>
+          </div>
+        ) : null}
       </div>
 
       <div className="analysis-panel">
