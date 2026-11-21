@@ -16,8 +16,8 @@ export function BrandLogo() {
         className="logo-img logo-img-light"
         src="/assets/trendrail-logo.png"
         alt="TrendRail"
-        width={1080}
-        height={360}
+        width={480}
+        height={160}
         fetchPriority="high"
       />
       {/* eslint-disable-next-line @next/next/no-img-element -- static local asset, no optimizer needed */}
@@ -25,8 +25,8 @@ export function BrandLogo() {
         className="logo-img logo-img-dark"
         src="/assets/trendrail-logo-dark.png"
         alt="TrendRail"
-        width={1080}
-        height={360}
+        width={480}
+        height={160}
         loading="eager"
       />
     </>
