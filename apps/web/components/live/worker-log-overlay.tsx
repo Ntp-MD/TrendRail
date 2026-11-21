@@ -27,8 +27,12 @@ type WorkerLogProps = {
 export function WorkerLogOverlay({ workers, online, progress }: WorkerLogProps) {
   const t = useT();
   const [dismissed, setDismissed] = useState(false);
+  // Time labels use the viewer's timezone for the first time after mount; rendering
+  // them during SSR used the server timezone and caused a hydration text mismatch.
+  const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
+    setMounted(true);
     try {
       if (window.localStorage.getItem(DISMISS_KEY)) setDismissed(true);
     } catch {
@@ -46,7 +50,7 @@ export function WorkerLogOverlay({ workers, online, progress }: WorkerLogProps) 
   }
 
   const seenLabel = (value: string | null): string | null => {
-    if (!value) return null;
+    if (!mounted || !value) return null;
     const parsed = new Date(value);
     if (Number.isNaN(parsed.getTime())) return null;
     return parsed.toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" });

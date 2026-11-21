@@ -21,9 +21,13 @@ function relative(at: string, lang: Lang): string {
 export function Freshness({ at }: { at: string | null }) {
   const lang = useLang();
   const [label, setLabel] = useState("");
+  // The title uses the viewer's timezone; defer it until after mount so SSR and the
+  // first client render agree (server timezone differs from the viewer's).
+  const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
     if (!at) return;
+    setMounted(true);
     const update = () => setLabel(relative(at, lang));
     update();
     const timer = setInterval(update, 60_000);
@@ -31,11 +35,11 @@ export function Freshness({ at }: { at: string | null }) {
   }, [at, lang]);
 
   if (!at) return null;
-  const stale = Date.now() - Date.parse(at) > STALE_MS;
+  const stale = mounted && Date.now() - Date.parse(at) > STALE_MS;
   return (
     <span
       className={`freshness${stale ? " stale" : ""}`}
-      title={new Date(at).toLocaleString(lang === "en" ? "en-US" : "th-TH")}
+      title={mounted ? new Date(at).toLocaleString(lang === "en" ? "en-US" : "th-TH") : undefined}
     >
       <i aria-hidden="true" />
       {trTemplate(lang, "อัปเดต {label}", { label })}
