@@ -1,6 +1,6 @@
 # TrendRail
 
-Social intelligence dashboard for collecting and researching content. Manual collection only, workspace-isolated, with one UI shared across deployments.
+Evidence-led market intelligence and decision support for Thai businesses. Collection is user-initiated and workspace-isolated; scheduled and continuous monitoring are not available.
 
 ## Quick start
 
@@ -57,13 +57,7 @@ Python tests force a local JSON adapter, so they never touch Supabase. The full 
 
 ## Docs
 
-- [Architecture](docs/architecture.md)
-- [Deploy and configuration](docs/deploy.md)
-- [Database](docs/db.md)
-- [Design system](docs/design.md)
-- [Mockup audit workflow](docs/mockup.md)
-- [Feature backlog](docs/feature-backlog.md)
-- [Market-intelligence roadmap](docs/market-intelligence-roadmap.md)
+- Start at the [documentation index](docs/index.md).
 
 ## License
 

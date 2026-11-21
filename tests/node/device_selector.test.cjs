@@ -62,6 +62,7 @@ function actionMocks(calls) {
         return { ok: true };
       },
     },
+    "@/lib/agent/config": { isDeviceAgentEnabled: () => true },
     "@/lib/agent/devices": {
       assertDeviceForSession: async (id) => {
         calls.devices.push(id);
@@ -115,11 +116,33 @@ test("an invalid device scope is rejected before creating a job", async () => {
   assert.equal(calls.devices.length, 0);
 });
 
-test("the fetch strip offers server and named devices", () => {
+test("the fetch strip gates the device target behind the feature flag", () => {
   const src = fs.readFileSync(path.join(ROOT, "apps/web/components/live/fetch-strip.tsx"), "utf8");
   assert.match(src, /executionTarget/);
+  assert.match(src, /deviceAgentEnabled/);
+  assert.match(src, /deviceAgentEnabled \? \(/);
   assert.match(src, /deviceId/);
   assert.match(src, /<T th=/);
+});
+
+test("disabled device collection rejects a crafted device target before creating a job", async () => {
+  const calls = { after: [], inline: 0, payloads: [], scopes: [], devices: [] };
+  const mocks = actionMocks(calls);
+  mocks["@/lib/agent/config"] = { isDeviceAgentEnabled: () => false };
+  const { enqueueFetch } = load("apps/web/app/live/actions.ts", mocks);
+  await assert.rejects(
+    enqueueFetch(
+      form({
+        q: "AI",
+        src: ["tiktok"],
+        executionTarget: "device",
+        deviceId: "d1",
+      }),
+    ),
+    /redirect/,
+  );
+  assert.equal(calls.payloads.length, 0);
+  assert.equal(calls.devices.length, 0);
 });
 
 test("device mode shows the selected device state and the stay-awake hint", () => {

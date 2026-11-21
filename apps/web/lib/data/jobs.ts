@@ -1,7 +1,7 @@
 import "server-only";
 
 import type { SourceState } from "@/lib/agent/source-state";
-import { MOCK_DEVICE_JOBS, MOCK_JOBS, MOCK_QUEUED_JOB, MOCK_STALE_JOB } from "@/lib/mock/fixtures";
+import { MOCK_JOBS, MOCK_QUEUED_JOB, MOCK_STALE_JOB } from "@/lib/mock/fixtures";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { appVariant } from "@/lib/variant";
 import { activeWorkspaceId } from "@/lib/workspaces/scoped";
@@ -367,13 +367,9 @@ export function deviceWaitReason(
 }
 
 export async function listRecentJobs(limit = 5): Promise<RecentJob[]> {
-  // Mockup: serve fixture jobs, no Supabase. Device previews come first so the
-  // waiting-state, running, done and stale/discard states are all on screen.
+  // Mockup: serve server-job fixtures only, with no Supabase or device agent preview.
   if (appVariant() === "mockup")
-    return [...MOCK_DEVICE_JOBS, MOCK_STALE_JOB, MOCK_QUEUED_JOB, ...MOCK_JOBS].slice(
-      0,
-      limit,
-    ) as RecentJob[];
+    return [MOCK_STALE_JOB, MOCK_QUEUED_JOB, ...MOCK_JOBS].slice(0, limit) as RecentJob[];
   const userId = process.env.SUPABASE_USER_ID;
   if (!userId) return [];
   const workspaceId = await activeWorkspaceId();

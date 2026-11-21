@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
-
+import { isDeviceAgentEnabled } from "@/lib/agent/config";
 import { assertDeviceForSession } from "@/lib/agent/devices";
 import { validateDeviceScope } from "@/lib/agent/scope";
 import { runInlineFetch } from "@/lib/collect/run-fetch";
@@ -35,6 +35,7 @@ export async function enqueueFetch(form: FormData): Promise<void> {
     String(form.get("executionTarget") ?? "server") === "device" ? "device" : "server";
   const deviceId = String(form.get("deviceId") ?? "").trim();
   if (executionTarget === "device") {
+    if (!isDeviceAgentEnabled()) redirect("/live?error=device_disabled");
     const check = validateDeviceScope({
       executionTarget,
       kind: "fetch",

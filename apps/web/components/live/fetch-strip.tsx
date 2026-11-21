@@ -23,11 +23,13 @@ export function FetchStrip({
   enabled = true,
   preview = false,
   devices = [],
+  deviceAgentEnabled = false,
 }: {
   sources: FetchSource[];
   profiles?: Profile[];
   enabled?: boolean;
   preview?: boolean;
+  deviceAgentEnabled?: boolean;
   /** Paired devices with the assigned device's own heartbeat state, when known. */
   devices?: Array<{
     id: string;
@@ -201,60 +203,64 @@ export function FetchStrip({
             <option value="session">Login session</option>
           </select>
         </div>
-        <div className="field">
-          <label htmlFor="executionTarget">
-            <T th="ตำแหน่งที่รัน" />
-          </label>
-          <select
-            id="executionTarget"
-            name="executionTarget"
-            value={target}
-            onChange={(event) => setTarget(event.target.value)}
-          >
-            <option value="server">
-              <T th="รันบนเซิร์ฟเวอร์" />
-            </option>
-            <option value="device">
-              <T th="รันบนอุปกรณ์ของฉัน" />
-            </option>
-          </select>
-        </div>
-        <div className="field">
-          <label htmlFor="deviceId">
-            <T th="เลือกอุปกรณ์" />
-          </label>
-          <select
-            id="deviceId"
-            name="deviceId"
-            value={deviceId}
-            onChange={(event) => setDeviceId(event.target.value)}
-            disabled={target !== "device" || devices.length === 0}
-          >
-            {devices.length === 0 ? <option value="">{t("ยังไม่มีอุปกรณ์ที่จับคู่")}</option> : null}
-            {devices.map((device) => {
-              const state = deviceStateLabel(device);
-              return (
-                <option key={device.id} value={device.id}>
-                  {state ? `${device.label} · ${state}` : device.label}
-                </option>
-              );
-            })}
-          </select>
-        </div>
-        {target === "device" ? (
+        {deviceAgentEnabled ? (
           <>
-            <p className="src-detail src-note" role="status" aria-live="polite">
-              {deviceModeHint()}
-            </p>
-            {!devices.length ||
-            selectedDevice?.paused ||
-            selectedDevice?.revoked ||
-            selectedDevice?.online === false ? (
-              <p className="src-detail src-note">
-                <Link href="/live/settings?section=devices">
-                  <T th="จับคู่อุปกรณ์ใน Settings" />
-                </Link>
-              </p>
+            <div className="field">
+              <label htmlFor="executionTarget">
+                <T th="ตำแหน่งที่รัน" />
+              </label>
+              <select
+                id="executionTarget"
+                name="executionTarget"
+                value={target}
+                onChange={(event) => setTarget(event.target.value)}
+              >
+                <option value="server">
+                  <T th="รันบนเซิร์ฟเวอร์" />
+                </option>
+                <option value="device">
+                  <T th="รันบนอุปกรณ์ของฉัน" />
+                </option>
+              </select>
+            </div>
+            <div className="field">
+              <label htmlFor="deviceId">
+                <T th="เลือกอุปกรณ์" />
+              </label>
+              <select
+                id="deviceId"
+                name="deviceId"
+                value={deviceId}
+                onChange={(event) => setDeviceId(event.target.value)}
+                disabled={target !== "device" || devices.length === 0}
+              >
+                {devices.length === 0 ? <option value="">{t("ยังไม่มีอุปกรณ์ที่จับคู่")}</option> : null}
+                {devices.map((device) => {
+                  const state = deviceStateLabel(device);
+                  return (
+                    <option key={device.id} value={device.id}>
+                      {state ? `${device.label} · ${state}` : device.label}
+                    </option>
+                  );
+                })}
+              </select>
+            </div>
+            {target === "device" ? (
+              <>
+                <p className="src-detail src-note" role="status" aria-live="polite">
+                  {deviceModeHint()}
+                </p>
+                {!devices.length ||
+                selectedDevice?.paused ||
+                selectedDevice?.revoked ||
+                selectedDevice?.online === false ? (
+                  <p className="src-detail src-note">
+                    <Link href="/live/settings?section=devices">
+                      <T th="จับคู่อุปกรณ์ใน Settings" />
+                    </Link>
+                  </p>
+                ) : null}
+              </>
             ) : null}
           </>
         ) : null}

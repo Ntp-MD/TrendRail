@@ -65,6 +65,7 @@ function deps({ mergeResult, collectErrors = [], claimSucceeds = true } = {}) {
     "@/lib/supabase/server": { supabaseAdmin: () => client },
     "@/lib/log-event": { logEvent: () => {} },
     "@/lib/agent/devices": { assertDeviceForSession: async () => {} },
+    "@/lib/agent/config": { isDeviceAgentEnabled: () => false },
     "@/lib/agent/scope": { validateDeviceScope: () => ({ ok: true }) },
     "./merge": { mergeItems: async () => mergeResult },
     "./sources": {
@@ -203,6 +204,7 @@ function dispatchHarness() {
     },
     "@/lib/log-event": { logEvent: () => {} },
     "@/lib/agent/devices": { assertDeviceForSession: async () => {} },
+    "@/lib/agent/config": { isDeviceAgentEnabled: () => false },
     "@/lib/agent/scope": { validateDeviceScope: () => ({ ok: true }) },
     "@/lib/supabase/server": {
       supabaseAdmin: () => ({

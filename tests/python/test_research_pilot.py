@@ -251,7 +251,7 @@ class FixturePilotTests(unittest.TestCase):
         self.assertIn("Publisher date: unknown", markdown)
         self.assertIn("The real owner-confirmed live run is still required", markdown)
         self.assertIn("../backend/research/planner.py", markdown)
-        self.assertIn("../market-intelligence-roadmap.md", markdown)
+        self.assertIn("../roadmap.md", markdown)
         self.assertIn("same-name business outside the target market", markdown)
         self.assertIn("syndicated copy", markdown)
         self.assertIn("unsupported non-HTML page", markdown)

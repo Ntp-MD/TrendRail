@@ -105,7 +105,7 @@ Variant, AI, collector, worker:
 - `WORKER_LEASE_MS` — `3600000`, both workers
 - `WORKER_MAX_ATTEMPTS` — `3`, both workers
 - `INTEGRATION_KEY_SECRET` — empty; server only, encrypts saved source API keys at rest
-- `DEVICE_AGENT_ENABLED` — unset outside prod; `1` enables the `/api/agent/v1` machine routes and device job creation on prod only. Production runs `1` for the owner pilot (2026-11-21).
+- `DEVICE_AGENT_ENABLED` — unset outside prod; `1` enables the `/api/agent/v1` machine routes and device job creation on prod only. Production is set to `0` while the Device Agent method is paused.
 - `NEXT_PUBLIC_MOCKUP_URL` — mockup origin, demo link on the login page
 
 Internal vars set by tooling or platform: `NODE_ENV`, `TRENDRAIL_DEV_MODE`, `HOST`, `PORT`, `COMPUTERNAME` (worker id), `VERCEL_URL`, `VERCEL_PROJECT_PRODUCTION_URL`, `HEALTH_URLS`, `E2E_*`.
@@ -138,11 +138,13 @@ Both write their own `worker_status` row (`id=1` node, `id=2` python); `/api/hea
 
 ## Customer device agent
 
-The device agent is a per-user Windows application that runs browser searches on the customer's computer. Every machine route and device job creation requires prod plus `DEVICE_AGENT_ENABLED=1`; mockup and retired live reject the routes. It does not run in this repository's owner workers.
+The device agent is a per-user Windows application that runs browser searches on the customer's computer. The owner paused this method on 21 November 2026. Production now has `DEVICE_AGENT_ENABLED=0`; pairing, the Search Now device target, and machine routes are disabled. One paired-device record is retained, and a read-only shutdown check found zero device jobs. The device agent does not run in this repository's owner workers.
 
-Pilot state on 2026-11-21: the flag is enabled on production, every device migration is applied, one owner device is paired, and the packaged build was installed on this machine and verified through pairing, heartbeat, claim, completion, cancellation, crash recovery, pause and resume. The generated installer is unsigned, so it is blocked by Windows SmartScreen; the pilot install was made by copying the packaged output into `%LOCALAPPDATA%\Programs\TrendRailAgent`. Treat this as an owner pilot, not a customer release.
+The feature flag does not close the local application. While paused, machine requests receive `agent_disabled`; the local agent may mark its credential as needing repair. Close the local app. The paired record remains available for revocation from Settings if the owner wants it removed.
 
-Rollout order:
+Previous owner-pilot verification, before the pause: every device migration was applied, one owner device was paired, and the packaged build was copied into `%LOCALAPPDATA%\Programs\TrendRailAgent` and verified through pairing, heartbeat, claim, completion, cancellation, crash recovery, pause, and resume. The generated installer is unsigned and was blocked by Windows SmartScreen. This did not establish a customer release.
+
+Reactivation procedure (only after an explicit owner decision):
 
 1. Apply the device migrations (`20261120000000` through `20261120000007`) with the service role. `000006` fixes Supabase's default anon/authenticated grants on agent objects, and `000007` adds attempt recovery and cancellation acknowledgement.
 2. Deploy the web app with `DEVICE_AGENT_ENABLED` still unset. Machine routes answer `403 agent_disabled`.
@@ -169,9 +171,9 @@ Recovery:
 - A cancellation requested against a running attempt becomes terminal only after the agent acknowledges that it stopped; the job then shows `cancelled` with the `cancelled` reason instead of staying `running`.
 - A login-required or challenged source pauses that device's queued work until the customer reconnects the source in the local controls.
 - A revoked device, removed membership, or expired 30-day credential fails closed; the customer re-pairs. Completed items and receipts are preserved.
-- To roll back, unset `DEVICE_AGENT_ENABLED`. New pairings, claims, and renewals stop; revoke devices through Settings so running attempts are invalidated and queued device work is cancelled explicitly. Leave the additive migrations in place and keep completed receipts.
+- To roll back, unset or set `DEVICE_AGENT_ENABLED=0`. New pairings, claims, and renewals stop; revoke devices through Settings so running attempts are invalidated and queued device work is cancelled explicitly. Leave the additive migrations in place and keep completed receipts.
 
-Verified on this machine: packaged install by copying the build output, pairing and heartbeat, claim and completion, cancellation acknowledgement, crash-recovery to a second attempt, pause/resume, and a packaged TikTok Ads attempt that ended terminal with a stored receipt (zero items). Still outstanding before an external release: a clean Windows profile install from a signed installer, signed-artifact and SmartScreen behavior, upgrade and uninstall, real-provider collection with non-zero results for TikTok, Facebook Ads and TikTok Ads, and the authorized production pilot.
+Verified on this machine: pairing and heartbeat, claim and completion, cancellation acknowledgement, crash recovery to a second attempt, pause/resume, and a packaged TikTok Ads attempt that ended terminal with a stored receipt (zero items). The owner excluded device installation checks from the current review; clean-profile installation, signing and SmartScreen behavior, upgrade, and uninstall remain unverified. Real-provider collection with non-zero results for TikTok, Facebook Ads, and TikTok Ads, plus an authorized production pilot and rollback rehearsal, also remain open. These gates are not part of the active roadmap while the method is paused.
 
 ## Health
 

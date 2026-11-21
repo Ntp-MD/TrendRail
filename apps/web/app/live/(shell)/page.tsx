@@ -7,6 +7,7 @@ import { GetStartedCard } from "@/components/live/get-started";
 import { formatScore, ItemRows } from "@/components/live/item-rows";
 import { NewSinceVisit } from "@/components/live/new-since";
 import { SubmitButton } from "@/components/submit-button";
+import { isDeviceAgentEnabled } from "@/lib/agent/config";
 import { listDevicesForSession } from "@/lib/agent/devices";
 import { generateConclusion, generateSwotAction, regenerateConclusion } from "@/lib/ai/actions";
 import { conclusionScopeKey, getBusinessProfile, getConclusion, getSwot } from "@/lib/ai/store";
@@ -18,7 +19,6 @@ import { getStartProgress } from "@/lib/get-started";
 import { tr, trTemplate } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n-server";
 import { getIntegrationSettings } from "@/lib/integrations/settings";
-import { mockAgentDevices } from "@/lib/mock/agent-fixtures";
 import { MOCK_INTEGRATION_SETTINGS, MOCK_SOURCE_CONNECTIONS } from "@/lib/mock/fixtures";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import type { Profile } from "@/lib/types";
@@ -45,6 +45,7 @@ export default async function OverviewPage({
   const lang = await getLang();
   const writable = isWritable();
   const preview = appVariant() === "mockup";
+  const deviceAgentEnabled = isDeviceAgentEnabled();
   // Mockup reads fixed fixtures; prod reads workspace-scoped rows written by the worker.
   const workspaceId = preview ? null : await activeWorkspaceId();
   const statuses = preview ? MOCK_SOURCE_CONNECTIONS : await getSourceConnections(workspaceId);
@@ -155,38 +156,34 @@ export default async function OverviewPage({
   // SWOT shares the conclusion scope fingerprint; the profile nudge shows when
   // no profile is saved (generation still works — generic fallback).
   const workspaceContext = await getWorkspaceContext();
-  const pairedDevices = writable
-    ? (
-        await listDevicesForSession({
-          list: async () => {
-            const { data } = await supabaseAdmin()
-              .from("agent_devices")
-              .select("id,label,user_id,workspace_id,paused,revoked_at,last_seen_at,app_version");
-            return ((data ?? []) as Array<Record<string, unknown>>).map((row) => ({
-              id: String(row.id),
-              label: String(row.label ?? "Unnamed device"),
-              ownerUserId: String(row.user_id ?? ""),
-              workspaceId: String(row.workspace_id ?? ""),
-              paused: Boolean(row.paused),
-              revoked: Boolean(row.revoked_at),
-              lastSeenAt: typeof row.last_seen_at === "string" ? row.last_seen_at : null,
-              appVersion: String(row.app_version ?? ""),
-              sources: [],
-            }));
-          },
-          session: {
-            userId: workspaceContext.accountId ?? "",
-            workspaceId: workspaceContext.workspace?.workspaceId ?? null,
-            membershipActive: Boolean(workspaceContext.workspace),
-            isOwner: Boolean(workspaceContext.workspace?.isOwner),
-          },
-        })
-      ).map((device) => ({
-        ...device,
-        online: isDeviceOnline(device.lastSeenAt, Date.now()),
-      }))
-    : preview
-      ? mockAgentDevices(Date.now()).map((device) => ({
+  const pairedDevices =
+    deviceAgentEnabled && writable
+      ? (
+          await listDevicesForSession({
+            list: async () => {
+              const { data } = await supabaseAdmin()
+                .from("agent_devices")
+                .select("id,label,user_id,workspace_id,paused,revoked_at,last_seen_at,app_version");
+              return ((data ?? []) as Array<Record<string, unknown>>).map((row) => ({
+                id: String(row.id),
+                label: String(row.label ?? "Unnamed device"),
+                ownerUserId: String(row.user_id ?? ""),
+                workspaceId: String(row.workspace_id ?? ""),
+                paused: Boolean(row.paused),
+                revoked: Boolean(row.revoked_at),
+                lastSeenAt: typeof row.last_seen_at === "string" ? row.last_seen_at : null,
+                appVersion: String(row.app_version ?? ""),
+                sources: [],
+              }));
+            },
+            session: {
+              userId: workspaceContext.accountId ?? "",
+              workspaceId: workspaceContext.workspace?.workspaceId ?? null,
+              membershipActive: Boolean(workspaceContext.workspace),
+              isOwner: Boolean(workspaceContext.workspace?.isOwner),
+            },
+          })
+        ).map((device) => ({
           ...device,
           online: isDeviceOnline(device.lastSeenAt, Date.now()),
         }))
@@ -223,6 +220,7 @@ export default async function OverviewPage({
         enabled={writable}
         preview={preview}
         devices={pairedDevices}
+        deviceAgentEnabled={deviceAgentEnabled}
       />
       {sp.error === "keyword" ? (
         <div className="status err">

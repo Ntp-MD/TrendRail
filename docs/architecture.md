@@ -6,6 +6,8 @@ Current working tree only. Code is the source of truth; this document describes 
 
 TrendRail is one dashboard UI served by three deployment variants on Vercel, backed by Supabase, plus a local Python collector stack and two local workers. Collection is manual-only. There is no scheduler.
 
+Workers execute jobs after a user starts them; they do not initiate monitoring. Source adapters in the repository are implementation paths, not guarantees of provider access or useful results. See the [roadmap](roadmap.md) for verified source status and product scope.
+
 The pieces:
 
 - `apps/web/` — Next.js 16 App Router UI, the only surface customers see.
@@ -89,7 +91,7 @@ Local development runs two Next processes at the same time: `npm run dev:mockup`
 - `docs/db.md` — schema, RLS, and workspace scope.
 - `docs/deploy.md` — variants, environment variables, workers, health, and CI.
 - `docs/design.md` — visual tokens and design reference.
-- `docs/feature-backlog.md` — remaining planned work.
-- `docs/market-intelligence-roadmap.md` — product roadmap, pilot plan, and the first research work item.
+- `docs/product-brief.md` — intended customer outcomes and evidence rules.
+- `docs/roadmap.md` — current capability, product delivery order, backlog, and release gates.
 - `docs/patch-notes.md` — user-facing release notes.
 - `packaging/README.md` — device-agent build, installer, signing, and verification status.

@@ -11,6 +11,7 @@ export function normalizeLang(value: string | null | undefined): Lang {
 
 /** English copy keyed by the existing Thai source string (source stays the fallback). */
 export const EN: Record<string, string> = {
+  การเก็บผ่านอุปกรณ์ถูกปิดไว้ชั่วคราว: "Device-based collection is disabled.",
   // shell / navigation
   ภาพรวม: "Overview",
   รายการทั้งหมด: "All items",
@@ -658,45 +659,6 @@ export const EN: Record<string, string> = {
   คอมพิวเตอร์ต้องเปิดอยู่และเชื่อมต่ออินเทอร์เน็ตจนกว่าค้นหาจะเสร็จ:
     "The computer must stay awake and online until the search finishes.",
   สถานะตัวอย่าง: "Preview states",
-  "สถานะพรีวิวสำหรับ mockup — การจับคู่จริงทำงานในโหมด Prod":
-    "Preview states for the mockup — real pairing runs in the Prod app.",
-  // offline agent preview states
-  ยังไม่จับคู่: "Not paired yet",
-  งานเก่าหมดอายุ: "Expired attempt",
-  "ออนไลน์ · TikTok พร้อม": "Online · TikTok ready",
-  "ไม่ตอบสนอง — งานจะรอจนกว่าจะเปิดเครื่อง": "Not responding — jobs wait until this computer wakes up.",
-  ติดตั้งแอปแล้วเปิดหน้าจับคู่เพื่อเชื่อมอุปกรณ์: "Install the app and open the pairing page to connect a device.",
-  "เชื่อม TikTok อีกครั้งในแอปก่อนสั่งงาน": "Reconnect TikTok in the app before running a search.",
-  "อุปกรณ์ออนไลน์แต่หยุดรับงาน — กดทำงานต่อได้จาก Settings": "Online but paused — resume it from Settings.",
-  "lease หมดแล้ว — งานจะถูกอ้างใหม่เมื่ออุปกรณ์กลับมา":
-    "Lease expired — the job is reclaimed when the device returns.",
-  // device queue states (phase 5)
-  รออุปกรณ์ออนไลน์: "Waiting for the device to come online",
-  รออุปกรณ์ที่หยุดชั่วคราว: "Waiting because the device is paused",
-  อุปกรณ์ถูกเพิกถอน: "Device revoked",
-  รอเข้าสู่ระบบแหล่งข่าว: "Waiting for source sign-in",
-  รอการยืนยันจากแหล่งข่าว: "Waiting for source verification",
-  แหล่งข่าวไม่รองรับบนอุปกรณ์นี้: "Source not supported on this device",
-  กำลังทำงานบนอุปกรณ์: "Running on device",
-  เสร็จแล้วบนอุปกรณ์: "Done on device",
-  ผิดพลาดบนอุปกรณ์: "Failed on device",
-  "ความพยายามครั้งก่อนหมดอายุ — งานจะถูกมอบหมายใหม่เมื่ออุปกรณ์พร้อม":
-    "The previous attempt expired — the job is reassigned when the device is ready.",
-  อุปกรณ์ออฟไลน์: "Device offline",
-  อุปกรณ์หยุดชั่วคราว: "Device paused",
-  แหล่งข่าวต้องเข้าสู่ระบบใหม่: "The source needs a fresh sign-in",
-  งานถูกขัดจังหวะ: "Job interrupted",
-  อุปกรณ์ไม่พร้อม: "Device unavailable",
-  "เปิดคอมพิวเตอร์และเชื่อมต่ออินเทอร์เน็ต — งานจะเริ่มเองเมื่ออุปกรณ์กลับมาออนไลน์":
-    "Turn the computer on and connect it to the internet — the job starts when it is back online.",
-  "ไปที่ Settings → อุปกรณ์ แล้วกดทำงานต่อ": "Open Settings → Devices and press Resume",
-  จับคู่อุปกรณ์ใหม่แล้วเริ่มงานอีกครั้ง: "Pair the device again, then start the job",
-  "เปิดแอป TrendRail Agent แล้วเชื่อมต่อแหล่งข่าวอีกครั้ง":
-    "Open the TrendRail Agent and reconnect the source",
-  เปิดแอปแล้วผ่านการยืนยันจากแหล่งข่าวก่อน: "Open the app and clear the source verification first",
-  เลือกแหล่งข่าวอื่นหรือรันบนเซิร์ฟเวอร์แทน: "Pick another source or run the job on the server",
-  กดค้นหาอีกครั้งเพื่อเริ่มงานใหม่: "Run the search again to start a new job",
-  "เปิดแอป TrendRail Agent แล้วลองอีกครั้ง": "Open the TrendRail Agent and try again",
   // search strip device mode (phase 5)
   ตำแหน่งที่รัน: "Execution target",
   รันบนเซิร์ฟเวอร์: "Run on the server",

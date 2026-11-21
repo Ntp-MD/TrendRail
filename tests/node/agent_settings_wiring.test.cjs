@@ -37,7 +37,6 @@ const { isSettingsSection } = load("apps/web/lib/settings-section.ts");
 const { devicePhase, deviceWaitReason, isDeviceOnline } = load("apps/web/lib/data/jobs.ts", {
   "server-only": {},
   "@/lib/mock/fixtures": {
-    MOCK_DEVICE_JOBS: [],
     MOCK_JOBS: [],
     MOCK_QUEUED_JOB: {},
     MOCK_STALE_JOB: {},
@@ -116,6 +115,8 @@ test("settings page renders the device manager in the focused section", () => {
   );
   assert.match(src, /AgentDevices/);
   assert.match(src, /section === "devices"/);
+  assert.match(src, /enabled=\{deviceAgentEnabled\}/);
+  assert.match(src, /isDeviceAgentEnabled/);
   assert.match(src, /listDevicesForSession/);
   assert.equal(typeof revokeDeviceForSession, "function");
 });
@@ -135,8 +136,9 @@ test("settings reads device state and per-device readiness from agent_source_con
   assert.match(store, /agent_source_connections/);
   assert.match(store, /reason_code/);
   assert.doesNotMatch(store, /from\("source_connections"\)/);
-  // Mockup previews come from local fixtures.
-  assert.match(src, /mockAgentDevices/);
+  // Mockup does not expose the paused device-agent method.
+  assert.doesNotMatch(src, /mockAgentDevices/);
+  assert.match(src, /isDeviceAgentEnabled/);
   // Pause/resume is wired through server actions imported by the client component.
   assert.doesNotMatch(src, /setPaused=\{setAgentDevicePaused\}/);
   assert.match(src, /listAgentDevices/);

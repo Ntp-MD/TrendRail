@@ -7,7 +7,6 @@ import type { AgentDevice } from "@/lib/agent/devices";
 import { type DevicePhase, devicePhase } from "@/lib/data/jobs";
 import { sourceLabel } from "@/lib/data/sources";
 import { type Lang, tr, trTemplate } from "@/lib/i18n";
-import { MOCK_AGENT_STATES } from "@/lib/mock/agent-fixtures";
 
 const PHASE_LABEL: Record<DevicePhase, string> = {
   revoked: "เพิกถอนแล้ว",
@@ -54,6 +53,8 @@ const REASON_LABEL: Record<string, string> = {
 
 const PAIR_HELP = "ติดตั้งแอป TrendRail Agent บนคอมพิวเตอร์ แล้วกรอกรหัสจับคู่ 8 หลักเพื่อเชื่อมอุปกรณ์";
 
+const DEVICE_AGENT_DISABLED_COPY = "การเก็บผ่านอุปกรณ์ถูกปิดไว้ชั่วคราว";
+
 function formatWhen(iso: string | null, lang: Lang): string {
   if (!iso) return tr(lang, "ไม่เคยเห็นออนไลน์");
   const parsed = new Date(iso);
@@ -78,11 +79,11 @@ function reasonOf(reasonCode: string, lang: Lang): string {
 export function AgentDevices({
   devices,
   lang,
-  preview = false,
+  enabled = true,
 }: {
   devices: AgentDevice[];
   lang: Lang;
-  preview?: boolean;
+  enabled?: boolean;
 }) {
   const now = Date.now();
 
@@ -96,6 +97,10 @@ export function AgentDevices({
           {devices.length} {tr(lang, "เครื่อง")}
         </span>
       </div>
+
+      {!enabled ? (
+        <p className="src-detail src-note">{tr(lang, DEVICE_AGENT_DISABLED_COPY)}</p>
+      ) : null}
 
       {devices.length === 0 ? (
         <div className="empty">
@@ -169,21 +174,25 @@ export function AgentDevices({
                 </div>
 
                 {device.revoked ? (
-                  <p className="src-detail src-note">
-                    {tr(lang, "อุปกรณ์นี้ถูกเพิกถอนแล้ว — จับคู่ใหม่เพื่อใช้งาน")}
-                  </p>
+                  enabled ? (
+                    <p className="src-detail src-note">
+                      {tr(lang, "อุปกรณ์นี้ถูกเพิกถอนแล้ว — จับคู่ใหม่เพื่อใช้งาน")}
+                    </p>
+                  ) : null
                 ) : (
                   <div className="row-actions">
-                    <form action={preview ? undefined : setAgentDevicePaused}>
+                    {enabled ? (
+                      <form action={setAgentDevicePaused}>
+                        <input type="hidden" name="id" value={device.id} />
+                        <input type="hidden" name="paused" value={device.paused ? "0" : "1"} />
+                        <button className="mini-btn" type="submit">
+                          {device.paused ? tr(lang, "ทำงานต่อ") : tr(lang, "หยุดรับงานชั่วคราว")}
+                        </button>
+                      </form>
+                    ) : null}
+                    <form action={revokeAgentDevice}>
                       <input type="hidden" name="id" value={device.id} />
-                      <input type="hidden" name="paused" value={device.paused ? "0" : "1"} />
-                      <button className="mini-btn" type="submit" disabled={preview}>
-                        {device.paused ? tr(lang, "ทำงานต่อ") : tr(lang, "หยุดรับงานชั่วคราว")}
-                      </button>
-                    </form>
-                    <form action={preview ? undefined : revokeAgentDevice}>
-                      <input type="hidden" name="id" value={device.id} />
-                      <button className="mini-btn danger" type="submit" disabled={preview}>
+                      <button className="mini-btn danger" type="submit">
                         {tr(lang, "เพิกถอน")}
                       </button>
                     </form>
@@ -195,30 +204,10 @@ export function AgentDevices({
         </div>
       )}
 
-      {devices.length ? (
+      {enabled && devices.length ? (
         <p className="src-detail src-note">
           {tr(lang, PAIR_HELP)} <a href="/join/device">{tr(lang, "จับคู่อุปกรณ์ใหม่")}</a>
         </p>
-      ) : null}
-
-      {preview ? (
-        <div className="agent-preview-states">
-          <p className="account-label">{tr(lang, "สถานะตัวอย่าง")}</p>
-          <p className="src-detail src-note">
-            {tr(lang, "สถานะพรีวิวสำหรับ mockup — การจับคู่จริงทำงานในโหมด Prod")}
-          </p>
-          <ul className="latest-list">
-            {MOCK_AGENT_STATES.map((row) => (
-              <li key={row.state}>
-                <b>
-                  {row.device ? `${row.device} · ` : ""}
-                  {tr(lang, row.label)}
-                </b>
-                <span>{tr(lang, row.detail)}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
       ) : null}
 
       <p className="src-detail src-note">

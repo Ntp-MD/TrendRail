@@ -5,6 +5,7 @@ import { QueueJobs } from "@/components/live/queue-jobs";
 import { WorkerLogOverlay } from "@/components/live/worker-log-overlay";
 import { WorkspaceAdmin } from "@/components/live/workspace-admin";
 import { SubmitButton } from "@/components/submit-button";
+import { isDeviceAgentEnabled } from "@/lib/agent/config";
 import { listAgentDevices } from "@/lib/agent/device-store";
 import { type AgentDevice, listDevicesForSession } from "@/lib/agent/devices";
 import { getBusinessProfile, PROFILE_KIND } from "@/lib/ai/store";
@@ -14,7 +15,6 @@ import { getCounts } from "@/lib/data/counts";
 import { deviceWaitReason, getQueueHealth, listRecentJobs, type RecentJob } from "@/lib/data/jobs";
 import { getSampleMetadata, listProfiles, sourceLabel } from "@/lib/data/live";
 import { getLang } from "@/lib/i18n-server";
-import { mockAgentDevices } from "@/lib/mock/agent-fixtures";
 import { resolveSettingsSection } from "@/lib/settings-section";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { appVariant, isWritable } from "@/lib/variant";
@@ -96,7 +96,8 @@ export default async function SettingsPage({
   const lang = await getLang();
   const writable = isWritable();
   const preview = appVariant() === "mockup";
-  const section = resolveSettingsSection(sp.section, {
+  const deviceAgentEnabled = isDeviceAgentEnabled();
+  const requestedSection = resolveSettingsSection(sp.section, {
     passwordSet: sp.passwordSet,
     passwordError: sp.passwordError,
     workspaceInvite: sp.workspaceInvite,
@@ -110,6 +111,7 @@ export default async function SettingsPage({
     cancel: sp.cancel,
     error: sp.error,
   });
+  const section = !deviceAgentEnabled && requestedSection === "devices" ? null : requestedSection;
   const isFallback = section === null;
   const showsAccount = isFallback || section === "account";
   const showsWorkspace = isFallback || section === "workspace" || section === "share";
@@ -186,7 +188,7 @@ export default async function SettingsPage({
   // Device rows feed the manager and the queue's assigned-device attribution. The
   // mockup uses local fixtures only — no Supabase read and no real pairing.
   const devices: AgentDevice[] = preview
-    ? mockAgentDevices(Date.now())
+    ? []
     : showsDevices || showsJobs
       ? await listDevicesForSession({
           list: listAgentDevices,
@@ -757,7 +759,9 @@ export default async function SettingsPage({
           </div>
         </>
       ) : null}
-      {showsDevices ? <AgentDevices devices={devices} lang={lang} preview={preview} /> : null}
+      {showsDevices && (deviceAgentEnabled || (!preview && devices.length > 0)) ? (
+        <AgentDevices devices={devices} lang={lang} enabled={deviceAgentEnabled} />
+      ) : null}
       <WorkerLogOverlay
         workers={queueHealth.workers}
         online={queueHealth.online}

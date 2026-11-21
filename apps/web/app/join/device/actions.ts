@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 
 import { type ApprovalSession, approveForSession } from "@/lib/agent/approval";
 import { createAgentAuth } from "@/lib/agent/auth";
+import { isDeviceAgentEnabled } from "@/lib/agent/config";
 import { createSupabaseAgentStore, type SupabaseLike } from "@/lib/agent/supabase-store";
 import { getVerifiedUser } from "@/lib/auth/verified-user";
 import { supabaseAdmin } from "@/lib/supabase/server";
@@ -18,6 +19,7 @@ import { getWorkspaceContext } from "@/lib/workspaces/context";
  * form body beyond the human code.
  */
 export async function approvePairingAction(formData: FormData): Promise<void> {
+  if (!isDeviceAgentEnabled()) redirect("/live?error=device_disabled");
   if (!isWritable()) redirect("/join/device?error=read_only");
   const user = await getVerifiedUser();
   if (!user) redirect("/login?next=/join/device");

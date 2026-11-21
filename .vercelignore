@@ -1,0 +1,16 @@
+# Local packaging and browser artifacts are not part of the web deployment.
+/packaging/
+/screenshots/
+/data/
+/sessions/
+/.venv/
+/venv/
+/build/
+/dist/
+/output/
+/apps/web/.next/
+/apps/web/.next-mockup/
+/apps/web/.next-local-prod/
+/apps/worker/dist/
+/supabase/.temp/
+/scripts/prod-snapshot.json

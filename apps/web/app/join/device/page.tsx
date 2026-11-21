@@ -1,5 +1,7 @@
+import { redirect } from "next/navigation";
 import { T } from "@/components/i18n/language-provider";
 import { previewPairing } from "@/lib/agent/approval";
+import { isDeviceAgentEnabled } from "@/lib/agent/config";
 import { pairingErrorCopy } from "@/lib/agent/pairing-copy";
 import { createSupabaseAgentStore, type SupabaseLike } from "@/lib/agent/supabase-store";
 import { getVerifiedUser } from "@/lib/auth/verified-user";
@@ -16,6 +18,7 @@ export default async function JoinDevicePage({
 }: {
   searchParams: Promise<{ error?: string; code?: string }>;
 }) {
+  if (!isDeviceAgentEnabled()) redirect("/live?error=device_disabled");
   const params = await searchParams;
   const error = params.error ?? "";
   const code = (params.code ?? "").trim();

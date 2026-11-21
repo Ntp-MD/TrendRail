@@ -224,6 +224,8 @@ test("device management UI re-checks sessions and renders pause/resume plus revo
   // across the RSC boundary (that threw "Functions cannot be passed directly" before).
   assert.match(src, /setAgentDevicePaused/);
   assert.match(src, /revokeAgentDevice/);
+  assert.match(src, /DEVICE_AGENT_DISABLED_COPY/);
+  assert.match(src, /enabled && devices\.length/);
   assert.doesNotMatch(src, /setPaused=\{lookup\}|lookup:/);
   assert.doesNotMatch(src, /setDevicePausedForSession|revokeDeviceForSession/);
   // Both actions are server actions routed through the session helpers.
@@ -241,8 +243,8 @@ test("device management UI re-checks sessions and renders pause/resume plus revo
   assert.match(src, /ความพร้อมของแหล่งข่าว/);
   assert.match(src, /reasonOf\(/);
   assert.match(src, /sourceLabel\(/);
-  // Empty state explains how to pair; mockup legend covers the preview states.
+  // Empty state and disabled notice use the bilingual copy layer.
   assert.match(src, /ยังไม่ได้จับคู่อุปกรณ์/);
-  assert.match(src, /MOCK_AGENT_STATES/);
+  assert.match(src, /DEVICE_AGENT_DISABLED_COPY/);
   assert.doesNotMatch(src, /fetch\(|supabaseAdmin/);
 });
