@@ -10,7 +10,8 @@ Check source availability against the [runtime registry](../apps/web/lib/data/so
 
 ## What exists today
 
-- The web app has Overview, items, ads, ideas, content planning, sources, keywords, and settings. AI summaries, SWOT, content generation, and the content plan are available over collected items.
+- The web app has Overview, items, ads, ideas, content planning, sources, keywords, analysis workbench, and settings. AI summaries, SWOT, content generation, and the content plan are available over collected items.
+- The analysis workbench lets a user select library records, annotate a comparison, save a cited finding and a linked keyword, reopen a saved revision, download a versioned JSON copy, import one with a retried request ID, and export the selected table as CSV. Revisions are workspace scoped and a stale editor gets a conflict.
 - Search Now exposes five source choices: YouTube, Google News, TikTok, Facebook Ads, and TikTok Ads. Some use browser sessions; a source choice is not a promise that the provider will return usable results.
 - The Python collector registry enables Google News and GDELT for dry-run collection. GDELT has returned HTTP 429. Google News is also available through Search Now; count it once when describing source coverage.
 - The source catalog also contains planned, manual-only, and removed rows. Those rows are not active automated collectors.
@@ -20,7 +21,7 @@ Check source availability against the [runtime registry](../apps/web/lib/data/so
 ## What is not ready
 
 - The research pilot currently requires exactly three confirmed competitors. The [planner](../backend/research/planner.py) enforces that fixture assumption. The workbench needs to accept the competitors relevant to each question, including topic-only research.
-- The dashboard has separate items, ads, terms, and ideas views. The proposed workbench still needs a way to save a finding with the records used to produce it and carry those references into a brief, content idea, or keyword suggestion.
+- The workbench saves a finding with its cited passages, but it does not yet carry that finding into a brief or a content idea, and AI suggestions from the selected passages are not wired. Inbound CSV mapping and direct Google Sheets export remain later work.
 - Real source coverage remains unverified. A trial Google News probe returned 14 results, mostly older listicles and redirect URLs. GDELT returned HTTP 429.
 - Scheduled monitoring, recurring briefs, alerts, and notification delivery are not implemented.
 - The last production health check observed on 21 November 2026 at 11:17 UTC reported the Node and Python workers offline with stale heartbeats. Recheck worker health before any production job pilot.

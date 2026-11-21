@@ -13,6 +13,7 @@ import type {
   PlanPillar,
   PlanStrategy,
 } from "@/lib/ai/provider";
+import type { AnalysisDocument } from "@/lib/analysis/document";
 
 /* ------------------------------------------------------------------ */
 /* AI fixtures (Phase 1) — hand-maintained. NOT part of the generated  */
@@ -269,4 +270,88 @@ export const MOCK_AI_SWOT: AiSwot = {
     "ราคาวัตถุดิบมีแนวโน้มขึ้น อาจกระทบกำไร",
     "รีวิวเชิงลบเรื่องคิวช้าอาจลามถ้าไม่แก้",
   ],
+};
+
+/** Saved analyses shown in the mockup workbench; offline preview only. */
+export const MOCK_ANALYSES = [
+  {
+    id: "mock-a",
+    current_revision: 1,
+    origin: "manual",
+    updated_at: "2026-11-21T00:00:00Z",
+  },
+];
+
+export const MOCK_ANALYSIS_REVISION: {
+  id: string;
+  workspace_id: string;
+  current_revision: number;
+  origin: string;
+  revision: number;
+  document: AnalysisDocument;
+} = {
+  id: "mock-a",
+  workspace_id: "mock-ws",
+  current_revision: 1,
+  origin: "manual",
+  revision: 1,
+  document: {
+    question: "Which lunch offers should we match?",
+    context: { businessName: "Sakura House", topic: "lunch_offers", market: "Bangkok" },
+    snapshots: [
+      {
+        id: "s1",
+        itemId: "mock-item-1",
+        channel: "facebook",
+        url: "https://ads.example/weekday-set",
+        excerpt: "Weekday lunch set 199 baht",
+        publishedAt: "2026-11-18T00:00:00Z",
+        observedAt: null,
+        metrics: [{ name: "likes", value: 12, unit: "likes" }],
+      },
+      {
+        id: "s2",
+        itemId: "mock-item-2",
+        channel: "tiktok",
+        url: "https://ads.example/lunch-clip",
+        excerpt: "?????????? 249 ???",
+        publishedAt: null,
+        observedAt: "2026-11-20T00:00:00Z",
+        metrics: [],
+      },
+    ],
+    rows: [
+      {
+        id: "r1",
+        snapshotId: "s1",
+        message: "Weekday lunch set",
+        offer: "199 baht",
+        terms: ["weekday"],
+        note: "Compare with our own set",
+        includeInCsv: true,
+      },
+      {
+        id: "r2",
+        snapshotId: "s2",
+        message: "??????????",
+        offer: "249 ???",
+        terms: ["???????"],
+        note: "Private note",
+        includeInCsv: false,
+      },
+    ],
+    findings: [
+      { id: "f1", text: "Two nearby lunch sets in the selected sample", snapshotIds: ["s1", "s2"] },
+    ],
+    keywords: [
+      {
+        id: "k1",
+        text: "office lunch set",
+        observed: false,
+        rationale: "Both ads mention a weekday lunch window",
+        findingId: "f1",
+      },
+    ],
+    gaps: ["No confirmed price for a third competitor"],
+  },
 };

@@ -15,6 +15,7 @@ from pathlib import Path
 PAGES = [
     ("/live", "#page-overview", "153"),
     ("/live/items", "#page-items", None),
+    ("/live/analysis", "#page-analysis", None),
     ("/live/ads", "#page-ads", None),
     ("/live/plan", "#page-plan", None),
     ("/live/sources", "#page-sources", "Google News"),

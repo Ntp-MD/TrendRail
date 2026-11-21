@@ -1,0 +1,462 @@
+"use client";
+
+import { useMemo, useRef, useState, useTransition } from "react";
+import {
+  createAnalysisAction,
+  importAnalysis,
+  saveAnalysis,
+} from "@/app/live/(shell)/analysis/actions";
+import {
+  type AnalysisDocument,
+  type Finding,
+  type Keyword,
+  parseImport,
+} from "@/lib/analysis/document";
+
+type Candidate = {
+  id: string;
+  channel: string;
+  url: string;
+  title: string;
+  excerpt: string;
+  publishedAt: string | null;
+  observedAt: string | null;
+  metric: string;
+  score: number;
+};
+
+type Row = Candidate & {
+  snapshotId: string;
+  message: string;
+  offer: string;
+  terms: string[];
+  note: string;
+  includeInCsv: boolean;
+};
+
+type Summary = { id: string; currentRevision: number; origin: string; updatedAt: string };
+
+type Props = {
+  lang: "th" | "en";
+  candidates: Candidate[];
+  analyses: Summary[];
+  initialId: string;
+  initialRevision: number;
+  initialDocument: AnalysisDocument | null;
+  writable: boolean;
+};
+
+function fromDocument(doc: AnalysisDocument): {
+  rows: Row[];
+  question: string;
+  findings: Finding[];
+  keywords: Keyword[];
+  gaps: string;
+} {
+  const byId = new Map(doc.snapshots.map((snapshot) => [snapshot.id, snapshot]));
+  const rows: Row[] = doc.rows.map((row) => {
+    const snapshot = byId.get(row.snapshotId);
+    return {
+      id: row.id,
+      snapshotId: row.snapshotId,
+      channel: snapshot?.channel ?? "",
+      url: snapshot?.url ?? "",
+      title: "",
+      excerpt: snapshot?.excerpt ?? "",
+      publishedAt: snapshot?.publishedAt ?? null,
+      observedAt: snapshot?.observedAt ?? null,
+      metric: snapshot?.metrics[0]?.unit ?? "none",
+      score: snapshot?.metrics[0]?.value ?? 0,
+      message: row.message,
+      offer: row.offer,
+      terms: row.terms,
+      note: row.note,
+      includeInCsv: row.includeInCsv,
+    };
+  });
+  return {
+    rows,
+    question: doc.question,
+    findings: doc.findings,
+    keywords: doc.keywords,
+    gaps: doc.gaps.join("\n"),
+  };
+}
+
+export function Workbench({
+  lang,
+  candidates,
+  analyses,
+  initialId,
+  initialRevision,
+  initialDocument,
+  writable,
+}: Props) {
+  const t = (th: string, en: string) => (lang === "en" ? en : th);
+  const initial = initialDocument ? fromDocument(initialDocument) : null;
+  const [analysisId, setAnalysisId] = useState(initialId);
+  const [revision, setRevision] = useState(initialRevision);
+  const [question, setQuestion] = useState(initial?.question ?? "");
+  const [rows, setRows] = useState<Row[]>(initial?.rows ?? []);
+  const [findings, setFindings] = useState<Finding[]>(initial?.findings ?? []);
+  const [keywords, setKeywords] = useState<Keyword[]>(initial?.keywords ?? []);
+  const [gaps, setGaps] = useState(initial?.gaps ?? "");
+  const [message, setMessage] = useState("");
+  const [preview, setPreview] = useState<AnalysisDocument | null>(null);
+  const [importRequestId, setImportRequestId] = useState("");
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [pending, startTransition] = useTransition();
+
+  const document = useMemo<AnalysisDocument>(
+    () => ({
+      question,
+      context: {},
+      snapshots: rows.map((row) => ({
+        id: row.snapshotId,
+        channel: row.channel,
+        url: row.url,
+        excerpt: row.excerpt,
+        publishedAt: row.publishedAt,
+        observedAt: row.observedAt,
+        metrics:
+          row.metric && row.metric !== "none"
+            ? [{ name: row.metric, value: row.score, unit: row.metric }]
+            : [],
+      })),
+      rows: rows.map((row, index) => ({
+        id: row.id || `r${index + 1}`,
+        snapshotId: row.snapshotId,
+        message: row.message,
+        offer: row.offer,
+        terms: row.terms,
+        note: row.note,
+        includeInCsv: row.includeInCsv,
+      })),
+      findings,
+      keywords,
+      gaps: gaps.split("\n").map((line) => line.trim()).filter(Boolean),
+    }),
+    [question, rows, findings, keywords, gaps],
+  );
+
+  function toggle(candidate: Candidate) {
+    const exists = rows.some((row) => row.snapshotId === candidate.id);
+    if (exists) {
+      setRows(rows.filter((row) => row.snapshotId !== candidate.id));
+      setFindings(
+        findings
+          .map((finding) => ({
+            ...finding,
+            snapshotIds: finding.snapshotIds.filter((id) => id !== candidate.id),
+          }))
+          .filter((finding) => finding.snapshotIds.length > 0),
+      );
+      return;
+    }
+    setRows([
+      ...rows,
+      {
+        ...candidate,
+        snapshotId: candidate.id,
+        message: candidate.title,
+        offer: "",
+        terms: [],
+        note: "",
+        includeInCsv: true,
+      },
+    ]);
+  }
+
+  function patchRow(index: number, patch: Partial<Row>) {
+    setRows(rows.map((row, i) => (i === index ? { ...row, ...patch } : row)));
+  }
+
+  function onSave() {
+    setMessage("");
+    startTransition(async () => {
+      try {
+        let id = analysisId;
+        if (!id) {
+          id = await createAnalysisAction();
+          setAnalysisId(id);
+        }
+        const result = await saveAnalysis(id, revision, document);
+        if (!result.ok) {
+          setMessage(
+            result.reason === "conflict"
+              ? t("มีการบันทึกเวอร์ชันใหม่ก่อนหน้า กรุณาโหลดใหม่", "A newer revision was saved. Reload before saving.")
+              : t("บันทึกไม่สำเร็จ", "Save failed."),
+          );
+          return;
+        }
+        setRevision(result.revision);
+        setMessage(t(`บันทึกเวอร์ชัน ${result.revision} แล้ว`, `Saved revision ${result.revision}`));
+      } catch (error) {
+        setMessage(error instanceof Error ? error.message : String(error));
+      }
+    });
+  }
+
+  async function onPreviewFile(file: File | undefined) {
+    if (!file) return;
+    const parsed = parseImport(await file.text());
+    if (!parsed.ok) {
+      setPreview(null);
+      setMessage(parsed.errors.join("; "));
+      return;
+    }
+    setPreview(parsed.document);
+    setImportRequestId(crypto.randomUUID());
+    setMessage(
+      t(
+        `ตรวจแล้ว ${parsed.counts.rows} แถว ${parsed.counts.findings} ข้อค้นพบ`,
+        `Preview: ${parsed.counts.rows} rows, ${parsed.counts.findings} findings`,
+      ),
+    );
+  }
+
+  function onConfirmImport() {
+    const file = fileRef.current?.files?.[0];
+    if (!file) return;
+    startTransition(async () => {
+      try {
+        const result = await importAnalysis(file, importRequestId);
+        const loaded = fromDocument(preview as AnalysisDocument);
+        setAnalysisId(result.analysisId);
+        setRevision(result.revision);
+        setQuestion(loaded.question);
+        setRows(loaded.rows);
+        setFindings(loaded.findings);
+        setKeywords(loaded.keywords);
+        setGaps(loaded.gaps);
+        setPreview(null);
+        setMessage(t("นำเข้าสำเร็จ", "Imported successfully"));
+      } catch (error) {
+        setMessage(error instanceof Error ? error.message : String(error));
+      }
+    });
+  }
+
+  async function onCsv() {
+    try {
+      const response = await fetch("/api/analysis/export", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(document),
+      });
+      if (!response.ok) {
+        setMessage(t("ไม่มีสิทธิ์ส่งออก", "Export is not permitted"));
+        return;
+      }
+      const url = URL.createObjectURL(await response.blob());
+      const link = window.document.createElement("a");
+      link.href = url;
+      link.download = "trendrail-analysis-table.csv";
+      link.click();
+      URL.revokeObjectURL(url);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : String(error));
+    }
+  }
+
+  return (
+    <div className="analysis-workbench">
+      <div className="analysis-bar">
+        <label>
+          {t("คำถาม", "Question")}
+          <input
+            value={question}
+            onChange={(event) => setQuestion(event.target.value)}
+            disabled={!writable}
+            maxLength={500}
+          />
+        </label>
+        <button type="button" className="btn btn-primary" onClick={onSave} disabled={!writable || pending}>
+          {t("บันทึกเวอร์ชัน", "Save revision")}
+        </button>
+        <a
+          className="btn btn-ghost"
+          href={analysisId ? `/api/analysis/download?id=${encodeURIComponent(analysisId)}` : undefined}
+          aria-disabled={!analysisId}
+        >
+          {t("ดาวน์โหลด", "Download")}
+        </a>
+        <button type="button" className="btn btn-ghost" onClick={onCsv}>
+          {t("ส่งออกตาราง CSV", "Export table CSV")}
+        </button>
+      </div>
+
+      {message ? <p className="notice" role="status">{message}</p> : null}
+
+      <div className="analysis-grid">
+        <fieldset className="analysis-panel">
+          <legend>{t("เลือกข้อมูลจากคลัง", "Select library records")}</legend>
+          {candidates.map((candidate) => (
+            <label key={candidate.id} className="analysis-pick">
+              <input
+                type="checkbox"
+                checked={rows.some((row) => row.snapshotId === candidate.id)}
+                onChange={() => toggle(candidate)}
+                disabled={!writable}
+              />
+              <span>{candidate.title}</span>
+              <small>{candidate.channel}</small>
+            </label>
+          ))}
+        </fieldset>
+
+        <div className="analysis-panel">
+          <h3>{t("เปรียบเทียบและบันทึก", "Compare and annotate")}</h3>
+          {rows.length === 0 ? (
+            <p>{t("ยังไม่ได้เลือกข้อมูล", "No records selected")}</p>
+          ) : (
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>{t("ข้อความต้นฉบับ", "Original copy")}</th>
+                  <th>{t("ข้อเสนอ", "Offer")}</th>
+                  <th>{t("คำที่พบ", "Observed terms")}</th>
+                  <th>{t("หมายเหตุ", "Notes")}</th>
+                  <th>URL</th>
+                  <th>{t("รวม CSV", "In CSV")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((row, index) => (
+                  <tr key={row.snapshotId}>
+                    <td>
+                      <input value={row.message} onChange={(e) => patchRow(index, { message: e.target.value })} disabled={!writable} />
+                      <small>{row.excerpt}</small>
+                    </td>
+                    <td><input value={row.offer} onChange={(e) => patchRow(index, { offer: e.target.value })} disabled={!writable} /></td>
+                    <td><input value={row.terms.join(", ")} onChange={(e) => patchRow(index, { terms: e.target.value.split(",").map((term) => term.trim()).filter(Boolean) })} disabled={!writable} /></td>
+                    <td><textarea value={row.note} onChange={(e) => patchRow(index, { note: e.target.value })} disabled={!writable} /></td>
+                    <td><a href={row.url} target="_blank" rel="noopener noreferrer">{t("แหล่งที่มา", "Source")}</a></td>
+                    <td><input type="checkbox" checked={row.includeInCsv} onChange={(e) => patchRow(index, { includeInCsv: e.target.checked })} disabled={!writable} /></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+      </div>
+
+      <div className="analysis-grid">
+        <div className="analysis-panel">
+          <h3>{t("ข้อค้นพบ", "Findings")}</h3>
+          {findings.map((finding, index) => (
+            <div key={finding.id}>
+              <input
+                value={finding.text}
+                onChange={(e) =>
+                  setFindings(findings.map((item, i) => (i === index ? { ...item, text: e.target.value } : item)))
+                }
+                disabled={!writable}
+              />
+              {rows.map((row) => (
+                <label key={row.snapshotId}>
+                  <input
+                    type="checkbox"
+                    checked={finding.snapshotIds.includes(row.snapshotId)}
+                    onChange={(e) =>
+                      setFindings(
+                        findings.map((item, i) =>
+                          i === index
+                            ? {
+                                ...item,
+                                snapshotIds: e.target.checked
+                                  ? [...item.snapshotIds, row.snapshotId]
+                                  : item.snapshotIds.filter((id) => id !== row.snapshotId),
+                              }
+                            : item,
+                        ),
+                      )
+                    }
+                    disabled={!writable}
+                  />
+                  {row.snapshotId}
+                </label>
+              ))}
+            </div>
+          ))}
+          <button type="button" className="btn btn-ghost" disabled={!writable} onClick={() =>
+            setFindings([...findings, { id: `f${findings.length + 1}`, text: "", snapshotIds: [] }])
+          }>
+            {t("เพิ่มข้อค้นพบ", "Add finding")}
+          </button>
+        </div>
+
+        <div className="analysis-panel">
+          <h3>{t("คำหลักที่เสนอ", "Suggested keywords")}</h3>
+          {keywords.map((keyword, index) => (
+            <div key={keyword.id}>
+              <input
+                value={keyword.text}
+                onChange={(e) =>
+                  setKeywords(keywords.map((item, i) => (i === index ? { ...item, text: e.target.value } : item)))
+                }
+                disabled={!writable}
+              />
+              <textarea
+                value={keyword.rationale}
+                onChange={(e) =>
+                  setKeywords(keywords.map((item, i) => (i === index ? { ...item, rationale: e.target.value } : item)))
+                }
+                disabled={!writable}
+              />
+              <label>
+                <input type="checkbox" checked={keyword.observed} disabled readOnly />
+                {t("พบในข้อความจริง", "Observed in passage")}
+              </label>
+              <select
+                value={keyword.findingId}
+                onChange={(e) =>
+                  setKeywords(keywords.map((item, i) => (i === index ? { ...item, findingId: e.target.value } : item)))
+                }
+                disabled={!writable}
+              >
+                {findings.map((finding) => <option key={finding.id} value={finding.id}>{finding.id}</option>)}
+              </select>
+            </div>
+          ))}
+          <button type="button" className="btn btn-ghost" disabled={!writable || findings.length === 0} onClick={() =>
+            setKeywords([...keywords, { id: `k${keywords.length + 1}`, text: "", observed: false, rationale: "", findingId: findings[0]?.id ?? "" }])
+          }>
+            {t("เพิ่มคำหลัก", "Add keyword")}
+          </button>
+        </div>
+      </div>
+
+      <div className="analysis-panel">
+        <h3>{t("ช่องว่างของข้อมูล", "Coverage gaps")}</h3>
+        <textarea value={gaps} onChange={(e) => setGaps(e.target.value)} disabled={!writable} />
+        <h3>{t("นำเข้าไฟล์การวิเคราะห์", "Import an analysis file")}</h3>
+        <input
+          ref={fileRef}
+          type="file"
+          accept="application/json,.json"
+          disabled={!writable}
+          onChange={(event) => onPreviewFile(event.target.files?.[0])}
+        />
+        {preview ? (
+          <button type="button" className="btn btn-primary" onClick={onConfirmImport} disabled={pending}>
+            {t("ยืนยันนำเข้า", "Confirm import")}
+          </button>
+        ) : null}
+        {analyses.length ? (
+          <div>
+            <h3>{t("ประวัติ", "History")}</h3>
+            {analyses.map((analysis) => (
+              <a
+                key={analysis.id}
+                href={`/live/analysis?analysis=${encodeURIComponent(analysis.id)}&revision=${analysis.currentRevision}`}
+              >
+                {analysis.id} · r{analysis.currentRevision}
+              </a>
+            ))}
+          </div>
+        ) : null}
+      </div>
+    </div>
+  );
+}

@@ -15,6 +15,7 @@ export const EN: Record<string, string> = {
   // shell / navigation
   ภาพรวม: "Overview",
   รายการทั้งหมด: "All items",
+  พื้นที่ทำงานวิเคราะห์: "Analysis workbench",
   รายการ: "Items",
   ไอเดีย: "Ideas",
   คำยอดนิยม: "Top terms",

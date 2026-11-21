@@ -10,6 +10,7 @@ import { resolveSettingsSection } from "@/lib/settings-section";
 type NavItem = { href: string; label: string };
 
 const RESEARCH: NavItem[] = [
+  { href: "/live/analysis", label: "พื้นที่ทำงานวิเคราะห์" },
   { href: "/live/items", label: "รายการทั้งหมด" },
   { href: "/live/terms", label: "คำยอดนิยม" },
   { href: "/live/ideas", label: "ไอเดียคอนเทนต์" },
