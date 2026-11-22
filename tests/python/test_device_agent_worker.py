@@ -182,6 +182,7 @@ class WorkerTests(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 
+
 class FrozenWorkerFileModeTests(unittest.TestCase):
     def test_file_mode_writes_one_result_without_stdio(self):
         from unittest.mock import patch

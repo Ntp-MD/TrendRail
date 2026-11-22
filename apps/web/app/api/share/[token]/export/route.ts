@@ -6,7 +6,7 @@ import { lookupWorkspaceShare } from "@/lib/workspaces/shares";
 export async function GET(_request: Request, { params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   const share = await lookupWorkspaceShare(token);
-  if (!share || share.state !== "valid") {
+  if (share?.state !== "valid") {
     return new Response("Not found", { status: 404 });
   }
   if (!share.allowDownloads) {

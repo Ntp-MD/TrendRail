@@ -33,86 +33,83 @@ export default async function JoinAccountPage({
   const invalid = invite?.state !== "valid";
 
   return (
-    <>
-      <main className="notice-shell">
-        <Link className="notice-brand" href="/">
-          <BrandLogo />
-        </Link>
-        <section className="card notice-card">
-          <span className="notice-icon" aria-hidden="true">
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              aria-hidden="true"
-              focusable="false"
-            >
-              <circle cx="12" cy="12" r="9" />
-              <path d="M12 8v5" />
-              <path d="M12 16h.01" />
-            </svg>
-          </span>
-          <span className="notice-eyebrow">Account invite</span>
-          <h1 className="notice-title">{invalid ? "ลิงก์เชิญใช้งานไม่ได้" : "เข้าร่วม TrendRail"}</h1>
-          {invalid ? (
-            <>
-              <p className="notice-copy">ลิงก์เชิญนี้ไม่ถูกต้อง หมดอายุ หรือถูกใช้ไปแล้ว</p>
-              <div className="notice-actions">
-                <Link className="btn btn-primary" href="/login">
-                  ไปที่หน้าเข้าสู่ระบบ
-                </Link>
+    <main className="notice-shell">
+      <Link className="notice-brand" href="/">
+        <BrandLogo />
+      </Link>
+      <section className="card notice-card">
+        <span className="notice-icon" aria-hidden="true">
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            aria-hidden="true"
+            focusable="false"
+          >
+            <circle cx="12" cy="12" r="9" />
+            <path d="M12 8v5" />
+            <path d="M12 16h.01" />
+          </svg>
+        </span>
+        <span className="notice-eyebrow">Account invite</span>
+        <h1 className="notice-title">{invalid ? "ลิงก์เชิญใช้งานไม่ได้" : "เข้าร่วม TrendRail"}</h1>
+        {invalid ? (
+          <>
+            <p className="notice-copy">ลิงก์เชิญนี้ไม่ถูกต้อง หมดอายุ หรือถูกใช้ไปแล้ว</p>
+            <div className="notice-actions">
+              <Link className="btn btn-primary" href="/login">
+                ไปที่หน้าเข้าสู่ระบบ
+              </Link>
+            </div>
+          </>
+        ) : sent ? (
+          <>
+            <p className="notice-copy">
+              ส่งลิงก์ยืนยันไปที่ <b>{email ?? invite.email}</b> แล้ว กรุณาเปิดอีเมลและกดลิงก์ เพื่อยืนยันตัวตน
+            </p>
+            <p className="notice-copy">
+              ลิงก์เชิญนี้ใช้ได้กับอีเมลนี้เท่านั้น — หลังยืนยันแล้วคุณจะได้ workspace ว่างของตัวเอง
+            </p>
+            <div className="notice-actions">
+              <Link className="btn btn-ghost" href="/login">
+                กลับหน้าเข้าสู่ระบบ
+              </Link>
+            </div>
+          </>
+        ) : (
+          <>
+            <p className="notice-copy">
+              TrendRail เปิดรับเฉพาะผู้ที่ได้รับ invite จากเจ้าของเท่านั้น กรอกอีเมลเพื่อรับลิงก์ยืนยันตัวตน (magic link)
+            </p>
+            {error ? (
+              <div className="login-alert login-alert-err" role="alert">
+                {ERRORS[error] ?? "เกิดข้อผิดพลาด"}
               </div>
-            </>
-          ) : sent ? (
-            <>
-              <p className="notice-copy">
-                ส่งลิงก์ยืนยันไปที่ <b>{email ?? invite.email}</b> แล้ว กรุณาเปิดอีเมลและกดลิงก์ เพื่อยืนยันตัวตน
-              </p>
-              <p className="notice-copy">
-                ลิงก์เชิญนี้ใช้ได้กับอีเมลนี้เท่านั้น — หลังยืนยันแล้วคุณจะได้ workspace ว่างของตัวเอง
-              </p>
-              <div className="notice-actions">
-                <Link className="btn btn-ghost" href="/login">
-                  กลับหน้าเข้าสู่ระบบ
-                </Link>
-              </div>
-            </>
-          ) : (
-            <>
-              <p className="notice-copy">
-                TrendRail เปิดรับเฉพาะผู้ที่ได้รับ invite จากเจ้าของเท่านั้น กรอกอีเมลเพื่อรับลิงก์ยืนยันตัวตน (magic
-                link)
-              </p>
-              {error ? (
-                <div className="login-alert login-alert-err" role="alert">
-                  {ERRORS[error] ?? "เกิดข้อผิดพลาด"}
-                </div>
-              ) : null}
-              <form action={sendAccountInviteLink} className="workspace-form">
-                <input type="hidden" name="token" value={token} />
-                <label>
-                  อีเมลของคุณ
-                  <input
-                    name="email"
-                    type="email"
-                    required
-                    autoComplete="email"
-                    defaultValue={invite.email ?? ""}
-                    readOnly={Boolean(invite.email)}
-                    placeholder="you@gmail.com"
-                  />
-                </label>
-                <SubmitButton pendingTh="กำลังส่งลิงก์…">ส่งลิงก์ยืนยันไปที่อีเมล</SubmitButton>
-              </form>
-              <p className="notice-copy">ลิงก์เชิญหนึ่งลิงก์ใช้ได้กับหนึ่งอีเมลเท่านั้น และใช้ได้ครั้งเดียว</p>
-            </>
-          )}
-          <p className="notice-copy">
-            มี account แล้ว? <Link href="/login">เข้าสู่ระบบ</Link>
-          </p>
-        </section>
-      </main>
-    </>
+            ) : null}
+            <form action={sendAccountInviteLink} className="workspace-form">
+              <input type="hidden" name="token" value={token} />
+              <label>
+                อีเมลของคุณ
+                <input
+                  name="email"
+                  type="email"
+                  required
+                  autoComplete="email"
+                  defaultValue={invite.email ?? ""}
+                  readOnly={Boolean(invite.email)}
+                  placeholder="you@gmail.com"
+                />
+              </label>
+              <SubmitButton pendingTh="กำลังส่งลิงก์…">ส่งลิงก์ยืนยันไปที่อีเมล</SubmitButton>
+            </form>
+            <p className="notice-copy">ลิงก์เชิญหนึ่งลิงก์ใช้ได้กับหนึ่งอีเมลเท่านั้น และใช้ได้ครั้งเดียว</p>
+          </>
+        )}
+        <p className="notice-copy">
+          มี account แล้ว? <Link href="/login">เข้าสู่ระบบ</Link>
+        </p>
+      </section>
+    </main>
   );
 }

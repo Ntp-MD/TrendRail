@@ -243,6 +243,7 @@ def _pid_alive(pid: int) -> bool:
 if __name__ == "__main__":
     unittest.main()
 
+
 class FrozenSupervisorTests(SupervisorTests):
     def test_frozen_build_exchanges_files_and_cleans_up(self):
         from unittest.mock import patch

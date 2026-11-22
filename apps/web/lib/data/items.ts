@@ -2,7 +2,7 @@ import "server-only";
 
 import { itemsTable } from "@/lib/data/read-tables";
 import { supabaseAdmin } from "@/lib/supabase/server";
-import type { Item, Profile } from "@/lib/types";
+import type { Item } from "@/lib/types";
 
 // Health-only helpers: intentionally workspace-unscoped so /api/health reports global counts.
 // Any workspace-facing caller must use lib/data/items-query.ts instead.
@@ -40,13 +40,4 @@ export async function countItems(state: ItemState = "active"): Promise<number> {
   const { count, error } = await query;
   if (error) throw new Error(`items count: ${error.message}`);
   return count ?? 0;
-}
-
-export async function listProfiles(): Promise<Profile[]> {
-  const { data, error } = await supabaseAdmin()
-    .from("profiles")
-    .select("id,name,keywords,sources")
-    .order("name");
-  if (error) throw new Error(`profiles: ${error.message}`);
-  return (data ?? []) as Profile[];
 }

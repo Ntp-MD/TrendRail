@@ -1,5 +1,6 @@
 import "server-only";
 
+import { USAGE_KIND } from "@/lib/ai/store";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { appVariant } from "@/lib/variant";
 import { activeWorkspaceId, writeScope } from "@/lib/workspaces/scoped";
@@ -31,7 +32,7 @@ export async function readQuota(): Promise<QuotaStatus> {
     .from("ai_outputs")
     .select("payload")
     .eq("workspace_id", workspaceId)
-    .eq("kind", "usage")
+    .eq("kind", USAGE_KIND)
     .eq("scope_key", usageDateKey())
     .maybeSingle();
   if (error) throw new Error(`usage read: ${error.message}`);
@@ -53,7 +54,7 @@ export async function incrementQuota(): Promise<QuotaStatus> {
     .from("ai_outputs")
     .select("payload")
     .eq("workspace_id", scope.workspaceId)
-    .eq("kind", "usage")
+    .eq("kind", USAGE_KIND)
     .eq("scope_key", date)
     .maybeSingle();
   if (error) throw new Error(`usage read: ${error.message}`);
@@ -63,7 +64,7 @@ export async function incrementQuota(): Promise<QuotaStatus> {
     .upsert(
       {
         workspace_id: scope.workspaceId,
-        kind: "usage",
+        kind: USAGE_KIND,
         scope_key: date,
         payload: { count: count + 1 },
       },

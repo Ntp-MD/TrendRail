@@ -5,6 +5,7 @@
  * Run: node --env-file=../../.env.local dist/index.js
  * Requires: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, SUPABASE_USER_ID, LOCAL_API.
  */
+import { ensureOk } from "./ensure-ok.js";
 import { type JobLike, runJob } from "./job-runner.js";
 
 const SUPABASE_URL = (process.env.SUPABASE_URL ?? "").replace(/\/$/, "");
@@ -42,7 +43,7 @@ function headers(extra: Record<string, string> = {}) {
 }
 
 async function heartbeat(): Promise<void> {
-  await fetch(`${SUPABASE_URL}/rest/v1/worker_status`, {
+  const response = await fetch(`${SUPABASE_URL}/rest/v1/worker_status`, {
     method: "POST",
     headers: headers({ Prefer: "resolution=merge-duplicates" }),
     body: JSON.stringify({
@@ -51,11 +52,12 @@ async function heartbeat(): Promise<void> {
       note: "node",
     }),
   });
+  await ensureOk(response);
 }
 
 async function claim(): Promise<Job | null> {
   const now = new Date().toISOString();
-  await fetch(
+  const recovered = await fetch(
     `${SUPABASE_URL}/rest/v1/jobs?status=eq.running&lease_until=lt.${encodeURIComponent(now)}&user_id=eq.${USER_ID}&execution_target=eq.server`,
     {
       method: "PATCH",
@@ -63,6 +65,7 @@ async function claim(): Promise<Job | null> {
       body: JSON.stringify({ status: "queued", lease_owner: null, lease_until: null }),
     },
   );
+  await ensureOk(recovered);
 
   // `collect` jobs belong to the Python collector worker (backend/collectors/worker.py);
   // this worker keeps the legacy fetch and refresh jobs.
@@ -72,6 +75,7 @@ async function claim(): Promise<Job | null> {
       headers: headers(),
     },
   );
+  await ensureOk(list);
   const rows = (await list.json()) as Job[];
   const job = rows[0];
   if (!job) return null;
@@ -88,6 +92,7 @@ async function claim(): Promise<Job | null> {
       attempts: (job.attempts ?? 0) + 1,
     }),
   });
+  await ensureOk(claimed);
   const updated = (await claimed.json()) as Job[];
   return updated[0] ?? null;
 }
@@ -95,7 +100,7 @@ async function claim(): Promise<Job | null> {
 async function patch(id: number, body: Record<string, unknown>): Promise<void> {
   // Lease-guarded: a worker whose lease lapsed (re-queried by the recovery sweep or claimed
   // again) must not overwrite the outcome of the new owner.
-  await fetch(
+  const response = await fetch(
     `${SUPABASE_URL}/rest/v1/jobs?id=eq.${id}&lease_owner=eq.${encodeURIComponent(WORKER_ID)}`,
     {
       method: "PATCH",
@@ -103,6 +108,7 @@ async function patch(id: number, body: Record<string, unknown>): Promise<void> {
       body: JSON.stringify(body),
     },
   );
+  await ensureOk(response);
 }
 
 /**

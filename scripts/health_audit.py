@@ -73,7 +73,9 @@ def observe(page):
         events["failed"].append(f"{req.method} {url[:160]} :: {req.failure}")
 
     def on_response(resp):
-        if resp.status >= 400 and resp.url.startswith(("http://127.0.0.1:3000", "http://127.0.0.1:3001")):
+        if resp.status >= 400 and resp.url.startswith(
+            ("http://127.0.0.1:3000", "http://127.0.0.1:3001")
+        ):
             if any(token in resp.url for token in IGNORE_FAILED):
                 return
             events["http"].append(f"{resp.status} {resp.url[:160]}")
@@ -88,7 +90,9 @@ def observe(page):
 def audit_routes(browser, base, routes, storage_state=None):
     results = []
     for route in routes:
-        ctx = browser.new_context(viewport={"width": 1440, "height": 900}, storage_state=storage_state)
+        ctx = browser.new_context(
+            viewport={"width": 1440, "height": 900}, storage_state=storage_state
+        )
         page = ctx.new_page()
         events = observe(page)
         started = time.perf_counter()
@@ -152,7 +156,9 @@ def api_probes(page, base, token):
     for method, path, body in urls:
         started = time.perf_counter()
         try:
-            resp = req.fetch(base + path, method=method, data=body, timeout=60000, fail_on_status_code=False)
+            resp = req.fetch(
+                base + path, method=method, data=body, timeout=60000, fail_on_status_code=False
+            )
             elapsed = round(time.perf_counter() - started, 2)
             probes.append(
                 {
@@ -288,19 +294,30 @@ def main():
         report["prod"] = audit_routes(browser, PROD, PROD_ROUTES, storage_state=storage)
 
         # Authed API probe context.
-        api_ctx = browser.new_context(viewport={"width": 1280, "height": 900}, storage_state=storage)
+        api_ctx = browser.new_context(
+            viewport={"width": 1280, "height": 900}, storage_state=storage
+        )
         api_page = api_ctx.new_page()
         api_page.goto(PROD + "/live", wait_until="domcontentloaded")
         api_page.wait_for_timeout(600)
         report["prod_api"] = api_probes(api_page, PROD, token)
         report["prod_machine"] = machine_probes(api_page, PROD)
         report["prod_edit_page"] = []
-        for item in api_page.evaluate("() => [...document.querySelectorAll('a[href*=\"/edit\"]')].slice(0,2).map(a=>a.getAttribute('href'))") or []:
+        for item in (
+            api_page.evaluate(
+                "() => [...document.querySelectorAll('a[href*=\"/edit\"]')].slice(0,2).map(a=>a.getAttribute('href'))"
+            )
+            or []
+        ):
             target = PROD + item
             resp2 = api_page.goto(target, wait_until="domcontentloaded")
             api_page.wait_for_timeout(500)
             report["prod_edit_page"].append(
-                {"route": item, "status": resp2.status if resp2 else None, "title": api_page.title()}
+                {
+                    "route": item,
+                    "status": resp2.status if resp2 else None,
+                    "title": api_page.title(),
+                }
             )
         api_ctx.close()
 

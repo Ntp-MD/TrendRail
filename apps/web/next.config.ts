@@ -7,7 +7,7 @@ const nextConfig: NextConfig = {
     devMode === "mockup" ? ".next-mockup" : devMode === "prod" ? ".next-local-prod" : ".next",
   reactStrictMode: true,
   agentRules: false,
-  allowedDevOrigins: ["127.0.0.1", "172.16.11.228"],
+  allowedDevOrigins: ["127.0.0.1"],
   async redirects() {
     return [
       { source: "/dashboard-live.html", destination: "/live", permanent: false },

@@ -167,6 +167,7 @@ class AppStartupTests(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 
+
 class FrozenDispatchTests(unittest.TestCase):
     def test_collect_worker_flag_dispatches_before_config(self):
         # No origin or credential is configured here: the worker path must not read them.

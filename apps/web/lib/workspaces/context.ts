@@ -30,7 +30,7 @@ const EMPTY: WorkspaceContext = {
 
 /** Workspaces are opt-in until the migration + app code land together. */
 export function workspacesEnabled(): boolean {
-  return process.env.WORKSPACES_ENABLED === "1" && appVariant() === "prod";
+  return appVariant() === "prod";
 }
 
 type MembershipRow = {

@@ -277,6 +277,7 @@ export async function savePlan(scopeKey: string, plan: PlanPayload): Promise<voi
 
 export const PROFILE_KIND = "profile" as const;
 export const QUOTA_KIND = "quota" as const;
+export const USAGE_KIND = "usage" as const;
 export const SWOT_KIND = "swot" as const;
 
 const SINGLETON_SCOPE = "default" as const;

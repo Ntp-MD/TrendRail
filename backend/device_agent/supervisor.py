@@ -17,8 +17,8 @@ import sys
 import tempfile
 import threading
 import time
-from pathlib import Path
 from dataclasses import dataclass, field
+from pathlib import Path
 
 from backend.device_agent.protocol import LIMITS
 
@@ -174,9 +174,7 @@ def run_collection(
         try:
             worker_dir = Path(tempfile.mkdtemp(prefix="agent-worker-", dir=str(config.data_dir)))
         except OSError:
-            return CollectionResult(
-                "crashed", errors=["supervisor: worker workspace unavailable"]
-            )
+            return CollectionResult("crashed", errors=["supervisor: worker workspace unavailable"])
         job_path = str(worker_dir / "job.json")
         result_path = str(worker_dir / "result.json")
         try:

@@ -12,6 +12,9 @@ let cached: SupabaseClient | null = null;
 export function supabaseAdmin(): SupabaseClient {
   if (cached) return cached;
 
+  if (appVariant() === "live" && process.env.LIVE_READ_ANON !== "1") {
+    throw new Error("live requires LIVE_READ_ANON=1; service role is forbidden in live");
+  }
   const liveAnon = appVariant() === "live" && process.env.LIVE_READ_ANON === "1";
   const url = liveAnon ? process.env.NEXT_PUBLIC_SUPABASE_URL : process.env.SUPABASE_URL;
   const key = liveAnon
