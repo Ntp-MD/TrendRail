@@ -177,9 +177,24 @@ test("handoff saves a content draft anchored on the cited passage", async () => 
   const result = await actions.handoffFindingToIdeas("a-1", 1, "f1");
   assert.equal(result.itemId, "https://a.example");
   assert.equal(result.style, "formal");
+  const url = new URL(result.href, "http://localhost");
+  assert.equal(url.pathname, "/live/ideas");
+  assert.equal(url.hash, "#content-draft");
+  assert.deepEqual(Object.fromEntries(url.searchParams), { analysis: "a-1", revision: "1", finding: "f1" });
   assert.equal(calls.content.length, 1);
   assert.ok(calls.content[0][1].draft.includes("one set"));
   assert.ok(calls.content[0][1].draft.includes("https://a.example"));
+});
+
+test("two findings sharing a passage and subsequent revisions retain independent drafts", async () => {
+  const stored = storedAnalysis();
+  stored.document.findings.push({ ...stored.document.findings[0], id: "f2", text: "another finding" });
+  const { actions, calls } = loadActions({stored});
+  await actions.handoffFindingToIdeas("a-1", 1, "f1");
+  await actions.handoffFindingToIdeas("a-1", 1, "f2");
+  stored.revision = 2;
+  await actions.handoffFindingToIdeas("a-1", 2, "f1");
+  assert.equal(new Set(calls.content.map(([key]) => key)).size, 3);
 });
 
 test("handoff rejects a finding with no cited passage", async () => {

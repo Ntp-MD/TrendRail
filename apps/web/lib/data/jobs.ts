@@ -1,7 +1,13 @@
 import "server-only";
 
 import type { SourceState } from "@/lib/agent/source-state";
-import { MOCK_JOBS, MOCK_QUEUED_JOB, MOCK_STALE_JOB } from "@/lib/mock/fixtures";
+import {
+  MOCK_FINISHED_PROFILE_JOB,
+  MOCK_JOBS,
+  MOCK_QUEUED_JOB,
+  MOCK_RUNNING_JOB,
+  MOCK_STALE_JOB,
+} from "@/lib/mock/fixtures";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { appVariant } from "@/lib/variant";
 import { activeWorkspaceId } from "@/lib/workspaces/scoped";
@@ -160,7 +166,7 @@ export async function getJob(id: number) {
   let jobQuery = db
     .from("jobs")
     .select(
-      "id,kind,status,progress,total,error,payload,created_at,started_at,finished_at,lease_until,cancel_requested",
+      "id,kind,status,progress,total,error,payload,execution_target,created_at,started_at,finished_at,lease_until,cancel_requested",
     )
     .eq("id", id);
   if (workspaceId) jobQuery = jobQuery.eq("workspace_id", workspaceId);
@@ -180,7 +186,7 @@ export async function getJob(id: number) {
     job: data,
     worker: {
       lastSeen: health.lastSeen,
-      online: health.online,
+      online: workerRows.error ? null : health.online,
     },
   };
 }
@@ -290,6 +296,7 @@ export type RecentJob = {
     q?: string;
     keyword?: string;
     sources?: string[];
+    profile_id?: string;
     execution_target?: "server" | "device";
     device_id?: string | null;
   } | null;
@@ -369,7 +376,13 @@ export function deviceWaitReason(
 export async function listRecentJobs(limit = 5): Promise<RecentJob[]> {
   // Mockup: serve server-job fixtures only, with no Supabase or device agent preview.
   if (appVariant() === "mockup")
-    return [MOCK_STALE_JOB, MOCK_QUEUED_JOB, ...MOCK_JOBS].slice(0, limit) as RecentJob[];
+    return [
+      MOCK_FINISHED_PROFILE_JOB,
+      MOCK_RUNNING_JOB,
+      MOCK_STALE_JOB,
+      MOCK_QUEUED_JOB,
+      ...MOCK_JOBS,
+    ].slice(0, limit) as RecentJob[];
   const userId = process.env.SUPABASE_USER_ID;
   if (!userId) return [];
   const workspaceId = await activeWorkspaceId();

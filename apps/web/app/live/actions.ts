@@ -8,21 +8,31 @@ import { assertDeviceForSession } from "@/lib/agent/devices";
 import { validateDeviceScope } from "@/lib/agent/scope";
 import { runInlineFetch } from "@/lib/collect/run-fetch";
 import { createFetchJob } from "@/lib/data/jobs";
+import { isInlineSource } from "@/lib/data/sources";
 import { logEvent } from "@/lib/log-event";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { flashToast } from "@/lib/toast";
 import { assertWritable } from "@/lib/variant";
 import { requireWorkspacePermission, writeScope } from "@/lib/workspaces/scoped";
 
-/** stdlib Search Now channels the Vercel inline collector runs (no browser needed). */
-const INLINE_SOURCES = new Set(["youtube", "gnews"]);
+export type FetchFailure = {
+  field: "q" | "sources" | "executionTarget" | "deviceId" | "submit";
+  message: string;
+};
 
-export async function enqueueFetch(form: FormData): Promise<void> {
+export async function enqueueFetch(
+  _previous: FetchFailure | null,
+  form: FormData,
+): Promise<FetchFailure> {
   assertWritable();
-  await requireWorkspacePermission("collect.run");
+  try {
+    await requireWorkspacePermission("collect.run");
+  } catch {
+    return { field: "submit", message: "ไม่สามารถยืนยันสิทธิ์เก็บข้อมูลในพื้นที่ทำงานนี้ได้" };
+  }
   const q = String(form.get("q") ?? "").trim();
   const profile = String(form.get("profile") ?? "").trim();
-  if (!q && !profile) redirect("/live?error=keyword");
+  if (!q && !profile) return { field: "q", message: "พิมพ์คีย์เวิร์ดหรือเลือกโปรไฟล์ก่อนค้นหา" };
 
   const mode = String(form.get("mode") ?? "public");
   const max_age_days = Number(form.get("fresh") ?? 30) || 0;
@@ -31,11 +41,14 @@ export async function enqueueFetch(form: FormData): Promise<void> {
   // profile, matching resolveScope on the research pages. Dispatch, inline collection and
   // the job payload then all describe the same collection.
   const byProfile = !q && Boolean(profile);
+  if (!byProfile && !sources.length)
+    return { field: "sources", message: "เลือกแหล่งข่าวอย่างน้อยหนึ่งช่องทาง" };
   const executionTarget: "server" | "device" =
     String(form.get("executionTarget") ?? "server") === "device" ? "device" : "server";
   const deviceId = String(form.get("deviceId") ?? "").trim();
   if (executionTarget === "device") {
-    if (!isDeviceAgentEnabled()) redirect("/live?error=device_disabled");
+    if (!isDeviceAgentEnabled())
+      return { field: "executionTarget", message: "การเก็บผ่านอุปกรณ์ถูกปิดไว้ชั่วคราว" };
     const check = validateDeviceScope({
       executionTarget,
       kind: "fetch",
@@ -43,38 +56,48 @@ export async function enqueueFetch(form: FormData): Promise<void> {
       profileId: byProfile ? profile : undefined,
       sources,
     });
-    if (!check.ok) redirect(`/live?error=${check.reason}`);
-    if (!deviceId) redirect("/live?error=device_required");
+    if (!check.ok) {
+      if (check.reason === "single_source")
+        return { field: "sources", message: "งานบนอุปกรณ์ต้องเลือกแหล่งข่าวหนึ่งช่องทาง" };
+      if (check.reason === "unsupported_source")
+        return { field: "sources", message: "แหล่งข่าวนี้ไม่รองรับบนอุปกรณ์ เลือกแหล่งอื่นหรือรันบนเซิร์ฟเวอร์" };
+      return { field: "q", message: "งานบนอุปกรณ์ต้องใช้คีย์เวิร์ดเดียว หากต้องการใช้โปรไฟล์ให้เลือกเซิร์ฟเวอร์" };
+    }
+    if (!deviceId) return { field: "deviceId", message: "เลือกอุปกรณ์ก่อนค้นหา" };
     const scope = await writeScope();
-    await assertDeviceForSession(
-      deviceId,
-      {
-        userId: scope.ownerId,
-        workspaceId: scope.workspaceId,
-        membershipActive: Boolean(scope.workspaceId),
-        isOwner: true,
-      },
-      async (id) => {
-        const { data } = await supabaseAdmin()
-          .from("agent_devices")
-          .select("id,label,user_id,workspace_id,paused,revoked_at,last_seen_at,app_version")
-          .eq("id", id)
-          .maybeSingle();
-        return data
-          ? {
-              id: String(data.id),
-              label: String(data.label ?? ""),
-              ownerUserId: String(data.user_id ?? ""),
-              workspaceId: String(data.workspace_id ?? ""),
-              paused: Boolean(data.paused),
-              revoked: Boolean(data.revoked_at),
-              lastSeenAt: typeof data.last_seen_at === "string" ? data.last_seen_at : null,
-              appVersion: String(data.app_version ?? ""),
-              sources: [],
-            }
-          : null;
-      },
-    );
+    try {
+      await assertDeviceForSession(
+        deviceId,
+        {
+          userId: scope.ownerId,
+          workspaceId: scope.workspaceId,
+          membershipActive: Boolean(scope.workspaceId),
+          isOwner: true,
+        },
+        async (id) => {
+          const { data } = await supabaseAdmin()
+            .from("agent_devices")
+            .select("id,label,user_id,workspace_id,paused,revoked_at,last_seen_at,app_version")
+            .eq("id", id)
+            .maybeSingle();
+          return data
+            ? {
+                id: String(data.id),
+                label: String(data.label ?? ""),
+                ownerUserId: String(data.user_id ?? ""),
+                workspaceId: String(data.workspace_id ?? ""),
+                paused: Boolean(data.paused),
+                revoked: Boolean(data.revoked_at),
+                lastSeenAt: typeof data.last_seen_at === "string" ? data.last_seen_at : null,
+                appVersion: String(data.app_version ?? ""),
+                sources: [],
+              }
+            : null;
+        },
+      );
+    } catch {
+      return { field: "deviceId", message: "ใช้อุปกรณ์นี้ไม่ได้ในขณะนี้ เลือกอุปกรณ์อื่นหรือรันบนเซิร์ฟเวอร์" };
+    }
   }
   const payload = byProfile
     ? {
@@ -97,7 +120,7 @@ export async function enqueueFetch(form: FormData): Promise<void> {
   try {
     id = await createFetchJob(payload);
   } catch {
-    redirect("/live?error=jobs_table");
+    return { field: "submit", message: "เพิ่มงานเข้าคิวไม่สำเร็จ กรุณาลองอีกครั้ง" };
   }
   logEvent("collect_started", {
     kind: "fetch",
@@ -109,12 +132,7 @@ export async function enqueueFetch(form: FormData): Promise<void> {
   // response is flushed, `after()` collects YouTube/GNews, writes items and flips the job
   // to done — so the `?job=<id>` poll shows progress without a local worker. Profile
   // fetches and any Playwright sources still go through the external worker unchanged.
-  if (
-    executionTarget !== "device" &&
-    !byProfile &&
-    q &&
-    sources.some((source) => INLINE_SOURCES.has(source))
-  ) {
+  if (executionTarget !== "device" && !byProfile && q && sources.some(isInlineSource)) {
     // Capture the write scope in request context: after() runs outside it. The inline
     // collector needs both ids to stamp items.user_id (NOT NULL) and items.workspace_id.
     const scope = await writeScope();

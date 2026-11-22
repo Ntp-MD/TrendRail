@@ -184,7 +184,7 @@ export async function generateContentAction(form: FormData): Promise<void> {
     await flashToast("AI ไม่พร้อม — แสดงดราฟต์จากข้อมูลดิบแทน (ไม่คิดโควตา)", "info");
   }
   redirect(
-    ideasUrl(form, new URLSearchParams({ item: itemId, style: styleRaw, format: formatRaw })),
+    `${ideasUrl(form, new URLSearchParams({ item: itemId, style: styleRaw, format: formatRaw }))}#content-draft`,
   );
 }
 

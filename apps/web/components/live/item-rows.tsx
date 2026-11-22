@@ -1,6 +1,6 @@
 import { Fragment, type ReactNode } from "react";
 import { scoreBand, sourceLabel } from "@/lib/data/live";
-import { type Lang, tr } from "@/lib/i18n";
+import { type Lang, tr, trTemplate } from "@/lib/i18n";
 import type { Item } from "@/lib/types";
 import { SelectAll } from "./select-all";
 import { SourceIcon } from "./source-icon";
@@ -18,6 +18,7 @@ export function ItemRows({
   actions,
   badge,
   selectable = false,
+  showDetails = false,
   lang = "en",
 }: {
   items: Item[];
@@ -26,9 +27,22 @@ export function ItemRows({
   /** Optional per-row marker rendered before the title (e.g. a NEW badge). */
   badge?: (item: Item) => ReactNode;
   selectable?: boolean;
+  showDetails?: boolean;
   lang?: Lang;
 }) {
   const columns = 4 + (selectable ? 1 : 0) + (withSignal ? 1 : 0) + (actions ? 1 : 0);
+  const dates = new Intl.DateTimeFormat(lang === "th" ? "th-TH" : "en-GB", {
+    dateStyle: "medium",
+    timeZone: "Asia/Bangkok",
+  });
+  function itemDate(value: string) {
+    const timestamp = Date.parse(value);
+    return Number.isFinite(timestamp) ? (
+      <time dateTime={value}>{dates.format(timestamp)}</time>
+    ) : (
+      tr(lang, "ไม่ระบุ")
+    );
+  }
   return (
     <table>
       <caption className="visually-hidden">{tr(lang, "รายการ")}</caption>
@@ -36,7 +50,7 @@ export function ItemRows({
         <tr>
           {selectable && (
             <th scope="col" className="sel-cell">
-              <SelectAll />
+              <SelectAll label={tr(lang, "เลือกทุกรายการในหน้านี้")} />
             </th>
           )}
           <th scope="col" className="col-source">
@@ -77,7 +91,7 @@ export function ItemRows({
                         type="checkbox"
                         name="ids"
                         value={item.id}
-                        aria-label={`Select ${item.title}`}
+                        aria-label={trTemplate(lang, "เลือก {title}", { title: item.title })}
                       />
                     </label>
                   </td>
@@ -93,6 +107,7 @@ export function ItemRows({
                     {badge?.(item)}
                     <a
                       className="row-title"
+                      id={showDetails && item.id ? `item-${item.id}` : undefined}
                       href={item.url}
                       target="_blank"
                       rel="noopener noreferrer"
@@ -105,6 +120,24 @@ export function ItemRows({
                     {/* Reach is hidden as its own column on phones; repeat it under the title. */}
                     <span className="row-metric-inline">{formatScore(item)}</span>
                   </div>
+                  {showDetails && (
+                    <details className="item-details">
+                      <summary>
+                        {tr(lang, "รายละเอียด")}
+                        <span className="visually-hidden"> · {item.title}</span>
+                      </summary>
+                      <dl>
+                        <dt>{tr(lang, "แหล่งข่าว")}</dt>
+                        <dd>{sourceLabel(item.source)}</dd>
+                        <dt>{tr(lang, "คีย์เวิร์ด")}</dt>
+                        <dd>{item.keyword || tr(lang, "ไม่ระบุ")}</dd>
+                        <dt>{tr(lang, "เผยแพร่เมื่อ")}</dt>
+                        <dd>{itemDate(item.published)}</dd>
+                        <dt>{tr(lang, "บันทึกเมื่อ")}</dt>
+                        <dd>{itemDate(item.created_at)}</dd>
+                      </dl>
+                    </details>
+                  )}
                 </td>
                 <td className="col-metric">
                   <b>{formatScore(item)}</b>

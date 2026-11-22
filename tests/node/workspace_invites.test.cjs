@@ -78,7 +78,8 @@ test("invite state covers valid, expired, used and revoked", () => {
   );
 });
 
-test("email lock works for both open and locked invites", () => {
+test("email lock works for both open and locked invites", (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: NOW });
   assert.equal(invitesCore.inviteMatchesEmail(invite(), "member@example.test"), true);
   assert.equal(
     invitesCore.inviteMatchesEmail(invite({ email: "Member@Example.Test" }), "member@example.test"),
@@ -97,7 +98,8 @@ test("email lock works for both open and locked invites", () => {
   );
 });
 
-test("open invites bind one email; bound invites accept only that email", () => {
+test("open invites bind one email; bound invites accept only that email", (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: NOW });
   const open = invite();
   assert.equal(invitesCore.canBindInviteEmail(open, "member@example.test"), true);
   assert.equal(invitesCore.canBindInviteEmail(open, "not-email"), false);

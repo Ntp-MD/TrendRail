@@ -1,11 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-
 import { useT } from "@/components/i18n/language-provider";
 import { resolveSettingsSection } from "@/lib/settings-section";
+import { useDashboardPath } from "./use-dashboard-path";
 
 type NavItem = { href: string; label: string };
 
@@ -57,7 +57,7 @@ export function MobileNav({
   collectionEntry?: "profiles" | "sources";
 }) {
   const t = useT();
-  const path = usePathname();
+  const path = useDashboardPath();
   const search = useSearchParams();
   const [open, setOpen] = useState<"research" | "collection" | "more" | null>(null);
   const navRef = useRef<HTMLElement>(null);

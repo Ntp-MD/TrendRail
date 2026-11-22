@@ -27,6 +27,7 @@ function scopeFrom(sp: URLSearchParams): AnalysisScope {
     keywords,
     source: sp.get("source") ?? "",
     from: sp.get("from") ?? "",
+    savedSince: sp.get("savedSince") ?? "",
     to: sp.get("to") ?? "",
     // Match the All Items default: published descending. `score` stays selectable.
     sort: sortParam && SORTS.includes(sortParam) ? sortParam : "published",

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo, useRef, useState, useTransition } from "react";
 import {
   createAnalysisAction,
@@ -8,11 +9,7 @@ import {
   saveAnalysis,
   saveKeywordForSearch,
 } from "@/app/live/(shell)/analysis/actions";
-import {
-  applyCsvImport,
-  type CsvPreview,
-  previewCsvImport,
-} from "@/lib/analysis/csv-import";
+import { applyCsvImport, type CsvPreview, previewCsvImport } from "@/lib/analysis/csv-import";
 import {
   type AnalysisDocument,
   type BusinessAction,
@@ -22,6 +19,8 @@ import {
   parseImport,
   suggestFromSelection,
 } from "@/lib/analysis/document";
+
+import { findingDraft, findingIdeasHref } from "@/lib/analysis/finding-draft";
 
 type Candidate = {
   id: string;
@@ -55,6 +54,7 @@ type Props = {
   initialDocument: AnalysisDocument | null;
   confirmedContext: AnalysisDocument["context"];
   writable: boolean;
+  fixturePreview: boolean;
 };
 
 function fromDocument(doc: AnalysisDocument): {
@@ -107,6 +107,7 @@ export function Workbench({
   initialDocument,
   confirmedContext,
   writable,
+  fixturePreview,
 }: Props) {
   const t = (th: string, en: string) => (lang === "en" ? en : th);
   const initial = initialDocument ? fromDocument(initialDocument) : null;
@@ -123,7 +124,8 @@ export function Workbench({
   );
   const [openQuestion, setOpenQuestion] = useState("");
   const [message, setMessage] = useState("");
-  const [ideasHref, setIdeasHref] = useState("");
+  const [sent, setSent] = useState<{ finding: string; href: string } | null>(null);
+  const [savedDocument, setSavedDocument] = useState(initialDocument);
   const [preview, setPreview] = useState<AnalysisDocument | null>(null);
   const [importRequestId, setImportRequestId] = useState("");
   const [csvPreview, setCsvPreview] = useState<CsvPreview | null>(null);
@@ -157,7 +159,10 @@ export function Workbench({
       })),
       findings,
       keywords,
-      gaps: gaps.split("\n").map((line) => line.trim()).filter(Boolean),
+      gaps: gaps
+        .split("\n")
+        .map((line) => line.trim())
+        .filter(Boolean),
       actions,
     }),
     [question, rows, findings, keywords, gaps, actions, context],
@@ -208,12 +213,17 @@ export function Workbench({
         if (!result.ok) {
           setMessage(
             result.reason === "conflict"
-              ? t("มีการบันทึกเวอร์ชันใหม่ก่อนหน้า กรุณาโหลดใหม่", "A newer revision was saved. Reload before saving.")
+              ? t(
+                  "มีการบันทึกเวอร์ชันใหม่ก่อนหน้า กรุณาโหลดใหม่",
+                  "A newer revision was saved. Reload before saving.",
+                )
               : t("บันทึกไม่สำเร็จ", "Save failed."),
           );
           return;
         }
         setRevision(result.revision);
+        setSavedDocument(document);
+        setSent(null);
         setMessage(t(`บันทึกเวอร์ชัน ${result.revision} แล้ว`, `Saved revision ${result.revision}`));
       } catch (error) {
         setMessage(error instanceof Error ? error.message : String(error));
@@ -278,10 +288,7 @@ export function Workbench({
   function onBuildAction() {
     const result = buildActionCard(document);
     if (result.ok) {
-      setActions([
-        ...actions.filter((action) => action.id !== result.action.id),
-        result.action,
-      ]);
+      setActions([...actions.filter((action) => action.id !== result.action.id), result.action]);
       setOpenQuestion("");
     } else {
       setOpenQuestion(result.question);
@@ -294,9 +301,7 @@ export function Workbench({
     startTransition(async () => {
       try {
         const result = await handoffFindingToIdeas(analysisId, revision, findingId);
-        setIdeasHref(
-          `/live/ideas?item=${encodeURIComponent(result.itemId)}&style=${result.style}&format=${result.format}`,
-        );
+        setSent({ finding: findingId, href: result.href });
         setMessage(t("บันทึกข้อค้นพบเป็นไอเดียแล้ว", "Finding saved to Ideas"));
       } catch (error) {
         setMessage(error instanceof Error ? error.message : String(error));
@@ -344,6 +349,8 @@ export function Workbench({
         const loaded = fromDocument(preview as AnalysisDocument);
         setAnalysisId(result.analysisId);
         setRevision(result.revision);
+        setSavedDocument(preview);
+        setSent(null);
         setQuestion(loaded.question);
         setRows(loaded.rows);
         setFindings(loaded.findings);
@@ -394,28 +401,35 @@ export function Workbench({
             maxLength={500}
           />
         </label>
-        <button type="button" className="btn btn-primary" onClick={onSave} disabled={!writable || pending}>
+        <button
+          type="button"
+          className="btn btn-primary"
+          onClick={onSave}
+          disabled={!writable || pending}
+        >
           {t("บันทึกเวอร์ชัน", "Save revision")}
         </button>
         <a
           className="btn btn-ghost"
-          href={analysisId ? `/api/analysis/download?id=${encodeURIComponent(analysisId)}` : undefined}
-          aria-disabled={!analysisId}
+          href={
+            !fixturePreview && analysisId
+              ? `/api/analysis/download?id=${encodeURIComponent(analysisId)}`
+              : undefined
+          }
+          aria-disabled={fixturePreview || !analysisId}
         >
           {t("ดาวน์โหลด", "Download")}
         </a>
-        <button type="button" className="btn btn-ghost" onClick={onCsv}>
+        <button type="button" className="btn btn-ghost" onClick={onCsv} disabled={fixturePreview}>
           {t("ส่งออกตาราง CSV", "Export table CSV")}
         </button>
       </div>
 
-      {message ? <p className="notice" role="status">{message}</p> : null}
-      {ideasHref ? (
-        <p>
-          <a href={ideasHref}>{t("เปิดในไอเดียคอนเทนต์", "Open in Ideas")}</a>
+      {message ? (
+        <p className="notice" role="status">
+          {message}
         </p>
       ) : null}
-
       <div className="workbench-grid">
         <fieldset className="workbench-panel">
           <legend>{t("เลือกข้อมูลจากคลัง", "Select library records")}</legend>
@@ -453,14 +467,54 @@ export function Workbench({
                 {rows.map((row, index) => (
                   <tr key={row.snapshotId}>
                     <td>
-                      <input value={row.message} onChange={(e) => patchRow(index, { message: e.target.value })} disabled={!writable} />
+                      <input
+                        value={row.message}
+                        onChange={(e) => patchRow(index, { message: e.target.value })}
+                        disabled={!writable}
+                      />
                       <small>{row.excerpt}</small>
                     </td>
-                    <td><input value={row.offer} onChange={(e) => patchRow(index, { offer: e.target.value })} disabled={!writable} /></td>
-                    <td><input value={row.terms.join(", ")} onChange={(e) => patchRow(index, { terms: e.target.value.split(",").map((term) => term.trim()).filter(Boolean) })} disabled={!writable} /></td>
-                    <td><textarea value={row.note} onChange={(e) => patchRow(index, { note: e.target.value })} disabled={!writable} /></td>
-                    <td><a href={row.url} target="_blank" rel="noopener noreferrer">{t("แหล่งที่มา", "Source")}</a></td>
-                    <td><input type="checkbox" checked={row.includeInCsv} onChange={(e) => patchRow(index, { includeInCsv: e.target.checked })} disabled={!writable} /></td>
+                    <td>
+                      <input
+                        value={row.offer}
+                        onChange={(e) => patchRow(index, { offer: e.target.value })}
+                        disabled={!writable}
+                      />
+                    </td>
+                    <td>
+                      <input
+                        value={row.terms.join(", ")}
+                        onChange={(e) =>
+                          patchRow(index, {
+                            terms: e.target.value
+                              .split(",")
+                              .map((term) => term.trim())
+                              .filter(Boolean),
+                          })
+                        }
+                        disabled={!writable}
+                      />
+                    </td>
+                    <td>
+                      <textarea
+                        value={row.note}
+                        onChange={(e) => patchRow(index, { note: e.target.value })}
+                        disabled={!writable}
+                      />
+                    </td>
+                    <td>
+                      <a href={row.url} target="_blank" rel="noopener noreferrer">
+                        {t("แหล่งที่มา", "Source")}
+                      </a>
+                    </td>
+                    <td>
+                      <input
+                        type="checkbox"
+                        checked={row.includeInCsv}
+                        onChange={(e) => patchRow(index, { includeInCsv: e.target.checked })}
+                        disabled={!writable}
+                      />
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -472,52 +526,103 @@ export function Workbench({
       <div className="workbench-grid">
         <div className="workbench-panel">
           <h3>{t("ข้อค้นพบ", "Findings")}</h3>
-          {findings.map((finding, index) => (
-            <div key={finding.id}>
-              <input
-                value={finding.text}
-                onChange={(e) =>
-                  setFindings(findings.map((item, i) => (i === index ? { ...item, text: e.target.value } : item)))
-                }
-                disabled={!writable}
-              />
-              {rows.map((row) => (
-                <label key={row.snapshotId}>
-                  <input
-                    type="checkbox"
-                    checked={finding.snapshotIds.includes(row.snapshotId)}
-                    onChange={(e) =>
-                      setFindings(
-                        findings.map((item, i) =>
-                          i === index
-                            ? {
-                                ...item,
-                                snapshotIds: e.target.checked
-                                  ? [...item.snapshotIds, row.snapshotId]
-                                  : item.snapshotIds.filter((id) => id !== row.snapshotId),
-                              }
-                            : item,
-                        ),
-                      )
-                    }
-                    disabled={!writable}
-                  />
-                  {row.snapshotId}
-                </label>
-              ))}
-              <button
-                type="button"
-                className="btn btn-ghost"
-                disabled={!writable || !analysisId || pending}
-                onClick={() => onHandoffFinding(finding.id)}
-              >
-                {t("ส่งไปไอเดียคอนเทนต์", "Send to Ideas")}
-              </button>
-            </div>
-          ))}
-          <button type="button" className="btn btn-ghost" disabled={!writable} onClick={() =>
-            setFindings([...findings, { id: `f${findings.length + 1}`, text: "", snapshotIds: [] }])
-          }>
+          {findings.map((finding, index) => {
+            const draft = findingDraft(document, finding.id);
+            const saved =
+              draft && savedDocument && draft === findingDraft(savedDocument, finding.id);
+            return (
+              <div id={`finding-${finding.id}`} tabIndex={-1} key={finding.id}>
+                <input
+                  value={finding.text}
+                  onChange={(e) =>
+                    setFindings(
+                      findings.map((item, i) =>
+                        i === index ? { ...item, text: e.target.value } : item,
+                      ),
+                    )
+                  }
+                  disabled={!writable}
+                />
+                {rows.map((row) => (
+                  <label key={row.snapshotId}>
+                    <input
+                      type="checkbox"
+                      checked={finding.snapshotIds.includes(row.snapshotId)}
+                      onChange={(e) =>
+                        setFindings(
+                          findings.map((item, i) =>
+                            i === index
+                              ? {
+                                  ...item,
+                                  snapshotIds: e.target.checked
+                                    ? [...item.snapshotIds, row.snapshotId]
+                                    : item.snapshotIds.filter((id) => id !== row.snapshotId),
+                                }
+                              : item,
+                          ),
+                        )
+                      }
+                      disabled={!writable}
+                    />
+                    {row.snapshotId}
+                  </label>
+                ))}
+                {fixturePreview && initialId && revision > 0 && saved ? (
+                  <Link
+                    className="btn btn-ghost"
+                    href={findingIdeasHref(initialId, revision, finding.id)}
+                  >
+                    {t("ดูตัวอย่างในไอเดีย", "Preview in Ideas")}
+                  </Link>
+                ) : saved ? (
+                  sent?.finding === finding.id ? (
+                    <Link className="btn btn-primary" href={sent.href}>
+                      {t("เปิดร่างในไอเดีย", "Open draft in Ideas")}
+                    </Link>
+                  ) : (
+                    <button
+                      type="button"
+                      className="btn btn-ghost"
+                      disabled={!writable || pending}
+                      onClick={() => onHandoffFinding(finding.id)}
+                    >
+                      {t("ส่งไปไอเดียคอนเทนต์", "Send to Ideas")}
+                    </button>
+                  )
+                ) : (
+                  writable &&
+                  (draft ? (
+                    <button
+                      type="button"
+                      className="btn btn-ghost"
+                      disabled={pending}
+                      onClick={onSave}
+                    >
+                      {t("บันทึกเวอร์ชันเพื่อส่งไปไอเดีย", "Save revision to enable handoff")}
+                    </button>
+                  ) : (
+                    <small>
+                      {t(
+                        "เขียนข้อค้นพบและเลือกหลักฐานอย่างน้อยหนึ่งรายการ",
+                        "Write a finding and cite at least one passage.",
+                      )}
+                    </small>
+                  ))
+                )}
+              </div>
+            );
+          })}
+          <button
+            type="button"
+            className="btn btn-ghost"
+            disabled={!writable}
+            onClick={() =>
+              setFindings([
+                ...findings,
+                { id: `f${findings.length + 1}`, text: "", snapshotIds: [] },
+              ])
+            }
+          >
             {t("เพิ่มข้อค้นพบ", "Add finding")}
           </button>
         </div>
@@ -532,14 +637,22 @@ export function Workbench({
               <input
                 value={keyword.text}
                 onChange={(e) =>
-                  setKeywords(keywords.map((item, i) => (i === index ? { ...item, text: e.target.value } : item)))
+                  setKeywords(
+                    keywords.map((item, i) =>
+                      i === index ? { ...item, text: e.target.value } : item,
+                    ),
+                  )
                 }
                 disabled={!writable}
               />
               <textarea
                 value={keyword.rationale}
                 onChange={(e) =>
-                  setKeywords(keywords.map((item, i) => (i === index ? { ...item, rationale: e.target.value } : item)))
+                  setKeywords(
+                    keywords.map((item, i) =>
+                      i === index ? { ...item, rationale: e.target.value } : item,
+                    ),
+                  )
                 }
                 disabled={!writable}
               />
@@ -550,11 +663,19 @@ export function Workbench({
               <select
                 value={keyword.findingId}
                 onChange={(e) =>
-                  setKeywords(keywords.map((item, i) => (i === index ? { ...item, findingId: e.target.value } : item)))
+                  setKeywords(
+                    keywords.map((item, i) =>
+                      i === index ? { ...item, findingId: e.target.value } : item,
+                    ),
+                  )
                 }
                 disabled={!writable}
               >
-                {findings.map((finding) => <option key={finding.id} value={finding.id}>{finding.id}</option>)}
+                {findings.map((finding) => (
+                  <option key={finding.id} value={finding.id}>
+                    {finding.id}
+                  </option>
+                ))}
               </select>
               <button
                 type="button"
@@ -566,9 +687,23 @@ export function Workbench({
               </button>
             </div>
           ))}
-          <button type="button" className="btn btn-ghost" disabled={!writable || findings.length === 0} onClick={() =>
-            setKeywords([...keywords, { id: `k${keywords.length + 1}`, text: "", observed: false, rationale: "", findingId: findings[0]?.id ?? "" }])
-          }>
+          <button
+            type="button"
+            className="btn btn-ghost"
+            disabled={!writable || findings.length === 0}
+            onClick={() =>
+              setKeywords([
+                ...keywords,
+                {
+                  id: `k${keywords.length + 1}`,
+                  text: "",
+                  observed: false,
+                  rationale: "",
+                  findingId: findings[0]?.id ?? "",
+                },
+              ])
+            }
+          >
             {t("เพิ่มคำหลัก", "Add keyword")}
           </button>
         </div>
@@ -579,7 +714,9 @@ export function Workbench({
           <h3>{t("บริบทธุรกิจที่ยืนยันแล้ว", "Confirmed business context")}</h3>
           <ul>
             {Object.entries(context).map(([key, value]) => (
-              <li key={key}><strong>{key}</strong> {value}</li>
+              <li key={key}>
+                <strong>{key}</strong> {value}
+              </li>
             ))}
           </ul>
         </div>
@@ -590,21 +727,39 @@ export function Workbench({
         <button type="button" className="btn btn-ghost" onClick={onBuildAction}>
           {t("สร้างข้อเสนอจากหลักฐาน", "Build action from evidence")}
         </button>
-        {openQuestion ? <p className="notice" role="status">{openQuestion}</p> : null}
+        {openQuestion ? (
+          <p className="notice" role="status">
+            {openQuestion}
+          </p>
+        ) : null}
         {actions.map((action) => (
           <div key={action.id} className="card">
             <h4>{action.objective}</h4>
-            <p><strong>{t("หลักฐาน", "Evidence")}</strong></p>
+            <p>
+              <strong>{t("หลักฐาน", "Evidence")}</strong>
+            </p>
             <ul>
-              {action.evidence.map((item) => <li key={item}>{item}</li>)}
+              {action.evidence.map((item) => (
+                <li key={item}>{item}</li>
+              ))}
             </ul>
-            <p><strong>{t("ความไม่แน่นอน", "Uncertainty")}</strong> {action.uncertainty}</p>
-            <p><strong>{t("ผลเสียที่อาจเกิด", "Downside")}</strong> {action.downside}</p>
-            <p><strong>{t("ขั้นตอน", "Practical steps")}</strong></p>
+            <p>
+              <strong>{t("ความไม่แน่นอน", "Uncertainty")}</strong> {action.uncertainty}
+            </p>
+            <p>
+              <strong>{t("ผลเสียที่อาจเกิด", "Downside")}</strong> {action.downside}
+            </p>
+            <p>
+              <strong>{t("ขั้นตอน", "Practical steps")}</strong>
+            </p>
             <ol>
-              {action.steps.map((step) => <li key={step}>{step}</li>)}
+              {action.steps.map((step) => (
+                <li key={step}>{step}</li>
+              ))}
             </ol>
-            <p><strong>{t("ตัวชี้วัดความสำเร็จ", "Success measure")}</strong> {action.successMeasure}</p>
+            <p>
+              <strong>{t("ตัวชี้วัดความสำเร็จ", "Success measure")}</strong> {action.successMeasure}
+            </p>
           </div>
         ))}
       </div>
@@ -626,10 +781,20 @@ export function Workbench({
               )}
             </p>
             {csvPreview.duplicates.length ? (
-              <p>{t(`ลิงก์ซ้ำ ${csvPreview.duplicates.length} รายการ`, `${csvPreview.duplicates.length} duplicate links`)}</p>
+              <p>
+                {t(
+                  `ลิงก์ซ้ำ ${csvPreview.duplicates.length} รายการ`,
+                  `${csvPreview.duplicates.length} duplicate links`,
+                )}
+              </p>
             ) : null}
             {csvPreview.unmapped.length ? (
-              <p>{t(`คอลัมน์ที่ไม่จับคู่ ${csvPreview.unmapped.join(", ")}`, `Unmapped columns: ${csvPreview.unmapped.join(", ")}`)}</p>
+              <p>
+                {t(
+                  `คอลัมน์ที่ไม่จับคู่ ${csvPreview.unmapped.join(", ")}`,
+                  `Unmapped columns: ${csvPreview.unmapped.join(", ")}`,
+                )}
+              </p>
             ) : null}
             <button
               type="button"
@@ -655,7 +820,12 @@ export function Workbench({
           onChange={(event) => onPreviewFile(event.target.files?.[0])}
         />
         {preview ? (
-          <button type="button" className="btn btn-primary" onClick={onConfirmImport} disabled={pending}>
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={onConfirmImport}
+            disabled={pending}
+          >
             {t("ยืนยันนำเข้า", "Confirm import")}
           </button>
         ) : null}

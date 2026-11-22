@@ -34,6 +34,7 @@ export type ItemQuery = {
   page?: number;
   pageSize?: number;
   from?: string;
+  savedSince?: string;
   to?: string;
   /** Public share pages pass an explicit workspace instead of the request cookie. */
   workspaceId?: string | null;
@@ -51,6 +52,7 @@ function mockQueryItems({
   page = 1,
   pageSize = 25,
   from = "",
+  savedSince = "",
   to = "",
 }: ItemQuery): { items: Item[]; total: number; page: number; pages: number } {
   const pool =
@@ -61,10 +63,12 @@ function mockQueryItems({
         : MOCK_ITEMS.filter((item) => !item.deleted_at && !item.archived_at);
 
   const term = q.toLowerCase();
+  const since = Date.parse(savedSince);
   const filtered = pool.filter((item) => {
     if (source && item.source !== source) return false;
-    if (keyword && item.keyword !== keyword) return false;
-    else if (keywords.length && !keywords.includes(item.keyword)) return false;
+    if (keyword ? item.keyword !== keyword : keywords.length && !keywords.includes(item.keyword))
+      return false;
+    if (savedSince && !(Date.parse(item.created_at) >= since)) return false;
     if (from && (item.published || "") < from) return false;
     if (to && (item.published || "") > to) return false;
     if (
@@ -107,6 +111,7 @@ export async function queryItems({
   page = 1,
   pageSize = 25,
   from = "",
+  savedSince = "",
   to = "",
   workspaceId: explicitWorkspaceId,
 }: ItemQuery): Promise<{ items: Item[]; total: number; page: number; pages: number }> {
@@ -123,6 +128,7 @@ export async function queryItems({
       page,
       pageSize,
       from,
+      savedSince,
       to,
     });
 
@@ -147,6 +153,7 @@ export async function queryItems({
       );
     }
   }
+  if (savedSince) query = query.gte("created_at", savedSince);
   if (from) query = query.gte("published", from);
   if (to) query = query.lte("published", `${to}T23:59:59`);
 

@@ -36,6 +36,7 @@ export async function GET(request: Request) {
       keywords,
       source,
       from,
+      savedSince: sp.get("savedSince") ?? "",
       to,
       sort,
       dir,

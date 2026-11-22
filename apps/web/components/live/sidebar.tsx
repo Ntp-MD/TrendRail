@@ -1,12 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import type { ReactNode } from "react";
 import { BrandLogo } from "@/components/brand-logo";
 import { useT } from "@/components/i18n/language-provider";
 import { PatchNotes } from "@/components/live/patch-notes";
 import { resolveSettingsSection } from "@/lib/settings-section";
+import { useDashboardPath } from "./use-dashboard-path";
 
 type NavItem = { href: string; label: string; icon: ReactNode };
 
@@ -140,7 +141,7 @@ export function Sidebar({
   writable?: boolean;
 }) {
   const t = useT();
-  const path = usePathname();
+  const path = useDashboardPath();
   const search = useSearchParams();
   // Keep the research scope when moving between Overview, Items, Terms and Ideas.
   const scopeParams = new URLSearchParams();

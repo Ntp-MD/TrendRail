@@ -1,5 +1,6 @@
 /** Pure helpers for the global job chip/toast; no React or server imports. */
 
+import { isInlineSource } from "@/lib/data/sources";
 import { type Lang, trTemplate } from "@/lib/i18n";
 
 export type FeedbackJob = {
@@ -10,7 +11,7 @@ export type FeedbackJob = {
   total: number;
   error: string | null;
   execution_target?: "server" | "device";
-  payload?: { q?: string; keyword?: string } | null;
+  payload?: { q?: string; keyword?: string; profile_id?: string; sources?: string[] } | null;
   lease_until?: string | null;
   created_at?: string;
 };
@@ -33,6 +34,17 @@ export function isTerminal(status: string): boolean {
   return TERMINAL.has(status);
 }
 
+/** Mixed fetches can start inline. The runner replaces sources with the remaining
+ * worker-only sources when it puts the job back on the queue. */
+export function jobRunner(job: Pick<FeedbackJob, "execution_target" | "kind" | "payload">) {
+  if (job.execution_target === "device") return "device";
+  if (job.kind === "collect" || job.kind === "refresh_views") return "worker";
+  if (job.kind !== "fetch") return "unknown";
+  if (job.payload?.profile_id) return "worker";
+  if (!job.payload?.sources?.length) return "unknown";
+  return job.payload.sources.some(isInlineSource) ? "inline-capable" : "worker";
+}
+
 export function jobStatusLabel(status: string, lang: Lang): string {
   return trTemplate(lang, LABELS[status] ?? status, {});
 }
@@ -43,11 +55,11 @@ export function canCancel(job: Pick<FeedbackJob, "kind" | "status">): boolean {
 
 /** A queued job with no worker to claim it, or a running job whose lease has lapsed. */
 export function canDiscard(
-  job: Pick<FeedbackJob, "status" | "lease_until">,
-  workerOnline: boolean,
+  job: Pick<FeedbackJob, "status" | "lease_until" | "kind" | "execution_target" | "payload">,
+  workerOnline: boolean | null,
   now: number = Date.now(),
 ): boolean {
-  if (job.status === "queued") return !workerOnline;
+  if (job.status === "queued") return workerOnline === false && jobRunner(job) === "worker";
   if (job.status === "running") {
     const lease = job.lease_until ? Date.parse(job.lease_until) : NaN;
     return Number.isFinite(lease) && lease <= now;
@@ -81,18 +93,18 @@ function originalJobToast(job: FeedbackJob, lang: Lang): string {
 /** Where the toast should send the owner after the job finishes. */
 export function jobHref(job: Pick<FeedbackJob, "kind" | "payload">): string {
   const keyword = (job.payload?.keyword ?? job.payload?.q ?? "").trim();
-  if (job.kind === "fetch") {
-    return keyword ? `/live?keyword=${encodeURIComponent(keyword)}` : "/live";
-  }
-  if (job.kind === "refresh_views") {
-    return keyword ? `/live/items?keyword=${encodeURIComponent(keyword)}` : "/live/items";
+  if (job.kind === "fetch" || job.kind === "refresh_views") {
+    if (keyword) return `/live/items?keyword=${encodeURIComponent(keyword)}`;
+    if (job.payload?.profile_id)
+      return `/live/items?profile=${encodeURIComponent(job.payload.profile_id)}`;
+    return "/live/items";
   }
   return "/live/settings";
 }
 
 /**
  * Polling endpoint projection. A job payload can carry per-source details, but the chip and
- * toast only read the keyword; sending the whole payload every 2.5s wastes bandwidth.
+ * toast need only the collection scope and selected sources.
  */
 export function slimFeedbackJob(job: unknown): FeedbackJob | null {
   if (!job || typeof job !== "object") return null;
@@ -105,6 +117,9 @@ export function slimFeedbackJob(job: unknown): FeedbackJob | null {
     const slim: NonNullable<FeedbackJob["payload"]> = {};
     if (typeof source.q === "string") slim.q = source.q;
     if (typeof source.keyword === "string") slim.keyword = source.keyword;
+    if (typeof source.profile_id === "string") slim.profile_id = source.profile_id;
+    if (Array.isArray(source.sources))
+      slim.sources = source.sources.filter((s): s is string => typeof s === "string");
     payload = Object.keys(slim).length ? slim : null;
   }
   return {

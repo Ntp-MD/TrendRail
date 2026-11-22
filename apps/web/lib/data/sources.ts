@@ -289,3 +289,7 @@ export const FETCH_SOURCES: FetchSource[] = SOURCE_ROADMAP.filter(
   runMode: entry.runMode,
   setup: entry.setup,
 }));
+
+export function isInlineSource(key: string): boolean {
+  return FETCH_SOURCES.some((source) => source.key === key && source.runMode === "inline");
+}

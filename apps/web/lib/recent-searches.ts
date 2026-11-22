@@ -14,7 +14,11 @@ const STORAGE_KEY = "trendrail-recent-searches";
 const MAX_RECENTS = 10;
 
 function browserStorage(): StorageLike | null {
-  return (globalThis as { localStorage?: StorageLike }).localStorage ?? null;
+  try {
+    return (globalThis as { localStorage?: StorageLike }).localStorage ?? null;
+  } catch {
+    return null;
+  }
 }
 
 export function readRecentSearches(store: StorageLike | null = browserStorage()): RecentSearch[] {

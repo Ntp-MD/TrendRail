@@ -3,6 +3,7 @@ import Link from "next/link";
 import { T } from "@/components/i18n/language-provider";
 import { ContextBar } from "@/components/live/context-bar";
 import { getSummary } from "@/lib/data/live";
+import { researchItemsHref } from "@/lib/data/research-links";
 import { resolveScope } from "@/lib/data/scope";
 import { termTrendsFromCounts } from "@/lib/data/top-terms";
 import { tr, trTemplate } from "@/lib/i18n";
@@ -136,7 +137,10 @@ export default async function TermsPage({
         <div className="terms">
           {terms.length ? (
             terms.map((row) => (
-              <span
+              <Link
+                prefetch={false}
+                href={researchItemsHref(scope.params, { q: row.word })}
+                aria-label={trTemplate(lang, "ดูรายการที่มีคำว่า {word}", { word: row.word })}
                 className="term"
                 key={row.word}
                 title={trTemplate(lang, "{count} ครั้ง · ก่อนหน้า {previous}", {
@@ -151,7 +155,7 @@ export default async function TermsPage({
                     {tr(lang, STATUS_LABEL[row.status])}
                   </span>
                 ) : null}
-              </span>
+              </Link>
             ))
           ) : (
             <div className="empty">
@@ -172,10 +176,15 @@ export default async function TermsPage({
         <div className="terms">
           {keywords.length ? (
             keywords.map(([keyword, count]) => (
-              <span className="term" key={keyword}>
+              <Link
+                prefetch={false}
+                className="term"
+                key={keyword}
+                href={researchItemsHref(scope.params, { keyword })}
+              >
                 {keyword}
                 <b>{count}</b>
-              </span>
+              </Link>
             ))
           ) : (
             <div className="empty">

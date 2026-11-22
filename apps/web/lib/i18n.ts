@@ -11,6 +11,58 @@ export function normalizeLang(value: string | null | undefined): Lang {
 
 /** English copy keyed by the existing Thai source string (source stays the fallback). */
 export const EN: Record<string, string> = {
+  คัดลอกดราฟต์: "Copy draft",
+  "คัดลอกไม่ได้ เลือกข้อความแล้วคัดลอกด้วยตนเอง": "Copy was blocked. Select the text and copy it manually.",
+  "ดูรายการที่มีคำว่า {word}": "View items containing {word}",
+  "เก็บในช่วง {count} วันที่ผ่านมา": "Collected in the last {count} days",
+  ร่างจากข้อค้นพบ: "Draft from finding",
+  ไม่พบร่างนี้ในพื้นที่ทำงาน: "This draft could not be found in this workspace.",
+  ไม่พบเวอร์ชันการวิเคราะห์ที่ขอในพื้นที่ทำงานนี้:
+    "This analysis revision could not be found in this workspace.",
+  กลับไปข้อค้นพบต้นทาง: "Back to the analysis revision",
+  ดูไอเดียทั้งหมด: "Browse ideas",
+  ส่งออกตามตัวกรองและช่วงเวลาที่เก็บข้อมูล: "Exports follow the filters and collection window.",
+  บันทึกล่าสุดในชุดตัวอย่าง: "Latest saved in this sample",
+  รายการที่เก็บล่าสุด: "Latest in your collection",
+  ตัวกรอง: "Filters",
+  ข้อมูลตัวอย่าง: "Sample data",
+  เปิดต้นฉบับ: "Read original",
+  ยังไม่มีรายการที่เก็บไว้: "Your collection starts here",
+  เริ่มเก็บข้อมูล: "Start collecting",
+  ทุกช่วงเวลา: "All time",
+  "สถิติแหล่งข่าว คีย์เวิร์ด และยอดวิวคำนวณจากตัวอย่าง {count} รายการ":
+    "Source, keyword and view figures are based on a sample of {count} items.",
+  เลือกทุกรายการในหน้านี้: "Select all items on this page",
+  "เลือก {count} รายการในหน้านี้": "{count} selected on this page",
+  ล้างการเลือก: "Clear selection",
+  "ย้าย {count} รายการไปถังขยะ?": "Move {count} to Trash?",
+  "กู้คืนรายการจากถังขยะได้ภายใน 7 วัน": "You can restore these items from Trash for 7 days.",
+  ย้ายไปถังขยะ: "Move to Trash",
+  ไม่พบรายการที่ตรงกับตัวกรอง: "No items match these filters.",
+  ยังไม่มีรายการที่ใช้งานอยู่: "No active items yet.",
+  ล้างตัวกรอง: "Clear filters",
+  ดูรายการ: "View item",
+  แก้ไขรายการ: "Edit item",
+  กลับไปรายการ: "Back to items",
+  เนื้อหา: "Body",
+  คะแนน: "Score",
+  อัปเดตล่าสุด: "Last updated",
+  รีเฟรชคิว: "Refresh queue",
+  "กำลังโหลด…": "Refreshing…",
+  ไม่สามารถยืนยันสิทธิ์เก็บข้อมูลในพื้นที่ทำงานนี้ได้:
+    "Collection permission could not be verified for this workspace.",
+  พิมพ์คีย์เวิร์ดหรือเลือกโปรไฟล์ก่อนค้นหา: "Enter a keyword or select a profile before searching.",
+  เลือกแหล่งข่าวอย่างน้อยหนึ่งช่องทาง: "Select at least one source.",
+  งานบนอุปกรณ์ต้องเลือกแหล่งข่าวหนึ่งช่องทาง: "Select exactly one source for a device search.",
+  "แหล่งข่าวนี้ไม่รองรับบนอุปกรณ์ เลือกแหล่งอื่นหรือรันบนเซิร์ฟเวอร์":
+    "This source is unavailable on devices. Choose another source or run on the server.",
+  "งานบนอุปกรณ์ต้องใช้คีย์เวิร์ดเดียว หากต้องการใช้โปรไฟล์ให้เลือกเซิร์ฟเวอร์":
+    "Enter one keyword for a device search, or select the server to use a profile.",
+  "ใช้อุปกรณ์นี้ไม่ได้ในขณะนี้ เลือกอุปกรณ์อื่นหรือรันบนเซิร์ฟเวอร์":
+    "This device is unavailable. Choose another device or run on the server.",
+  "เพิ่มงานเข้าคิวไม่สำเร็จ กรุณาลองอีกครั้ง": "Could not add this search to the queue. Try again.",
+  ใช้แหล่งข่าวของโปรไฟล์: "Sources from this profile",
+  เซิร์ฟเวอร์เริ่มงานนี้ได้โดยอัตโนมัติ: "The server can start this search automatically.",
   การเก็บผ่านอุปกรณ์ถูกปิดไว้ชั่วคราว: "Device-based collection is disabled.",
   // shell / navigation
   ภาพรวม: "Overview",
@@ -204,6 +256,11 @@ export const EN: Record<string, string> = {
   "เราใช้คุกกี้ที่จำเป็นเฉพาะการเข้าสู่ระบบและความปลอดภัย ไม่มีคุกกี้วิเคราะห์หรือโฆษณา":
     "We only use essential cookies for sign-in and security. No analytics or advertising cookies.",
   รายละเอียด: "Details",
+  ไม่ระบุ: "Not provided",
+  ช่วงวันที่: "Date range",
+  เผยแพร่เมื่อ: "Published",
+  "เลือก {title}": "Select {title}",
+  "แสดง {first}–{last} จาก {total} รายการ": "Showing {first}–{last} of {total} items",
   ยอมรับ: "Accept",
   // common
   บทบาท: "Role",
@@ -449,6 +506,9 @@ export const EN: Record<string, string> = {
   ปิด: "Close",
   งาน: "Job",
   งานล่าสุด: "Recent jobs",
+  "{total} งานล่าสุด · รอคิว {queued} · กำลังทำงาน {running}":
+    "{total} recent jobs · {queued} queued · {running} running",
+  "เลือกแล้ว {count} ช่องทาง": "{count} selected",
   ประเภทงาน: "Job type",
   ยังไม่มีงาน: "No jobs yet.",
   คิวตัวอย่าง: "Sample queue",
@@ -457,6 +517,7 @@ export const EN: Record<string, string> = {
   "รอ worker": "Waiting for worker",
   "บันทึก worker": "Worker log",
   "สถานะ worker": "Worker status",
+  "ไม่สามารถตรวจสถานะ worker ได้": "Worker status unavailable",
   ออนไลน์: "Online",
   ออฟไลน์: "Offline",
   "งานล่าสุดที่ worker รับไป": "Last job claimed by a worker",
@@ -571,6 +632,7 @@ export const EN: Record<string, string> = {
   "กำลังเข้าคิวค้นหา…": "Queuing search…",
   // integration setup
   วิธีตั้งค่า: "How to set up",
+  ซ่อนวิธีตั้งค่า: "Hide instructions",
   ตั้งค่าช่องทาง: "Configure source",
   ซ่อนการตั้งค่า: "Hide setup",
   "เปิดเว็บ provider": "Open provider website",

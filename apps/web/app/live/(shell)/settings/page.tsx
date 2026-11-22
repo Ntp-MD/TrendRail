@@ -2,7 +2,8 @@ import { T } from "@/components/i18n/language-provider";
 import { AgentDevices } from "@/components/live/agent-devices";
 import { ConfirmForm } from "@/components/live/confirm-form";
 import { QueueJobs } from "@/components/live/queue-jobs";
-import { WorkerLogOverlay } from "@/components/live/worker-log-overlay";
+import { QueueRefresh } from "@/components/live/queue-refresh";
+import { WorkerStatus } from "@/components/live/worker-log-overlay";
 import { WorkspaceAdmin } from "@/components/live/workspace-admin";
 import { SubmitButton } from "@/components/submit-button";
 import { isDeviceAgentEnabled } from "@/lib/agent/config";
@@ -14,6 +15,7 @@ import { getVerifiedUser } from "@/lib/auth/verified-user";
 import { getCounts } from "@/lib/data/counts";
 import { deviceWaitReason, getQueueHealth, listRecentJobs, type RecentJob } from "@/lib/data/jobs";
 import { getSampleMetadata, listProfiles, sourceLabel } from "@/lib/data/live";
+import { trTemplate } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n-server";
 import { resolveSettingsSection } from "@/lib/settings-section";
 import { supabaseAdmin } from "@/lib/supabase/server";
@@ -155,6 +157,8 @@ export default async function SettingsPage({
 
   let jobs: RecentJob[] = [];
   let jobsUnavailable = false;
+  let jobsCheckedAt: string | null = null;
+  let heartbeatUnavailable = false;
   let queueHealth: Awaited<ReturnType<typeof getQueueHealth>> = {
     workers: [],
     online: false,
@@ -164,6 +168,7 @@ export default async function SettingsPage({
   if (isFallback || section === "jobs") {
     try {
       jobs = await listRecentJobs(5);
+      jobsCheckedAt = new Date().toISOString();
     } catch {
       // The jobs migration may not be applied yet; keep the rest of Settings usable.
       jobsUnavailable = true;
@@ -171,7 +176,7 @@ export default async function SettingsPage({
     try {
       queueHealth = await getQueueHealth();
     } catch {
-      // Keep the offline default: a failed heartbeat read still explains a stale queue.
+      heartbeatUnavailable = true;
     }
   }
 
@@ -567,8 +572,28 @@ export default async function SettingsPage({
             <h3>
               <T th="งานล่าสุด" />
             </h3>
-            <span className="chart-note">Latest 5</span>
+            {jobs.length > 0 && (
+              <span className="chart-note queue-counts">
+                {trTemplate(lang, "{total} งานล่าสุด · รอคิว {queued} · กำลังทำงาน {running}", {
+                  total: String(jobs.length),
+                  queued: String(jobs.filter((job) => job.status === "queued").length),
+                  running: String(jobs.filter((job) => job.status === "running").length),
+                })}
+              </span>
+            )}
           </div>
+          <QueueRefresh checkedAt={jobsCheckedAt} />
+          {heartbeatUnavailable ? (
+            <p className="chart-note">
+              <T th="ไม่สามารถตรวจสถานะ worker ได้" />
+            </p>
+          ) : (
+            <WorkerStatus
+              workers={queueHealth.workers}
+              online={queueHealth.online}
+              progress={queueHealth.progress}
+            />
+          )}
           {sp.cancel ? (
             <p className="account-note">
               Cancellation requested for job #{sp.cancel}. The worker stops at its next checkpoint.
@@ -587,7 +612,7 @@ export default async function SettingsPage({
                 lang={lang}
                 preview={preview}
                 canManage={caps.collect}
-                workerOnline={queueHealth.online}
+                workerOnline={heartbeatUnavailable ? null : queueHealth.online}
                 cancelAction={cancelJob}
                 discardAction={discardJob}
               />
@@ -762,11 +787,6 @@ export default async function SettingsPage({
       {showsDevices && (deviceAgentEnabled || (!preview && devices.length > 0)) ? (
         <AgentDevices devices={devices} lang={lang} enabled={deviceAgentEnabled} />
       ) : null}
-      <WorkerLogOverlay
-        workers={queueHealth.workers}
-        online={queueHealth.online}
-        progress={queueHealth.progress}
-      />
     </section>
   );
 }

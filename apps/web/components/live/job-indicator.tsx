@@ -12,6 +12,7 @@ import {
   canDiscard,
   type FeedbackJob,
   jobHref,
+  jobRunner,
   jobStatusLabel,
   jobToast,
 } from "@/lib/job-feedback";
@@ -23,6 +24,9 @@ export function JobIndicator({ allowCancel }: { allowCancel: boolean }) {
   const t = useT();
   const { job, workerOnline, pending, completedJob, authBlocked, retry } = useJobProgress();
   const [dismissedId, setDismissedId] = useState<number | null>(null);
+  const hasResults =
+    completedJob?.status === "done" &&
+    (completedJob.kind === "fetch" || completedJob.kind === "refresh_views");
 
   useEffect(() => {
     if (!completedJob) return;
@@ -47,12 +51,16 @@ export function JobIndicator({ allowCancel }: { allowCancel: boolean }) {
         <span className="job-chip" role="status">
           {t("กำลังตรวจสถานะคิว…")}
         </span>
-      ) : null}
+      ) : (
+        <Link className="job-chip" href={JOBS_HREF}>
+          {t("คิวงาน")}
+        </Link>
+      )}
       {completedJob && completedJob.id !== dismissedId ? (
         <div className="job-toast">
           <span role="status">{jobToast(completedJob, lang)}</span>
-          <Link href={completedJob.kind === "collect" ? JOBS_HREF : jobHref(completedJob)}>
-            {t(completedJob.kind === "collect" ? "งานเก็บข้อมูล" : "ดูผลลัพธ์")}
+          <Link href={hasResults ? jobHref(completedJob) : JOBS_HREF}>
+            {t(hasResults ? "ดูผลลัพธ์" : "ดูงาน")}
           </Link>
           <button
             type="button"
@@ -96,14 +104,13 @@ export function JobStatusMenu({
 
   const progress = job.total > 0 ? ` ${job.progress}/${job.total}` : "";
   const waitingForDevice = job.status === "queued" && job.execution_target === "device";
-  const waitingForWorker = job.status === "queued" && workerOnline === false;
-  const label = preview
-    ? t("คิวตัวอย่าง")
-    : waitingForDevice
-      ? t("รออุปกรณ์")
-      : waitingForWorker
-        ? t("รอ worker")
-        : jobStatusLabel(job.status, lang);
+  const waitingForWorker =
+    job.status === "queued" && jobRunner(job) === "worker" && workerOnline === false;
+  const label = waitingForDevice
+    ? t("รออุปกรณ์")
+    : waitingForWorker
+      ? t("รอ worker")
+      : jobStatusLabel(job.status, lang);
 
   return (
     <>
@@ -131,7 +138,7 @@ export function JobStatusMenu({
             <span className="job-chip-dot" data-status={job.status} aria-hidden="true" />
           )}
           <span aria-live="polite">
-            {label}
+            {t(preview ? "คิวตัวอย่าง" : "คิวงาน")} · {label}
             {progress}
           </span>
           <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" aria-hidden="true">
@@ -181,7 +188,7 @@ function JobProgressOverlay({
   const [samples, setSamples] = useState<{ progress: number; at: number }[]>([]);
   const lastId = useRef(job.id);
 
-  const shown = preview ? { ...job, status: "running", progress: 2, total: 4 } : job;
+  const shown = job;
 
   useEffect(() => {
     if (lastId.current !== shown.id) {
@@ -209,28 +216,19 @@ function JobProgressOverlay({
 
   const waitingForDevice =
     !preview && shown.status === "queued" && shown.execution_target === "device";
+  const runner = jobRunner(shown);
   const waitingForWorker =
-    !waitingForDevice && !preview && shown.status === "queued" && workerOnline === false;
-  const statusLabel = preview
-    ? t("คิวตัวอย่าง")
-    : waitingForDevice
-      ? t("รออุปกรณ์")
-      : waitingForWorker
-        ? t("รอ worker")
-        : jobStatusLabel(shown.status, lang);
+    runner === "worker" && shown.status === "queued" && workerOnline === false;
+  const statusLabel = waitingForDevice
+    ? t("รออุปกรณ์")
+    : waitingForWorker
+      ? t("รอ worker")
+      : jobStatusLabel(shown.status, lang);
   const keyword = (shown.payload?.keyword ?? shown.payload?.q ?? "").trim();
 
-  // The mockup has no worker; treat an unknown heartbeat as offline for the hint and
-  // discard rule. `job` keeps its real status even though `shown` fakes progress.
-  const workerOnlineShown = preview ? false : workerOnline === true;
-  const noWorker = !workerOnlineShown;
-  const showWorkerHint =
-    !waitingForDevice &&
-    (preview || workerOnline !== null) &&
-    (noWorker || shown.status === "queued");
-  // An unknown heartbeat cannot prove staleness; suppress Discard until the worker hint
-  // can explain the state. The mockup preview is exempt because it has no worker at all.
-  const discardable = (preview || workerOnline !== null) && canDiscard(job, workerOnlineShown);
+  const noWorker = workerOnline === false;
+  const showWorkerHint = runner === "worker" && workerOnline !== null && shown.status === "queued";
+  const discardable = canDiscard(job, workerOnline);
 
   return (
     <div className="job-overlay" id={id} role="status" aria-live="polite">
@@ -270,6 +268,9 @@ function JobProgressOverlay({
           {t("งานนี้จะเริ่มเมื่ออุปกรณ์ออนไลน์ — เปิดแอป TrendRail Agent ไว้")}
         </p>
       ) : null}
+      {runner === "inline-capable" && shown.status === "queued" ? (
+        <p className="job-overlay-hint">{t("เซิร์ฟเวอร์เริ่มงานนี้ได้โดยอัตโนมัติ")}</p>
+      ) : null}
       {showWorkerHint ? (
         <p className="job-overlay-hint">
           {noWorker ? (
@@ -291,7 +292,7 @@ function JobProgressOverlay({
         <Link href={JOBS_HREF} onClick={onClose}>
           {t("ดูงาน")}
         </Link>
-        {allowCancel && canCancel(shown) ? (
+        {!preview && allowCancel && canCancel(shown) ? (
           <form action={cancelActiveJob}>
             <input type="hidden" name="id" value={shown.id} />
             <SubmitButton className="btn btn-ghost">{t("ยกเลิก")}</SubmitButton>

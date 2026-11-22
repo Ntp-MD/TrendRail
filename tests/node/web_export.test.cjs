@@ -243,7 +243,7 @@ test("route returns paged CSV with export metadata and filters", async () => {
     "@/lib/workspaces/scoped": { requireWorkspacePermission: async () => {} },
   });
   const response = await GET(
-    new Request("https://example.test/api/export/analysis?q=SEO&source=youtube&sort=evil&dir=asc"),
+    new Request("https://example.test/api/export/analysis?q=SEO&source=youtube&sort=evil&dir=asc&savedSince=2026-11-01T00:00:00Z"),
   );
   assert.equal(response.headers.get("content-type"), "text/csv; charset=utf-8");
   assert.match(
@@ -256,6 +256,7 @@ test("route returns paged CSV with export metadata and filters", async () => {
   assert.equal(response.headers.get("x-trendrail-export-truncated"), "0");
   assert.equal(calls[0].state, "active");
   assert.equal(calls[0].q, "SEO");
+  assert.equal(calls[0].savedSince, "2026-11-01T00:00:00Z");
   assert.equal(calls[0].source, "youtube");
   // Unknown sort falls back to the All Items default (published descending).
   assert.equal(calls[0].sort, "published");

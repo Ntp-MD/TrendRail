@@ -11,11 +11,16 @@ import {
   isContentStyle,
 } from "@/lib/ai/provider";
 import { conclusionScopeKey, contentScopeKey, getConclusion, getContent } from "@/lib/ai/store";
+import { findingDraft } from "@/lib/analysis/finding-draft";
+import { findingDraftKey } from "@/lib/analysis/finding-draft-key";
+import { getAnalysis } from "@/lib/data/analysis-store";
 import { getSummary, sourceLabel } from "@/lib/data/live";
+import { researchItemsHref } from "@/lib/data/research-links";
 import { resolveScope } from "@/lib/data/scope";
 import { tr, trTemplate } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n-server";
-import { isWritable } from "@/lib/variant";
+import { MOCK_ANALYSIS_REVISION } from "@/lib/mock/previews";
+import { appVariant, isWritable } from "@/lib/variant";
 import { getWorkspaceContext } from "@/lib/workspaces/context";
 import { can } from "@/lib/workspaces/permissions";
 
@@ -42,6 +47,9 @@ export default async function IdeasPage({
     item?: string;
     style?: string;
     format?: string;
+    analysis?: string;
+    revision?: string;
+    finding?: string;
   }>;
 }) {
   const sp = await searchParams;
@@ -81,10 +89,36 @@ export default async function IdeasPage({
     sp.item && selectedStyle && selectedFormat
       ? { itemId: sp.item, style: selectedStyle, format: selectedFormat }
       : null;
-  const selectedDraft = selected
-    ? await getContent(contentScopeKey(selected.itemId, selected.style, selected.format))
-    : { draft: null as null, stored: false };
-
+  // Existing handoff links used formal/post before finding-specific revisions were introduced.
+  const legacyFinding = sp.item && sp.style === "formal" && sp.format === "post";
+  const revision = Number(sp.revision);
+  const fromAnalysis = Boolean(
+    sp.analysis && sp.finding && Number.isSafeInteger(revision) && revision > 0,
+  );
+  const requestedDraft = Boolean(sp.finding || sp.item);
+  let draftText: string | null = null;
+  if (fromAnalysis && sp.analysis && sp.finding) {
+    if (appVariant() === "mockup") {
+      const stored = await getAnalysis(sp.analysis, revision);
+      if (stored?.id === sp.analysis && stored.revision === revision)
+        draftText = findingDraft(stored.document, sp.finding);
+    } else {
+      draftText =
+        (await getContent(findingDraftKey(sp.analysis, revision, sp.finding))).draft?.draft ?? null;
+    }
+  } else if (legacyFinding && appVariant() === "mockup") {
+    const doc = MOCK_ANALYSIS_REVISION.document;
+    const finding = doc.findings.find((entry) => {
+      const first = doc.snapshots.find((snapshot) => entry.snapshotIds.includes(snapshot.id));
+      return (first?.itemId || first?.url) === sp.item;
+    });
+    if (finding) draftText = findingDraft(doc, finding.id);
+  } else if (selected || legacyFinding) {
+    const key = selected
+      ? contentScopeKey(selected.itemId, selected.style, selected.format)
+      : contentScopeKey(sp.item!, "formal", "post");
+    draftText = (await getContent(key)).draft?.draft ?? null;
+  }
   const byKeyword = new Map<string, typeof data.items>();
   for (const item of [...data.items].sort(
     (a, b) => (Number(b.score) || 0) - (Number(a.score) || 0),
@@ -109,6 +143,53 @@ export default async function IdeasPage({
       <h2 className="visually-hidden">
         <T th="ไอเดียคอนเทนต์" />
       </h2>
+      {requestedDraft && (
+        <section
+          className="card idea-result"
+          id="content-draft"
+          tabIndex={-1}
+          aria-labelledby="draft-title"
+        >
+          <div className="card-head">
+            <h3 id="draft-title">
+              {tr(lang, fromAnalysis || legacyFinding ? "ร่างจากข้อค้นพบ" : "ดราฟต์ AI")}
+            </h3>
+            {draftText && <CopyButton text={draftText} />}
+          </div>
+          {draftText ? (
+            <>
+              {selected && (
+                <p className="chart-note">
+                  {tr(lang, STYLE_LABEL[selected.style])} · {tr(lang, selected.format)}
+                </p>
+              )}
+              <p className="idea-result-text">{draftText}</p>
+              {selected && (
+                <p className="chart-note">
+                  <T th="AI ช่วยร่าง — ตรวจทานก่อนนำไปใช้ ไม่มีการเผยแพร่อัตโนมัติ" />
+                </p>
+              )}
+            </>
+          ) : (
+            <p role="status">
+              <T th="ไม่พบร่างนี้ในพื้นที่ทำงาน" />
+            </p>
+          )}
+          <div className="row-actions">
+            {fromAnalysis && (
+              <Link
+                className="btn btn-ghost"
+                href={`/live/analysis?${new URLSearchParams({ analysis: sp.analysis!, revision: String(revision) })}#finding-${encodeURIComponent(sp.finding!)}`}
+              >
+                <T th="กลับไปข้อค้นพบต้นทาง" />
+              </Link>
+            )}
+            <Link className="btn btn-ghost" href={`/live/ideas${scope.query}`}>
+              <T th="ดูไอเดียทั้งหมด" />
+            </Link>
+          </div>
+        </section>
+      )}
       <ContextBar
         action="/live/ideas"
         scope={scope}
@@ -245,29 +326,10 @@ export default async function IdeasPage({
                 {tr(lang, "AI แนะนำ")}: {aiSuggestions[index % aiSuggestions.length]}
               </p>
             ) : null}
-            {selected &&
-            selectedDraft.draft &&
-            items.some((row) => (row.id ?? row.url ?? row.title) === selected.itemId) ? (
-              <div className="card" style={{ marginTop: 10 }}>
-                <div className="card-head">
-                  <h4>
-                    {tr(lang, "ดราฟต์ AI")} · {tr(lang, STYLE_LABEL[selected.style])} ·{" "}
-                    {tr(lang, selected.format)}
-                  </h4>
-                  <CopyButton text={selectedDraft.draft.draft} />
-                </div>
-                <p style={{ whiteSpace: "pre-wrap", margin: "0 0 8px" }}>
-                  {selectedDraft.draft.draft}
-                </p>
-                <p className="chart-note" style={{ margin: 0 }}>
-                  <T th="AI ช่วยร่าง — ตรวจทานก่อนนำไปใช้ ไม่มีการเผยแพร่อัตโนมัติ" />
-                </p>
-              </div>
-            ) : null}
             <div className="card-head" style={{ marginTop: 10, marginBottom: 0 }}>
               <Link
                 className="btn btn-ghost"
-                href={`/live/items?keyword=${encodeURIComponent(keyword)}`}
+                href={researchItemsHref(scope.params, { keyword })}
                 style={{ padding: "6px 12px", fontSize: 12 }}
               >
                 {tr(lang, "เปิดในรายการทั้งหมด →")}

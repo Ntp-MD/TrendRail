@@ -251,7 +251,7 @@ export function IntegrationSetup({
                   aria-controls={`setup-how-${sourceId}`}
                   onClick={() => setHowOpen((open) => !open)}
                 >
-                  {t("วิธีตั้งค่า")}
+                  {t(howOpen ? "ซ่อนวิธีตั้งค่า" : "วิธีตั้งค่า")} ({help.steps.length})
                 </button>
                 <div className="setup-how-body" id={`setup-how-${sourceId}`} hidden={!howOpen}>
                   <ol>

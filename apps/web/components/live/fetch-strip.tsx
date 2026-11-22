@@ -1,12 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { type FormEvent, useRef, useState } from "react";
+import { type FormEvent, useActionState, useEffect, useRef, useState } from "react";
 
-import { enqueueFetch } from "@/app/live/actions";
-import { T, useT } from "@/components/i18n/language-provider";
+import { enqueueFetch, type FetchFailure } from "@/app/live/actions";
+import { T, useLang, useT } from "@/components/i18n/language-provider";
 import { SearchPendingOverlay } from "@/components/live/search-pending-overlay";
-import { type FetchSource, SOURCE_PIPELINE_NOTE } from "@/lib/data/sources";
+import { type FetchSource, SOURCE_PIPELINE_NOTE, sourceLabel } from "@/lib/data/sources";
+import { trTemplate } from "@/lib/i18n";
 import {
   formatRecentAge,
   type RecentSearch,
@@ -40,7 +41,48 @@ export function FetchStrip({
   }>;
 }) {
   const t = useT();
-  const [recents, setRecents] = useState<RecentSearch[]>(() => readRecentSearches());
+  const lang = useLang();
+  const [failure, submitAction, pending] = useActionState(enqueueFetch, null);
+  const [dismissed, setDismissed] = useState<FetchFailure | null>(null);
+  const error = failure !== dismissed ? failure : null;
+  const formRef = useRef<HTMLFormElement>(null);
+  const [keyword, setKeyword] = useState("");
+  const [profileId, setProfileId] = useState("");
+  const [mode, setMode] = useState("public");
+  const [fresh, setFresh] = useState("30");
+  const activeProfile =
+    !keyword.trim() && profiles.find((profile) => String(profile.id ?? profile.name) === profileId);
+  useEffect(() => {
+    if (!failure) return;
+    const form = formRef.current;
+    const field =
+      form?.querySelector<HTMLElement>(`[data-field="${failure.field}"]:not(:disabled)`) ??
+      form?.querySelector<HTMLElement>('[data-field="executionTarget"], [data-field="submit"]');
+    field?.focus();
+  }, [failure]);
+
+  function fieldProps(field: FetchFailure["field"]) {
+    return {
+      "data-field": field,
+      "aria-invalid": error?.field === field || undefined,
+      "aria-describedby": error?.field === field ? "fetch-error" : undefined,
+    };
+  }
+  function fieldError(field: FetchFailure["field"]) {
+    return error?.field === field ? (
+      <p id="fetch-error" className="status err" role="alert">
+        {t(error.message)}
+      </p>
+    ) : null;
+  }
+  const [sourceChoices, setSourceChoices] = useState<Record<string, boolean>>({});
+  const selectedCount = sources.filter(
+    (source) => sourceChoices[source.key] ?? source.defaultChecked,
+  ).length;
+  const [recents, setRecents] = useState<RecentSearch[]>([]);
+  useEffect(() => {
+    if (!preview) setRecents(readRecentSearches());
+  }, [preview]);
   const [target, setTarget] = useState("server");
   const [deviceId, setDeviceId] = useState(devices[0]?.id ?? "");
   const detailsRef = useRef<HTMLDetailsElement>(null);
@@ -74,12 +116,17 @@ export function FetchStrip({
   function fillRecent(keyword: string) {
     if (detailsRef.current) detailsRef.current.open = false;
     if (keywordRef.current) {
-      keywordRef.current.value = keyword;
+      setKeyword(keyword);
+      setDismissed(failure);
       keywordRef.current.focus();
     }
   }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    if (preview || pending) {
+      event.preventDefault();
+      return;
+    }
     setRecents(recordRecentSearch(String(new FormData(event.currentTarget).get("q") ?? "")));
   }
 
@@ -101,18 +148,30 @@ export function FetchStrip({
           <T th="เริ่มค้นหาด้วยตนเอง" />
         </span>
       </div>
-      <form className="fetch-main" action={enqueueFetch} onSubmit={handleSubmit}>
+      <form
+        ref={formRef}
+        className="fetch-main"
+        action={preview ? undefined : submitAction}
+        onSubmit={handleSubmit}
+        onReset={(event) => event.preventDefault()}
+        onChange={() => setDismissed(failure)}
+      >
         <SearchPendingOverlay />
         <div className="field">
           <label htmlFor="profileSel">
             <T th="ลูกค้า / โปรไฟล์" />
           </label>
-          <select id="profileSel" name="profile" defaultValue="">
+          <select
+            id="profileSel"
+            name="profile"
+            value={profileId}
+            onChange={(e) => setProfileId(e.target.value)}
+          >
             <option value="">
               <T th="Keyword ใหม่" />
             </option>
             {profiles.map((profile) => (
-              <option key={profile.id ?? profile.name} value={profile.id}>
+              <option key={profile.id ?? profile.name} value={profile.id ?? profile.name}>
                 {profile.name}
               </option>
             ))}
@@ -122,7 +181,17 @@ export function FetchStrip({
           <label htmlFor="q">
             <T th="คีย์เวิร์ด" />
           </label>
-          <input type="text" id="q" name="q" placeholder="Keyword…" ref={keywordRef} />
+          <input
+            {...fieldProps("q")}
+            type="text"
+            id="q"
+            name="q"
+            placeholder="Keyword…"
+            ref={keywordRef}
+            value={keyword}
+            onChange={(e) => setKeyword(e.target.value)}
+          />
+          {fieldError("q")}
           {preview || recents.length === 0 ? null : (
             <details ref={detailsRef} className="recent-pop" aria-label="Recent searches">
               <summary>
@@ -157,48 +226,62 @@ export function FetchStrip({
           )}
         </div>
         <div className="field">
-          <span className="field-label">Sources</span>
-          <details className="src-pop">
-            <summary>
-              <span style={{ whiteSpace: "nowrap" }}>
-                <T th="เลือกช่องทาง" />
-              </span>
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                aria-hidden="true"
-              >
-                <path d="M6 9l6 6 6-6" />
-              </svg>
-            </summary>
-            {/* biome-ignore lint/a11y/useSemanticElements: styled grouping div; fieldset would change layout */}
-            <div className="src-picker" role="group" aria-label="fetch sources">
-              {sources.map((source) => (
-                <label className="src-option" key={source.key}>
-                  <input
-                    type="checkbox"
-                    name="src"
-                    value={source.key}
-                    defaultChecked={source.defaultChecked}
-                  />
-                  <SourceIcon source={source.key} />
-                  <span className="src-main">
-                    <span className="src-name">{source.label}</span>
-                    <span className="src-detail">{source.detail}</span>
-                  </span>
-                </label>
-              ))}
-              <p className="src-note">
-                <T th={SOURCE_PIPELINE_NOTE} />
-              </p>
+          <span className="field-label">
+            <T th="แหล่งข่าว" />
+          </span>
+          {activeProfile ? (
+            <div className="profile-source-list">
+              <small>{t("ใช้แหล่งข่าวของโปรไฟล์")}</small>
+              <span>{activeProfile.sources?.map(sourceLabel).join(", ") || t("ไม่ระบุ")}</span>
             </div>
-          </details>
+          ) : (
+            <details className="src-pop">
+              <summary {...fieldProps("sources")}>
+                <span style={{ whiteSpace: "nowrap" }}>
+                  {trTemplate(lang, "เลือกแล้ว {count} ช่องทาง", { count: String(selectedCount) })}
+                </span>
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  aria-hidden="true"
+                >
+                  <path d="M6 9l6 6 6-6" />
+                </svg>
+              </summary>
+              {/* biome-ignore lint/a11y/useSemanticElements: styled grouping div; fieldset would change layout */}
+              <div className="src-picker" role="group" aria-label={t("เลือกช่องทาง")}>
+                {sources.map((source) => (
+                  <label className="src-option" key={source.key}>
+                    <input
+                      type="checkbox"
+                      name="src"
+                      value={source.key}
+                      checked={sourceChoices[source.key] ?? source.defaultChecked}
+                      onChange={(event) => {
+                        const checked = event.currentTarget.checked;
+                        setSourceChoices((choices) => ({ ...choices, [source.key]: checked }));
+                      }}
+                    />
+                    <SourceIcon source={source.key} />
+                    <span className="src-main">
+                      <span className="src-name">{source.label}</span>
+                      <span className="src-detail">{source.detail}</span>
+                    </span>
+                  </label>
+                ))}
+                <p className="src-note">
+                  <T th={SOURCE_PIPELINE_NOTE} />
+                </p>
+              </div>
+            </details>
+          )}
+          {fieldError("sources")}
         </div>
         <div className="field">
           <label htmlFor="fetchMode">Mode</label>
-          <select id="fetchMode" name="mode" defaultValue="public">
+          <select id="fetchMode" name="mode" value={mode} onChange={(e) => setMode(e.target.value)}>
             <option value="public">Public</option>
             <option value="session">Login session</option>
           </select>
@@ -210,6 +293,7 @@ export function FetchStrip({
                 <T th="ตำแหน่งที่รัน" />
               </label>
               <select
+                {...fieldProps("executionTarget")}
                 id="executionTarget"
                 name="executionTarget"
                 value={target}
@@ -222,12 +306,14 @@ export function FetchStrip({
                   <T th="รันบนอุปกรณ์ของฉัน" />
                 </option>
               </select>
+              {fieldError("executionTarget")}
             </div>
             <div className="field">
               <label htmlFor="deviceId">
                 <T th="เลือกอุปกรณ์" />
               </label>
               <select
+                {...fieldProps("deviceId")}
                 id="deviceId"
                 name="deviceId"
                 value={deviceId}
@@ -244,6 +330,7 @@ export function FetchStrip({
                   );
                 })}
               </select>
+              {fieldError("deviceId")}
             </div>
             {target === "device" ? (
               <>
@@ -266,7 +353,12 @@ export function FetchStrip({
         ) : null}
         <div className="field">
           <label htmlFor="freshDays">Fresh</label>
-          <select id="freshDays" name="fresh" defaultValue="30">
+          <select
+            id="freshDays"
+            name="fresh"
+            value={fresh}
+            onChange={(e) => setFresh(e.target.value)}
+          >
             <option value="1">
               <T th="1 วัน" />
             </option>
@@ -287,9 +379,16 @@ export function FetchStrip({
             </option>
           </select>
         </div>
-        <button className="btn btn-ghost fetch-btn" type="submit" disabled={!enabled}>
+        <button
+          {...fieldProps("submit")}
+          className="btn btn-ghost fetch-btn"
+          type="submit"
+          disabled={!enabled || pending}
+        >
           Search Now
         </button>
+        {fieldError("submit")}
+        {!deviceAgentEnabled && (fieldError("deviceId") || fieldError("executionTarget"))}
       </form>
       <div className="status" role="status" aria-live="polite">
         {preview ? (

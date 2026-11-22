@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { itemReturnHref } from "@/lib/data/item-return";
 
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { flashToast } from "@/lib/toast";
@@ -125,7 +126,7 @@ export async function purgeItem(id: string): Promise<void> {
   revalidatePath("/live/trash");
 }
 
-export async function updateItem(id: string, form: FormData): Promise<void> {
+export async function updateItem(id: string, view: string, form: FormData): Promise<void> {
   assertWritable();
   await requireWorkspacePermission("items.manage");
   const scope = await writeScope();
@@ -143,7 +144,7 @@ export async function updateItem(id: string, form: FormData): Promise<void> {
   if (error) throw new Error(error.message);
   await flashToast("Item updated");
   revalidatePath("/live/items");
-  redirect("/live/items");
+  redirect(itemReturnHref(id, view));
 }
 
 function ids(form: FormData): string[] {

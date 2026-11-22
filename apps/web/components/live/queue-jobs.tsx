@@ -1,11 +1,12 @@
 "use client";
 
+import Link from "next/link";
 import { Fragment, useEffect, useId, useState } from "react";
 
 import type { RecentJob } from "@/lib/data/jobs";
 import { sourceLabel } from "@/lib/data/sources";
 import { type Lang, tr } from "@/lib/i18n";
-import { canCancel, canDiscard } from "@/lib/job-feedback";
+import { canCancel, canDiscard, jobHref } from "@/lib/job-feedback";
 
 type PerSourceEntry = NonNullable<NonNullable<RecentJob["payload"]>["perSource"]>[string];
 
@@ -62,7 +63,6 @@ const DEVICE_ERROR_REASON: Record<string, string> = {
   interrupted: "งานถูกขัดจังหวะ",
 };
 
-const DEVICE_DONE_NEXT = "ดูผลลัพธ์";
 const DEVICE_RETRY_NEXT = "กดค้นหาอีกครั้งเพื่อเริ่มงานใหม่";
 const DEVICE_FAILED_NEXT = "เปิดแอป TrendRail Agent แล้วลองอีกครั้ง";
 
@@ -88,7 +88,6 @@ function nextActionOf(job: RecentJob, lang: Lang): string | null {
   if (job.status === "queued" && job.device_wait) {
     return tr(lang, DEVICE_WAIT_NEXT[job.device_wait] ?? "");
   }
-  if (job.status === "done") return tr(lang, DEVICE_DONE_NEXT);
   if (job.status === "cancelled") return tr(lang, DEVICE_RETRY_NEXT);
   if (job.status === "error") return tr(lang, DEVICE_FAILED_NEXT);
   return null;
@@ -149,12 +148,15 @@ export function QueueJobs({
   lang: Lang;
   preview: boolean;
   canManage: boolean;
-  workerOnline: boolean;
+  workerOnline: boolean | null;
   cancelAction: JobAction;
   discardAction: JobAction;
 }) {
   const idPrefix = useId();
-  const [expanded, setExpanded] = useState<Set<number>>(() => new Set());
+  const [expanded, setExpanded] = useState<Set<number>>(() => {
+    const running = jobs.find((job) => job.status === "running" && sourcesOf(job).length);
+    return new Set(running ? [running.id] : []);
+  });
   const [now, setNow] = useState(0);
 
   const hasRunningSource = jobs.some((job) =>
@@ -177,15 +179,15 @@ export function QueueJobs({
   }
 
   return (
-    <table>
+    <table className="queue-table">
       <thead>
         <tr>
-          <th scope="col">Job</th>
+          <th scope="col">{tr(lang, "งาน")}</th>
           <th scope="col">{tr(lang, "ประเภทงาน")}</th>
-          <th scope="col">Status</th>
-          <th scope="col">Progress</th>
-          <th scope="col">Error</th>
-          <th scope="col">Actions</th>
+          <th scope="col">{tr(lang, "สถานะ")}</th>
+          <th scope="col">{tr(lang, "ความคืบหน้า")}</th>
+          <th scope="col">{tr(lang, "ผิดพลาด")}</th>
+          <th scope="col">{tr(lang, "จัดการ")}</th>
         </tr>
       </thead>
       <tbody>
@@ -201,20 +203,29 @@ export function QueueJobs({
             <Fragment key={job.id}>
               <tr className="job-summary-row" data-target={job.execution_target ?? "server"}>
                 <td>
-                  <button
-                    className="job-expand"
-                    type="button"
-                    aria-expanded={expanded.has(job.id)}
-                    aria-controls={detailId}
-                    onClick={() => toggle(job.id)}
-                  >
-                    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true">
-                      <path d="m6 4 4 4-4 4" />
-                    </svg>
-                    #{job.id}
-                  </button>
+                  {sources.length ? (
+                    <button
+                      className="job-expand"
+                      type="button"
+                      aria-expanded={expanded.has(job.id)}
+                      aria-controls={detailId}
+                      onClick={() => toggle(job.id)}
+                    >
+                      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true">
+                        <path d="m6 4 4 4-4 4" />
+                      </svg>
+                      #{job.id} · {tr(lang, "แหล่งข่าว")} ({sources.length})
+                    </button>
+                  ) : (
+                    <span>#{job.id}</span>
+                  )}
                 </td>
-                <td>{tr(lang, JOB_KIND[job.kind] ?? "งานเก็บข้อมูล")}</td>
+                <td>
+                  {tr(lang, JOB_KIND[job.kind] ?? "งานเก็บข้อมูล")}
+                  {job.payload?.keyword || job.payload?.q ? (
+                    <small className="queue-keyword">{job.payload.keyword || job.payload.q}</small>
+                  ) : null}
+                </td>
                 <td>
                   <span className="queue-job-status" data-status={job.status}>
                     {statusLabelOf(job, lang)}
@@ -227,9 +238,22 @@ export function QueueJobs({
                       {nextAction}
                     </span>
                   ) : null}
+                  {job.status === "done" &&
+                    (job.kind === "fetch" || job.kind === "refresh_views") && (
+                      <Link className="queue-results" href={jobHref(job)}>
+                        {tr(lang, "ดูผลลัพธ์")} →
+                      </Link>
+                    )}
                 </td>
-                <td>{job.total > 0 ? `${job.progress}/${job.total}` : "—"}</td>
-                <td className="job-error" title={errorText ?? undefined}>
+                <td data-label={tr(lang, "ความคืบหน้า")}>
+                  {job.total > 0 ? `${job.progress}/${job.total}` : "—"}
+                </td>
+                <td
+                  className="job-error"
+                  data-empty={!errorText}
+                  data-label={tr(lang, "ผิดพลาด")}
+                  title={errorText ?? undefined}
+                >
                   {errorText ?? "—"}
                 </td>
                 <td>
@@ -241,7 +265,7 @@ export function QueueJobs({
                       >
                         <input type="hidden" name="id" value={job.id} />
                         <button className="mini-btn danger" type="submit" disabled={preview}>
-                          Cancel
+                          {tr(lang, "ยกเลิก")}
                         </button>
                       </form>
                     ) : null}

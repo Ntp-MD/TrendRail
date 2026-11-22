@@ -4,24 +4,23 @@ import { getBusinessProfile } from "@/lib/ai/store";
 import { getAnalysis, listAnalyses } from "@/lib/data/analysis-store";
 import { queryItems } from "@/lib/data/items-query";
 import { getLang } from "@/lib/i18n-server";
-import { isWritable } from "@/lib/variant";
+import { appVariant, isWritable } from "@/lib/variant";
+import { getWorkspaceContext } from "@/lib/workspaces/context";
+import { can } from "@/lib/workspaces/permissions";
 
 export const dynamic = "force-dynamic";
 
 type Params = { analysis?: string | string[]; revision?: string | string[] };
 
-export default async function AnalysisPage({
-  searchParams,
-}: {
-  searchParams?: Promise<Params>;
-}) {
+export default async function AnalysisPage({ searchParams }: { searchParams?: Promise<Params> }) {
   const params = searchParams ? await searchParams : {};
   const lang = await getLang();
-  const [analyses, items, ads, profile] = await Promise.all([
+  const [analyses, items, ads, profile, workspace] = await Promise.all([
     listAnalyses(),
     queryItems({ state: "active", pageSize: 60 }),
     queryItems({ state: "active", source: "fbads", pageSize: 60 }),
     getBusinessProfile(),
+    getWorkspaceContext(),
   ]);
   const context = profile
     ? {
@@ -39,7 +38,9 @@ export default async function AnalysisPage({
     ? await getAnalysis(requested, requestedRevision > 0 ? requestedRevision : undefined)
     : null;
 
-  const candidates = [...items.items, ...ads.items].map((item) => ({
+  const candidates = [
+    ...new Map([...items.items, ...ads.items].map((item) => [item.id ?? item.url, item])).values(),
+  ].map((item) => ({
     id: item.id ?? item.url,
     channel: String(item.source ?? "unknown"),
     url: String(item.url ?? ""),
@@ -57,7 +58,14 @@ export default async function AnalysisPage({
       <h2 className="sr-only">
         <T th="พื้นที่ทำงานวิเคราะห์" />
       </h2>
+      {requested && !stored && (
+        <p className="notice" role="status">
+          <T th="ไม่พบเวอร์ชันการวิเคราะห์ที่ขอในพื้นที่ทำงานนี้" />
+        </p>
+      )}
       <Workbench
+        key={`${stored?.id ?? "new"}:${stored?.revision ?? 0}`}
+        fixturePreview={appVariant() === "mockup"}
         lang={lang}
         candidates={candidates}
         analyses={analyses}
@@ -65,9 +73,16 @@ export default async function AnalysisPage({
         initialRevision={stored?.revision ?? 0}
         initialDocument={stored?.document ?? null}
         confirmedContext={stored?.document?.context ?? context}
-        writable={isWritable()}
+        writable={
+          isWritable() &&
+          (!workspace.enabled ||
+            can(
+              workspace.workspace?.role ?? null,
+              "items.manage",
+              workspace.workspace?.isOwner ?? false,
+            ))
+        }
       />
     </section>
   );
 }
-

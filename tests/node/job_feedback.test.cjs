@@ -19,6 +19,7 @@ function load(relativePath, mocks = {}) {
   loaded.paths = module.paths;
   loaded.require = (id) => {
     if (Object.hasOwn(mocks, id)) return mocks[id];
+    if (id === "@/lib/data/sources") return load("apps/web/lib/data/sources.ts");
     return require(id);
   };
   loaded._compile(compiled, filename);
@@ -67,7 +68,9 @@ test("done job is not actionable", () => {
 });
 
 test("queued job with offline worker is discardable", () => {
-  assert.equal(canDiscard({ status: "queued" }, false), true);
+  assert.equal(canDiscard({ kind: "collect", status: "queued" }, false), true);
+  assert.equal(canDiscard(job({ status: "queued", payload: { q: "AI", sources: ["gnews"] }}), false), false);
+  assert.equal(canDiscard(job({ status: "queued", execution_target: "device" }), false), false);
 });
 
 test("queued job with online worker is not discardable", () => {
@@ -122,10 +125,10 @@ test("toast copy reports completion, cancellation and errors", () => {
 });
 
 test("toast links back to the affected scope", () => {
-  assert.equal(jobHref(job()), "/live?keyword=Nvidia");
+  assert.equal(jobHref(job()), "/live/items?keyword=Nvidia");
   assert.equal(jobHref(job({ kind: "refresh_views" })), "/live/items?keyword=Nvidia");
   assert.equal(jobHref(job({ kind: "collect", payload: { keyword: "Nvidia" } })), "/live/settings");
-  assert.equal(jobHref(job({ kind: "fetch", payload: null })), "/live");
+  assert.equal(jobHref(job({ kind: "fetch", payload: null })), "/live/items");
 });
 
 test("polling endpoints project jobs to the fields the chip and toast read", async () => {
@@ -181,4 +184,22 @@ test("both polling routes slim the job payload", () => {
   ]) {
     assert.match(fs.readFileSync(path.join(ROOT, route), "utf8"), /slimFeedbackJob/);
   }
+});
+
+test("collection guidance follows the sources remaining at each stage", () => {
+  const fetch = (sources) => job({ payload: { q: "AI", sources } });
+  assert.equal(feedback.jobRunner(fetch(["gnews"])), "inline-capable");
+  assert.equal(feedback.jobRunner(fetch(["youtube", "tiktok"])), "inline-capable");
+  assert.equal(feedback.jobRunner(fetch(["tiktok"])), "worker");
+  assert.equal(feedback.jobRunner({ ...fetch(["tiktok"]), execution_target: "device" }), "device");
+  assert.equal(feedback.jobRunner(job({ payload: null })), "unknown");
+  assert.equal(feedback.jobRunner(job({ payload: { profile_id: "client" } })), "worker");
+  const projected = feedback.slimFeedbackJob(fetch(["youtube"]));
+  assert.equal(feedback.jobRunner(projected), "inline-capable");
+});
+
+test("result links preserve a profile or an explicit keyword, including reserved characters", () => {
+  const profile = job({ payload: { profile_id: "client & B" } });
+  assert.equal(jobHref(feedback.slimFeedbackJob(profile)), "/live/items?profile=client%20%26%20B");
+  assert.equal(jobHref(job({payload: {q: "C++", profile_id: "client"}})), "/live/items?keyword=C%2B%2B");
 });

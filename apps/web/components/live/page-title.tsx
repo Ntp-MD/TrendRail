@@ -1,9 +1,9 @@
 "use client";
 
-import { usePathname, useSearchParams } from "next/navigation";
-
+import { useSearchParams } from "next/navigation";
 import { useT } from "@/components/i18n/language-provider";
 import { resolveSettingsSection, type SettingsSection } from "@/lib/settings-section";
+import { useDashboardPath } from "./use-dashboard-path";
 
 const TITLES: [string, string][] = [
   ["/live/sources", "การเชื่อมต่อข้อมูล"],
@@ -34,7 +34,7 @@ const SETTINGS_SECTION_TITLES: Record<SettingsSection, string> = {
 /** Page name in the topbar so the shell says where you are. */
 export function PageTitle() {
   const t = useT();
-  const path = usePathname();
+  const path = useDashboardPath();
   const params = useSearchParams();
   const base = TITLES.find(([href]) => path === href || path.startsWith(`${href}/`))?.[1];
   const section =

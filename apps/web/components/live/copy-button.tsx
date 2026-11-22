@@ -8,25 +8,31 @@ import { useT } from "@/components/i18n/language-provider";
 export function CopyButton({ text }: { text: string }) {
   const t = useT();
   const [copied, setCopied] = useState(false);
+  const [blocked, setBlocked] = useState(false);
 
   async function copy() {
+    setBlocked(false);
     try {
       await navigator.clipboard.writeText(text);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
-      // Clipboard may be blocked; the draft text stays selectable.
+      setCopied(false);
+      setBlocked(true);
     }
   }
 
   return (
-    <button
-      className="btn btn-ghost"
-      type="button"
-      style={{ padding: "6px 12px", fontSize: 12 }}
-      onClick={copy}
-    >
-      {copied ? t("คัดลอกแล้ว") : t("คัดลอกดราฟต์")}
-    </button>
+    <>
+      <button
+        className="btn btn-ghost"
+        type="button"
+        style={{ padding: "6px 12px", fontSize: 12 }}
+        onClick={copy}
+      >
+        {copied ? t("คัดลอกแล้ว") : t("คัดลอกดราฟต์")}
+      </button>
+      {blocked && <small role="status">{t("คัดลอกไม่ได้ เลือกข้อความแล้วคัดลอกด้วยตนเอง")}</small>}
+    </>
   );
 }

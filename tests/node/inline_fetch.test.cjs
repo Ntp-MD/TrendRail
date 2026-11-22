@@ -19,6 +19,7 @@ function load(relativePath, mocks = {}) {
   loaded.paths = module.paths;
   loaded.require = (id) => {
     if (Object.hasOwn(mocks, id)) return mocks[id];
+    if (id === "@/lib/data/sources") return load("apps/web/lib/data/sources.ts");
     if (id === "server-only") return {};
     return require(id);
   };
@@ -229,7 +230,7 @@ test("keyword plus profile dispatches the keyword scope consistently", async () 
   form.set("fresh", "30");
   form.append("src", "youtube");
 
-  await assert.rejects(actions.enqueueFetch(form), /REDIRECT:\/live\?job=41/);
+  await assert.rejects(actions.enqueueFetch(null, form), /REDIRECT:\/live\?job=41/);
   assert.equal(calls.jobs.length, 1);
   assert.equal(calls.jobs[0].profile_id, undefined);
   assert.equal(calls.jobs[0].q, "SEO");
@@ -246,7 +247,7 @@ test("a profile without a keyword queues the profile scope for the worker", asyn
   form.set("fresh", "30");
   form.append("src", "youtube");
 
-  await assert.rejects(actions.enqueueFetch(form), /REDIRECT:\/live\?job=41/);
+  await assert.rejects(actions.enqueueFetch(null, form), /REDIRECT:\/live\?job=41/);
   assert.equal(calls.jobs[0].profile_id, "profile-1");
   assert.equal(calls.jobs[0].q, undefined);
   assert.equal(afterCallbacks.length, 0, "profile collection stays with the worker");

@@ -1,4 +1,5 @@
 import "server-only";
+import { isInlineSource } from "@/lib/data/sources";
 
 import { logEvent } from "@/lib/log-event";
 import { supabaseAdmin } from "@/lib/supabase/server";
@@ -18,9 +19,6 @@ import { type CollectedItem, collectGnews, collectYoutube } from "./sources";
  * function. If any were selected they are written back into the payload and the job is
  * returned to `queued`, so the external Node worker picks them up exactly as before.
  */
-
-/** Channels the Vercel inline collector can run (stdlib fetch + parse, no browser). */
-const INLINE_SOURCES = new Set(["youtube", "gnews"]);
 
 /**
  * Matches the worker lease default: long enough that a slow collect is never re-claimed,
@@ -102,8 +100,8 @@ export async function runInlineFetch(scope: InlineFetchScope): Promise<void> {
   if (scope.executionTarget === "device") return;
   const { jobId, q, workspaceId, ownerId } = scope;
   const selected = scope.sources.length ? scope.sources : ["youtube"];
-  const inlineSources = selected.filter((source) => INLINE_SOURCES.has(source));
-  const workerSources = selected.filter((source) => !INLINE_SOURCES.has(source));
+  const inlineSources = selected.filter(isInlineSource);
+  const workerSources = selected.filter((source) => !isInlineSource(source));
 
   // Pure-Playwright selection: nothing to do inline; the external worker owns this job.
   if (!inlineSources.length) return;

@@ -1,11 +1,12 @@
 import Link from "next/link";
 import { T } from "@/components/i18n/language-provider";
-import { Bars, LineChart } from "@/components/live/charts";
+import { LineChart } from "@/components/live/charts";
 import { ContextBar } from "@/components/live/context-bar";
 import { FetchStrip } from "@/components/live/fetch-strip";
 import { GetStartedCard } from "@/components/live/get-started";
 import { formatScore, ItemRows } from "@/components/live/item-rows";
 import { NewSinceVisit } from "@/components/live/new-since";
+import { OverviewBrief } from "@/components/live/overview-brief";
 import { SubmitButton } from "@/components/submit-button";
 import { isDeviceAgentEnabled } from "@/lib/agent/config";
 import { listDevicesForSession } from "@/lib/agent/devices";
@@ -13,6 +14,7 @@ import { generateConclusion, generateSwotAction, regenerateConclusion } from "@/
 import { conclusionScopeKey, getBusinessProfile, getConclusion, getSwot } from "@/lib/ai/store";
 import { isDeviceOnline } from "@/lib/data/jobs";
 import { getSummary, listProfiles, sourceLabel } from "@/lib/data/live";
+import { researchItemsHref } from "@/lib/data/research-links";
 import { resolveScope } from "@/lib/data/scope";
 import { getSourceConnections, pickerSources } from "@/lib/data/source-connections";
 import { getStartProgress } from "@/lib/get-started";
@@ -83,7 +85,7 @@ export default async function OverviewPage({
   if (days) scopeParams.set("days", String(days));
   if (scope.profile) scopeParams.set("profile", String(scope.profile.id ?? scope.profile.name));
   const scopeQuery = scopeParams.size ? `?${scopeParams}` : "";
-  const itemsHref = `/live/items${scopeQuery}`;
+  const itemsHref = researchItemsHref(scope.params);
   const termsHref = `/live/terms${scopeQuery}`;
   const ideasHref = `/live/ideas${scopeQuery}`;
 
@@ -94,18 +96,13 @@ export default async function OverviewPage({
   }
   if (platform !== "all") exportParams.set("source", platform);
   if (days) {
-    const from = new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10);
-    exportParams.set("from", from);
+    exportParams.set("savedSince", new Date(Date.now() - days * 86_400_000).toISOString());
   }
   const exportQuery = exportParams.size ? `?${exportParams}` : "";
   const csvHref = `/api/export/items${exportQuery}`;
   const aiHref = `/api/export/analysis${exportQuery}`;
 
   const sources = Object.entries(data.bySource).sort((a, b) => b[1] - a[1]);
-  const share: [string, number][] = sources;
-  const compact = (value: number) =>
-    new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 }).format(value);
-
   const keywordOptions = [
     ...new Set([
       ...scope.profiles.flatMap((row) => row.keywords ?? []),
@@ -206,34 +203,31 @@ export default async function OverviewPage({
     const params = new URLSearchParams(scopeParams);
     if (next !== "all") params.set("platform", next);
     const query = params.toString();
-    return `/live${query ? `?${query}` : ""}`;
+    return `/live${query ? `?${query}` : ""}#overview-featured`;
   }
 
-  return (
-    <section className="page active" id="page-overview">
-      <h2 className="visually-hidden">
-        <T th="ภาพรวม" />
-      </h2>
-      <FetchStrip
-        sources={pickerList}
-        profiles={profiles}
-        enabled={writable}
-        preview={preview}
-        devices={pairedDevices}
-        deviceAgentEnabled={deviceAgentEnabled}
-      />
-      {sp.error === "keyword" ? (
-        <div className="status err">
-          <T th="กรุณาพิมพ์ keyword ก่อนกดค้นหา" />
-        </div>
-      ) : null}
-      {sp.error === "jobs_table" ? (
-        <div className="status err">
-          <T th="ยังไม่มีตาราง jobs — ให้รัน migration 20261111000000_jobs.sql" />
-        </div>
-      ) : null}
+  const canCollect =
+    writable &&
+    (!workspaceContext.enabled ||
+      can(
+        workspaceContext.workspace?.role ?? null,
+        "collect.run",
+        workspaceContext.workspace?.isOwner ?? false,
+      ));
+  const controls = (
+    <>
+      <div id="overview-collect" tabIndex={-1}>
+        <FetchStrip
+          sources={pickerList}
+          profiles={profiles}
+          enabled={canCollect}
+          preview={preview}
+          devices={pairedDevices}
+          deviceAgentEnabled={deviceAgentEnabled}
+        />
+      </div>
 
-      <div className="overview-filters">
+      <div className="overview-filters" id="overview-filters" tabIndex={-1}>
         <h3>
           <T th="ตัวกรองข้อมูล" />
         </h3>
@@ -267,39 +261,28 @@ export default async function OverviewPage({
           </div>
         </div>
       </div>
+    </>
+  );
 
-      <dl className="snapshot-stats overview-stats">
-        <div className="snapshot-stat">
-          <dt>
-            <T th="รายการทั้งหมด" />
-          </dt>
-          <dd>{data.total.toLocaleString("en-US")}</dd>
-        </div>
-        <div className="snapshot-stat">
-          <dt>
-            <T th="คีย์เวิร์ด" />
-          </dt>
-          <dd>{data.keywords.toLocaleString("en-US")}</dd>
-        </div>
-        <div className="snapshot-stat">
-          <dt>
-            <T th="แหล่งข่าว" />
-          </dt>
-          <dd>{sources.length}</dd>
-        </div>
-        <div className="snapshot-stat">
-          <dt>
-            <T th="ยอดวิวรวม" />
-          </dt>
-          <dd>{compact(data.metrics.views)}</dd>
-        </div>
-      </dl>
-
-      <NewSinceVisit items={slimItems} scopeKey={scopeKey} />
-      <GetStartedCard progress={startProgress} />
+  return (
+    <section className="page active" id="page-overview">
+      <h2 className="visually-hidden">
+        <T th="ภาพรวม" />
+      </h2>
+      <OverviewBrief
+        data={data}
+        latest={latest[0]}
+        sources={sources}
+        itemsHref={itemsHref}
+        filters={`${scope.keyword || scope.profile?.name || tr(lang, "ทุกคีย์เวิร์ด")} · ${days ? trTemplate(lang, "{count} วัน", { count: String(days) }) : tr(lang, "ทุกช่วงเวลา")}`}
+        scoped={Boolean(q || scope.profile || days)}
+        collect={canCollect || preview}
+        lang={lang}
+      />
+      {!data.total && controls}
 
       <div className="bottom overview-content">
-        <div className="card overview-featured">
+        <div className="card overview-featured" id="overview-featured">
           <div className="tbl-head">
             <h3>
               {tr(lang, "รายการเด่น")} ({top.length} / {data.total.toLocaleString("en-US")}
@@ -326,7 +309,11 @@ export default async function OverviewPage({
             </nav>
             <Link
               className="btn btn-ghost"
-              href={itemsHref}
+              href={researchItemsHref(scope.params, {
+                source: platform === "all" ? "" : platform,
+                sort: "score",
+                dir: "desc",
+              })}
               style={{ padding: "6px 12px", fontSize: 12 }}
             >
               <T th="ดูทั้งหมด →" />
@@ -359,10 +346,16 @@ export default async function OverviewPage({
             <div className="terms">
               {data.topTerms.length ? (
                 data.topTerms.map(([word, count]) => (
-                  <span className="term" key={word}>
+                  <Link
+                    prefetch={false}
+                    className="term"
+                    key={word}
+                    href={researchItemsHref(scope.params, { q: word })}
+                    aria-label={trTemplate(lang, "ดูรายการที่มีคำว่า {word}", { word })}
+                  >
                     {word}
                     <b>{count}</b>
-                  </span>
+                  </Link>
                 ))
               ) : (
                 <div className="empty">
@@ -406,6 +399,9 @@ export default async function OverviewPage({
         </div>
       </div>
 
+      <NewSinceVisit items={slimItems} scopeKey={scopeKey} />
+      {data.total > 0 && controls}
+      <GetStartedCard progress={startProgress} />
       <div className="overview-analysis">
         <div className="card analysis-card">
           <div className="card-head">
@@ -560,22 +556,6 @@ export default async function OverviewPage({
               <T th="ยังไม่มี SWOT ในขอบเขตนี้ — กดวิเคราะห์ SWOT เพื่อเริ่มต้น" />
             </div>
           )}
-        </div>
-      </div>
-
-      <div className="mid">
-        <div className="card chart-card">
-          <div className="card-head">
-            <h3>
-              <T th="จำนวนรายการตามแหล่งข่าว" />
-            </h3>
-            <span className="chart-note">
-              {trTemplate(lang, "{count} รายการ", { count: data.total.toLocaleString("en-US") })} ·{" "}
-              {compact(data.metrics.plays)} <T th="เพลย์" /> · {compact(data.metrics.likes)}{" "}
-              <T th="ไลก์" />
-            </span>
-          </div>
-          <Bars share={share} lang={lang} />
         </div>
       </div>
 

@@ -10,6 +10,7 @@ const copy = loadTsModule(path.join(ROOT, "apps/web/lib/agent/pairing-copy.ts"))
 const i18n = loadTsModule(path.join(ROOT, "apps/web/lib/i18n.ts"));
 const feedback = loadTsModule(path.join(ROOT, "apps/web/lib/job-feedback.ts"), {
   "@/lib/i18n": i18n,
+  "@/lib/data/sources": loadTsModule(path.join(ROOT, "apps/web/lib/data/sources.ts")),
 });
 
 test("pairing errors map to sentences instead of raw codes", () => {

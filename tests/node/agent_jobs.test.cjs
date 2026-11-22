@@ -24,6 +24,7 @@ function load(relativePath, mocks = {}) {
   loaded.paths = module.paths;
   loaded.require = (id) => {
     if (Object.hasOwn(mocks, id)) return mocks[id];
+    if (id === "@/lib/data/sources") return load("apps/web/lib/data/sources.ts");
     if (id === "server-only") return {};
     return moduleRequire(id);
   };

@@ -279,6 +279,7 @@ test("getJob selects the lease fields the overlay discard rule reads", async () 
   const select = state.selects.find((entry) => entry.table === "jobs");
   assert.ok(select, "expected a jobs select");
   assert.match(select.columns, /lease_until/);
+  assert.match(select.columns, /execution_target/);
   assert.match(select.columns, /cancel_requested/);
 });
 

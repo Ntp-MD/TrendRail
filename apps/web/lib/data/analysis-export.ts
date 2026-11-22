@@ -7,6 +7,7 @@ export const ANALYSIS_MAX_ROWS = 10_000;
 export type AnalysisSort = "score" | "published" | "created_at" | "source" | "title";
 
 export type AnalysisScope = {
+  savedSince?: string;
   q: string;
   keyword?: string;
   keywords?: string[];
@@ -116,6 +117,7 @@ export function analysisGuide(ctx: AnalysisGuide): string {
     ["Keyword scope", scope.keyword || (scope.keywords ?? []).join(", ") || "(all keywords)"],
     ["Source", scope.source || "(all sources)"],
     ["Published from", scope.from || "(open)"],
+    ...(scope.savedSince ? [["Collected since", scope.savedSince]] : []),
     ["Published to", scope.to || "(open)"],
     ["Order", `${scope.sort} ${scope.dir === "asc" ? "ascending" : "descending"}`],
   ]

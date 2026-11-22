@@ -1,10 +1,7 @@
 import "server-only";
 
 import type { AnalysisDocument } from "@/lib/analysis/document";
-import {
-  MOCK_ANALYSES,
-  MOCK_ANALYSIS_REVISION,
-} from "@/lib/mock/previews";
+import { MOCK_ANALYSES, MOCK_ANALYSIS_REVISION } from "@/lib/mock/previews";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { appVariant } from "@/lib/variant";
 import { activeWorkspaceId, writeScope } from "@/lib/workspaces/scoped";
@@ -54,6 +51,11 @@ export async function listAnalyses(): Promise<AnalysisSummary[]> {
 /** Open one revision by analysis ID; a foreign workspace cannot read it. */
 export async function getAnalysis(id: string, revision?: number): Promise<StoredAnalysis | null> {
   if (appVariant() === "mockup") {
+    if (
+      id !== MOCK_ANALYSIS_REVISION.id ||
+      (revision !== undefined && revision !== MOCK_ANALYSIS_REVISION.revision)
+    )
+      return null;
     return {
       ...summary(MOCK_ANALYSIS_REVISION),
       workspaceId: String(MOCK_ANALYSIS_REVISION.workspace_id),
@@ -111,16 +113,18 @@ export async function saveSearchKeyword(keyword: string): Promise<void> {
   if (appVariant() === "mockup") return;
   const scope = await writeScope();
   if (!scope.workspaceId) throw new Error("workspace context missing");
-  const { error } = await supabaseAdmin().from("profiles").upsert(
-    {
-      user_id: scope.ownerId,
-      workspace_id: scope.workspaceId,
-      name: keyword,
-      keywords: [keyword],
-      sources: [],
-    },
-    { onConflict: "workspace_id,name" },
-  );
+  const { error } = await supabaseAdmin()
+    .from("profiles")
+    .upsert(
+      {
+        user_id: scope.ownerId,
+        workspace_id: scope.workspaceId,
+        name: keyword,
+        keywords: [keyword],
+        sources: [],
+      },
+      { onConflict: "workspace_id,name" },
+    );
   if (error) throw new Error(`keyword profile write: ${error.message}`);
 }
 
@@ -164,7 +168,9 @@ export async function saveRevision(input: {
     p_user: scope.ownerId,
   });
   if (error) return { ok: false, reason: "write_failed" };
-  const result = (data ?? [])[0] as { revision: number; replay: boolean; conflict: boolean } | undefined;
+  const result = (data ?? [])[0] as
+    | { revision: number; replay: boolean; conflict: boolean }
+    | undefined;
   if (!result) return { ok: false, reason: "write_failed" };
   if (result.conflict) return { ok: false, reason: "conflict", revision: result.revision };
   return { ok: true, revision: result.revision };

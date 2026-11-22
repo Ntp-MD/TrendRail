@@ -23,6 +23,7 @@ function load(relativePath, mocks = {}) {
   loaded.paths = module.paths;
   loaded.require = (id) => {
     if (Object.hasOwn(mocks, id)) return mocks[id];
+    if (id === "@/lib/data/sources") return load("apps/web/lib/data/sources.ts");
     if (id === "server-only") return {};
     return moduleRequire(id);
   };
@@ -80,7 +81,7 @@ test("device selection stamps target, device and requester on the job", async ()
   const calls = { after: [], inline: 0, payloads: [], scopes: [], devices: [] };
   const { enqueueFetch } = load("apps/web/app/live/actions.ts", actionMocks(calls));
   await assert.rejects(
-    enqueueFetch(
+    enqueueFetch(null,
       form({
         q: "AI",
         src: ["tiktok"],
@@ -101,17 +102,15 @@ test("device selection stamps target, device and requester on the job", async ()
 test("an invalid device scope is rejected before creating a job", async () => {
   const calls = { after: [], inline: 0, payloads: [], scopes: [], devices: [] };
   const { enqueueFetch } = load("apps/web/app/live/actions.ts", actionMocks(calls));
-  await assert.rejects(
-    enqueueFetch(
+  const error = await enqueueFetch(null,
       form({
         q: "AI",
         src: ["tiktok", "youtube"],
         executionTarget: "device",
         deviceId: "d1",
       }),
-    ),
-    /redirect/,
   );
+  assert.equal(error.field, "sources");
   assert.equal(calls.payloads.length, 0);
   assert.equal(calls.devices.length, 0);
 });
@@ -125,22 +124,38 @@ test("the fetch strip gates the device target behind the feature flag", () => {
   assert.match(src, /<T th=/);
 });
 
+test("invalid searches return a localized field error without queuing a job", async () => {
+  const calls = { after: [], inline: 0, payloads: [], devices: [], scopes: [] };
+  const { enqueueFetch } = load("apps/web/app/live/actions.ts", actionMocks(calls));
+  const { tr } = load("apps/web/lib/i18n.ts");
+  for (const [input, field] of [
+    [{}, "q"],
+    [{ q: "AI" }, "sources"],
+    [{ q: "AI", src: ["tiktok"], executionTarget: "device" }, "deviceId"],
+    [{ q: "AI", src: ["tiktok"], executionTarget: "device", deviceId: "unavailable" }, "deviceId"],
+  ]) {
+    const error = await enqueueFetch(null, form(input));
+    assert.equal(error.field, field);
+    assert.notEqual(tr("en", error.message), tr("th", error.message));
+  }
+  assert.equal(calls.payloads.length, 0);
+  assert.equal(calls.after.length, 0);
+});
+
 test("disabled device collection rejects a crafted device target before creating a job", async () => {
   const calls = { after: [], inline: 0, payloads: [], scopes: [], devices: [] };
   const mocks = actionMocks(calls);
   mocks["@/lib/agent/config"] = { isDeviceAgentEnabled: () => false };
   const { enqueueFetch } = load("apps/web/app/live/actions.ts", mocks);
-  await assert.rejects(
-    enqueueFetch(
+  const error = await enqueueFetch(null,
       form({
         q: "AI",
         src: ["tiktok"],
         executionTarget: "device",
         deviceId: "d1",
       }),
-    ),
-    /redirect/,
   );
+  assert.equal(error.field, "executionTarget");
   assert.equal(calls.payloads.length, 0);
   assert.equal(calls.devices.length, 0);
 });

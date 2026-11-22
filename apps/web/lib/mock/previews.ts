@@ -32,6 +32,36 @@ export const MOCK_QUEUED_JOB = {
   created_at: "2026-11-15T09:00:00Z",
 };
 
+export const MOCK_RUNNING_JOB = {
+  id: 106,
+  kind: "collect",
+  status: "running",
+  progress: 2,
+  total: 4,
+  error: null,
+  created_at: "2026-11-17T15:00:00Z",
+  payload: {
+    keyword: "nvidia",
+    perSource: {
+      gnews: {
+        source: "gnews",
+        status: "done",
+        startedAt: "2026-11-17T15:00:00Z",
+        finishedAt: "2026-11-17T15:00:24Z",
+        items: 2,
+      },
+      youtube: {
+        source: "youtube",
+        status: "running",
+        startedAt: null,
+        finishedAt: null,
+        done: 0,
+        total: 2,
+      },
+    },
+  },
+};
+
 /**
  * Stale fetch job: queued with no lease and no worker ever claiming it, so the
  * mockup can show the Discard control and the worker-health notice together.
@@ -44,8 +74,20 @@ export const MOCK_STALE_JOB = {
   total: 0,
   error: null,
   created_at: "2026-11-17T14:30:00Z",
+  payload: { q: "nvidia", sources: ["tiktok"] },
   lease_until: null,
   cancel_requested: false,
+};
+
+export const MOCK_FINISHED_PROFILE_JOB = {
+  id: 107,
+  kind: "fetch",
+  status: "done",
+  progress: 5,
+  total: 5,
+  error: null,
+  created_at: "2026-11-17T15:02:00Z",
+  payload: { profile_id: "mock-profile-1" },
 };
 
 /* ------------------------------------------------------------------ */
@@ -314,7 +356,7 @@ export const MOCK_ANALYSIS_REVISION: {
         itemId: "mock-item-2",
         channel: "tiktok",
         url: "https://ads.example/lunch-clip",
-        excerpt: "?????????? 249 ???",
+        excerpt: "ชุดอาหารกลางวัน 249 บาท",
         publishedAt: null,
         observedAt: "2026-11-20T00:00:00Z",
         metrics: [],
@@ -333,9 +375,9 @@ export const MOCK_ANALYSIS_REVISION: {
       {
         id: "r2",
         snapshotId: "s2",
-        message: "??????????",
-        offer: "249 ???",
-        terms: ["???????"],
+        message: "ชุดอาหารกลางวัน",
+        offer: "249 บาท",
+        terms: ["กลางวัน"],
         note: "Private note",
         includeInCsv: false,
       },

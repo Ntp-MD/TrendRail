@@ -1,5 +1,5 @@
 import { type ReactNode, Suspense } from "react";
-
+import { T } from "@/components/i18n/language-provider";
 import { LanguageToggle } from "@/components/i18n/language-toggle";
 import { Freshness } from "@/components/live/freshness";
 import { GetStartedButton } from "@/components/live/get-started";
@@ -17,7 +17,7 @@ import { getVerifiedUser } from "@/lib/auth/verified-user";
 import { type Counts, getCounts } from "@/lib/data/counts";
 import { latestItemAt } from "@/lib/data/freshness";
 import { getStartProgress } from "@/lib/get-started";
-import { MOCK_QUEUED_JOB } from "@/lib/mock/fixtures";
+import { MOCK_RUNNING_JOB } from "@/lib/mock/fixtures";
 import { readToast } from "@/lib/toast";
 import { appVariant, isWritable } from "@/lib/variant";
 import { getWorkspaceContext } from "@/lib/workspaces/context";
@@ -110,7 +110,7 @@ export default async function LiveLayout({ children }: { children: ReactNode }) 
               </Suspense>
               {variant === "mockup" ? (
                 <JobStatusMenu
-                  job={MOCK_QUEUED_JOB}
+                  job={MOCK_RUNNING_JOB}
                   workerOnline={null}
                   allowCancel={false}
                   preview
@@ -125,7 +125,11 @@ export default async function LiveLayout({ children }: { children: ReactNode }) 
               <Suspense fallback={null}>
                 <UsageBar />
               </Suspense>
-              {variant === "mockup" ? <span className="workspace-pill">Sample data</span> : null}
+              {variant === "mockup" ? (
+                <span className="workspace-pill">
+                  <T th="ข้อมูลตัวอย่าง" />
+                </span>
+              ) : null}
               {workspaceContext.enabled && workspaceContext.workspace ? (
                 <WorkspaceSwitcher
                   memberships={workspaceContext.memberships}
@@ -147,11 +151,13 @@ export default async function LiveLayout({ children }: { children: ReactNode }) 
               </Suspense>
               <LanguageToggle compact />
               <ThemeToggle />
-              <UserMenu
-                mode={variant === "prod" ? "prod" : "public"}
-                name={accountName}
-                email={accountEmail}
-              />
+              {variant !== "mockup" && (
+                <UserMenu
+                  mode={variant === "prod" ? "prod" : "public"}
+                  name={accountName}
+                  email={accountEmail}
+                />
+              )}
             </div>
           </div>
           <MobileNav writable={showManagementLinks} collectionEntry={collectionEntry} />
