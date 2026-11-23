@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useT } from "@/components/i18n/language-provider";
 import { resolveSettingsSection } from "@/lib/settings-section";
+import { QueueBadge } from "./queue-activity";
 import { useDashboardPath } from "./use-dashboard-path";
 
 type NavItem = { href: string; label: string };
@@ -193,12 +194,14 @@ export function MobileNav({
       <button
         type="button"
         ref={collectionRef}
+        data-queue-target={writable || undefined}
         className={collectionActive ? "active" : undefined}
         aria-expanded={open === "collection"}
         aria-controls={open === "collection" ? COLLECTION_PANEL_ID : undefined}
         onClick={() => setOpen(open === "collection" ? null : "collection")}
       >
         {t("คอลเลกชัน")}
+        {writable && <QueueBadge />}
         <Chevron />
       </button>
       {open === "collection" ? (
@@ -212,6 +215,7 @@ export function MobileNav({
               onClick={() => close(true)}
             >
               {t(item.label)}
+              {item === JOBS && <QueueBadge />}
             </Link>
           ))}
         </div>

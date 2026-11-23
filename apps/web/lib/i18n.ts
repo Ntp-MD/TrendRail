@@ -74,6 +74,8 @@ export const EN: Record<string, string> = {
   ไอเดียคอนเทนต์: "Content ideas",
   แผนคอนเทนต์: "Content plan",
   เก็บข้อมูล: "Collect content",
+  เพิ่มเข้าคิวแล้ว: "Added to queue",
+  "งานในคิว {count} งาน": "{count} in queue",
   อุปกรณ์ที่จับคู่แล้ว: "Paired devices",
   เลือกอุปกรณ์: "Choose device",
   ต้องเข้าสู่ระบบใหม่: "Needs sign-in",

@@ -252,3 +252,14 @@ test("a profile without a keyword queues the profile scope for the worker", asyn
   assert.equal(calls.jobs[0].q, undefined);
   assert.equal(afterCallbacks.length, 0, "profile collection stays with the worker");
 });
+
+test("the animated form receives a receipt only after a valid job is created", async () => {
+  const { actions, calls, form } = dispatchHarness();
+  form.set("receipt", "1");
+  assert.equal((await actions.enqueueFetch(null, form)).field, "q");
+  assert.equal(calls.jobs.length, 0);
+  form.set("q", "SEO");
+  form.append("src", "youtube");
+  assert.deepEqual(await actions.enqueueFetch(null, form), { jobId: 41 });
+  assert.equal(calls.jobs.length, 1);
+});

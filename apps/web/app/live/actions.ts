@@ -20,10 +20,12 @@ export type FetchFailure = {
   message: string;
 };
 
+export type FetchResult = FetchFailure | { jobId: number };
+
 export async function enqueueFetch(
-  _previous: FetchFailure | null,
+  _previous: FetchResult | null,
   form: FormData,
-): Promise<FetchFailure> {
+): Promise<FetchResult> {
   assertWritable();
   try {
     await requireWorkspacePermission("collect.run");
@@ -148,6 +150,10 @@ export async function enqueueFetch(
     });
   }
 
+  if (form.get("receipt") === "1") {
+    revalidatePath("/live");
+    return { jobId: id };
+  }
   await flashToast("Collect queued");
   revalidatePath("/live");
   redirect(`/live?job=${id}`);

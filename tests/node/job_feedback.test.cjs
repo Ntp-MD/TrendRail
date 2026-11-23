@@ -155,12 +155,13 @@ test("polling endpoints project jobs to the fields the chip and toast read", asy
     created_at: "2026-11-21T09:00:00Z",
   };
   const activeModule = load("apps/web/app/api/jobs/active/route.ts", {
-    "@/lib/data/jobs": { getActiveJob: async () => fullJob },
+    "@/lib/data/jobs": { getActiveJob: async () => fullJob, getQueueActivity: async () => ({ count: 3, running: true }) },
     "@/lib/variant": { isWritable: () => true },
     "@/lib/job-feedback": feedback,
   });
   const response = await activeModule.GET();
   const body = await response.json();
+  assert.deepEqual(body.activity, { count: 3, running: true });
   assert.deepEqual(body.job, {
     id: 77,
     kind: "fetch",

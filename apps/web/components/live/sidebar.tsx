@@ -7,6 +7,7 @@ import { BrandLogo } from "@/components/brand-logo";
 import { useT } from "@/components/i18n/language-provider";
 import { PatchNotes } from "@/components/live/patch-notes";
 import { resolveSettingsSection } from "@/lib/settings-section";
+import { QueueBadge } from "./queue-activity";
 import { useDashboardPath } from "./use-dashboard-path";
 
 type NavItem = { href: string; label: string; icon: ReactNode };
@@ -123,11 +124,13 @@ function NavLink({
       href={query ? `${item.href}?${query}` : item.href}
       className={current ? "active" : ""}
       aria-current={current ? "page" : undefined}
+      data-queue-target={item.href === "/live/settings?section=jobs" || undefined}
     >
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
         {item.icon}
       </svg>
       {t(item.label)}
+      {item.href === "/live/settings?section=jobs" && <QueueBadge />}
       {badge === undefined ? null : <span className="badge-n">{badge}</span>}
     </Link>
   );

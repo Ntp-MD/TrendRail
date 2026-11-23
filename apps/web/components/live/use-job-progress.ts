@@ -3,6 +3,7 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { type FeedbackJob, isTerminal } from "@/lib/job-feedback";
+import { type QueueActivity, useUpdateQueueActivity } from "./queue-activity";
 
 const RUNNING_POLL_MS = 2_500;
 const QUEUED_POLL_MS = 10_000;
@@ -10,7 +11,11 @@ const DISCOVERY_IDLE_MS = 30_000;
 const MAX_BACKOFF_MS = 60_000;
 const REQUEST_DEADLINE_MS = 15_000;
 
-type JobSnapshot = { job: FeedbackJob | null; worker?: { online: boolean | null } };
+type JobSnapshot = {
+  job: FeedbackJob | null;
+  worker?: { online: boolean | null };
+  activity?: QueueActivity | null;
+};
 
 class AuthBlockedError extends Error {}
 
@@ -29,6 +34,7 @@ async function readJob(url: string, signal: AbortSignal): Promise<JobSnapshot> {
 /** Discover an active job, then track that id through to its terminal state. */
 export function useJobProgress() {
   const router = useRouter();
+  const updateActivity = useUpdateQueueActivity();
   const requested = Number(useSearchParams().get("job"));
   const paramId = Number.isSafeInteger(requested) && requested > 0 ? requested : null;
   const [snapshot, setSnapshot] = useState<JobSnapshot>({ job: null });
@@ -62,6 +68,7 @@ export function useJobProgress() {
           controller.signal,
         );
         if (disposed) return;
+        updateActivity(data.activity ?? null);
         backoff = 0;
         const job = data.job;
         if (!job) {
@@ -96,6 +103,7 @@ export function useJobProgress() {
       } catch (error) {
         if (disposed) return;
         if (error instanceof AuthBlockedError) {
+          updateActivity(null);
           setSnapshot({ job: null });
           setCompletedJob(null);
           setAuthBlocked(true);
@@ -119,7 +127,7 @@ export function useJobProgress() {
       document.removeEventListener("visibilitychange", poll);
       window.removeEventListener("online", poll);
     };
-  }, [paramId, authBlocked, router]);
+  }, [paramId, authBlocked, router, updateActivity]);
 
   return {
     job: paramId !== null && snapshot.job?.id !== paramId ? null : snapshot.job,

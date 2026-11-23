@@ -7,6 +7,7 @@ import { JobIndicator, JobStatusMenu } from "@/components/live/job-indicator";
 import { MobileNav } from "@/components/live/mobile-nav";
 import { Onboarding } from "@/components/live/onboarding";
 import { PageTitle } from "@/components/live/page-title";
+import { QueueActivityProvider } from "@/components/live/queue-activity";
 import { Sidebar } from "@/components/live/sidebar";
 import { ThemeToggle } from "@/components/live/theme-toggle";
 import { ToastHost } from "@/components/live/toast-host";
@@ -17,7 +18,7 @@ import { getVerifiedUser } from "@/lib/auth/verified-user";
 import { type Counts, getCounts } from "@/lib/data/counts";
 import { latestItemAt } from "@/lib/data/freshness";
 import { getStartProgress } from "@/lib/get-started";
-import { MOCK_RUNNING_JOB } from "@/lib/mock/fixtures";
+import { MOCK_QUEUE_ACTIVITY, MOCK_RUNNING_JOB } from "@/lib/mock/fixtures";
 import { readToast } from "@/lib/toast";
 import { appVariant, isWritable } from "@/lib/variant";
 import { getWorkspaceContext } from "@/lib/workspaces/context";
@@ -93,7 +94,7 @@ export default async function LiveLayout({ children }: { children: ReactNode }) 
   }`;
 
   return (
-    <>
+    <QueueActivityProvider key={jobKey} initial={variant === "mockup" ? MOCK_QUEUE_ACTIVITY : null}>
       <link rel="stylesheet" href="/assets/css/user-menu.css" />
       <a className="skip-link" href="#live-content">
         Skip to content
@@ -168,6 +169,6 @@ export default async function LiveLayout({ children }: { children: ReactNode }) 
           </div>
         </main>
       </div>
-    </>
+    </QueueActivityProvider>
   );
 }

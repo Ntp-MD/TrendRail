@@ -90,6 +90,12 @@ export const MOCK_FINISHED_PROFILE_JOB = {
   payload: { profile_id: "mock-profile-1" },
 };
 
+const activePreviewJobs = [MOCK_QUEUED_JOB, MOCK_RUNNING_JOB, MOCK_STALE_JOB];
+export const MOCK_QUEUE_ACTIVITY = {
+  count: activePreviewJobs.length,
+  running: activePreviewJobs.some((job) => job.status === "running"),
+};
+
 /* ------------------------------------------------------------------ */
 /* Source connections fixture — hand-maintained. NOT part of the       */
 /* generated MOCK_* data blocks. Mockup-only, no network.              */

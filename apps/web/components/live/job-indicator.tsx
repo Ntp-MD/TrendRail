@@ -52,7 +52,7 @@ export function JobIndicator({ allowCancel }: { allowCancel: boolean }) {
           {t("กำลังตรวจสถานะคิว…")}
         </span>
       ) : (
-        <Link className="job-chip" href={JOBS_HREF}>
+        <Link className="job-chip" href={JOBS_HREF} data-queue-target>
           {t("คิวงาน")}
         </Link>
       )}
@@ -127,6 +127,7 @@ export function JobStatusMenu({
         <button
           ref={triggerRef}
           className="job-chip"
+          data-queue-target
           type="button"
           aria-expanded={open}
           aria-controls={panelId}

@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { type FormEvent, useActionState, useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { type FormEvent, useActionState, useCallback, useEffect, useRef, useState } from "react";
 
 import { enqueueFetch, type FetchFailure } from "@/app/live/actions";
 import { T, useLang, useT } from "@/components/i18n/language-provider";
@@ -42,7 +43,18 @@ export function FetchStrip({
 }) {
   const t = useT();
   const lang = useLang();
-  const [failure, submitAction, pending] = useActionState(enqueueFetch, null);
+  const router = useRouter();
+  const [result, submitAction, pending] = useActionState(enqueueFetch, null);
+  const failure = result && "field" in result ? result : null;
+  const [submission, setSubmission] = useState<{ title: string; sources: string[] } | null>(null);
+  const receiptInput = useRef<HTMLInputElement>(null);
+  const openQueuedJob = useCallback(
+    (id: number) => {
+      setSubmission(null);
+      router.push(`/live?job=${id}`, { scroll: false });
+    },
+    [router],
+  );
   const [dismissed, setDismissed] = useState<FetchFailure | null>(null);
   const error = failure !== dismissed ? failure : null;
   const formRef = useRef<HTMLFormElement>(null);
@@ -127,7 +139,13 @@ export function FetchStrip({
       event.preventDefault();
       return;
     }
-    setRecents(recordRecentSearch(String(new FormData(event.currentTarget).get("q") ?? "")));
+    if (receiptInput.current) receiptInput.current.value = "1";
+    const form = new FormData(event.currentTarget);
+    setSubmission({
+      title: activeProfile ? activeProfile.name : keyword.trim(),
+      sources: activeProfile ? (activeProfile.sources ?? []) : form.getAll("src").map(String),
+    });
+    setRecents(recordRecentSearch(String(form.get("q") ?? "")));
   }
 
   if (!enabled && !preview) {
@@ -162,7 +180,15 @@ export function FetchStrip({
         onReset={(event) => event.preventDefault()}
         onChange={() => setDismissed(failure)}
       >
-        <SearchPendingOverlay />
+        <input ref={receiptInput} type="hidden" name="receipt" defaultValue="" />
+        {submission && (pending || (result && "jobId" in result)) ? (
+          <SearchPendingOverlay
+            title={submission.title}
+            sources={submission.sources}
+            jobId={!pending && result && "jobId" in result ? result.jobId : null}
+            onFinish={openQueuedJob}
+          />
+        ) : null}
         <div className="field">
           <label htmlFor="profileSel">
             <T th="ลูกค้า / โปรไฟล์" />

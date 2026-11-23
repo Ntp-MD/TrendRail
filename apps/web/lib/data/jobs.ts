@@ -242,6 +242,22 @@ export async function getQueueHealth(): Promise<QueueHealth> {
   return deriveQueueHealth(rows, progress, Date.now());
 }
 
+/** The first descending status is "running" if any active job has been claimed. */
+export async function getQueueActivity() {
+  if (appVariant() !== "prod") return null;
+  const workspaceId = await activeWorkspaceId();
+  if (!workspaceId) return null;
+  const { count, data, error } = await supabaseAdmin()
+    .from("jobs")
+    .select("status", { count: "exact" })
+    .eq("workspace_id", workspaceId)
+    .in("status", ["queued", "running"])
+    .order("status", { ascending: false })
+    .limit(1);
+  if (error || count === null) return null;
+  return { count, running: data?.[0]?.status === "running" };
+}
+
 /** Oldest queued/running job in the active workspace for the shell indicator. */
 export async function getActiveJob(): Promise<JobSummary | null> {
   // Mockup: no jobs on a read-only demo; the indicator stays hidden.
