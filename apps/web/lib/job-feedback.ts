@@ -16,6 +16,51 @@ export type FeedbackJob = {
   created_at?: string;
 };
 
+const bangkokDay = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Asia/Bangkok",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+
+/** Postgres accepts this bound directly and it also identifies the Bangkok calendar day. */
+export function bangkokDayStart(timestamp: number): string {
+  const parts = Object.fromEntries(
+    bangkokDay.formatToParts(timestamp).map(({ type, value }) => [type, value]),
+  );
+  return `${parts.year}-${parts.month}-${parts.day}T00:00:00+07:00`;
+}
+
+export function dailyJobNumbers(
+  jobs: ReadonlyArray<{ id: number; created_at?: string | null; precedingDayJobs?: number }>,
+): Map<number, number> {
+  const numbers = new Map<number, number>();
+  const days = new Map<
+    string,
+    Array<{ id: number; timestamp: number; micros: number; offset: number }>
+  >();
+  for (const job of jobs) {
+    const timestamp = Date.parse(job.created_at ?? "");
+    if (!Number.isFinite(timestamp)) {
+      numbers.set(job.id, job.id);
+      continue;
+    }
+    const day = bangkokDayStart(timestamp);
+    const bucket = days.get(day) ?? [];
+    // Date.parse drops sub-millisecond precision from PostgreSQL timestamps.
+    const fraction = job.created_at?.match(/\.(\d+)/)?.[1] ?? "";
+    const micros = Number(fraction.padEnd(6, "0").slice(3, 6));
+    bucket.push({ id: job.id, timestamp, micros, offset: job.precedingDayJobs ?? 0 });
+    days.set(day, bucket);
+  }
+  for (const bucket of days.values()) {
+    bucket.sort((a, b) => a.timestamp - b.timestamp || a.micros - b.micros || a.id - b.id);
+    const offset = bucket[0].offset;
+    bucket.forEach(({ id }, index) => numbers.set(id, offset + index + 1));
+  }
+  return numbers;
+}
+
 const TERMINAL = new Set(["done", "error", "cancelled"]);
 
 const LABELS: Record<string, string> = {
