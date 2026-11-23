@@ -40,7 +40,8 @@ export default async function JoinDevicePage({
     ? await previewPairing({
         lookup: async (codeHash) => {
           const row = await store.getPairingByCodeHash(codeHash);
-          return row ? { label: row.label, workspaceId: row.workspaceId ?? "" } : null;
+          if (!row || row.approved || row.consumed || Date.now() >= row.expiresAt) return null;
+          return { label: row.label, workspaceId: row.workspaceId ?? "" };
         },
         hash: hashOpaqueToken,
         session,
@@ -56,7 +57,7 @@ export default async function JoinDevicePage({
             <T th="เชื่อถือคอมพิวเตอร์เครื่องนี้" />
           </h2>
           <p>
-            <T th="ป้อนรหัสจับคู่ 8 หลัก" />
+            <T th="เมื่ออนุญาตแล้ว คุณจะเลือกคอมพิวเตอร์เครื่องนี้ให้เก็บข้อมูลในพื้นที่ทำงานได้" />
           </p>
         </div>
         {error ? (
@@ -75,7 +76,7 @@ export default async function JoinDevicePage({
               <T th="อุปกรณ์" />: {preview.label}
             </p>
             <p>
-              <T th="พื้นที่ทำงาน" />: {preview.workspaceId}
+              <T th="พื้นที่ทำงาน" />: {context.workspace?.name}
             </p>
             <p>
               <T th="สิทธิ์" />: collect.run
@@ -92,12 +93,12 @@ export default async function JoinDevicePage({
             <li>
               <T th="กด “Pair” ในแอป แล้วคัดลอกรหัส 8 หลักที่แสดง" />
             </li>
-            <li>
-              <T th="กรอกรหัสด้านล่างแล้วกด “จับคู่เครื่องนี้”" />
-            </li>
           </ol>
         )}
-        <form className="login-form" action={approvePairingAction}>
+        <form className="login-form" action={preview?.ok ? approvePairingAction : "/join/device"}>
+          {preview?.ok ? (
+            <input type="hidden" name="workspaceId" value={preview.workspaceId} />
+          ) : null}
           <label htmlFor="code">
             <T th="รหัสจับคู่" />
             <input
@@ -112,7 +113,7 @@ export default async function JoinDevicePage({
             />
           </label>
           <button className="btn btn-primary" type="submit">
-            <T th="จับคู่เครื่องนี้" />
+            <T th={preview?.ok ? "อนุญาตให้ใช้เครื่องนี้เก็บข้อมูล" : "ตรวจสอบอุปกรณ์"} />
           </button>
         </form>
         <p className="chart-note">

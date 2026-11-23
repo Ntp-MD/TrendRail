@@ -78,6 +78,13 @@ export const EN: Record<string, string> = {
   เลือกอุปกรณ์: "Choose device",
   ต้องเข้าสู่ระบบใหม่: "Needs sign-in",
   เชื่อถือคอมพิวเตอร์เครื่องนี้: "Trust this computer",
+  เชื่อมต่อคอมพิวเตอร์: "Connect a computer",
+  ตรวจสอบอุปกรณ์: "Review device",
+  อนุญาตให้ใช้เครื่องนี้เก็บข้อมูล: "Allow collection on this computer",
+  "เมื่ออนุญาตแล้ว คุณจะเลือกคอมพิวเตอร์เครื่องนี้ให้เก็บข้อมูลในพื้นที่ทำงานได้":
+    "Once approved, you can select this computer to collect data for your workspace.",
+  "พื้นที่ทำงานเปลี่ยนไป กรุณาตรวจสอบพื้นที่ทำงานและกรอกรหัสอีกครั้ง":
+    "Your workspace changed. Check your workspace and enter the pairing code again.",
   "ป้อนรหัสจับคู่ 8 หลัก": "Enter the 8-digit pairing code",
   จับคู่เครื่องนี้: "Pair this device",
   รหัสจับคู่: "Pairing code",

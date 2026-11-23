@@ -16,7 +16,7 @@ import { getWorkspaceContext } from "@/lib/workspaces/context";
  * Browser pairing approval. Kept at module scope: a server action defined inside the page
  * component captures the Supabase store (functions), which Next cannot serialize for
  * progressive enhancement. Identity and workspace are re-read here, never trusted from the
- * form body beyond the human code.
+ * form. The workspace displayed during review must still match the current session.
  */
 export async function approvePairingAction(formData: FormData): Promise<void> {
   if (!isDeviceAgentEnabled()) redirect("/live?error=device_disabled");
@@ -37,6 +37,9 @@ export async function approvePairingAction(formData: FormData): Promise<void> {
   };
   if (!session.membershipActive || !session.workspaceId) {
     redirect("/join/device?error=no_membership");
+  }
+  if (formData.get("workspaceId") !== session.workspaceId) {
+    redirect("/join/device?error=workspace_changed");
   }
 
   const store = createSupabaseAgentStore(supabaseAdmin() as unknown as SupabaseLike);

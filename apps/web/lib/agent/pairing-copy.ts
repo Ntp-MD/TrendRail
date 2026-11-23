@@ -3,6 +3,7 @@
  * string, so map every known code to one bilingual sentence and never render the raw code.
  */
 const ERROR_COPY: Record<string, string> = {
+  workspace_changed: "พื้นที่ทำงานเปลี่ยนไป กรุณาตรวจสอบพื้นที่ทำงานและกรอกรหัสอีกครั้ง",
   read_only: "ระบบอยู่ในโหมดอ่านอย่างเดียว — จับคู่อุปกรณ์ได้เฉพาะ production",
   no_membership: "บัญชีนี้ยังไม่ได้อยู่ใน workspace — ขอคำเชิญหรือสลับ workspace ก่อน",
   permission_denied: "บัญชีนี้ไม่มีสิทธิ์ collect.run ใน workspace นี้ — ขอสิทธิ์จากเจ้าของ",

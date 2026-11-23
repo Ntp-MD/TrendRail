@@ -144,9 +144,15 @@ export function FetchStrip({
         <h3>
           <T th="เก็บข้อมูล" />
         </h3>
-        <span>
-          <T th="เริ่มค้นหาด้วยตนเอง" />
-        </span>
+        {deviceAgentEnabled ? (
+          <Link className="btn btn-ghost" href="/join/device">
+            <T th="เชื่อมต่อคอมพิวเตอร์" />
+          </Link>
+        ) : (
+          <span>
+            <T th="เริ่มค้นหาด้วยตนเอง" />
+          </span>
+        )}
       </div>
       <form
         ref={formRef}
@@ -337,13 +343,12 @@ export function FetchStrip({
                 <p className="src-detail src-note" role="status" aria-live="polite">
                   {deviceModeHint()}
                 </p>
-                {!devices.length ||
-                selectedDevice?.paused ||
+                {selectedDevice?.paused ||
                 selectedDevice?.revoked ||
                 selectedDevice?.online === false ? (
                   <p className="src-detail src-note">
                     <Link href="/live/settings?section=devices">
-                      <T th="จับคู่อุปกรณ์ใน Settings" />
+                      <T th="จัดการอุปกรณ์ที่จับคู่แล้วใน Settings" />
                     </Link>
                   </p>
                 ) : null}
