@@ -363,6 +363,69 @@ export async function archiveOwnedWorkspace(form: FormData): Promise<void> {
   redirect("/live/settings?workspaceArchived=1");
 }
 
+export async function deleteWorkspace(form: FormData): Promise<void> {
+  const context = await workspaceContext();
+  if (!context.accountId) redirect("/live/settings?workspaceError=auth");
+  const id = text(form, "id");
+  if (!id) redirect("/live/settings?workspaceError=workspace");
+
+  // The form carries an id from the memberships table; only an owner of that exact
+  // workspace may delete it. A member on a stale tab cannot delete the owner's row.
+  const target = context.memberships.find((entry) => entry.workspaceId === id);
+  if (!target?.isOwner) redirect("/live/settings?workspaceError=workspace");
+
+  const { data, error } = await supabaseAdmin()
+    .from("workspaces")
+    .delete()
+    .eq("id", id)
+    .eq("owner_id", context.accountId)
+    .is("deleted_at", null)
+    .select("id");
+  // PostgREST reports error:null when zero rows matched (stale tab or archived row).
+  // Never report success or create a replacement without a confirmed deletion.
+  if (error || !data?.length) redirect("/live/settings?workspaceError=workspace");
+
+  const lastActive =
+    context.memberships.length === 1 && context.memberships[0].workspaceId === id;
+  if (lastActive) {
+    let replacementId: string | null = null;
+    try {
+      const { data: created, error: createError } = await supabaseAdmin()
+        .from("workspaces")
+        .insert({
+          name: "My workspace",
+          slug: `workspace-${randomUUID()}`,
+          owner_id: context.accountId,
+        })
+        .select("id")
+        .single();
+      if (createError) throw new Error(createError.message);
+      replacementId = (created as { id: string }).id;
+    } catch {
+      redirect("/live/settings?workspaceError=workspace");
+    }
+    if (!replacementId) redirect("/live/settings?workspaceError=workspace");
+    const store = await cookies();
+    store.set(WORKSPACE_COOKIE, replacementId, {
+      path: "/",
+      httpOnly: true,
+      sameSite: "lax",
+      maxAge: 60 * 60 * 24 * 365,
+    });
+    await flashToast("Workspace deleted");
+    revalidatePath("/live", "layout");
+    redirect("/live");
+  }
+
+  if (id === context.workspace.workspaceId) {
+    const store = await cookies();
+    store.delete(WORKSPACE_COOKIE);
+  }
+  await flashToast("Workspace deleted");
+  revalidatePath("/live", "layout");
+  redirect("/live/settings?workspaceDeleted=1");
+}
+
 export async function restoreOwnedWorkspace(form: FormData): Promise<void> {
   const context = await workspaceContext();
   const id = text(form, "id");
