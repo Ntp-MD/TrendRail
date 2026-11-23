@@ -290,6 +290,9 @@
   display:none;
 }
 .recent-pop > summary svg{
+  width:14px;
+  height:14px;
+  flex:0 0 14px;
   color:var(--muted);
   transition:transform .18s;
 }

@@ -17,3 +17,14 @@ test("fetch strip keeps recents state in sync", () => {
 test("fetch strip localizes the recents summary label", () => {
   assert.match(strip, /<T th="ค้นหาล่าสุด" \/>/);
 });
+
+test("recents summary clock icon has an explicit size", () => {
+  const css = fs.readFileSync(
+    path.resolve(__dirname, "..", "..", "apps/web/public/assets/css/component.css"),
+    "utf8",
+  );
+  const rule = css.match(/\.recent-pop > summary svg\s*\{([^}]*)\}/);
+  assert.ok(rule, "missing .recent-pop > summary svg rule");
+  assert.match(rule[1], /width:\s*\d+px/);
+  assert.match(rule[1], /height:\s*\d+px/);
+});
