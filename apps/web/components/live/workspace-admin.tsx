@@ -5,6 +5,7 @@ import {
   createOwnedWorkspace,
   createShareLink,
   createWorkspaceRole,
+  deleteWorkspace,
   deleteWorkspaceRole,
   inviteAccount,
   inviteWorkspaceMember,
@@ -65,6 +66,7 @@ export async function WorkspaceAdmin({
   workspaceArchived,
   workspaceRestored,
   workspaceRenamed,
+  workspaceDeleted,
   focus,
 }: {
   workspace: WorkspaceMembership;
@@ -78,6 +80,7 @@ export async function WorkspaceAdmin({
   workspaceArchived?: string;
   workspaceRestored?: string;
   workspaceRenamed?: string;
+  workspaceDeleted?: string;
   /** Filled by the focused Settings sections; omitted for the legacy full-page fallback. */
   focus?: "workspace" | "share";
 }) {
@@ -175,6 +178,11 @@ export async function WorkspaceAdmin({
                 <T th="เปลี่ยนชื่อ workspace แล้ว" />
               </p>
             ) : null}
+            {workspaceDeleted ? (
+              <p className="chart-note">
+                <T th="ลบ workspace แล้ว" />
+              </p>
+            ) : null}
 
             <div className="tbl-scroll">
               <table>
@@ -195,12 +203,29 @@ export async function WorkspaceAdmin({
                           ? tr(lang, "กำลังใช้งาน")
                           : ""}
                         {membership.isOwner ? (
-                          <form action={archiveOwnedWorkspace} className="inline-form">
-                            <input type="hidden" name="id" value={membership.workspaceId} />
-                            <button className="mini-btn danger" type="submit">
-                              {tr(lang, "เก็บถาวร")}
-                            </button>
-                          </form>
+                          <>
+                            <form action={archiveOwnedWorkspace} className="inline-form">
+                              <input type="hidden" name="id" value={membership.workspaceId} />
+                              <button className="mini-btn danger" type="submit">
+                                {tr(lang, "เก็บถาวร")}
+                              </button>
+                            </form>
+                            <ConfirmForm
+                              action={deleteWorkspace}
+                              className="inline-form"
+                              title={tr(lang, "ลบ workspace ถาวร")}
+                              message={tr(
+                                lang,
+                                "การลบ workspace นี้จะลบรายการ สมาชิก คำเชิญ และลิงก์แชร์ทั้งหมดอย่างถาวรและกู้คืนไม่ได้",
+                              )}
+                              confirmLabel={tr(lang, "ลบตลอดไป")}
+                            >
+                              <input type="hidden" name="id" value={membership.workspaceId} />
+                              <button className="mini-btn danger" type="submit">
+                                {tr(lang, "ลบตลอดไป")}
+                              </button>
+                            </ConfirmForm>
+                          </>
                         ) : (
                           <ConfirmForm
                             action={leaveWorkspace}

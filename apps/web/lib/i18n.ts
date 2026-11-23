@@ -549,6 +549,11 @@ export const EN: Record<string, string> = {
   "เก็บ workspace เข้าคลังแล้ว": "Workspace archived",
   "กู้ workspace กลับมาแล้ว": "Workspace restored",
   "เปลี่ยนชื่อ workspace แล้ว": "Workspace renamed",
+  "ลบ workspace แล้ว": "Workspace deleted",
+  "ลบ workspace ถาวร": "Delete workspace permanently",
+  "การลบ workspace นี้จะลบรายการ สมาชิก คำเชิญ และลิงก์แชร์ทั้งหมดอย่างถาวรและกู้คืนไม่ได้":
+    "Deleting this workspace permanently removes all items, members, invites, and share links. It cannot be restored.",
+  ลบตลอดไป: "Delete forever",
   "Workspace ที่เก็บถาวร": "Archived workspaces",
   "ชื่อ workspace": "Workspace name",
   "เปลี่ยนชื่อ workspace": "Rename workspace",
