@@ -388,7 +388,7 @@
         height: 20px;
       }
       [data-theme="dark"] .switch::after {
-        left: 25px;
+        transform: translateX(22px);
       }
       .user {
         display: flex;
@@ -1264,7 +1264,7 @@
         box-shadow: var(--shadow-lg);
         font-size:12px;
         color: var(--text);
-        animation: toastIn 0.18s ease;
+        transition: opacity 180ms var(--ease-out), transform 180ms var(--ease-out);
       }
       .toast.toast-err {
         border-color: var(--danger);
@@ -1292,16 +1292,6 @@
         font-size: 16px;
         line-height: 1;
         padding: 2px;
-      }
-      @keyframes toastIn {
-        from {
-          opacity: 0;
-          transform: translateY(6px);
-        }
-        to {
-          opacity: 1;
-          transform: none;
-        }
       }
       /* 2.6 confirm / move dialog (reuse loading-card) */
       .dialog-card {
@@ -1512,7 +1502,7 @@
         height: 18px;
       }
       .toggle.on::after {
-        left: 23px;
+        transform: translateX(20px);
       }
       select {
         padding: 8px 32px 8px 12px;
@@ -2051,7 +2041,7 @@
 }
 [data-theme="dark"] .switch::after {
   top: 12px;
-  left: 25px;
+  transform: translateX(22px);
 }
 
 @media (max-width: 600px) {
@@ -2934,8 +2924,11 @@ body:has(.cookie-notice) #live-content {
 .usage-fill {
   display: block;
   height: 100%;
+  width: 100%;
   border-radius: 4px;
   background: var(--brand);
+  transform-origin: left;
+  transition: transform 250ms var(--ease-out);
 }
 .usage-label {
   font-variant-numeric: tabular-nums;
@@ -3398,9 +3391,11 @@ button.job-chip[aria-expanded="true"] {
 .job-overlay-bar > span {
   display: block;
   height: 100%;
+  width: 100%;
   border-radius: 999px;
   background: #22c55e;
-  transition: width 0.25s ease-out;
+  transform-origin: left;
+  transition: transform 250ms var(--ease-out);
 }
 .job-overlay-bar[data-indeterminate="true"] > span {
   width: 35%;
@@ -3546,9 +3541,11 @@ button.job-chip[aria-expanded="true"] {
 .queue-source-bar > span {
   display: block;
   height: 100%;
+  width: 100%;
   border-radius: 999px;
   background: var(--brand);
-  transition: width 0.25s ease-out;
+  transform-origin: left;
+  transition: transform 250ms var(--ease-out);
 }
 .queue-source-bar[data-status="running"] > span {
   background: var(--link);
@@ -3897,7 +3894,7 @@ body:has(.cookie-notice) .job-overlay { bottom: 82px; }
   color: var(--text);
   box-shadow: var(--shadow-lg, 0 16px 40px rgba(0, 0, 0, 0.2));
   font-size:12px;
-  animation: toast-in 180ms ease-out;
+  transition: opacity 180ms var(--ease-out), transform 180ms var(--ease-out);
 }
 .toast-icon { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--brand-soft, #d9f2e5); color: var(--brand); font-weight: 700; flex: none; }
 .toast-error .toast-icon { background: var(--danger-soft, #fde2e1); color: var(--danger); }
@@ -3907,8 +3904,8 @@ body:has(.cookie-notice) .job-overlay { bottom: 82px; }
 .toast-action:hover { border-color: var(--link); }
 .toast-action:disabled { opacity: 0.6; cursor: default; }
 .toast-close { border: 0; background: transparent; color: var(--muted); font-size: 18px; line-height: 1; cursor: pointer; padding: 2px 4px; }
-@keyframes toast-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
-@media (prefers-reduced-motion: reduce) { .toast { animation: none; } }
+@starting-style { .toast { opacity: 0; transform: translateY(8px); } }
+@media (prefers-reduced-motion: reduce) { .toast { transition-property: opacity; } }
 @media (max-width: 600px) { .toast { left: 16px; right: 16px; bottom: 16px; } }
 
 /* First-login onboarding dialog. */
@@ -4385,7 +4382,7 @@ table td { font-variant-numeric: tabular-nums; }
     border: 1px solid var(--line);
     border-radius: 12px;
     box-shadow: var(--shadow-lg);
-    animation: mobile-panel-in var(--dur-layout) var(--ease-out) both;
+    animation: mobile-panel-in var(--dur-control) var(--ease-out) both;
   }
   @keyframes mobile-panel-in {
     from { opacity: 0; transform: translateY(-8px); }

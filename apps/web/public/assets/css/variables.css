@@ -70,6 +70,7 @@
   --ease-out:cubic-bezier(0.22,1,0.36,1);
   --dur-layout:500ms;
   --dur-color:300ms;
+  --dur-control:200ms;
   --font:"Inter","LINE Seed Sans TH","Noto Sans Thai","Segoe UI",Arial,sans-serif;
   --shadow:0 6px 24px rgba(15,23,42,.08);
   --shadow-lg:0 12px 40px rgba(15,23,42,.12);

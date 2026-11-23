@@ -30,7 +30,7 @@ export async function UsageBar() {
   return (
     <span className="usage-bar" title={tr(lang, "ข้อมูลที่ใช้ใน workspace นี้")}>
       <span className="usage-track" aria-hidden="true">
-        <span className="usage-fill" style={{ width: `${share.toFixed(1)}%` }} />
+        <span className="usage-fill" style={{ transform: `scaleX(${(share / 100).toFixed(3)})` }} />
       </span>
       <span className="usage-label">{barLabel(usage)}</span>
     </span>

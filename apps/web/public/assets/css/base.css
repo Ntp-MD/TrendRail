@@ -127,8 +127,10 @@ table{
 }
 @media(prefers-reduced-motion:reduce){
 *,*::before,*::after{
-  animation:none!important;
-  transition:none!important;
   scroll-behavior:auto!important;
+  animation-duration:.01ms!important;
+  animation-iteration-count:1!important;
+  transition-property:color,background-color,border-color,opacity!important;
+  transition-duration:150ms!important;
 }
 }

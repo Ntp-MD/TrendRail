@@ -58,10 +58,26 @@ export function ConfirmForm({
   const formRef = useRef<HTMLFormElement>(null);
   const confirmedRef = useRef(false);
   const cancelRef = useRef<HTMLButtonElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLElement | null>(null);
   const sawPendingRef = useRef(false);
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+
+  // The dialog is modal: move focus into it on open and return it to the trigger on close.
+  useEffect(() => {
+    if (open) {
+      triggerRef.current = document.activeElement as HTMLElement | null;
+      cancelRef.current?.focus();
+      return;
+    }
+    const trigger = triggerRef.current;
+    if (trigger) {
+      trigger.focus();
+      triggerRef.current = null;
+    }
+  }, [open]);
 
   // Close only after the confirmed action has actually run (pending went true, then false).
   useEffect(() => {
@@ -89,6 +105,25 @@ export function ConfirmForm({
     if (pending) return; // don't dismiss mid-action
     setOpen(false);
     confirmedRef.current = false;
+  }
+
+  function trapFocus(event: React.KeyboardEvent) {
+    if (event.key !== "Tab" || !dialogRef.current) return;
+    const focusable = Array.from(
+      dialogRef.current.querySelectorAll<HTMLElement>(
+        'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      ),
+    ).filter((element) => element.offsetParent !== null);
+    if (focusable.length === 0) return;
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
   }
 
   function confirm() {
@@ -125,14 +160,15 @@ export function ConfirmForm({
             onClick={close}
             onKeyDown={onKeyDown}
           >
-            {/* biome-ignore lint/a11y/useKeyWithClickEvents: only stops backdrop click bubbling; not an action */}
             <div
+              ref={dialogRef}
               className="loading-card dialog-card"
               role="dialog"
               aria-modal="true"
               aria-busy={pending || undefined}
               aria-labelledby="confirm-title"
               onClick={(event) => event.stopPropagation()}
+              onKeyDown={trapFocus}
             >
               <div className="loading-head">
                 <div>

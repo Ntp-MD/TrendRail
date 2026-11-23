@@ -312,9 +312,13 @@ export function FetchStrip({
           {fieldError("sources")}
         </div>
         <div className="field">
-          <label htmlFor="fetchMode">Mode</label>
+          <label htmlFor="fetchMode">
+            <T th="โหมด" />
+          </label>
           <select id="fetchMode" name="mode" value={mode} onChange={(e) => setMode(e.target.value)}>
-            <option value="public">Public</option>
+            <option value="public">
+              <T th="สาธารณะ" />
+            </option>
             <option value="session">Login session</option>
           </select>
         </div>
@@ -383,7 +387,9 @@ export function FetchStrip({
           </>
         ) : null}
         <div className="field">
-          <label htmlFor="freshDays">Fresh</label>
+          <label htmlFor="freshDays">
+            <T th="ช่วงข้อมูล" />
+          </label>
           <select
             id="freshDays"
             name="fresh"
@@ -416,7 +422,7 @@ export function FetchStrip({
           type="submit"
           disabled={!enabled || pending}
         >
-          Search Now
+          <T th="ค้นหาตอนนี้" />
         </button>
         {fieldError("submit")}
         {!deviceAgentEnabled && (fieldError("deviceId") || fieldError("executionTarget"))}

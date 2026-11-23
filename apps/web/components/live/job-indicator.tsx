@@ -254,7 +254,7 @@ function JobProgressOverlay({
         aria-valuenow={percent ?? undefined}
         data-indeterminate={percent === null}
       >
-        <span style={percent === null ? undefined : { width: `${percent}%` }} />
+        <span style={percent === null ? undefined : { transform: `scaleX(${percent / 100})` }} />
       </div>
       <div className="job-overlay-meta">
         <span>{percent === null ? t("ไม่สามารถประมาณเวลาได้") : `${percent}%`}</span>

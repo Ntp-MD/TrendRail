@@ -311,7 +311,7 @@ export function QueueJobs({
                                 aria-valuenow={percent}
                                 data-status={source.status}
                               >
-                                <span style={{ width: `${percent}%` }} />
+                                <span style={{ transform: `scaleX(${percent / 100})` }} />
                               </div>
                               {typeof source.items === "number" ? (
                                 <span className="queue-source-items">

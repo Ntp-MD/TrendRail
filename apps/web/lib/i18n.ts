@@ -501,6 +501,10 @@ export const EN: Record<string, string> = {
   กำลังดู: "Viewing",
   // fetch strip
   ค้นหาล่าสุด: "Recent searches",
+  โหมด: "Mode",
+  สาธารณะ: "Public",
+  ช่วงข้อมูล: "Fresh",
+  ค้นหาตอนนี้: "Search Now",
   "Search Now ใช้ 5 ช่องทาง fetch; GDELT/GNews collectors รันจาก Settings → Collect":
     "Search Now fetches 5 channels; GDELT/GNews collectors run from Settings → Collect",
   // job feedback

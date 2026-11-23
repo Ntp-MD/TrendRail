@@ -308,13 +308,12 @@ export default async function OverviewPage({
               ))}
             </nav>
             <Link
-              className="btn btn-ghost"
               href={researchItemsHref(scope.params, {
                 source: platform === "all" ? "" : platform,
                 sort: "score",
                 dir: "desc",
               })}
-              style={{ padding: "6px 12px", fontSize: 12 }}
+              className="btn btn-ghost btn-sm"
             >
               <T th="ดูทั้งหมด →" />
             </Link>
@@ -336,9 +335,8 @@ export default async function OverviewPage({
                 <T th="คำยอดนิยม" />
               </h3>
               <Link
-                className="btn btn-ghost"
                 href={termsHref}
-                style={{ padding: "6px 12px", fontSize: 12 }}
+                className="btn btn-ghost btn-sm"
               >
                 <T th="ดูทั้งหมด →" />
               </Link>
@@ -370,9 +368,8 @@ export default async function OverviewPage({
                 <T th="ไอเดียจากรายการจริง" />
               </h3>
               <Link
-                className="btn btn-ghost"
                 href={ideasHref}
-                style={{ padding: "6px 12px", fontSize: 12 }}
+                className="btn btn-ghost btn-sm"
               >
                 <T th="ดูทั้งหมด →" />
               </Link>
@@ -420,9 +417,8 @@ export default async function OverviewPage({
                 ) : null}
                 <input type="hidden" name="days" value={String(days)} />
                 <SubmitButton
-                  className="btn btn-ghost"
                   pendingTh="กำลังสร้าง…"
-                  style={{ padding: "6px 12px", fontSize: 12 }}
+                  className="btn btn-ghost btn-sm"
                 >
                   <T th={ai.conclusion ? "สร้างสรุปใหม่" : "สร้างสรุป"} />
                 </SubmitButton>
@@ -487,9 +483,8 @@ export default async function OverviewPage({
                 <input type="hidden" name="days" value={String(days)} />
                 <input type="hidden" name="scopeKey" value={aiScopeKey} />
                 <SubmitButton
-                  className="btn btn-ghost"
                   pendingTh="กำลังวิเคราะห์…"
-                  style={{ padding: "6px 12px", fontSize: 12 }}
+                  className="btn btn-ghost btn-sm"
                 >
                   <T th={swot ? "วิเคราะห์ SWOT ใหม่" : "วิเคราะห์ SWOT"} />
                 </SubmitButton>

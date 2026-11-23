@@ -159,22 +159,22 @@ export async function WorkspaceAdmin({
               <span className="chart-note">{slots.summary}</span>
             </div>
             {workspaceError ? (
-              <p className="chart-note">
+              <p className="chart-note" role="alert" aria-live="assertive">
                 {tr(lang, WORKSPACE_ERRORS[workspaceError] ?? WORKSPACE_ERRORS.workspace)}
               </p>
             ) : null}
             {workspaceArchived ? (
-              <p className="chart-note">
+              <p className="chart-note" role="status">
                 <T th="เก็บ workspace เข้าคลังแล้ว" />
               </p>
             ) : null}
             {workspaceRestored ? (
-              <p className="chart-note">
+              <p className="chart-note" role="status">
                 <T th="กู้ workspace กลับมาแล้ว" />
               </p>
             ) : null}
             {workspaceRenamed ? (
-              <p className="chart-note">
+              <p className="chart-note" role="status">
                 <T th="เปลี่ยนชื่อ workspace แล้ว" />
               </p>
             ) : null}
