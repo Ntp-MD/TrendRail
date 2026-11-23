@@ -273,6 +273,20 @@ test("delete error reports no success and performs no insert", async () => {
   assert.deepEqual(toasts, []);
 });
 
+test("last workspace: failed replacement insert leaves the original workspace intact", async () => {
+  const { actions, calls, toasts, cookieSet, setInsertError } = harness({
+    memberships: [{ workspaceId: "ws-1", isOwner: true }],
+  });
+  setInsertError(new Error("insert failed"));
+  await assert.rejects(
+    () => actions.deleteWorkspace(form("ws-1")),
+    /REDIRECT:\/live\/settings\?workspaceError=workspace/,
+  );
+  assert.equal(deleteCalls(calls).length, 0, "the original workspace must not be deleted");
+  assert.deepEqual(cookieSet, []);
+  assert.deepEqual(toasts, []);
+});
+
 test("zero matched rows reports no success and performs no insert", async () => {
   const { actions, calls, toasts, setDeleteRows } = harness();
   setDeleteRows([]);

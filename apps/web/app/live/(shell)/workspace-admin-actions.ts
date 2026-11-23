@@ -374,21 +374,13 @@ export async function deleteWorkspace(form: FormData): Promise<void> {
   const target = context.memberships.find((entry) => entry.workspaceId === id);
   if (!target?.isOwner) redirect("/live/settings?workspaceError=workspace");
 
-  const { data, error } = await supabaseAdmin()
-    .from("workspaces")
-    .delete()
-    .eq("id", id)
-    .eq("owner_id", context.accountId)
-    .is("deleted_at", null)
-    .select("id");
-  // PostgREST reports error:null when zero rows matched (stale tab or archived row).
-  // Never report success or create a replacement without a confirmed deletion.
-  if (error || !data?.length) redirect("/live/settings?workspaceError=workspace");
-
   const lastActive =
     context.memberships.length === 1 && context.memberships[0].workspaceId === id;
+
+  // Create the replacement before the irreversible delete. If the insert fails,
+  // the original workspace and all of its data stay intact.
+  let replacementId: string | null = null;
   if (lastActive) {
-    let replacementId: string | null = null;
     try {
       const { data: created, error: createError } = await supabaseAdmin()
         .from("workspaces")
@@ -405,6 +397,21 @@ export async function deleteWorkspace(form: FormData): Promise<void> {
       redirect("/live/settings?workspaceError=workspace");
     }
     if (!replacementId) redirect("/live/settings?workspaceError=workspace");
+  }
+
+  const { data, error } = await supabaseAdmin()
+    .from("workspaces")
+    .delete()
+    .eq("id", id)
+    .eq("owner_id", context.accountId)
+    .is("deleted_at", null)
+    .select("id");
+  // PostgREST reports error:null when zero rows matched (stale tab or archived row).
+  // Never report success without a confirmed deletion; a replacement created above
+  // is a harmless empty workspace if this fails.
+  if (error || !data?.length) redirect("/live/settings?workspaceError=workspace");
+
+  if (lastActive && replacementId) {
     const store = await cookies();
     store.set(WORKSPACE_COOKIE, replacementId, {
       path: "/",
