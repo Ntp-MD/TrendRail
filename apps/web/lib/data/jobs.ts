@@ -1,6 +1,7 @@
 import "server-only";
 
 import type { SourceState } from "@/lib/agent/source-state";
+import { bangkokDayStart, dailyJobNumbers } from "@/lib/job-feedback";
 import {
   MOCK_FINISHED_PROFILE_JOB,
   MOCK_JOBS,
@@ -262,6 +263,8 @@ export async function getActiveJob(): Promise<JobSummary | null> {
 
 export type RecentJob = {
   id: number;
+  /** Older same-day jobs in this scope. Only the earliest visible row of a day needs it. */
+  precedingDayJobs?: number;
   kind: string;
   status: string;
   progress: number;
@@ -375,26 +378,53 @@ export function deviceWaitReason(
 
 export async function listRecentJobs(limit = 5): Promise<RecentJob[]> {
   // Mockup: serve server-job fixtures only, with no Supabase or device agent preview.
-  if (appVariant() === "mockup")
-    return [
+  if (appVariant() === "mockup") {
+    const fixtures = [
       MOCK_FINISHED_PROFILE_JOB,
       MOCK_RUNNING_JOB,
       MOCK_STALE_JOB,
       MOCK_QUEUED_JOB,
       ...MOCK_JOBS,
-    ].slice(0, limit) as RecentJob[];
+    ] as RecentJob[];
+    const dailyNumbers = dailyJobNumbers(fixtures);
+    return fixtures.slice(0, limit).map((job) => ({
+      ...job,
+      precedingDayJobs: (dailyNumbers.get(job.id) ?? 1) - 1,
+    }));
+  }
   const userId = process.env.SUPABASE_USER_ID;
   if (!userId) return [];
   const workspaceId = await activeWorkspaceId();
-  let query = supabaseAdmin()
+  const client = supabaseAdmin();
+  const scopeColumn = workspaceId ? "workspace_id" : "user_id";
+  const scopeId = workspaceId ?? userId;
+  const { data, error } = await client
     .from("jobs")
     .select(
       "id,kind,status,progress,total,error,created_at,cancel_requested,lease_until,payload,execution_target,device_id,error_reason",
     )
+    .eq(scopeColumn, scopeId)
     .order("created_at", { ascending: false })
+    .order("id", { ascending: false })
     .limit(limit);
-  query = workspaceId ? query.eq("workspace_id", workspaceId) : query.eq("user_id", userId);
-  const { data, error } = await query;
   if (error) throw new Error(error.message);
-  return (data ?? []) as RecentJob[];
+  const jobs = (data ?? []) as RecentJob[];
+  const oldest = jobs.at(-1);
+  if (jobs.length < limit || !oldest || !Number.isFinite(Date.parse(oldest.created_at)))
+    return jobs;
+
+  // Only the oldest displayed day can extend past the window. Count its earlier
+  // rows in the same scope, using PostgreSQL's full timestamp precision and id tie-break.
+  const { count, error: countError } = await client
+    .from("jobs")
+    .select("id", { count: "exact", head: true })
+    .eq(scopeColumn, scopeId)
+    .gte("created_at", bangkokDayStart(Date.parse(oldest.created_at)))
+    .or(
+      `created_at.lt.${oldest.created_at},and(created_at.eq.${oldest.created_at},id.lt.${oldest.id})`,
+    );
+  if (countError || typeof count !== "number")
+    throw new Error(countError?.message ?? "Job count unavailable");
+  oldest.precedingDayJobs = count;
+  return jobs;
 }

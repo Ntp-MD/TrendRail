@@ -1,12 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { Fragment, useEffect, useId, useState } from "react";
+import { Fragment, useEffect, useId, useMemo, useState } from "react";
 
 import type { RecentJob } from "@/lib/data/jobs";
 import { sourceLabel } from "@/lib/data/sources";
 import { type Lang, tr } from "@/lib/i18n";
-import { canCancel, canDiscard, jobHref } from "@/lib/job-feedback";
+import { canCancel, canDiscard, dailyJobNumbers, jobHref } from "@/lib/job-feedback";
 
 type PerSourceEntry = NonNullable<NonNullable<RecentJob["payload"]>["perSource"]>[string];
 
@@ -153,6 +153,7 @@ export function QueueJobs({
   discardAction: JobAction;
 }) {
   const idPrefix = useId();
+  const dailyNumbers = useMemo(() => dailyJobNumbers(jobs), [jobs]);
   const [expanded, setExpanded] = useState<Set<number>>(() => {
     const running = jobs.find((job) => job.status === "running" && sourcesOf(job).length);
     return new Set(running ? [running.id] : []);
@@ -214,10 +215,11 @@ export function QueueJobs({
                       <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true">
                         <path d="m6 4 4 4-4 4" />
                       </svg>
-                      #{job.id} · {tr(lang, "แหล่งข่าว")} ({sources.length})
+                      #{dailyNumbers.get(job.id) ?? job.id} · {tr(lang, "แหล่งข่าว")} (
+                      {sources.length})
                     </button>
                   ) : (
-                    <span>#{job.id}</span>
+                    <span>#{dailyNumbers.get(job.id) ?? job.id}</span>
                   )}
                 </td>
                 <td>

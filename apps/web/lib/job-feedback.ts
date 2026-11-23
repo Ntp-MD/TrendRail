@@ -56,7 +56,7 @@ export function dailyJobNumbers(
   for (const bucket of days.values()) {
     bucket.sort((a, b) => a.timestamp - b.timestamp || a.micros - b.micros || a.id - b.id);
     const offset = bucket[0].offset;
-    bucket.forEach(({ id }, index) => numbers.set(id, offset + index + 1));
+    for (const [index, { id }] of bucket.entries()) numbers.set(id, offset + index + 1);
   }
   return numbers;
 }

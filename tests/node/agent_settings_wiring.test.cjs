@@ -35,6 +35,7 @@ const { listDevicesForSession, revokeDeviceForSession } = load("apps/web/lib/age
 const { isSettingsSection } = load("apps/web/lib/settings-section.ts");
 
 const { devicePhase, deviceWaitReason, isDeviceOnline } = load("apps/web/lib/data/jobs.ts", {
+  "@/lib/job-feedback": {},
   "server-only": {},
   "@/lib/mock/fixtures": {
     MOCK_JOBS: [],
