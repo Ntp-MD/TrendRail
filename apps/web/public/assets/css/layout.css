@@ -4965,3 +4965,31 @@ table td { font-variant-numeric: tabular-nums; }
     margin-top: 4px;
   }
 }
+
+/* Touch targets on the dashboard: every control outside running text is tappable. */
+@media (max-width: 480px) {
+  .job-indicator button.job-chip,
+  .top-actions .btn,
+  .context-bar input,
+  .context-bar select,
+  .context-bar .btn,
+  .term,
+  .start-go,
+  .latest-list a,
+  .row-title-line > .row-title {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+  .latest-list li {
+    padding-block: 6px;
+  }
+  .brief-metrics dd a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+  .onboarding-steps.has-action li {
+    min-height: 48px;
+  }
+}

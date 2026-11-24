@@ -237,4 +237,10 @@
   .cookie-accept {
     min-height: 44px;
   }
+  .cookie-more {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding-inline: 8px;
+  }
 }

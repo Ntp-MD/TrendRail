@@ -174,7 +174,7 @@ test("Archive Delete submits through its own form, not a bare confirmation butto
 });
 
 test("confirmation gates the submit and cancellation never submits", () => {
-  const source = fs.readFileSync(CONFIRM_FORM, "utf8");
+  const source = fs.readFileSync(CONFIRM_FORM, "utf8").replace(/\r\n/g, "\n");
   // First submit is intercepted; only the dialog's confirm action submits the real form.
   assert.match(source, /if \(confirmedRef\.current\) \{[\s\S]{0,120}event\.preventDefault\(\);/);
   assert.match(source, /formRef\.current\?\.requestSubmit\(\)/);
