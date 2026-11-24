@@ -1,0 +1,12 @@
+{
+  "youtube": true,
+  "gnews": true,
+  "tiktok": true,
+  "facebook": true,
+  "fbads": true,
+  "ttads": true,
+  "gdelt": true,
+  "google_trends": true,
+  "wikipedia": true,
+  "manual": true
+}

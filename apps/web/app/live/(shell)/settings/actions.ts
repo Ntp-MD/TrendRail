@@ -12,7 +12,9 @@ import { requireWorkspacePermission, writeScope } from "@/lib/workspaces/scoped"
 
 /** Collectors the worker should run from this button; same list the worker schedules. */
 function collectConnectors(): string[] {
-  return (process.env.COLLECT_CONNECTORS ?? "gnews_search")
+  return (
+    process.env.COLLECT_CONNECTORS ?? "gnews_search,gdelt_doc,google_trends_th,wikipedia_top_th"
+  )
     .split(",")
     .map((value) => value.trim())
     .filter(Boolean);
@@ -98,6 +100,8 @@ export async function collectProfile(id: string): Promise<void> {
   const jobs = [];
   for (const keyword of keywords) {
     for (const connector_id of connectors) {
+      if (keyword === "*" && !["google_trends_th", "wikipedia_top_th"].includes(connector_id))
+        continue;
       jobs.push(
         createCollectJob({
           connector_id,

@@ -27,7 +27,7 @@ ENV_FILES = (ROOT / ".env.local", ROOT.parent / ".env.local")
 TIMEOUT = 30
 PAGE = 1000
 
-SOURCES = ("youtube", "gnews", "tiktok", "facebook", "fbads", "ttads", "gdelt", "manual")
+SOURCES = tuple(json.loads((ROOT / "source_keys.json").read_text(encoding="utf-8")))
 METRICS = ("views", "plays", "likes")
 CLASS_BY_FILE = {
     "items.json": "active",

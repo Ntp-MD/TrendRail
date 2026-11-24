@@ -10,7 +10,7 @@ from collections.abc import Callable
 from datetime import datetime, timezone
 from pathlib import Path
 
-from .adapters import gdelt, gnews
+from .adapters import gdelt, gnews, thai_trends
 from .contract import QUALITY_RULES_VERSION, CancelledRun, GateOutcome, utc_now
 from .quality import gate
 from .registry import get_connector
@@ -21,7 +21,12 @@ DEFAULT_REPORT_DIR = ROOT / "data" / "reports"
 # Registered adapters. A source gets an adapter only after its access/rights/quality
 # review. GDELT is the approved new source; GNews is the existing source moved onto the
 # same pipeline with its current behavior and rights unchanged.
-ADAPTERS: dict[str, object] = {"gdelt_doc": gdelt, "gnews_search": gnews}
+ADAPTERS: dict[str, object] = {
+    "gdelt_doc": gdelt,
+    "gnews_search": gnews,
+    "google_trends_th": thai_trends,
+    "wikipedia_top_th": thai_trends,
+}
 
 
 def _url_hash(url: str) -> str:

@@ -1,5 +1,7 @@
 /** Row shapes shared with the legacy API/DB (snake_case on purpose). */
-export type Source = "youtube" | "gnews" | "tiktok" | "facebook" | "fbads" | "ttads" | "gdelt";
+import type storedSources from "../../../backend/source_keys.json";
+
+export type Source = Exclude<keyof typeof storedSources, "manual">;
 
 export interface Item {
   id?: string;

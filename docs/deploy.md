@@ -97,7 +97,7 @@ Variant, AI, collector, worker:
 - `APP_VARIANT` — `prod`
 - `GEMINI_API_KEY` — empty; server only, never `NEXT_PUBLIC_`
 - `GEMINI_MODEL` — `gemini-3.1-flash-lite`
-- `COLLECT_CONNECTORS` — `gnews_search`, used by the Settings Collect button
+- `COLLECT_CONNECTORS` — `gnews_search,gdelt_doc,google_trends_th,wikipedia_top_th` by default. Settings > Profiles > Collect queues one job per keyword and connector. For Google Trends and Wikipedia, the worker filters the Thai ranked feed by title. Use a profile keyword of `*` to collect the full rankings up to the job limit. The Wikipedia snapshot uses the UTC day two days ago to allow for publication lag.
 - `COLLECTOR_WRITE_ENABLED` — `0` (dry-run); `1` enables writes after collector migrations are applied
 - `ALLOW_ORIGIN` — empty; Python API CORS
 - `LOCAL_API` — `http://127.0.0.1:8000`, Node worker to Python API

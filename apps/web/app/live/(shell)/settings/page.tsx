@@ -436,9 +436,12 @@ export default async function SettingsPage({
               Save profile
             </button>
           </form>
-          <p className="src-detail src-note">
+          <p className="src-detail src-note settings-prose">
             Sources limit what this profile searches; enabled collectors come from{" "}
-            <code>COLLECT_CONNECTORS</code>.
+            <code>COLLECT_CONNECTORS</code>.{" "}
+            {lang === "th"
+              ? "สำหรับ Google Trends และ Wikipedia ให้ใส่คำค้นเพื่อกรองชื่อ หรือใส่ * เพื่อดูอันดับทั้งหมดตามจำนวนที่เก็บได้ต่อรอบ"
+              : "For Google Trends and Wikipedia, enter a keyword to filter titles or * for the rankings up to the collection limit."}
           </p>
         </div>
       ) : null}

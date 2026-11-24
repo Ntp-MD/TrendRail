@@ -26,6 +26,10 @@ MAX_BYTES = 2_000_000
 
 def _fetch(keyword: str) -> bytes:
     url = f"{FEED}?{urllib.parse.urlencode({**LOCALE, 'q': keyword})}"
+    return fetch_rss(url)
+
+
+def fetch_rss(url: str) -> bytes:
     request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
     try:
         with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as response:

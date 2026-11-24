@@ -123,7 +123,7 @@ export const MOCK_INTEGRATION_SETTINGS: {
 }[] = [
   { sourceId: "tiktok", enabled: true, keyHint: null },
   { sourceId: "S01", enabled: false, keyHint: "1234" },
-  { sourceId: "S03", enabled: false, keyHint: null },
+  { sourceId: "wikipedia", enabled: true, keyHint: null },
   { sourceId: "youtube", enabled: true, keyHint: null },
 ];
 

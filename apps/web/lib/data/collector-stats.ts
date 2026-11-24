@@ -9,6 +9,8 @@ export type SourceStats = {
 };
 
 const CONNECTOR_SOURCE: Record<string, string> = {
+  google_trends_th: "google_trends",
+  wikipedia_top_th: "wikipedia",
   gdelt_doc: "gdelt",
 };
 

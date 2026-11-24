@@ -14,6 +14,7 @@ import { DEFAULT_NEXT, loginPath, safeNext } from "@/lib/auth/next";
 import { COOKIE_NOTICE_COOKIE, COOKIE_NOTICE_VALUE } from "@/lib/cookie-notice";
 import { tr } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n-server";
+import { RELEASE_VERSION } from "@/lib/release";
 import { createSupabaseServerClient } from "@/lib/supabase/ssr";
 import { appVariant } from "@/lib/variant";
 
@@ -115,7 +116,7 @@ export default async function LoginPage({
           </div>
           <div className="login-brand-bottom">
             <div className="login-brand-foot">
-              <span>TrendRail 0.7</span>
+              <span>TrendRail {RELEASE_VERSION}</span>
               <span>
                 <T th="คอนโซลเจ้าของ" />
               </span>

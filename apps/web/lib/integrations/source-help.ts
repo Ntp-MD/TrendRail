@@ -51,11 +51,6 @@ export const SETUP_HELP: Record<string, SetupHelp> = {
     providerUrl: "https://docs.bsky.app/",
     steps: ["เปิดเว็บ provider", "เตรียม token สำหรับเชื่อมต่อ Bluesky Jetstream", "รอ collector"],
   },
-  S03: {
-    mode: "format",
-    providerUrl: "https://trends.google.com/trends/",
-    steps: ["เปิดเว็บ provider", "เลือกหัวข้อที่สนใจแล้วเตรียมลิงก์ RSS/CSV", "รอ collector"],
-  },
   S05: {
     // Mastodon is per-instance; no single endpoint can validate a user's token.
     mode: "format",
@@ -63,15 +58,6 @@ export const SETUP_HELP: Record<string, SetupHelp> = {
     steps: [
       "เปิดเว็บ provider",
       "สร้าง access token ในหน้า Preferences → Development ของ instance ที่คุณใช้",
-      "รอ collector",
-    ],
-  },
-  S07: {
-    mode: "format",
-    providerUrl: "https://wikimedia.org/api/rest_v1/",
-    steps: [
-      "เปิดเว็บ provider",
-      "เตรียม key สำหรับเรียกข้อมูล Analytics ที่จำกัดอัตราการเรียก",
       "รอ collector",
     ],
   },

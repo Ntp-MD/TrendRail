@@ -351,7 +351,7 @@ class JobPayloadTests(unittest.TestCase):
     def test_rejects_disabled_connector(self):
         with self.assertRaises(ValueError):
             validate_collect_payload(
-                {"connector_id": "google_trends_th", "scope": {"keyword": "x"}, "dry_run": True}
+                {"connector_id": "bluesky_search", "scope": {"keyword": "x"}, "dry_run": True}
             )
 
     def test_rejects_writes(self):

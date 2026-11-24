@@ -1,8 +1,4 @@
-"""Connector allowlist. Only enabled connectors may be collected.
-
-GDELT is enabled for dry-run after the owner decision on 2026-11-13. Every other
-connector stays disabled until access, rights and quality rules are approved.
-"""
+"""Connector allowlist. Only enabled connectors may be collected."""
 
 from __future__ import annotations
 
@@ -26,11 +22,14 @@ CONNECTORS: dict[str, Connector] = {
     "google_trends_th": Connector(
         connector_id="google_trends_th",
         source="google_trends",
-        scope="country",
+        scope="keyword",
         record_kind="signal",
-        enabled=False,
+        enabled=True,
         dry_run=True,
-        rights="review",
+        rights="public",
+    ),
+    "wikipedia_top_th": Connector(
+        "wikipedia_top_th", "wikipedia", "keyword", "signal", True, True, "public"
     ),
     "gdelt_doc": Connector(
         connector_id="gdelt_doc",

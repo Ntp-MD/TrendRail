@@ -2,8 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-
 import { useLang } from "@/components/i18n/language-provider";
+import { RELEASE_VERSION } from "@/lib/release";
 
 type Copy = { th: string; en: string };
 type Note = { version: string; date: string; title: Copy; items: Copy[] };
@@ -16,6 +16,33 @@ const LABELS = {
 };
 
 const NOTES: Note[] = [
+  {
+    version: RELEASE_VERSION,
+    date: "2026-11-24",
+    title: { th: "ติดตามกระแสไทยและดูคิวงานรายวัน", en: "Thai trend rankings and daily job numbers" },
+    items: [
+      {
+        th: "ใน Settings → Profiles ใช้คำค้นเพื่อกรองชื่อจาก Google Trends ไทยและอันดับบทความ Wikipedia ภาษาไทย หรือใช้ * เพื่อเก็บทั้งสองอันดับตามจำนวนที่กำหนด",
+        en: "In Settings → Profiles, filter Thailand’s trending searches and Thai Wikipedia’s most-read articles by title, or enter * to collect both rankings up to the job limit.",
+      },
+      {
+        th: "เก็บข่าวจาก GDELT ด้วยคำค้นได้ ผู้ให้บริการอาจจำกัดการเรียกและตอบ 429",
+        en: "Collect GDELT news by keyword. The provider may rate-limit requests with a 429 response.",
+      },
+      {
+        th: "Search Now แสดงแหล่งข้อมูลที่เลือกไว้ และหมายเลขคิวเริ่มนับใหม่ทุกวัน",
+        en: "Search Now shows your selected sources. Job numbers restart each day.",
+      },
+      {
+        th: "หน้า Analysis ให้จับคู่คอลัมน์และดูตัวอย่างข้อมูลจากสเปรดชีตก่อนนำเข้า",
+        en: "In Analysis, map spreadsheet columns and preview rows before importing.",
+      },
+      {
+        th: "เมื่อเปิดใช้การเก็บข้อมูลบนอุปกรณ์ คุณจับคู่อุปกรณ์ใน Settings แล้วเลือกใช้ใน Search Now ได้",
+        en: "When device collection is enabled, pair a device in Settings and select it in Search Now.",
+      },
+    ],
+  },
   {
     version: "0.7",
     date: "2026-11-15",
@@ -229,7 +256,9 @@ export function PatchNotes() {
                   <div className="loading-title" id="notesTitle">
                     {copy(LABELS.title, lang)}
                   </div>
-                  <div className="loading-sub">TrendRail 0.7 · 15 Nov 2026</div>
+                  <div className="loading-sub">
+                    TrendRail {NOTES[0].version} · {NOTES[0].date}
+                  </div>
                 </div>
                 <button
                   className="btn btn-ghost notes-close"

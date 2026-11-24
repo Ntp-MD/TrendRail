@@ -75,7 +75,7 @@ test("browser entries are session sources and BYOK entries use api or format", (
       assert.ok(help.mode === "api" || help.mode === "format", `${id} should be api or format`);
     }
   }
-  assert.equal(Object.keys(SETUP_HELP).length, 12, "12 setup-required sources are described");
+  assert.equal(Object.keys(SETUP_HELP).length, 10, "10 setup-required sources are described");
 });
 
 test("only a source with a key-validating endpoint is classified api", () => {
