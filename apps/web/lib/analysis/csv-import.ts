@@ -36,15 +36,7 @@ export type CsvPreview = {
 const HEADERS: Record<keyof CsvMapping, string[]> = {
   url: ["source url", "url", "source link", "link", "แหล่งที่มา", "ลิงก์", "ลิงค์"],
   channel: ["channel", "source channel", "platform", "ช่องทาง", "แพลตฟอร์ม"],
-  excerpt: [
-    "quoted text",
-    "quoted passage",
-    "excerpt",
-    "passage",
-    "text",
-    "ข้อความ",
-    "ข้อความต้นฉบับ",
-  ],
+  excerpt: ["quoted text", "quoted passage", "excerpt", "passage", "text", "ข้อความ", "ข้อความต้นฉบับ"],
   note: ["analyst note", "note", "notes", "หมายเหตุ", "บันทึก"],
 };
 

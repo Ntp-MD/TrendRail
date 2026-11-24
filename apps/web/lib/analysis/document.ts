@@ -131,7 +131,8 @@ export function validateDocument(document: unknown): string[] {
 
   for (const row of rows) {
     if (!isText(row?.id) || !row.id.trim()) errors.push("row id is required");
-    if (!snapshotIds.has(row?.snapshotId)) errors.push(`row cites unknown snapshot ${row?.snapshotId}`);
+    if (!snapshotIds.has(row?.snapshotId))
+      errors.push(`row cites unknown snapshot ${row?.snapshotId}`);
     if (!isText(row?.message)) errors.push(`row ${row?.id} message must be text`);
     if (!Array.isArray(row?.terms) || row.terms.some((term) => !isText(term))) {
       errors.push(`row ${row?.id} terms must be text`);
@@ -157,8 +158,10 @@ export function validateDocument(document: unknown): string[] {
     for (const id of Array.isArray(action?.findingIds) ? action.findingIds : []) {
       if (!findingIds.has(id)) errors.push(`action ${action.id} cites unknown finding ${id}`);
     }
-    if (!isText(action?.downside) || !action.downside.trim()) errors.push("action downside is required");
-    if (!Array.isArray(action?.steps) || action.steps.length === 0) errors.push("action steps are required");
+    if (!isText(action?.downside) || !action.downside.trim())
+      errors.push("action downside is required");
+    if (!Array.isArray(action?.steps) || action.steps.length === 0)
+      errors.push("action steps are required");
     if (!isText(action?.successMeasure) || !action.successMeasure.trim()) {
       errors.push("action success measure is required");
     }
@@ -192,7 +195,8 @@ export function parseImport(text: string): ImportResult {
   } catch {
     return { ok: false, errors: ["file is not valid JSON"] };
   }
-  if (!parsed || typeof parsed !== "object") return { ok: false, errors: ["file must be an object"] };
+  if (!parsed || typeof parsed !== "object")
+    return { ok: false, errors: ["file must be an object"] };
   const file = parsed as Partial<ExportedAnalysis>;
   if (file.format !== ANALYSIS_FORMAT) return { ok: false, errors: ["unsupported format"] };
   if (file.version !== ANALYSIS_VERSION) return { ok: false, errors: ["unsupported version"] };
@@ -304,7 +308,8 @@ export function buildActionCard(document: AnalysisDocument): ActionResult {
       uncertainty: document.gaps.length
         ? document.gaps.join("; ")
         : "No recorded gaps; confirm the passage and dates with the owner before acting.",
-      downside: "Expected benefit is unknown until measured; the trial may not improve the outcome and consumes owner time.",
+      downside:
+        "Expected benefit is unknown until measured; the trial may not improve the outcome and consumes owner time.",
       steps: [
         "Confirm each cited passage against its original source.",
         "Run the change for a bounded trial with the confirmed audience.",
