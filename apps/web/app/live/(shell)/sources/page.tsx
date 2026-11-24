@@ -268,8 +268,12 @@ export default async function SourcesPage() {
                               <span className="src-dim">{tr(lang, SETUP_HINT[source.setup])}</span>
                             )}
                           </td>
-                          <td data-label={tr(lang, "รายการ")} className="src-dim">—</td>
-                          <td data-label={tr(lang, "ตรวจล่าสุด")} className="src-dim">—</td>
+                          <td data-label={tr(lang, "รายการ")} className="src-dim">
+                            —
+                          </td>
+                          <td data-label={tr(lang, "ตรวจล่าสุด")} className="src-dim">
+                            —
+                          </td>
                           <td data-label={tr(lang, "หมายเหตุ")} className="src-note">
                             {source.note}
                             {reqLabel ? ` · ${reqLabel}` : ""}
@@ -332,7 +336,9 @@ export default async function SourcesPage() {
                             <span className="src-dim">{tr(lang, SETUP_HINT[source.setup])}</span>
                           )}
                         </td>
-                        <td data-label={tr(lang, "รายการ")} className="src-dim">{count.toLocaleString("en-US")}</td>
+                        <td data-label={tr(lang, "รายการ")} className="src-dim">
+                          {count.toLocaleString("en-US")}
+                        </td>
                         <td data-label={tr(lang, "ตรวจล่าสุด")} className="src-dim">
                           {last ? `${relativeTime(last.at, lang)} ${tr(lang, "ที่แล้ว")}` : "—"}
                         </td>

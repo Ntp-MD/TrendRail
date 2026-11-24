@@ -374,8 +374,7 @@ export async function deleteWorkspace(form: FormData): Promise<void> {
   const target = context.memberships.find((entry) => entry.workspaceId === id);
   if (!target?.isOwner) redirect("/live/settings?workspaceError=workspace");
 
-  const lastActive =
-    context.memberships.length === 1 && context.memberships[0].workspaceId === id;
+  const lastActive = context.memberships.length === 1 && context.memberships[0].workspaceId === id;
 
   // Create the replacement before the irreversible delete. If the insert fails,
   // the original workspace and all of its data stay intact.

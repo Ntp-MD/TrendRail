@@ -334,10 +334,7 @@ export default async function OverviewPage({
               <h3>
                 <T th="คำยอดนิยม" />
               </h3>
-              <Link
-                href={termsHref}
-                className="btn btn-ghost btn-sm"
-              >
+              <Link href={termsHref} className="btn btn-ghost btn-sm">
                 <T th="ดูทั้งหมด →" />
               </Link>
             </div>
@@ -367,10 +364,7 @@ export default async function OverviewPage({
               <h3>
                 <T th="ไอเดียจากรายการจริง" />
               </h3>
-              <Link
-                href={ideasHref}
-                className="btn btn-ghost btn-sm"
-              >
+              <Link href={ideasHref} className="btn btn-ghost btn-sm">
                 <T th="ดูทั้งหมด →" />
               </Link>
             </div>
@@ -416,10 +410,7 @@ export default async function OverviewPage({
                   />
                 ) : null}
                 <input type="hidden" name="days" value={String(days)} />
-                <SubmitButton
-                  pendingTh="กำลังสร้าง…"
-                  className="btn btn-ghost btn-sm"
-                >
+                <SubmitButton pendingTh="กำลังสร้าง…" className="btn btn-ghost btn-sm">
                   <T th={ai.conclusion ? "สร้างสรุปใหม่" : "สร้างสรุป"} />
                 </SubmitButton>
               </form>
@@ -482,10 +473,7 @@ export default async function OverviewPage({
                 ) : null}
                 <input type="hidden" name="days" value={String(days)} />
                 <input type="hidden" name="scopeKey" value={aiScopeKey} />
-                <SubmitButton
-                  pendingTh="กำลังวิเคราะห์…"
-                  className="btn btn-ghost btn-sm"
-                >
+                <SubmitButton pendingTh="กำลังวิเคราะห์…" className="btn btn-ghost btn-sm">
                   <T th={swot ? "วิเคราะห์ SWOT ใหม่" : "วิเคราะห์ SWOT"} />
                 </SubmitButton>
               </form>
