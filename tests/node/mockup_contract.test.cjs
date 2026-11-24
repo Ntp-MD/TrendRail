@@ -101,13 +101,15 @@ test("mockup picker uses a connection fixture and derives only ready sources", (
   );
 
   const overview = fs.readFileSync(path.join(web, "app/live/(shell)/page.tsx"), "utf8");
-  assert.match(overview, /\bgetSourceConnections\b/, "overview must read workspace connections");
+  const loader = fs.readFileSync(path.join(web, "lib/data/search-sources.ts"), "utf8");
+  assert.match(overview, /getSearchSources\(workspaceId\)/);
+  assert.match(loader, /\bgetSourceConnections\b/, "overview must read workspace connections");
   assert.match(
-    overview,
+    loader,
     /\bMOCK_SOURCE_CONNECTIONS\b/,
     "mockup overview must use the connection fixture",
   );
-  assert.match(overview, /\bpickerSources\s*\(/, "overview must derive the picker list");
+  assert.match(loader, /\bpickerSources\s*\(/, "overview must derive the picker list");
   assert.match(
     overview,
     /<FetchStrip[^>]*sources=/s,
@@ -130,13 +132,13 @@ test("mockup picker uses a connection fixture and derives only ready sources", (
     "@/lib/variant": { appVariant: () => "mockup" },
   });
   assert.deepEqual(
-    pickerSources({}).map((source) => source.key),
-    ["youtube", "gnews", "ttads"],
-    "without a connection fixture the three no-setup sources appear",
+    pickerSources({}, {}).map((source) => source.key),
+    [],
+    "sources without a saved enable setting stay out",
   );
   assert.deepEqual(
-    pickerSources(fixture).map((source) => source.key),
-    ["youtube", "gnews", "tiktok", "ttads"],
+    pickerSources(fixture, { youtube: true, tiktok: true }).map((source) => source.key),
+    ["youtube", "tiktok"],
     "the connected fixture adds its session source to the picker",
   );
 });

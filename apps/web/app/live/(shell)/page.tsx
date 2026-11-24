@@ -16,12 +16,11 @@ import { isDeviceOnline } from "@/lib/data/jobs";
 import { getSummary, listProfiles, sourceLabel } from "@/lib/data/live";
 import { researchItemsHref } from "@/lib/data/research-links";
 import { resolveScope } from "@/lib/data/scope";
-import { getSourceConnections, pickerSources } from "@/lib/data/source-connections";
+import { getSearchSources } from "@/lib/data/search-sources";
+import { canSearchSources } from "@/lib/data/sources";
 import { getStartProgress } from "@/lib/get-started";
 import { tr, trTemplate } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n-server";
-import { getIntegrationSettings } from "@/lib/integrations/settings";
-import { MOCK_INTEGRATION_SETTINGS, MOCK_SOURCE_CONNECTIONS } from "@/lib/mock/fixtures";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import type { Profile } from "@/lib/types";
 import { appVariant, isWritable } from "@/lib/variant";
@@ -50,17 +49,7 @@ export default async function OverviewPage({
   const deviceAgentEnabled = isDeviceAgentEnabled();
   // Mockup reads fixed fixtures; prod reads workspace-scoped rows written by the worker.
   const workspaceId = preview ? null : await activeWorkspaceId();
-  const statuses = preview ? MOCK_SOURCE_CONNECTIONS : await getSourceConnections(workspaceId);
-  // The owner's enable/disable flags decide which sources Search Now may run.
-  const settings = preview
-    ? MOCK_INTEGRATION_SETTINGS
-    : workspaceId
-      ? await getIntegrationSettings(workspaceId)
-      : [];
-  const enabled: Record<string, boolean> = Object.fromEntries(
-    settings.map((row) => [row.sourceId, row.enabled]),
-  );
-  const pickerList = pickerSources(statuses, enabled);
+  const { pickerList } = await getSearchSources(workspaceId);
   const platform = sp.platform ?? "all";
   const scope = await resolveScope({
     keyword: sp.keyword ?? sp.q,
@@ -219,7 +208,7 @@ export default async function OverviewPage({
       <div id="overview-collect" tabIndex={-1}>
         <FetchStrip
           sources={pickerList}
-          profiles={profiles}
+          profiles={profiles.filter((profile) => canSearchSources(profile.sources, pickerList))}
           enabled={canCollect}
           preview={preview}
           devices={pairedDevices}
@@ -282,7 +271,7 @@ export default async function OverviewPage({
       {!data.total && controls}
 
       <div className="bottom overview-content">
-        <div className="card overview-featured" id="overview-featured">
+        <div className="card table-panel overview-featured" id="overview-featured">
           <div className="tbl-head">
             <h3>
               {tr(lang, "รายการเด่น")} ({top.length} / {data.total.toLocaleString("en-US")}
@@ -417,38 +406,44 @@ export default async function OverviewPage({
             ) : null}
           </div>
           {ai.conclusion ? (
-            <div className="analysis-grid">
-              <div>
-                <h4>
-                  <T th="ประเด็นเด่น" />
-                </h4>
-                <ul className="latest-list">
-                  {ai.conclusion.issues.map((issue) => (
-                    <li key={issue}>{issue}</li>
-                  ))}
-                </ul>
-              </div>
-              <div>
-                <h4>
-                  <T th="ความเสี่ยง" />
-                </h4>
-                <ul className="latest-list">
-                  {ai.conclusion.risks.map((risk) => (
-                    <li key={risk}>{risk}</li>
-                  ))}
-                </ul>
-              </div>
-              <div>
-                <h4>
-                  <T th="ทำอะไรต่อ" />
-                </h4>
-                <ul className="latest-list">
-                  {ai.conclusion.suggestions.map((suggestion) => (
-                    <li key={suggestion}>{suggestion}</li>
-                  ))}
-                </ul>
-              </div>
-            </div>
+            <>
+              <p className="analysis-lead">{ai.conclusion.issues[0]}</p>
+              <details className="compact-disclosure">
+                <summary>{tr(lang, "ดูข้อค้นพบทั้งหมด")}</summary>
+                <div className="analysis-grid">
+                  <div>
+                    <h4>
+                      <T th="ประเด็นเด่น" />
+                    </h4>
+                    <ul className="latest-list">
+                      {ai.conclusion.issues.map((issue) => (
+                        <li key={issue}>{issue}</li>
+                      ))}
+                    </ul>
+                  </div>
+                  <div>
+                    <h4>
+                      <T th="ความเสี่ยง" />
+                    </h4>
+                    <ul className="latest-list">
+                      {ai.conclusion.risks.map((risk) => (
+                        <li key={risk}>{risk}</li>
+                      ))}
+                    </ul>
+                  </div>
+                  <div>
+                    <h4>
+                      <T th="ทำอะไรต่อ" />
+                    </h4>
+                    <ul className="latest-list">
+                      {ai.conclusion.suggestions.map((suggestion) => (
+                        <li key={suggestion}>{suggestion}</li>
+                      ))}
+                    </ul>
+                  </div>
+                </div>
+              </details>
+            </>
           ) : (
             <div className="empty">
               <T th="ยังไม่มีสรุป AI ในขอบเขตนี้ — กดสร้างสรุปเพื่อเริ่มต้น" />
@@ -492,48 +487,54 @@ export default async function OverviewPage({
             </p>
           ) : null}
           {swot ? (
-            <div className="analysis-grid">
-              <div>
-                <h4>
-                  <T th="จุดแข็ง" />
-                </h4>
-                <ul className="latest-list">
-                  {swot.strengths.map((entry) => (
-                    <li key={entry}>{entry}</li>
-                  ))}
-                </ul>
-              </div>
-              <div>
-                <h4>
-                  <T th="จุดอ่อน" />
-                </h4>
-                <ul className="latest-list">
-                  {swot.weaknesses.map((entry) => (
-                    <li key={entry}>{entry}</li>
-                  ))}
-                </ul>
-              </div>
-              <div>
-                <h4>
-                  <T th="โอกาส" />
-                </h4>
-                <ul className="latest-list">
-                  {swot.opportunities.map((entry) => (
-                    <li key={entry}>{entry}</li>
-                  ))}
-                </ul>
-              </div>
-              <div>
-                <h4>
-                  <T th="อุปสรรค" />
-                </h4>
-                <ul className="latest-list">
-                  {swot.threats.map((entry) => (
-                    <li key={entry}>{entry}</li>
-                  ))}
-                </ul>
-              </div>
-            </div>
+            <>
+              <p className="analysis-lead">{swot.strengths[0]}</p>
+              <details className="compact-disclosure">
+                <summary>{tr(lang, "ดู SWOT ทั้งหมด")}</summary>
+                <div className="analysis-grid">
+                  <div>
+                    <h4>
+                      <T th="จุดแข็ง" />
+                    </h4>
+                    <ul className="latest-list">
+                      {swot.strengths.map((entry) => (
+                        <li key={entry}>{entry}</li>
+                      ))}
+                    </ul>
+                  </div>
+                  <div>
+                    <h4>
+                      <T th="จุดอ่อน" />
+                    </h4>
+                    <ul className="latest-list">
+                      {swot.weaknesses.map((entry) => (
+                        <li key={entry}>{entry}</li>
+                      ))}
+                    </ul>
+                  </div>
+                  <div>
+                    <h4>
+                      <T th="โอกาส" />
+                    </h4>
+                    <ul className="latest-list">
+                      {swot.opportunities.map((entry) => (
+                        <li key={entry}>{entry}</li>
+                      ))}
+                    </ul>
+                  </div>
+                  <div>
+                    <h4>
+                      <T th="อุปสรรค" />
+                    </h4>
+                    <ul className="latest-list">
+                      {swot.threats.map((entry) => (
+                        <li key={entry}>{entry}</li>
+                      ))}
+                    </ul>
+                  </div>
+                </div>
+              </details>
+            </>
           ) : (
             <div className="empty">
               <T th="ยังไม่มี SWOT ในขอบเขตนี้ — กดวิเคราะห์ SWOT เพื่อเริ่มต้น" />

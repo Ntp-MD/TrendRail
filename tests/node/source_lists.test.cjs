@@ -9,7 +9,8 @@ const read = (p) => fs.readFileSync(path.join(root, p), "utf8");
 
 test("TypeScript and Python source lists keep their intended distinct values", () => {
   const types = read("apps/web/lib/types.ts");
-  assert.match(types, /"youtube" \| "gnews" \| "tiktok" \| "facebook" \| "fbads" \| "ttads" \| "gdelt"/);
+  assert.ok(types.includes('import type storedSources from "../../../backend/source_keys.json"'));
+  assert.ok(types.includes('export type Source = Exclude<keyof typeof storedSources, "manual">'));
 
   const query = read("apps/web/lib/data/items-query.ts");
   assert.match(
@@ -18,10 +19,24 @@ test("TypeScript and Python source lists keep their intended distinct values", (
   );
 
   const db = read("backend/db.py");
-  assert.match(
-    db,
-    /SOURCES = \("youtube", "gnews", "tiktok", "facebook", "fbads", "ttads", "gdelt", "manual"\)/,
-  );
+  assert.ok(db.includes('SOURCES = tuple(json.loads((ROOT / "source_keys.json").read_text'));
+
+  const stored = Object.keys(JSON.parse(read("backend/source_keys.json")));
+  const sql = read("supabase/migrations/20261124090000_thai_signal_sources.sql");
+  for (const [table, expected] of [
+    ["items", stored],
+    ["source_status", stored.filter((source) => source !== "manual")],
+  ]) {
+    const constraint = sql.match(
+      new RegExp(
+        `add constraint ${table}_source_check\\s+check \\(source in \\(([^)]+)\\)\\)`,
+        "i",
+      ),
+    );
+    assert.ok(constraint, table);
+    const allowed = [...constraint[1].matchAll(/'(\w+)'/g)].map((match) => match[1]);
+    assert.deepEqual(allowed.sort(), [...expected].sort(), table);
+  }
 });
 
 test("runtime AI kinds match the SQL check constraint", () => {

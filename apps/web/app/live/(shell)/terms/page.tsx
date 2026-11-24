@@ -163,35 +163,35 @@ export default async function TermsPage({
             </div>
           )}
         </div>
-      </div>
-      <div className="card" style={{ marginTop: 12 }}>
-        <div className="card-head">
-          <h3>
-            <T th="คีย์เวิร์ด" />
-          </h3>
-          <span className="chart-note">
-            {keywords.length} <T th="คีย์เวิร์ด" />
-          </span>
-        </div>
-        <div className="terms">
-          {keywords.length ? (
-            keywords.map(([keyword, count]) => (
-              <Link
-                prefetch={false}
-                className="term"
-                key={keyword}
-                href={researchItemsHref(scope.params, { keyword })}
-              >
-                {keyword}
-                <b>{count}</b>
-              </Link>
-            ))
-          ) : (
-            <div className="empty">
-              {tr(lang, "ไม่พบคีย์เวิร์ดที่ตรงกับ")} “{term}”
-            </div>
-          )}
-        </div>
+        <section className="card-section" aria-labelledby="tracked-keywords-title">
+          <div className="card-head">
+            <h3 id="tracked-keywords-title">
+              <T th="คีย์เวิร์ด" />
+            </h3>
+            <span className="chart-note">
+              {keywords.length} <T th="คีย์เวิร์ด" />
+            </span>
+          </div>
+          <div className="terms">
+            {keywords.length ? (
+              keywords.map(([keyword, count]) => (
+                <Link
+                  prefetch={false}
+                  className="term"
+                  key={keyword}
+                  href={researchItemsHref(scope.params, { keyword })}
+                >
+                  {keyword}
+                  <b>{count}</b>
+                </Link>
+              ))
+            ) : (
+              <div className="empty">
+                {tr(lang, "ไม่พบคีย์เวิร์ดที่ตรงกับ")} “{term}”
+              </div>
+            )}
+          </div>
+        </section>
       </div>
     </section>
   );

@@ -174,24 +174,27 @@ export default async function PlanPage({
           </p>
         )}
         {strategy ? (
-          <div className="card" style={{ marginTop: 10 }}>
-            <div className="card-head">
-              <h4>
-                <T th="กลยุทธ์ AI" />
-              </h4>
-            </div>
+          <section className="card-section plan-result" aria-labelledby="strategy-result-title">
+            <h4 id="strategy-result-title">
+              <T th="กลยุทธ์ AI" />
+            </h4>
             <p style={{ margin: "0 0 8px" }}>{strategy.summary}</p>
-            <ul className="latest-list">
-              {strategy.angles.map((angle) => (
-                <li key={angle}>
-                  <span>{angle}</span>
-                </li>
-              ))}
-            </ul>
+            <details className="compact-disclosure">
+              <summary>
+                <T th="ดูมุมเนื้อหาทั้งหมด" />
+              </summary>
+              <ul className="latest-list">
+                {strategy.angles.map((angle) => (
+                  <li key={angle}>
+                    <span>{angle}</span>
+                  </li>
+                ))}
+              </ul>
+            </details>
             <p className="chart-note" style={{ margin: "8px 0 0" }}>
               <T th="AI ช่วยร่าง — ตรวจทานก่อนนำไปใช้ ไม่มีการเผยแพร่อัตโนมัติ" />
             </p>
-          </div>
+          </section>
         ) : null}
       </div>
 
@@ -335,9 +338,9 @@ export default async function PlanPage({
           </p>
         )}
         {calendar ? (
-          <div className="card" style={{ marginTop: 10 }}>
+          <section className="card-section plan-result" aria-labelledby="calendar-result-title">
             <div className="card-head">
-              <h4>
+              <h4 id="calendar-result-title">
                 <T th="ปฏิทินรายสัปดาห์" />
               </h4>
               <span style={{ display: "flex", gap: 8 }}>
@@ -366,7 +369,7 @@ export default async function PlanPage({
             <p className="chart-note" style={{ margin: "8px 0 0" }}>
               <T th="AI ช่วยร่าง — ตรวจทานก่อนนำไปใช้ ไม่มีการเผยแพร่อัตโนมัติ" />
             </p>
-          </div>
+          </section>
         ) : null}
         <UpsellNote />
       </div>

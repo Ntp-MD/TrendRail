@@ -122,6 +122,8 @@ export const MOCK_INTEGRATION_SETTINGS: {
   keyHint: string | null;
 }[] = [
   { sourceId: "tiktok", enabled: true, keyHint: null },
+  { sourceId: "ttads", enabled: false, keyHint: null },
+  { sourceId: "fbads", enabled: true, keyHint: null },
   { sourceId: "S01", enabled: false, keyHint: "1234" },
   { sourceId: "wikipedia", enabled: true, keyHint: null },
   { sourceId: "youtube", enabled: true, keyHint: null },

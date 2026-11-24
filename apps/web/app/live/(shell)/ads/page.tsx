@@ -33,7 +33,7 @@ export default async function AdsPage() {
       <h2 className="visually-hidden">
         <T th="โฆษณา" />
       </h2>
-      <div className="card">
+      <div className="card table-panel">
         <div className="card-head">
           <h3>
             <T th="โฆษณาที่เก็บไว้" /> ({total.toLocaleString("en-US")})

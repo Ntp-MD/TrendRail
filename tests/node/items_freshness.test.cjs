@@ -178,5 +178,8 @@ test("confirmation gates the submit and cancellation never submits", () => {
   // First submit is intercepted; only the dialog's confirm action submits the real form.
   assert.match(source, /if \(confirmedRef\.current\) \{[\s\S]{0,120}event\.preventDefault\(\);/);
   assert.match(source, /formRef\.current\?\.requestSubmit\(\)/);
-  assert.match(source, /<button className="btn btn-ghost" type="button" onClick=\{close\} disabled=\{pending\}>/);
+  assert.match(
+    source,
+    /<button[\s\S]{0,160}className="btn btn-ghost"[\s\S]{0,160}onClick=\{close\}[\s\S]{0,160}disabled=\{pending\}/,
+  );
 });

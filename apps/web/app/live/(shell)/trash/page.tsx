@@ -24,7 +24,7 @@ export default async function TrashPage({
   return (
     <section className="page active" id="page-trash">
       <h2 className="visually-hidden">Trash</h2>
-      <div className="card">
+      <div className="card table-panel">
         <div className="card-head">
           <h3>Trash ({data.total.toLocaleString("en-US")})</h3>
           <span className="chart-note">Restore or delete permanently</span>

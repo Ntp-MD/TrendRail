@@ -5,6 +5,7 @@ import { createPortal, useFormStatus } from "react-dom";
 
 import { useT } from "@/components/i18n/language-provider";
 import { Spinner } from "@/components/submit-button";
+import { ConfirmSuccess } from "./confirm-success";
 
 /**
  * Reports the enclosing server-action form's pending flag up to a parent via
@@ -64,6 +65,7 @@ export function ConfirmForm({
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [succeeded, setSucceeded] = useState(false);
 
   // The dialog is modal: move focus into it on open and return it to the trigger on close.
   useEffect(() => {
@@ -79,7 +81,7 @@ export function ConfirmForm({
     }
   }, [open]);
 
-  // Close only after the confirmed action has actually run (pending went true, then false).
+  // Show completion only after the confirmed action has actually run (pending true, then false).
   useEffect(() => {
     if (pending) {
       sawPendingRef.current = true;
@@ -88,9 +90,18 @@ export function ConfirmForm({
     if (submitted && sawPendingRef.current) {
       sawPendingRef.current = false;
       setSubmitted(false);
-      setOpen(false);
+      setSucceeded(true);
     }
   }, [pending, submitted]);
+
+  useEffect(() => {
+    if (!succeeded) return;
+    const timer = window.setTimeout(() => {
+      setSucceeded(false);
+      setOpen(false);
+    }, 1400);
+    return () => window.clearTimeout(timer);
+  }, [succeeded]);
 
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     if (confirmedRef.current) {
@@ -104,6 +115,7 @@ export function ConfirmForm({
   function close() {
     if (pending) return; // don't dismiss mid-action
     setOpen(false);
+    setSucceeded(false);
     confirmedRef.current = false;
   }
 
@@ -160,55 +172,74 @@ export function ConfirmForm({
             onClick={close}
             onKeyDown={onKeyDown}
           >
-            <div
-              ref={dialogRef}
-              className="loading-card dialog-card"
-              role="dialog"
-              aria-modal="true"
-              aria-busy={pending || undefined}
-              aria-labelledby="confirm-title"
-              onClick={(event) => event.stopPropagation()}
-              onKeyDown={trapFocus}
-            >
-              <div className="loading-head">
-                <div>
-                  <div className="loading-title" id="confirm-title">
-                    {title}
+            {succeeded ? (
+              <div
+                ref={dialogRef}
+                className="loading-card dialog-card confirm-success-card"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="confirm-success-title"
+                onClick={(event) => event.stopPropagation()}
+                onKeyDown={trapFocus}
+              >
+                <ConfirmSuccess />
+              </div>
+            ) : (
+              <div
+                ref={dialogRef}
+                className="loading-card dialog-card"
+                role="dialog"
+                aria-modal="true"
+                aria-busy={pending || undefined}
+                aria-labelledby="confirm-title"
+                onClick={(event) => event.stopPropagation()}
+                onKeyDown={trapFocus}
+              >
+                <div className="loading-head">
+                  <div>
+                    <div className="loading-title" id="confirm-title">
+                      {title}
+                    </div>
+                    {message ? <div className="loading-sub">{message}</div> : null}
                   </div>
-                  {message ? <div className="loading-sub">{message}</div> : null}
+                  <button
+                    className="btn btn-ghost notes-close"
+                    type="button"
+                    aria-label={t("ปิด")}
+                    ref={cancelRef}
+                    onClick={close}
+                    disabled={pending}
+                  >
+                    ✕
+                  </button>
                 </div>
-                <button
-                  className="btn btn-ghost notes-close"
-                  type="button"
-                  aria-label={t("ปิด")}
-                  ref={cancelRef}
-                  onClick={close}
-                  disabled={pending}
-                >
-                  ✕
-                </button>
+                <div className="dialog-actions">
+                  <button
+                    className="btn btn-ghost"
+                    type="button"
+                    onClick={close}
+                    disabled={pending}
+                  >
+                    {t("ยกเลิก")}
+                  </button>
+                  <button
+                    className={danger ? "btn btn-danger" : "btn btn-primary"}
+                    type="button"
+                    onClick={confirm}
+                    disabled={pending}
+                  >
+                    {pending ? (
+                      <>
+                        <Spinner />
+                        {t("กำลังดำเนินการ…")}
+                      </>
+                    ) : (
+                      (confirmLabel ?? t("ยืนยัน"))
+                    )}
+                  </button>
+                </div>
               </div>
-              <div className="dialog-actions">
-                <button className="btn btn-ghost" type="button" onClick={close} disabled={pending}>
-                  {t("ยกเลิก")}
-                </button>
-                <button
-                  className={danger ? "btn btn-danger" : "btn btn-primary"}
-                  type="button"
-                  onClick={confirm}
-                  disabled={pending}
-                >
-                  {pending ? (
-                    <>
-                      <Spinner />
-                      {t("กำลังดำเนินการ…")}
-                    </>
-                  ) : (
-                    (confirmLabel ?? t("ยืนยัน"))
-                  )}
-                </button>
-              </div>
-            </div>
+            )}
           </div>,
           document.body,
         )}

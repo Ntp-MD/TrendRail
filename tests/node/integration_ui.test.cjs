@@ -64,6 +64,7 @@ const providerMocks = {
   T: ({ th }) => React.createElement(React.Fragment, null, tr("en", th)),
 };
 const componentModule = load(COMPONENT, {
+  "next/navigation": { useRouter: () => ({ refresh() {} }) },
   "@/app/live/(shell)/sources/actions": actionMocks,
   "@/components/i18n/language-provider": providerMocks,
 });
@@ -154,7 +155,7 @@ test("none mode renders only an enable switch, with no disclosure or key input",
 
 test("only action controls are disabled when workspaces are unavailable", () => {
   const html = render({ canConfigure: false });
-  assert.match(html, /Enable workspaces before configuring this source\./);
+  assert.match(html, /Managing sources requires permission in this workspace\./);
   assert.match(html, /disabled/, "at least one action control is gated");
   const toggle = html.match(/<button[^>]*setup-how-toggle[^>]*>/)?.[0] ?? "";
   assert.ok(toggle, "the how-to disclosure is rendered");

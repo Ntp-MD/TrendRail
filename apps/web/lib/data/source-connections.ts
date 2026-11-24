@@ -34,19 +34,14 @@ export async function getSourceConnections(workspaceId: string | null): Promise<
   }
 }
 
-/**
- * Search Now picker list: no-setup inline sources plus any source the worker
- * reports as connected. Pure so it can be derived from fixtures in the mockup.
- */
+/** Search Now requires an explicit workspace opt-in and any required connection. */
 export function pickerSources(
   statuses: SourceConnections,
-  enabled?: Record<string, boolean>,
+  enabled: Record<string, boolean>,
 ): FetchSource[] {
   return FETCH_SOURCES.filter(
     (source) =>
-      ((source.setup === "none" && source.runMode !== "collector") ||
-        statuses[source.key] === "connected") &&
-      // Unlisted (and the one-argument default) stay enabled: current behavior is preserved.
-      enabled?.[source.key] !== false,
+      enabled[source.key] === true &&
+      (source.setup === "none" || statuses[source.key] === "connected"),
   );
 }

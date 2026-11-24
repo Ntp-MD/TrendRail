@@ -8,7 +8,9 @@ import { assertDeviceForSession } from "@/lib/agent/devices";
 import { validateDeviceScope } from "@/lib/agent/scope";
 import { runInlineFetch } from "@/lib/collect/run-fetch";
 import { createFetchJob } from "@/lib/data/jobs";
-import { isInlineSource } from "@/lib/data/sources";
+import { listProfiles } from "@/lib/data/live";
+import { getSearchSources } from "@/lib/data/search-sources";
+import { canSearchSources, isInlineSource } from "@/lib/data/sources";
 import { logEvent } from "@/lib/log-event";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { flashToast } from "@/lib/toast";
@@ -120,6 +122,18 @@ export async function enqueueFetch(
 
   let id: number;
   try {
+    const { workspaceId } = await writeScope();
+    const [{ pickerList }, profiles] = await Promise.all([
+      getSearchSources(workspaceId),
+      byProfile ? listProfiles() : [],
+    ]);
+    const selected = byProfile
+      ? profiles.find((row) => String(row.id ?? row.name) === profile)?.sources
+      : sources;
+    if (!canSearchSources(selected, pickerList)) {
+      revalidatePath("/live");
+      return { field: "sources", message: "แหล่งข่าวที่เลือกไม่พร้อมค้นหา กรุณาเลือกใหม่" };
+    }
     id = await createFetchJob(payload);
   } catch {
     return { field: "submit", message: "เพิ่มงานเข้าคิวไม่สำเร็จ กรุณาลองอีกครั้ง" };

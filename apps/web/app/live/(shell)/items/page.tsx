@@ -189,7 +189,7 @@ export default async function ItemsPage({
       {sp.error === "jobs_table" ? (
         <div className="status err">Jobs table missing — run the jobs migration in Supabase.</div>
       ) : null}
-      <div className="card">
+      <div className="card table-panel">
         <div className="card-head items-card-head">
           <div className="items-heading">
             <h3 id="items-heading" tabIndex={-1}>

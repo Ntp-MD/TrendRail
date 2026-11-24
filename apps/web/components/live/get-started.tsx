@@ -109,7 +109,12 @@ export function GetStartedCard({ progress }: { progress: StartProgress }) {
       <p className="chart-note chart-note-wrap" style={{ margin: "0 0 10px" }}>
         {t("ทำครบทุกข้อแล้ว AI จะรู้จักธุรกิจคุณและให้ผลลัพธ์ที่ตรงจุดขึ้น")}
       </p>
-      <StepList progress={progress} />
+      <details className="compact-disclosure start-details">
+        <summary>
+          {t("ดูขั้นตอน")} · {progress.completed}/{progress.total}
+        </summary>
+        <StepList progress={progress} />
+      </details>
     </div>
   );
 }

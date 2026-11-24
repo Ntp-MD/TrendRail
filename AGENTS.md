@@ -1,8 +1,6 @@
 # TrendRail — agent instructions
 
-## Skills
-
-Global skills live in `~/.agents/skills/`; project-local skills in `<repo>/.agents/skills/` override a global skill of the same name. Load a skill by its exact name only when it matches the task — never bulk-read. No match, no skill. Skill edits reach the next session only.
+## Browser tool
 
 `obscura` is the browser tool for headless browsing, screenshots, CDP, MCP, and scraping. Its CLI is on PATH at `%LOCALAPPDATA%\Programs\obscura`.
 
@@ -22,6 +20,8 @@ Global skills live in `~/.agents/skills/`; project-local skills in `<repo>/.agen
 ## Boundaries
 
 Fail closed on identity, workspace membership, and scope. Prod is the only writable variant; mockup never calls Supabase; live stays retired except `/api/health`.
+
+`http://localhost:3000` is the fixture mockup for UX/UI checks: every feature is present and clickable with fixed showcase data and no database. `http://localhost:3001` is the production-backed app and must stay equivalent to `https://trendrail.vercel.app/` in code, data, and configuration. Never deploy to `https://trendrail.vercel.app/` without an explicit owner order or the agent asking for and receiving consent first.
 
 ## Local development
 
@@ -50,7 +50,7 @@ Pick the checks by what changed:
 - Mockup — update the preview fixture and run `npm run audit:mockup`.
 - Docs — confirm changed relative links resolve.
 
-Browser checks use `obscura` (on PATH): `obscura fetch <url> --allow-private-network --screenshot <file>`, `--eval`, `--dump`. Use a fresh process; never attach to the owner's browser or profile. Local dev servers need `--allow-private-network`. `obscura scrape ... --format json`, `obscura serve --port 9222`, and `obscura mcp` cover scraping, CDP, and MCP; load the `obscura` skill when offered. Clear old PNGs from `screenshots/` before each audit and cite only current-run captures. Keep the Python Playwright e2e suite as-is (`python -m unittest discover -s e2e -v`).
+Browser checks use `obscura` (on PATH): `obscura fetch <url> --allow-private-network --screenshot <file>`, `--eval`, `--dump`. Use a fresh process; never attach to the owner's browser or profile. Local dev servers need `--allow-private-network`. `obscura scrape ... --format json`, `obscura serve --port 9222`, and `obscura mcp` cover scraping, CDP, and MCP. Clear old PNGs from `screenshots/` before each audit and cite only current-run captures. Keep the Python Playwright e2e suite as-is (`python -m unittest discover -s e2e -v`).
 
 Run Biome/Ruff lint and format on touched files. CI runs `npm run lint` and `npm run format:check`; Windows CRLF creates whole-tree noise, so let Linux CI decide.
 

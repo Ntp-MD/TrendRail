@@ -1,12 +1,13 @@
 # Documentation
 
-TrendRail is currently a manual, on-demand business-intelligence platform. Users start collection; workers handle requested jobs only. Scheduled and continuous collection are not available. Read the Product Brief for direction and the Roadmap for current capability and open gates.
+TrendRail is currently a manual, on-demand business-intelligence platform. Users start collection;
+workers handle requested jobs only. Scheduled and continuous collection are not available. Read the
+Product Brief for direction and the Roadmap for current capability and open gates.
 
 ## Product
 
 - [Product brief](product-brief.md) — product intent, on-demand operating model, and evidence rules.
 - [Roadmap](roadmap.md) — what works now, what is not ready, and the next release gates.
-- [Patch notes](patch-notes.md) — customer-facing release history.
 
 ## Engineering
 

@@ -37,6 +37,8 @@ function actionMocks(calls) {
     "next/navigation": { redirect: () => { throw new Error("redirect"); } },
     "next/server": { after: (fn) => calls.after.push(fn) },
     "@/lib/collect/run-fetch": { runInlineFetch: async () => calls.inline++ },
+    "@/lib/data/live": { listProfiles: async () => [] },
+    "@/lib/data/search-sources": { getSearchSources: async () => ({ pickerList: [{ key: "tiktok" }, { key: "youtube" }] }) },
     "@/lib/data/jobs": {
       createFetchJob: async (payload) => {
         calls.payloads.push(payload);

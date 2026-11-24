@@ -3,6 +3,7 @@ import { AgentDevices } from "@/components/live/agent-devices";
 import { ConfirmForm } from "@/components/live/confirm-form";
 import { QueueJobs } from "@/components/live/queue-jobs";
 import { QueueRefresh } from "@/components/live/queue-refresh";
+import { SettingsNav } from "@/components/live/settings-nav";
 import { WorkerStatus } from "@/components/live/worker-log-overlay";
 import { WorkspaceAdmin } from "@/components/live/workspace-admin";
 import { SubmitButton } from "@/components/submit-button";
@@ -246,6 +247,11 @@ export default async function SettingsPage({
     <section className="page active" id="page-settings">
       <link rel="stylesheet" href="/assets/css/layout-settings.css" />
       <h2 className="visually-hidden">Settings</h2>
+      <SettingsNav
+        activeSection={section}
+        showDevices={deviceAgentEnabled || (!preview && devices.length > 0)}
+        lang={lang}
+      />
       {showsAccount ? (
         <>
           <div className="card account-card" id="account">
@@ -565,7 +571,7 @@ export default async function SettingsPage({
               บันทึกข้อมูลธุรกิจ
             </button>
           </form>
-          <p className="src-detail src-note">
+          <p className="src-detail src-note settings-prose">
             <T th="ข้อมูลนี้ใช้ประกอบการตอบของ AI และจะถูกส่งไปประมวลผลกับผู้ให้บริการ AI ภายนอก (Google Gemini) เมื่อสร้างสรุป คอนเทนต์ แผน หรือ SWOT" />{" "}
             <T th="กรอกสินค้า/บริการ กลุ่มเป้าหมาย หรือเป้าหมายอย่างน้อยหนึ่งข้อ" />
           </p>
@@ -712,7 +718,7 @@ export default async function SettingsPage({
               <h3>Collector sessions</h3>
               <span className="chart-note">Local only</span>
             </div>
-            <p className="src-detail src-note">
+            <p className="src-detail src-note settings-prose">
               TikTok / FB Ads / TikTok Ads need a login session on the owner&rsquo;s machine:{" "}
               <code>python backend/playwright_login.py</code>, then run the worker. Production
               cannot show session status (there is no service key in the browser). The Collect
@@ -768,7 +774,7 @@ export default async function SettingsPage({
                 </button>
               </ConfirmForm>
             )}
-            <p className="src-detail src-note">
+            <p className="src-detail src-note settings-prose">
               Prune deletes only youtube / gnews / tiktok items older than N days; ads are never
               deleted.
             </p>

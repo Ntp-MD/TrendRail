@@ -44,8 +44,7 @@ export function sourceLabel(source: string): string {
 }
 
 /** One-line explanation shown in the fetch source picker (Thai is the source copy). */
-export const SOURCE_PIPELINE_NOTE =
-  "ช่องทางที่ไม่ต้องตั้งค่าจะค้นหาทันทีใน Search Now · ช่องทางที่ต้องใช้ session จะปรากฏเมื่อเชื่อมต่อแล้ว · GDELT รันจาก Settings → Collect";
+export const SOURCE_PIPELINE_NOTE = "เลือกได้เฉพาะแหล่งข่าวที่เปิดใช้งานและพร้อมค้นหา";
 
 export type RoadmapStatus = "fetch" | "collector" | "planned" | "manual" | "removed";
 
@@ -77,7 +76,6 @@ export type RoadmapSource = {
   /** Setup required before the worker reports a connection for this source. */
   setup: SetupKind;
   /** Picker copy; present only on Search Now fetch sources. */
-  label?: string;
   detail?: string;
   defaultChecked?: boolean;
 };
@@ -93,7 +91,6 @@ export const SOURCE_ROADMAP: RoadmapSource[] = [
     req: "none",
     runMode: "inline",
     setup: "none",
-    label: "YouTube",
     detail: "youtube.com/results · stdlib scrape",
     defaultChecked: true,
   },
@@ -106,7 +103,6 @@ export const SOURCE_ROADMAP: RoadmapSource[] = [
     req: "none",
     runMode: "inline",
     setup: "none",
-    label: "Google News",
     detail: "news.google.com/rss · RSS",
   },
   {
@@ -118,7 +114,6 @@ export const SOURCE_ROADMAP: RoadmapSource[] = [
     req: "none",
     runMode: "playwright",
     setup: "session",
-    label: "TikTok",
     detail: "tiktok.com/search · Playwright",
   },
   {
@@ -130,7 +125,6 @@ export const SOURCE_ROADMAP: RoadmapSource[] = [
     req: "none",
     runMode: "playwright",
     setup: "session",
-    label: "FB Ads",
     detail: "facebook.com/ads/library · Playwright",
   },
   {
@@ -142,7 +136,6 @@ export const SOURCE_ROADMAP: RoadmapSource[] = [
     req: "none",
     runMode: "playwright",
     setup: "none",
-    label: "TikTok Ads",
     detail: "ads.tiktok.com/creativecenter · Playwright",
   },
   {
@@ -285,7 +278,7 @@ export const FETCH_SOURCES: FetchSource[] = SOURCE_ROADMAP.filter(
   (entry) => entry.runMode === "inline" || entry.runMode === "playwright",
 ).map((entry) => ({
   key: entry.id as FetchSourceKey,
-  label: entry.label ?? entry.name,
+  label: SOURCE_LABELS[entry.id] ?? entry.name,
   detail: entry.detail ?? entry.note,
   defaultChecked: entry.defaultChecked,
   runMode: entry.runMode,
@@ -294,4 +287,9 @@ export const FETCH_SOURCES: FetchSource[] = SOURCE_ROADMAP.filter(
 
 export function isInlineSource(key: string): boolean {
   return FETCH_SOURCES.some((source) => source.key === key && source.runMode === "inline");
+}
+
+/** A saved profile runs its entire source list when dispatched to the worker. */
+export function canSearchSources(keys: string[] | undefined, picker: FetchSource[]): boolean {
+  return !!keys?.length && keys.every((key) => picker.some((source) => source.key === key));
 }

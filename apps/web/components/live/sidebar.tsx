@@ -187,6 +187,17 @@ export function Sidebar({
       <nav className="nav">
         <NavLink item={OVERVIEW} current={active(path, OVERVIEW.href)} query={scopeQuery} />
         <div className="nav-group">
+          <span className="nav-label">{t("คอลเลกชัน")}</span>
+          {COLLECTION.filter((item) => writable || item.href === "/live/sources").map((item) => (
+            <NavLink
+              key={item.href}
+              item={item}
+              current={collectionCurrent(item.href)}
+              badge={item.href === "/live/sources" ? counts.sources : undefined}
+            />
+          ))}
+        </div>
+        <div className="nav-group">
           <span className="nav-label">{t("ค้นคว้า")}</span>
           {RESEARCH.map((item) => (
             <NavLink
@@ -199,17 +210,6 @@ export function Sidebar({
           ))}
         </div>
         <NavLink item={ADS} current={active(path, ADS.href)} badge={counts.ads} />
-        <div className="nav-group">
-          <span className="nav-label">{t("คอลเลกชัน")}</span>
-          {COLLECTION.filter((item) => writable || item.href === "/live/sources").map((item) => (
-            <NavLink
-              key={item.href}
-              item={item}
-              current={collectionCurrent(item.href)}
-              badge={item.href === "/live/sources" ? counts.sources : undefined}
-            />
-          ))}
-        </div>
         <div className="nav-group">
           <span className="nav-label">{t("คลัง")}</span>
           {LIBRARY.map((item) => (

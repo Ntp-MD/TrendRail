@@ -181,6 +181,8 @@ function dispatchHarness() {
   const afterCallbacks = [];
   const form = new FormData();
   const actions = load("apps/web/app/live/actions.ts", {
+    "@/lib/data/live": { listProfiles: async () => [{ id: "profile-1", sources: ["youtube"] }, { id: "disabled", sources: ["fbads"] }] },
+    "@/lib/data/search-sources": { getSearchSources: async () => ({ pickerList: [{ key: "youtube" }] }) },
     "next/cache": { revalidatePath: () => {} },
     "next/navigation": {
       redirect: (url) => {
@@ -262,4 +264,20 @@ test("the animated form receives a receipt only after a valid job is created", a
   form.append("src", "youtube");
   assert.deepEqual(await actions.enqueueFetch(null, form), { jobId: 41 });
   assert.equal(calls.jobs.length, 1);
+});
+
+test("a source disabled since opening the dropdown cannot queue a keyword job", async () => {
+  const { actions, calls, form } = dispatchHarness();
+  form.set("q", "SEO");
+  form.append("src", "youtube");
+  form.append("src", "fbads");
+  assert.equal((await actions.enqueueFetch(null, form)).field, "sources");
+  assert.equal(calls.jobs.length, 0);
+});
+
+test("a saved profile cannot queue work for a source outside the picker", async () => {
+  const { actions, calls, form } = dispatchHarness();
+  form.set("profile", "disabled");
+  assert.equal((await actions.enqueueFetch(null, form)).field, "sources");
+  assert.equal(calls.jobs.length, 0);
 });

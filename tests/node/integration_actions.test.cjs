@@ -36,6 +36,7 @@ function loadTs(filename, mocks = {}) {
 /** Script the authenticated context + the Task 3 data layer and capture every call. */
 function harness({ userId = "user-1", workspaceId = "ws-1" } = {}) {
   const calls = {
+    revalidated: [],
     verifiedUser: 0,
     workspace: 0,
     createSetupRequest: [],
@@ -44,6 +45,8 @@ function harness({ userId = "user-1", workspaceId = "ws-1" } = {}) {
     testProviderConnection: [],
   };
   const mocks = {
+    "next/cache": { revalidatePath: (path) => calls.revalidated.push(path) },
+    "@/lib/variant": { assertWritable() {} },
     "@/lib/auth/verified-user": {
       getVerifiedUser: async () => {
         calls.verifiedUser += 1;
@@ -51,6 +54,7 @@ function harness({ userId = "user-1", workspaceId = "ws-1" } = {}) {
       },
     },
     "@/lib/workspaces/scoped": {
+      requireWorkspacePermission: async (permission) => assert.equal(permission, "sources.manage"),
       activeWorkspaceId: async () => {
         calls.workspace += 1;
         return workspaceId;
@@ -122,6 +126,7 @@ test("toggleSource stamps workspace and passes only the enable flag", async () =
   const { actions, calls } = harness();
 
   await actions.toggleSource("youtube", false);
+  assert.deepEqual(calls.revalidated, ["/live", "/live/sources"]);
   assert.equal(calls.verifiedUser, 1);
   assert.equal(calls.workspace, 1);
   assert.deepEqual(calls.setSourceEnabled, [

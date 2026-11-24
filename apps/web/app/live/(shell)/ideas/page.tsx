@@ -52,24 +52,21 @@ export default async function IdeasPage({
     finding?: string;
   }>;
 }) {
-  const sp = await searchParams;
-  const lang = await getLang();
+  const [sp, lang, workspaceContext] = await Promise.all([
+    searchParams,
+    getLang(),
+    getWorkspaceContext(),
+  ]);
   const scope = await resolveScope({
     keyword: sp.keyword ?? sp.q,
     profile: sp.profile,
     days: sp.days,
   });
-  const workspaceContext = await getWorkspaceContext();
   const writable = isWritable();
-  const data = await getSummary({
-    q: scope.keyword,
-    days: scope.days,
-    keywords: scope.keywords,
-  });
-  // Reuse the stored conclusion for this scope; never auto-call the LLM.
-  const ai = await getConclusion(
-    conclusionScopeKey({ keyword: scope.keyword, keywords: scope.keywords, days: scope.days }),
-  );
+  const [data, ai] = await Promise.all([
+    getSummary({ q: scope.keyword, days: scope.days, keywords: scope.keywords }),
+    getConclusion(conclusionScopeKey(scope)),
+  ]);
   const aiSuggestions = ai.conclusion?.suggestions ?? [];
 
   // Content generation is editor and above (items.manage). Mockup/legacy-owner mode has
@@ -233,86 +230,83 @@ export default async function IdeasPage({
                   items.map((item) => [item.id ?? item.url ?? item.title, item] as const),
                 ).values(),
               ].map((item, index) => (
-                <li key={`${item.id ?? item.url ?? item.title}`}>
-                  <a href={item.url} target="_blank" rel="noopener noreferrer">
-                    {item.title}
-                  </a>
-                  <span>
-                    <b className="idea-format">{tr(lang, FORMATS[index % FORMATS.length])}</b>
-                    {" · "}
-                    {sourceLabel(item.source)}
-                    {Number(item.score)
-                      ? ` · ${Number(item.score).toLocaleString("en-US")} reach`
-                      : ""}
-                  </span>
+                <li className="record idea-record" key={`${item.id ?? item.url ?? item.title}`}>
+                  <div className="record-main">
+                    <a href={item.url} target="_blank" rel="noopener noreferrer">
+                      {item.title}
+                    </a>
+                    <span>
+                      <b className="idea-format">{tr(lang, FORMATS[index % FORMATS.length])}</b>
+                      {" · "}
+                      {sourceLabel(item.source)}
+                      {Number(item.score)
+                        ? ` · ${Number(item.score).toLocaleString("en-US")} reach`
+                        : ""}
+                    </span>
+                  </div>
                   {canGenerate ? (
-                    <form
-                      action={generateContentAction}
-                      style={{
-                        display: "flex",
-                        flexWrap: "wrap",
-                        gap: 6,
-                        alignItems: "center",
-                        marginTop: 6,
-                      }}
-                    >
-                      <input
-                        type="hidden"
-                        name="itemId"
-                        value={item.id ?? item.url ?? item.title}
-                      />
-                      <input type="hidden" name="title" value={item.title ?? ""} />
-                      <input type="hidden" name="url" value={item.url ?? ""} />
-                      <input type="hidden" name="source" value={item.source ?? ""} />
-                      <input type="hidden" name="score" value={String(item.score ?? 0)} />
-                      <input type="hidden" name="keyword" value={item.keyword ?? ""} />
-                      <input type="hidden" name="scopeKeyword" value={scope.keyword} />
-                      {scope.profile ? (
+                    <details className="compact-disclosure idea-generate">
+                      <summary>{tr(lang, "สร้างคอนเทนต์จากรายการนี้")}</summary>
+                      <form className="record-actions idea-actions" action={generateContentAction}>
+                        {" "}
                         <input
                           type="hidden"
-                          name="scopeProfile"
-                          value={String(scope.profile.id ?? scope.profile.name)}
+                          name="itemId"
+                          value={item.id ?? item.url ?? item.title}
                         />
-                      ) : null}
-                      <input type="hidden" name="scopeDays" value={String(scope.days)} />
-                      <select
-                        name="style"
-                        aria-label={tr(lang, "สไตล์")}
-                        defaultValue={
-                          selected?.itemId === (item.id ?? item.url ?? item.title)
-                            ? selected.style
-                            : "casual"
-                        }
-                      >
-                        {CONTENT_STYLES.map((style) => (
-                          <option key={style} value={style}>
-                            {tr(lang, STYLE_LABEL[style])}
-                          </option>
-                        ))}
-                      </select>
-                      <select
-                        name="format"
-                        aria-label={tr(lang, "รูปแบบ")}
-                        defaultValue={
-                          selected?.itemId === (item.id ?? item.url ?? item.title)
-                            ? selected.format
-                            : CONTENT_FORMATS[0]
-                        }
-                      >
-                        {CONTENT_FORMATS.map((format) => (
-                          <option key={format} value={format}>
-                            {tr(lang, format)}
-                          </option>
-                        ))}
-                      </select>
-                      <button
-                        className="btn btn-ghost"
-                        type="submit"
-                        style={{ padding: "6px 12px", fontSize: 12 }}
-                      >
-                        <T th="สร้างคอนเทนต์" />
-                      </button>
-                    </form>
+                        <input type="hidden" name="title" value={item.title ?? ""} />
+                        <input type="hidden" name="url" value={item.url ?? ""} />
+                        <input type="hidden" name="source" value={item.source ?? ""} />
+                        <input type="hidden" name="score" value={String(item.score ?? 0)} />
+                        <input type="hidden" name="keyword" value={item.keyword ?? ""} />
+                        <input type="hidden" name="scopeKeyword" value={scope.keyword} />
+                        {scope.profile ? (
+                          <input
+                            type="hidden"
+                            name="scopeProfile"
+                            value={String(scope.profile.id ?? scope.profile.name)}
+                          />
+                        ) : null}
+                        <input type="hidden" name="scopeDays" value={String(scope.days)} />
+                        <select
+                          name="style"
+                          aria-label={tr(lang, "สไตล์")}
+                          defaultValue={
+                            selected?.itemId === (item.id ?? item.url ?? item.title)
+                              ? selected.style
+                              : "casual"
+                          }
+                        >
+                          {CONTENT_STYLES.map((style) => (
+                            <option key={style} value={style}>
+                              {tr(lang, STYLE_LABEL[style])}
+                            </option>
+                          ))}
+                        </select>
+                        <select
+                          name="format"
+                          aria-label={tr(lang, "รูปแบบ")}
+                          defaultValue={
+                            selected?.itemId === (item.id ?? item.url ?? item.title)
+                              ? selected.format
+                              : CONTENT_FORMATS[0]
+                          }
+                        >
+                          {CONTENT_FORMATS.map((format) => (
+                            <option key={format} value={format}>
+                              {tr(lang, format)}
+                            </option>
+                          ))}
+                        </select>
+                        <button
+                          className="btn btn-ghost"
+                          type="submit"
+                          style={{ padding: "6px 12px", fontSize: 12 }}
+                        >
+                          <T th="สร้างคอนเทนต์" />
+                        </button>
+                      </form>
+                    </details>
                   ) : (
                     <span className="chart-note">
                       <T th="ต้องเป็น Editor ขึ้นไปจึงจะสร้างคอนเทนต์ AI ได้" />

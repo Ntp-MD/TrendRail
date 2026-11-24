@@ -1,7 +1,7 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-
 import {
   requestOpenBrowser,
   requestTestConnection,
@@ -11,6 +11,7 @@ import {
 import { useT } from "@/components/i18n/language-provider";
 import type { IntegrationSettingView } from "@/lib/integrations/settings";
 import type { SetupHelp } from "@/lib/integrations/source-help";
+import { setPreviewSourceFlag } from "@/lib/mock/source-cookie";
 
 type RequestSnapshot = { status: string; resultMessage: string | null };
 type TestResult = { ok: boolean; message: string };
@@ -78,6 +79,7 @@ export function IntegrationSetup({
   setting,
   help,
   canConfigure = true,
+  operational = true,
   simulate = false,
   pollRequest,
 }: {
@@ -85,10 +87,12 @@ export function IntegrationSetup({
   setting: IntegrationSettingView;
   help: SetupHelp | null;
   canConfigure?: boolean;
+  operational?: boolean;
   simulate?: boolean;
   pollRequest?: (requestId: string) => Promise<RequestSnapshot | null>;
 }) {
   const t = useT();
+  const router = useRouter();
   const mode = help?.mode ?? "none";
 
   const [howOpen, setHowOpen] = useState(false);
@@ -99,7 +103,7 @@ export function IntegrationSetup({
   const [result, setResult] = useState<TestResult | null>(null);
   const [requestId, setRequestId] = useState<string | null>(null);
   const [request, setRequest] = useState<RequestSnapshot | null>(null);
-  const [enabled, setEnabled] = useState(setting.enabled);
+  const enabled = setting.enabled === true;
   const simTick = useRef(0);
 
   // Poll a browser-login request by id until a terminal status, an unreadable
@@ -134,6 +138,10 @@ export function IntegrationSetup({
       if (snapshot) setRequest(snapshot);
       if (snapshot && (snapshot.status === "done" || snapshot.status === "failed")) {
         setRequestId(null);
+        if (snapshot.status === "done") {
+          if (simulate) setPreviewSourceFlag(sourceId, "connected", true);
+          router.refresh();
+        }
         return;
       }
       // Terminal instead of rescheduling forever on null snapshots / repeated errors.
@@ -150,7 +158,7 @@ export function IntegrationSetup({
       cancelled = true;
       if (timer) clearTimeout(timer);
     };
-  }, [requestId, simulate, pollRequest]);
+  }, [requestId, simulate, pollRequest, router, sourceId]);
 
   function startRequest() {
     setBusy(true);
@@ -199,13 +207,19 @@ export function IntegrationSetup({
 
   async function onToggle() {
     const next = !enabled;
-    setEnabled(next);
+    setBusy(true);
     setError(false);
     try {
-      if (!simulate) await toggleSource(sourceId, next);
+      if (simulate) {
+        setPreviewSourceFlag(sourceId, "enabled", next);
+        router.refresh();
+      } else {
+        await toggleSource(sourceId, next);
+      }
     } catch {
-      setEnabled(!next);
       setError(true);
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -213,28 +227,32 @@ export function IntegrationSetup({
     <div className="integration-setup">
       {!canConfigure ? (
         <p className="src-dim" role="note">
-          {t("ต้องเปิดใช้งาน workspace ก่อนตั้งค่าแหล่งนี้")}
+          {t("ต้องมีสิทธิ์จัดการแหล่งข่าวในพื้นที่ทำงานนี้")}
         </p>
       ) : null}
 
-      {mode === "none" ? (
+      {mode === "none" || mode === "browser" ? (
         <div className="setup-controls">
           <button
             type="button"
             role="switch"
             aria-checked={enabled}
-            className="btn btn-ghost setup-switch"
-            disabled={!canConfigure || busy}
+            aria-label={`${t("เปิดใช้งาน")} ${sourceId}`}
+            className={enabled ? "btn btn-primary setup-switch" : "btn btn-ghost setup-switch"}
+            disabled={!canConfigure || !operational || busy}
             onClick={onToggle}
           >
-            {t("เปิดใช้งาน")}
+            {t(enabled ? "เปิดใช้งานแล้ว" : "เปิดใช้งาน")}
           </button>
         </div>
-      ) : (
+      ) : null}
+      {mode !== "none" ? (
         <div className="setup-open">
           <button
             type="button"
             className="btn btn-ghost setup-open-toggle"
+            aria-label={`${t("ตั้งค่าช่องทาง")} ${sourceId}`}
+            disabled={!operational}
             aria-expanded={setupOpen}
             aria-controls={`setup-panel-${sourceId}`}
             onClick={() => setSetupOpen((open) => !open)}
@@ -289,7 +307,7 @@ export function IntegrationSetup({
                   <button
                     type="button"
                     className="btn btn-ghost"
-                    disabled={!canConfigure || busy || !key.trim()}
+                    disabled={!canConfigure || !operational || busy || !key.trim()}
                     onClick={onTest}
                   >
                     {t("ทดสอบการเชื่อมต่อ")}
@@ -297,7 +315,7 @@ export function IntegrationSetup({
                   <button
                     type="button"
                     className="btn btn-primary"
-                    disabled={!canConfigure || busy || !key.trim()}
+                    disabled={!canConfigure || !operational || busy || !key.trim()}
                     onClick={onSave}
                   >
                     {t("บันทึก")}
@@ -312,7 +330,7 @@ export function IntegrationSetup({
                   <button
                     type="button"
                     className="btn btn-ghost"
-                    disabled={!canConfigure || busy}
+                    disabled={!canConfigure || !operational || busy}
                     onClick={startRequest}
                   >
                     {t("เปิด browser เพื่อเข้าสู่ระบบ")}
@@ -320,7 +338,7 @@ export function IntegrationSetup({
                   <button
                     type="button"
                     className="btn btn-ghost"
-                    disabled={!canConfigure || busy}
+                    disabled={!canConfigure || !operational || busy}
                     onClick={startRequest}
                   >
                     {t("เข้าสู่ระบบอีกครั้งเพื่อทดสอบ session")}
@@ -347,7 +365,7 @@ export function IntegrationSetup({
             ) : null}
           </div>
         </div>
-      )}
+      ) : null}
 
       {result ? (
         <p

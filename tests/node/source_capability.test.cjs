@@ -70,9 +70,11 @@ function loadConnections(variant, rows = []) {
 const sources = loadSources();
 const row = (id) => sources.SOURCE_ROADMAP.find((entry) => entry.id === id);
 
-test("no-setup sources are always in the picker", () => {
+const enabledFetch = Object.fromEntries(sources.FETCH_SOURCES.map(({ key }) => [key, true]));
+
+test("enabled no-setup sources appear in the picker", () => {
   const { api } = loadConnections("prod");
-  const keys = api.pickerSources({}).map((source) => source.key);
+  const keys = api.pickerSources({}, enabledFetch).map((source) => source.key);
   assert.equal(row("youtube").setup, "none");
   assert.equal(row("gnews").setup, "none");
   assert.equal(row("ttads").setup, "none");
@@ -88,7 +90,7 @@ test("session-gated Playwright sources need a connection", () => {
     assert.equal(row(id).runMode, "playwright");
   }
   const { api } = loadConnections("prod");
-  const keys = api.pickerSources({}).map((source) => source.key);
+  const keys = api.pickerSources({}, enabledFetch).map((source) => source.key);
   for (const id of ["tiktok", "fbads"]) {
     assert.equal(keys.includes(id), false);
   }
@@ -100,18 +102,18 @@ test("session-gated Playwright sources need a connection", () => {
 test("collector sources stay out of the picker", () => {
   assert.equal(row("gdelt").runMode, "collector");
   const { api } = loadConnections("prod");
-  const keys = api.pickerSources({}).map((source) => source.key);
+  const keys = api.pickerSources({ gdelt: "connected" }, { gdelt: true }).map((source) => source.key);
   assert.equal(keys.includes("gdelt"), false);
 });
 
 test("a connected session source enters the picker", () => {
   const { api } = loadConnections("prod");
   assert.deepEqual(
-    api.pickerSources({ tiktok: "connected" }).map((source) => source.key),
+    api.pickerSources({ tiktok: "connected" }, enabledFetch).map((source) => source.key),
     ["youtube", "gnews", "tiktok", "ttads"],
   );
   const unconnected = api
-    .pickerSources({ tiktok: "needs_setup" })
+    .pickerSources({ tiktok: "needs_setup" }, enabledFetch)
     .map((source) => source.key);
   assert.equal(unconnected.includes("tiktok"), false);
 });
@@ -155,15 +157,10 @@ test("mockup reader never calls Supabase and returns an empty map", async () => 
   assert.equal(dbCalls(), 0);
 });
 
-test("picker scoping: an explicit disabled flag removes a source; one-arg call still includes it", () => {
+test("both missing and false settings keep sources out, even when connected", () => {
   const { api } = loadConnections("prod");
-  const enabled = { youtube: false };
-
-  const scoped = api.pickerSources({}, enabled).map((source) => source.key);
-  assert.equal(scoped.includes("youtube"), false, "disabled youtube must be excluded");
-  // Unlisted keys default to enabled, so the other no-setup sources remain.
-  assert.deepEqual(scoped, ["gnews", "ttads"]);
-
-  const unscoped = api.pickerSources({}).map((source) => source.key);
-  assert.deepEqual(unscoped, ["youtube", "gnews", "ttads"], "one-arg behavior changed");
+  const statuses = { tiktok: "connected", fbads: "connected" };
+  assert.deepEqual(api.pickerSources(statuses, {}), []);
+  const picker = api.pickerSources(statuses, { youtube: false, tiktok: false, gnews: true });
+  assert.deepEqual(picker.map((source) => source.key), ["gnews"]);
 });

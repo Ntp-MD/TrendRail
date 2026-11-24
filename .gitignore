@@ -1,6 +1,5 @@
 # dev screenshots, not part of the site
 screenshots/
-# installed skills (machine-only, keep on disk)
 
 # runtime caches created by server.py
 /data/

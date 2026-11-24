@@ -182,8 +182,9 @@
   transition:transform 250ms var(--ease-out),background-color 250ms var(--ease-out);
 }
 .switch:focus-visible{
-  outline:none;
-  box-shadow:var(--ring);
+  outline:2px solid var(--link);
+  outline-offset:2px;
+  box-shadow:none;
 }
 [data-theme="dark"] .switch{
   background:var(--brand);
@@ -531,7 +532,7 @@
   background:var(--panel);
   border:1px solid var(--line);
   border-radius:var(--radius);
-  box-shadow:var(--shadow);
+  box-shadow:none;
 }
 .card-head,.tbl-head{
   border-bottom:1px solid var(--line-2);
@@ -1319,6 +1320,14 @@ input[type="file"]::file-selector-button{
   border-radius:16px;
   box-shadow:var(--shadow-lg);
   animation:loadPop 280ms var(--ease-out);
+}
+.confirm-success-card{
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  gap:12px;
+  padding:26px 24px;
+  text-align:center;
 }
 .loading-title{
   font-size:16px;

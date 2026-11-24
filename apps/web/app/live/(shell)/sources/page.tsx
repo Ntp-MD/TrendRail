@@ -1,10 +1,12 @@
+import Link from "next/link";
 import { T } from "@/components/i18n/language-provider";
 import { IntegrationSetup } from "@/components/live/integration-setup";
 import { SourceIcon } from "@/components/live/source-icon";
 import { getVerifiedUser } from "@/lib/auth/verified-user";
 import { getCollectorStats, getSourceStatus } from "@/lib/data/items-query";
 import { getSampleMetadata } from "@/lib/data/live";
-import { type ConnectionStatus, getSourceConnections } from "@/lib/data/source-connections";
+import { getSearchSources } from "@/lib/data/search-sources";
+import type { ConnectionStatus } from "@/lib/data/source-connections";
 import { type SourceHealthState, sourceHealth } from "@/lib/data/source-health";
 import {
   type SetupKind,
@@ -15,14 +17,11 @@ import {
 } from "@/lib/data/sources";
 import { type Lang, tr, trTemplate } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n-server";
-import {
-  getIntegrationSettings,
-  getSetupRequest,
-  type IntegrationSettingView,
-} from "@/lib/integrations/settings";
+import { getSetupRequest, type IntegrationSettingView } from "@/lib/integrations/settings";
 import { SETUP_HELP } from "@/lib/integrations/source-help";
-import { MOCK_INTEGRATION_SETTINGS, MOCK_SOURCE_CONNECTIONS } from "@/lib/mock/fixtures";
 import { appVariant, isWritable } from "@/lib/variant";
+import { getWorkspaceContext } from "@/lib/workspaces/context";
+import { can } from "@/lib/workspaces/permissions";
 import { activeWorkspaceId } from "@/lib/workspaces/scoped";
 
 export const dynamic = "force-dynamic";
@@ -144,18 +143,14 @@ export default async function SourcesPage() {
   const lang = await getLang();
   const preview = appVariant() === "mockup";
   const workspaceId = preview ? null : await activeWorkspaceId();
-  const statuses = preview ? MOCK_SOURCE_CONNECTIONS : await getSourceConnections(workspaceId);
-  // Without a workspace (legacy owner mode) the scoped actions throw, so the controls are
-  // shown but disabled with an explanation rather than offering a guaranteed failure.
-  const canConfigure = preview || workspaceId !== null;
-  const settings = preview
-    ? MOCK_INTEGRATION_SETTINGS
-    : workspaceId
-      ? await getIntegrationSettings(workspaceId)
-      : [];
-  const settingFor = (sourceId: string): IntegrationSettingView =>
-    settings.find((row) => row.sourceId === sourceId) ?? {
-      sourceId,
+  const { statuses, settings, pickerList } = await getSearchSources(workspaceId);
+  const workspace = workspaceId ? (await getWorkspaceContext()).workspace : null;
+  const canConfigure =
+    preview ||
+    Boolean(writable && workspace && can(workspace.role, "sources.manage", workspace.isOwner));
+  const settingFor = (source: (typeof SOURCE_ROADMAP)[number]): IntegrationSettingView =>
+    settings.find((row) => row.sourceId === source.id) ?? {
+      sourceId: source.id,
       enabled: false,
       keyHint: null,
     };
@@ -191,6 +186,7 @@ export default async function SourcesPage() {
       last,
       stat,
       wired,
+      inPicker: pickerList.some((entry) => entry.key === roadmap.id),
       connection,
       health: sourceHealth(last),
       name: SOURCE_LABELS[roadmap.id] ?? roadmap.name,
@@ -207,16 +203,19 @@ export default async function SourcesPage() {
       <h2 className="visually-hidden">
         <T th="แหล่งข่าว" />
       </h2>
+      <p className="chart-note">
+        <Link href="/live#search-now">{tr(lang, "ไปที่ช่องค้นหา")}</Link>
+      </p>
 
       {SOURCE_PLATFORMS.map((platform) => {
         const group = byPlatform(platform.id);
-        const live = group.filter((source) => source.wired).length;
+        const live = group.filter((source) => source.inPicker).length;
         return (
           <div className="card src-group" key={platform.id}>
             <div className="card-head">
               <h3>{tr(lang, platform.label)}</h3>
               <span className="chart-note">
-                {trTemplate(lang, "{live}/{total} ใช้งานได้", {
+                {trTemplate(lang, "เลือกค้นหาได้ {live}/{total} แหล่ง", {
                   live: String(live),
                   total: String(group.length),
                 })}
@@ -280,10 +279,12 @@ export default async function SourcesPage() {
                           </td>
                           <td data-label={tr(lang, "การตั้งค่า")} className="src-setup">
                             <IntegrationSetup
+                              key={workspaceId}
                               sourceId={source.id}
-                              setting={settingFor(source.id)}
+                              setting={settingFor(source)}
                               help={SETUP_HELP[source.id] ?? null}
                               canConfigure={canConfigure}
+                              operational={source.wired}
                               simulate={preview}
                               pollRequest={pollSetupRequest}
                             />
@@ -323,6 +324,18 @@ export default async function SourcesPage() {
                             <SourceIcon source={source.id} size={18} />
                             {source.name}
                           </span>
+                          <small className="src-stats">
+                            {tr(
+                              lang,
+                              source.status === "collector"
+                                ? "เก็บผ่าน worker"
+                                : source.inPicker
+                                  ? "เลือกได้ในหน้าค้นหา"
+                                  : settingFor(source).enabled
+                                    ? "เชื่อมต่อก่อนค้นหา"
+                                    : "ปิดในหน้าค้นหา",
+                            )}
+                          </small>
                         </td>
                         <td data-label={tr(lang, "สถานะ")} title={rawError || undefined}>
                           <span className={`pill ${HEALTH_TONE[health.state]}`}>{label}</span>
@@ -366,10 +379,12 @@ export default async function SourcesPage() {
                         </td>
                         <td data-label={tr(lang, "การตั้งค่า")} className="src-setup">
                           <IntegrationSetup
+                            key={workspaceId}
                             sourceId={source.id}
-                            setting={settingFor(source.id)}
+                            setting={settingFor(source)}
                             help={SETUP_HELP[source.id] ?? null}
                             canConfigure={canConfigure}
+                            operational={source.wired}
                             simulate={preview}
                             pollRequest={pollSetupRequest}
                           />

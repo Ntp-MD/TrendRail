@@ -11,12 +11,14 @@
   flex: 1;
   min-height: 0;
 }
-#page-ads > .card {
+#page-ads > .card.table-panel {
   flex: 1;
   min-height: 0;
 }
+
 #page-ads .tbl-scroll {
   flex: 1;
   min-height: 0;
   overflow: auto;
+  overscroll-behavior: contain;
 }

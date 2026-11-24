@@ -49,7 +49,7 @@ export default async function ArchivePage({
       <h2 className="visually-hidden">
         <T th="คลังเก็บ" />
       </h2>
-      <div className="card">
+      <div className="card table-panel">
         <div className="card-head">
           <h3>
             <T th="รายการในคลัง" /> ({data.total.toLocaleString("en-US")})

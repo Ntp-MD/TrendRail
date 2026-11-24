@@ -36,17 +36,23 @@ const connections = loadTs(path.resolve(WEB, "lib/data/source-connections.ts"), 
 });
 const fixtures = loadTs(path.resolve(WEB, "lib/mock/previews.ts"));
 
-test("overview page derives the picker enable map from settings in both variants", () => {
-  const page = fs.readFileSync(PAGE, "utf8");
-  assert.match(page, /getIntegrationSettings\(workspaceId\)/, "prod reads workspace settings");
-  assert.match(page, /MOCK_INTEGRATION_SETTINGS/, "mockup uses fixture settings");
-  assert.match(page, /pickerSources\(statuses, enabled\)/, "the enable map reaches the picker");
-  assert.match(page, /<FetchStrip\s+sources=\{pickerList\}/, "the picker feeds Search Now");
-  assert.doesNotMatch(
-    page,
-    /getIntegrationSettings\(await activeWorkspaceId\(\)\)/,
-    "the mockup must not call Supabase",
-  );
+test("Sources and the overview use the same workspace picker", () => {
+  for (const file of [PAGE, path.join(path.dirname(PAGE), "sources/page.tsx")]) {
+    assert.match(fs.readFileSync(file, "utf8"), /getSearchSources\(workspaceId\)/);
+  }
+});
+
+test("preview changes update the picker without accessing the database", async () => {
+  const overrides = new Map([["trendrail-preview-enabled-youtube", "0"], ["trendrail-preview-connected-fbads", "1"]]);
+  const loader = loadTs(path.resolve(WEB, "lib/data/search-sources.ts"), {
+    "next/headers": { cookies: async () => ({ get: key => ({ value: overrides.get(key) }) }) },
+    "@/lib/variant": { appVariant: () => "mockup" },
+    "@/lib/data/source-connections": { pickerSources: connections.pickerSources },
+    "@/lib/integrations/settings": {},
+    "@/lib/mock/fixtures": fixtures,
+  });
+  const { pickerList } = await loader.getSearchSources(null);
+  assert.deepEqual(pickerList.map(source => source.key), ["tiktok", "fbads"]);
 });
 
 test("a disabled source is absent from the picker's FetchStrip sources", () => {
@@ -63,5 +69,5 @@ test("a disabled source is absent from the picker's FetchStrip sources", () => {
     .map((s) => s.key);
   assert.equal(withoutYoutube.includes("youtube"), false, "disabled youtube left the picker");
   assert.ok(withoutYoutube.includes("tiktok"), "unrelated connected sources stay enabled");
-  assert.deepEqual(withoutYoutube, ["gnews", "tiktok", "ttads"]);
+  assert.deepEqual(withoutYoutube, ["tiktok"]);
 });

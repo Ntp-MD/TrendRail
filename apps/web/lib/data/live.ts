@@ -146,8 +146,9 @@ export async function getSummary(scope: SummaryScope = {}): Promise<Summary> {
   if (profileRes.error) throw new Error(`profiles: ${profileRes.error.message}`);
 
   const items: Item[] = [];
-  for (let from = 0; from < SAMPLE_SIZE; from += SUMMARY_PAGE_SIZE) {
-    const to = Math.min(from + SUMMARY_PAGE_SIZE, SAMPLE_SIZE) - 1;
+  const sampleLimit = Math.min(count ?? SAMPLE_SIZE, SAMPLE_SIZE);
+  for (let from = 0; from < sampleLimit; from += SUMMARY_PAGE_SIZE) {
+    const to = Math.min(from + SUMMARY_PAGE_SIZE, sampleLimit) - 1;
     let sampleQuery = db
       .from(itemsTable())
       // Project the fields summary consumers read: share pages need id/url/author/published/

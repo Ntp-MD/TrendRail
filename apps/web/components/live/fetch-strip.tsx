@@ -157,7 +157,7 @@ export function FetchStrip({
   }
 
   return (
-    <div className="fetch-strip">
+    <div className="fetch-strip" id="search-now">
       <div className="fetch-heading">
         <h3>
           <T th="เก็บข้อมูล" />
@@ -304,7 +304,10 @@ export function FetchStrip({
                   </label>
                 ))}
                 <p className="src-note">
-                  <T th={SOURCE_PIPELINE_NOTE} />
+                  <T th={sources.length ? SOURCE_PIPELINE_NOTE : "ยังไม่มีแหล่งข่าวที่พร้อมค้นหา"} />{" "}
+                  <Link href="/live/sources">
+                    <T th="จัดการแหล่งข่าว" />
+                  </Link>
                 </p>
               </div>
             </details>
@@ -420,7 +423,7 @@ export function FetchStrip({
           {...fieldProps("submit")}
           className="btn btn-ghost fetch-btn"
           type="submit"
-          disabled={!enabled || pending}
+          disabled={!enabled || pending || (!activeProfile && sources.length === 0)}
         >
           <T th="ค้นหาตอนนี้" />
         </button>

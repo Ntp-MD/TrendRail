@@ -58,7 +58,7 @@ function fakeDb(table, captures, rowCount) {
         const count = Math.max(0, Math.min(range.to - range.from + 1, rowCount - range.from));
         rows = tableRows(count, range.from);
       }
-      return Promise.resolve({ data: rows, error: null }).then(resolve, reject);
+      return Promise.resolve({ data: rows, count: table === "items" && !range ? rowCount : null, error: null }).then(resolve, reject);
     },
   };
   return builder;
@@ -294,5 +294,15 @@ test("summary projects the fields its consumers read, including share links", as
   // AI summary inputs read url. A summary row missing these renders broken client links.
   for (const field of ["id", "url", "author", "published", "created_at"]) {
     assert.equal(fields.includes(field), true, `summary select includes ${field}`);
+  }
+});
+
+test("summary skips the sample query for an empty workspace and stops at an exact page boundary", async () => {
+  for (const count of [0, PAGE_SIZE]) {
+    const { live, captures } = loadWithRows(count, "ws-1");
+    const summary = await live.getSummary({});
+    assert.equal(summary.total, count);
+    assert.equal(summary.items.length, count);
+    assert.equal(captures.ranges.length, count / PAGE_SIZE);
   }
 });
