@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useLang } from "@/components/i18n/language-provider";
-import { RELEASE_VERSION } from "@/lib/release";
+import { RELEASE_DATE, RELEASE_VERSION } from "@/lib/release";
 
 type Copy = { th: string; en: string };
 type Note = { version: string; date: string; title: Copy; items: Copy[] };
@@ -18,7 +18,7 @@ const LABELS = {
 const NOTES: Note[] = [
   {
     version: RELEASE_VERSION,
-    date: "2026-11-24",
+    date: RELEASE_DATE,
     title: { th: "ติดตามกระแสไทยและดูคิวงานรายวัน", en: "Thai trend rankings and daily job numbers" },
     items: [
       {

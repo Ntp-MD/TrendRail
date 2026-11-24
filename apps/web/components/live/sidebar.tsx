@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import { BrandLogo } from "@/components/brand-logo";
 import { useT } from "@/components/i18n/language-provider";
 import { PatchNotes } from "@/components/live/patch-notes";
+import { RELEASE_DATE, RELEASE_VERSION } from "@/lib/release";
 import { resolveSettingsSection } from "@/lib/settings-section";
 import { QueueBadge } from "./queue-activity";
 import { useDashboardPath } from "./use-dashboard-path";
@@ -226,9 +227,9 @@ export function Sidebar({
       <div className="help-card ver-card">
         <div className="ver-top">
           <span className="ver-label">{t("เวอร์ชัน")}</span>
-          <span className="ver-num">0.7</span>
+          <span className="ver-num">{RELEASE_VERSION}</span>
         </div>
-        <div className="ver-date">{t("15 พ.ย. 2026")}</div>
+        <div className="ver-date">{RELEASE_DATE}</div>
         <PatchNotes />
         <Link className="ver-legal" href="/privacy">
           Privacy &amp; cookies
