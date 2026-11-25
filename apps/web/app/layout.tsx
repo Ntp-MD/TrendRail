@@ -59,6 +59,53 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             unmounts them. Route-local <link> tags are removed and re-added by React during
             navigation, leaving a frame with browser-default body margin and no flex rules —
             a full-page layout shift when moving between routes with different link sets. */}
+        {/* Preload the faces used above the fold. With font-display:optional a face that
+            becomes ready inside the block window is applied after the first paint, which
+            reflows headings and pushed the page down (measured on mobile). Preloading starts
+            the fetch before layout so the first paint uses final metrics. Heavy (800) is
+            below-fold only and intentionally not preloaded. */}
+        <link
+          rel="preload"
+          href="/assets/fonts/inter-latin-400-normal.woff2"
+          as="font"
+          type="font/woff2"
+          crossOrigin="anonymous"
+        />
+        <link
+          rel="preload"
+          href="/assets/fonts/inter-latin-500-normal.woff2"
+          as="font"
+          type="font/woff2"
+          crossOrigin="anonymous"
+        />
+        <link
+          rel="preload"
+          href="/assets/fonts/inter-latin-600-normal.woff2"
+          as="font"
+          type="font/woff2"
+          crossOrigin="anonymous"
+        />
+        <link
+          rel="preload"
+          href="/assets/fonts/inter-latin-700-normal.woff2"
+          as="font"
+          type="font/woff2"
+          crossOrigin="anonymous"
+        />
+        <link
+          rel="preload"
+          href="/assets/fonts/LINESeedSansTH-Regular.woff2"
+          as="font"
+          type="font/woff2"
+          crossOrigin="anonymous"
+        />
+        <link
+          rel="preload"
+          href="/assets/fonts/LINESeedSansTH-Bold.woff2"
+          as="font"
+          type="font/woff2"
+          crossOrigin="anonymous"
+        />
         <link rel="stylesheet" href="/assets/css/variables.css" />
         <link rel="stylesheet" href="/assets/css/base.css" />
         <link rel="stylesheet" href="/assets/css/component.css" />

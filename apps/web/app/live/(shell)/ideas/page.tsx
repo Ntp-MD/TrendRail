@@ -2,6 +2,7 @@ import Link from "next/link";
 import { T } from "@/components/i18n/language-provider";
 import { ContextBar } from "@/components/live/context-bar";
 import { CopyButton } from "@/components/live/copy-button";
+import { ProcessForm } from "@/components/live/process-form";
 import { SubmitButton } from "@/components/submit-button";
 import { generateConclusion, generateContentAction } from "@/lib/ai/actions";
 import {
@@ -194,8 +195,12 @@ export default async function IdeasPage({
         total={data.total}
       />
       {!aiSuggestions.length && writable ? (
-        <div className="card" style={{ marginBottom: 12 }}>
-          <form action={generateConclusion}>
+        <div className="card ideas-generate">
+          <ProcessForm
+            action={generateConclusion}
+            title="กำลังสร้างสรุป AI…"
+            subtitle="กำลังรวบรวมรายการและสรุปประเด็นหลักด้วย AI"
+          >
             <input type="hidden" name="keyword" value={scope.keyword} />
             {scope.profile ? (
               <input
@@ -208,13 +213,13 @@ export default async function IdeasPage({
             <SubmitButton className="btn btn-ghost" pendingTh="กำลังสร้าง…">
               <T th="สร้างสรุป AI" />
             </SubmitButton>
-          </form>
+          </ProcessForm>
         </div>
       ) : null}
       {groups.length ? (
         groups.map(([keyword, items], index) => (
-          <div className="card" key={keyword} style={{ marginBottom: 12 }}>
-            <div className="card-head">
+          <div className="card idea-card" key={keyword}>
+            <div className="card-head idea-card-head">
               <h3>{keyword}</h3>
               <span className="chart-note">
                 {scope.days ? `${tr(lang, "ช่วง")} ${scope.days} ${tr(lang, "วัน")} · ` : ""}
@@ -223,8 +228,20 @@ export default async function IdeasPage({
                   top: String(items.length),
                 })}
               </span>
+              <Link
+                className="btn btn-ghost btn-sm idea-open"
+                href={researchItemsHref(scope.params, { keyword })}
+              >
+                {tr(lang, "เปิดในรายการทั้งหมด →")}
+              </Link>
             </div>
-            <ul className="latest-list">
+            {aiSuggestions.length ? (
+              <p className="idea-insight">
+                <span className="idea-insight-label">{tr(lang, "AI แนะนำ")}</span>
+                <span>{aiSuggestions[index % aiSuggestions.length]}</span>
+              </p>
+            ) : null}
+            <ul className="latest-list idea-list">
               {[
                 ...new Map(
                   items.map((item) => [item.id ?? item.url ?? item.title, item] as const),
@@ -232,10 +249,15 @@ export default async function IdeasPage({
               ].map((item, index) => (
                 <li className="record idea-record" key={`${item.id ?? item.url ?? item.title}`}>
                   <div className="record-main">
-                    <a href={item.url} target="_blank" rel="noopener noreferrer">
+                    <a
+                      className="idea-link"
+                      href={item.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
                       {item.title}
                     </a>
-                    <span>
+                    <span className="idea-meta">
                       <b className="idea-format">{tr(lang, FORMATS[index % FORMATS.length])}</b>
                       {" · "}
                       {sourceLabel(item.source)}
@@ -247,7 +269,12 @@ export default async function IdeasPage({
                   {canGenerate ? (
                     <details className="compact-disclosure idea-generate">
                       <summary>{tr(lang, "สร้างคอนเทนต์จากรายการนี้")}</summary>
-                      <form className="record-actions idea-actions" action={generateContentAction}>
+                      <ProcessForm
+                        className="record-actions idea-actions"
+                        action={generateContentAction}
+                        title="กำลังสร้างคอนเทนต์…"
+                        subtitle="กำลังร่างคอนเทนต์ตามสไตล์และรูปแบบที่เลือก"
+                      >
                         {" "}
                         <input
                           type="hidden"
@@ -298,14 +325,13 @@ export default async function IdeasPage({
                             </option>
                           ))}
                         </select>
-                        <button
-                          className="btn btn-ghost"
-                          type="submit"
-                          style={{ padding: "6px 12px", fontSize: 12 }}
+                        <SubmitButton
+                          className="btn btn-ghost btn-sm"
+                          pendingTh="กำลังสร้าง…"
                         >
                           <T th="สร้างคอนเทนต์" />
-                        </button>
-                      </form>
+                        </SubmitButton>
+                      </ProcessForm>
                     </details>
                   ) : (
                     <span className="chart-note">
@@ -315,20 +341,6 @@ export default async function IdeasPage({
                 </li>
               ))}
             </ul>
-            {aiSuggestions.length ? (
-              <p className="chart-note" style={{ margin: "8px 0 0" }}>
-                {tr(lang, "AI แนะนำ")}: {aiSuggestions[index % aiSuggestions.length]}
-              </p>
-            ) : null}
-            <div className="card-head" style={{ marginTop: 10, marginBottom: 0 }}>
-              <Link
-                className="btn btn-ghost"
-                href={researchItemsHref(scope.params, { keyword })}
-                style={{ padding: "6px 12px", fontSize: 12 }}
-              >
-                {tr(lang, "เปิดในรายการทั้งหมด →")}
-              </Link>
-            </div>
           </div>
         ))
       ) : (

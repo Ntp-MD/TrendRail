@@ -17,7 +17,9 @@ import { WorkspaceSwitcher } from "@/components/live/workspace-switcher";
 import { getVerifiedUser } from "@/lib/auth/verified-user";
 import { type Counts, getCounts } from "@/lib/data/counts";
 import { latestItemAt } from "@/lib/data/freshness";
+import { getWorkspaceUsage } from "@/lib/data/usage";
 import { getStartProgress } from "@/lib/get-started";
+import { getLang } from "@/lib/i18n-server";
 import { MOCK_QUEUE_ACTIVITY, MOCK_RUNNING_JOB } from "@/lib/mock/fixtures";
 import { readToast } from "@/lib/toast";
 import { appVariant, isWritable } from "@/lib/variant";
@@ -27,24 +29,6 @@ import { workspaceSlotState } from "@/lib/workspaces/limits";
 export const dynamic = "force-dynamic";
 
 const ZERO_COUNTS: Counts = { items: 0, sources: 0, archive: 0, ads: 0 };
-
-/** Optional shell reads stream in their own boundaries: a failed count/freshness read must
- *  not break navigation or the primary page content. */
-async function ShellSidebar({ writable }: { writable: boolean }) {
-  const counts = await getCounts().catch(() => ZERO_COUNTS);
-  return <Sidebar counts={counts} writable={writable} />;
-}
-
-async function ShellFreshness() {
-  const at = await latestItemAt().catch(() => null);
-  return <Freshness at={at} />;
-}
-
-async function ShellGetStarted() {
-  const counts = await getCounts().catch(() => ZERO_COUNTS);
-  const startProgress = await getStartProgress(counts.items > 0);
-  return <GetStartedButton progress={startProgress} />;
-}
 
 export default async function LiveLayout({ children }: { children: ReactNode }) {
   const variant = appVariant();
@@ -65,10 +49,20 @@ export default async function LiveLayout({ children }: { children: ReactNode }) 
   }
 
   // Workspace context gates every scoped read, so it must finish before protected HTML.
-  // Toast is unscoped UI state and reads alongside it. Counts/freshness are optional and
-  // independent: they stream in their own Suspense boundaries below, after the gate, so
-  // they cannot hold up the primary page content.
-  const [toast, workspaceContext] = await Promise.all([readToast(), getWorkspaceContext()]);
+  // Toast is unscoped UI state and reads alongside it. The optional shell reads share this
+  // one batch: streaming them into the topbar after first paint re-wrapped its action row on
+  // phones and pushed the page down (layout shift), so the shell renders complete instead.
+  const countsPromise = getCounts().catch(() => ZERO_COUNTS);
+  const [toast, workspaceContext, counts, latestAt, usage, startProgress, lang] =
+    await Promise.all([
+      readToast(),
+      getWorkspaceContext(),
+      countsPromise,
+      latestItemAt().catch(() => null),
+      getWorkspaceUsage().catch(() => null),
+      countsPromise.then((value) => getStartProgress(value.items > 0)),
+      getLang(),
+    ]);
   const workspaceSlots = workspaceSlotState({
     owned: workspaceContext.memberships.filter((membership) => membership.isOwner).length,
     shared: workspaceContext.memberships.filter((membership) => !membership.isOwner).length,
@@ -96,13 +90,16 @@ export default async function LiveLayout({ children }: { children: ReactNode }) 
   return (
     <QueueActivityProvider key={jobKey} initial={variant === "mockup" ? MOCK_QUEUE_ACTIVITY : null}>
       <link rel="stylesheet" href="/assets/css/user-menu.css" />
+      {/* Route-group stylesheets load with the shell, before any page content. A page-owned
+          <link> was discovered only when that page streamed, so its rules repainted content
+          after first paint (measured CLS on /live/items and Settings in the production build). */}
+      <link rel="stylesheet" href="/assets/css/layout-items.css" />
+      <link rel="stylesheet" href="/assets/css/layout-analysis.css" />
       <a className="skip-link" href="#live-content">
         Skip to content
       </a>
       <div className="app">
-        <Suspense fallback={<Sidebar counts={ZERO_COUNTS} writable={showManagementLinks} />}>
-          <ShellSidebar writable={showManagementLinks} />
-        </Suspense>
+        <Sidebar counts={counts} writable={showManagementLinks} />
         <main className="main" id="top">
           <div className="topbar">
             <div className="topbar-heading">
@@ -122,10 +119,11 @@ export default async function LiveLayout({ children }: { children: ReactNode }) 
                 </Suspense>
               ) : null}
             </div>
+            <div className="topbar-status">
+              <UsageBar usage={usage} lang={lang} />
+              <Freshness at={latestAt} />
+            </div>
             <div className="top-actions">
-              <Suspense fallback={null}>
-                <UsageBar />
-              </Suspense>
               {variant === "mockup" ? (
                 <span className="workspace-pill">
                   <T th="ข้อมูลตัวอย่าง" />
@@ -144,12 +142,7 @@ export default async function LiveLayout({ children }: { children: ReactNode }) 
                   No workspace access
                 </span>
               ) : null}
-              <Suspense fallback={null}>
-                <ShellFreshness />
-              </Suspense>
-              <Suspense fallback={null}>
-                <ShellGetStarted />
-              </Suspense>
+              <GetStartedButton progress={startProgress} />
               <LanguageToggle compact />
               <ThemeToggle />
               {variant !== "mockup" && (

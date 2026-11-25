@@ -19,3 +19,35 @@ during client navigation. Put element defaults in `base.css`, reusable component
 
 The Python API serves the same files to the legacy UI at `/assets/css`. Keep legacy-specific
 selectors in the [shared CSS directory](../apps/web/public/assets/css/).
+
+## Action state and process feedback
+
+User actions in `apps/web/` follow three feedback tiers based on reversibility and duration:
+
+- **Tier 1 (fast or reversible actions):** Use [SubmitButton](../apps/web/components/submit-button.tsx)
+  inside the form so the button disables with an inline spinner, paired with `ToastHost` or inline
+  status copy. Client-side transitions and async actions without a form (such as
+  [IntegrationSetup](../apps/web/components/live/integration-setup.tsx) toggle/test/save,
+  [Workbench](../apps/web/components/live/workbench.tsx) save/CSV/handoff,
+  [QueueRefresh](../apps/web/components/live/queue-refresh.tsx), and
+  [ToastHost](../apps/web/components/live/toast-host.tsx) undo) use `Spinner` inline with the
+  action control. Never block the screen with a modal dialog for fast reversible saves, filters,
+  restores, or switches.
+- **Tier 2 (destructive or high-impact actions):** Gate with
+  [ConfirmForm](../apps/web/components/live/confirm-form.tsx) or
+  [ConfirmButton](../apps/web/components/live/confirm-button.tsx) built on the shared native
+  `<dialog>` primitive [ProcessDialog](../apps/web/components/live/process-dialog.tsx). The state
+  machine runs `confirm -> working -> done | error`, checks real action outcomes via
+  `executeProcessAction`, and never shows a completion card after a thrown error or redirect.
+- **Tier 3 (slow, multi-step, or queued work):** Wrap multi-second blocking server actions
+  (AI summary, SWOT, content drafts, content plan steps, item view-refresh queue, batch profile
+  collect, item JSON import, device pairing, and account provisioning) in
+  [ProcessForm](../apps/web/components/live/process-form.tsx) so `ProcessDialog` blocks duplicate
+  submits and reports errors clearly. Client-driven multi-step flows use `ProcessDialog` directly
+  (Analysis Workbench file import, and [IntegrationSetup](../apps/web/components/live/integration-setup.tsx)
+  browser login with `allowHideWhileWorking` for long external waits). Manual searches continue using
+  [SearchPendingOverlay](../apps/web/components/live/search-pending-overlay.tsx) into
+  [JobIndicator](../apps/web/components/live/job-indicator.tsx).
+- **Bottom-right stacking:** `.toast`, `.job-toast`, `.job-overlay`, and `.cookie-notice` reserve
+  non-overlapping `bottom` offsets in [layout.css](../apps/web/public/assets/css/layout.css) on both
+  desktop and mobile viewports.

@@ -1,4 +1,5 @@
-// Confirm dialogs show a completion card between the in-flight spinner and auto-close.
+// Confirm dialogs show a completion card between the in-flight spinner and auto-close
+// via the shared ProcessDialog primitive.
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const Module = require("node:module");
@@ -8,8 +9,6 @@ const ts = require("typescript");
 
 const WEB = path.resolve(__dirname, "..", "..", "apps/web");
 const CARD = path.resolve(WEB, "components/live/confirm-success.tsx");
-const FORM = path.resolve(WEB, "components/live/confirm-form.tsx");
-const BUTTON = path.resolve(WEB, "components/live/confirm-button.tsx");
 
 function read(relative) {
   return fs.readFileSync(path.join(WEB, "components/live", relative), "utf8");
@@ -40,14 +39,21 @@ test("completion card has a check icon and the Done copy", () => {
   assert.match(html, /เสร็จแล้ว/);
 });
 
+test("ProcessDialog renders ConfirmSuccess in the done phase", () => {
+  const dialog = read("process-dialog.tsx");
+  assert.match(dialog, /from "\.\/confirm-success"/);
+  assert.match(dialog, /<ConfirmSuccess/);
+});
+
 for (const [name, file] of [
   ["ConfirmForm", read("confirm-form.tsx")],
   ["ConfirmButton", read("confirm-button.tsx")],
 ]) {
-  test(`${name} shows the completion card before auto-close`, () => {
-    assert.match(file, /from "\.\/confirm-success"/);
-    assert.match(file, /<ConfirmSuccess\s*\/>/);
-    assert.match(file, /setSucceeded\(true\)/);
+  test(`${name} shares ProcessDialog and auto-closes only after done`, () => {
+    assert.match(file, /from "\.\/process-dialog"/);
+    assert.match(file, /<ProcessDialog\b/);
+    assert.match(file, /executeProcessAction/);
+    assert.match(file, /phase !== "done"/);
     assert.match(file, /setTimeout\(\(\) => \{[\s\S]*setOpen\(false\)/);
   });
 }

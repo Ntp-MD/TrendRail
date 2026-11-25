@@ -98,9 +98,8 @@ export function GetStartedCard({ progress }: { progress: StartProgress }) {
           </span>
         </h3>
         <button
-          className="btn btn-ghost"
+          className="btn btn-ghost btn-sm"
           type="button"
-          style={{ padding: "6px 12px", fontSize: 12 }}
           onClick={dismiss}
         >
           {t("ซ่อน")}

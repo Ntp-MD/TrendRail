@@ -193,7 +193,7 @@ test("planned and retired sources cannot be toggled", () => {
 
 test("settings uses compact panel gaps and readable prose", () => {
   const css = fs.readFileSync(
-    path.join(ROOT, "apps/web/public/assets/css/layout-settings.css"),
+    path.join(ROOT, "apps/web/public/assets/css/layout.css"),
     "utf8",
   );
   assert.match(css, /gap:\s*12px/);
@@ -234,8 +234,9 @@ test("settings exposes a sticky section navigator", () => {
     path.join(ROOT, "apps/web/components/live/settings-nav.tsx"),
     "utf8",
   );
+  // Component styles live in the shared stylesheet so the nav is styled on first paint.
   const css = fs.readFileSync(
-    path.join(ROOT, "apps/web/public/assets/css/layout-settings.css"),
+    path.join(ROOT, "apps/web/public/assets/css/component.css"),
     "utf8",
   );
   assert.match(page, /<SettingsNav/);

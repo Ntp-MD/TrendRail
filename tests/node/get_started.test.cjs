@@ -92,15 +92,18 @@ test("dialog button forwards progress into its step list", () => {
   assert.match(dialog, /className="chart-note start-count"/);
 });
 
-test("layout streams computed progress into the dialog button", () => {
+test("layout resolves computed progress before paint and passes it to the dialog button", () => {
   const src = require("node:fs").readFileSync(
     require("node:path").resolve(__dirname, "..", "..", "apps/web/app/live/(shell)/layout.tsx"),
     "utf8",
   );
-  assert.match(src, /async function ShellGetStarted\(\)/);
-  assert.match(src, /getStartProgress\(counts\.items > 0\)/);
+  // The shell awaits the optional reads so the topbar keeps its final height on first paint;
+  // a separate streamed boundary for the checklist caused a mobile layout shift.
+  assert.match(src, /countsPromise = getCounts\(\)\.catch\(\(\) => ZERO_COUNTS\)/);
+  assert.match(src, /getStartProgress\(value\.items > 0\)/);
   assert.match(src, /<GetStartedButton progress=\{startProgress\} \/>/);
-  assert.match(src, /<Suspense fallback=\{null\}>\s*<ShellGetStarted \/>\s*<\/Suspense>/);
+  assert.match(src, /<Sidebar counts=\{counts\} writable=\{showManagementLinks\} \/>/);
+  assert.doesNotMatch(src, /ShellGetStarted/);
 });
 
 test("step links close the dialog on navigation", () => {

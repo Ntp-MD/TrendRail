@@ -29,6 +29,10 @@
   cursor: pointer;
 }
 #page-items .item-details summary:is(:hover, :focus-visible) { text-decoration: underline; }
+/* The grid rule below is more specific than the UA's closed-details hiding, so without
+   this guard every closed disclosure keeps a layout box and inflates the page scroll
+   height past the visible table. Specificity matches the dl rule deliberately. */
+#page-items .item-details:not([open]) > :not(summary) { display: none; }
 #page-items .item-details dl {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useRef, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import {
   createAnalysisAction,
   handoffFindingToIdeas,
@@ -9,6 +9,7 @@ import {
   saveAnalysis,
   saveKeywordForSearch,
 } from "@/app/live/(shell)/analysis/actions";
+import { Spinner } from "@/components/submit-button";
 import { applyCsvImport, type CsvPreview, previewCsvImport } from "@/lib/analysis/csv-import";
 import {
   type AnalysisDocument,
@@ -23,6 +24,7 @@ import {
 } from "@/lib/analysis/document";
 import { findingDraft, findingIdeasHref } from "@/lib/analysis/finding-draft";
 import { sourceLabel } from "@/lib/data/sources";
+import { ProcessDialog, type ProcessPhase } from "./process-dialog";
 
 type Candidate = {
   id: string;
@@ -132,13 +134,32 @@ export function Workbench({
   const [activeTab, setActiveTab] = useState<"findings" | "compare">("findings");
   const [highlightedRowId, setHighlightedRowId] = useState<string | null>(null);
   const [message, setMessage] = useState("");
+  const [messageTone, setMessageTone] = useState<"info" | "success" | "error">("info");
   const [sent, setSent] = useState<{ finding: string; href: string } | null>(null);
   const [savedDocument, setSavedDocument] = useState(initialDocument);
   const [preview, setPreview] = useState<AnalysisDocument | null>(null);
   const [importRequestId, setImportRequestId] = useState("");
   const [csvPreview, setCsvPreview] = useState<CsvPreview | null>(null);
+  const [busyAction, setBusyAction] = useState<
+    "save" | "csv" | "handoff" | "keyword" | "import" | null
+  >(null);
+  const [importDialogOpen, setImportDialogOpen] = useState(false);
+  const [importPhase, setImportPhase] = useState<ProcessPhase>("working");
+  const [importError, setImportError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const [pending, startTransition] = useTransition();
+  const isBusy = pending || busyAction !== null;
+
+  function showMessage(text: string, tone: "info" | "success" | "error" = "info") {
+    setMessageTone(tone);
+    setMessage(text);
+  }
+
+  useEffect(() => {
+    if (!importDialogOpen || importPhase !== "done") return;
+    const timer = window.setTimeout(() => setImportDialogOpen(false), 900);
+    return () => window.clearTimeout(timer);
+  }, [importDialogOpen, importPhase]);
 
   const document = useMemo<AnalysisDocument>(
     () => ({
@@ -259,11 +280,13 @@ export function Workbench({
       setRevision(nextRevision);
       setSavedDocument(document);
       setSent(null);
-      setMessage(
+      showMessage(
         t(`บันทึกตัวอย่างเวอร์ชัน ${nextRevision} แล้ว`, `Saved preview revision ${nextRevision}`),
+        "success",
       );
       return;
     }
+    setBusyAction("save");
     startTransition(async () => {
       try {
         let id = analysisId;
@@ -273,22 +296,28 @@ export function Workbench({
         }
         const result = await saveAnalysis(id, revision, document);
         if (!result.ok) {
-          setMessage(
+          showMessage(
             result.reason === "conflict"
               ? t(
                   "มีการบันทึกเวอร์ชันใหม่ก่อนหน้า กรุณาโหลดใหม่",
                   "A newer revision was saved. Reload before saving.",
                 )
               : t("บันทึกไม่สำเร็จ", "Save failed."),
+            "error",
           );
           return;
         }
         setRevision(result.revision);
         setSavedDocument(document);
         setSent(null);
-        setMessage(t(`บันทึกเวอร์ชัน ${result.revision} แล้ว`, `Saved revision ${result.revision}`));
+        showMessage(
+          t(`บันทึกเวอร์ชัน ${result.revision} แล้ว`, `Saved revision ${result.revision}`),
+          "success",
+        );
       } catch (error) {
-        setMessage(error instanceof Error ? error.message : String(error));
+        showMessage(error instanceof Error ? error.message : String(error), "error");
+      } finally {
+        setBusyAction(null);
       }
     });
   }
@@ -299,11 +328,12 @@ export function Workbench({
       (candidate) => !keywords.some((keyword) => keyword.text === candidate.text),
     );
     if (fresh.length) setKeywords([...keywords, ...fresh]);
-    setMessage(
+    showMessage(
       t(
         `ตัวอย่าง ${result.sampleSize} ข้อความ · ไม่ทราบเมตริก ${result.unknownMetrics} รายการ · คำแนะนำ ${fresh.length} คำ`,
         `Sample ${result.sampleSize} passages · ${result.unknownMetrics} with unknown metrics · ${fresh.length} suggestions`,
       ),
+      "info",
     );
   }
 
@@ -311,7 +341,7 @@ export function Workbench({
     if (!file) return;
     const result = previewCsvImport(await file.text());
     setCsvPreview(result);
-    if (!result.ok) setMessage(result.errors.join("; "));
+    if (!result.ok) showMessage(result.errors.join("; "), "error");
   }
 
   function onSpreadsheetConfirm() {
@@ -339,11 +369,12 @@ export function Workbench({
       setGaps([gaps, ...applied.notes].filter(Boolean).join("\n"));
     }
     setCsvPreview(null);
-    setMessage(
+    showMessage(
       t(
         `เพิ่ม ${added.length} แถวที่มีแหล่งที่มา · ${applied.notes.length} รายการเก็บเป็นหมายเหตุ`,
         `Added ${added.length} sourced rows · ${applied.notes.length} kept as notes`,
       ),
+      "success",
     );
   }
 
@@ -365,16 +396,19 @@ export function Workbench({
         finding: findingId,
         href: findingIdeasHref(analysisId, revision, findingId),
       });
-      setMessage(t("เตรียมข้อค้นพบสำหรับไอเดียแล้ว", "Finding prepared for Ideas"));
+      showMessage(t("เตรียมข้อค้นพบสำหรับไอเดียแล้ว", "Finding prepared for Ideas"), "success");
       return;
     }
+    setBusyAction("handoff");
     startTransition(async () => {
       try {
         const result = await handoffFindingToIdeas(analysisId, revision, findingId);
         setSent({ finding: findingId, href: result.href });
-        setMessage(t("บันทึกข้อค้นพบเป็นไอเดียแล้ว", "Finding saved to Ideas"));
+        showMessage(t("บันทึกข้อค้นพบเป็นไอเดียแล้ว", "Finding saved to Ideas"), "success");
       } catch (error) {
-        setMessage(error instanceof Error ? error.message : String(error));
+        showMessage(error instanceof Error ? error.message : String(error), "error");
+      } finally {
+        setBusyAction(null);
       }
     });
   }
@@ -384,19 +418,26 @@ export function Workbench({
     setMessage("");
     if (fixturePreview) {
       const keyword = keywords.find((item) => item.id === keywordId);
-      setMessage(
+      showMessage(
         keyword
           ? t(`บันทึกคำหลัก ${keyword.text} แล้ว`, `Saved keyword ${keyword.text}`)
           : t("บันทึกคำหลักแล้ว", "Keyword saved"),
+        "success",
       );
       return;
     }
+    setBusyAction("keyword");
     startTransition(async () => {
       try {
         const result = await saveKeywordForSearch(analysisId, revision, keywordId);
-        setMessage(t(`บันทึกคำหลัก ${result.keyword} แล้ว`, `Saved keyword ${result.keyword}`));
+        showMessage(
+          t(`บันทึกคำหลัก ${result.keyword} แล้ว`, `Saved keyword ${result.keyword}`),
+          "success",
+        );
       } catch (error) {
-        setMessage(error instanceof Error ? error.message : String(error));
+        showMessage(error instanceof Error ? error.message : String(error), "error");
+      } finally {
+        setBusyAction(null);
       }
     });
   }
@@ -406,16 +447,17 @@ export function Workbench({
     const parsed = parseImport(await file.text());
     if (!parsed.ok) {
       setPreview(null);
-      setMessage(parsed.errors.join("; "));
+      showMessage(parsed.errors.join("; "), "error");
       return;
     }
     setPreview(parsed.document);
     setImportRequestId(crypto.randomUUID());
-    setMessage(
+    showMessage(
       t(
         `ตรวจแล้ว ${parsed.counts.rows} แถว ${parsed.counts.findings} ข้อค้นพบ`,
         `Preview: ${parsed.counts.rows} rows, ${parsed.counts.findings} findings`,
       ),
+      "info",
     );
   }
 
@@ -435,9 +477,16 @@ export function Workbench({
       setContext(loaded.context);
       setOpenQuestion("");
       setPreview(null);
-      setMessage(t("นำเข้าตัวอย่างแล้ว", "Imported preview"));
+      setImportError(null);
+      setImportPhase("done");
+      setImportDialogOpen(true);
+      showMessage(t("นำเข้าตัวอย่างแล้ว", "Imported preview"), "success");
       return;
     }
+    setBusyAction("import");
+    setImportError(null);
+    setImportPhase("working");
+    setImportDialogOpen(true);
     startTransition(async () => {
       try {
         const result = await importAnalysis(file, importRequestId);
@@ -455,9 +504,15 @@ export function Workbench({
         setContext(loaded.context);
         setOpenQuestion("");
         setPreview(null);
-        setMessage(t("นำเข้าสำเร็จ", "Imported successfully"));
+        setImportPhase("done");
+        showMessage(t("นำเข้าสำเร็จ", "Imported successfully"), "success");
       } catch (error) {
-        setMessage(error instanceof Error ? error.message : String(error));
+        const detail = error instanceof Error ? error.message : String(error);
+        setImportError(detail);
+        setImportPhase("error");
+        showMessage(detail, "error");
+      } finally {
+        setBusyAction(null);
       }
     });
   }
@@ -494,6 +549,7 @@ export function Workbench({
       );
       return;
     }
+    setBusyAction("csv");
     try {
       const response = await fetch("/api/analysis/export", {
         method: "POST",
@@ -501,7 +557,7 @@ export function Workbench({
         body: JSON.stringify(document),
       });
       if (!response.ok) {
-        setMessage(t("ไม่มีสิทธิ์ส่งออก", "Export is not permitted"));
+        showMessage(t("ไม่มีสิทธิ์ส่งออก", "Export is not permitted"), "error");
         return;
       }
       const url = URL.createObjectURL(await response.blob());
@@ -511,13 +567,16 @@ export function Workbench({
       link.click();
       URL.revokeObjectURL(url);
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : String(error));
+      showMessage(error instanceof Error ? error.message : String(error), "error");
+    } finally {
+      setBusyAction(null);
     }
   }
 
   return (
     <div className="analysis-workspace">
-      <div className="analysis-commandbar">
+      <div className="analysis-toolbar">
+        <div className="analysis-commandbar">
         <div>
           <span className="analysis-workspace-label">
             {t("พื้นที่ทำงานวิเคราะห์", "Analysis workspace")}
@@ -531,9 +590,16 @@ export function Workbench({
             type="button"
             className="btn btn-primary"
             onClick={onSave}
-            disabled={!editable || pending}
+            disabled={!editable || isBusy}
           >
-            {pending ? t("กำลังบันทึก…", "Saving…") : t("บันทึกเวอร์ชัน", "Save revision")}
+            {busyAction === "save" ? (
+              <>
+                <Spinner />
+                {t("กำลังบันทึก…", "Saving…")}
+              </>
+            ) : (
+              t("บันทึกเวอร์ชัน", "Save revision")
+            )}
           </button>
           {fixturePreview ? (
             <button type="button" className="btn btn-ghost" onClick={onDownloadJson}>
@@ -552,8 +618,15 @@ export function Workbench({
               {t("ดาวน์โหลด", "Download")}
             </a>
           )}
-          <button type="button" className="btn btn-ghost" onClick={onCsv}>
-            {t("ส่งออกตาราง CSV", "Export table CSV")}
+          <button type="button" className="btn btn-ghost" onClick={onCsv} disabled={isBusy}>
+            {busyAction === "csv" ? (
+              <>
+                <Spinner />
+                {t("กำลังส่งออก…", "Exporting…")}
+              </>
+            ) : (
+              t("ส่งออกตาราง CSV", "Export table CSV")
+            )}
           </button>
         </div>
       </div>
@@ -576,9 +649,19 @@ export function Workbench({
           {t("ผลลัพธ์", "Output")}
         </a>
       </nav>
+      </div>
 
       {message ? (
-        <p className="notice" role="status">
+        <p
+          className={
+            messageTone === "error"
+              ? "notice notice-error"
+              : messageTone === "success"
+                ? "notice notice-ok"
+                : "notice"
+          }
+          role={messageTone === "error" ? "alert" : "status"}
+        >
           {message}
         </p>
       ) : null}
@@ -843,10 +926,10 @@ export function Workbench({
                           )}
                         </fieldset>
                         <div className="finding-actions">
-                          {fixturePreview && initialId && revision > 0 && saved ? (
+                          {fixturePreview && analysisId && revision > 0 && saved ? (
                             <Link
                               className="btn btn-ghost"
-                              href={findingIdeasHref(initialId, revision, finding.id)}
+                              href={findingIdeasHref(analysisId, revision, finding.id)}
                             >
                               {t("ดูตัวอย่างในไอเดีย", "Preview in Ideas")}
                             </Link>
@@ -859,9 +942,10 @@ export function Workbench({
                               <button
                                 type="button"
                                 className="btn btn-ghost"
-                                disabled={!editable || pending}
+                                disabled={!editable || isBusy}
                                 onClick={() => onHandoffFinding(finding.id)}
                               >
+                                {busyAction === "handoff" ? <Spinner /> : null}
                                 {t("ส่งไปไอเดียคอนเทนต์", "Send to Ideas")}
                               </button>
                             )
@@ -869,9 +953,10 @@ export function Workbench({
                             <button
                               type="button"
                               className="btn btn-ghost"
-                              disabled={pending}
+                              disabled={isBusy}
                               onClick={onSave}
                             >
+                              {busyAction === "save" ? <Spinner /> : null}
                               {t("บันทึกเวอร์ชันเพื่อส่งไปไอเดีย", "Save revision to enable handoff")}
                             </button>
                           ) : (
@@ -1058,9 +1143,10 @@ export function Workbench({
                 <button
                   type="button"
                   className="btn btn-ghost"
-                  disabled={!editable || !analysisId || pending}
+                  disabled={!editable || !analysisId || isBusy}
                   onClick={() => onSaveKeyword(keyword.id)}
                 >
+                  {busyAction === "keyword" ? <Spinner /> : null}
                   {t("บันทึกคำหลักสำหรับค้นหา", "Save keyword for search")}
                 </button>
               </div>
@@ -1216,8 +1302,9 @@ export function Workbench({
                   type="button"
                   className="btn btn-primary"
                   onClick={onConfirmImport}
-                  disabled={pending}
+                  disabled={isBusy}
                 >
+                  {busyAction === "import" ? <Spinner /> : null}
                   {t("ยืนยันนำเข้า", "Confirm import")}
                 </button>
               ) : null}
@@ -1241,6 +1328,20 @@ export function Workbench({
           </details>
         </aside>
       </div>
+      <ProcessDialog
+        open={importDialogOpen}
+        phase={importPhase}
+        title={t("กำลังนำเข้าการวิเคราะห์…", "Importing analysis…")}
+        subtitle={t(
+          "กำลังตรวจสอบและสร้างสำเนาการวิเคราะห์ในพื้นที่ทำงาน",
+          "Validating and creating an analysis copy in this workspace.",
+        )}
+        errorText={importError}
+        onClose={() => {
+          if (importPhase !== "working") setImportDialogOpen(false);
+        }}
+        onRetry={onConfirmImport}
+      />
     </div>
   );
 }

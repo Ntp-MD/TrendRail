@@ -10,6 +10,7 @@ import {
 } from "@/lib/agent/devices";
 import { getVerifiedUser } from "@/lib/auth/verified-user";
 import { supabaseAdmin } from "@/lib/supabase/server";
+import { flashToast } from "@/lib/toast";
 import { assertWritable } from "@/lib/variant";
 import { getWorkspaceContext } from "@/lib/workspaces/context";
 
@@ -57,6 +58,7 @@ export async function setAgentDevicePaused(formData: FormData): Promise<void> {
     paused: String(formData.get("paused") ?? "") === "1",
   });
   if (!result.ok) throw new Error("device not allowed");
+  await flashToast("อัปเดตสถานะอุปกรณ์แล้ว");
   revalidatePath("/live/settings");
 }
 
@@ -71,5 +73,6 @@ export async function revokeAgentDevice(formData: FormData): Promise<void> {
     deviceId,
   });
   if (!result.ok) throw new Error("device not allowed");
+  await flashToast("เพิกถอนอุปกรณ์แล้ว");
   revalidatePath("/live/settings");
 }

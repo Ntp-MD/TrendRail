@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
+import { ProcessForm } from "@/components/live/process-form";
 import { SubmitButton } from "@/components/submit-button";
 import { createSupabaseServerClient } from "@/lib/supabase/ssr";
 import { lookupAccountInvite } from "@/lib/workspaces/invites";
@@ -65,7 +66,12 @@ export default async function CompleteInvitePage({
               ว่างของคุณให้
             </p>
             {error ? <p className="client-empty">{ERRORS[error] ?? "เกิดข้อผิดพลาด"}</p> : null}
-            <form action={completeAccountInvite} className="workspace-form">
+            <ProcessForm
+              action={completeAccountInvite}
+              className="workspace-form"
+              title="กำลังตั้งค่าบัญชีและพื้นที่ทำงาน…"
+              subtitle="กำลังสร้าง workspace และเข้าสู่ระบบ"
+            >
               <input type="hidden" name="token" value={token} />
               <label>
                 ตั้งรหัสผ่าน
@@ -88,7 +94,7 @@ export default async function CompleteInvitePage({
                 />
               </label>
               <SubmitButton pendingTh="กำลังตั้งค่า…">ยืนยันและเข้า workspace ของฉัน</SubmitButton>
-            </form>
+            </ProcessForm>
           </>
         )}
         <p className="client-empty">

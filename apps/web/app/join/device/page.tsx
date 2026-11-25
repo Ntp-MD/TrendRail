@@ -1,5 +1,7 @@
 import { redirect } from "next/navigation";
 import { T } from "@/components/i18n/language-provider";
+import { ProcessForm } from "@/components/live/process-form";
+import { SubmitButton } from "@/components/submit-button";
 import { previewPairing } from "@/lib/agent/approval";
 import { isDeviceAgentEnabled } from "@/lib/agent/config";
 import { pairingErrorCopy } from "@/lib/agent/pairing-copy";
@@ -49,6 +51,22 @@ export default async function JoinDevicePage({
       })
     : null;
 
+  const codeField = (
+    <label htmlFor="code">
+      <T th="รหัสจับคู่" />
+      <input
+        id="code"
+        name="code"
+        inputMode="numeric"
+        pattern="[0-9]{8}"
+        maxLength={8}
+        defaultValue={preview?.ok ? code : ""}
+        readOnly={Boolean(preview?.ok)}
+        required
+      />
+    </label>
+  );
+
   return (
     <main className="pairing-shell">
       <section className="card login-card" aria-labelledby="pairing-title">
@@ -95,27 +113,27 @@ export default async function JoinDevicePage({
             </li>
           </ol>
         )}
-        <form className="login-form" action={preview?.ok ? approvePairingAction : "/join/device"}>
-          {preview?.ok ? (
+        {preview?.ok ? (
+          <ProcessForm
+            className="login-form"
+            action={approvePairingAction}
+            title="กำลังจับคู่อุปกรณ์…"
+            subtitle="กำลังยืนยันสิทธิ์และเชื่อมคอมพิวเตอร์กับพื้นที่ทำงานนี้"
+          >
             <input type="hidden" name="workspaceId" value={preview.workspaceId} />
-          ) : null}
-          <label htmlFor="code">
-            <T th="รหัสจับคู่" />
-            <input
-              id="code"
-              name="code"
-              inputMode="numeric"
-              pattern="[0-9]{8}"
-              maxLength={8}
-              defaultValue={preview?.ok ? code : ""}
-              readOnly={Boolean(preview?.ok)}
-              required
-            />
-          </label>
-          <button className="btn btn-primary" type="submit">
-            <T th={preview?.ok ? "อนุญาตให้ใช้เครื่องนี้เก็บข้อมูล" : "ตรวจสอบอุปกรณ์"} />
-          </button>
-        </form>
+            {codeField}
+            <SubmitButton pendingTh="กำลังดำเนินการ…">
+              <T th="อนุญาตให้ใช้เครื่องนี้เก็บข้อมูล" />
+            </SubmitButton>
+          </ProcessForm>
+        ) : (
+          <form className="login-form" action="/join/device">
+            {codeField}
+            <SubmitButton pendingTh="กำลังตรวจสอบ…">
+              <T th="ตรวจสอบอุปกรณ์" />
+            </SubmitButton>
+          </form>
+        )}
         <p className="chart-note">
           <a href="/live/settings?section=devices">
             <T th="จัดการอุปกรณ์ที่จับคู่แล้วใน Settings" />

@@ -67,6 +67,21 @@
   --radius-btn:8px;
   --radius-toast:12px;
 
+  /* Role-based type scale: shared components use these instead of ad-hoc px. */
+  --fs-page:20px;
+  --fs-section:14px;
+  --fs-body:13px;
+  --fs-meta:12px;
+  --fs-micro:11px;
+  --lh-tight:1.25;
+  --lh-body:1.5;
+
+  /* Surface ladder: one level per role; nested panels use the inset level. */
+  --surface-card:var(--panel);
+  --surface-inset:var(--panel-2);
+  --line-card:var(--line);
+  --line-inset:var(--line-2);
+
   --ease-out:cubic-bezier(0.22,1,0.36,1);
   --dur-layout:500ms;
   --dur-color:300ms;

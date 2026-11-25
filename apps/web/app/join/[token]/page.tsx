@@ -2,6 +2,8 @@ import Link from "next/link";
 
 import { BrandLogo } from "@/components/brand-logo";
 import { SubmitButton } from "@/components/submit-button";
+import { tr, trTemplate } from "@/lib/i18n";
+import { getLang } from "@/lib/i18n-server";
 import { lookupAccountInvite } from "@/lib/workspaces/invites";
 
 import { sendAccountInviteLink } from "./actions";
@@ -29,7 +31,7 @@ export default async function JoinAccountPage({
 }) {
   const { token } = await params;
   const { error, sent, email } = await searchParams;
-  const invite = await lookupAccountInvite(token);
+  const [invite, lang] = await Promise.all([lookupAccountInvite(token), getLang()]);
   const invalid = invite?.state !== "valid";
 
   return (
@@ -53,44 +55,56 @@ export default async function JoinAccountPage({
           </svg>
         </span>
         <span className="notice-eyebrow">Account invite</span>
-        <h1 className="notice-title">{invalid ? "ลิงก์เชิญใช้งานไม่ได้" : "เข้าร่วม TrendRail"}</h1>
+        <h1 className="notice-title">
+          {invalid ? tr(lang, "ลิงก์เชิญใช้งานไม่ได้") : tr(lang, "เข้าร่วม TrendRail")}
+        </h1>
         {invalid ? (
           <>
-            <p className="notice-copy">ลิงก์เชิญนี้ไม่ถูกต้อง หมดอายุ หรือถูกใช้ไปแล้ว</p>
+            <p className="notice-copy">
+              {tr(lang, "ลิงก์เชิญนี้ไม่ถูกต้อง หมดอายุ หรือถูกใช้ไปแล้ว")}
+            </p>
             <div className="notice-actions">
               <Link className="btn btn-primary" href="/login">
-                ไปที่หน้าเข้าสู่ระบบ
+                {tr(lang, "ไปที่หน้าเข้าสู่ระบบ")}
               </Link>
             </div>
           </>
         ) : sent ? (
           <>
             <p className="notice-copy">
-              ส่งลิงก์ยืนยันไปที่ <b>{email ?? invite.email}</b> แล้ว กรุณาเปิดอีเมลและกดลิงก์ เพื่อยืนยันตัวตน
+              {trTemplate(lang, "ส่งลิงก์ยืนยันไปที่ {email} แล้ว กรุณาเปิดอีเมลและกดลิงก์ เพื่อยืนยันตัวตน", {
+                email: email ?? invite.email ?? "",
+              })}
             </p>
             <p className="notice-copy">
-              ลิงก์เชิญนี้ใช้ได้กับอีเมลนี้เท่านั้น — หลังยืนยันแล้วคุณจะได้ workspace ว่างของตัวเอง
+              {tr(
+                lang,
+                "ลิงก์เชิญนี้ใช้ได้กับอีเมลนี้เท่านั้น — หลังยืนยันแล้วคุณจะได้ workspace ว่างของตัวเอง",
+              )}
             </p>
             <div className="notice-actions">
               <Link className="btn btn-ghost" href="/login">
-                กลับหน้าเข้าสู่ระบบ
+                {tr(lang, "กลับหน้าเข้าสู่ระบบ")}
               </Link>
             </div>
           </>
         ) : (
           <>
             <p className="notice-copy">
-              TrendRail เปิดรับเฉพาะผู้ที่ได้รับ invite จากเจ้าของเท่านั้น กรอกอีเมลเพื่อรับลิงก์ยืนยันตัวตน (magic link)
+              {tr(
+                lang,
+                "TrendRail เปิดรับเฉพาะผู้ที่ได้รับ invite จากเจ้าของเท่านั้น กรอกอีเมลเพื่อรับลิงก์ยืนยันตัวตน (magic link)",
+              )}
             </p>
             {error ? (
               <div className="login-alert login-alert-err" role="alert">
-                {ERRORS[error] ?? "เกิดข้อผิดพลาด"}
+                {tr(lang, ERRORS[error] ?? "เกิดข้อผิดพลาด")}
               </div>
             ) : null}
             <form action={sendAccountInviteLink} className="workspace-form">
               <input type="hidden" name="token" value={token} />
               <label>
-                อีเมลของคุณ
+                {tr(lang, "อีเมลของคุณ")}
                 <input
                   name="email"
                   type="email"
@@ -101,14 +115,18 @@ export default async function JoinAccountPage({
                   placeholder="you@gmail.com"
                 />
               </label>
-              <SubmitButton pendingTh="กำลังส่งลิงก์…">ส่งลิงก์ยืนยันไปที่อีเมล</SubmitButton>
+              <SubmitButton pendingTh={tr(lang, "กำลังส่งลิงก์…")}>
+                {tr(lang, "ส่งลิงก์ยืนยันไปที่อีเมล")}
+              </SubmitButton>
             </form>
-            <p className="notice-copy">ลิงก์เชิญหนึ่งลิงก์ใช้ได้กับหนึ่งอีเมลเท่านั้น และใช้ได้ครั้งเดียว</p>
+            <p className="notice-copy">
+              {tr(lang, "ลิงก์เชิญหนึ่งลิงก์ใช้ได้กับหนึ่งอีเมลเท่านั้น และใช้ได้ครั้งเดียว")}
+            </p>
           </>
         )}
-        <p className="notice-copy">
-          มี account แล้ว? <Link href="/login">เข้าสู่ระบบ</Link>
-        </p>
+        <div className="notice-foot">
+          {tr(lang, "มี account แล้ว?")} <Link href="/login">{tr(lang, "เข้าสู่ระบบ")}</Link>
+        </div>
       </section>
     </main>
   );

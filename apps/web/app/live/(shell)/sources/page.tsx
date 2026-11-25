@@ -203,9 +203,23 @@ export default async function SourcesPage() {
       <h2 className="visually-hidden">
         <T th="แหล่งข่าว" />
       </h2>
-      <p className="chart-note">
-        <Link href="/live#search-now">{tr(lang, "ไปที่ช่องค้นหา")}</Link>
-      </p>
+      <div className="src-summary">
+        <span className="src-summary-item">
+          <b>{sources.filter((source) => settingFor(source).enabled).length}</b>
+          <T th="เปิดใช้งานแล้ว" />
+        </span>
+        <span className="src-summary-item">
+          <b>{sources.filter((source) => source.inPicker).length}</b>
+          <T th="เลือกได้ในหน้าค้นหา" />
+        </span>
+        <span className="src-summary-item">
+          <b>{sources.length}</b>
+          <T th="แหล่งข่าว" />
+        </span>
+        <Link className="btn btn-ghost btn-sm" href="/live#search-now">
+          {tr(lang, "ไปที่ช่องค้นหา")}
+        </Link>
+      </div>
 
       {SOURCE_PLATFORMS.map((platform) => {
         const group = byPlatform(platform.id);

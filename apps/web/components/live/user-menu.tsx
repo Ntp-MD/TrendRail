@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
 import { signOut } from "@/app/auth/actions";
+import { SubmitButton } from "@/components/submit-button";
 
 export type UserMenuMode = "prod" | "public" | "mock";
 
@@ -69,9 +70,8 @@ export function UserMenu({
   }
 
   const displayName = name.trim() || email?.split("@")[0] || "Account";
-  const settingsHref = mode === "mock" ? "/?view=settings" : "/live/settings?section=workspace";
-  const accountHref =
-    mode === "mock" ? "/?view=settings" : "/live/settings?section=account#account";
+  const settingsHref = "/live/settings?section=workspace";
+  const accountHref = "/live/settings?section=account#account";
 
   return (
     <div className="user-menu" ref={rootRef}>
@@ -111,9 +111,9 @@ export function UserMenu({
         </Link>
         {mode === "prod" ? (
           <form action={signOut}>
-            <button className="user-menu-signout" type="submit">
+            <SubmitButton className="user-menu-signout" pendingTh="กำลังออกจากระบบ…">
               Sign out
-            </button>
+            </SubmitButton>
           </form>
         ) : (
           <span className="user-menu-note">Sample account · demo only</span>

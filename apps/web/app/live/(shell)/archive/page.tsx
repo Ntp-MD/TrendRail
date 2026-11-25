@@ -10,6 +10,8 @@ import { sourceLabel } from "@/lib/data/live";
 import { tr, trTemplate } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n-server";
 import { appVariant, isWritable } from "@/lib/variant";
+import { workspaceCapabilities } from "@/lib/workspaces/capabilities";
+import { getWorkspaceContext } from "@/lib/workspaces/context";
 
 export const dynamic = "force-dynamic";
 
@@ -27,10 +29,13 @@ export default async function ArchivePage({
   const page = Math.max(1, Number(sp.page) || 1);
   const writable = isWritable();
   const preview = appVariant() === "mockup";
-  const [counts, data] = await Promise.all([
+  const [counts, data, workspaceContext] = await Promise.all([
     countArchived(),
     queryItems({ state: "archived", source, q, page, pageSize: PAGE_SIZE }),
+    getWorkspaceContext(),
   ]);
+  const caps = workspaceCapabilities(workspaceContext.workspace, writable);
+  const canManage = caps.manageItems || (writable && !workspaceContext.enabled);
 
   function href(patch: { source?: string; q?: string; page?: number }) {
     const merged = { source, q, page, ...patch };
@@ -111,7 +116,7 @@ export default async function ArchivePage({
               items={data.items}
               lang={lang}
               actions={
-                writable || preview
+                canManage || preview
                   ? (item) => (
                       <div className="row-actions">
                         <form action={preview ? undefined : restoreItem.bind(null, item.id!)}>
@@ -130,9 +135,9 @@ export default async function ArchivePage({
                         ) : (
                           <ConfirmForm
                             action={deleteItem.bind(null, item.id!)}
-                            title="Delete item"
-                            message="The item moves to Trash, where you can restore it for 7 days."
-                            confirmLabel="Delete"
+                            title={tr(lang, "ลบรายการ")}
+                            message={tr(lang, "รายการจะถูกย้ายไปถังขยะ และกู้คืนได้ภายใน 7 วัน")}
+                            confirmLabel={tr(lang, "ลบ")}
                           >
                             <button className="mini-btn danger" type="submit">
                               {tr(lang, "ลบ")}

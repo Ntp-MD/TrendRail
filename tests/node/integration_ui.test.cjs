@@ -28,7 +28,13 @@ function load(filename, mocks = {}) {
   loaded.require = (id) => {
     if (Object.hasOwn(mocks, id)) return mocks[id];
     if (id.startsWith("@/")) {
-      const target = path.resolve(WEB, `${id.slice(2)}.ts`);
+      const base = path.resolve(WEB, id.slice(2));
+      const target = fs.existsSync(`${base}.tsx`) ? `${base}.tsx` : `${base}.ts`;
+      if (fs.existsSync(target)) return load(target, mocks);
+    }
+    if (id.startsWith(".")) {
+      const base = path.resolve(path.dirname(filename), id);
+      const target = fs.existsSync(`${base}.tsx`) ? `${base}.tsx` : `${base}.ts`;
       if (fs.existsSync(target)) return load(target, mocks);
     }
     return require(id);

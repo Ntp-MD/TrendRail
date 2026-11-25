@@ -164,6 +164,7 @@ export const EN: Record<string, string> = {
   การแชร์: "Sharing",
   ข้อมูล: "Data",
   "Business profile": "Business profile",
+  ข้อมูลธุรกิจ: "Business profile",
   อุปกรณ์: "Devices",
   "ส่วนของ Settings": "Settings sections",
   แชร์ให้ลูกค้า: "Client share",
@@ -194,6 +195,7 @@ export const EN: Record<string, string> = {
     "Create workspaces and share research with your team or clients from one place.",
   "ไปที่ Settings": "Open Settings",
   เริ่มใช้งาน: "Get started",
+  ดูขั้นตอน: "See steps",
   เวอร์ชัน: "Version",
   ออกจากระบบ: "Sign out",
   "หน้าสรุปสำหรับลูกค้า →": "Client summary →",
@@ -382,6 +384,8 @@ export const EN: Record<string, string> = {
   "เลือกช่วง 7 หรือ 30 วันเพื่อดูคำใหม่/กำลังมา": "Pick a 7 or 30-day range to see new/rising terms",
   ครั้ง: "times",
   "{count} ครั้ง · ก่อนหน้า {previous}": "{count} times · previous {previous}",
+  "อันดับคำที่ถูกกล่าวถึง": "Most-mentioned terms",
+  "คำทั้งหมด {count} คำ": "All {count} terms",
   ไม่พบคำที่ตรงกับ: "No terms match",
   ไม่พบคีย์เวิร์ดที่ตรงกับ: "No keywords match",
   // ideas page
@@ -390,6 +394,48 @@ export const EN: Record<string, string> = {
   "FAQ 3 ข้อ": "3-question FAQ",
   "{count} รายการ · เลือกใช้ {top} อันดับแรก": "{count} items · top {top} picked",
   "เปิดในรายการทั้งหมด →": "Open in All items →",
+  "AI แนะนำ": "AI insight",
+  // content plan page
+  "F1 · ธุรกิจของคุณ": "F1 · Your business",
+  "F2 · เสาหลักคอนเทนต์": "F2 · Content pillars",
+  "F3 · ปฏิทินรายสัปดาห์": "F3 · Weekly calendar",
+  รอดำเนินการ: "Pending",
+  ธุรกิจของคุณ: "Your business",
+  เสาหลักคอนเทนต์: "Content pillars",
+  "สร้างกลยุทธ์": "Generate strategy",
+  "สร้างกลยุทธ์ใหม่": "Regenerate strategy",
+  "ใช้ข้อมูลจาก Business Profile": "Use Business Profile data",
+  "ต้องเป็น Editor ขึ้นไปจึงจะสร้างแผน AI ได้": "An editor or owner can generate the AI plan.",
+  "กลยุทธ์ AI": "AI strategy",
+  "ดูมุมเนื้อหาทั้งหมด": "View all content angles",
+  "AI ช่วยร่าง — ตรวจทานก่อนนำไปใช้ ไม่มีการเผยแพร่อัตโนมัติ":
+    "AI draft — review before use; nothing is published automatically.",
+  "สร้างเสาหลัก (3-5 เสา)": "Generate pillars (3–5)",
+  "สร้างเสาหลักใหม่": "Regenerate pillars",
+  "กรอกบรีฟ F1 แล้วสร้างกลยุทธ์ก่อน": "Fill in the F1 brief and generate a strategy first.",
+  "เสาที่ {n}": "Pillar {n}",
+  ชื่อเสาหลัก: "Pillar name",
+  ตัวอย่างคอนเทนต์: "Sample content",
+  "คำบรรยายภาพ (ข้อความเท่านั้น)": "Image description (text only)",
+  "อนุมัติแล้ว — ไปต่อ F3 ได้เลย": "Approved — you can continue to F3.",
+  บันทึกแบบร่าง: "Save draft",
+  บันทึกและอนุมัติ: "Save and approve",
+  "อนุมัติเสาหลัก (F2) ก่อนสร้างปฏิทิน": "Approve pillars (F2) before generating the calendar.",
+  "สร้างปฏิทิน 7 วัน": "Generate a 7-day calendar",
+  "สร้างปฏิทินใหม่": "Regenerate calendar",
+  ปฏิทินรายสัปดาห์: "Weekly calendar",
+  "ดาวน์โหลด CSV": "Download CSV",
+  "โหมดตัวอย่าง — แผนนี้เป็นข้อมูลตัวอย่าง ไม่มีการเรียก AI จริง":
+    "Preview mode — this plan is sample data; no AI call is made.",
+  "อยากให้ทีมช่วยต่อยอดแผนนี้ — ติดต่อทีมงานของคุณ":
+    "Want the team to build on this plan? Contact your team.",
+  "เช่น ร้านกาแฟสเปเชียลตี้ใจกลางเมือง": "e.g. a specialty coffee shop downtown",
+  "เช่น คนทำงานวัย 25-35 ปีที่ดื่มกาแฟทุกเช้า":
+    "e.g. office workers aged 25–35 who drink coffee every morning",
+  "เช่น เพิ่มลูกค้าประจำและยอดขายช่วงเช้า": "e.g. grow regulars and morning sales",
+  "สินค้า/บริการ": "Products/services",
+  กลุ่มเป้าหมาย: "Target audience",
+  เป้าหมาย: "Goal",
   "ยังไม่มีไอเดียในขอบเขตนี้ — เก็บข้อมูลหรือเปลี่ยนช่วงเวลา":
     "No ideas in this scope — collect data or change the range",
   // ads page
@@ -707,6 +753,7 @@ export const EN: Record<string, string> = {
     "Testing the session reopens the browser to sign in again.",
   "เปิด browser เพื่อเข้าสู่ระบบ": "Open browser to sign in",
   เปิดใช้งาน: "Enable",
+  "ไปที่ช่องค้นหา": "Go to Search Now",
   เปิดใช้งานแล้ว: "Enabled",
   "ต้องเปิดใช้งาน workspace ก่อนตั้งค่าแหล่งนี้": "Enable workspaces before configuring this source.",
   "เกิดข้อผิดพลาด กรุณาลองใหม่": "Something went wrong. Try again.",
@@ -769,11 +816,274 @@ export const EN: Record<string, string> = {
     "The selected device is offline — the job waits in the queue until it wakes up.",
   "อุปกรณ์ที่เลือกออนไลน์อยู่ พร้อมรับงาน": "The selected device is online and ready.",
   งานจะรันบนอุปกรณ์ที่เลือก: "The job runs on the selected computer.",
+  // action state, confirmations, and process dialogs
+  ยืนยัน: "Confirm",
+  ดำเนินการไม่สำเร็จ: "Action failed",
+  "ดำเนินการไม่สำเร็จ กรุณาลองใหม่": "Could not complete this action. Please try again.",
+  ลองอีกครั้ง: "Try again",
+  "กรุณารอสักครู่ อย่าปิดหน้าต่างนี้": "Please wait — do not close this tab.",
+  "กำลังออกจากระบบ…": "Signing out…",
+  "กำลังสลับ…": "Switching…",
+  "กำลังนำเข้า…": "Importing…",
+  ลบรายการ: "Delete item",
+  "รายการจะถูกย้ายไปถังขยะ และกู้คืนได้ภายใน 7 วัน":
+    "The item moves to Trash, where you can restore it for 7 days.",
+  ลบถาวร: "Delete forever",
+  "รายการนี้จะถูกลบออกจากฐานข้อมูลอย่างถาวรและกู้คืนไม่ได้":
+    "This permanently removes the item from the database. It cannot be undone.",
+  ลบโปรไฟล์: "Delete profile",
+  "การลบโปรไฟล์นี้จะลบคีย์เวิร์ดที่บันทึกไว้ทั้งหมดอย่างถาวรและกู้คืนไม่ได้":
+    "This permanently removes the saved profile and its keywords. It cannot be undone.",
+  ลบรายการเก่า: "Prune old items",
+  "ลบรายการ youtube / gnews / tiktok ที่เก่ากว่าจำนวนวันที่ระบุอย่างถาวร โฆษณาจะไม่ถูกลบ และกู้คืนไม่ได้":
+    "Permanently deletes every youtube / gnews / tiktok item older than the number of days below. Ads are never deleted. This cannot be undone.",
+  "เก็บถาวร workspace": "Archive workspace",
+  "workspace นี้จะถูกซ่อนจากการใช้งานและคืนโควตาเจ้าของ คุณสามารถกู้คืนภายหลังได้":
+    "This hides the workspace and frees an owner slot. You can restore it later.",
+  "ออกจาก workspace": "Leave workspace",
+  "คุณจะหมดสิทธิ์เข้าถึง workspace นี้ และต้องได้รับคำเชิญใหม่หากต้องการเข้าร่วมอีกครั้ง":
+    "You will lose access and need to be re-invited to rejoin.",
+  ออก: "Leave",
+  ลบสมาชิก: "Remove member",
+  "สิทธิ์การเข้าถึงของสมาชิกนี้จะถูกยกเลิกทันที และต้องได้รับคำเชิญใหม่เพื่อเข้าร่วมอีกครั้ง":
+    "This revokes the member's access immediately. They will need a new invite to rejoin.",
+  นำออก: "Remove",
+  "ลิงก์คำเชิญนี้จะหยุดทำงานทันทีและไม่สามารถนำกลับมาใช้ได้อีก":
+    "This invite link stops working and cannot be used again.",
+  ยกเลิกลิงก์แชร์: "Revoke share link",
+  "ลิงก์สำหรับลูกค้าจะหยุดทำงานทันทีและกู้คืนไม่ได้ หากต้องการแชร์ต้องสร้างลิงก์ใหม่":
+    "The client link stops working immediately and cannot be restored. You would need to create a new link.",
+  "ลบ role": "Delete role",
+  "การลบ role นี้อาจทำให้สมาชิกที่ใช้อยู่ไม่มีสิทธิ์และไม่สามารถกู้คืนได้":
+    "Deleting this role can orphan the permissions of members assigned to it. This cannot be undone.",
+  "ลิงก์สมัครบัญชีนี้จะหยุดทำงานทันทีและใช้ซ้ำไม่ได้ หากต้องการเชิญใหม่ต้องสร้างลิงก์ใหม่":
+    "This account invite link stops working and cannot be used again. Create a new one to re-invite.",
+  เพิกถอนอุปกรณ์: "Revoke device",
+  "อุปกรณ์นี้จะหยุดรับงานทันทีและต้องจับคู่ใหม่หากต้องการใช้งานอีกครั้ง":
+    "This device stops taking jobs immediately and must be paired again to resume.",
+  เพิกถอนอุปกรณ์แล้ว: "Device revoked",
+  อัปเดตสถานะอุปกรณ์แล้ว: "Device status updated",
+  "กำลังสร้างสรุป AI…": "Generating AI summary…",
+  "กำลังรวบรวมรายการและสรุปประเด็นหลักด้วย AI":
+    "Summarizing collected items and key takeaways with AI.",
+  "กำลังวิเคราะห์จุดแข็ง จุดอ่อน โอกาส และอุปสรรคจากข้อมูลที่เก็บไว้":
+    "Analyzing strengths, weaknesses, opportunities, and threats from collected items.",
+  "กำลังสร้างคอนเทนต์…": "Generating content draft…",
+  "กำลังร่างคอนเทนต์ตามสไตล์และรูปแบบที่เลือก": "Drafting content in the selected style and format.",
+  "กำลังสร้างแผน AI…": "Generating AI plan…",
+  "กำลังร่างแผนคอนเทนต์จากบรีฟที่ระบุ": "Drafting the content plan from your brief.",
+  "กำลังเพิ่มงานเก็บข้อมูลเข้าคิว…": "Queuing collection jobs…",
+  "กำลังสร้างงานเก็บข้อมูลสำหรับคีย์เวิร์ดในโปรไฟล์นี้":
+    "Creating collection jobs for this profile's keywords.",
+  "กำลังนำเข้าข้อมูล…": "Importing items…",
+  "กำลังตรวจสอบและบันทึกรายการจากไฟล์ JSON": "Validating and saving items from your JSON file.",
+  ซ่อนไว้เบื้องหลัง: "Hide in background",
+  "กำลังเข้าสู่ระบบผ่าน browser…": "Signing in via browser…",
+  "กำลังเปิด browser — เข้าสู่ระบบให้เสร็จแล้วปิดหน้าต่าง":
+    "Browser opened — finish signing in, then close the window.",
+  "กำลังทดสอบ…": "Testing…",
+  "กำลังนำเข้าการวิเคราะห์…": "Importing analysis…",
+  "กำลังตรวจสอบและสร้างสำเนาการวิเคราะห์ในพื้นที่ทำงาน":
+    "Validating and creating an analysis copy in this workspace.",
+  "กำลังส่งออก…": "Exporting…",
+  "กำลังเพิ่มงานรีเฟรชยอดวิวเข้าคิว…": "Queuing view refresh…",
+  "กำลังสร้างงานอัปเดตยอดวิวสำหรับรายการที่เลือก":
+    "Creating a view-refresh job for the selected items.",
+  "กำลังจับคู่อุปกรณ์…": "Pairing device…",
+  "กำลังยืนยันสิทธิ์และเชื่อมคอมพิวเตอร์กับพื้นที่ทำงานนี้":
+    "Verifying permission and linking this computer to your workspace.",
+  "กำลังตรวจสอบ…": "Checking…",
+  "กำลังตั้งค่าบัญชีและพื้นที่ทำงาน…": "Setting up account and workspace…",
+  "กำลังสร้าง workspace และเข้าสู่ระบบ": "Creating your workspace and signing you in.",
+  // server flash toast messages
+  "AI ไม่พร้อม — แสดงสรุปจากข้อมูลดิบแทน (ไม่คิดโควตา)":
+    "AI unavailable — showing summary from collected items instead (no quota used)",
+  "สิทธิ์ไม่พอ — ต้องเป็น Editor ขึ้นไปจึงจะสร้างคอนเทนต์ AI ได้":
+    "Permission denied — Editor role or higher is required to generate AI content.",
+  "ข้อมูลไม่ครบ — เลือกสไตล์และรูปแบบแล้วลองใหม่":
+    "Incomplete input — choose a style and format, then try again.",
+  "AI ไม่พร้อม — แสดงดราฟต์จากข้อมูลดิบแทน (ไม่คิดโควตา)":
+    "AI unavailable — showing draft from collected data instead (no quota used)",
+  "สิทธิ์ไม่พอ — ต้องเป็น Editor ขึ้นไปจึงจะสร้างแผน AI ได้":
+    "Permission denied — Editor role or higher is required to generate an AI plan.",
+  "ขั้นตอนไม่ถูกต้อง — เลือกขั้นตอนแล้วลองใหม่": "Invalid step — select a plan step and try again.",
+  "กรอกสินค้า กลุ่มเป้าหมาย และเป้าหมายก่อนสร้างแผน":
+    "Fill in product, audience, and goal before generating a plan.",
+  "กรุณาอนุมัติเสาหลัก (F2) ก่อนสร้างปฏิทิน":
+    "Approve the content pillars (F2) before generating the calendar.",
+  "โหลดแผนตัวอย่างแล้ว (โหมดตัวอย่าง ไม่คิดโควตา)": "Sample plan loaded (preview mode, no quota used)",
+  "AI ไม่พร้อม — แสดงแผนจากบรีฟแทน (ไม่คิดโควตา)":
+    "AI unavailable — showing plan from your brief instead (no quota used)",
+  "ขั้นตอนนี้แก้ไขไม่ได้ — แก้ไขได้เฉพาะเสาหลัก (F2)":
+    "This step cannot be edited — only pillars (F2) are editable.",
+  "ต้องมีเสาหลักอย่างน้อย 3 เสา — กรอกชื่อให้ครบก่อนบันทึก":
+    "At least 3 pillars are required — fill in their names before saving.",
+  "อนุมัติเสาหลักแล้ว — ไปต่อ F3 ได้เลย": "Pillars approved — ready for F3.",
+  บันทึกเสาหลักแล้ว: "Pillars saved",
+  "สิทธิ์ไม่พอ — ต้องเป็น Editor ขึ้นไปจึงจะวิเคราะห์ SWOT ได้":
+    "Permission denied — Editor role or higher is required to run SWOT analysis.",
+  "ขอบเขตไม่ถูกต้อง — รีเฟรชหน้าแล้วลองใหม่": "Invalid scope — refresh the page and try again.",
+  "โหลด SWOT ตัวอย่างแล้ว (โหมดตัวอย่าง ไม่คิดโควตา)": "Sample SWOT loaded (preview mode, no quota used)",
+  "AI ไม่พร้อม — แสดง SWOT จากข้อมูลดิบแทน (ไม่คิดโควตา)":
+    "AI unavailable — showing SWOT from collected data instead (no quota used)",
+  "สิทธิ์ไม่พอ — ต้องเป็น Editor ขึ้นไปจึงจะบันทึกข้อมูลธุรกิจได้":
+    "Permission denied — Editor role or higher is required to save the business profile.",
+  บันทึกข้อมูลธุรกิจแล้ว: "Business profile saved",
+  "สิทธิ์ไม่พอ — เฉพาะเจ้าของ workspace เท่านั้นที่กำหนดโควตาได้":
+    "Permission denied — only the workspace owner can set the storage quota.",
+  "ยกเลิกเพดานโควตาแล้ว (ไม่จำกัด)": "Storage quota cap removed (unlimited)",
+  บันทึกเพดานโควตาแล้ว: "Storage quota cap saved",
+  "โทนเสียงไม่ถูกต้อง — เลือกจาก 4 แบบที่กำหนด": "Invalid tone — choose one of the 4 supported options.",
+  "โควตาต้องเป็นตัวเลขไม่ต่ำกว่า 1 MB (เว้นว่าง = ไม่จำกัด)":
+    "Quota must be a number of at least 1 MB (leave blank for unlimited).",
+  // public notice pages and invite flow
+  "เข้าสู่ระบบ": "Sign in",
+  "ลิงก์เชิญใช้งานไม่ได้": "This invite can't be used",
+  "เข้าร่วม TrendRail": "Join TrendRail",
+  "ลิงก์เชิญนี้ไม่ถูกต้อง หมดอายุ หรือถูกใช้ไปแล้ว":
+    "This invite is invalid, expired, or already used.",
+  "ไปที่หน้าเข้าสู่ระบบ": "Go to sign in",
+  "ส่งลิงก์ยืนยันไปที่ {email} แล้ว กรุณาเปิดอีเมลและกดลิงก์ เพื่อยืนยันตัวตน":
+    "We sent a verification link to {email} — open the email and click the link to verify.",
+  "ลิงก์เชิญนี้ใช้ได้กับอีเมลนี้เท่านั้น — หลังยืนยันแล้วคุณจะได้ workspace ว่างของตัวเอง":
+    "This invite works only for that email. After verifying you'll get your own empty workspace.",
+  "กลับหน้าเข้าสู่ระบบ": "Back to sign in",
+  "TrendRail เปิดรับเฉพาะผู้ที่ได้รับ invite จากเจ้าของเท่านั้น กรอกอีเมลเพื่อรับลิงก์ยืนยันตัวตน (magic link)":
+    "TrendRail is invite-only. Enter your email to receive a verification (magic) link.",
+  "อีเมลของคุณ": "Your email",
+  "ส่งลิงก์ยืนยันไปที่อีเมล": "Send verification link",
+  "ลิงก์เชิญหนึ่งลิงก์ใช้ได้กับหนึ่งอีเมลเท่านั้น และใช้ได้ครั้งเดียว":
+    "Each invite works for one email and can be used once.",
+  "มี account แล้ว?": "Already have an account?",
+  "ลิงก์เชิญไม่ถูกต้อง หมดอายุ หรือถูกใช้ไปแล้ว":
+    "The invite link is invalid, expired, or already used.",
+  "กรุณากรอกอีเมลให้ถูกต้อง": "Enter a valid email address.",
+  "ลิงก์นี้ถูกใช้กับอีเมลอื่นแล้ว — ต้องขอ invite ใหม่จากเจ้าของ":
+    "This link was already used with a different email — ask the owner for a new invite.",
+  "ส่งลิงก์ยืนยันไม่สำเร็จ กรุณาลองใหม่": "Could not send the verification link. Try again.",
+  "ลิงก์ยืนยันหมดอายุหรือเปิดไม่ถูกวิธี — กรุณากดลิงก์ในอีเมลใหม่":
+    "The verification link expired or was opened incorrectly — click the link in the email again.",
+  "รหัสผ่านต้องยาวอย่างน้อย 8 ตัวอักษร": "The password must be at least 8 characters.",
+  "รหัสผ่านทั้งสองช่องไม่ตรงกัน": "The two passwords do not match.",
+  "ลิงก์เชิญนี้ถูกใช้ไปแล้ว": "This invite was already used.",
+  "อีเมลนี้มี workspace ของตัวเองแล้ว — ไม่สามารถใช้ account invite ซ้ำได้":
+    "This email already owns a workspace — an account invite can't be used again.",
+  "เกิดข้อผิดพลาด": "Something went wrong.",
+  "หน้า public summary แบบเดิมปิดให้บริการแล้ว": "The old public summary page is retired",
+  "ลิงก์สรุปสำหรับลูกค้าตอนนี้เป็นลิงก์เฉพาะรายจาก workspace ใน TrendRail prod — สร้างได้ที่":
+    "Client summaries are now per-workspace links from TrendRail prod — create one in",
+  "โดยเลือกคีย์เวิร์ด กำหนดอายุ 3–30 วัน เปิด/ปิดการดาวน์โหลด CSV และยกเลิกได้ทุกเมื่อ":
+    "pick keywords, set a 3–30 day lifetime, toggle CSV downloads, and revoke it at any time.",
+  "ถ้าคุณเป็นลูกค้า กรุณาขอลิงก์ใหม่จากเจ้าของ workspace — ลิงก์เดิมใช้เปิดไม่ได้แล้ว":
+    "If you're a client, ask the workspace owner for a new link — the old one no longer works.",
+  "เปิด TrendRail": "Open TrendRail",
+  "ลิงก์นี้ใช้งานไม่ได้": "This link can't be used",
+  "ลิงก์นี้หมดอายุแล้ว กรุณาขอลิงก์ใหม่จากเจ้าของ workspace":
+    "This link has expired — ask the workspace owner for a new one.",
+  "ลิงก์นี้ถูกยกเลิกหรือไม่ถูกต้อง": "This link was revoked or is invalid.",
+  "กลับหน้าแรก": "Back to home",
+  // client share summary
+  "สรุปสำหรับลูกค้า": "Client summary",
+  "สรุปสำหรับ": "Summary for",
+  "ลิงก์หมดอายุ": "Link expires",
+  "ดาวน์โหลด CSV ได้": "CSV download enabled",
+  "รายการที่เก็บไว้": "Items collected",
+  "ไฮไลต์ที่ควรรู้": "Highlights to know",
+  "คำที่พูดถึง": "Terms being mentioned",
+  "ไอเดียที่ต่อยอดได้": "Ideas to build on",
+  "ยังไม่มีรายการในช่วงนี้": "No items in this range yet.",
+  "ยังไม่มีคำที่พบบ่อย": "No frequent terms yet.",
+  "ยังไม่มีไอเดียในช่วงนี้": "No ideas in this range yet.",
+  "ข้อมูลจากการเก็บแบบ manual · read-only share link":
+    "Collected manually · read-only share link",
+};
+
+/** Thai translations for English flashToast keys and action labels emitted by server actions. */
+export const TOAST_TH: Record<string, string> = {
+  "Item created": "สร้างรายการแล้ว",
+  "Item archived": "เก็บเข้าคลังแล้ว",
+  "Item restored": "กู้คืนรายการแล้ว",
+  "Item moved to trash": "ย้ายรายการไปถังขยะแล้ว",
+  "Item deleted permanently": "ลบรายการถาวรแล้ว",
+  "Item updated": "อัปเดตรายการแล้ว",
+  "Selected items archived": "เก็บรายการที่เลือกเข้าคลังแล้ว",
+  "Selected items moved to trash": "ย้ายรายการที่เลือกไปถังขยะแล้ว",
+  "Selected items moved": "ย้ายรายการที่เลือกแล้ว",
+  "Refresh queued": "เพิ่มงานรีเฟรชเข้าคิวแล้ว",
+  "Password updated": "อัปเดตรหัสผ่านแล้ว",
+  "Profile saved": "บันทึกโปรไฟล์แล้ว",
+  "Profile deleted": "ลบโปรไฟล์แล้ว",
+  "Collect queued": "เพิ่มงานเก็บข้อมูลเข้าคิวแล้ว",
+  "Cancellation requested": "ส่งคำขอยกเลิกงานแล้ว",
+  "Job discarded": "ลบงานออกจากคิวแล้ว",
+  "Old items pruned": "ลบรายการเก่าแล้ว",
+  "Items imported": "นำเข้าข้อมูลแล้ว",
+  "Role created": "สร้าง role แล้ว",
+  "Role deleted": "ลบ role แล้ว",
+  "Workspace invite created": "สร้างลิงก์คำเชิญ workspace แล้ว",
+  "Invite revoked": "ยกเลิกลิงก์คำเชิญแล้ว",
+  "Member removed": "ลบสมาชิกแล้ว",
+  "Member role updated": "อัปเดตสิทธิ์สมาชิกแล้ว",
+  "Share link created": "สร้างลิงก์แชร์แล้ว",
+  "Share link revoked": "ยกเลิกลิงก์แชร์แล้ว",
+  "Account invite created": "สร้างลิงก์คำเชิญบัญชีแล้ว",
+  "Account invite revoked": "ยกเลิกลิงก์คำเชิญบัญชีแล้ว",
+  "Workspace created": "สร้าง workspace แล้ว",
+  "Workspace renamed": "เปลี่ยนชื่อ workspace แล้ว",
+  "You left the workspace": "ออกจาก workspace แล้ว",
+  "Workspace archived": "เก็บ workspace เข้าคลังแล้ว",
+  "Workspace deleted": "ลบ workspace แล้ว",
+  "Workspace restored": "กู้คืน workspace แล้ว",
+  "Workspace joined": "เข้าร่วม workspace แล้ว",
+  Undo: "เลิกทำ",
+};
+
+const PLAN_STEP_EN: Record<string, string> = {
+  กลยุทธ์: "Strategy",
+  เสาหลัก: "Pillars",
+  ปฏิทิน: "Calendar",
+};
+
+const PROFILE_FIELD_EN: Record<string, string> = {
+  ชื่อธุรกิจ: "Business name",
+  "สินค้า/บริการ": "Products/services",
+  กลุ่มเป้าหมาย: "Audience",
+  เป้าหมาย: "Goals",
+  คู่แข่ง: "Competitors",
 };
 
 export function tr(lang: Lang, thai: string): string {
   if (lang !== "en") return thai;
   return EN[thai] ?? thai;
+}
+
+/** Bidirectionally translate server flashToast messages and action labels for EN and TH. */
+export function trToast(lang: Lang, message: string): string {
+  if (lang === "th") return TOAST_TH[message] ?? message;
+  if (Object.hasOwn(EN, message)) return EN[message];
+
+  let m = message.match(/^โควตา AI หมดแล้ว \((\d+) ครั้ง\/วัน\) — ลองใหม่พรุ่งนี้$/);
+  if (m) return `Daily AI quota reached (${m[1]}/day) — try again tomorrow.`;
+
+  m = message.match(/^(สร้าง|อัปเดต)สรุป AI แล้ว \(เหลือโควตา (\d+)\/(\d+)\)$/);
+  if (m) {
+    const verb = m[1] === "อัปเดต" ? "updated" : "generated";
+    return `AI summary ${verb} (${m[2]}/${m[3]} quota remaining)`;
+  }
+
+  m = message.match(/^สร้างคอนเทนต์แล้ว \(เหลือโควตา (\d+)\/(\d+)\)$/);
+  if (m) return `Content draft generated (${m[1]}/${m[2]} quota remaining)`;
+
+  m = message.match(/^สร้าง(กลยุทธ์|เสาหลัก|ปฏิทิน)แล้ว \(เหลือโควตา (\d+)\/(\d+)\)$/);
+  if (m) return `${PLAN_STEP_EN[m[1]] ?? m[1]} generated (${m[2]}/${m[3]} quota remaining)`;
+
+  m = message.match(/^วิเคราะห์ SWOT แล้ว \(เหลือโควตา (\d+)\/(\d+)\)$/);
+  if (m) return `SWOT analysis generated (${m[1]}/${m[2]} quota remaining)`;
+
+  m = message.match(/^(ชื่อธุรกิจ|สินค้า\/บริการ|กลุ่มเป้าหมาย|เป้าหมาย|คู่แข่ง)ยาวเกินไป \(ไม่เกิน (\d+) ตัวอักษร\)$/);
+  if (m) return `${PROFILE_FIELD_EN[m[1]] ?? m[1]} is too long (max ${m[2]} characters)`;
+
+  return message;
 }
 
 /** English translation for a string that contains a dynamic value. */

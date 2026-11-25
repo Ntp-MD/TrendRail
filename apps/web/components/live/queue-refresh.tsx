@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useTransition } from "react";
 import { useLang, useT } from "@/components/i18n/language-provider";
+import { Spinner } from "@/components/submit-button";
 
 export function QueueRefresh({ checkedAt }: { checkedAt: string | null }) {
   const router = useRouter();
@@ -30,7 +31,14 @@ export function QueueRefresh({ checkedAt }: { checkedAt: string | null }) {
         disabled={pending}
         onClick={() => startTransition(() => router.refresh())}
       >
-        {t(pending ? "กำลังโหลด…" : "รีเฟรชคิว")}
+        {pending ? (
+          <>
+            <Spinner />
+            {t("กำลังโหลด…")}
+          </>
+        ) : (
+          t("รีเฟรชคิว")
+        )}
       </button>
     </div>
   );

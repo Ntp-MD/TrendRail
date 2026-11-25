@@ -25,9 +25,8 @@ export function CopyButton({ text }: { text: string }) {
   return (
     <>
       <button
-        className="btn btn-ghost"
+        className="btn btn-ghost btn-sm"
         type="button"
-        style={{ padding: "6px 12px", fontSize: 12 }}
         onClick={copy}
       >
         {copied ? t("คัดลอกแล้ว") : t("คัดลอกดราฟต์")}

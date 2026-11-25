@@ -165,9 +165,9 @@ export default async function LoginPage({
               <div className="login-alert login-alert-err" role="alert">
                 <T th="บัญชีนี้ไม่มีสิทธิ์เข้าถึง ขอคำเชิญจากเจ้าของ" />
                 <form action={signOut}>
-                  <button className="btn btn-ghost" type="submit">
+                  <SubmitButton className="btn btn-ghost" pendingTh="กำลังออกจากระบบ…">
                     <T th="ออกจากระบบและเปลี่ยนบัญชี" />
-                  </button>
+                  </SubmitButton>
                 </form>
               </div>
             ) : null}

@@ -7,6 +7,8 @@ import { itemReturnHref } from "@/lib/data/item-return";
 import { getItem } from "@/lib/data/items-query";
 import { sourceLabel } from "@/lib/data/live";
 import { isWritable } from "@/lib/variant";
+import { workspaceCapabilities } from "@/lib/workspaces/capabilities";
+import { getWorkspaceContext } from "@/lib/workspaces/context";
 
 import { updateItem } from "../../actions";
 
@@ -22,54 +24,90 @@ export default async function EditItemPage({
   const { id } = await params;
   const rawView = (await searchParams).view;
   const view = typeof rawView === "string" ? rawView : "";
-  const editable = isWritable();
-  const item = await getItem(id);
+  const writable = isWritable();
+  const [item, workspaceContext] = await Promise.all([getItem(id), getWorkspaceContext()]);
   if (!item) notFound();
+  const caps = workspaceCapabilities(workspaceContext.workspace, writable);
+  const editable = caps.manageItems || (writable && !workspaceContext.enabled);
+  const backHref = itemReturnHref(id, view);
 
   return (
     <section className="page active">
-      <div className="card">
+      <div className="card item-edit-card">
         <div className="card-head">
-          <h3>
-            <T th={editable ? "แก้ไขรายการ" : "ดูรายการ"} />
-          </h3>
-          <span className="chart-note">{sourceLabel(item.source)}</span>
+          <div className="item-edit-title">
+            <h3>
+              <T th={editable ? "แก้ไขรายการ" : "ดูรายการ"} />
+            </h3>
+            <span className="chart-note">
+              {sourceLabel(item.source)}
+              {item.keyword ? ` · ${item.keyword}` : ""}
+            </span>
+          </div>
+          <div className="item-edit-head-actions">
+            <a
+              className="btn btn-ghost btn-sm"
+              href={item.url}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <T th="เปิดต้นฉบับ" />
+            </a>
+            <Link className="btn btn-ghost btn-sm" href={backHref}>
+              <T th="กลับไปรายการ" />
+            </Link>
+          </div>
         </div>
-        <form action={editable ? updateItem.bind(null, id, view) : undefined} className="item-form">
-          <label>
-            <T th="คีย์เวิร์ด" />
-            <input name="keyword" readOnly={!editable} defaultValue={item.keyword} required />
+        <form
+          action={editable ? updateItem.bind(null, id, view) : undefined}
+          className="item-form item-edit-form"
+        >
+          <div className="form-grid">
+            <label className="form-field">
+              <span className="form-label">
+                <T th="หัวข้อ" />
+              </span>
+              <input name="title" readOnly={!editable} defaultValue={item.title} required />
+            </label>
+            <label className="form-field">
+              <span className="form-label">
+                <T th="คีย์เวิร์ด" />
+              </span>
+              <input name="keyword" readOnly={!editable} defaultValue={item.keyword} required />
+            </label>
+            <label className="form-field">
+              <span className="form-label">
+                <T th="ชื่อช่องหรือเพจ" />
+              </span>
+              <input name="author" readOnly={!editable} defaultValue={item.author} />
+            </label>
+            <label className="form-field">
+              <span className="form-label">
+                <T th="คะแนน" />
+              </span>
+              <input
+                name="score"
+                type="number"
+                min="0"
+                step="1"
+                readOnly={!editable}
+                defaultValue={Number(item.score) || 0}
+              />
+            </label>
+          </div>
+          <label className="form-field form-field-wide">
+            <span className="form-label">
+              <T th="เนื้อหา" />
+            </span>
+            <textarea name="body" readOnly={!editable} defaultValue={item.body} rows={6} />
           </label>
-          <label>
-            <T th="หัวข้อ" />
-            <input name="title" readOnly={!editable} defaultValue={item.title} required />
-          </label>
-          <label>
-            <T th="เนื้อหา" />
-            <textarea name="body" readOnly={!editable} defaultValue={item.body} rows={3} />
-          </label>
-          <label>
-            <T th="ชื่อช่องหรือเพจ" />
-            <input name="author" readOnly={!editable} defaultValue={item.author} />
-          </label>
-          <label>
-            <T th="คะแนน" />
-            <input
-              name="score"
-              type="number"
-              min="0"
-              step="1"
-              readOnly={!editable}
-              defaultValue={Number(item.score) || 0}
-            />
-          </label>
-          <div className="row-actions">
+          <div className="item-edit-actions">
             {editable && (
-              <SubmitButton pendingTh="กำลังบันทึก…">
+              <SubmitButton className="btn btn-primary" pendingTh="กำลังบันทึก…">
                 <T th="บันทึก" />
               </SubmitButton>
             )}
-            <Link className="btn btn-ghost" href={itemReturnHref(id, view)}>
+            <Link className="btn btn-ghost" href={backHref}>
               <T th={editable ? "ยกเลิก" : "กลับไปรายการ"} />
             </Link>
           </div>

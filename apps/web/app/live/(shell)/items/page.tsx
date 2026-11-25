@@ -3,10 +3,12 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { T } from "@/components/i18n/language-provider";
 import { ConfirmButton } from "@/components/live/confirm-button";
+import { DismissibleDetails } from "@/components/live/dismissible-details";
 import { ItemReturnFocus } from "@/components/live/item-return-focus";
 import { ItemRows } from "@/components/live/item-rows";
 import { ItemSelectionBar } from "@/components/live/item-selection-bar";
 import { FreshBadge, ItemsFreshness } from "@/components/live/items-freshness";
+import { ProcessForm } from "@/components/live/process-form";
 import { SubmitButton } from "@/components/submit-button";
 import { ANALYSIS_PROMPT } from "@/lib/data/analysis-export";
 import { queryItems, type SortKey } from "@/lib/data/items-query";
@@ -158,6 +160,7 @@ export default async function ItemsPage({
     q || keyword || scope.profile || source || from || to || days || savedSince,
   );
   const canCollect = caps.collect || (writable && !workspaceContext.enabled);
+  const canExport = caps.exportData || (writable && !workspaceContext.enabled);
   const offset = (page - 1) * pageSize;
   const exportParams = new URLSearchParams();
   for (const [key, value] of Object.entries({
@@ -182,7 +185,6 @@ export default async function ItemsPage({
 
   return (
     <section className="page active" id="page-items">
-      <link rel="stylesheet" href="/assets/css/layout-items.css" />
       <h2 className="visually-hidden">
         <T th="รายการทั้งหมด" />
       </h2>
@@ -193,7 +195,9 @@ export default async function ItemsPage({
         <div className="card-head items-card-head">
           <div className="items-heading">
             <h3 id="items-heading" tabIndex={-1}>
-              <T th="รายการทั้งหมด" /> ({data.total.toLocaleString("en-US")})
+              {trTemplate(lang, "{count} รายการ", {
+                count: data.total.toLocaleString("en-US"),
+              })}
             </h3>
             <span className="chart-note">
               {keyword || scope.profile?.name ? `${keyword || scope.profile?.name} · ` : ""}
@@ -270,46 +274,47 @@ export default async function ItemsPage({
             </details>
           ) : null}
 
-          {caps.manageItems || caps.exportData || preview ? (
-            <details className="items-tools" name="items-utilities">
+          {canCollect || canExport || preview ? (
+            <DismissibleDetails className="items-tools" name="items-utilities">
               <summary className="btn btn-ghost">
                 <T th="เครื่องมือ" />
                 <span aria-hidden="true">▾</span>
               </summary>
               <div className="items-tools-panel">
-                {caps.manageItems || preview ? (
-                  <form action={preview ? undefined : enqueueRefresh}>
+                {canCollect || preview ? (
+                  <ProcessForm
+                    action={preview ? undefined : enqueueRefresh}
+                    title="กำลังเพิ่มงานรีเฟรชยอดวิวเข้าคิว…"
+                    subtitle="กำลังสร้างงานอัปเดตยอดวิวสำหรับรายการที่เลือก"
+                  >
                     <input type="hidden" name="q" value={q} />
                     <SubmitButton
-                      className="btn btn-ghost"
+                      className="btn btn-ghost btn-sm"
                       pendingTh="กำลังรีเฟรช…"
                       disabled={preview}
                       title={tr(
                         lang,
                         "Refresh YouTube view counts for this keyword; with no keyword, refresh all active items",
                       )}
-                      style={{ padding: "6px 12px", fontSize: 12 }}
                     >
                       <T th="รีเฟรชยอดวิว" />
                     </SubmitButton>
-                  </form>
+                  </ProcessForm>
                 ) : null}
-                {caps.exportData || preview ? (
+                {canExport || preview ? (
                   preview ? (
                     <>
                       <button
-                        className="btn btn-ghost"
+                        className="btn btn-ghost btn-sm"
                         type="button"
                         disabled
-                        style={{ padding: "6px 12px", fontSize: 12 }}
                       >
                         <T th="ส่งออก CSV" />
                       </button>
                       <button
-                        className="btn btn-ghost"
+                        className="btn btn-ghost btn-sm"
                         type="button"
                         disabled
-                        style={{ padding: "6px 12px", fontSize: 12 }}
                       >
                         <T th="ส่งออกสำหรับ AI" />
                       </button>
@@ -317,23 +322,21 @@ export default async function ItemsPage({
                   ) : (
                     <>
                       <a
-                        className="btn btn-ghost"
+                        className="btn btn-ghost btn-sm"
                         href={exportHref}
-                        style={{ padding: "6px 12px", fontSize: 12 }}
                       >
                         <T th="ส่งออก CSV" />
                       </a>
                       <a
-                        className="btn btn-ghost"
+                        className="btn btn-ghost btn-sm"
                         href={analysisHref}
-                        style={{ padding: "6px 12px", fontSize: 12 }}
                       >
                         <T th="ส่งออกสำหรับ AI" />
                       </a>
                     </>
                   )
                 ) : null}
-                {caps.exportData || preview ? (
+                {canExport || preview ? (
                   <details className="analysis-panel">
                     <summary className="btn btn-ghost">
                       <T th="รายละเอียดการส่งออก AI" />
@@ -375,7 +378,7 @@ export default async function ItemsPage({
                   </details>
                 ) : null}
               </div>
-            </details>
+            </DismissibleDetails>
           ) : null}
         </div>
 
@@ -521,21 +524,21 @@ export default async function ItemsPage({
                           >
                             <T th={preview ? "ดูรายการ" : "แก้ไข"} />
                           </Link>
-                          <button
+                          <SubmitButton
                             className="mini-btn"
-                            type="submit"
+                            pendingTh="กำลังดำเนินการ…"
                             formAction={preview ? undefined : archiveItem.bind(null, item.id!)}
                             disabled={preview}
                           >
                             <T th="เก็บเข้าคลัง" />
-                          </button>
+                          </SubmitButton>
                           <ConfirmButton
                             formAction={preview ? undefined : deleteItem.bind(null, item.id!)}
                             disabled={preview}
                             className="mini-btn danger"
-                            title="Delete item"
-                            message="The item moves to Trash, where you can restore it for 7 days."
-                            confirmLabel="Delete"
+                            title={tr(lang, "ลบรายการ")}
+                            message={tr(lang, "รายการจะถูกย้ายไปถังขยะ และกู้คืนได้ภายใน 7 วัน")}
+                            confirmLabel={tr(lang, "ลบ")}
                           >
                             <T th="ลบ" />
                           </ConfirmButton>

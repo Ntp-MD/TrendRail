@@ -3,6 +3,8 @@ import {
   setAgentDevicePaused,
 } from "@/app/live/(shell)/settings/device-actions";
 import { T } from "@/components/i18n/language-provider";
+import { ConfirmForm } from "@/components/live/confirm-form";
+import { SubmitButton } from "@/components/submit-button";
 import type { AgentDevice } from "@/lib/agent/devices";
 import { type DevicePhase, devicePhase } from "@/lib/data/jobs";
 import { sourceLabel } from "@/lib/data/sources";
@@ -185,17 +187,25 @@ export function AgentDevices({
                       <form action={setAgentDevicePaused}>
                         <input type="hidden" name="id" value={device.id} />
                         <input type="hidden" name="paused" value={device.paused ? "0" : "1"} />
-                        <button className="mini-btn" type="submit">
+                        <SubmitButton className="mini-btn" pendingTh="กำลังดำเนินการ…">
                           {device.paused ? tr(lang, "ทำงานต่อ") : tr(lang, "หยุดรับงานชั่วคราว")}
-                        </button>
+                        </SubmitButton>
                       </form>
                     ) : null}
-                    <form action={revokeAgentDevice}>
+                    <ConfirmForm
+                      action={revokeAgentDevice}
+                      title={tr(lang, "เพิกถอนอุปกรณ์")}
+                      message={tr(
+                        lang,
+                        "อุปกรณ์นี้จะหยุดรับงานทันทีและต้องจับคู่ใหม่หากต้องการใช้งานอีกครั้ง",
+                      )}
+                      confirmLabel={tr(lang, "เพิกถอน")}
+                    >
                       <input type="hidden" name="id" value={device.id} />
                       <button className="mini-btn danger" type="submit">
                         {tr(lang, "เพิกถอน")}
                       </button>
-                    </form>
+                    </ConfirmForm>
                   </div>
                 )}
               </div>

@@ -64,13 +64,13 @@ export function WorkspaceSwitcher({
           >
             <input type="hidden" name="workspace" value={membership.workspaceId} />
             <input type="hidden" name="next" value={pathname} />
-            <button
+            <SubmitButton
               className={`workspace-option${membership.workspaceId === activeId ? " active" : ""}`}
-              type="submit"
+              pendingTh="กำลังสลับ…"
             >
               <span>{membership.name}</span>
               <small>{membership.isOwner ? "owner" : (membership.roleName ?? "member")}</small>
-            </button>
+            </SubmitButton>
           </form>
         ))}
         <div className="workspace-panel-divider" />

@@ -1,4 +1,4 @@
-/* Reusable appearance classes. Layout lives in each component's <style>. */
+/* Reusable appearance classes. Layout lives in each component's \3c style>. */
 [data-theme="dark"] .kpi .top-title a{
   color:var(--text);
 }
@@ -18,13 +18,6 @@
 .logo{
   font-weight:700;
   font-size:16px;
-}
-[data-theme="dark"] .logo-img .logo-badge{
-  stroke:#f1f5f9;
-  stroke-width:2;
-}
-[data-theme="dark"] .logo-img .logo-sub{
-  fill:#94a3b8;
 }
 .logo small{
   font-weight:500;
@@ -94,6 +87,12 @@
   text-align:center;
 }
 .btn{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:7px;
+  padding:9px 16px;
+  min-height:42px;
   border:1px solid transparent;
   border-radius:var(--radius-btn);
   font-size:12px;
@@ -104,7 +103,7 @@
 .btn:active{
   transform:scale(.97);
 }
-.btn-sm{
+.btn.btn-sm{
   padding:6px 12px;
   font-size:12px;
 }
@@ -152,7 +151,7 @@
   border-radius:999px;
 }
 .topbar h1{
-  font-size:20px;
+  font-size:var(--fs-page);
   font-weight:700;
   letter-spacing:-.2px;
 }
@@ -541,13 +540,13 @@
   font-size:11px;
 }
 .card-head h3,.tbl-head h3{
-  font-size:14px;
+  font-size:var(--fs-section);
   font-weight:700;
   letter-spacing:-.1px;
 }
 
 .chart-note{
-  font-size:12px;
+  font-size:var(--fs-meta);
   color:var(--muted);
   white-space:nowrap;
 }
@@ -822,11 +821,13 @@ tr.row-yellow td{
   background:rgba(34,197,94,.2);
   color:#86efac;
 }
-/* NEW marker for rows collected after the last visit; brand tokens only. */
+/* NEW marker for rows collected after the last visit; brand tokens only.
+   Its line box matches the row title (18px) so the client-only badge does not grow
+   the table rows after hydration. */
 .pill-new{
   background:var(--brand-soft);
   color:var(--brand-ink);
-  min-height:20px;
+  min-height:18px;
   padding:0 6px;
   font-size:11px;
   font-weight:700;
@@ -842,12 +843,69 @@ tr.row-yellow td{
   justify-content:space-between;
   gap:var(--space-2);
   flex-wrap:wrap;
-  min-height:32px;
+  /* Reserves the mounted count+button row so the hydration swap cannot push the table
+     down (the client-only "mark as read" control is taller than the SSR placeholder). */
+  min-height:36px;
   margin-bottom:var(--space-1);
 }
 .items-freshness-btn{
-  padding:4px 12px;
+  padding:4px 10px;
   font-size:12px;
+  min-height:32px;
+}
+@media (max-width:600px){
+  /* Narrow rows wrap the count and the button; keep the reserved height taller there. */
+  .items-freshness{min-height:44px;}
+}
+
+/* Settings section tabs (SettingsNav). Shared component styles live here, not in the
+   page stylesheet, so the sticky row keeps its final height in the first paint. */
+.settings-nav{
+  position:sticky;
+  top:0;
+  z-index:20;
+  display:flex;
+  align-items:center;
+  gap:6px;
+  padding:8px;
+  overflow-x:auto;
+  border:1px solid var(--line);
+  border-radius:12px;
+  background:color-mix(in srgb, var(--panel) 94%, transparent);
+  backdrop-filter:blur(10px);
+  scrollbar-width:thin;
+}
+.settings-nav-link{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  min-height:44px;
+  padding:8px 11px;
+  border:1px solid transparent;
+  border-radius:8px;
+  color:var(--muted);
+  font-size:12px;
+  font-weight:500;
+  white-space:nowrap;
+}
+.settings-nav-link:hover{
+  border-color:var(--line);
+  background:var(--panel-2);
+  color:var(--text);
+}
+.settings-nav-link.active{
+  border-color:var(--link);
+  background:var(--side-active-bg);
+  color:var(--side-active-text);
+}
+@media (max-width:600px){
+  .settings-nav{
+    margin-inline:-2px;
+    padding:6px;
+  }
+  .settings-nav-link{
+    min-width:max-content;
+  }
 }
 
 .terms .empty{
@@ -1308,17 +1366,21 @@ input[type="file"]::file-selector-button{
 }
 }
 
-/* loading modal (Fetch now) */
-.loading-overlay{
+/* loading modal (Fetch now) and the native process dialog share one surface. */
+.loading-overlay,
+.process-dialog::backdrop{
   background:rgba(15,23,42,.46);
   backdrop-filter:blur(2px);
   animation:loadFade 180ms var(--ease-out);
 }
-.loading-card{
+.loading-card,
+.process-dialog{
   background:var(--panel);
   border:1px solid var(--line);
   border-radius:16px;
   box-shadow:var(--shadow-lg);
+}
+.loading-card{
   animation:loadPop 280ms var(--ease-out);
 }
 .confirm-success-card{
@@ -1328,6 +1390,50 @@ input[type="file"]::file-selector-button{
   gap:12px;
   padding:26px 24px;
   text-align:center;
+}
+.process-dialog{
+  width:min(420px,calc(100vw - 32px));
+  max-height:calc(100dvh - 32px);
+  margin:auto;
+  padding:0;
+  color:var(--text);
+  overflow:auto;
+}
+.process-dialog-body{
+  padding:22px 24px;
+}
+.process-dialog[data-phase="done"] .process-dialog-body{
+  padding:0;
+}
+.process-dialog-head{
+  display:flex;
+  align-items:center;
+  gap:12px;
+}
+.process-dialog-copy{
+  min-width:0;
+  flex:1;
+}
+.process-dialog-icon{
+  display:grid;
+  place-items:center;
+  flex:none;
+  width:38px;
+  height:38px;
+  border-radius:10px;
+  color:var(--brand-ink);
+  background:var(--brand-soft);
+  font-weight:700;
+}
+.process-dialog-icon.is-error{
+  color:var(--danger);
+  background:var(--danger-soft);
+}
+.process-dialog .dialog-actions{
+  display:flex;
+  justify-content:flex-end;
+  gap:8px;
+  margin-top:16px;
 }
 .loading-title{
   font-size:16px;
@@ -1357,7 +1463,7 @@ input[type="file"]::file-selector-button{
 @keyframes loadPop{from{opacity:0;transform:translateY(10px) scale(.97)}to{opacity:1;transform:none}}
 @keyframes loadFade{from{opacity:0}to{opacity:1}}
 @media(prefers-reduced-motion:reduce){
-.loading-overlay,.loading-card{animation:none}
+.loading-overlay,.loading-card,.process-dialog::backdrop{animation:none}
 
 }
 .analysis-panel{
@@ -1449,31 +1555,17 @@ input[type="file"]::file-selector-button{
   .btn:not([disabled]):active{ transform:translateY(1px) scale(.985); box-shadow:none; }
   .card{ transition:box-shadow 180ms var(--ease-out); }
   /* Small controls step and press with the same language as .btn. */
-  .mini-btn,.tbl-tabs a,.pager a,.sort-btn,.job-chip,.workspace-option,
-  .user-menu-link,.user-menu-signout,.recent-item,.mobile-nav a,.mobile-nav > button,
-  .src-pop > summary,.recent-pop > summary,.ads-gate > summary,
-  .items-add > summary,.items-tools > summary,.login-reset > summary,
-  .analysis-panel > summary,.new-since-summary{
+  .mini-btn, .tbl-tabs a, .pager a, .sort-btn, .job-chip, .workspace-option, .user-menu-link, .user-menu-signout, .recent-item, .mobile-nav a, .mobile-nav > button, .src-pop > summary, .recent-pop > summary, .items-add > summary, .items-tools > summary, .login-reset > summary, .analysis-panel > summary, .new-since-summary{
     transition:color .15s ease,background-color .15s ease,border-color .15s ease,
       transform 180ms var(--ease-out),box-shadow 180ms var(--ease-out);
   }
-  .mini-btn:hover,.tbl-tabs a:hover,.pager a:hover,.job-chip:hover,
-  .workspace-option:hover,.user-menu-link:hover,.user-menu-signout:hover,
-  .recent-item:hover,.mobile-nav a:hover,.mobile-nav > button:hover,
-  .src-pop > summary:hover,.recent-pop > summary:hover,.ads-gate > summary:hover,
-  .items-add > summary:hover,.items-tools > summary:hover,.login-reset > summary:hover,
-  .analysis-panel > summary:hover,.new-since-summary:hover{ transform:translateY(-1px); }
-  .mini-btn:active,.tbl-tabs a:active,.pager a:active,.job-chip:active,
-  .workspace-option:active,.user-menu-link:active,.user-menu-signout:active,
-  .recent-item:active,.mobile-nav a:active,.mobile-nav > button:active,
-  .src-pop > summary:active,.recent-pop > summary:active,.ads-gate > summary:active,
-  .items-add > summary:active,.items-tools > summary:active,.login-reset > summary:active,
-  .analysis-panel > summary:active,.new-since-summary:active{ transform:translateY(0) scale(.985); }
+  .mini-btn:hover, .tbl-tabs a:hover, .pager a:hover, .job-chip:hover, .workspace-option:hover, .user-menu-link:hover, .user-menu-signout:hover, .recent-item:hover, .mobile-nav a:hover, .mobile-nav > button:hover, .src-pop > summary:hover, .recent-pop > summary:hover, .items-add > summary:hover, .items-tools > summary:hover, .login-reset > summary:hover, .analysis-panel > summary:hover, .new-since-summary:hover{ transform:translateY(-1px); }
+  .mini-btn:active, .tbl-tabs a:active, .pager a:active, .job-chip:active, .workspace-option:active, .user-menu-link:active, .user-menu-signout:active, .recent-item:active, .mobile-nav a:active, .mobile-nav > button:active, .src-pop > summary:active, .recent-pop > summary:active, .items-add > summary:active, .items-tools > summary:active, .login-reset > summary:active, .analysis-panel > summary:active, .new-since-summary:active{ transform:translateY(0) scale(.985); }
   /* List tiles answer the pointer with a tint, never a move. */
-  .term,.suggest li,.lead,.latest-list li,.client-list li,.snapshot-stat,.cal-day .post{
+  .term, .suggest li, .lead, .latest-list li, .client-list li, .cal-day .post{
     transition:background-color .15s ease,border-color .15s ease;
   }
-  .term:hover,.lead:hover,.latest-list li:hover,.client-list li:hover,.snapshot-stat:hover{
+  .term:hover, .lead:hover, .latest-list li:hover, .client-list li:hover{
     border-color:var(--muted-2);
   }
   .term:hover{ background:#bbf7d0; }
@@ -1484,18 +1576,61 @@ input[type="file"]::file-selector-button{
 @media (prefers-reduced-motion:reduce){
   .btn,.card{ transition:none; }
   .btn:hover,.btn:active{ transform:none; box-shadow:none; }
-  .mini-btn:hover,.tbl-tabs a:hover,.pager a:hover,.job-chip:hover,
-  .workspace-option:hover,.user-menu-link:hover,.user-menu-signout:hover,
-  .recent-item:hover,.mobile-nav a:hover,.mobile-nav > button:hover,
-  .src-pop > summary:hover,.recent-pop > summary:hover,.ads-gate > summary:hover,
-  .items-add > summary:hover,.items-tools > summary:hover,.login-reset > summary:hover,
-  .analysis-panel > summary:hover,.new-since-summary:hover,
-  .mini-btn:active,.tbl-tabs a:active,.pager a:active,.job-chip:active,
-  .workspace-option:active,.user-menu-link:active,.user-menu-signout:active,
-  .recent-item:active,.mobile-nav a:active,.mobile-nav > button:active{ transform:none; }
+  .mini-btn:hover, .tbl-tabs a:hover, .pager a:hover, .job-chip:hover, .workspace-option:hover, .user-menu-link:hover, .user-menu-signout:hover, .recent-item:hover, .mobile-nav a:hover, .mobile-nav > button:hover, .src-pop > summary:hover, .recent-pop > summary:hover, .items-add > summary:hover, .items-tools > summary:hover, .login-reset > summary:hover, .analysis-panel > summary:hover, .new-since-summary:hover, .mini-btn:active, .tbl-tabs a:active, .pager a:active, .job-chip:active, .workspace-option:active, .user-menu-link:active, .user-menu-signout:active, .recent-item:active, .mobile-nav a:active, .mobile-nav > button:active{ transform:none; }
 }
 
 /* One hero entrance on load; never a fade on scroll. */
 @keyframes hero-enter{ from{ opacity:0; transform:translateY(12px); } to{ opacity:1; transform:none; } }
 [data-enter]{ animation:hero-enter 600ms var(--ease-out) both; }
 @media (prefers-reduced-motion:reduce){ [data-enter]{ animation:none; } }
+/* Shared form primitives (item edit, settings forms): labelled fields on a 2-col grid. */
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.form-field-wide { grid-column: 1 / -1; }
+.form-label { color: var(--muted); font-size: 11px; font-weight: 600; }
+.form-field input,
+.form-field textarea { width: 100%; }
+.item-edit-card .card-head { align-items: flex-start; gap: 12px; }
+.item-edit-title { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.item-edit-title h3 { margin: 0; }
+.item-edit-head-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-left: auto; }
+.item-form.item-edit-form { display: flex; flex-direction: column; align-items: stretch; gap: 14px; }
+.form-grid { width: 100%; }
+.item-edit-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line-2);
+}
+@media (max-width: 600px) {
+  .form-grid { grid-template-columns: 1fr; }
+}
+
+/* Notice/invite pages: tighter reading measure, one footer rule, calmer scale. */
+.notice-card { max-width: 560px; padding: clamp(24px, 4vw, 32px); gap: 14px; }
+.notice-icon { width: 40px; height: 40px; }
+.notice-title { font-size: clamp(22px, 2.4vw, 28px); }
+.notice-copy { font-size: 13px; line-height: 1.65; }
+.notice-actions .btn { min-height: 40px; }
+.notice-foot {
+  width: 100%;
+  margin-top: 2px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line-2);
+  color: var(--muted);
+  font-size: 12px;
+}
+.notice-foot a { font-weight: 600; }
+@media (max-width: 600px) {
+  .notice-card { max-width: 100%; }
+}

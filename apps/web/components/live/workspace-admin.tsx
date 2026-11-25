@@ -204,12 +204,21 @@ export async function WorkspaceAdmin({
                           : ""}
                         {membership.isOwner ? (
                           <>
-                            <form action={archiveOwnedWorkspace} className="inline-form">
+                            <ConfirmForm
+                              action={archiveOwnedWorkspace}
+                              className="inline-form"
+                              title={tr(lang, "เก็บถาวร workspace")}
+                              message={tr(
+                                lang,
+                                "workspace นี้จะถูกซ่อนจากการใช้งานและคืนโควตาเจ้าของ คุณสามารถกู้คืนภายหลังได้",
+                              )}
+                              confirmLabel={tr(lang, "เก็บถาวร")}
+                            >
                               <input type="hidden" name="id" value={membership.workspaceId} />
                               <button className="mini-btn danger" type="submit">
                                 {tr(lang, "เก็บถาวร")}
                               </button>
-                            </form>
+                            </ConfirmForm>
                             <ConfirmForm
                               action={deleteWorkspace}
                               className="inline-form"
@@ -230,13 +239,16 @@ export async function WorkspaceAdmin({
                           <ConfirmForm
                             action={leaveWorkspace}
                             className="inline-form"
-                            title="Leave workspace"
-                            message="You will lose access and need to be re-invited to rejoin."
-                            confirmLabel="Leave"
+                            title={tr(lang, "ออกจาก workspace")}
+                            message={tr(
+                              lang,
+                              "คุณจะหมดสิทธิ์เข้าถึง workspace นี้ และต้องได้รับคำเชิญใหม่หากต้องการเข้าร่วมอีกครั้ง",
+                            )}
+                            confirmLabel={tr(lang, "ออก")}
                           >
                             <input type="hidden" name="id" value={membership.workspaceId} />
                             <button className="mini-btn danger" type="submit">
-                              Leave
+                              {tr(lang, "ออก")}
                             </button>
                           </ConfirmForm>
                         )}
@@ -256,9 +268,9 @@ export async function WorkspaceAdmin({
                       <span>{entry.name}</span>
                       <form action={restoreOwnedWorkspace}>
                         <input type="hidden" name="id" value={entry.id} />
-                        <button className="mini-btn" type="submit">
+                        <SubmitButton className="mini-btn" pendingTh="กำลังดำเนินการ…">
                           {tr(lang, "กู้คืน")}
-                        </button>
+                        </SubmitButton>
                       </form>
                     </li>
                   ))}
@@ -407,9 +419,12 @@ export async function WorkspaceAdmin({
                           {member.isOwner ? null : (
                             <ConfirmForm
                               action={removeWorkspaceMember}
-                              title="Remove member"
-                              message="This revokes the member's access immediately. They will need a new invite to rejoin."
-                              confirmLabel="Remove"
+                              title={tr(lang, "ลบสมาชิก")}
+                              message={tr(
+                                lang,
+                                "สิทธิ์การเข้าถึงของสมาชิกนี้จะถูกยกเลิกทันที และต้องได้รับคำเชิญใหม่เพื่อเข้าร่วมอีกครั้ง",
+                              )}
+                              confirmLabel={tr(lang, "นำออก")}
                             >
                               <input type="hidden" name="userId" value={member.userId} />
                               <button className="mini-btn danger" type="submit">
@@ -479,9 +494,12 @@ export async function WorkspaceAdmin({
                       </span>
                       <ConfirmForm
                         action={revokeWorkspaceInvite}
-                        title="Revoke invite"
-                        message="This invite link stops working and cannot be used again."
-                        confirmLabel="Revoke"
+                        title={tr(lang, "ยกเลิกคำเชิญ")}
+                        message={tr(
+                          lang,
+                          "ลิงก์คำเชิญนี้จะหยุดทำงานทันทีและไม่สามารถนำกลับมาใช้ได้อีก",
+                        )}
+                        confirmLabel={tr(lang, "เพิกถอน")}
                       >
                         <input type="hidden" name="id" value={invite.id} />
                         <button className="mini-btn danger" type="submit">
@@ -531,13 +549,16 @@ export async function WorkspaceAdmin({
                   </span>
                   <ConfirmForm
                     action={revokeShareLink}
-                    title="Revoke share link"
-                    message="The client link stops working immediately and cannot be restored. You would need to create a new link."
-                    confirmLabel="Revoke"
+                    title={tr(lang, "ยกเลิกลิงก์แชร์")}
+                    message={tr(
+                      lang,
+                      "ลิงก์สำหรับลูกค้าจะหยุดทำงานทันทีและกู้คืนไม่ได้ หากต้องการแชร์ต้องสร้างลิงก์ใหม่",
+                    )}
+                    confirmLabel={tr(lang, "เพิกถอน")}
                   >
                     <input type="hidden" name="id" value={share.id} />
                     <button className="mini-btn danger" type="submit">
-                      revoke
+                      {tr(lang, "เพิกถอน")}
                     </button>
                   </ConfirmForm>
                 </li>
@@ -600,9 +621,12 @@ export async function WorkspaceAdmin({
                           ) : (
                             <ConfirmForm
                               action={deleteWorkspaceRole}
-                              title="Delete role"
-                              message="Deleting this role can orphan the permissions of members assigned to it. This cannot be undone."
-                              confirmLabel="Delete"
+                              title={tr(lang, "ลบ role")}
+                              message={tr(
+                                lang,
+                                "การลบ role นี้อาจทำให้สมาชิกที่ใช้อยู่ไม่มีสิทธิ์และไม่สามารถกู้คืนได้",
+                              )}
+                              confirmLabel={tr(lang, "ลบ")}
                             >
                               <input type="hidden" name="id" value={role.id} />
                               <button className="mini-btn danger" type="submit">
@@ -688,13 +712,16 @@ export async function WorkspaceAdmin({
                         </span>
                         <ConfirmForm
                           action={revokeAccountInviteAction}
-                          title="Revoke invite"
-                          message="This account invite link stops working and cannot be used again. Create a new one to re-invite."
-                          confirmLabel="Revoke"
+                          title={tr(lang, "ยกเลิกคำเชิญ")}
+                          message={tr(
+                            lang,
+                            "ลิงก์สมัครบัญชีนี้จะหยุดทำงานทันทีและใช้ซ้ำไม่ได้ หากต้องการเชิญใหม่ต้องสร้างลิงก์ใหม่",
+                          )}
+                          confirmLabel={tr(lang, "เพิกถอน")}
                         >
                           <input type="hidden" name="id" value={invite.id} />
                           <button className="mini-btn danger" type="submit">
-                            Revoke
+                            {tr(lang, "เพิกถอน")}
                           </button>
                         </ConfirmForm>
                       </li>

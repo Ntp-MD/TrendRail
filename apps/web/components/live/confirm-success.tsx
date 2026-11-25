@@ -3,7 +3,7 @@
 import { useT } from "@/components/i18n/language-provider";
 
 /** Completion state shown between the in-flight spinner and the dialog auto-close. */
-export function ConfirmSuccess() {
+export function ConfirmSuccess({ titleId }: { titleId?: string }) {
   const t = useT();
   return (
     <>
@@ -20,7 +20,7 @@ export function ConfirmSuccess() {
           <path d="m5 12 4.5 4.5L19 7" />
         </svg>
       </span>
-      <span className="notice-eyebrow" id="confirm-success-title" role="status">
+      <span className="notice-eyebrow" id={titleId ?? "confirm-success-title"} role="status">
         {t("เสร็จแล้ว")}
       </span>
     </>

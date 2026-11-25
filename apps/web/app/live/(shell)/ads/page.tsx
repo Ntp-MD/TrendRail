@@ -29,7 +29,6 @@ export default async function AdsPage() {
 
   return (
     <section className="page active" id="page-ads">
-      <link rel="stylesheet" href="/assets/css/layout-ads.css" />
       <h2 className="visually-hidden">
         <T th="โฆษณา" />
       </h2>

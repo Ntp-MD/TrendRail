@@ -49,15 +49,23 @@ test("no route component re-declares a shared stylesheet link", () => {
   }
 });
 
-test("route-specific stylesheets stay with their route", () => {
+test("route-specific stylesheets stay with their route or route group", () => {
   const specific = {
-    "privacy/page.tsx": "legal.css",
-    "login/page.tsx": "demo.css",
-    "share/[token]/page.tsx": "summary.css",
-    "live/(shell)/layout.tsx": "user-menu.css",
+    "privacy/page.tsx": ["legal.css"],
+    "login/page.tsx": ["demo.css"],
+    "share/[token]/page.tsx": ["summary.css"],
+    // The live shell mounts route-group styles so they are parsed before page content;
+    // page-owned links restyled the page after first paint (measured CLS).
+    "live/(shell)/layout.tsx": [
+      "user-menu.css",
+      "layout-items.css",
+      "layout-analysis.css",
+    ],
   };
-  for (const [relative, name] of Object.entries(specific)) {
+  for (const [relative, names] of Object.entries(specific)) {
     const source = fs.readFileSync(path.join(APP, relative), "utf8");
-    assert.match(source, new RegExp(name.replace(".", "\\.")), `${relative} should keep ${name}`);
+    for (const name of names) {
+      assert.match(source, new RegExp(name.replace(".", "\\.")), `${relative} should keep ${name}`);
+    }
   }
 });

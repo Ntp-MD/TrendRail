@@ -1,6 +1,9 @@
+import { redirect } from "next/navigation";
+
 import { T } from "@/components/i18n/language-provider";
 import { AgentDevices } from "@/components/live/agent-devices";
 import { ConfirmForm } from "@/components/live/confirm-form";
+import { ProcessForm } from "@/components/live/process-form";
 import { QueueJobs } from "@/components/live/queue-jobs";
 import { QueueRefresh } from "@/components/live/queue-refresh";
 import { SettingsNav } from "@/components/live/settings-nav";
@@ -16,7 +19,7 @@ import { getVerifiedUser } from "@/lib/auth/verified-user";
 import { getCounts } from "@/lib/data/counts";
 import { deviceWaitReason, getQueueHealth, listRecentJobs, type RecentJob } from "@/lib/data/jobs";
 import { getSampleMetadata, listProfiles, sourceLabel } from "@/lib/data/live";
-import { trTemplate } from "@/lib/i18n";
+import { tr, trTemplate } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n-server";
 import { resolveSettingsSection } from "@/lib/settings-section";
 import { supabaseAdmin } from "@/lib/supabase/server";
@@ -116,7 +119,10 @@ export default async function SettingsPage({
     cancel: sp.cancel,
     error: sp.error,
   });
-  const section = !deviceAgentEnabled && requestedSection === "devices" ? null : requestedSection;
+  // A requested Devices section is focused whenever the Devices tab is offered, which
+  // includes workspaces with a paired device while the device runtime is disabled. With
+  // nothing to manage it falls back to the full page below instead of an empty section.
+  const section = requestedSection;
   const isFallback = section === null;
   const showsAccount = isFallback || section === "account";
   const showsWorkspace = isFallback || section === "workspace" || section === "share";
@@ -206,6 +212,10 @@ export default async function SettingsPage({
 
   // Attach the assigned device's own heartbeat/readiness to device jobs. The owner
   // worker heartbeat is never consulted: an offline device is a waiting job, not running.
+  if (section === "devices" && !deviceAgentEnabled && devices.length === 0) {
+    redirect("/live/settings");
+  }
+
   const devicesById = new Map(devices.map((device) => [device.id, device]));
   if (jobs.some((job) => job.execution_target === "device")) {
     const now = Date.now();
@@ -245,7 +255,6 @@ export default async function SettingsPage({
 
   return (
     <section className="page active" id="page-settings">
-      <link rel="stylesheet" href="/assets/css/layout-settings.css" />
       <h2 className="visually-hidden">Settings</h2>
       <SettingsNav
         activeSection={section}
@@ -307,6 +316,7 @@ export default async function SettingsPage({
                   required
                   minLength={8}
                   autoComplete="new-password"
+                  disabled={!writable}
                 />
               </label>
               <label>
@@ -317,6 +327,7 @@ export default async function SettingsPage({
                   required
                   minLength={8}
                   autoComplete="new-password"
+                  disabled={!writable}
                 />
               </label>
               <SubmitButton pendingTh="กำลังบันทึก…" disabled={!writable}>
@@ -381,18 +392,20 @@ export default async function SettingsPage({
                       <td>{(profile.sources ?? []).map(sourceLabel).join(", ") || "—"}</td>
                       <td>
                         <div className="row-actions">
-                          <form
+                          <ProcessForm
                             action={preview ? undefined : collectProfile.bind(null, profile.id!)}
                             hidden={!caps.collect && !preview}
+                            title="กำลังเพิ่มงานเก็บข้อมูลเข้าคิว…"
+                            subtitle="กำลังสร้างงานเก็บข้อมูลสำหรับคีย์เวิร์ดในโปรไฟล์นี้"
                           >
-                            <button
+                            <SubmitButton
                               className="mini-btn"
-                              type="submit"
+                              pendingTh="กำลังส่ง…"
                               disabled={preview || !(profile.keywords ?? []).length}
                             >
                               Collect
-                            </button>
-                          </form>
+                            </SubmitButton>
+                          </ProcessForm>
                           {preview ? (
                             <button className="mini-btn danger" type="button" disabled>
                               Delete
@@ -401,9 +414,12 @@ export default async function SettingsPage({
                             <ConfirmForm
                               action={deleteProfile.bind(null, profile.id!)}
                               hidden={!caps.manageSources}
-                              title="Delete profile"
-                              message="This permanently removes the saved profile and its keywords. It cannot be undone."
-                              confirmLabel="Delete"
+                              title={tr(lang, "ลบโปรไฟล์")}
+                              message={tr(
+                                lang,
+                                "การลบโปรไฟล์นี้จะลบคีย์เวิร์ดที่บันทึกไว้ทั้งหมดอย่างถาวรและกู้คืนไม่ได้",
+                              )}
+                              confirmLabel={tr(lang, "ลบ")}
                             >
                               <button className="mini-btn danger" type="submit">
                                 Delete
@@ -438,9 +454,9 @@ export default async function SettingsPage({
               Sources
               <input name="sources" placeholder="youtube, gnews, tiktok" disabled={preview} />
             </label>
-            <button className="btn btn-primary" type="submit" disabled={preview}>
+            <SubmitButton pendingTh="กำลังบันทึก…" disabled={preview}>
               Save profile
-            </button>
+            </SubmitButton>
           </form>
           <p className="src-detail src-note settings-prose">
             Sources limit what this profile searches; enabled collectors come from{" "}
@@ -567,9 +583,9 @@ export default async function SettingsPage({
                 <option value="storytelling">เล่าเรื่อง (storytelling)</option>
               </select>
             </label>
-            <button className="btn btn-primary" type="submit" disabled={preview}>
+            <SubmitButton pendingTh="กำลังบันทึก…" disabled={preview}>
               บันทึกข้อมูลธุรกิจ
-            </button>
+            </SubmitButton>
           </form>
           <p className="src-detail src-note settings-prose">
             <T th="ข้อมูลนี้ใช้ประกอบการตอบของ AI และจะถูกส่งไปประมวลผลกับผู้ให้บริการ AI ภายนอก (Google Gemini) เมื่อสร้างสรุป คอนเทนต์ แผน หรือ SWOT" />{" "}
@@ -692,10 +708,12 @@ export default async function SettingsPage({
                 </>
               )}
             </div>
-            <form
+            <ProcessForm
               action={preview ? undefined : importItems}
               className="item-form"
               hidden={!caps.manageItems && !preview}
+              title="กำลังนำเข้าข้อมูล…"
+              subtitle="กำลังตรวจสอบและบันทึกรายการจากไฟล์ JSON"
             >
               <label>
                 Items JSON file
@@ -707,10 +725,10 @@ export default async function SettingsPage({
                   disabled={preview}
                 />
               </label>
-              <button className="btn btn-primary" type="submit" disabled={preview}>
+              <SubmitButton pendingTh="กำลังนำเข้า…" disabled={preview}>
                 Import items JSON
-              </button>
-            </form>
+              </SubmitButton>
+            </ProcessForm>
           </div>
 
           <div className="card">
@@ -754,9 +772,12 @@ export default async function SettingsPage({
                 action={pruneOld}
                 hidden={!caps.manageItems}
                 className="item-form"
-                title="Prune old items"
-                message="Permanently deletes every youtube / gnews / tiktok item older than the number of days below. Ads are never deleted. This cannot be undone."
-                confirmLabel="Prune"
+                title={tr(lang, "ลบรายการเก่า")}
+                message={tr(
+                  lang,
+                  "ลบรายการ youtube / gnews / tiktok ที่เก่ากว่าจำนวนวันที่ระบุอย่างถาวร โฆษณาจะไม่ถูกลบ และกู้คืนไม่ได้",
+                )}
+                confirmLabel={tr(lang, "ลบถาวร")}
               >
                 <label>
                   Older than (days)

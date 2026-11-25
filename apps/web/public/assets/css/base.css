@@ -7,7 +7,8 @@ html,body{
   margin:0;
   padding:0;
 }
-.visually-hidden{
+.visually-hidden,
+.sr-only{
   position:absolute;
   width:1px;
   height:1px;
@@ -59,6 +60,12 @@ textarea:disabled,
 button:disabled{
   cursor:not-allowed;
   opacity:.6;
+}
+/* Author display rules on disclosure content (for example the grid inside an item-details
+   dl) must not defeat the closed state. Otherwise closed <details> children keep layout
+   boxes and can inflate the page scroll height far past the visible content. */
+details:not([open]) > :not(summary){
+  display:none;
 }
 fieldset{
   min-width:0;

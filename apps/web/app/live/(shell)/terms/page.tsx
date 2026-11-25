@@ -81,6 +81,40 @@ export default async function TermsPage({
   if (scope.profile) scopeHidden.profile = String(scope.profile.id ?? scope.profile.name);
 
   const scopeQuery = new URLSearchParams(scopeHidden).toString();
+  const maxCount = Math.max(1, terms[0]?.count ?? 1);
+
+  function termRank(row: (typeof terms)[number], index: number) {
+    return (
+      <Link
+        prefetch={false}
+        href={researchItemsHref(scope.params, { q: row.word })}
+        aria-label={trTemplate(lang, "ดูรายการที่มีคำว่า {word}", { word: row.word })}
+        className="term-rank"
+        key={row.word}
+        title={trTemplate(lang, "{count} ครั้ง · ก่อนหน้า {previous}", {
+          count: String(row.count),
+          previous: String(row.previous),
+        })}
+      >
+        <span className="term-rank-num" aria-hidden="true">
+          {index + 1}
+        </span>
+        <span className="term-rank-main">
+          <span className="term-rank-word">{row.word}</span>
+          <span className="term-rank-bar" aria-hidden="true">
+            <span style={{ width: `${Math.round((row.count / maxCount) * 100)}%` }} />
+          </span>
+        </span>
+        {comparable && STATUS_LABEL[row.status] ? (
+          <span className={`trend-badge ${row.status}`}>{tr(lang, STATUS_LABEL[row.status])}</span>
+        ) : null}
+        <b className="term-rank-count">{row.count}</b>
+      </Link>
+    );
+  }
+
+  const ranked = needle ? terms : terms.slice(0, 12);
+  const rest = needle ? [] : terms.slice(12);
 
   return (
     <section className="page active" id="page-terms">
@@ -119,12 +153,12 @@ export default async function TermsPage({
       <div className="card">
         <div className="card-head">
           <h3>
-            <T th="คำยอดนิยม" /> ·{" "}
-            {trTemplate(lang, "{count} รายการ", {
-              count: data.items.length.toLocaleString("en-US"),
-            })}
-            {scope.days ? ` · ${tr(lang, "ช่วง")} ${scope.days} ${tr(lang, "วัน")}` : ""}
-            {needle ? ` · ${tr(lang, "ตรงกัน")} ${terms.length} ${tr(lang, "คำ")}` : ""}
+            {tr(lang, "อันดับคำที่ถูกกล่าวถึง")}{" "}
+            <span className="chart-note">
+              · {trTemplate(lang, "{count} คำ", { count: String(terms.length) })}
+              {scope.days ? ` · ${tr(lang, "ช่วง")} ${scope.days} ${tr(lang, "วัน")}` : ""}
+              {needle ? ` · ${tr(lang, "ตรงกัน")} ${terms.length} ${tr(lang, "คำ")}` : ""}
+            </span>
           </h3>
           <span className="chart-note">
             {comparable
@@ -134,35 +168,42 @@ export default async function TermsPage({
                 : tr(lang, "เลือกช่วง 7 หรือ 30 วันเพื่อดูคำใหม่/กำลังมา")}
           </span>
         </div>
-        <div className="terms">
-          {terms.length ? (
-            terms.map((row) => (
-              <Link
-                prefetch={false}
-                href={researchItemsHref(scope.params, { q: row.word })}
-                aria-label={trTemplate(lang, "ดูรายการที่มีคำว่า {word}", { word: row.word })}
-                className="term"
-                key={row.word}
-                title={trTemplate(lang, "{count} ครั้ง · ก่อนหน้า {previous}", {
-                  count: String(row.count),
-                  previous: String(row.previous),
-                })}
-              >
-                {row.word}
-                <b>{row.count}</b>
-                {comparable && STATUS_LABEL[row.status] ? (
-                  <span className={`trend-badge ${row.status}`}>
-                    {tr(lang, STATUS_LABEL[row.status])}
-                  </span>
-                ) : null}
-              </Link>
-            ))
-          ) : (
-            <div className="empty">
-              {tr(lang, "ไม่พบคำที่ตรงกับ")} “{term}”
-            </div>
-          )}
-        </div>
+        {terms.length ? (
+          <>
+            <div className="term-rank-grid">{ranked.map(termRank)}</div>
+            {rest.length ? (
+              <details className="compact-disclosure term-all">
+                <summary>
+                  {trTemplate(lang, "คำทั้งหมด {count} คำ", {
+                    count: terms.length.toLocaleString("en-US"),
+                  })}
+                </summary>
+                <div className="terms">
+                  {rest.map((row) => (
+                    <Link
+                      prefetch={false}
+                      href={researchItemsHref(scope.params, { q: row.word })}
+                      aria-label={trTemplate(lang, "ดูรายการที่มีคำว่า {word}", { word: row.word })}
+                      className="term"
+                      key={row.word}
+                      title={trTemplate(lang, "{count} ครั้ง · ก่อนหน้า {previous}", {
+                        count: String(row.count),
+                        previous: String(row.previous),
+                      })}
+                    >
+                      {row.word}
+                      <b>{row.count}</b>
+                    </Link>
+                  ))}
+                </div>
+              </details>
+            ) : null}
+          </>
+        ) : (
+          <div className="empty">
+            {tr(lang, "ไม่พบคำที่ตรงกับ")} “{term}”
+          </div>
+        )}
         <section className="card-section" aria-labelledby="tracked-keywords-title">
           <div className="card-head">
             <h3 id="tracked-keywords-title">

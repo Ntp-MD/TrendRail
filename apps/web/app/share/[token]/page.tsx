@@ -1,19 +1,23 @@
-import type { Metadata } from "next";
 import Link from "next/link";
 
 import { BrandLogo } from "@/components/brand-logo";
 import { ClientActions } from "@/components/summary/client-actions";
 import { getSummary, sourceLabel } from "@/lib/data/live";
 import type { Item } from "@/lib/types";
+import { type Lang, tr } from "@/lib/i18n";
+import { getLang } from "@/lib/i18n-server";
 import { lookupWorkspaceShare, recordShareView } from "@/lib/workspaces/shares";
 import { shareKeywordLabel } from "@/lib/workspaces/shares-core";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "TrendRail — สรุปสำหรับลูกค้า",
-  robots: { index: false, follow: false },
-};
+export async function generateMetadata() {
+  const lang = await getLang();
+  return {
+    title: `TrendRail — ${tr(lang, "สรุปสำหรับลูกค้า")}`,
+    robots: { index: false, follow: false },
+  };
+}
 
 const FORMATS = ["คลิปสั้น", "โพสต์ SEO", "FAQ 3 ข้อ"];
 
@@ -24,11 +28,15 @@ function reach(item: Item): string {
   return score.toLocaleString("en-US") + unit;
 }
 
-function thaiDate(value?: string | null): string {
+function thaiDate(value: string | null | undefined, lang: Lang): string {
   if (!value) return "";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "";
-  return date.toLocaleDateString("th-TH", { day: "2-digit", month: "short", year: "numeric" });
+  return date.toLocaleDateString(lang === "th" ? "th-TH" : "en-GB", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
 }
 
 const STYLES = (
@@ -37,7 +45,7 @@ const STYLES = (
   </>
 );
 
-function Unavailable({ message }: { message: string }) {
+function Unavailable({ lang, expired }: { lang: Lang; expired: boolean }) {
   return (
     <>
       {STYLES}
@@ -60,11 +68,18 @@ function Unavailable({ message }: { message: string }) {
             </svg>
           </span>
           <span className="notice-eyebrow">Client share</span>
-          <h1 className="notice-title">ลิงก์นี้ใช้งานไม่ได้</h1>
-          <p className="notice-copy">{message}</p>
+          <h1 className="notice-title">{tr(lang, "ลิงก์นี้ใช้งานไม่ได้")}</h1>
+          <p className="notice-copy">
+            {tr(
+              lang,
+              expired
+                ? "ลิงก์นี้หมดอายุแล้ว กรุณาขอลิงก์ใหม่จากเจ้าของ workspace"
+                : "ลิงก์นี้ถูกยกเลิกหรือไม่ถูกต้อง",
+            )}
+          </p>
           <div className="notice-actions">
             <Link className="btn btn-ghost" href="/">
-              กลับหน้าแรก
+              {tr(lang, "กลับหน้าแรก")}
             </Link>
           </div>
         </section>
@@ -79,17 +94,9 @@ export default async function WorkspaceSharePage({
   params: Promise<{ token: string }>;
 }) {
   const { token } = await params;
-  const share = await lookupWorkspaceShare(token);
+  const [share, lang] = await Promise.all([lookupWorkspaceShare(token), getLang()]);
   if (share?.state !== "valid") {
-    return (
-      <Unavailable
-        message={
-          share?.state === "expired"
-            ? "ลิงก์นี้หมดอายุแล้ว กรุณาขอลิงก์ใหม่จากเจ้าของ workspace"
-            : "ลิงก์นี้ถูกยกเลิกหรือไม่ถูกต้อง"
-        }
-      />
-    );
+    return <Unavailable lang={lang} expired={share?.state === "expired"} />;
   }
 
   await recordShareView(share.id).catch(() => {});
@@ -114,40 +121,43 @@ export default async function WorkspaceSharePage({
         <header className="client-header">
           <div className="client-brand">
             <span className="client-logo">TrendRail</span>
-            <span className="client-for">สรุปสำหรับ {share.workspaceName}</span>
+            <span className="client-for">
+              {tr(lang, "สรุปสำหรับ")} {share.workspaceName}
+            </span>
           </div>
           <ClientActions />
         </header>
         <p className="client-meta">
-          {shareKeywordLabel(share.keywords)} · ทั้งหมด · อัปเดตล่าสุด {thaiDate(latestAt) || "—"} ·
-          ลิงก์หมดอายุ {thaiDate(share.expiresAt)}
-          {share.allowDownloads ? " · ดาวน์โหลด CSV ได้" : ""}
+          {shareKeywordLabel(share.keywords)} · {tr(lang, "ทั้งหมด")} ·{" "}
+          {tr(lang, "อัปเดตล่าสุด")} {thaiDate(latestAt, lang) || "—"} ·{" "}
+          {tr(lang, "ลิงก์หมดอายุ")} {thaiDate(share.expiresAt, lang)}
+          {share.allowDownloads ? ` · ${tr(lang, "ดาวน์โหลด CSV ได้")}` : ""}
         </p>
 
         <section className="client-stats">
           <div className="client-stat">
             <b>{data.total.toLocaleString("en-US")}</b>
-            <span>รายการที่เก็บไว้</span>
+            <span>{tr(lang, "รายการที่เก็บไว้")}</span>
           </div>
           <div className="client-stat">
             <b>{data.keywords.toLocaleString("en-US")}</b>
-            <span>คีย์เวิร์ด</span>
+            <span>{tr(lang, "คีย์เวิร์ด")}</span>
           </div>
           <div className="client-stat">
             <b>{Object.keys(data.bySource).length}</b>
-            <span>แหล่งข่าว</span>
+            <span>{tr(lang, "แหล่งข่าว")}</span>
           </div>
           <div className="client-stat">
             <b>{data.metrics.views.toLocaleString("en-US")}</b>
-            <span>ยอดวิวรวม</span>
+            <span>{tr(lang, "ยอดวิวรวม")}</span>
           </div>
         </section>
 
         <section className="client-card">
           <div className="client-card-head">
-            <h2>ไฮไลต์ที่ควรรู้</h2>
+            <h2>{tr(lang, "ไฮไลต์ที่ควรรู้")}</h2>
             <span>
-              {featured.length} รายการจาก {data.total.toLocaleString("en-US")}
+              {featured.length} / {data.total.toLocaleString("en-US")}
             </span>
           </div>
           {featured.length ? (
@@ -160,20 +170,20 @@ export default async function WorkspaceSharePage({
                   <span>
                     {sourceLabel(item.source)}
                     {item.author ? ` · ${item.author}` : ""} · {reach(item)}
-                    {item.published ? ` · ${thaiDate(item.published)}` : ""}
+                    {item.published ? ` · ${thaiDate(item.published, lang)}` : ""}
                   </span>
                 </li>
               ))}
             </ol>
           ) : (
-            <p className="client-empty">ยังไม่มีรายการในช่วงนี้</p>
+            <p className="client-empty">{tr(lang, "ยังไม่มีรายการในช่วงนี้")}</p>
           )}
         </section>
 
         <div className="client-columns">
           <section className="client-card">
             <div className="client-card-head">
-              <h2>คำที่พูดถึง</h2>
+              <h2>{tr(lang, "คำที่พูดถึง")}</h2>
             </div>
             <div className="client-terms">
               {data.topTerms.length ? (
@@ -183,13 +193,13 @@ export default async function WorkspaceSharePage({
                   </span>
                 ))
               ) : (
-                <p className="client-empty">ยังไม่มีคำที่พบบ่อย</p>
+                <p className="client-empty">{tr(lang, "ยังไม่มีคำที่พบบ่อย")}</p>
               )}
             </div>
           </section>
           <section className="client-card">
             <div className="client-card-head">
-              <h2>ไอเดียที่ต่อยอดได้</h2>
+              <h2>{tr(lang, "ไอเดียที่ต่อยอดได้")}</h2>
             </div>
             <ul className="client-list client-list-compact">
               {ideas.length ? (
@@ -199,12 +209,12 @@ export default async function WorkspaceSharePage({
                       {item.title}
                     </a>
                     <span>
-                      {FORMATS[index % FORMATS.length]} · {sourceLabel(item.source)}
+                      {tr(lang, FORMATS[index % FORMATS.length])} · {sourceLabel(item.source)}
                     </span>
                   </li>
                 ))
               ) : (
-                <li className="client-empty">ยังไม่มีไอเดียในช่วงนี้</li>
+                <li className="client-empty">{tr(lang, "ยังไม่มีไอเดียในช่วงนี้")}</li>
               )}
             </ul>
           </section>
@@ -212,13 +222,13 @@ export default async function WorkspaceSharePage({
 
         {share.allowDownloads ? (
           <p className="client-empty">
-            <a href={`/api/share/${token}/export`}>ดาวน์โหลด CSV</a>
+            <a href={`/api/share/${token}/export`}>{tr(lang, "ดาวน์โหลด CSV")}</a>
           </p>
         ) : null}
 
         <footer className="client-footer">
-          <span>ข้อมูลจากการเก็บแบบ manual · read-only share link</span>
-          <a href="/privacy">ความเป็นส่วนตัวและคุกกี้</a>
+          <span>{tr(lang, "ข้อมูลจากการเก็บแบบ manual · read-only share link")}</span>
+          <a href="/privacy">{tr(lang, "ความเป็นส่วนตัวและคุกกี้")}</a>
         </footer>
       </main>
     </>

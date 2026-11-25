@@ -7,6 +7,7 @@ import { GetStartedCard } from "@/components/live/get-started";
 import { formatScore, ItemRows } from "@/components/live/item-rows";
 import { NewSinceVisit } from "@/components/live/new-since";
 import { OverviewBrief } from "@/components/live/overview-brief";
+import { ProcessForm } from "@/components/live/process-form";
 import { SubmitButton } from "@/components/submit-button";
 import { isDeviceAgentEnabled } from "@/lib/agent/config";
 import { listDevicesForSession } from "@/lib/agent/devices";
@@ -24,6 +25,7 @@ import { getLang } from "@/lib/i18n-server";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import type { Profile } from "@/lib/types";
 import { appVariant, isWritable } from "@/lib/variant";
+import { workspaceCapabilities } from "@/lib/workspaces/capabilities";
 import { getWorkspaceContext } from "@/lib/workspaces/context";
 import { can } from "@/lib/workspaces/permissions";
 import { activeWorkspaceId } from "@/lib/workspaces/scoped";
@@ -195,6 +197,8 @@ export default async function OverviewPage({
     return `/live${query ? `?${query}` : ""}#overview-featured`;
   }
 
+  const caps = workspaceCapabilities(workspaceContext.workspace, writable);
+  const canExport = caps.exportData || (writable && !workspaceContext.enabled);
   const canCollect =
     writable &&
     (!workspaceContext.enabled ||
@@ -204,8 +208,8 @@ export default async function OverviewPage({
         workspaceContext.workspace?.isOwner ?? false,
       ));
   const controls = (
-    <>
-      <div id="overview-collect" tabIndex={-1}>
+    <div className="card overview-command">
+      <div className="overview-collect" id="overview-collect" tabIndex={-1}>
         <FetchStrip
           sources={pickerList}
           profiles={profiles.filter((profile) => canSearchSources(profile.sources, pickerList))}
@@ -217,40 +221,44 @@ export default async function OverviewPage({
       </div>
 
       <div className="overview-filters" id="overview-filters" tabIndex={-1}>
-        <h3>
-          <T th="ตัวกรองข้อมูล" />
-        </h3>
+        <div className="overview-filters-head">
+          <h3>
+            <T th="ตัวกรองข้อมูล" />
+          </h3>
+          {canExport || preview ? (
+            <div className="overview-tools">
+              <div className="overview-exports">
+                {preview ? (
+                  <>
+                    <button className="btn btn-ghost" type="button" disabled>
+                      <T th="ส่งออก CSV" />
+                    </button>
+                    <button className="btn btn-ghost" type="button" disabled>
+                      <T th="ส่งออกสำหรับ AI" />
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <a className="btn btn-ghost" href={csvHref}>
+                      <T th="ส่งออก CSV" />
+                    </a>
+                    <a className="btn btn-ghost" href={aiHref}>
+                      <T th="ส่งออกสำหรับ AI" />
+                    </a>
+                  </>
+                )}
+              </div>
+            </div>
+          ) : null}
+        </div>
         <ContextBar
           action="/live"
           scope={scope}
           keywordOptions={keywordOptions}
           total={data.total}
         />
-        <div className="overview-tools">
-          <div className="overview-exports">
-            {preview ? (
-              <>
-                <button className="btn btn-ghost" type="button" disabled>
-                  <T th="ส่งออก CSV" />
-                </button>
-                <button className="btn btn-ghost" type="button" disabled>
-                  <T th="ส่งออกสำหรับ AI" />
-                </button>
-              </>
-            ) : (
-              <>
-                <a className="btn btn-ghost" href={csvHref}>
-                  <T th="ส่งออก CSV" />
-                </a>
-                <a className="btn btn-ghost" href={aiHref}>
-                  <T th="ส่งออกสำหรับ AI" />
-                </a>
-              </>
-            )}
-          </div>
-        </div>
       </div>
-    </>
+    </div>
   );
 
   return (
@@ -389,7 +397,11 @@ export default async function OverviewPage({
               <T th="สรุป AI" />
             </h3>
             {writable ? (
-              <form action={ai.conclusion ? regenerateConclusion : generateConclusion}>
+              <ProcessForm
+                action={ai.conclusion ? regenerateConclusion : generateConclusion}
+                title="กำลังสร้างสรุป AI…"
+                subtitle="กำลังรวบรวมรายการและสรุปประเด็นหลักด้วย AI"
+              >
                 <input type="hidden" name="keyword" value={scope.keyword} />
                 {scope.profile ? (
                   <input
@@ -402,7 +414,7 @@ export default async function OverviewPage({
                 <SubmitButton pendingTh="กำลังสร้าง…" className="btn btn-ghost btn-sm">
                   <T th={ai.conclusion ? "สร้างสรุปใหม่" : "สร้างสรุป"} />
                 </SubmitButton>
-              </form>
+              </ProcessForm>
             ) : null}
           </div>
           {ai.conclusion ? (
@@ -457,7 +469,11 @@ export default async function OverviewPage({
               <T th="SWOT" />
             </h3>
             {canSwot ? (
-              <form action={generateSwotAction}>
+              <ProcessForm
+                action={generateSwotAction}
+                title="กำลังวิเคราะห์…"
+                subtitle="กำลังวิเคราะห์จุดแข็ง จุดอ่อน โอกาส และอุปสรรคจากข้อมูลที่เก็บไว้"
+              >
                 <input type="hidden" name="keyword" value={scope.keyword} />
                 {scope.profile ? (
                   <input
@@ -471,7 +487,7 @@ export default async function OverviewPage({
                 <SubmitButton pendingTh="กำลังวิเคราะห์…" className="btn btn-ghost btn-sm">
                   <T th={swot ? "วิเคราะห์ SWOT ใหม่" : "วิเคราะห์ SWOT"} />
                 </SubmitButton>
-              </form>
+              </ProcessForm>
             ) : (
               <span className="chart-note">
                 <T th="ต้องเป็น Editor ขึ้นไปจึงจะวิเคราะห์ SWOT ได้" />

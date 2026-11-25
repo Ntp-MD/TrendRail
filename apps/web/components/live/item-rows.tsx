@@ -30,7 +30,11 @@ export function ItemRows({
   showDetails?: boolean;
   lang?: Lang;
 }) {
-  const columns = 4 + (selectable ? 1 : 0) + (withSignal ? 1 : 0) + (actions ? 1 : 0);
+  const bands = items.map((item) => scoreBand(Number(item.score) || 0));
+  // Signal is an exception marker: the steady band is the default and stays unlabelled.
+  // Hide the whole column when no row is exceptional so the title gets the width back.
+  const showSignal = withSignal && bands.some((band) => band.cls !== "steady");
+  const columns = 4 + (selectable ? 1 : 0) + (showSignal ? 1 : 0) + (actions ? 1 : 0);
   const dates = new Intl.DateTimeFormat(lang === "th" ? "th-TH" : "en-GB", {
     dateStyle: "medium",
     timeZone: "Asia/Bangkok",
@@ -62,7 +66,7 @@ export function ItemRows({
           <th scope="col" className="col-metric">
             Reach
           </th>
-          {withSignal && (
+          {showSignal && (
             <th scope="col" className="col-signal">
               {tr(lang, "ระดับ")}
             </th>
@@ -142,7 +146,7 @@ export function ItemRows({
                 <td className="col-metric">
                   <b>{formatScore(item)}</b>
                 </td>
-                {withSignal && (
+                {showSignal && (
                   <td className="col-signal">
                     <span className={`pill ${band.cls}`}>{tr(lang, band.label)}</span>
                   </td>

@@ -209,8 +209,7 @@
 }
 
 @media (max-width: 600px) {
-  .login-foot-links,
-  .login-demo-note {
+  .login-foot-links {
     display: none;
   }
 }

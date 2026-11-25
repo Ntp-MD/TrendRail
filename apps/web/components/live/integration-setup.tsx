@@ -9,12 +9,15 @@ import {
   toggleSource,
 } from "@/app/live/(shell)/sources/actions";
 import { useT } from "@/components/i18n/language-provider";
+import { Spinner } from "@/components/submit-button";
 import type { IntegrationSettingView } from "@/lib/integrations/settings";
 import type { SetupHelp } from "@/lib/integrations/source-help";
 import { setPreviewSourceFlag } from "@/lib/mock/source-cookie";
+import { ProcessDialog, type ProcessPhase } from "./process-dialog";
 
 type RequestSnapshot = { status: string; resultMessage: string | null };
 type TestResult = { ok: boolean; message: string };
+type BusyAction = "toggle" | "test" | "save" | "browser" | null;
 
 const KEY_MIN = 16;
 const POLL_MS = 2_500;
@@ -92,19 +95,30 @@ export function IntegrationSetup({
   pollRequest?: (requestId: string) => Promise<RequestSnapshot | null>;
 }) {
   const t = useT();
+  const tRef = useRef(t);
+  tRef.current = t;
   const router = useRouter();
   const mode = help?.mode ?? "none";
 
   const [howOpen, setHowOpen] = useState(false);
   const [setupOpen, setSetupOpen] = useState(false);
   const [key, setKey] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [busyAction, setBusyAction] = useState<BusyAction>(null);
   const [error, setError] = useState(false);
   const [result, setResult] = useState<TestResult | null>(null);
   const [requestId, setRequestId] = useState<string | null>(null);
   const [request, setRequest] = useState<RequestSnapshot | null>(null);
+  const [browserDialogOpen, setBrowserDialogOpen] = useState(false);
+  const [browserPhase, setBrowserPhase] = useState<ProcessPhase>("working");
+  const [browserError, setBrowserError] = useState<string | null>(null);
   const enabled = setting.enabled === true;
-  const simTick = useRef(0);
+  const busy = busyAction !== null;
+
+  useEffect(() => {
+    if (!browserDialogOpen || browserPhase !== "done") return;
+    const timer = window.setTimeout(() => setBrowserDialogOpen(false), 900);
+    return () => window.clearTimeout(timer);
+  }, [browserDialogOpen, browserPhase]);
 
   // Poll a browser-login request by id until a terminal status, an unreadable
   // request, or the bounded attempt budget ends the wait.
@@ -120,9 +134,8 @@ export function IntegrationSetup({
       attempts += 1;
       let snapshot: RequestSnapshot | null = null;
       if (simulate) {
-        simTick.current += 1;
         snapshot =
-          simTick.current < 2
+          attempts < 2
             ? { status: "running", resultMessage: null }
             : { status: "done", resultMessage: "Browser session saved for this source." };
       } else if (pollRequest) {
@@ -139,8 +152,16 @@ export function IntegrationSetup({
       if (snapshot && (snapshot.status === "done" || snapshot.status === "failed")) {
         setRequestId(null);
         if (snapshot.status === "done") {
+          setBrowserPhase("done");
           if (simulate) setPreviewSourceFlag(sourceId, "connected", true);
           router.refresh();
+        } else {
+          setBrowserError(
+            snapshot.resultMessage
+              ? resultCopy(snapshot.resultMessage, tRef.current)
+              : tRef.current("เกิดข้อผิดพลาด กรุณาลองใหม่"),
+          );
+          setBrowserPhase("error");
         }
         return;
       }
@@ -148,6 +169,8 @@ export function IntegrationSetup({
       if (misses >= MAX_MISSES || attempts >= MAX_POLLS) {
         setRequest({ status: "failed", resultMessage: "REQUEST_STATUS_UNAVAILABLE" });
         setRequestId(null);
+        setBrowserError(resultCopy("REQUEST_STATUS_UNAVAILABLE", tRef.current));
+        setBrowserPhase("error");
         return;
       }
       timer = setTimeout(() => void poll(), simulate ? 900 : POLL_MS);
@@ -161,24 +184,28 @@ export function IntegrationSetup({
   }, [requestId, simulate, pollRequest, router, sourceId]);
 
   function startRequest() {
-    setBusy(true);
+    setBusyAction("browser");
     setError(false);
     setRequest(null);
-    simTick.current = 0;
+    setBrowserError(null);
+    setBrowserPhase("working");
+    setBrowserDialogOpen(true);
     void (async () => {
       try {
         const id = simulate ? "sim-req" : await requestOpenBrowser(sourceId);
         setRequestId(id);
       } catch {
         setError(true);
+        setBrowserError(t("เกิดข้อผิดพลาด กรุณาลองใหม่"));
+        setBrowserPhase("error");
       } finally {
-        setBusy(false);
+        setBusyAction(null);
       }
     })();
   }
 
   async function onTest() {
-    setBusy(true);
+    setBusyAction("test");
     setError(false);
     setResult(null);
     try {
@@ -187,12 +214,12 @@ export function IntegrationSetup({
     } catch {
       setError(true);
     } finally {
-      setBusy(false);
+      setBusyAction(null);
     }
   }
 
   async function onSave() {
-    setBusy(true);
+    setBusyAction("save");
     setError(false);
     setResult(null);
     try {
@@ -201,13 +228,13 @@ export function IntegrationSetup({
     } catch {
       setError(true);
     } finally {
-      setBusy(false);
+      setBusyAction(null);
     }
   }
 
   async function onToggle() {
     const next = !enabled;
-    setBusy(true);
+    setBusyAction("toggle");
     setError(false);
     try {
       if (simulate) {
@@ -219,7 +246,7 @@ export function IntegrationSetup({
     } catch {
       setError(true);
     } finally {
-      setBusy(false);
+      setBusyAction(null);
     }
   }
 
@@ -242,7 +269,14 @@ export function IntegrationSetup({
             disabled={!canConfigure || !operational || busy}
             onClick={onToggle}
           >
-            {t(enabled ? "เปิดใช้งานแล้ว" : "เปิดใช้งาน")}
+            {busyAction === "toggle" ? (
+              <>
+                <Spinner />
+                {t("กำลังดำเนินการ…")}
+              </>
+            ) : (
+              t(enabled ? "เปิดใช้งานแล้ว" : "เปิดใช้งาน")
+            )}
           </button>
         </div>
       ) : null}
@@ -310,7 +344,14 @@ export function IntegrationSetup({
                     disabled={!canConfigure || !operational || busy || !key.trim()}
                     onClick={onTest}
                   >
-                    {t("ทดสอบการเชื่อมต่อ")}
+                    {busyAction === "test" ? (
+                      <>
+                        <Spinner />
+                        {t("กำลังทดสอบ…")}
+                      </>
+                    ) : (
+                      t("ทดสอบการเชื่อมต่อ")
+                    )}
                   </button>
                   <button
                     type="button"
@@ -318,7 +359,14 @@ export function IntegrationSetup({
                     disabled={!canConfigure || !operational || busy || !key.trim()}
                     onClick={onSave}
                   >
-                    {t("บันทึก")}
+                    {busyAction === "save" ? (
+                      <>
+                        <Spinner />
+                        {t("กำลังบันทึก…")}
+                      </>
+                    ) : (
+                      t("บันทึก")
+                    )}
                   </button>
                 </div>
               </div>
@@ -330,15 +378,16 @@ export function IntegrationSetup({
                   <button
                     type="button"
                     className="btn btn-ghost"
-                    disabled={!canConfigure || !operational || busy}
+                    disabled={!canConfigure || !operational || busy || Boolean(requestId)}
                     onClick={startRequest}
                   >
+                    {busyAction === "browser" ? <Spinner /> : null}
                     {t("เปิด browser เพื่อเข้าสู่ระบบ")}
                   </button>
                   <button
                     type="button"
                     className="btn btn-ghost"
-                    disabled={!canConfigure || !operational || busy}
+                    disabled={!canConfigure || !operational || busy || Boolean(requestId)}
                     onClick={startRequest}
                   >
                     {t("เข้าสู่ระบบอีกครั้งเพื่อทดสอบ session")}
@@ -381,6 +430,22 @@ export function IntegrationSetup({
           {t("เกิดข้อผิดพลาด กรุณาลองใหม่")}
         </p>
       ) : null}
+
+      <ProcessDialog
+        open={browserDialogOpen}
+        phase={browserPhase}
+        allowHideWhileWorking
+        title={t("กำลังเข้าสู่ระบบผ่าน browser…")}
+        workingTitle={t("กำลังเข้าสู่ระบบผ่าน browser…")}
+        workingSubtitle={
+          request?.status === "running"
+            ? t("กำลังเปิด browser — เข้าสู่ระบบให้เสร็จแล้วปิดหน้าต่าง")
+            : t("กำลังรอ worker")
+        }
+        errorText={browserError}
+        onClose={() => setBrowserDialogOpen(false)}
+        onRetry={startRequest}
+      />
     </div>
   );
 }

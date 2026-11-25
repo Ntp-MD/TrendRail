@@ -650,6 +650,26 @@
   color: var(--muted);
 }
 
+.notice {
+  margin: 0;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--link);
+  border-radius: 10px;
+  background: var(--panel-2);
+  color: var(--text);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.notice-ok {
+  border-left-color: var(--brand);
+}
+.notice-error {
+  border-left-color: var(--danger);
+  background: var(--danger-soft, var(--panel-2));
+  color: var(--danger);
+}
+
 @media (max-width: 1180px) {
   .analysis-layout {
     grid-template-columns: minmax(230px, .8fr) minmax(0, 1.6fr);
@@ -760,7 +780,6 @@
   .analysis-output select {
     min-height: 44px;
   }
-  .analysis-library .analysis-pick-detail > summary,
   .compact-disclosure > summary {
     min-height: 44px;
     display: flex;
@@ -769,5 +788,172 @@
   .selected-evidence-remove {
     width: 44px;
     height: 44px;
+  }
+}
+
+/* Workbench pass (2026-11-25): one sticky toolbar, equal-height panes with internal
+   scrolling, a segmented tab control, and flat disclosure/tray surfaces. */
+.analysis-toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--panel) 96%, transparent);
+  backdrop-filter: blur(8px);
+}
+.analysis-toolbar .analysis-commandbar {
+  padding: 10px 14px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.analysis-toolbar .analysis-stagebar {
+  padding: 6px 8px;
+  border: 0;
+  border-top: 1px solid var(--line-2);
+  border-radius: 0;
+  background: transparent;
+}
+.analysis-stagebar a {
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+}
+.analysis-stagebar a:hover {
+  border-color: var(--line);
+  background: var(--panel-2);
+}
+.analysis-stagebar a span {
+  border-color: var(--line);
+  background: var(--panel-2);
+  color: var(--muted);
+}
+.analysis-layout {
+  grid-template-columns: minmax(240px, 0.85fr) minmax(0, 1.7fr) minmax(260px, 1fr);
+  align-items: stretch;
+}
+.analysis-library,
+.analysis-canvas,
+.analysis-output {
+  position: static;
+  display: flex;
+  flex-direction: column;
+  height: calc(100vh - 260px);
+  min-height: 480px;
+  max-height: none;
+  overflow: hidden;
+}
+.analysis-library-list {
+  flex: 1;
+  min-height: 0;
+  padding-right: 4px;
+  overflow: auto;
+}
+.analysis-canvas,
+.analysis-output {
+  overflow: auto;
+}
+.selected-evidence-tray {
+  border: 0;
+  border-top: 1px solid var(--line-2);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.analysis-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel-2);
+}
+.analysis-tabs button {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 36px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.analysis-tabs button[aria-selected="true"] {
+  border-color: var(--line);
+  background: var(--panel);
+  color: var(--text);
+  box-shadow: var(--shadow);
+}
+.analysis-tabs button span {
+  min-width: 20px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--panel-2);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.analysis-tabs button[aria-selected="true"] span {
+  background: var(--brand-soft);
+  color: var(--brand-ink);
+}
+.analysis-output .output-disclosure {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-top: 1px solid var(--line-2);
+  border-radius: 0;
+  background: transparent;
+}
+.analysis-output .output-disclosure > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 8px 0;
+  list-style: none;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.analysis-output .output-disclosure > summary::-webkit-details-marker {
+  display: none;
+}
+.analysis-output .output-disclosure > summary::after {
+  content: "+";
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
+}
+.analysis-output .output-disclosure[open] > summary::after {
+  content: "-";
+}
+@media (max-width: 1180px) {
+  .analysis-library,
+  .analysis-canvas,
+  .analysis-output {
+    height: auto;
+    min-height: 0;
+    overflow: visible;
+  }
+  .analysis-toolbar {
+    position: static;
+  }
+  .analysis-layout {
+    align-items: start;
+  }
+  .analysis-library-list {
+    overflow: visible;
   }
 }

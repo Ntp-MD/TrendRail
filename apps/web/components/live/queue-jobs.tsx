@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Fragment, useEffect, useId, useMemo, useState } from "react";
 
 import type { RecentJob } from "@/lib/data/jobs";
+import { SubmitButton } from "@/components/submit-button";
 import { sourceLabel } from "@/lib/data/sources";
 import { type Lang, tr } from "@/lib/i18n";
 import { canCancel, canDiscard, dailyJobNumbers, jobHref } from "@/lib/job-feedback";
@@ -266,9 +267,13 @@ export function QueueJobs({
                         hidden={!canManage && !preview}
                       >
                         <input type="hidden" name="id" value={job.id} />
-                        <button className="mini-btn danger" type="submit" disabled={preview}>
+                        <SubmitButton
+                          className="mini-btn danger"
+                          disabled={preview}
+                          pendingTh="กำลังดำเนินการ…"
+                        >
                           {tr(lang, "ยกเลิก")}
-                        </button>
+                        </SubmitButton>
                       </form>
                     ) : null}
                     {discardable ? (
@@ -277,9 +282,13 @@ export function QueueJobs({
                         hidden={!canManage && !preview}
                       >
                         <input type="hidden" name="id" value={job.id} />
-                        <button className="mini-btn danger" type="submit" disabled={preview}>
+                        <SubmitButton
+                          className="mini-btn danger"
+                          disabled={preview}
+                          pendingTh="กำลังดำเนินการ…"
+                        >
                           {tr(lang, "ทิ้งงาน")}
-                        </button>
+                        </SubmitButton>
                       </form>
                     ) : null}
                     {!cancellable && !discardable ? "—" : null}

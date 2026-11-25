@@ -31,3 +31,8 @@ packaging/.venv/
 packaging/build/
 packaging/dist/
 packaging/output/
+
+# agent tool state generated locally (RTK hooks, skill runs)
+.clinerules
+.windsurfrules
+.taste-skill/

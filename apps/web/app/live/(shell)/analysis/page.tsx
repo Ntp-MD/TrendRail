@@ -54,7 +54,6 @@ export default async function AnalysisPage({ searchParams }: { searchParams?: Pr
 
   return (
     <section className="page active" id="page-analysis">
-      <link rel="stylesheet" href="/assets/css/layout-analysis.css" />
       <h2 className="sr-only">
         <T th="พื้นที่ทำงานวิเคราะห์" />
       </h2>
