@@ -4,6 +4,7 @@ import { T } from "@/components/i18n/language-provider";
 import { AgentDevices } from "@/components/live/agent-devices";
 import { ConfirmForm } from "@/components/live/confirm-form";
 import { ProcessForm } from "@/components/live/process-form";
+import { ProfileCollect } from "@/components/live/profile-collect";
 import { QueueJobs } from "@/components/live/queue-jobs";
 import { QueueRefresh } from "@/components/live/queue-refresh";
 import { SettingsNav } from "@/components/live/settings-nav";
@@ -21,6 +22,7 @@ import { deviceWaitReason, getQueueHealth, listRecentJobs, type RecentJob } from
 import { getSampleMetadata, listProfiles, sourceLabel } from "@/lib/data/live";
 import { tr, trTemplate } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n-server";
+import { MOCK_PROFILE_COLLECTION } from "@/lib/mock/previews";
 import { resolveSettingsSection } from "@/lib/settings-section";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { appVariant, isWritable } from "@/lib/variant";
@@ -31,7 +33,6 @@ import type { WorkspaceMembership } from "@/lib/workspaces/selection";
 
 import {
   cancelJob,
-  collectProfile,
   createProfile,
   deleteProfile,
   discardJob,
@@ -370,9 +371,6 @@ export default async function SettingsPage({
             <h3>Profiles</h3>
             <span className="chart-note">{profiles.length} saved</span>
           </div>
-          {sp.collect ? (
-            <p className="account-note">{sp.collect} collect job(s) queued for the local worker.</p>
-          ) : null}
           {profiles.length ? (
             <div className="tbl-scroll">
               <table>
@@ -392,20 +390,14 @@ export default async function SettingsPage({
                       <td>{(profile.sources ?? []).map(sourceLabel).join(", ") || "—"}</td>
                       <td>
                         <div className="row-actions">
-                          <ProcessForm
-                            action={preview ? undefined : collectProfile.bind(null, profile.id!)}
-                            hidden={!caps.collect && !preview}
-                            title="กำลังเพิ่มงานเก็บข้อมูลเข้าคิว…"
-                            subtitle="กำลังสร้างงานเก็บข้อมูลสำหรับคีย์เวิร์ดในโปรไฟล์นี้"
-                          >
-                            <SubmitButton
-                              className="mini-btn"
-                              pendingTh="กำลังส่ง…"
-                              disabled={preview || !(profile.keywords ?? []).length}
-                            >
-                              Collect
-                            </SubmitButton>
-                          </ProcessForm>
+                          {caps.collect || preview ? (
+                            <ProfileCollect
+                              profileId={String(profile.id ?? profile.name)}
+                              keywords={profile.keywords ?? []}
+                              lang={lang}
+                              sample={preview ? MOCK_PROFILE_COLLECTION : undefined}
+                            />
+                          ) : null}
                           {preview ? (
                             <button className="mini-btn danger" type="button" disabled>
                               Delete
@@ -452,18 +444,20 @@ export default async function SettingsPage({
             </label>
             <label>
               Sources
-              <input name="sources" placeholder="youtube, gnews, tiktok" disabled={preview} />
+              <input
+                name="sources"
+                placeholder="youtube, gnews, web, google_trends, wikipedia"
+                disabled={preview}
+              />
             </label>
             <SubmitButton pendingTh="กำลังบันทึก…" disabled={preview}>
               Save profile
             </SubmitButton>
           </form>
           <p className="src-detail src-note settings-prose">
-            Sources limit what this profile searches; enabled collectors come from{" "}
-            <code>COLLECT_CONNECTORS</code>.{" "}
             {lang === "th"
-              ? "สำหรับ Google Trends และ Wikipedia ให้ใส่คำค้นเพื่อกรองชื่อ หรือใส่ * เพื่อดูอันดับทั้งหมดตามจำนวนที่เก็บได้ต่อรอบ"
-              : "For Google Trends and Wikipedia, enter a keyword to filter titles or * for the rankings up to the collection limit."}
+              ? "ปุ่มเก็บข้อมูลค้น YouTube และเว็บ (Exa) ผ่าน Agent Reach รวมถึง Google News, Google Trends TH และ Wikipedia TH โดยตรงบนเว็บ ใช้ * กับ Google Trends TH และ Wikipedia TH เพื่อดึงอันดับทั้งหมด เปิดแหล่งที่ต้องการในหน้าแหล่งข้อมูล หรือเว้นช่อง Sources ว่างเพื่อใช้ทุกแหล่งที่เปิดไว้"
+              : "Collect searches YouTube and the web (Exa) via Agent Reach plus Google News, Google Trends TH, and Wikipedia TH directly on the web. Use * to collect full rankings from Google Trends TH and Wikipedia TH. Enable sources on the Sources page, or leave Sources blank to use all enabled web sources."}
           </p>
         </div>
       ) : null}
@@ -738,10 +732,8 @@ export default async function SettingsPage({
             </div>
             <p className="src-detail src-note settings-prose">
               TikTok / FB Ads / TikTok Ads need a login session on the owner&rsquo;s machine:{" "}
-              <code>python backend/playwright_login.py</code>, then run the worker. Production
-              cannot show session status (there is no service key in the browser). The Collect
-              action queues only the connectors enabled in <code>COLLECT_CONNECTORS</code>; a
-              profile&rsquo;s keywords choose the search terms, not the connector list.
+              <code>python backend/playwright_login.py</code>, then run the worker. These sources
+              are paused for profile collection.
             </p>
           </div>
 

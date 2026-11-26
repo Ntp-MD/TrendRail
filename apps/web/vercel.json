@@ -1,0 +1,9 @@
+{
+  "functions": {
+    "api/reach_youtube.py": {
+      "includeFiles": "**/api/reach_youtube.py",
+      "excludeFiles": "**",
+      "maxDuration": 60
+    }
+  }
+}

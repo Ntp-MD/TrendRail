@@ -1,5 +1,11 @@
 # TrendRail — agent instructions
 
+## Highest priority rule for feature development and UX/UI
+
+- **Mockup (`http://localhost:3000`)** is the required environment for presenting the full product, previewing the overall UX/UI, and conducting UX/UI audits. Every feature must be available to try with fixed showcase data.
+- **Every new feature needs a mockup update.** When proposing a feature, describe the fixture data and interactions that will demonstrate it. Include them when implementing the feature. If the update is deferred, remind the owner in the handoff and identify exactly what still needs to be added.
+- **Local Prod (`http://localhost:3001`)** is where features are developed and manually tested with production authentication, configuration, and the same database as `https://trendrail.vercel.app/`. Get owner authorization before testing a write to that database. Keep feature changes local until the owner explicitly approves deployment. This includes pushing to `main`, which triggers deployment.
+
 ## Browser tool
 
 `obscura` is the browser tool for headless browsing, screenshots, CDP, MCP, and scraping. Its CLI is on PATH at `%LOCALAPPDATA%\Programs\obscura`.
@@ -21,8 +27,6 @@
 
 Fail closed on identity, workspace membership, and scope. Prod is the only writable variant; mockup never calls Supabase; live stays retired except `/api/health`.
 
-`http://localhost:3000` is the fixture mockup for UX/UI checks: every feature is present and clickable with fixed showcase data and no database. `http://localhost:3001` is the production-backed app and must stay equivalent to `https://trendrail.vercel.app/` in code, data, and configuration. Never deploy to `https://trendrail.vercel.app/` without an explicit owner order or the agent asking for and receiving consent first.
-
 ## Local development
 
 Run the fixture mockup and the production-backed app as separate processes:
@@ -36,7 +40,7 @@ Supabase Auth must allow `http://localhost:3001/auth/callback`. If the app is op
 
 ## Verification
 
-Run what the change touches; say so when a check fails or is skipped. Tests use fixtures and local adapters only — never Supabase. The forced local adapter stays in `tests/python/test_core.py`.
+Run the checks the change touches and report any failures or skips. Automated tests use only fixtures and local adapters. The forced local adapter stays in `tests/python/test_core.py`.
 
 Pick the checks by what changed:
 

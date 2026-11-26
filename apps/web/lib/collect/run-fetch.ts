@@ -4,8 +4,15 @@ import { isInlineSource } from "@/lib/data/sources";
 import { logEvent } from "@/lib/log-event";
 import { supabaseAdmin } from "@/lib/supabase/server";
 
+import { collectReachWeb } from "./agent-reach";
 import { mergeItems } from "./merge";
-import { type CollectedItem, collectGnews, collectYoutube } from "./sources";
+import {
+  type CollectedItem,
+  collectGnews,
+  collectGoogleTrends,
+  collectWikipedia,
+  collectYoutube,
+} from "./sources";
 
 /**
  * Inline Search Now runner for the stdlib channels, executed via Next `after()` on Vercel.
@@ -129,7 +136,13 @@ export async function runInlineFetch(scope: InlineFetchScope): Promise<void> {
         const result =
           source === "gnews"
             ? await collectGnews(q, scope.maxAgeDays)
-            : await collectYoutube(q, scope.maxAgeDays);
+            : source === "web"
+              ? await collectReachWeb(q)
+              : source === "google_trends"
+                ? await collectGoogleTrends(q)
+                : source === "wikipedia"
+                  ? await collectWikipedia(q)
+                  : await collectYoutube(q, scope.maxAgeDays);
         items.push(...result.items);
         errors.push(...result.errors);
       } catch (error) {

@@ -26,8 +26,12 @@ test("prod dev derives the site URL from the chosen port", () => {
 
 const packageJson = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
 
-test("npm run dev starts the prod app on port 3001", () => {
-  assert.equal(packageJson.scripts.dev, "node scripts/dev.mjs prod 3001");
+test("npm run dev starts prod and mockup on both ports", () => {
+  assert.equal(packageJson.scripts.dev, "node scripts/dev.mjs both");
+  assert.ok(
+    devScript.includes('start(3000, loadMockupEnv())') && devScript.includes("startProd(3001)"),
+    "both mode must start mockup on 3000 and prod on 3001",
+  );
 });
 
 const proxySource = fs.readFileSync(path.join(root, "apps/web/proxy.ts"), "utf8");

@@ -157,6 +157,27 @@ test("mobile Analysis stages fit four equal columns", () => {
   assert.match(css, /@media\s*\(max-width:\s*520px\)[\s\S]*?\.analysis-stagebar a\s*\{[^}]*flex-direction:\s*column;/);
 });
 
+test("Analysis workbench menu tracks current stage and keeps touch targets", () => {
+  const source = fs.readFileSync(
+    path.join(ROOT, "apps/web/components/live/workbench.tsx"),
+    "utf8",
+  );
+  const css = read("layout-analysis.css");
+  assert.match(source, /className="analysis-stagebar"/);
+  assert.match(source, /aria-current=\{activeStage === stage\.id \? "location" : undefined\}/);
+  assert.match(source, /new IntersectionObserver/);
+  assert.match(css, /\.analysis-stagebar a\s*\{[^}]*min-height:\s*44px;/);
+  assert.match(css, /\.analysis-stagebar a\[aria-current="location"\]/);
+  assert.match(css, /#analysis-question,\s*#analysis-library,\s*#analysis-canvas,\s*#analysis-output\s*\{[^}]*scroll-margin-top:\s*112px;/);
+});
+
+test("analysis grid columns narrow in order from desktop to tablet to mobile", () => {
+  const css = read("layout-analysis.css");
+  const columns = [...css.matchAll(/\.analysis-layout\s*\{[^}]*?grid-template-columns:\s*([^;]+);/g)];
+  assert.deepEqual(columns.map((match) => match[1].match(/minmax\(/g).length), [3, 2, 1]);
+  assert.match(css, /@media\s*\(max-width:\s*820px\)\s*\{[\s\S]*?\.analysis-layout\s*\{\s*grid-template-columns:\s*minmax\(0,\s*1fr\)/);
+});
+
 test("ideas use compact records and two-line titles", () => {
   const source = fs.readFileSync(
     path.join(ROOT, "apps/web/app/live/(shell)/ideas/page.tsx"),

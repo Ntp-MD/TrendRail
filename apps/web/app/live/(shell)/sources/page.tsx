@@ -2,6 +2,7 @@ import Link from "next/link";
 import { T } from "@/components/i18n/language-provider";
 import { IntegrationSetup } from "@/components/live/integration-setup";
 import { SourceIcon } from "@/components/live/source-icon";
+import { SourcesHealthTest } from "@/components/live/sources-health-test";
 import { getVerifiedUser } from "@/lib/auth/verified-user";
 import { getCollectorStats, getSourceStatus } from "@/lib/data/items-query";
 import { getSampleMetadata } from "@/lib/data/live";
@@ -193,6 +194,10 @@ export default async function SourcesPage() {
     };
   });
 
+  const enabledSources = sources
+    .filter((source) => settingFor(source).enabled)
+    .map((source) => source.id);
+
   const byPlatform = (platform: SourcePlatform) =>
     sources
       .filter((source) => source.platform === platform)
@@ -205,7 +210,7 @@ export default async function SourcesPage() {
       </h2>
       <div className="src-summary">
         <span className="src-summary-item">
-          <b>{sources.filter((source) => settingFor(source).enabled).length}</b>
+          <b>{enabledSources.length}</b>
           <T th="เปิดใช้งานแล้ว" />
         </span>
         <span className="src-summary-item">
@@ -216,9 +221,11 @@ export default async function SourcesPage() {
           <b>{sources.length}</b>
           <T th="แหล่งข่าว" />
         </span>
-        <Link className="btn btn-ghost btn-sm" href="/live#search-now">
-          {tr(lang, "ไปที่ช่องค้นหา")}
-        </Link>
+        <SourcesHealthTest enabledSources={enabledSources} canTest={canConfigure} simulate={preview}>
+          <Link className="btn btn-ghost btn-sm" href="/live#search-now">
+            {tr(lang, "ไปที่ช่องค้นหา")}
+          </Link>
+        </SourcesHealthTest>
       </div>
 
       {SOURCE_PLATFORMS.map((platform) => {

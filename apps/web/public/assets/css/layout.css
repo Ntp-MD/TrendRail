@@ -441,6 +441,8 @@
         display: flex;
         flex-direction: column;
         gap: 10px;
+      }
+      .legacy .fetch-strip {
         padding: 14px 16px;
         margin-bottom: 10px;
       }
@@ -4526,17 +4528,9 @@ table td { font-variant-numeric: tabular-nums; }
   padding: var(--space-4);
   margin-bottom: var(--space-4);
 }
-.overview-command .fetch-strip {
-  padding: 0;
-  margin: 0;
-}
 .overview-filters {
-  margin: 0;
   padding: var(--space-3) 0 0;
-  border: 0;
   border-top: 1px solid var(--line-2);
-  border-radius: 0;
-  background: transparent;
 }
 .overview-filters-head {
   display: flex;
@@ -5439,6 +5433,23 @@ body:has(.cookie-notice) .plan-pillars-form .plan-actions { bottom: 72px; }
 .src-summary-item { display: inline-flex; align-items: baseline; gap: 6px; }
 .src-summary b { color: var(--text); font-variant-numeric: tabular-nums; }
 .src-summary .btn { margin-left: auto; }
+.src-summary-actions {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.src-summary-actions .btn { margin-left: 0; }
+.src-summary-test-form { margin: 0; display: inline-flex; }
+.src-summary-status {
+  flex: 1 0 100%;
+  margin: 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  color: var(--text);
+  font-size: 12px;
+}
 .src-group .setup-switch { min-height: 30px; padding: 4px 10px; font-size: 11.5px; }
 .src-group .setup-switch[aria-checked="true"] {
   border-color: transparent;

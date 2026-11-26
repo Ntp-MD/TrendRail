@@ -1,14 +1,14 @@
 import { spawn } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { makeDevEnv } from "./dev-env.mjs";
 
 const mode = process.argv[2];
 const port = Number(process.argv[3] ?? 3000);
-if (mode !== "mockup" && mode !== "prod") {
-  console.error("Usage: node scripts/dev.mjs <mockup|prod> [port]");
+if (mode !== "mockup" && mode !== "prod" && mode !== "both") {
+  console.error("Usage: node scripts/dev.mjs <mockup|prod|both> [port]");
   process.exit(1);
 }
 if (!Number.isInteger(port) || port < 1 || port > 65535) {
@@ -19,7 +19,7 @@ if (!Number.isInteger(port) || port < 1 || port > 65535) {
 const root = fileURLToPath(new URL("../", import.meta.url));
 const web = fileURLToPath(new URL("../apps/web/", import.meta.url));
 const prodEnvFile = join(root, ".env.local");
-if (mode === "prod" && !existsSync(prodEnvFile)) {
+if ((mode === "prod" || mode === "both") && !existsSync(prodEnvFile)) {
   console.error("Missing root .env.local for local prod.");
   process.exit(1);
 }
@@ -65,10 +65,65 @@ function start(port, env) {
 process.on("SIGINT", () => stop(130, "SIGINT"));
 process.on("SIGTERM", () => stop(143));
 
-if (mode === "prod") {
+/** Locate the Vercel-built Python 3.13 runtime and site-packages for local reach_youtube. */
+function resolveReachPython() {
+  const script = join(web, "api", "reach_youtube.py");
+  const venvDir = join(web, ".vercel", "python", ".venv");
+  const cfgPath = join(venvDir, "pyvenv.cfg");
+  if (!existsSync(script) || !existsSync(cfgPath)) return null;
+  const home = readFileSync(cfgPath, "utf8").match(/^\s*home\s*=\s*(.+)$/m)?.[1]?.trim();
+  if (!home) return null;
+  if (process.platform === "win32") {
+    const pythonBin = join(home, "python.exe");
+    const sitePackages = join(venvDir, "Lib", "site-packages");
+    return existsSync(pythonBin) && existsSync(sitePackages)
+      ? { pythonBin, sitePackages, script }
+      : null;
+  }
+  const venvBin = join(venvDir, "bin", "python");
+  const pythonBin = existsSync(venvBin) ? venvBin : join(home, "python3");
+  const libDir = join(venvDir, "lib");
+  const pyDir = existsSync(libDir)
+    ? readdirSync(libDir).find((entry) => entry.startsWith("python"))
+    : undefined;
+  const sitePackages = pyDir ? join(libDir, pyDir, "site-packages") : "";
+  return existsSync(pythonBin) && sitePackages && existsSync(sitePackages)
+    ? { pythonBin, sitePackages, script }
+    : null;
+}
+
+function startProd(port) {
   const env = makeDevEnv("prod", process.env, [readFileSync(prodEnvFile, "utf8")]);
   env.NEXT_PUBLIC_SITE_URL = `http://localhost:${port}`;
+  if (!env.REACH_YOUTUBE_LOCAL_URL) {
+    const reach = resolveReachPython();
+    if (reach) {
+      const reachPort = Number(env.REACH_YOUTUBE_PORT || (port === 3000 ? 3002 : port + 1));
+      const child = spawn(reach.pythonBin, [reach.script, String(reachPort)], {
+        cwd: root,
+        env: {
+          ...env,
+          PYTHONPATH: [reach.sitePackages, env.PYTHONPATH].filter(Boolean).join(delimiter),
+        },
+        stdio: "inherit",
+      });
+      children.push(child);
+      child.on("error", (error) => {
+        console.error(`Could not start reach_youtube: ${error.message}`);
+        stop(1);
+      });
+      child.on("exit", (code) => stop(code ?? 1));
+      env.REACH_YOUTUBE_LOCAL_URL = `http://127.0.0.1:${reachPort}/api/reach_youtube`;
+    }
+  }
   start(port, env);
-} else {
+}
+
+if (mode === "prod") {
+  startProd(port);
+} else if (mode === "mockup") {
   start(port, loadMockupEnv());
+} else {
+  start(3000, loadMockupEnv());
+  startProd(3001);
 }

@@ -22,7 +22,7 @@ test("TypeScript and Python source lists keep their intended distinct values", (
   assert.ok(db.includes('SOURCES = tuple(json.loads((ROOT / "source_keys.json").read_text'));
 
   const stored = Object.keys(JSON.parse(read("backend/source_keys.json")));
-  const sql = read("supabase/migrations/20261124090000_thai_signal_sources.sql");
+  const sql = read("supabase/migrations/20261126090000_web_search_source.sql");
   for (const [table, expected] of [
     ["items", stored],
     ["source_status", stored.filter((source) => source !== "manual")],

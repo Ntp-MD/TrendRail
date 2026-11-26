@@ -78,6 +78,43 @@ const ICONS: Record<string, () => ReactNode> = {
       />
     </g>
   ),
+  web: () => (
+    <g>
+      <circle cx="12" cy="12" r="10" fill="#0EA5E9" />
+      <path
+        d="M4 12h16M12 3a11 11 0 0 1 0 18M12 3a11 11 0 0 0 0 18"
+        stroke="#fff"
+        strokeWidth="1.6"
+        fill="none"
+      />
+    </g>
+  ),
+  google_trends: () => (
+    <g>
+      <rect width="24" height="24" rx="6" fill="#1A73E8" />
+      <path
+        d="M4 16l5-5 4 3 7-7M15 7h5v5"
+        stroke="#fff"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        fill="none"
+      />
+    </g>
+  ),
+  wikipedia: () => (
+    <g>
+      <circle cx="12" cy="12" r="10" fill="#475569" />
+      <path
+        d="M6.5 7.5l2.7 9 2.8-6 2.8 6 2.7-9"
+        stroke="#fff"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        fill="none"
+      />
+    </g>
+  ),
 };
 
 const ALIASES: Record<string, string> = {

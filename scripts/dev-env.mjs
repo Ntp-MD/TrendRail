@@ -13,7 +13,7 @@ export function makeDevEnv(mode, initial, envFiles) {
       }
     }
     for (const key of Object.keys(env)) {
-      if (/^(?:SUPABASE_|NEXT_PUBLIC_SUPABASE_|VERCEL_|E2E_PROD_)/.test(key)) env[key] = "";
+      if (/^(?:SUPABASE_|NEXT_PUBLIC_SUPABASE_|VERCEL_|E2E_PROD_|REACH_)/.test(key)) env[key] = "";
     }
   }
   env.APP_VARIANT = mode;

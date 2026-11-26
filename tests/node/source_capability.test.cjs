@@ -77,11 +77,17 @@ test("enabled no-setup sources appear in the picker", () => {
   const keys = api.pickerSources({}, enabledFetch).map((source) => source.key);
   assert.equal(row("youtube").setup, "none");
   assert.equal(row("gnews").setup, "none");
+  assert.equal(row("web").setup, "none");
+  assert.equal(row("google_trends").setup, "none");
+  assert.equal(row("wikipedia").setup, "none");
   assert.equal(row("ttads").setup, "none");
   assert.equal(row("youtube").runMode, "inline");
   assert.equal(row("gnews").runMode, "inline");
+  assert.equal(row("web").runMode, "inline");
+  assert.equal(row("google_trends").runMode, "inline");
+  assert.equal(row("wikipedia").runMode, "inline");
   assert.equal(row("ttads").runMode, "playwright");
-  assert.deepEqual(keys, ["youtube", "gnews", "ttads"]);
+  assert.deepEqual(keys, ["youtube", "gnews", "web", "ttads", "google_trends", "wikipedia"]);
 });
 
 test("session-gated Playwright sources need a connection", () => {
@@ -110,7 +116,7 @@ test("a connected session source enters the picker", () => {
   const { api } = loadConnections("prod");
   assert.deepEqual(
     api.pickerSources({ tiktok: "connected" }, enabledFetch).map((source) => source.key),
-    ["youtube", "gnews", "tiktok", "ttads"],
+    ["youtube", "gnews", "web", "tiktok", "ttads", "google_trends", "wikipedia"],
   );
   const unconnected = api
     .pickerSources({ tiktok: "needs_setup" }, enabledFetch)
@@ -121,16 +127,19 @@ test("a connected session source enters the picker", () => {
 test("FETCH_SOURCES keeps its existing picker fields", () => {
   assert.deepEqual(
     sources.FETCH_SOURCES.map((source) => source.key),
-    ["youtube", "gnews", "tiktok", "fbads", "ttads"],
+    ["youtube", "gnews", "web", "tiktok", "fbads", "ttads", "google_trends", "wikipedia"],
   );
   assert.deepEqual(
     sources.FETCH_SOURCES.map((source) => [source.label, source.detail]),
     [
       ["YouTube", "youtube.com/results · stdlib scrape"],
       ["Google News", "news.google.com/rss · RSS"],
+      ["Web search", "Agent Reach · Exa web search"],
       ["TikTok", "tiktok.com/search · Playwright"],
       ["FB Ads", "facebook.com/ads/library · Playwright"],
       ["TikTok Ads", "ads.tiktok.com/creativecenter · Playwright"],
+      ["Google Trends TH", "trends.google.com/trending/rss · TH RSS"],
+      ["Wikipedia TH", "wikimedia.org · TH top pageviews"],
     ],
   );
   assert.equal(sources.FETCH_SOURCES[0].defaultChecked, true);

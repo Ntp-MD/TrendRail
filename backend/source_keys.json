@@ -1,6 +1,7 @@
 {
   "youtube": true,
   "gnews": true,
+  "web": true,
   "tiktok": true,
   "facebook": true,
   "fbads": true,

@@ -52,7 +52,7 @@ test("preview changes update the picker without accessing the database", async (
     "@/lib/mock/fixtures": fixtures,
   });
   const { pickerList } = await loader.getSearchSources(null);
-  assert.deepEqual(pickerList.map(source => source.key), ["tiktok", "fbads"]);
+  assert.deepEqual(pickerList.map(source => source.key), ["tiktok", "fbads", "wikipedia"]);
 });
 
 test("a disabled source is absent from the picker's FetchStrip sources", () => {
@@ -62,6 +62,7 @@ test("a disabled source is absent from the picker's FetchStrip sources", () => {
   );
   const withFixture = connections.pickerSources(MOCK_SOURCE_CONNECTIONS, enabled).map((s) => s.key);
   assert.ok(withFixture.includes("youtube"), "fixture keeps youtube enabled");
+  assert.ok(withFixture.includes("wikipedia"), "fixture keeps wikipedia enabled");
 
   const disabled = { ...enabled, youtube: false };
   const withoutYoutube = connections
@@ -69,5 +70,5 @@ test("a disabled source is absent from the picker's FetchStrip sources", () => {
     .map((s) => s.key);
   assert.equal(withoutYoutube.includes("youtube"), false, "disabled youtube left the picker");
   assert.ok(withoutYoutube.includes("tiktok"), "unrelated connected sources stay enabled");
-  assert.deepEqual(withoutYoutube, ["tiktok"]);
+  assert.deepEqual(withoutYoutube, ["tiktok", "wikipedia"]);
 });

@@ -164,6 +164,9 @@ async function handleRequest(request: NextRequest, requestId: string) {
   }
 
   if (!needsAuth(pathname)) return NextResponse.next();
+  // The Python function verifies a short-lived signature from the profile server action.
+  if (app === "prod" && pathname === "/api/reach_youtube" && request.method === "POST")
+    return NextResponse.next();
 
   if (!process.env.SUPABASE_USER_ID) {
     console.error(

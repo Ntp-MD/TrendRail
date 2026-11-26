@@ -69,12 +69,26 @@ function deps({ mergeResult, collectErrors = [], claimSucceeds = true } = {}) {
     "@/lib/agent/config": { isDeviceAgentEnabled: () => false },
     "@/lib/agent/scope": { validateDeviceScope: () => ({ ok: true }) },
     "./merge": { mergeItems: async () => mergeResult },
+    "./agent-reach": {
+      collectReachWeb: async () => ({
+        items: [{ url: "https://e.com/web", title: "W" }],
+        errors: [],
+      }),
+    },
     "./sources": {
       collectYoutube: async () => ({
         items: [{ url: "https://e.com/a", title: "T" }],
         errors: collectErrors,
       }),
       collectGnews: async () => ({ items: [], errors: [] }),
+      collectGoogleTrends: async () => ({
+        items: [{ url: "https://trends.google.com/trends/explore?geo=TH&q=AI", title: "AI" }],
+        errors: [],
+      }),
+      collectWikipedia: async () => ({
+        items: [{ url: "https://th.wikipedia.org/wiki/AI", title: "AI" }],
+        errors: [],
+      }),
     },
   };
   return { patches, claims, mocks };
@@ -174,6 +188,41 @@ test("Playwright-only selection leaves the job for the worker (no inline claim)"
   await loadRunner(mocks).runInlineFetch({ ...scope, sources: ["ttads"] });
   assert.equal(patches.length, 0);
   assert.equal(claims.length, 0);
+});
+
+test("web, google_trends, and wikipedia dispatch inline and finish done", async () => {
+  const seen = [];
+  const { patches, mocks } = deps({ mergeResult: { added: 3, duplicates: 0, errors: [] } });
+  mocks["./agent-reach"] = {
+    collectReachWeb: async (q) => {
+      seen.push(["web", q]);
+      return { items: [{ url: "https://e.com/web", title: "W" }], errors: [] };
+    },
+  };
+  mocks["./sources"] = {
+    collectYoutube: async () => ({ items: [], errors: [] }),
+    collectGnews: async () => ({ items: [], errors: [] }),
+    collectGoogleTrends: async (q) => {
+      seen.push(["google_trends", q]);
+      return { items: [{ url: "https://trends.google.com/trends/explore?geo=TH&q=AI", title: "AI" }], errors: [] };
+    },
+    collectWikipedia: async (q) => {
+      seen.push(["wikipedia", q]);
+      return { items: [{ url: "https://th.wikipedia.org/wiki/AI", title: "AI" }], errors: [] };
+    },
+  };
+  await loadRunner(mocks).runInlineFetch({
+    ...scope,
+    sources: ["web", "google_trends", "wikipedia"],
+  });
+  assert.deepEqual(seen, [
+    ["web", "AI"],
+    ["google_trends", "AI"],
+    ["wikipedia", "AI"],
+  ]);
+  const final = patches[patches.length - 1];
+  assert.equal(final.body.status, "done");
+  assert.equal(final.body.total, 3);
 });
 
 function dispatchHarness() {

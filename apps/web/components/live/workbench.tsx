@@ -49,6 +49,17 @@ type Row = Candidate & {
 
 type Summary = { id: string; currentRevision: number; origin: string; updatedAt: string };
 
+const ANALYSIS_STAGES = [
+  { id: "analysis-question", th: "คำถาม", en: "Question" },
+  { id: "analysis-library", th: "หลักฐาน", en: "Evidence" },
+  { id: "analysis-canvas", th: "ข้อค้นพบ", en: "Findings" },
+  { id: "analysis-output", th: "ผลลัพธ์", en: "Output" },
+] as const;
+
+function analysisSection(id: string): HTMLElement | null {
+  return document.getElementById(id);
+}
+
 type Props = {
   lang: "th" | "en";
   candidates: Candidate[];
@@ -132,6 +143,7 @@ export function Workbench({
   const [candidateSource, setCandidateSource] = useState("all");
   const [candidateLimit, setCandidateLimit] = useState(12);
   const [activeTab, setActiveTab] = useState<"findings" | "compare">("findings");
+  const [activeStage, setActiveStage] = useState<string>(ANALYSIS_STAGES[0].id);
   const [highlightedRowId, setHighlightedRowId] = useState<string | null>(null);
   const [message, setMessage] = useState("");
   const [messageTone, setMessageTone] = useState<"info" | "success" | "error">("info");
@@ -160,6 +172,24 @@ export function Workbench({
     const timer = window.setTimeout(() => setImportDialogOpen(false), 900);
     return () => window.clearTimeout(timer);
   }, [importDialogOpen, importPhase]);
+
+  useEffect(() => {
+    if (typeof IntersectionObserver === "undefined") return;
+    const sections = ANALYSIS_STAGES.map((stage) => analysisSection(stage.id)).filter(
+      (section): section is HTMLElement => section !== null,
+    );
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((entry) => entry.isIntersecting)
+          .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
+        if (visible) setActiveStage(visible.target.id);
+      },
+      { rootMargin: "-15% 0px -55% 0px", threshold: [0, 0.25, 0.5, 0.75, 1] },
+    );
+    for (const section of sections) observer.observe(section);
+    return () => observer.disconnect();
+  }, []);
 
   const document = useMemo<AnalysisDocument>(
     () => ({
@@ -632,22 +662,20 @@ export function Workbench({
       </div>
 
       <nav className="analysis-stagebar" aria-label={t("ขั้นตอนการวิเคราะห์", "Analysis stages")}>
-        <a href="#analysis-question">
-          <span>1</span>
-          {t("คำถาม", "Question")}
-        </a>
-        <a href="#analysis-library">
-          <span>2</span>
-          {t("หลักฐาน", "Evidence")}
-        </a>
-        <a href="#analysis-canvas">
-          <span>3</span>
-          {t("ข้อค้นพบ", "Findings")}
-        </a>
-        <a href="#analysis-output">
-          <span>4</span>
-          {t("ผลลัพธ์", "Output")}
-        </a>
+        {ANALYSIS_STAGES.map((stage, index) => (
+          <a
+            key={stage.id}
+            href={`#${stage.id}`}
+            aria-current={activeStage === stage.id ? "location" : undefined}
+            onClick={() => {
+              setActiveStage(stage.id);
+              if (stage.id === "analysis-canvas") setActiveTab("findings");
+            }}
+          >
+            <span>{index + 1}</span>
+            {t(stage.th, stage.en)}
+          </a>
+        ))}
       </nav>
       </div>
 
@@ -807,12 +835,33 @@ export function Workbench({
           <div
             className="analysis-tabs"
             role="tablist"
+            onKeyDown={(event) => {
+              let next: typeof activeTab;
+              switch (event.key) {
+                case "Home":
+                  next = "findings";
+                  break;
+                case "End":
+                  next = "compare";
+                  break;
+                case "ArrowLeft":
+                case "ArrowRight":
+                  next = activeTab === "findings" ? "compare" : "findings";
+                  break;
+                default:
+                  return;
+              }
+              event.preventDefault();
+              setActiveTab(next);
+              window.document.getElementById(`${next}-tab`)?.focus();
+            }}
             aria-label={t("มุมมองการวิเคราะห์", "Analysis views")}
           >
             <button
               type="button"
               role="tab"
               id="findings-tab"
+              tabIndex={activeTab === "findings" ? 0 : -1}
               aria-controls="analysis-findings-panel"
               aria-selected={activeTab === "findings"}
               onClick={() => setActiveTab("findings")}
@@ -824,6 +873,7 @@ export function Workbench({
               type="button"
               role="tab"
               id="compare-tab"
+              tabIndex={activeTab === "compare" ? 0 : -1}
               aria-controls="analysis-compare-panel"
               aria-selected={activeTab === "compare"}
               onClick={() => setActiveTab("compare")}

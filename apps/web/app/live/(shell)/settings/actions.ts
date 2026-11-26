@@ -2,23 +2,11 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { createCollectJob } from "@/lib/data/jobs";
-import { logEvent } from "@/lib/log-event";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { createSupabaseServerClient } from "@/lib/supabase/ssr";
 import { flashToast } from "@/lib/toast";
 import { assertWritable } from "@/lib/variant";
 import { requireWorkspacePermission, writeScope } from "@/lib/workspaces/scoped";
-
-/** Collectors the worker should run from this button; same list the worker schedules. */
-function collectConnectors(): string[] {
-  return (
-    process.env.COLLECT_CONNECTORS ?? "gnews_search,gdelt_doc,google_trends_th,wikipedia_top_th"
-  )
-    .split(",")
-    .map((value) => value.trim())
-    .filter(Boolean);
-}
 
 function list(value: FormDataEntryValue | null): string[] {
   return String(value ?? "")
@@ -82,46 +70,6 @@ export async function deleteProfile(id: string): Promise<void> {
   await flashToast("Profile deleted");
   revalidatePath("/live", "layout");
   revalidatePath("/live/settings");
-}
-
-export async function collectProfile(id: string): Promise<void> {
-  assertWritable();
-  await requireWorkspacePermission("collect.run");
-  const scope = await writeScope();
-  const { data, error } = await supabaseAdmin()
-    .from("profiles")
-    .select("keywords")
-    .eq("id", id)
-    .eq(scope.workspaceId ? "workspace_id" : "user_id", scope.workspaceId ?? scope.ownerId)
-    .maybeSingle();
-  if (error) throw new Error(error.message);
-  const keywords = ((data as { keywords?: string[] } | null)?.keywords ?? []).filter(Boolean);
-  const connectors = collectConnectors();
-  const jobs = [];
-  for (const keyword of keywords) {
-    for (const connector_id of connectors) {
-      if (keyword === "*" && !["google_trends_th", "wikipedia_top_th"].includes(connector_id))
-        continue;
-      jobs.push(
-        createCollectJob({
-          connector_id,
-          scope: { keyword },
-          mode: "manual",
-          dry_run: true,
-          max_records: 50,
-        }),
-      );
-    }
-  }
-  await Promise.all(jobs);
-  await flashToast("Collect queued");
-  logEvent("collect_started", {
-    kind: "collect",
-    keywords: keywords.length,
-    connectors: connectors.length,
-  });
-  revalidatePath("/live/settings");
-  redirect(`/live/settings?section=jobs&collect=${jobs.length}`);
 }
 
 export async function cancelJob(form: FormData): Promise<void> {

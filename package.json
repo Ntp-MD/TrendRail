@@ -5,7 +5,7 @@
     "apps/*"
   ],
   "scripts": {
-    "dev": "node scripts/dev.mjs prod 3001",
+    "dev": "node scripts/dev.mjs both",
     "dev:mockup": "node scripts/dev.mjs mockup",
     "dev:prod": "node scripts/dev.mjs prod",
     "build": "npm run build -w apps/web && npm run build -w apps/worker",

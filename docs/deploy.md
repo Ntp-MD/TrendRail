@@ -1,7 +1,7 @@
 # Deploy
 
-How TrendRail is built, configured, and run. Derived from the current tree. No `vercel.json` exists,
-so Vercel project settings live in the dashboard, not in git.
+How TrendRail is built, configured, and run. Vercel project settings live in the dashboard.
+The cloud collector’s function configuration lives in `apps/web/vercel.json`.
 
 ## Deployments
 
@@ -39,7 +39,7 @@ mockup or live.
 
 ## Vercel
 
-No `vercel.json`. Redirects and rewrites come from `apps/web/next.config.ts`:
+Redirects and rewrites come from `apps/web/next.config.ts`:
 
 - `/dashboard-live.html`, `/dashboard.html`, `/app/dashboard.html` redirect to `/live`
 - deployed builds use `basePath=""` and `distDir=".next"`, with no `/mock` rewrite; all dev-only
@@ -137,11 +137,21 @@ Variant, AI, collector, worker:
 - `APP_VARIANT` — `prod`
 - `GEMINI_API_KEY` — empty; server only, never `NEXT_PUBLIC_`
 - `GEMINI_MODEL` — `gemini-3.1-flash-lite`
-- `COLLECT_CONNECTORS` — `gnews_search,gdelt_doc,google_trends_th,wikipedia_top_th` by default.
-  Settings > Profiles > Collect queues one job per keyword and connector. For Google Trends and
-  Wikipedia, the worker filters the Thai ranked feed by title. Use a profile keyword of `*` to
-  collect the full rankings up to the job limit. The Wikipedia snapshot uses the UTC day two days
-  ago to allow for publication lag.
+- Settings > Profiles > Collect calls an authenticated server action once per saved keyword.
+  YouTube and Web search (Exa) use Agent Reach via the on-demand Vercel Python function,
+  while Google News RSS, Google Trends TH RSS, and Wikipedia TH pageviews run directly on
+  the web. All five run without a local worker or provider key. The action saves new items
+  in the active workspace and reports duplicates, failed sources and sources skipped by the
+  profile. Workspace integrations must be enabled. An empty profile source list uses all
+  enabled web sources, and `*` collects full Thai rankings from Google Trends TH and
+  Wikipedia TH.
+- The action signs its request to `/api/reach_youtube` with the existing server-side
+  `SUPABASE_SERVICE_ROLE_KEY` (and `X-Reach-Channel: web` for Web search, defaulting to
+  `youtube`). Both runtimes need the same value. When the local Python virtualenv exists,
+  `npm run dev:prod` runs `apps/web/api/reach_youtube.py` on loopback via
+  `REACH_YOUTUBE_LOCAL_URL` (ignored on Vercel) and falls back to the hosted function
+  otherwise. A protected Vercel preview needs its project’s
+  `VERCEL_AUTOMATION_BYPASS_SECRET` for this internal request.
 - `COLLECTOR_WRITE_ENABLED` — `0` (dry-run); `1` enables writes after collector migrations are
   applied
 - `ALLOW_ORIGIN` — empty; Python API CORS

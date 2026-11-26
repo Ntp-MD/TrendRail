@@ -55,9 +55,12 @@ function noInlineMocks() {
       "@/lib/supabase/server": { supabaseAdmin: () => client },
       "@/lib/log-event": { logEvent: () => {} },
       "./merge": { mergeItems: async () => ({ added: 0, duplicates: 0, errors: [] }) },
+      "./agent-reach": { collectReachWeb: async () => ({ items: [], errors: [] }) },
       "./sources": {
         collectYoutube: async () => ({ items: [], errors: [] }),
         collectGnews: async () => ({ items: [], errors: [] }),
+        collectGoogleTrends: async () => ({ items: [], errors: [] }),
+        collectWikipedia: async () => ({ items: [], errors: [] }),
       },
     },
   };

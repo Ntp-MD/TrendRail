@@ -9,7 +9,15 @@
  * `facebook` / `manual` exist in the items schema and imports, but have no fetch collector.
  */
 
-export type FetchSourceKey = "youtube" | "gnews" | "tiktok" | "fbads" | "ttads";
+export type FetchSourceKey =
+  | "youtube"
+  | "gnews"
+  | "web"
+  | "google_trends"
+  | "wikipedia"
+  | "tiktok"
+  | "fbads"
+  | "ttads";
 
 /** How a source runs; only inline/playwright sources belong to Search Now. */
 export type RunMode = "inline" | "playwright" | "collector";
@@ -29,6 +37,7 @@ export type FetchSource = {
 export const SOURCE_LABELS: Record<string, string> = {
   youtube: "YouTube",
   gnews: "Google News",
+  web: "Web search",
   tiktok: "TikTok",
   facebook: "Facebook",
   fbads: "FB Ads",
@@ -106,6 +115,17 @@ export const SOURCE_ROADMAP: RoadmapSource[] = [
     detail: "news.google.com/rss · RSS",
   },
   {
+    id: "web",
+    name: "Web search",
+    status: "fetch",
+    platform: "news",
+    note: "Search Now + Collect · Agent Reach (Exa)",
+    req: "none",
+    runMode: "inline",
+    setup: "none",
+    detail: "Agent Reach · Exa web search",
+  },
+  {
     id: "tiktok",
     name: "TikTok search",
     status: "fetch",
@@ -171,12 +191,13 @@ export const SOURCE_ROADMAP: RoadmapSource[] = [
   {
     id: "google_trends",
     name: "Google Trends TH",
-    status: "collector",
+    status: "fetch",
     platform: "news",
-    note: "Thailand trending searches (RSS)",
+    note: "Search Now + Collect · Thailand trending RSS",
     req: "none",
-    runMode: "collector",
+    runMode: "inline",
     setup: "none",
+    detail: "trends.google.com/trending/rss · TH RSS",
   },
   {
     id: "S04",
@@ -211,12 +232,13 @@ export const SOURCE_ROADMAP: RoadmapSource[] = [
   {
     id: "wikipedia",
     name: "Wikipedia TH",
-    status: "collector",
+    status: "fetch",
     platform: "data",
-    note: "Daily most-read articles on Thai Wikipedia",
+    note: "Search Now + Collect · Thai Wikipedia pageviews",
     req: "none",
-    runMode: "collector",
+    runMode: "inline",
     setup: "none",
+    detail: "wikimedia.org · TH top pageviews",
   },
   {
     id: "S08",

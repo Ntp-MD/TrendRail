@@ -228,7 +228,8 @@ test("Tier 3 slow flows wire ProcessForm across Overview, Ideas, Plan, and Setti
   assert.match(ideas, /<ProcessForm[\s\S]*?action=\{generateContentAction\}/);
   assert.equal((plan.match(/action=\{generatePlanAction\}/g) ?? []).length, 3);
   assert.equal((plan.match(/<ProcessForm\b/g) ?? []).length, 3);
-  assert.match(settings, /<ProcessForm[\s\S]*?collectProfile\.bind/);
+  assert.match(settings, /<ProfileCollect\b/);
+  assert.match(readWeb("components/live/profile-collect.tsx"), /<ProcessForm[\s\S]*?action=\{collect\}/);
   assert.match(settings, /<ProcessForm[\s\S]*?importItems/);
 });
 

@@ -536,6 +536,10 @@ export const EN: Record<string, string> = {
   แหล่งข่าวที่วางแผนไว้: "Planned sources",
   "รายการนี้คือรายชื่อที่เคยประเมินไว้ ไม่ได้แปลว่าเปิดใช้งานแล้ว — ใช้ดูว่าช่องทางไหนต่อ pipeline ได้":
     "Evaluated candidates only — not live yet; use it to see which channels could join the pipeline.",
+  "ทดสอบแหล่งที่เปิดใช้": "Test enabled",
+  "กำลังทดสอบแหล่งที่เปิดใช้…": "Testing enabled…",
+  "กำลังทดสอบแหล่งข้อมูลที่เปิดใช้งาน": "Testing enabled sources",
+  "ตรวจสอบการเชื่อมต่อปลายทางโดยไม่บันทึกรายการ": "Checking live endpoints without saving items",
   // reach signal bands (item rows)
   ร้อน: "Hot",
   // archive page

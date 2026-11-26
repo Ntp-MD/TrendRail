@@ -230,6 +230,8 @@ export async function collectGnews(q: string, maxAgeDays: number): Promise<Colle
   }
 
   const items: CollectedItem[] = [];
+  if (!/<channel[\s>]/i.test(xml) || !/<\/rss>/i.test(xml))
+    return { items: [], errors: ["gnews: invalid RSS response"] };
   // Google News RSS <item> blocks; parse with a regex over the channel-free item bodies.
   const itemBlocks = xml.split(/<item[\s>]/i).slice(1);
   for (const block of itemBlocks) {
@@ -265,5 +267,156 @@ export async function collectGnews(q: string, maxAgeDays: number): Promise<Colle
     if (items.length >= 10) break;
   }
   void canonicalUrl; // canonicalization happens in merge, matching the Python path
+  return { items, errors: [] };
+}
+
+function decodeXml(text: string): string {
+  return text
+    .replace(/&#x([0-9a-f]+);/gi, (_, hex) => {
+      const code = Number.parseInt(hex, 16);
+      return Number.isFinite(code) ? String.fromCodePoint(code) : "";
+    })
+    .replace(/&#(\d+);/g, (_, dec) => {
+      const code = Number.parseInt(dec, 10);
+      return Number.isFinite(code) ? String.fromCodePoint(code) : "";
+    })
+    .replace(/&(amp|lt|gt|quot|apos|#39);/gi, (match, name: string) => {
+      switch (name.toLowerCase()) {
+        case "amp":
+          return "&";
+        case "lt":
+          return "<";
+        case "gt":
+          return ">";
+        case "quot":
+          return '"';
+        case "apos":
+        case "#39":
+          return "'";
+        default:
+          return match;
+      }
+    });
+}
+
+const WIKI_SKIP_SLUGS = new Set(["หน้าหลัก", "Main_Page", "-"]);
+
+export async function collectGoogleTrends(q: string): Promise<CollectResult> {
+  const term = q.trim().toLowerCase();
+  if (!term) return { items: [], errors: ["google_trends: empty keyword"] };
+  let xml: string;
+  try {
+    xml = await httpGet("https://trends.google.com/trending/rss?geo=TH", {});
+  } catch (error) {
+    return {
+      items: [],
+      errors: [`google_trends: ${error instanceof Error ? error.message : error}`],
+    };
+  }
+  if (!/<channel[\s>]/i.test(xml) || !/<\/rss>/i.test(xml)) {
+    return { items: [], errors: ["google_trends: invalid RSS response"] };
+  }
+  const items: CollectedItem[] = [];
+  const blocks = xml.split(/<item[\s>]/i).slice(1);
+  for (const block of blocks) {
+    const title = decodeXml(
+      block.match(/<title>(?:<!\[CDATA\[)?([\s\S]*?)(?:\]\]>)?<\/title>/i)?.[1] ?? "",
+    ).trim();
+    if (!title) continue;
+    if (term !== "*" && !title.toLowerCase().includes(term)) continue;
+    const pub = (block.match(/<pubDate>([\s\S]*?)<\/pubDate>/i)?.[1] ?? "").trim();
+    const published = pub && !Number.isNaN(Date.parse(pub)) ? new Date(pub).toISOString() : "";
+    const traffic = decodeXml(
+      block.match(/<(?:[a-z0-9_-]+:)?approx_traffic>([\s\S]*?)<\/(?:[a-z0-9_-]+:)?approx_traffic>/i)?.[1] ??
+        "",
+    ).trim();
+    const params = new URLSearchParams({ geo: "TH", q: title });
+    items.push({
+      url: `https://trends.google.com/trends/explore?${params.toString()}`,
+      title,
+      body: traffic ? `Approx. traffic: ${traffic}` : title,
+      source: "google_trends",
+      keyword: q,
+      author: "Google Trends TH",
+      channel_url: "https://trends.google.com/trending?geo=TH",
+      score: 0,
+      views: null,
+      metric: "none",
+      created: pub,
+      published,
+      created_at: nowIso(),
+      asset: null,
+    });
+    if (items.length >= 20) break;
+  }
+  return { items, errors: [] };
+}
+
+export async function collectWikipedia(q: string): Promise<CollectResult> {
+  const term = q.trim().toLowerCase();
+  if (!term) return { items: [], errors: ["wikipedia: empty keyword"] };
+  // Wikimedia publishes daily top pageviews with ~1–2 days lag; use UTC day 2 days ago.
+  const target = new Date(Date.now() - 2 * 86_400_000);
+  const yyyy = String(target.getUTCFullYear());
+  const mm = String(target.getUTCMonth() + 1).padStart(2, "0");
+  const dd = String(target.getUTCDate()).padStart(2, "0");
+  const isoDay = `${yyyy}-${mm}-${dd}`;
+  const url = `https://wikimedia.org/api/rest_v1/metrics/pageviews/top/th.wikipedia/all-access/${yyyy}/${mm}/${dd}`;
+
+  let raw: string;
+  try {
+    raw = await httpGet(url, {
+      "User-Agent": "TrendRail/1.0 (+https://trendrail.vercel.app)",
+      Accept: "application/json",
+    });
+  } catch (error) {
+    return { items: [], errors: [`wikipedia: ${error instanceof Error ? error.message : error}`] };
+  }
+  let payload: { items?: Array<{ articles?: Array<{ article?: unknown; views?: unknown; rank?: unknown }> }> };
+  try {
+    payload = JSON.parse(raw);
+  } catch {
+    return { items: [], errors: ["wikipedia: invalid JSON response"] };
+  }
+  const articles = payload?.items?.[0]?.articles;
+  if (!Array.isArray(articles)) {
+    return { items: [], errors: ["wikipedia: invalid pageviews response"] };
+  }
+
+  const items: CollectedItem[] = [];
+  for (const article of articles) {
+    const slug = typeof article?.article === "string" ? article.article : "";
+    if (!slug || WIKI_SKIP_SLUGS.has(slug) || slug.startsWith("พิเศษ:") || slug.startsWith("Special:")) {
+      continue;
+    }
+    const title = slug.replace(/_/g, " ").trim();
+    if (!title) continue;
+    if (term !== "*" && !title.toLowerCase().includes(term)) continue;
+    const views =
+      typeof article.views === "number" && Number.isSafeInteger(article.views) && article.views >= 0
+        ? article.views
+        : null;
+    const rank =
+      typeof article.rank === "number" && Number.isSafeInteger(article.rank) && article.rank > 0
+        ? article.rank
+        : null;
+    items.push({
+      url: `https://th.wikipedia.org/wiki/${encodeURIComponent(slug)}`,
+      title: title.slice(0, 500),
+      body: rank ? `Wikipedia TH #${rank} (${isoDay})` : "",
+      source: "wikipedia",
+      keyword: q,
+      author: "Wikipedia TH",
+      channel_url: "https://th.wikipedia.org",
+      score: views ?? 0,
+      views,
+      metric: views === null ? "none" : "views",
+      created: isoDay,
+      published: `${isoDay}T00:00:00.000Z`,
+      created_at: nowIso(),
+      asset: null,
+    });
+    if (items.length >= 20) break;
+  }
   return { items, errors: [] };
 }

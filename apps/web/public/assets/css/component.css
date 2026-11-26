@@ -202,7 +202,7 @@
   font-size:12px;
   font-weight:700;
 }
-.fetch-strip{
+.legacy .fetch-strip{
   background:var(--panel);
   border:1px solid var(--line);
   border-radius:var(--radius);

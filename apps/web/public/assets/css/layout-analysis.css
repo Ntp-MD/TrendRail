@@ -78,9 +78,9 @@
 
 .analysis-layout {
   display: grid;
-  grid-template-columns: minmax(230px, .82fr) minmax(420px, 1.7fr) minmax(250px, .9fr);
+  grid-template-columns: minmax(240px, 0.85fr) minmax(0, 1.7fr) minmax(260px, 1fr);
   gap: 12px;
-  align-items: start;
+  align-items: stretch;
   min-width: 0;
 }
 
@@ -149,7 +149,9 @@
   overscroll-behavior: contain;
 }
 
-.analysis-pick {
+.record.analysis-pick {
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 8px;
   padding: 9px 0;
 }
 
@@ -680,13 +682,6 @@
     max-height: none;
     overflow: visible;
   }
-  .analysis-output > .output-section,
-  .analysis-output > .output-disclosure {
-    display: inline-block;
-    width: calc(50% - 7px);
-    margin-right: 10px;
-    vertical-align: top;
-  }
 }
 
 @media (max-width: 820px) {
@@ -708,12 +703,6 @@
   }
   .analysis-library-list {
     max-height: 320px;
-  }
-  .analysis-output > .output-section,
-  .analysis-output > .output-disclosure {
-    display: block;
-    width: auto;
-    margin-right: 0;
   }
 }
 
@@ -819,7 +808,7 @@
   background: transparent;
 }
 .analysis-stagebar a {
-  min-height: 36px;
+  min-height: 44px;
   padding: 6px 10px;
   border: 1px solid transparent;
   border-radius: 8px;
@@ -828,14 +817,21 @@
   border-color: var(--line);
   background: var(--panel-2);
 }
+.analysis-stagebar a[aria-current="location"] {
+  border-color: var(--line);
+  background: var(--panel-2);
+  color: var(--text);
+}
 .analysis-stagebar a span {
   border-color: var(--line);
   background: var(--panel-2);
   color: var(--muted);
 }
-.analysis-layout {
-  grid-template-columns: minmax(240px, 0.85fr) minmax(0, 1.7fr) minmax(260px, 1fr);
-  align-items: stretch;
+#analysis-question,
+#analysis-library,
+#analysis-canvas,
+#analysis-output {
+  scroll-margin-top: 112px;
 }
 .analysis-library,
 .analysis-canvas,
@@ -879,7 +875,7 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  min-height: 36px;
+  min-height: 44px;
   border: 1px solid transparent;
   border-radius: 8px;
   background: transparent;
@@ -892,7 +888,6 @@
   border-color: var(--line);
   background: var(--panel);
   color: var(--text);
-  box-shadow: var(--shadow);
 }
 .analysis-tabs button span {
   min-width: 20px;
@@ -940,6 +935,12 @@
   content: "-";
 }
 @media (max-width: 1180px) {
+  #analysis-question,
+  #analysis-library,
+  #analysis-canvas,
+  #analysis-output {
+    scroll-margin-top: 16px;
+  }
   .analysis-library,
   .analysis-canvas,
   .analysis-output {
@@ -954,6 +955,12 @@
     align-items: start;
   }
   .analysis-library-list {
-    overflow: visible;
+    flex: none;
+  }
+}
+@media (min-width: 1181px) {
+  .selected-evidence-list {
+    max-height: min(20vh, 180px);
+    overflow-y: auto;
   }
 }

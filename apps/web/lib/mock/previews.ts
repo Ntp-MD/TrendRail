@@ -79,6 +79,14 @@ export const MOCK_STALE_JOB = {
   cancel_requested: false,
 };
 
+/** Per-keyword profile collection receipt for the offline preview. */
+export const MOCK_PROFILE_COLLECTION = {
+  added: 2,
+  duplicates: 1,
+  failed: [],
+  skipped: ["tiktok", "fbads", "ttads"],
+};
+
 export const MOCK_FINISHED_PROFILE_JOB = {
   id: 107,
   kind: "fetch",
@@ -346,28 +354,65 @@ export const MOCK_ANALYSIS_REVISION: {
   origin: "manual",
   revision: 1,
   document: {
-    question: "Which lunch offers should we match?",
-    context: { businessName: "Sakura House", topic: "lunch_offers", market: "Bangkok" },
+    question: "Which lunch offers should we match or differentiate from?",
+    context: {
+      businessName: "Sakura House",
+      topic: "lunch_offers",
+      market: "Bangkok",
+      audience: "Office workers ordering lunch individually or in small groups",
+      goals: "Choose a competitive weekday lunch offer with clear terms",
+      competitors: "Siam Kitchen, Bangkok Bites, Noodle Works",
+      tone: "evidence-led",
+    },
     snapshots: [
       {
         id: "s1",
-        itemId: "mock-item-1",
         channel: "facebook",
         url: "https://ads.example/weekday-set",
-        excerpt: "Weekday lunch set 199 baht",
+        excerpt:
+          "Weekday lunch set 199 baht. Includes rice, main dish, and drink. Valid Monday-Friday 11:00-14:00.",
         publishedAt: "2026-11-18T00:00:00Z",
         observedAt: null,
         metrics: [{ name: "likes", value: 12, unit: "likes" }],
       },
       {
         id: "s2",
-        itemId: "mock-item-2",
         channel: "tiktok",
         url: "https://ads.example/lunch-clip",
-        excerpt: "ชุดอาหารกลางวัน 249 บาท",
+        excerpt: "ชุดอาหารกลางวัน 249 บาท รวมข้าว เมนูหลัก และเครื่องดื่ม จันทร์-ศุกร์ 11.00-14.00",
         publishedAt: null,
         observedAt: "2026-11-20T00:00:00Z",
+        metrics: [{ name: "views", value: 1840, unit: "views" }],
+      },
+      {
+        id: "s3",
+        channel: "google_news",
+        url: "https://news.example/siam-kitchen-lunch-promo",
+        excerpt:
+          "Siam Kitchen says its 179 baht lunch set is available Monday-Friday before 13:00, excluding public holidays.",
+        publishedAt: "2026-11-19T00:00:00Z",
+        observedAt: "2026-11-21T00:00:00Z",
         metrics: [],
+      },
+      {
+        id: "s4",
+        channel: "website",
+        url: "https://bangkokbites.example/lunch",
+        excerpt:
+          "Bangkok Bites lists a 219 baht buffet-style lunch set. Terms say no combining with other promotions.",
+        publishedAt: null,
+        observedAt: "2026-11-21T00:00:00Z",
+        metrics: [],
+      },
+      {
+        id: "s5",
+        channel: "facebook",
+        url: "https://ads.example/noodle-works-group",
+        excerpt:
+          "Noodle Works offers 159 baht per person for groups of four or more. Separate menu required.",
+        publishedAt: "2026-11-17T00:00:00Z",
+        observedAt: "2026-11-21T00:00:00Z",
+        metrics: [{ name: "likes", value: 27, unit: "likes" }],
       },
     ],
     rows: [
@@ -375,8 +420,8 @@ export const MOCK_ANALYSIS_REVISION: {
         id: "r1",
         snapshotId: "s1",
         message: "Weekday lunch set",
-        offer: "199 baht",
-        terms: ["weekday"],
+        offer: "199 baht including rice, main dish, drink",
+        terms: ["Monday-Friday", "11:00-14:00"],
         note: "Compare with our own set",
         includeInCsv: true,
       },
@@ -385,13 +430,55 @@ export const MOCK_ANALYSIS_REVISION: {
         snapshotId: "s2",
         message: "ชุดอาหารกลางวัน",
         offer: "249 บาท",
-        terms: ["กลางวัน"],
+        terms: ["จันทร์-ศุกร์", "11.00-14.00"],
         note: "Private note",
         includeInCsv: false,
+      },
+      {
+        id: "r3",
+        snapshotId: "s3",
+        message: "Siam Kitchen weekday promo",
+        offer: "179 baht",
+        terms: ["Monday-Friday", "before 13:00", "public holidays excluded"],
+        note: "Lower headline price; check inclusions before comparing",
+        includeInCsv: true,
+      },
+      {
+        id: "r4",
+        snapshotId: "s4",
+        message: "Bangkok Bites lunch set",
+        offer: "219 baht",
+        terms: ["no combining with other promotions"],
+        note: "Higher price but buffet-style positioning",
+        includeInCsv: true,
+      },
+      {
+        id: "r5",
+        snapshotId: "s5",
+        message: "Noodle Works group lunch",
+        offer: "159 baht per person",
+        terms: ["groups of four or more", "separate menu"],
+        note: "Not directly comparable for solo office lunch",
+        includeInCsv: true,
       },
     ],
     findings: [
       { id: "f1", text: "Two nearby lunch sets in the selected sample", snapshotIds: ["s1", "s2"] },
+      {
+        id: "f2",
+        text: "Siam Kitchen advertises a lower weekday price with a stricter 13:00 cutoff",
+        snapshotIds: ["s3"],
+      },
+      {
+        id: "f3",
+        text: "Bangkok Bites uses a higher price with buffet-style positioning and no promotion stacking",
+        snapshotIds: ["s4"],
+      },
+      {
+        id: "f4",
+        text: "Noodle Works has a lower group-lunch price but requires four people and a separate menu",
+        snapshotIds: ["s5"],
+      },
     ],
     keywords: [
       {
@@ -401,7 +488,26 @@ export const MOCK_ANALYSIS_REVISION: {
         rationale: "Both ads mention a weekday lunch window",
         findingId: "f1",
       },
+      {
+        id: "k2",
+        text: "Monday-Friday before 13:00",
+        observed: true,
+        rationale: "",
+        findingId: "f2",
+      },
+      {
+        id: "k3",
+        text: "groups of four or more",
+        observed: true,
+        rationale: "",
+        findingId: "f4",
+      },
     ],
-    gaps: ["No confirmed price for a third competitor"],
+    gaps: [
+      "No confirmed solo-lunch price for Noodle Works",
+      "No evidence yet that lower headline prices include the same menu items",
+      "No current data on actual sales, queue length, or customer satisfaction",
+    ],
+    actions: [],
   },
 };
