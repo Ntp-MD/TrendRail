@@ -495,7 +495,7 @@ export default async function OverviewPage({
             )}
           </div>
           {!businessProfile ? (
-            <p className="chart-note" style={{ margin: "0 0 8px" }}>
+            <p className="chart-note">
               <T th="ยังไม่มี Business Profile — " />
               <Link href="/live/settings?section=business">
                 <T th="ไปกรอกใน Settings" />
@@ -584,7 +584,7 @@ export default async function OverviewPage({
           </div>
           {/* One empty message is enough: the chart body already says there are no scored items. */}
           {scores.length ? (
-            <div className="metric-grid" style={{ marginTop: 12 }}>
+            <div className="metric-grid">
               <div className="m">
                 <b>{high.toLocaleString("en-US")}</b>
                 <span>

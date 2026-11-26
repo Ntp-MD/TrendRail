@@ -687,7 +687,7 @@ export default async function SettingsPage({
               <h3>Export &amp; import</h3>
               <span className="chart-note">Active items only</span>
             </div>
-            <div className="row-actions" style={{ marginBottom: 12 }}>
+            <div className="row-actions">
               {preview ? (
                 <>
                   <button className="btn btn-ghost" type="button" disabled>

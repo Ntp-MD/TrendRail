@@ -88,7 +88,6 @@ export default async function ArchivePage({
           className="tbl-tabs"
           role="tablist"
           aria-label={tr(lang, "คลังเก็บตามแหล่งข่าว")}
-          style={{ marginBottom: 10 }}
         >
           <Link
             href={href({ source: "", page: 1 })}

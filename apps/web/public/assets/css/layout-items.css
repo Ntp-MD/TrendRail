@@ -61,7 +61,7 @@
 #page-items .items-filters .quick-dates-chips { flex-wrap: nowrap; min-height: 40px; align-items: center; }
 #page-items .items-filters .filter-buttons { display: flex; gap: 8px; margin-left: auto; }
 #page-items .items-filters .filter-buttons .btn { height: 40px; min-height: 40px; }
-#page-items .items-card-head { align-items: center; gap: var(--space-2); margin-bottom: 10px; }
+#page-items .items-card-head { align-items: center; gap: var(--space-2); margin-bottom: var(--space-3); }
 #page-items .tbl-scroll th,
 #page-items .tbl-scroll td {
   padding-top: 7px;
@@ -105,7 +105,7 @@
 #page-items .items-tools-panel .analysis-panel { margin: 0; padding-top: var(--space-2); }
 #page-items .items-tools-panel .analysis-panel > summary { width: 100%; white-space: normal; }
 #page-items .items-tools-panel .row-actions { flex-direction: column; align-items: stretch; }
-#page-items .items-filters { margin-bottom: 10px; gap: 8px 12px; }
+#page-items .items-filters { margin-bottom: var(--space-3); gap: 8px 12px; }
 #page-items .pager { flex-wrap: wrap; }
 #page-items .pager > .per-page { margin-left: auto; }
 @media (max-width: 1100px) {

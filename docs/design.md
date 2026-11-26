@@ -20,6 +20,14 @@ during client navigation. Put element defaults in `base.css`, reusable component
 The Python API serves the same files to the legacy UI at `/assets/css`. Keep legacy-specific
 selectors in the [shared CSS directory](../apps/web/public/assets/css/).
 
+## Card content rhythm
+
+Cards use the shared 4px spacing scale. Desktop cards pad 16px and mobile cards pad 14px; the
+header rule sits 12px above the first content block; content groups inside a card stay 12px
+apart; a note attached to the block above it stays 8px away. Direct card children leave no
+trailing bottom margin, so the panel's own padding controls the final edge. Tighten the header
+only on a deliberately compact card and keep that exception local to its page.
+
 ## Action state and process feedback
 
 User actions in `apps/web/` follow three feedback tiers based on reversibility and duration:

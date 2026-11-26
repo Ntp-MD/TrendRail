@@ -105,7 +105,7 @@ export function GetStartedCard({ progress }: { progress: StartProgress }) {
           {t("ซ่อน")}
         </button>
       </div>
-      <p className="chart-note chart-note-wrap" style={{ margin: "0 0 10px" }}>
+      <p className="chart-note chart-note-wrap">
         {t("ทำครบทุกข้อแล้ว AI จะรู้จักธุรกิจคุณและให้ผลลัพธ์ที่ตรงจุดขึ้น")}
       </p>
       <details className="compact-disclosure start-details">

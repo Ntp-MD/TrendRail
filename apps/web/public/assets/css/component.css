@@ -535,6 +535,8 @@
 }
 .card-head,.tbl-head{
   border-bottom:1px solid var(--line-2);
+  padding-bottom:10px;
+  margin-bottom:12px;
 }
 .tbl-tabs .chip{
   font-size:11px;
@@ -846,7 +848,7 @@ tr.row-yellow td{
   /* Reserves the mounted count+button row so the hydration swap cannot push the table
      down (the client-only "mark as read" control is taller than the SSR placeholder). */
   min-height:36px;
-  margin-bottom:var(--space-1);
+  margin-bottom:var(--space-3);
 }
 .items-freshness-btn{
   padding:4px 10px;
@@ -1541,9 +1543,11 @@ input[type="file"]::file-selector-button{
 .card > table td { padding:8px 10px; }
 
 /* One rhythm for card headers across charts, lists, and form cards. */
-.card-head { padding-bottom:10px; margin-bottom:10px; }
 .card-head h3 { display:inline-flex; align-items:center; gap:8px; margin:0; }
 .card-head .badge-n { margin-left:auto; }
+/* Cards keep their own bottom padding; a child margin never adds a second trailing gap. */
+.card > :last-child { margin-bottom:0; }
+.card > .metric-grid { margin-top:var(--space-3); }
 
 /* Taste motion layer: one hover/press language on every page and card. */
 @media (hover:hover) and (pointer:fine){

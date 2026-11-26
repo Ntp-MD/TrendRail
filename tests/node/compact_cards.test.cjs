@@ -19,6 +19,18 @@ test("shared cards use compact spacing and flat panels", () => {
   assert.match(layout, /\.card-head[\s\S]*?margin-bottom:\s*12px;/);
 });
 
+test("card content keeps one rhythm and no trailing child margin", () => {
+  const layout = read("layout.css");
+  const component = read("component.css");
+  assert.match(component, /\.card\s*>\s*:last-child\s*\{\s*margin-bottom:\s*0;/);
+  assert.match(layout, /#page-settings \.card\s*>\s*\*\s*\+\s*\*\s*\{\s*margin-top:\s*var\(--space-3\)/);
+  assert.match(
+    layout,
+    /#page-settings \.card\s*>\s*\*\s*\+\s*:is\(\.account-note, \.chart-note, \.src-note, \.settings-prose\)\s*\{\s*margin-top:\s*var\(--space-2\)/,
+  );
+  assert.match(layout, /\.plan-pillars-form\s*\{\s*margin-top:\s*12px/);
+});
+
 test("shared records and disclosures have compact responsive contracts", () => {
   const css = read("layout.css");
   assert.match(css, /\.record\s*\{/);

@@ -992,7 +992,7 @@
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: 2px 28px;
-        margin: 2px 0 4px;
+        margin: 0 0 4px;
       }
       .term-rank {
         display: grid;
@@ -4090,8 +4090,8 @@ body:has(.cookie-notice):has(.toast) .job-toast {
 /* ---------------------------------------------------------------------------
    Settings forms: one field rhythm, compact primary actions (UI sweep 2).
    --------------------------------------------------------------------------- */
-.workspace-form { display:flex; flex-direction:column; gap:14px; max-width:560px; }
-.workspace-form label { display:flex; flex-direction:column; gap:7px; color:var(--muted); font-size:11.5px; font-weight:700; letter-spacing:.02em; }
+.workspace-form { display:flex; flex-direction:column; gap:var(--space-3); max-width:560px; }
+.workspace-form label { display:flex; flex-direction:column; gap:var(--space-1); color:var(--muted); font-size:11.5px; font-weight:700; letter-spacing:.02em; }
 .workspace-form input,
 .workspace-form select,
 .workspace-form textarea { width:100%; height:40px; padding:0 12px; border:1px solid var(--line); border-radius:8px; background:var(--input-bg); color:var(--text); font-size:12px; }
@@ -4136,7 +4136,7 @@ body:has(.cookie-notice):has(.toast) .job-toast {
 .per-page { display: flex; align-items: center; gap: 5px; margin-left: 6px; }
 .per-page-label { color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: .03em; text-transform: uppercase; }
 .per-page .chip.qd { padding: 4px 8px; font-size: 11px; }
-.pager { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:14px 2px 2px; color:var(--muted); font-size:12px; }
+.pager { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-top:12px; padding:0 2px 2px; color:var(--muted); font-size:12px; }
 .pager-btns { display:flex; align-items:center; gap:8px; }
 
 /* Mobile shell: compact topbar and scroll-snapped nav. */
@@ -4160,7 +4160,7 @@ body:has(.cookie-notice):has(.toast) .job-toast {
 .items-filters label {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--space-1);
   min-width: 0;
   color: var(--muted);
   font-size: 11px;
@@ -4711,7 +4711,8 @@ table td { font-variant-numeric: tabular-nums; }
 }
 /* Compact the page's quiet surfaces: checklist, AI/SWOT empty states. */
 .start-card { padding: 14px 16px; }
-.start-card .card-head { padding-bottom: 6px; margin-bottom: 6px; }
+.start-card .card-head { padding-bottom: 6px; margin-bottom: 8px; }
+.start-card .chart-note-wrap { margin: 0 0 var(--space-2); }
 .start-card .start-details { margin-top: 0; }
 .overview-analysis .card .empty { padding: 16px 10px; min-height: 0; gap: 6px; }
 .overview-analysis .card .empty svg { width: 22px; height: 22px; }
@@ -4727,6 +4728,7 @@ table td { font-variant-numeric: tabular-nums; }
   line-height: 1.55;
   text-wrap: pretty;
 }
+.analysis-card > .chart-note { margin: 0 0 var(--space-2); }
 .start-details > summary { min-height: 44px; display: flex; align-items: center; }
 .analysis-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--space-5); }
 .analysis-grid h4 { margin: var(--space-1) 0 var(--space-3); font-size: 12px; color: var(--muted); }
@@ -5120,6 +5122,8 @@ table td { font-variant-numeric: tabular-nums; }
 /* Ideas page: one card per keyword with a compact AI-insight callout and scannable
    records instead of a paragraph appended under a long list. */
 #page-ideas > .card { margin-bottom: 14px; }
+#page-archive .items-filters { margin-bottom: 8px; }
+#page-archive .tbl-tabs { margin-bottom: 12px; }
 #page-ideas .idea-card-head { align-items: flex-start; gap: 12px; }
 #page-ideas .idea-open { flex: none; margin-left: auto; }
 #page-ideas .idea-insight {
@@ -5385,12 +5389,12 @@ table td { font-variant-numeric: tabular-nums; }
 .plan-step-copy { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
 .plan-step-copy b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 600; }
 .plan-step-copy small { color: var(--muted); font-size: 11px; }
-.plan-field-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; }
+.plan-field-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
 .plan-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .plan-field-wide { grid-column: 1 / -1; }
 .plan-label { color: var(--muted); font-size: 11px; font-weight: 600; }
 .plan-field input { width: 100%; }
-.plan-pillars-form { margin-top: 10px; }
+.plan-pillars-form { margin-top: 12px; }
 .plan-pillar { margin: 0 0 10px; padding: 12px; border: 1px solid var(--line-2); border-radius: 12px; background: var(--surface-inset); }
 .plan-pillar-title { padding: 0 4px; color: var(--text); font-size: 12px; font-weight: 700; }
 .plan-summary { margin: 0 0 8px; font-size: 13px; line-height: 1.6; }
@@ -5398,7 +5402,7 @@ table td { font-variant-numeric: tabular-nums; }
 .plan-note-inline { margin: 0; }
 .plan-upsell { margin: 8px 0 0; }
 .plan-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.plan-pillars-form .plan-actions { position: sticky; bottom: 0; margin-top: 10px; padding: 10px 0 2px; background: var(--panel); border-top: 1px solid var(--line-2); }
+.plan-pillars-form .plan-actions { position: sticky; bottom: 0; margin-top: 12px; padding: 12px 0 2px; background: var(--panel); border-top: 1px solid var(--line-2); }
 .plan-result-actions { display: flex; align-items: center; gap: 8px; }
 .plan-calendar { margin: 6px 0 0; padding: 0; list-style: none; }
 .plan-day { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 12px; padding: 9px 0; border-top: 1px solid var(--line-2); }
@@ -5445,6 +5449,14 @@ body:has(.cookie-notice) .plan-pillars-form .plan-actions { bottom: 72px; }
 .src-group .setup-switch[aria-checked="true"]:hover { border-color: var(--link); }
 /* Settings density: one rhythm for cards and rows across every focused section. */
 #page-settings > .card { margin-bottom: 14px; }
-#page-settings .card { padding: 16px 18px; }
-#page-settings .card > .card-head { margin-bottom: 10px; }
+#page-settings .card { padding: 16px; }
+#page-settings .card > * { margin-block: 0; }
+#page-settings .card > .card-head { margin-bottom: 0; }
+#page-settings .card > * + * { margin-top: var(--space-3); }
+#page-settings .card > * + :is(.account-note, .chart-note, .src-note, .settings-prose) {
+  margin-top: var(--space-2);
+}
 #page-settings .set-row { padding-block: 6px; }
+@media (max-width: 600px) {
+  #page-settings .card { padding: 14px; }
+}
