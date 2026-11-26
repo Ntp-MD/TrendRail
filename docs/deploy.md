@@ -138,13 +138,12 @@ Variant, AI, collector, worker:
 - `GEMINI_API_KEY` — empty; server only, never `NEXT_PUBLIC_`
 - `GEMINI_MODEL` — `gemini-3.1-flash-lite`
 - Settings > Profiles > Collect calls an authenticated server action once per saved keyword.
-  YouTube and Web search (Exa) use Agent Reach via the on-demand Vercel Python function,
-  while Google News RSS, Google Trends TH RSS, and Wikipedia TH pageviews run directly on
-  the web. All five run without a local worker or provider key. The action saves new items
-  in the active workspace and reports duplicates, failed sources and sources skipped by the
-  profile. Workspace integrations must be enabled. An empty profile source list uses all
-  enabled web sources, and `*` collects full Thai rankings from Google Trends TH and
-  Wikipedia TH.
+  YouTube, Google News RSS, Google Trends TH RSS, and Wikipedia TH pageviews run directly on
+  the web, while Web search (Exa) uses Agent Reach via the on-demand Vercel Python function
+  (`/api/reach_youtube`). All five run without a local worker or provider key. The action saves
+  new items in the active workspace and reports duplicates, failed sources and sources skipped by
+  the profile. Workspace integrations must be enabled. An empty profile source list uses all
+  enabled web sources, and `*` collects full Thai rankings from Google Trends TH and Wikipedia TH.
 - The action signs its request to `/api/reach_youtube` with the existing server-side
   `SUPABASE_SERVICE_ROLE_KEY` (and `X-Reach-Channel: web` for Web search, defaulting to
   `youtube`). Both runtimes need the same value. When the local Python virtualenv exists,

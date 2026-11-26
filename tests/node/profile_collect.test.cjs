@@ -22,10 +22,15 @@ function setup({ keywords = ["Thailand", "*"], sources = ["youtube", "gnews", "t
     "@/lib/supabase/server": { supabaseAdmin: () => ({ from(table) { assert.equal(table, "profiles"); return query; } }) },
     "@/lib/integrations/settings": { getIntegrationSettings: async () => enabled.map((sourceId) => ({ sourceId, enabled: true })) },
     "@/lib/collect/agent-reach": {
-      collectReachYoutube: async () => { calls.push("youtube"); if (fail) throw Error("HTTP 502"); return { items: ["video"], errors: [] }; },
       collectReachWeb: async () => { calls.push("web"); return { items: ["webpage"], errors: [] }; },
     },
     "@/lib/collect/sources": {
+      collectYoutube: async (_kw, days) => {
+        assert.equal(days, 30);
+        calls.push("youtube");
+        if (fail) throw Error("HTTP 502");
+        return { items: ["video"], errors: [] };
+      },
       collectGnews: async () => { calls.push("gnews"); return { items: ["news"], errors: [] }; },
       collectGoogleTrends: async () => { calls.push("google_trends"); return { items: ["trend"], errors: [] }; },
       collectWikipedia: async () => { calls.push("wikipedia"); return { items: ["wiki"], errors: [] }; },

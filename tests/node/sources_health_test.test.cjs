@@ -81,12 +81,6 @@ function setupProbe({
       },
     },
     "@/lib/collect/agent-reach": {
-      async collectReachYoutube(kw) {
-        collectorCalls.push(["youtube", kw]);
-        if (throwSources.includes("youtube")) throw new Error("YT timeout");
-        if (errorSources.youtube) return { items: [], errors: [errorSources.youtube] };
-        return { items: Array(12).fill({}), errors: [] };
-      },
       async collectReachWeb(kw) {
         collectorCalls.push(["web", kw]);
         if (throwSources.includes("web")) throw new Error(`HTTP 502 ${"x".repeat(400)}`);
@@ -95,6 +89,12 @@ function setupProbe({
       },
     },
     "@/lib/collect/sources": {
+      async collectYoutube(kw, days) {
+        collectorCalls.push(["youtube", kw, days]);
+        if (throwSources.includes("youtube")) throw new Error("YT timeout");
+        if (errorSources.youtube) return { items: [], errors: [errorSources.youtube] };
+        return { items: Array(12).fill({}), errors: [] };
+      },
       async collectGnews(kw, days) {
         collectorCalls.push(["gnews", kw, days]);
         if (throwSources.includes("gnews")) throw new Error("gnews down");
@@ -149,7 +149,7 @@ test("testEnabledSources probes enabled web sources read-only, writes source_sta
   );
   assert.deepEqual(result.skipped, ["tiktok"]);
   assert.deepEqual(collectorCalls, [
-    ["youtube", "news"],
+    ["youtube", "news", 7],
     ["gnews", "news", 7],
     ["web", "news"],
     ["google_trends", "*"],

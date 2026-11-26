@@ -1,9 +1,14 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { collectReachWeb, collectReachYoutube } from "@/lib/collect/agent-reach";
+import { collectReachWeb } from "@/lib/collect/agent-reach";
 import { mergeItems } from "@/lib/collect/merge";
-import { collectGnews, collectGoogleTrends, collectWikipedia } from "@/lib/collect/sources";
+import {
+  collectGnews,
+  collectGoogleTrends,
+  collectWikipedia,
+  collectYoutube,
+} from "@/lib/collect/sources";
 import { getIntegrationSettings } from "@/lib/integrations/settings";
 import { logEvent } from "@/lib/log-event";
 import { supabaseAdmin } from "@/lib/supabase/server";
@@ -61,7 +66,7 @@ export async function collectProfile(id: string, keyword: string): Promise<Profi
       try {
         const batch =
           source === "youtube"
-            ? await collectReachYoutube(keyword)
+            ? await collectYoutube(keyword, 30)
             : source === "web"
               ? await collectReachWeb(keyword)
               : source === "gnews"

@@ -2,8 +2,13 @@
 
 import "server-only";
 import { revalidatePath } from "next/cache";
-import { collectReachWeb, collectReachYoutube } from "@/lib/collect/agent-reach";
-import { collectGnews, collectGoogleTrends, collectWikipedia } from "@/lib/collect/sources";
+import { collectReachWeb } from "@/lib/collect/agent-reach";
+import {
+  collectGnews,
+  collectGoogleTrends,
+  collectWikipedia,
+  collectYoutube,
+} from "@/lib/collect/sources";
 import { getIntegrationSettings } from "@/lib/integrations/settings";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { assertWritable } from "@/lib/variant";
@@ -28,7 +33,7 @@ const PROBE_RUNNERS: Record<
   ProbeableSource,
   () => Promise<{ items: unknown[]; errors: string[] }>
 > = {
-  youtube: () => collectReachYoutube("news"),
+  youtube: () => collectYoutube("news", 7),
   web: () => collectReachWeb("news"),
   gnews: () => collectGnews("news", 7),
   google_trends: () => collectGoogleTrends("*"),

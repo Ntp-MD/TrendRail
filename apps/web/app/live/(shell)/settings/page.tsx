@@ -456,8 +456,8 @@ export default async function SettingsPage({
           </form>
           <p className="src-detail src-note settings-prose">
             {lang === "th"
-              ? "ปุ่มเก็บข้อมูลค้น YouTube และเว็บ (Exa) ผ่าน Agent Reach รวมถึง Google News, Google Trends TH และ Wikipedia TH โดยตรงบนเว็บ ใช้ * กับ Google Trends TH และ Wikipedia TH เพื่อดึงอันดับทั้งหมด เปิดแหล่งที่ต้องการในหน้าแหล่งข้อมูล หรือเว้นช่อง Sources ว่างเพื่อใช้ทุกแหล่งที่เปิดไว้"
-              : "Collect searches YouTube and the web (Exa) via Agent Reach plus Google News, Google Trends TH, and Wikipedia TH directly on the web. Use * to collect full rankings from Google Trends TH and Wikipedia TH. Enable sources on the Sources page, or leave Sources blank to use all enabled web sources."}
+              ? "ปุ่มเก็บข้อมูลค้น YouTube, Google News, Google Trends TH และ Wikipedia TH โดยตรงบนเว็บ รวมถึงเว็บ (Exa) ผ่าน Agent Reach ใช้ * กับ Google Trends TH และ Wikipedia TH เพื่อดึงอันดับทั้งหมด เปิดแหล่งที่ต้องการในหน้าแหล่งข้อมูล หรือเว้นช่อง Sources ว่างเพื่อใช้ทุกแหล่งที่เปิดไว้"
+              : "Collect searches YouTube, Google News, Google Trends TH, and Wikipedia TH directly on the web, plus Web search (Exa) via Agent Reach. Use * to collect full rankings from Google Trends TH and Wikipedia TH. Enable sources on the Sources page, or leave Sources blank to use all enabled web sources."}
           </p>
         </div>
       ) : null}
