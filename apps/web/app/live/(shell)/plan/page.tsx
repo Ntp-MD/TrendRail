@@ -8,7 +8,7 @@ import { isPlanStep, type PlanDay, type PlanStep } from "@/lib/ai/provider";
 import { getBusinessProfile, getPlan, PLAN_DEFAULT_ID, planScopeKey } from "@/lib/ai/store";
 import { tr, trTemplate } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n-server";
-import { isWritable } from "@/lib/variant";
+import { appVariant, isWritable } from "@/lib/variant";
 import { getWorkspaceContext } from "@/lib/workspaces/context";
 import { can } from "@/lib/workspaces/permissions";
 import { f1Defaults, profileResetHref } from "./f1";
@@ -39,9 +39,9 @@ function calendarCsv(days: PlanDay[]): string {
 }
 
 const STEP_TITLE: Record<PlanStep, string> = {
-  strategy: "F1 · ธุรกิจของคุณ",
-  pillars: "F2 · เสาหลักคอนเทนต์",
-  calendar: "F3 · ปฏิทินรายสัปดาห์",
+  strategy: "1. ธุรกิจของคุณ",
+  pillars: "2. เสาหลักคอนเทนต์",
+  calendar: "3. ปฏิทินรายสัปดาห์",
 };
 
 export default async function PlanPage({
@@ -60,16 +60,16 @@ export default async function PlanPage({
   const highlight = sp.step && isPlanStep(sp.step) ? sp.step : null;
   const [lang, workspaceContext] = await Promise.all([getLang(), getWorkspaceContext()]);
   const writable = isWritable();
+  const preview = appVariant() === "mockup";
 
-  // Generation is editor and above (items.manage). Mockup/legacy-owner mode has
-  // no workspace gate, so the buttons stay enabled there (fixtures offline).
   const canGenerate =
-    !workspaceContext.enabled ||
-    can(
-      workspaceContext.workspace?.role ?? null,
-      "items.manage",
-      workspaceContext.workspace?.isOwner ?? false,
-    );
+    writable &&
+    (!workspaceContext.enabled ||
+      can(
+        workspaceContext.workspace?.role ?? null,
+        "items.manage",
+        workspaceContext.workspace?.isOwner ?? false,
+      ));
 
   const [strategyRow, pillarsRow, calendarRow, businessProfile] = await Promise.all([
     getPlan(planScopeKey(planId, "strategy")),
@@ -91,6 +91,11 @@ export default async function PlanPage({
   const approved = pillarsRow.plan?.approved === true;
   const calendar = calendarRow.plan?.calendar ?? null;
   const csv = calendar ? calendarCsv(calendar) : "";
+  const hasConfirmedBrief =
+    Boolean(businessProfile && f1.product.trim() && f1.audience.trim() && f1.goal.trim()) &&
+    !sp.product &&
+    !sp.audience &&
+    !sp.goal;
 
   const interviewFields = (
     <div className="plan-field-grid">
@@ -103,6 +108,7 @@ export default async function PlanPage({
           name="product"
           defaultValue={f1.product}
           placeholder={tr(lang, "เช่น ร้านกาแฟสเปเชียลตี้ใจกลางเมือง")}
+          disabled={preview}
         />
       </label>
       <label className="plan-field">
@@ -114,6 +120,7 @@ export default async function PlanPage({
           name="audience"
           defaultValue={f1.audience}
           placeholder={tr(lang, "เช่น คนทำงานวัย 25-35 ปีที่ดื่มกาแฟทุกเช้า")}
+          disabled={preview}
         />
       </label>
       <label className="plan-field plan-field-wide">
@@ -125,6 +132,7 @@ export default async function PlanPage({
           name="goal"
           defaultValue={f1.goal}
           placeholder={tr(lang, "เช่น เพิ่มลูกค้าประจำและยอดขายช่วงเช้า")}
+          disabled={preview}
         />
       </label>
     </div>
@@ -183,17 +191,49 @@ export default async function PlanPage({
             </span>
           ) : null}
         </div>
-        {canGenerate ? (
+        {canGenerate || preview ? (
           <ProcessForm
-            action={generatePlanAction}
+            action={preview ? undefined : generatePlanAction}
+            className="stack"
             title="กำลังสร้างแผน AI…"
             subtitle="กำลังร่างแผนคอนเทนต์จากบรีฟที่ระบุ"
           >
             <input type="hidden" name="planId" value={planId} />
             <input type="hidden" name="step" value="strategy" />
-            {interviewFields}
-            <div className="plan-actions is-inline">
-              <SubmitButton className="btn btn-primary" pendingTh="กำลังสร้าง…">
+            {hasConfirmedBrief ? (
+              <>
+                <div className="plan-brief-summary">
+                  <p>
+                    <strong>
+                      <T th="สินค้า/บริการ" />:
+                    </strong>{" "}
+                    {f1.product}
+                  </p>
+                  <p>
+                    <strong>
+                      <T th="กลุ่มเป้าหมาย" />:
+                    </strong>{" "}
+                    {f1.audience}
+                  </p>
+                  <p>
+                    <strong>
+                      <T th="เป้าหมาย" />:
+                    </strong>{" "}
+                    {f1.goal}
+                  </p>
+                </div>
+                <details className="compact-disclosure plan-brief-edit">
+                  <summary>
+                    <T th="ปรับข้อมูลเฉพาะแผนนี้" />
+                  </summary>
+                  {interviewFields}
+                </details>
+              </>
+            ) : (
+              interviewFields
+            )}
+            <div className="plan-actions">
+              <SubmitButton disabled={preview} className="btn btn-primary" pendingTh="กำลังสร้าง…">
                 <T th={strategy ? "สร้างกลยุทธ์ใหม่" : "สร้างกลยุทธ์"} />
               </SubmitButton>
               {profileHref ? (
@@ -243,10 +283,10 @@ export default async function PlanPage({
             </span>
           ) : null}
         </div>
-        {canGenerate ? (
+        {canGenerate || preview ? (
           interview ? (
             <ProcessForm
-              action={generatePlanAction}
+              action={preview ? undefined : generatePlanAction}
               title="กำลังสร้างแผน AI…"
               subtitle="กำลังร่างแผนคอนเทนต์จากบรีฟที่ระบุ"
             >
@@ -255,13 +295,13 @@ export default async function PlanPage({
               <input type="hidden" name="product" value={interview.product} />
               <input type="hidden" name="audience" value={interview.audience} />
               <input type="hidden" name="goal" value={interview.goal} />
-              <SubmitButton className="btn btn-ghost" pendingTh="กำลังสร้าง…">
+              <SubmitButton disabled={preview} className="btn btn-ghost" pendingTh="กำลังสร้าง…">
                 <T th={pillars ? "สร้างเสาหลักใหม่" : "สร้างเสาหลัก (3-5 เสา)"} />
               </SubmitButton>
             </ProcessForm>
           ) : (
             <p className="chart-note plan-note-inline">
-              <T th="กรอกบรีฟ F1 แล้วสร้างกลยุทธ์ก่อน" />
+              <T th="กรอกข้อมูลธุรกิจในขั้นตอนที่ 1 แล้วสร้างกลยุทธ์ก่อน" />
             </p>
           )
         ) : (
@@ -270,13 +310,17 @@ export default async function PlanPage({
           </p>
         )}
         {pillars ? (
-          <form action={savePlanAction} className="plan-pillars-form">
+          <form action={canGenerate ? savePlanAction : undefined} className="plan-pillars-form">
             <input type="hidden" name="planId" value={planId} />
             <input type="hidden" name="step" value="pillars" />
             {pillars.map((pillar, index) => (
               // Pillar rows are server-rendered in fixed order, never reordered.
-              // biome-ignore lint/suspicious/noArrayIndexKey: stable server order
-              <fieldset key={`${pillar.name}-${index}`} className="plan-pillar">
+              <fieldset
+                // biome-ignore lint/suspicious/noArrayIndexKey: stable server order
+                key={`${pillar.name}-${index}`}
+                className="plan-pillar"
+                disabled={!canGenerate}
+              >
                 <legend className="plan-pillar-title">
                   {trTemplate(lang, "เสาที่ {n}", { n: String(index + 1) })}
                 </legend>
@@ -297,23 +341,20 @@ export default async function PlanPage({
                     <span className="plan-label">
                       <T th="คำบรรยายภาพ (ข้อความเท่านั้น)" />
                     </span>
-                    <input
-                      type="text"
-                      name={`image_${index}`}
-                      defaultValue={pillar.imagePrompt}
-                    />
+                    <input type="text" name={`image_${index}`} defaultValue={pillar.imagePrompt} />
                   </label>
                 </div>
               </fieldset>
             ))}
             {approved ? (
               <p className="chart-note plan-note">
-                <T th="อนุมัติแล้ว — ไปต่อ F3 ได้เลย" />
+                <T th="อนุมัติแล้ว — ไปต่อขั้นตอนที่ 3 ได้เลย" />
               </p>
             ) : null}
-            {canGenerate ? (
+            {canGenerate || preview ? (
               <div className="plan-actions">
                 <SubmitButton
+                  disabled={preview}
                   className="btn btn-ghost btn-sm"
                   pendingTh="กำลังบันทึก…"
                   name="approved"
@@ -322,6 +363,7 @@ export default async function PlanPage({
                   <T th="บันทึกแบบร่าง" />
                 </SubmitButton>
                 <SubmitButton
+                  disabled={preview}
                   className="btn btn-primary btn-sm"
                   pendingTh="กำลังบันทึก…"
                   name="approved"
@@ -348,11 +390,12 @@ export default async function PlanPage({
         </div>
         {!pillars || !approved ? (
           <p className="chart-note plan-note-inline">
-            <T th="อนุมัติเสาหลัก (F2) ก่อนสร้างปฏิทิน" />
+            <T th="อนุมัติเสาหลักในขั้นตอนที่ 2 ก่อนสร้างปฏิทิน" />
           </p>
-        ) : canGenerate ? (
+        ) : canGenerate || preview ? (
           <ProcessForm
-            action={generatePlanAction}
+            action={preview ? undefined : generatePlanAction}
+            className="stack"
             title="กำลังสร้างแผน AI…"
             subtitle="กำลังร่างแผนคอนเทนต์จากบรีฟที่ระบุ"
           >
@@ -361,7 +404,7 @@ export default async function PlanPage({
             <input type="hidden" name="product" value={interview?.product ?? ""} />
             <input type="hidden" name="audience" value={interview?.audience ?? ""} />
             <input type="hidden" name="goal" value={interview?.goal ?? ""} />
-            <SubmitButton className="btn btn-primary" pendingTh="กำลังสร้าง…">
+            <SubmitButton disabled={preview} className="btn btn-primary" pendingTh="กำลังสร้าง…">
               <T th={calendar ? "สร้างปฏิทินใหม่" : "สร้างปฏิทิน 7 วัน"} />
             </SubmitButton>
           </ProcessForm>
@@ -376,7 +419,7 @@ export default async function PlanPage({
               <h4 id="calendar-result-title" className="visually-hidden">
                 <T th="ปฏิทินรายสัปดาห์" />
               </h4>
-              <span className="plan-result-actions">
+              <span className="action-row">
                 <CopyButton text={csv} />
                 <a
                   className="btn btn-ghost btn-sm"

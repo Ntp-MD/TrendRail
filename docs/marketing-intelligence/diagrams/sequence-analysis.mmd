@@ -1,0 +1,28 @@
+sequenceDiagram
+  actor User
+  participant Workbench as Analysis workbench
+  participant AI as Gemini / fallback
+  participant DB as Supabase
+  actor Client
+
+  User->>Workbench: Select evidence from library
+  User->>Workbench: Write finding + business action
+  opt AI assist
+    Workbench->>AI: Prompt (items, terms, business profile)
+    AI-->>Workbench: Draft / fallback
+    Workbench-->>User: Editable draft
+  end
+  User->>Workbench: Save revision
+  Workbench->>DB: save_analysis_revision(expected_revision)
+  alt Revision current
+    DB-->>Workbench: Stored revision
+  else Stale revision
+    DB-->>Workbench: Conflict
+    Workbench-->>User: Reload / merge prompt
+  end
+  User->>Workbench: Create share (keywords, expiry, downloads)
+  Workbench->>DB: Insert workspace_share (hashed token)
+  DB-->>Workbench: Token URL
+  Workbench-->>User: Share link
+  Client->>DB: GET /share/[token]
+  DB-->>Client: Read-only summary

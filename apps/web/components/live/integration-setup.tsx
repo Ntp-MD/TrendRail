@@ -12,7 +12,6 @@ import { useT } from "@/components/i18n/language-provider";
 import { Spinner } from "@/components/submit-button";
 import type { IntegrationSettingView } from "@/lib/integrations/settings";
 import type { SetupHelp } from "@/lib/integrations/source-help";
-import { setPreviewSourceFlag } from "@/lib/mock/source-cookie";
 import { ProcessDialog, type ProcessPhase } from "./process-dialog";
 
 type RequestSnapshot = { status: string; resultMessage: string | null };
@@ -153,8 +152,7 @@ export function IntegrationSetup({
         setRequestId(null);
         if (snapshot.status === "done") {
           setBrowserPhase("done");
-          if (simulate) setPreviewSourceFlag(sourceId, "connected", true);
-          router.refresh();
+          if (!simulate) router.refresh();
         } else {
           setBrowserError(
             snapshot.resultMessage
@@ -181,7 +179,7 @@ export function IntegrationSetup({
       cancelled = true;
       if (timer) clearTimeout(timer);
     };
-  }, [requestId, simulate, pollRequest, router, sourceId]);
+  }, [requestId, simulate, pollRequest, router]);
 
   function startRequest() {
     setBusyAction("browser");
@@ -233,16 +231,12 @@ export function IntegrationSetup({
   }
 
   async function onToggle() {
+    if (simulate) return;
     const next = !enabled;
     setBusyAction("toggle");
     setError(false);
     try {
-      if (simulate) {
-        setPreviewSourceFlag(sourceId, "enabled", next);
-        router.refresh();
-      } else {
-        await toggleSource(sourceId, next);
-      }
+      await toggleSource(sourceId, next);
     } catch {
       setError(true);
     } finally {
@@ -266,7 +260,7 @@ export function IntegrationSetup({
             aria-checked={enabled}
             aria-label={`${t("เปิดใช้งาน")} ${sourceId}`}
             className={enabled ? "btn btn-primary setup-switch" : "btn btn-ghost setup-switch"}
-            disabled={!canConfigure || !operational || busy}
+            disabled={simulate || !canConfigure || !operational || busy}
             onClick={onToggle}
           >
             {busyAction === "toggle" ? (
@@ -311,7 +305,11 @@ export function IntegrationSetup({
                       <li key={step}>{t(step)}</li>
                     ))}
                   </ol>
-                  <a href={help.providerUrl} target="_blank" rel="noopener noreferrer">
+                  <a
+                    href={simulate ? undefined : help.providerUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
                     {t("เปิดเว็บ provider")}
                   </a>
                 </div>
@@ -328,7 +326,7 @@ export function IntegrationSetup({
                     setKey(event.target.value);
                     setError(false);
                   }}
-                  disabled={!canConfigure || busy}
+                  disabled={simulate || !canConfigure || busy}
                   autoComplete="off"
                   placeholder={setting.keyHint ? `•••• ${setting.keyHint}` : undefined}
                 />

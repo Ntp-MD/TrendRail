@@ -1,0 +1,16 @@
+﻿competitor,type,public_pricing_observed,coverage,thai_fit,content_workflow,ad_library,client_share,threat,note
+Brand24,Direct global,$199-$599/mo annual; $249-$699 monthly,Broad social/news/blogs/podcasts/reviews,Low-medium (not benchmarked),No (monitoring/reporting),No (partial via web),No (reports),High,Public prices Nov 2026
+Awario,Direct global,$29-$249/mo annual,Social/news/blogs/forums/reviews,Low-medium,No,No,No,High on price,Budget entry
+Mention,Direct global,~$599/mo annual (Company),Social + 75+ review sites,Low-medium,No,No,No,Low-medium,Quote/enterprise
+Brandwatch/Meltwater/Talkwalker,Enterprise,Quote only,Very broad,Varies; enterprise,No,Partial/varies,Enterprise reports,Low for ICP,Annual contracts
+YouScan,Direct global,~$499/mo annual,Visual/social,Low-medium,No,No,No,Low,Visual niche
+Sprout Social / Hootsuite,Suite,~$199/seat + add-on; ~$99/user,Broad with add-ons,Low-medium,No,No,No,Medium if already paying,Publishing-first
+Wisesight / Zocial Eye,Thai specialist,Quote (not verified),Thai social/news,High (claimed),No (listening),No,Service reports,High for Thai enterprise/agency,Local trust
+Mandala AI,Thai specialist,Quote (not verified),Thai analytics/listening,High (claimed),No,No,Possible,Medium-high,Enterprise/consulting shape
+PRPlus+ / Iconic Research,Thai service,Quote (not verified),Thai listening + research,High (service),No,No,Research reports,Medium,Service-led
+Meta Ad Library,Native,Free,Facebook/Instagram ads,N/A,No,Partial (manual),No,High for ads research,403 anonymous; API limited
+Google Ads Transparency,Native,Free,Google/YouTube ads,N/A,No,Partial (manual),No,Medium,No official commercial API
+TikTok Creative Center,Native,Free,TikTok top ads,N/A,No,Partial (manual),No,Medium,Internal API denied
+Google Trends,Native,Free,Search trends,N/A,No,No,No,Medium,TH RSS works; keyword explore 429
+ChatGPT/Gemini,Horizontal,Free/paid,General,Low-medium,Draft only,No,No,Medium,No evidence trail/workspace
+Spreadsheet + intern/agency,Workaround,Labor cost,Manual,High (human),Manual,Manual,Manual,High (default),The real competitor

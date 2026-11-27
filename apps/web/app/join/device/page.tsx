@@ -68,7 +68,9 @@ export default async function JoinDevicePage({
   );
 
   return (
-    <main className="pairing-shell">
+    <>
+      <link rel="stylesheet" href="/assets/css/login.css" />
+      <main className="pairing-shell">
       <section className="card login-card" aria-labelledby="pairing-title">
         <div className="login-card-head">
           <h2 id="pairing-title">
@@ -140,6 +142,7 @@ export default async function JoinDevicePage({
           </a>
         </p>
       </section>
-    </main>
+      </main>
+    </>
   );
 }

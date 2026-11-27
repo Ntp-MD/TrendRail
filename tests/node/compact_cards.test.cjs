@@ -10,25 +10,23 @@ function read(name) {
   return fs.readFileSync(path.join(CSS, name), "utf8");
 }
 
-test("shared cards use compact spacing and flat panels", () => {
+test("shared cards and pages use parent flex gap and flat panels", () => {
   const layout = read("layout.css");
   const component = read("component.css");
-  assert.match(layout, /\.card\s*\{[^}]*padding:\s*16px;/);
+  assert.match(layout, /\.page\.active\s*\{[^}]*display:\s*flex;[^}]*flex-direction:\s*column;[^}]*gap:\s*var\(--gap-page\);/);
+  assert.match(layout, /\.card\s*\{[^}]*padding:\s*16px;[^}]*display:\s*flex;[^}]*flex-direction:\s*column;[^}]*gap:\s*var\(--gap-card\);/);
   assert.match(component, /\.card\s*\{[^}]*box-shadow:\s*none;/);
   assert.match(layout, /\.card-head[\s\S]*?padding-bottom:\s*(10|12)px;/);
-  assert.match(layout, /\.card-head[\s\S]*?margin-bottom:\s*12px;/);
+  assert.match(layout, /\.card-head[\s\S]*?margin:\s*0;/);
 });
 
 test("card content keeps one rhythm and no trailing child margin", () => {
   const layout = read("layout.css");
+  const workspace = read("layout-workspace.css");
   const component = read("component.css");
   assert.match(component, /\.card\s*>\s*:last-child\s*\{\s*margin-bottom:\s*0;/);
-  assert.match(layout, /#page-settings \.card\s*>\s*\*\s*\+\s*\*\s*\{\s*margin-top:\s*var\(--space-3\)/);
-  assert.match(
-    layout,
-    /#page-settings \.card\s*>\s*\*\s*\+\s*:is\(\.account-note, \.chart-note, \.src-note, \.settings-prose\)\s*\{\s*margin-top:\s*var\(--space-2\)/,
-  );
-  assert.match(layout, /\.plan-pillars-form\s*\{\s*margin-top:\s*12px/);
+  assert.doesNotMatch(layout, /#page-settings\s*>\s*\.card\s*\{\s*margin-bottom:/);
+  assert.match(workspace, /\.plan-pillars-form\s*\{[^}]*display:\s*flex;[^}]*flex-direction:\s*column;[^}]*gap:\s*var\(--gap-card\);/);
 });
 
 test("shared records and disclosures have compact responsive contracts", () => {
@@ -140,15 +138,10 @@ test("analysis keeps selected evidence visible and labels it for people", () => 
   assert.doesNotMatch(source, />\s*\{row\.snapshotId\}\s*</);
 });
 
-test("mockup analysis stays interactive without server writes", () => {
-  const source = fs.readFileSync(
-    path.join(ROOT, "apps/web/components/live/workbench.tsx"),
-    "utf8",
-  );
-  assert.match(source, /const editable = writable \|\| fixturePreview/);
-  assert.match(source, /if \(fixturePreview\)\s*\{[\s\S]*?setSavedDocument\(document\)/);
-  assert.match(source, /csvProjection\(document\)/);
-  assert.match(source, /if \(fixturePreview\)\s*\{[\s\S]*?fromDocument\(preview as AnalysisDocument\)/);
+test("mockup analysis displays fixed data with editing and exports disabled", () => {
+  const source = fs.readFileSync(path.join(ROOT, "apps/web/components/live/workbench.tsx"), "utf8");
+  assert.match(source, /const editable = writable && !fixturePreview/);
+  assert.match(source, /disabled=\{fixturePreview \|\| isBusy\}/);
 });
 
 test("mobile Analysis stages fit four equal columns", () => {
@@ -213,7 +206,7 @@ test("integration controls identify their source", () => {
     "utf8",
   );
   assert.match(source, /aria-label=\{`\$\{t\("เปิดใช้งาน"\)\} \$\{sourceId\}`\}/);
-  assert.match(source, /disabled=\{!canConfigure \|\| !operational \|\| busy\}/);
+  assert.match(source, /disabled=\{simulate \|\| !canConfigure \|\| !operational \|\| busy\}/);
 });
 
 test("planned and retired sources cannot be toggled", () => {
@@ -226,19 +219,20 @@ test("planned and retired sources cannot be toggled", () => {
 
 test("settings uses compact panel gaps and readable prose", () => {
   const css = fs.readFileSync(
-    path.join(ROOT, "apps/web/public/assets/css/layout.css"),
+    path.join(ROOT, "apps/web/public/assets/css/layout-workspace.css"),
     "utf8",
   );
-  assert.match(css, /gap:\s*12px/);
+  assert.match(css, /#page-settings\s*\{[^}]*display:\s*flex;[^}]*gap:\s*var\(--gap-page\);/);
   assert.match(css, /\.settings-prose/);
   assert.match(css, /max-width:\s*75ch/);
 });
 
 test("mobile language and disclosure controls keep 44px targets", () => {
   const layout = read("layout.css");
+  const overview = read("layout-overview.css");
   assert.match(layout, /@media\s*\(max-width:\s*600px\)[\s\S]*?\.lang-toggle\s*\{[^}]*min-width:\s*44px;/);
   assert.match(layout, /@media\s*\(max-width:\s*600px\)[\s\S]*?\.compact-disclosure\s*>\s*summary\s*\{[^}]*min-height:\s*44px;/);
-  assert.match(layout, /@media\s*\(max-width:\s*600px\)[\s\S]*?\.overview-exports\s*>\s*\.btn\s*\{[^}]*min-height:\s*44px;/);
+  assert.match(overview, /@media\s*\(max-width:\s*600px\)[\s\S]*?\.overview-exports\s*>\s*\.btn\s*\{[^}]*min-height:\s*44px;/);
 });
 
 test("mobile item filters and detail disclosures keep 44px targets", () => {

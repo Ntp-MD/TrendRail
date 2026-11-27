@@ -99,7 +99,7 @@ export default async function TermsPage({
         <span className="term-rank-num" aria-hidden="true">
           {index + 1}
         </span>
-        <span className="term-rank-main">
+        <span className="stack stack-xs">
           <span className="term-rank-word">{row.word}</span>
           <span className="term-rank-bar" aria-hidden="true">
             <span style={{ width: `${Math.round((row.count / maxCount) * 100)}%` }} />

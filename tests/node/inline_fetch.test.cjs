@@ -330,3 +330,113 @@ test("a saved profile cannot queue work for a source outside the picker", async 
   assert.equal((await actions.enqueueFetch(null, form)).field, "sources");
   assert.equal(calls.jobs.length, 0);
 });
+
+test("a profile with keywords and inline sources dispatches inline via after()", async () => {
+  const calls = { jobs: [], inline: [] };
+  const afterCallbacks = [];
+  const form = new FormData();
+  const actions = load("apps/web/app/live/actions.ts", {
+    "@/lib/data/live": {
+      listProfiles: async () => [
+        { id: "kw-profile", keywords: ["lunch", "coffee"], sources: ["youtube"] },
+      ],
+    },
+    "@/lib/data/search-sources": { getSearchSources: async () => ({ pickerList: [{ key: "youtube" }] }) },
+    "next/cache": { revalidatePath: () => {} },
+    "next/navigation": {
+      redirect: (url) => {
+        throw new Error(`REDIRECT:${url}`);
+      },
+    },
+    "next/server": {
+      after: (callback) => {
+        afterCallbacks.push(callback);
+      },
+    },
+    "@/lib/collect/run-fetch": {
+      runInlineFetch: async (scopeIn) => {
+        calls.inline.push(scopeIn);
+      },
+    },
+    "@/lib/data/jobs": {
+      createFetchJob: async (payload) => {
+        calls.jobs.push(payload);
+        return 52;
+      },
+    },
+    "@/lib/log-event": { logEvent: () => {} },
+    "@/lib/agent/devices": { assertDeviceForSession: async () => {} },
+    "@/lib/agent/config": { isDeviceAgentEnabled: () => false },
+    "@/lib/agent/scope": { validateDeviceScope: () => ({ ok: true }) },
+    "@/lib/supabase/server": {
+      supabaseAdmin: () => ({
+        from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => null }) }) }),
+      }),
+    },
+    "@/lib/toast": { flashToast: async () => {} },
+    "@/lib/variant": { assertWritable: () => {} },
+    "@/lib/workspaces/scoped": {
+      requireWorkspacePermission: async () => {},
+      writeScope: async () => ({ workspaceId: WORKSPACE, ownerId: OWNER }),
+    },
+  });
+  form.set("profile", "kw-profile");
+  form.set("fresh", "7");
+
+  await assert.rejects(actions.enqueueFetch(null, form), /REDIRECT:\/live\?job=52/);
+  assert.equal(calls.jobs[0].profile_id, "kw-profile");
+  assert.equal(afterCallbacks.length, 1);
+  await afterCallbacks[0]();
+  assert.equal(calls.inline.length, 1);
+  assert.deepEqual(calls.inline[0].keywords, ["lunch", "coffee"]);
+  assert.equal(calls.inline[0].profileId, "kw-profile");
+});
+
+test("multi-keyword inline fetch merges each keyword and hands mixed Playwright sources back to queued", async () => {
+  const seen = [];
+  const merged = [];
+  const { patches, mocks } = deps({ mergeResult: { added: 1, duplicates: 0, errors: [] } });
+  mocks["./sources"] = {
+    collectYoutube: async (kw) => {
+      seen.push(["youtube", kw]);
+      return { items: [{ url: `https://e.com/${kw}`, title: kw }], errors: [] };
+    },
+    collectGnews: async () => ({ items: [], errors: [] }),
+    collectGoogleTrends: async (kw) => {
+      seen.push(["google_trends", kw]);
+      return { items: [{ url: `https://trends/${kw}`, title: kw }], errors: [] };
+    },
+    collectWikipedia: async () => ({ items: [], errors: [] }),
+  };
+  mocks["./merge"] = {
+    mergeItems: async (items, kw) => {
+      merged.push([kw, items.length]);
+      return { added: items.length, duplicates: 0, errors: [] };
+    },
+  };
+
+  await loadRunner(mocks).runInlineFetch({
+    ...scope,
+    q: "lunch",
+    keywords: ["lunch", "*"],
+    profileId: "kw-profile",
+    sources: ["youtube", "google_trends", "tiktok"],
+  });
+
+  assert.deepEqual(seen, [
+    ["youtube", "lunch"],
+    ["google_trends", "lunch"],
+    ["google_trends", "*"],
+  ]);
+  assert.deepEqual(merged, [
+    ["lunch", 2],
+    ["*", 1],
+  ]);
+  const final = patches[patches.length - 1];
+  assert.equal(final.body.status, "queued");
+  assert.deepEqual(final.body.payload, {
+    profile_id: "kw-profile",
+    sources: ["tiktok"],
+    max_age_days: 30,
+  });
+});

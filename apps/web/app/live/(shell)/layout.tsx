@@ -95,13 +95,15 @@ export default async function LiveLayout({ children }: { children: ReactNode }) 
           after first paint (measured CLS on /live/items and Settings in the production build). */}
       <link rel="stylesheet" href="/assets/css/layout-items.css" />
       <link rel="stylesheet" href="/assets/css/layout-analysis.css" />
+      <link rel="stylesheet" href="/assets/css/layout-overview.css" />
+      <link rel="stylesheet" href="/assets/css/layout-workspace.css" />
       <a className="skip-link" href="#live-content">
         Skip to content
       </a>
       <div className="app">
         <Sidebar counts={counts} writable={showManagementLinks} />
         <main className="main" id="top">
-          <div className="topbar">
+          <header className="topbar">
             <div className="topbar-heading">
               <Suspense fallback={<h1>TrendRail</h1>}>
                 <PageTitle />
@@ -153,7 +155,7 @@ export default async function LiveLayout({ children }: { children: ReactNode }) 
                 />
               )}
             </div>
-          </div>
+          </header>
           <MobileNav writable={showManagementLinks} collectionEntry={collectionEntry} />
           <ToastHost toast={toast} />
           <Onboarding accountId={accountId ?? workspaceContext.accountId} />

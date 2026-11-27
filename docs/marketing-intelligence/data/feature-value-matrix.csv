@@ -1,0 +1,45 @@
+﻿feature_id,name,status,customer_value_1_5,cost_to_serve_1_5,packaging_potential_1_5,tier_fit,note
+F-01,Email/password sign-in,WORKING,5,1,2,All (core),Core access
+F-02,Google sign-in,PARTIAL,2,1,2,All,Observed disabled
+F-03,Invite-only access,WORKING,5,1,2,All (core),Core
+F-04,Password reset,WORKING,3,1,2,All,Self-service
+F-05,Thai/English UI,WORKING,4,1,2,All,Table stakes
+F-06,Light/dark theme,WORKING,2,1,2,All,Table stakes
+F-07,Workspaces 3+2,WORKING,5,1,2,All (core),Tenant model
+F-08,Workspace switcher,WORKING,4,1,2,Starter,Agency fit
+F-09,Roles and permissions,WORKING,5,1,3,Team/Agency,Agency fit
+F-10,Workspace invites,WORKING,4,1,2,Starter,Team fit
+F-11,Client share links,WORKING,5,1,4,Team/Agency,Agency differentiator
+F-12,Workspace lifecycle,WORKING,3,1,2,All,Admin
+F-13,Source registry/picker,WORKING,4,1,2,Starter,Transparency
+F-14,Source health/connections,WORKING,4,1,2,Starter,Trust
+F-15,BYOK/session setup,WORKING,4,1,2,Starter,Conditional
+F-16,Availability limits,WORKING,3,1,2,All,Trust
+F-17,Search Now,WORKING,5,1,5,All (core),Core
+F-18,Job queue/progress,WORKING,5,1,2,Starter,Core
+F-19,YouTube search,WORKING,4,1,2,Starter,Core source
+F-20,Google News RSS,WORKING,4,1,2,Starter,Core source
+F-21,Web search (Agent Reach),WORKING,3,1,2,All,Conditional
+F-22,Google Trends TH,WORKING,4,1,2,Starter,Qualified
+F-23,Wikipedia TH,WORKING,3,1,2,All,Qualified
+F-24,TikTok search,PARTIAL,4,4,3,Team/Agency,Worker/session
+F-25,Facebook Ads Library,PARTIAL,4,4,3,Team/Agency,Fragile; ToS risk
+F-26,TikTok Ads/Creative Center,PARTIAL,4,4,3,Team/Agency,Fragile; no official API
+F-27,GDELT collector,BLOCKED,2,3,2,All,429
+F-28,Overview dashboard,WORKING,4,1,2,Starter,Orientation
+F-29,Items table,WORKING,5,1,5,All (core),Core
+F-30,Item detail/edit,WORKING,4,1,2,Starter,Data quality
+F-31,Archive/trash/restore,WORKING,4,1,2,Starter,Safety
+F-32,New-since/mark read,WORKING,3,1,2,All,Habit
+F-33,Terms/tracked keywords,WORKING,4,1,2,Starter,Insight
+F-34,Ads view,WORKING,4,1,2,Starter,Display only
+F-35,CSV import/export,WORKING,3,1,2,Starter,Escape hatch
+F-36,Analysis workbench,WORKING,5,1,5,All (core),Differentiator
+F-37,AI conclusion/SWOT,WORKING,4,3,3,Team/Agency,Conditional; quota
+F-38,AI content drafts,WORKING,4,3,3,Team/Agency,Conditional
+F-39,Content plan,WORKING,4,1,4,Team/Agency,Workflow
+F-40,Client share summary,WORKING,5,1,5,All (core),Differentiator
+F-41,Settings hub,WORKING,3,1,2,All,Admin
+F-42,Usage/quota/limits,WORKING,3,1,2,All,Trust
+F-43,Device agent,DISABLED,2,5,2,All,Not sellable
+F-44,Variants/health,WORKING,1,1,2,All,Internal

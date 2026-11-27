@@ -2,6 +2,7 @@ import Link from "next/link";
 import { type Summary, sourceLabel } from "@/lib/data/live";
 import { type Lang, tr, trTemplate } from "@/lib/i18n";
 import type { Item } from "@/lib/types";
+import { appVariant } from "@/lib/variant";
 import { SourceIcon } from "./source-icon";
 
 export function OverviewBrief({
@@ -12,6 +13,8 @@ export function OverviewBrief({
   filters,
   scoped,
   collect,
+  businessProfile,
+  preview = false,
   lang,
 }: {
   data: Summary;
@@ -21,21 +24,58 @@ export function OverviewBrief({
   filters: string;
   scoped: boolean;
   collect: boolean;
+  businessProfile?: {
+    business_name?: string;
+    products?: string;
+    competitors?: string | null;
+  } | null;
+  preview?: boolean;
   lang: Lang;
 }) {
   const t = (copy: string) => tr(lang, copy);
   const number = new Intl.NumberFormat(lang);
   const compact = new Intl.NumberFormat(lang, { notation: "compact", maximumFractionDigits: 1 });
   const saved = Date.parse(latest?.created_at ?? "");
+  const askPlaceholder = businessProfile?.competitors?.trim()
+    ? trTemplate(lang, "เช่น ข้อเสนอของ {competitors} ต่างจากเราอย่างไร?", {
+        competitors: businessProfile.competitors.trim(),
+      })
+    : businessProfile?.products?.trim()
+      ? trTemplate(lang, "เช่น คู่แข่งตั้งราคาหรือโปรสำหรับ {products} อย่างไร?", {
+          products: businessProfile.products.trim(),
+        })
+      : t("เช่น คู่แข่งในย่านตั้งราคาโปรอย่างไร?");
   return (
     <section className="overview-brief" aria-labelledby="brief-title">
       <div className="brief-toolbar">
         <span>{filters}</span>
+        <Link href="/live/analysis">{t("วิเคราะห์")}</Link>
         <a href="#overview-filters">{t("ตัวกรอง")}</a>
         {collect && (
           <a className="brief-collect" href="#overview-collect">
             {t("เก็บข้อมูล")} <span aria-hidden="true">↓</span>
           </a>
+        )}
+      </div>
+      <div className="brief-ask">
+        <span className="brief-ask-label">{t("เริ่มจากคำถามธุรกิจของคุณ")}</span>
+        {preview ? (
+          <Link className="btn btn-primary btn-sm" href="/live/analysis">
+            {t("เปิดตัวอย่างการวิเคราะห์ →")}
+          </Link>
+        ) : (
+          <form action="/live/analysis" method="get" className="brief-ask-form">
+            <input
+              type="text"
+              name="question"
+              maxLength={500}
+              placeholder={askPlaceholder}
+              aria-label={t("คำถามที่ต้องการวิเคราะห์")}
+            />
+            <button type="submit" className="btn btn-primary btn-sm">
+              {t("เริ่มวิเคราะห์ →")}
+            </button>
+          </form>
         )}
       </div>
       <div className="brief-surface">
@@ -46,7 +86,12 @@ export function OverviewBrief({
                 {t(data.sampled ? "บันทึกล่าสุดในชุดตัวอย่าง" : "รายการที่เก็บล่าสุด")}
               </p>
               <h2 id="brief-title">
-                <a href={latest.url} title={latest.title} target="_blank" rel="noopener noreferrer">
+                <a
+                  href={appVariant() === "mockup" ? undefined : latest.url}
+                  title={latest.title}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
                   {latest.title}
                 </a>
               </h2>
@@ -63,7 +108,7 @@ export function OverviewBrief({
               </p>
               <a
                 className="brief-action"
-                href={latest.url}
+                href={appVariant() === "mockup" ? undefined : latest.url}
                 target="_blank"
                 rel="noopener noreferrer"
               >

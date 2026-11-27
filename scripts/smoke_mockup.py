@@ -11,6 +11,7 @@ browser dependency installed (the CI test job installs dev tools only).
 
 import argparse
 from pathlib import Path
+from urllib.parse import urlsplit
 
 PAGES = [
     ("/live", "#page-overview", "153"),
@@ -34,9 +35,23 @@ def run(base: str, out: Path) -> list[str]:
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True)
         ctx = browser.new_context(viewport={"width": 1440, "height": 900})
+        origin = urlsplit(base)
+
+        def allow_fixture_request(route):
+            request = route.request
+            target = urlsplit(request.url)
+            if (
+                (target.scheme, target.netloc) != (origin.scheme, origin.netloc)
+                or target.path.startswith("/api/")
+                or request.method not in {"GET", "HEAD"}
+            ):
+                errors.append(f"blocked mockup request: {request.method} {target.path}")
+                route.abort()
+                return
+            route.continue_()
+
+        ctx.route("**/*", allow_fixture_request)
         page = ctx.new_page()
-        requests = []
-        page.on("request", lambda r: requests.append(r.url))
         for path, selector, expect_text in PAGES:
             try:
                 # Dev server compiles each route on first visit; retry the goto so a
@@ -61,9 +76,6 @@ def run(base: str, out: Path) -> list[str]:
                 print(f"ok {path}")
             except Exception as exc:  # noqa: BLE001
                 errors.append(f"{path}: {exc}")
-        backend = [u for u in requests if "supabase.co" in u or "/api/" in u]
-        if backend:
-            errors.append(f"mockup called backend: {backend[:3]}")
         ctx.close()
         browser.close()
 

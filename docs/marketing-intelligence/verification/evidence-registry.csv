@@ -1,0 +1,51 @@
+﻿evidence_id,type,source,locator,observed_at,confidence,supports,notes
+E-001,repo,README.md,Product overview and deployments,2026-11-27,high,All product docs,"Manual, on-demand product"
+E-002,repo,docs/architecture.md,"System shape, variants, collection, auth, workers",2026-11-27,high,"Product, diagrams",Canonical architecture
+E-003,repo,docs/db.md,"Schema, RLS, limits, AI outputs, device tables",2026-11-27,high,"Product, rules",Schema history
+E-004,repo,docs/deploy.md,"Variants, env, CI, deployment",2026-11-27,high,"Product, ops",No deploy step in CI
+E-005,repo,package.json,Scripts and stack,2026-11-27,high,"Product, verification",Node 22
+E-006,repo,apps/web/lib/data/sources.ts,Source registry and modes,2026-11-27,high,F-13..F-27,Inline vs playwright vs planned
+E-007,repo,apps/web/lib/collect/run-fetch.ts,Inline runner and worker handoff,2026-11-27,high,"F-17,F-18",after() + lease
+E-008,repo,apps/web/lib/collect/sources.ts,YouTube/GNews/Trends/Wikipedia collectors,2026-11-27,high,"F-19,F-20,F-22,F-23",Native fetches
+E-009,repo,apps/web/lib/collect/agent-reach.ts,Signed web search function,2026-11-27,high,F-21,Service-role signing
+E-010,repo,apps/web/lib/workspaces/limits.ts,3 owned + 2 shared; no paid plan,2026-11-27,high,"F-07,F-42",Code comment
+E-011,repo,apps/web/lib/workspaces/permissions.ts,Roles and permissions,2026-11-27,high,F-09,7 delegable
+E-012,repo,apps/web/lib/workspaces/rules.ts,"Limits, expiry, permission catalog",2026-11-27,high,"F-09,F-10",SQL mirrored
+E-013,repo,apps/web/lib/ai/quota.ts,20 calls/day/workspace,2026-11-27,high,"F-37,F-42",Usage row
+E-014,repo,apps/web/lib/ai/provider.ts,Gemini + fallback + 15s timeout,2026-11-27,high,"F-37,F-38",Default model Gemini 3.1 Flash Lite
+E-015,repo,apps/web/lib/data/usage.ts,Workspace byte-footprint bar,2026-11-27,high,F-42,Not billing
+E-016,repo,apps/web/app/share/[token]/page.tsx,Read-only client share,2026-11-27,high,"F-11,F-40",Token + expiry
+E-017,repo,apps/web/components/live/workbench.tsx,"Analysis canvas, evidence, revisions",2026-11-27,high,F-36,Manual analysis
+E-018,repo,apps/web/app/live/(shell)/plan/page.tsx,Strategy/pillars/calendar plan,2026-11-27,high,F-39,"Content plan, not billing"
+E-019,repo,apps/web/app/live/(shell)/ideas/page.tsx,AI content drafts from findings,2026-11-27,high,F-38,Quota applies
+E-020,repo,apps/web/app/live/(shell)/terms/page.tsx,Ranked terms and tracked keywords,2026-11-27,high,F-33,Extraction quality varies
+E-021,repo,apps/web/app/live/(shell)/ads/page.tsx,Collected ads view,2026-11-27,high,F-34,Supply fragile
+E-022,repo,apps/web/app/live/(shell)/settings/page.tsx,Settings sections,2026-11-27,high,F-41,Owner-only sections
+E-023,repo,apps/web/proxy.ts,Variant/auth gate and logging,2026-11-27,high,"F-03,F-44",Fail closed
+E-024,repo,apps/web/lib/auth/app-access.ts,Owner/membership gate,2026-11-27,high,F-03,Invite-only
+E-025,repo,apps/web/app/login/page.tsx,"Login hero, reset, invite copy",2026-11-27,high,"F-01,F-04,claims",Google unavailable
+E-026,repo,apps/web/next.config.ts,Rewrite / to /live,2026-11-27,high,"SEO, conversion",Login-first /
+E-027,repo,supabase/migrations/,Schema history and tables,2026-11-27,high,"Product, ERD",Append-only
+E-028,repo,docs/db.md + backend/device_agent,Device agent runtime and tables,2026-11-27,high,F-43,Disabled in prod
+E-029,test,node --test tests/node/*.test.cjs,684 pass / 1 skip / 0 fail,2026-11-27,high,Verification,Current run
+E-030,test,python -m unittest discover -s tests/python,398 pass,2026-11-27,high,Verification,One prior flake WinError 10053
+E-031,test,npm run build,Web + worker build pass,2026-11-27,high,Verification,Current run
+E-032,test,npm run audit:mockup,"11 routes ok, errors=[]",2026-11-27,high,Verification,Current run
+E-033,runtime,https://trendrail.vercel.app/,"Login page, title, metadata",2026-11-27,high,"SEO, claims",OG metadata present
+E-034,runtime,https://trendrail.vercel.app/robots.txt,404,2026-11-27,high,SEO,Missing
+E-035,runtime,https://trendrail.vercel.app/sitemap.xml,404,2026-11-27,high,SEO,Missing
+E-036,runtime,https://trendrail.vercel.app/llms.txt,404,2026-11-27,high,SEO/AI,Missing
+E-037,runtime,https://www.facebook.com/ads/library/,403 anonymous,2026-11-27,high,F-25,No session
+E-038,runtime,TikTok Creative Center top_ads API,code 40101 no permission,2026-11-27,high,F-26,No session
+E-039,runtime,Google Trends explore API,429,2026-11-27,high,F-22,Needs cookie/paid API
+E-040,runtime,https://trends.google.com/trending/rss?geo=TH,200 XML,2026-11-27,high,F-22,Official RSS works
+E-041,web,DataReportal Digital 2026 Thailand,67.8M internet; 56.6M social,2025-11-08,high,Market sizing,Public report
+E-042,web,OSMEP via Bank of Thailand Q4 2025,3.31M SMEs; 13.65M employed,2026-03-17,high,Market sizing,Public PDF
+E-043,web,Brand24 pricing page,$199-$599 annual; $249-$699 monthly,2026-11-27,high,Competitors,Public page
+E-044,web,Awario pricing via public roundups,$29-$249 annual,2026-11-26,medium,Competitors,Verify at source
+E-045,web,Mention pricing via public roundups,~$599/mo annual,2026-10-06,medium,Competitors,Verify
+E-046,web,Meta Ad Library API documentation/roundups,Commercial ads only EU/UK; political worldwide,2026-11-19,high,F-25,No spend for commercial
+E-047,web,Google Ads Transparency analysis,No official commercial API,2026-11-09,high,F-25/F-26,Internal RPC undocumented
+E-048,repo,git rev-parse HEAD,530ebebd4d30d278a1e1cafdc12a4cd8ab38411c,2026-11-27,high,Verification,Dirty working tree
+E-049,owner,Audit instructions,"Read-only, full package",2026-11-27,high,Scope,This task
+E-050,inference,This audit,"20/85 readiness, hypotheses",2026-11-27,medium,All analysis,Not customer-validated

@@ -199,59 +199,61 @@ export async function WorkspaceAdmin({
                       <td>{membership.name}</td>
                       <td>{membership.isOwner ? "owner" : (membership.roleName ?? "member")}</td>
                       <td>
-                        {membership.workspaceId === workspace.workspaceId
-                          ? tr(lang, "กำลังใช้งาน")
-                          : ""}
-                        {membership.isOwner ? (
-                          <>
+                        <div className="row-actions">
+                          {membership.workspaceId === workspace.workspaceId ? (
+                            <span>{tr(lang, "กำลังใช้งาน")}</span>
+                          ) : null}
+                          {membership.isOwner ? (
+                            <>
+                              <ConfirmForm
+                                action={archiveOwnedWorkspace}
+                                className="cluster cluster-sm"
+                                title={tr(lang, "เก็บถาวร workspace")}
+                                message={tr(
+                                  lang,
+                                  "workspace นี้จะถูกซ่อนจากการใช้งานและคืนโควตาเจ้าของ คุณสามารถกู้คืนภายหลังได้",
+                                )}
+                                confirmLabel={tr(lang, "เก็บถาวร")}
+                              >
+                                <input type="hidden" name="id" value={membership.workspaceId} />
+                                <button className="mini-btn danger" type="submit">
+                                  {tr(lang, "เก็บถาวร")}
+                                </button>
+                              </ConfirmForm>
+                              <ConfirmForm
+                                action={deleteWorkspace}
+                                className="cluster cluster-sm"
+                                title={tr(lang, "ลบ workspace ถาวร")}
+                                message={tr(
+                                  lang,
+                                  "การลบ workspace นี้จะลบรายการ สมาชิก คำเชิญ และลิงก์แชร์ทั้งหมดอย่างถาวรและกู้คืนไม่ได้",
+                                )}
+                                confirmLabel={tr(lang, "ลบตลอดไป")}
+                              >
+                                <input type="hidden" name="id" value={membership.workspaceId} />
+                                <button className="mini-btn danger" type="submit">
+                                  {tr(lang, "ลบตลอดไป")}
+                                </button>
+                              </ConfirmForm>
+                            </>
+                          ) : (
                             <ConfirmForm
-                              action={archiveOwnedWorkspace}
-                              className="inline-form"
-                              title={tr(lang, "เก็บถาวร workspace")}
+                              action={leaveWorkspace}
+                              className="cluster cluster-sm"
+                              title={tr(lang, "ออกจาก workspace")}
                               message={tr(
                                 lang,
-                                "workspace นี้จะถูกซ่อนจากการใช้งานและคืนโควตาเจ้าของ คุณสามารถกู้คืนภายหลังได้",
+                                "คุณจะหมดสิทธิ์เข้าถึง workspace นี้ และต้องได้รับคำเชิญใหม่หากต้องการเข้าร่วมอีกครั้ง",
                               )}
-                              confirmLabel={tr(lang, "เก็บถาวร")}
+                              confirmLabel={tr(lang, "ออก")}
                             >
                               <input type="hidden" name="id" value={membership.workspaceId} />
                               <button className="mini-btn danger" type="submit">
-                                {tr(lang, "เก็บถาวร")}
+                                {tr(lang, "ออก")}
                               </button>
                             </ConfirmForm>
-                            <ConfirmForm
-                              action={deleteWorkspace}
-                              className="inline-form"
-                              title={tr(lang, "ลบ workspace ถาวร")}
-                              message={tr(
-                                lang,
-                                "การลบ workspace นี้จะลบรายการ สมาชิก คำเชิญ และลิงก์แชร์ทั้งหมดอย่างถาวรและกู้คืนไม่ได้",
-                              )}
-                              confirmLabel={tr(lang, "ลบตลอดไป")}
-                            >
-                              <input type="hidden" name="id" value={membership.workspaceId} />
-                              <button className="mini-btn danger" type="submit">
-                                {tr(lang, "ลบตลอดไป")}
-                              </button>
-                            </ConfirmForm>
-                          </>
-                        ) : (
-                          <ConfirmForm
-                            action={leaveWorkspace}
-                            className="inline-form"
-                            title={tr(lang, "ออกจาก workspace")}
-                            message={tr(
-                              lang,
-                              "คุณจะหมดสิทธิ์เข้าถึง workspace นี้ และต้องได้รับคำเชิญใหม่หากต้องการเข้าร่วมอีกครั้ง",
-                            )}
-                            confirmLabel={tr(lang, "ออก")}
-                          >
-                            <input type="hidden" name="id" value={membership.workspaceId} />
-                            <button className="mini-btn danger" type="submit">
-                              {tr(lang, "ออก")}
-                            </button>
-                          </ConfirmForm>
-                        )}
+                          )}
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -397,7 +399,7 @@ export async function WorkspaceAdmin({
                         {member.isOwner ? (
                           "owner"
                         ) : canManageMembers && member.roleId ? (
-                          <form action={changeWorkspaceMemberRole} className="inline-form">
+                          <form action={changeWorkspaceMemberRole} className="cluster cluster-sm">
                             <input type="hidden" name="userId" value={member.userId} />
                             <select name="roleId" defaultValue={member.roleId} aria-label="role">
                               {roles.map((role) => (
@@ -745,7 +747,7 @@ export async function WorkspaceAdmin({
     </>
   );
   return preview ? (
-    <fieldset disabled style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
+    <fieldset disabled className="fieldset-stack">
       {content}
     </fieldset>
   ) : (

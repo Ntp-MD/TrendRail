@@ -14,19 +14,10 @@ import db
 ROOT = Path(__file__).resolve().parent.parent
 
 
-STATIC = ROOT / "legacy"
-
-
-APP = STATIC / "app"
-
-
-LIVE = STATIC / "live"
-
-
 DATA = ROOT / "data"
 
 
-ASSETS = STATIC / "assets"
+ASSETS = DATA / "assets"
 
 
 ITEMS_FILE = DATA / "items.json"
@@ -99,7 +90,7 @@ def now_iso() -> str:
 
 def ensure_data() -> None:
     DATA.mkdir(exist_ok=True)
-    ASSETS.mkdir(exist_ok=True)
+    ASSETS.mkdir(parents=True, exist_ok=True)
     for path, empty in (
         (ITEMS_FILE, []),
         (INDEX_FILE, {}),

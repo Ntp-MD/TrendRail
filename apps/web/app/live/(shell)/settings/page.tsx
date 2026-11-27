@@ -238,25 +238,31 @@ export default async function SettingsPage({
     });
   }
 
+  const systemOwner = isOwner(accountId);
   const workspaceRole = workspaceContext?.workspace
     ? workspaceContext.workspace.isOwner
-      ? "Workspace owner"
-      : (workspaceContext.workspace.roleName ?? "Member")
+      ? tr(lang, "เจ้าของพื้นที่ทำงาน")
+      : tr(lang, workspaceContext.workspace.roleName ?? "สมาชิก")
     : null;
-  const ownerLabel = isOwner(accountId)
-    ? "Owner"
-    : (workspaceRole ?? (accountEmail !== "—" ? "Invited member" : "—"));
+  const ownerLabel = systemOwner
+    ? tr(lang, "เจ้าของระบบ")
+    : (workspaceRole ?? (accountEmail !== "—" ? tr(lang, "สมาชิกที่ได้รับเชิญ") : "—"));
 
   const businessUpdatedLabel = ((): string | null => {
     if (!businessUpdatedAt) return null;
     const parsed = new Date(businessUpdatedAt);
     if (Number.isNaN(parsed.getTime())) return null;
-    return parsed.toLocaleString("th-TH", { dateStyle: "medium", timeStyle: "short" });
+    return parsed.toLocaleString(lang === "th" ? "th-TH" : "en-GB", {
+      dateStyle: "medium",
+      timeStyle: "short",
+    });
   })();
 
   return (
     <section className="page active" id="page-settings">
-      <h2 className="visually-hidden">Settings</h2>
+      <h2 className="visually-hidden">
+        <T th="ตั้งค่า" />
+      </h2>
       <SettingsNav
         activeSection={section}
         showDevices={deviceAgentEnabled || (!preview && devices.length > 0)}
@@ -266,51 +272,75 @@ export default async function SettingsPage({
         <>
           <div className="card account-card" id="account">
             <div className="card-head">
-              <h3>Account</h3>
-              <span className="chart-note">Read-only</span>
+              <h3>
+                <T th="บัญชี" />
+              </h3>
+              <span className="chart-note">
+                <T th="อ่านอย่างเดียว" />
+              </span>
             </div>
             <div className="account-grid">
               <div>
-                <span className="account-label">Name</span>
+                <span className="account-label">
+                  <T th="ชื่อผู้ใช้" />
+                </span>
                 <div className="account-value">{accountName}</div>
               </div>
               <div>
-                <span className="account-label">Email</span>
+                <span className="account-label">
+                  <T th="อีเมล" />
+                </span>
                 <div className="account-value">{accountEmail}</div>
               </div>
               <div>
-                <span className="account-label">Access</span>
+                <span className="account-label">
+                  <T th="สิทธิ์เข้าถึง" />
+                </span>
                 <div className="account-value">{ownerLabel}</div>
               </div>
             </div>
             <p className="account-note">
-              {ownerLabel === "Owner"
-                ? "You own this workspace and its data."
-                : "Invited members share this workspace and its data."}
+              {systemOwner ? (
+                <T th="คุณเป็นเจ้าของพื้นที่ทำงานและข้อมูลทั้งหมด" />
+              ) : (
+                <T th="สมาชิกที่ได้รับเชิญจะใช้พื้นที่ทำงานและข้อมูลนี้ร่วมกัน" />
+              )}
             </p>
           </div>
 
           <div className="card" id="password">
             <div className="card-head">
-              <h3>Sign-in password</h3>
-              <span className="chart-note">magic-link login is disabled</span>
+              <h3>
+                <T th="รหัสผ่านเข้าสู่ระบบ" />
+              </h3>
+              <span className="chart-note">
+                <T th="ปิดการเข้าสู่ระบบด้วย magic-link ชั่วคราว" />
+              </span>
             </div>
-            {sp.passwordSet ? <p className="chart-note">Password updated.</p> : null}
+            {sp.passwordSet ? (
+              <p className="chart-note">
+                <T th="อัปเดตรหัสผ่านแล้ว" />
+              </p>
+            ) : null}
             {sp.passwordError ? (
               <p className="chart-note">
-                {sp.passwordError === "confirm"
-                  ? "Passwords do not match."
-                  : sp.passwordError === "length"
-                    ? "Use at least 8 characters."
-                    : "Could not update the password. Try again."}
+                {sp.passwordError === "confirm" ? (
+                  <T th="รหัสผ่านทั้งสองช่องไม่ตรงกัน" />
+                ) : sp.passwordError === "length" ? (
+                  <T th="รหัสผ่านต้องยาวอย่างน้อย 8 ตัวอักษร" />
+                ) : (
+                  <T th="ไม่สามารถอัปเดตรหัสผ่านได้ กรุณาลองใหม่" />
+                )}
               </p>
             ) : null}
             {!writable ? (
-              <p className="account-note">Password changes are unavailable in the mockup.</p>
+              <p className="account-note">
+                <T th="ไม่สามารถเปลี่ยนรหัสผ่านในโหมดตัวอย่าง" />
+              </p>
             ) : null}
             <form action={updateOwnPassword} className="workspace-form">
               <label>
-                New password
+                <T th="รหัสผ่านใหม่" />
                 <input
                   name="password"
                   type="password"
@@ -321,7 +351,7 @@ export default async function SettingsPage({
                 />
               </label>
               <label>
-                Confirm password
+                <T th="ยืนยันรหัสผ่าน" />
                 <input
                   name="confirm"
                   type="password"
@@ -332,7 +362,7 @@ export default async function SettingsPage({
                 />
               </label>
               <SubmitButton pendingTh="กำลังบันทึก…" disabled={!writable}>
-                Save password
+                <T th="บันทึกรหัสผ่าน" />
               </SubmitButton>
             </form>
           </div>
@@ -342,7 +372,7 @@ export default async function SettingsPage({
       {section === "share" && !caps.manageShares && !preview ? (
         <div className="card">
           <div className="empty">
-            You do not have permission to manage share links in this workspace.
+            <T th="คุณไม่มีสิทธิ์จัดการลิงก์แชร์ในพื้นที่ทำงานนี้" />
           </div>
         </div>
       ) : null}
@@ -353,7 +383,7 @@ export default async function SettingsPage({
           workspace={displayedWorkspace}
           memberships={preview ? [SAMPLE_WORKSPACE] : (workspaceContext?.memberships ?? [])}
           accountId={workspaceContext?.accountId ?? null}
-          platformOwner={preview || isOwner(accountId)}
+          platformOwner={preview || systemOwner}
           generatedWorkspaceInvite={sp.workspaceInvite}
           generatedAccountInvite={sp.accountInvite}
           shareLink={sp.shareLink}
@@ -368,18 +398,30 @@ export default async function SettingsPage({
       {showsProfiles ? (
         <div className="card">
           <div className="card-head">
-            <h3>Profiles</h3>
-            <span className="chart-note">{profiles.length} saved</span>
+            <h3>
+              <T th="โปรไฟล์คำค้น" />
+            </h3>
+            <span className="chart-note">
+              {trTemplate(lang, "บันทึกไว้ {count} โปรไฟล์", { count: String(profiles.length) })}
+            </span>
           </div>
           {profiles.length ? (
             <div className="tbl-scroll">
               <table>
                 <thead>
                   <tr>
-                    <th scope="col">Profile</th>
-                    <th scope="col">Keywords</th>
-                    <th scope="col">Sources</th>
-                    <th scope="col">Actions</th>
+                    <th scope="col">
+                      <T th="โปรไฟล์" />
+                    </th>
+                    <th scope="col">
+                      <T th="คีย์เวิร์ดหลัก" />
+                    </th>
+                    <th scope="col">
+                      <T th="แหล่งข่าว" />
+                    </th>
+                    <th scope="col">
+                      <T th="การจัดการ" />
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
@@ -400,7 +442,7 @@ export default async function SettingsPage({
                           ) : null}
                           {preview ? (
                             <button className="mini-btn danger" type="button" disabled>
-                              Delete
+                              <T th="ลบ" />
                             </button>
                           ) : (
                             <ConfirmForm
@@ -414,7 +456,7 @@ export default async function SettingsPage({
                               confirmLabel={tr(lang, "ลบ")}
                             >
                               <button className="mini-btn danger" type="submit">
-                                Delete
+                                <T th="ลบ" />
                               </button>
                             </ConfirmForm>
                           )}
@@ -426,7 +468,9 @@ export default async function SettingsPage({
               </table>
             </div>
           ) : (
-            <div className="empty">No profiles yet.</div>
+            <div className="empty">
+              <T th="ยังไม่มีโปรไฟล์คำค้น" />
+            </div>
           )}
 
           <form
@@ -435,15 +479,19 @@ export default async function SettingsPage({
             hidden={!caps.manageSources && !preview}
           >
             <label>
-              Profile name
-              <input name="name" placeholder="e.g. ITOPPLUS" required disabled={preview} />
+              <T th="ชื่อโปรไฟล์" />
+              <input name="name" placeholder={tr(lang, "เช่น ITOPPLUS")} required disabled={preview} />
             </label>
             <label>
-              Keywords
-              <input name="keywords" placeholder="comma separated" disabled={preview} />
+              <T th="คีย์เวิร์ดหลัก" />
+              <input
+                name="keywords"
+                placeholder={tr(lang, "คั่นด้วยเครื่องหมายจุลภาค (,)")}
+                disabled={preview}
+              />
             </label>
             <label>
-              Sources
+              <T th="แหล่งข่าว" />
               <input
                 name="sources"
                 placeholder="youtube, gnews, web, google_trends, wikipedia"
@@ -451,7 +499,7 @@ export default async function SettingsPage({
               />
             </label>
             <SubmitButton pendingTh="กำลังบันทึก…" disabled={preview}>
-              Save profile
+              <T th="บันทึกโปรไฟล์" />
             </SubmitButton>
           </form>
           <p className="src-detail src-note settings-prose">
@@ -465,44 +513,60 @@ export default async function SettingsPage({
       {showsBusiness ? (
         <div className="card" id="business-profile">
           <div className="card-head">
-            <h3>Business profile</h3>
+            <h3>
+              <T th="ข้อมูลธุรกิจ" />
+            </h3>
             <span className="chart-note">
-              {preview
-                ? "ข้อมูลตัวอย่าง"
-                : businessProfile
-                  ? businessUpdatedLabel
-                    ? `อัปเดตล่าสุด ${businessUpdatedLabel}`
-                    : "บันทึกแล้ว"
-                  : "ยังไม่บันทึก"}
+              {preview ? (
+                <T th="ข้อมูลตัวอย่าง" />
+              ) : businessProfile ? (
+                businessUpdatedLabel ? (
+                  `${tr(lang, "อัปเดตล่าสุด")} ${businessUpdatedLabel}`
+                ) : (
+                  <T th="บันทึกแล้ว" />
+                )
+              ) : (
+                <T th="ยังไม่บันทึก" />
+              )}
             </span>
           </div>
           {!businessProfile ? (
             <p className="account-note">
-              AI จะเก่งขึ้นมากถ้าบอกมันว่าคุณขายอะไร — กรอกข้อมูลธุรกิจไว้ตรงนี้ สักข้อก็พอ
+              <T th="AI จะเก่งขึ้นมากถ้าบอกมันว่าคุณขายอะไร — กรอกข้อมูลธุรกิจไว้ตรงนี้ สักข้อก็พอ" />
             </p>
           ) : null}
           {!caps.manageItems && !preview ? (
             businessProfile ? (
               <div className="account-grid">
                 <div>
-                  <span className="account-label">ชื่อธุรกิจ</span>
+                  <span className="account-label">
+                    <T th="ชื่อธุรกิจ" />
+                  </span>
                   <div className="account-value">{businessProfile.business_name || "—"}</div>
                 </div>
                 <div>
-                  <span className="account-label">สินค้า/บริการ</span>
+                  <span className="account-label">
+                    <T th="สินค้า/บริการ" />
+                  </span>
                   <div className="account-value">{businessProfile.products || "—"}</div>
                 </div>
                 <div>
-                  <span className="account-label">กลุ่มเป้าหมาย</span>
+                  <span className="account-label">
+                    <T th="กลุ่มเป้าหมาย" />
+                  </span>
                   <div className="account-value">{businessProfile.audience || "—"}</div>
                 </div>
                 <div>
-                  <span className="account-label">เป้าหมาย</span>
+                  <span className="account-label">
+                    <T th="เป้าหมาย" />
+                  </span>
                   <div className="account-value">{businessProfile.goals || "—"}</div>
                 </div>
               </div>
             ) : (
-              <p className="account-note">สิทธิ์ไม่พอ — ต้องเป็น Editor ขึ้นไปจึงจะแก้ไขข้อมูลธุรกิจได้</p>
+              <p className="account-note">
+                <T th="สิทธิ์ไม่พอ — ต้องเป็น Editor ขึ้นไปจึงจะแก้ไขข้อมูลธุรกิจได้" />
+              </p>
             )
           ) : null}
           <form
@@ -511,74 +575,74 @@ export default async function SettingsPage({
             hidden={!caps.manageItems && !preview}
           >
             <label>
-              ชื่อธุรกิจ
+              <T th="ชื่อธุรกิจ" />
               <input
                 name="business_name"
                 maxLength={200}
-                placeholder="เช่น ร้านกาแฟสเปเชียลตี้"
+                placeholder={tr(lang, "เช่น ร้านกาแฟสเปเชียลตี้")}
                 defaultValue={businessProfile?.business_name ?? ""}
                 disabled={preview}
               />
             </label>
             <label>
-              สินค้า/บริการ
+              <T th="สินค้า/บริการ" />
               <textarea
                 name="products"
                 rows={2}
                 maxLength={500}
-                placeholder="เช่น กาแฟสเปเชียลตี้ใจกลางเมือง"
+                placeholder={tr(lang, "เช่น ร้านกาแฟสเปเชียลตี้ใจกลางเมือง")}
                 defaultValue={businessProfile?.products ?? ""}
                 disabled={preview}
               />
             </label>
             <label>
-              กลุ่มเป้าหมาย
+              <T th="กลุ่มเป้าหมาย" />
               <textarea
                 name="audience"
                 rows={2}
                 maxLength={500}
-                placeholder="เช่น คนทำงานวัย 25-35 ปีที่ดื่มกาแฟทุกเช้า"
+                placeholder={tr(lang, "เช่น คนทำงานวัย 25-35 ปีที่ดื่มกาแฟทุกเช้า")}
                 defaultValue={businessProfile?.audience ?? ""}
                 disabled={preview}
               />
             </label>
             <label>
-              เป้าหมาย
+              <T th="เป้าหมาย" />
               <textarea
                 name="goals"
                 rows={2}
                 maxLength={500}
-                placeholder="เช่น เพิ่มลูกค้าประจำและยอดขายช่วงเช้า"
+                placeholder={tr(lang, "เช่น เพิ่มลูกค้าประจำและยอดขายช่วงเช้า")}
                 defaultValue={businessProfile?.goals ?? ""}
                 disabled={preview}
               />
             </label>
             <label>
-              คู่แข่ง (ไม่บังคับ)
+              <T th="คู่แข่ง (ไม่บังคับ)" />
               <textarea
                 name="competitors"
                 rows={2}
                 maxLength={500}
-                placeholder="เช่น ร้านกาแฟเจ้าดังในย่าน"
+                placeholder={tr(lang, "เช่น ร้านกาแฟเจ้าดังในย่าน")}
                 defaultValue={businessProfile?.competitors ?? ""}
                 disabled={preview}
               />
             </label>
             <label>
-              โทนเสียง
+              <T th="โทนเสียง" />
               <select
                 name="tone"
                 defaultValue={businessProfile?.tone ?? "casual"}
                 disabled={preview}
               >
-                <option value="formal">ทางการ (formal)</option>
-                <option value="casual">กันเอง (casual)</option>
-                <option value="sales">ชวนซื้อ (sales)</option>
-                <option value="storytelling">เล่าเรื่อง (storytelling)</option>
+                <option value="formal">{tr(lang, "ทางการ (Formal)")}</option>
+                <option value="casual">{tr(lang, "กันเอง (Casual)")}</option>
+                <option value="sales">{tr(lang, "ชวนซื้อ (Sales)")}</option>
+                <option value="storytelling">{tr(lang, "เล่าเรื่อง (Storytelling)")}</option>
               </select>
             </label>
             <SubmitButton pendingTh="กำลังบันทึก…" disabled={preview}>
-              บันทึกข้อมูลธุรกิจ
+              <T th="บันทึกข้อมูลธุรกิจ" />
             </SubmitButton>
           </form>
           <p className="src-detail src-note settings-prose">
@@ -651,53 +715,67 @@ export default async function SettingsPage({
         <>
           <div className="card">
             <div className="card-head">
-              <h3>Data</h3>
+              <h3>
+                <T th="ข้อมูล" />
+              </h3>
               <span className="chart-note">
-                {preview ? "Sample data" : "Supabase (service role, server-side)"}
+                {preview ? <T th="ข้อมูลตัวอย่าง" /> : <T th="ฐานข้อมูลพื้นที่ทำงาน" />}
               </span>
             </div>
             <div className="metric-grid">
               <div className="m">
                 <b>{(counts?.items ?? 0).toLocaleString("en-US")}</b>
-                <span>Active items</span>
+                <span>
+                  <T th="รายการที่ใช้งานอยู่" />
+                </span>
               </div>
               <div className="m">
                 <b>{(counts?.archive ?? 0).toLocaleString("en-US")}</b>
-                <span>Archived</span>
+                <span>
+                  <T th="คลังเก็บ" />
+                </span>
               </div>
               <div className="m">
                 <b>{(counts?.ads ?? 0).toLocaleString("en-US")}</b>
-                <span>Ads</span>
+                <span>
+                  <T th="โฆษณา" />
+                </span>
               </div>
               <div className="m">
                 <b>{counts?.sources ?? 0}</b>
-                <span>Sources</span>
+                <span>
+                  <T th="แหล่งข่าว" />
+                </span>
               </div>
             </div>
           </div>
 
           <div className="card" hidden={!caps.exportData && !caps.manageItems && !preview}>
             <div className="card-head">
-              <h3>Export &amp; import</h3>
-              <span className="chart-note">Active items only</span>
+              <h3>
+                <T th="ส่งออกและนำเข้าข้อมูล" />
+              </h3>
+              <span className="chart-note">
+                <T th="เฉพาะรายการที่ใช้งานอยู่" />
+              </span>
             </div>
             <div className="row-actions">
               {preview ? (
                 <>
                   <button className="btn btn-ghost" type="button" disabled>
-                    Export active items (JSON)
+                    <T th="ส่งออกรายการเป็น JSON" />
                   </button>
                   <button className="btn btn-ghost" type="button" disabled>
-                    Export items CSV
+                    <T th="ส่งออกรายการ CSV" />
                   </button>
                 </>
               ) : (
                 <>
                   <a className="btn btn-ghost" href="/api/export">
-                    Export active items (JSON)
+                    <T th="ส่งออกรายการเป็น JSON" />
                   </a>
                   <a className="btn btn-ghost" href="/api/export/items">
-                    Export items CSV
+                    <T th="ส่งออกรายการ CSV" />
                   </a>
                 </>
               )}
@@ -710,7 +788,7 @@ export default async function SettingsPage({
               subtitle="กำลังตรวจสอบและบันทึกรายการจากไฟล์ JSON"
             >
               <label>
-                Items JSON file
+                <T th="ไฟล์รายการ JSON" />
                 <input
                   type="file"
                   name="file"
@@ -720,43 +798,57 @@ export default async function SettingsPage({
                 />
               </label>
               <SubmitButton pendingTh="กำลังนำเข้า…" disabled={preview}>
-                Import items JSON
+                <T th="นำเข้าไฟล์ JSON" />
               </SubmitButton>
             </ProcessForm>
           </div>
 
           <div className="card">
             <div className="card-head">
-              <h3>Collector sessions</h3>
-              <span className="chart-note">Local only</span>
+              <h3>
+                <T th="เซสชันเก็บข้อมูลบนเครื่อง" />
+              </h3>
+              <span className="chart-note">
+                <T th="เฉพาะบนเครื่องเจ้าของระบบ" />
+              </span>
             </div>
             <p className="src-detail src-note settings-prose">
-              TikTok / FB Ads / TikTok Ads need a login session on the owner&rsquo;s machine:{" "}
-              <code>python backend/playwright_login.py</code>, then run the worker. These sources
-              are paused for profile collection.
+              <T th="แหล่งข่าวที่ต้องล็อกอิน (TikTok / FB Ads / TikTok Ads) ใช้เซสชันบนเครื่องของเจ้าของระบบและตัวรันเบื้องหลัง ส่วนช่องทางเว็บทั้งหมดทำงานได้ทันทีบนคลาวด์" />
             </p>
+            <details className="compact-disclosure">
+              <summary>
+                <T th="คำสั่งสำหรับผู้ดูแลระบบ" />
+              </summary>
+              <p className="src-detail src-note settings-prose">
+                <code>python backend/playwright_login.py</code>
+              </p>
+            </details>
           </div>
 
           <div className="card" hidden={!caps.manageItems && !preview}>
             <div className="card-head">
-              <h3>Prune old items</h3>
-              <span className="chart-note">Organic sources only</span>
+              <h3>
+                <T th="ล้างรายการเก่า" />
+              </h3>
+              <span className="chart-note">
+                <T th="เฉพาะข่าวและโพสต์ (ไม่ลบโฆษณา)" />
+              </span>
             </div>
             {preview ? (
               <form className="item-form">
                 <label>
-                  Older than (days)
+                  <T th="เก่ากว่า (วัน)" />
                   <input
                     name="days"
                     type="number"
                     min="1"
                     step="1"
-                    placeholder="e.g. 30"
+                    placeholder={tr(lang, "เช่น 30")}
                     disabled
                   />
                 </label>
                 <button className="btn btn-ghost" type="button" disabled>
-                  Prune
+                  <T th="ลบข้อมูลเก่า" />
                 </button>
               </form>
             ) : (
@@ -772,31 +864,34 @@ export default async function SettingsPage({
                 confirmLabel={tr(lang, "ลบถาวร")}
               >
                 <label>
-                  Older than (days)
+                  <T th="เก่ากว่า (วัน)" />
                   <input
                     name="days"
                     type="number"
                     min="1"
                     step="1"
-                    placeholder="e.g. 30"
+                    placeholder={tr(lang, "เช่น 30")}
                     required
                   />
                 </label>
                 <button className="btn btn-ghost" type="submit">
-                  Prune
+                  <T th="ลบข้อมูลเก่า" />
                 </button>
               </ConfirmForm>
             )}
             <p className="src-detail src-note settings-prose">
-              Prune deletes only youtube / gnews / tiktok items older than N days; ads are never
-              deleted.
+              <T th="ลบถาวรเฉพาะ youtube / gnews / tiktok ที่เก่ากว่า N วัน; ads ไม่ถูกลบ" />
             </p>
           </div>
 
           <div className="card">
             <div className="card-head">
-              <h3>Sources</h3>
-              <span className="chart-note">Collectors</span>
+              <h3>
+                <T th="แหล่งข่าว" />
+              </h3>
+              <span className="chart-note">
+                <T th="สรุปตามแหล่งที่เก็บมา" />
+              </span>
             </div>
             <div className="terms">
               {Object.entries(metadata?.bySource ?? {}).map(([source, count]) => (

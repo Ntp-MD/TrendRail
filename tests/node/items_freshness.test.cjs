@@ -158,8 +158,8 @@ test("new count copy has a Thai source and an English mapping", () => {
 test("pill-new is styled from existing tokens in the shared component stylesheet", () => {
   const css = fs.readFileSync(COMPONENT_CSS, "utf8");
   // brand-ink keeps the NEW label above 4.5:1 on brand-soft; brand-dark was 4.25:1.
-  assert.match(css, /\.pill-new\{[\s\S]{0,160}var\(--brand-soft\)[\s\S]{0,160}var\(--brand-ink\)/);
-  assert.match(css, /\[data-theme="dark"\] \.pill-new\{[\s\S]{0,120}var\(--row-green\)/);
+  assert.match(css, /\.pill-new\s*\{[\s\S]{0,200}var\(--brand-soft\)[\s\S]{0,200}var\(--brand-ink\)/);
+  assert.match(css, /\[data-theme="dark"\] \.pill-new\s*\{[\s\S]{0,160}var\(--row-green\)/);
 });
 
 test("Archive Delete submits through its own form, not a bare confirmation button", () => {

@@ -1,0 +1,32 @@
+sequenceDiagram
+  actor User
+  participant Web as Next.js web
+  participant DB as Supabase
+  participant Inline as Inline collectors
+  participant Worker as Local worker
+  participant Ext as External sources
+
+  User->>Web: Submit Search Now (keyword, sources, days)
+  Web->>DB: Insert job (queued)
+  Web-->>User: Redirect / poll ?job=id
+  Web->>DB: Claim job (running, lease)
+  Web->>Inline: Collect YouTube / GNews / web / Trends / Wikipedia
+  Inline->>Ext: HTTP fetch
+  Ext-->>Inline: Items
+  Inline-->>Web: Items + errors
+  Web->>DB: Upsert items, source status, progress
+  alt Worker sources selected
+    Web->>DB: Re-queue payload with worker sources
+    Worker->>DB: Claim job (lease)
+    Worker->>Ext: Playwright collect
+    Ext-->>Worker: Items
+    Worker->>DB: Write items, progress, done
+  else Inline only
+    Web->>DB: Mark done / error
+  end
+  loop Poll
+    User->>Web: GET /api/jobs/[id]
+    Web->>DB: Read job
+    DB-->>Web: Status + progress
+    Web-->>User: Progress / toast
+  end

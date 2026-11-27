@@ -269,7 +269,7 @@ export function FetchStrip({
           ) : (
             <details className="src-pop">
               <summary {...fieldProps("sources")}>
-                <span style={{ whiteSpace: "nowrap" }}>
+                <span className="inline-nowrap">
                   {trTemplate(lang, "เลือกแล้ว {count} ช่องทาง", { count: String(selectedCount) })}
                 </span>
                 <svg
@@ -320,9 +320,11 @@ export function FetchStrip({
           </label>
           <select id="fetchMode" name="mode" value={mode} onChange={(e) => setMode(e.target.value)}>
             <option value="public">
-              <T th="สาธารณะ" />
+              <T th="เว็บสาธารณะ" />
             </option>
-            <option value="session">Login session</option>
+            <option value="session">
+              <T th="บัญชีที่ล็อกอิน" />
+            </option>
           </select>
         </div>
         {deviceAgentEnabled ? (
@@ -432,7 +434,7 @@ export function FetchStrip({
       </form>
       <div className="status" role="status" aria-live="polite">
         {preview ? (
-          "Sample data · search is unavailable in the mockup"
+          <T th="ข้อมูลตัวอย่าง — ปิดการค้นหาจริงในโหมดตัวอย่าง" />
         ) : (
           <T th="ค้นหาเพื่อเก็บข้อมูลตามคีย์เวิร์ดและช่องทางที่เลือก" />
         )}

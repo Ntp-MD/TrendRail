@@ -1,0 +1,21 @@
+﻿id,item,aarrr,priority,owner_role,effort,metric,dependency
+B-01,Landing + demo + access form,Acquisition,P0,Founder/Freelancer,M,Demo clicks; requests,Owners decision
+B-02,Claims cleanup,Cross-cutting,P0,Owner,L,Approved claims,Owner decision
+B-03,Paid pilot offer,Revenue,P0,Owner/Founder,L,3 pilots,Price decision
+B-04,Pipeline sheet + agency list,Acquisition,P0,Founder,L,15 conversations,None
+B-05,Analytics baseline,Analytics,P0,Engineer,M,Event baseline,Vendor/consent
+B-06,Robots/sitemap/llms/noindex,SEO,P0,Engineer,L,Files live; 0 auth indexed,Site decision
+B-07,Guided first collection,Activation,P1,Product,M,First-collection rate,Product approval
+B-08,Share nudge + footer,Referral,P1,Product,L,Share rate,Product approval
+B-09,4 cornerstone pieces + template,Acquisition,P1,Freelancer,M,Demo clicks,Landing live
+B-10,Manual lifecycle emails,Retention,P1,Founder,L,Second-run rate,Consent
+B-11,Comparison page,Acquisition,P1,Founder,M,Demo clicks,Claims approved
+B-12,Case note,Proof,P1,Owner/Founder,M,1 case note,Customer permission
+B-13,Source-failure messaging,Activation,P1,Product,M,Retry rate,Product approval
+B-14,First tier + billing,Revenue,P2,Owner/Engineer,H,20 paying,Pilot proof
+B-15,Agency tier (workspace cap),Revenue,P2,Owner,M,Agency retention,Product change
+B-16,Reliable ad-source investment,Product,P2,Owner,H,Ad success rate,Budget/ToS review
+B-17,White-label share,Revenue,P2,Product,H,Agency close rate,Demand proof
+B-18,Public API/webhooks,Growth,P2,Product,H,Integration demand,Demand proof
+B-19,Community sessions,Retention,P2,Founder,M,Pilot referrals,Demand proof
+B-20,Paid ads test,Acquisition,P2,Founder,M,CAC payback,Funnel baseline

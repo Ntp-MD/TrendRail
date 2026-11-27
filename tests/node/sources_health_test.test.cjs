@@ -264,7 +264,7 @@ test("SourcesHealthTest renders next to Search Now link, enforces disabled state
 test("sources page, layout CSS, and EN i18n keys are wired together", () => {
   const pageSrc = fs.readFileSync(path.join(WEB, "app/live/(shell)/sources/page.tsx"), "utf8");
   const componentSrc = fs.readFileSync(path.join(WEB, "components/live/sources-health-test.tsx"), "utf8");
-  const cssSrc = fs.readFileSync(path.join(WEB, "public/assets/css/layout.css"), "utf8");
+  const cssSrc = fs.readFileSync(path.join(WEB, "public/assets/css/layout-workspace.css"), "utf8");
 
   assert.match(pageSrc, /<SourcesHealthTest\b[\s\S]*?href="\/live#search-now"/);
   assert.match(componentSrc, /<ProcessForm\b[\s\S]*?<SubmitButton\b/);

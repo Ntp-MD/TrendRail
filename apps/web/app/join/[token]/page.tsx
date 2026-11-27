@@ -35,7 +35,9 @@ export default async function JoinAccountPage({
   const invalid = invite?.state !== "valid";
 
   return (
-    <main className="notice-shell">
+    <>
+      <link rel="stylesheet" href="/assets/css/login.css" />
+      <main className="notice-shell">
       <Link className="notice-brand" href="/">
         <BrandLogo />
       </Link>
@@ -128,6 +130,7 @@ export default async function JoinAccountPage({
           {tr(lang, "มี account แล้ว?")} <Link href="/login">{tr(lang, "เข้าสู่ระบบ")}</Link>
         </div>
       </section>
-    </main>
+      </main>
+    </>
   );
 }

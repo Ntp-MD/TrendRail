@@ -357,12 +357,12 @@ export const MOCK_ANALYSIS_REVISION: {
     question: "Which lunch offers should we match or differentiate from?",
     context: {
       businessName: "Sakura House",
-      topic: "lunch_offers",
+      topic: "Weekday lunch offers",
       market: "Bangkok",
       audience: "Office workers ordering lunch individually or in small groups",
       goals: "Choose a competitive weekday lunch offer with clear terms",
       competitors: "Siam Kitchen, Bangkok Bites, Noodle Works",
-      tone: "evidence-led",
+      tone: "Evidence-led",
     },
     snapshots: [
       {
@@ -508,6 +508,27 @@ export const MOCK_ANALYSIS_REVISION: {
       "No evidence yet that lower headline prices include the same menu items",
       "No current data on actual sales, queue length, or customer satisfaction",
     ],
-    actions: [],
+    actions: [
+      {
+        id: "action-f2",
+        objective: "Which lunch offers should we match or differentiate from?",
+        findingIds: ["f2"],
+        evidence: [
+          "Google News: Siam Kitchen says its 179 baht lunch set is available Monday-Friday before 13:00, excluding public holidays. — https://news.example/siam-kitchen-lunch-promo (published 2026-11-19)",
+          "Facebook: Weekday lunch set 199 baht. Includes rice, main dish, and drink. Valid Monday-Friday 11:00-14:00. — https://ads.example/weekday-set (published 2026-11-18)",
+        ],
+        uncertainty:
+          "No confirmed solo-lunch price for Noodle Works; no evidence yet that lower headline prices include the same menu items; no current data on actual sales or queue length.",
+        downside:
+          "Matching the 179 baht headline before verifying inclusions or food cost could compress weekday lunch margin.",
+        steps: [
+          "Verify exact dish portions and drink inclusions on Siam Kitchen's 179 baht set.",
+          "Test a weekday 11:00–13:00 express set with Sakura House's office-worker audience instead of discounting all day.",
+          "Compare weekday lunch orders and contribution margin against Sakura House's prior 2-week baseline.",
+        ],
+        successMeasure:
+          "Measure weekday lunch orders and contribution margin over a 14-day trial against Sakura House's baseline; expected lift is unknown until measured.",
+      },
+    ],
   },
 };

@@ -10,15 +10,16 @@ import { can } from "@/lib/workspaces/permissions";
 
 export const dynamic = "force-dynamic";
 
-type Params = { analysis?: string | string[]; revision?: string | string[] };
+type Params = { analysis?: string | string[]; revision?: string | string[]; question?: string | string[] };
 
 export default async function AnalysisPage({ searchParams }: { searchParams?: Promise<Params> }) {
   const params = searchParams ? await searchParams : {};
   const lang = await getLang();
-  const [analyses, items, ads, profile, workspace] = await Promise.all([
+  const [analyses, items, fbads, ttads, profile, workspace] = await Promise.all([
     listAnalyses(),
     queryItems({ state: "active", pageSize: 60 }),
     queryItems({ state: "active", source: "fbads", pageSize: 60 }),
+    queryItems({ state: "active", source: "ttads", pageSize: 60 }),
     getBusinessProfile(),
     getWorkspaceContext(),
   ]);
@@ -32,14 +33,23 @@ export default async function AnalysisPage({ searchParams }: { searchParams?: Pr
         ...(profile.tone ? { tone: profile.tone } : {}),
       }
     : {};
-  const requested = typeof params.analysis === "string" ? params.analysis : "";
+  const requested =
+    typeof params.analysis === "string"
+      ? params.analysis
+      : appVariant() === "mockup"
+        ? (analyses[0]?.id ?? "")
+        : "";
   const requestedRevision = Number(typeof params.revision === "string" ? params.revision : 0);
   const stored = requested
     ? await getAnalysis(requested, requestedRevision > 0 ? requestedRevision : undefined)
     : null;
+  const initialQuestion =
+    !stored && typeof params.question === "string" ? params.question.trim().slice(0, 500) : "";
 
   const candidates = [
-    ...new Map([...items.items, ...ads.items].map((item) => [item.id ?? item.url, item])).values(),
+    ...new Map(
+      [...items.items, ...fbads.items, ...ttads.items].map((item) => [item.id ?? item.url, item]),
+    ).values(),
   ].map((item) => ({
     id: item.id ?? item.url,
     channel: String(item.source ?? "unknown"),
@@ -63,7 +73,7 @@ export default async function AnalysisPage({ searchParams }: { searchParams?: Pr
         </p>
       )}
       <Workbench
-        key={`${stored?.id ?? "new"}:${stored?.revision ?? 0}`}
+        key={`${stored?.id ?? "new"}:${stored?.revision ?? 0}:${initialQuestion}`}
         fixturePreview={appVariant() === "mockup"}
         lang={lang}
         candidates={candidates}
@@ -71,6 +81,7 @@ export default async function AnalysisPage({ searchParams }: { searchParams?: Pr
         initialId={stored?.id ?? ""}
         initialRevision={stored?.revision ?? 0}
         initialDocument={stored?.document ?? null}
+        initialQuestion={initialQuestion}
         confirmedContext={stored?.document?.context ?? context}
         writable={
           isWritable() &&

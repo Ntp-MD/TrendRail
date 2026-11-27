@@ -6,6 +6,7 @@
  */
 
 import { csvCell } from "@/lib/data/analysis-export";
+import { sourceLabel } from "@/lib/data/sources";
 
 export const ANALYSIS_FORMAT = "trendrail.analysis";
 export const ANALYSIS_VERSION = 1;
@@ -291,13 +292,14 @@ export function buildActionCard(document: AnalysisDocument): ActionResult {
   const finding = usable[0];
   const cited = document.snapshots.filter((snapshot) => finding.snapshotIds.includes(snapshot.id));
   const evidence = cited.map((snapshot) => {
-    const date = snapshot.publishedAt
-      ? `published ${snapshot.publishedAt}`
-      : snapshot.observedAt
-        ? `observed ${snapshot.observedAt}`
-        : "date unknown";
-    return `${snapshot.channel}: ${snapshot.excerpt}${snapshot.url ? ` — ${snapshot.url}` : ""} (${date})`;
+    const pub = snapshot.publishedAt ? snapshot.publishedAt.slice(0, 10) : "";
+    const obs = snapshot.observedAt ? snapshot.observedAt.slice(0, 10) : "";
+    const date = pub ? `published ${pub}` : obs ? `observed ${obs}` : "date unknown";
+    return `${sourceLabel(snapshot.channel)}: ${snapshot.excerpt}${snapshot.url ? ` — ${snapshot.url}` : ""} (${date})`;
   });
+  const business = document.context?.businessName?.trim() || "the business";
+  const audience = document.context?.audience?.trim() || "the confirmed audience";
+  const goal = document.context?.goals?.trim() || "";
   return {
     ok: true,
     action: {
@@ -312,11 +314,12 @@ export function buildActionCard(document: AnalysisDocument): ActionResult {
         "Expected benefit is unknown until measured; the trial may not improve the outcome and consumes owner time.",
       steps: [
         "Confirm each cited passage against its original source.",
-        "Run the change for a bounded trial with the confirmed audience.",
-        "Compare the trial against the restaurant's own baseline.",
+        `Run the change for a bounded trial with ${audience}.`,
+        `Compare the trial against ${business}'s own baseline.`,
       ],
-      successMeasure:
-        "Measure weekday lunch orders and margin during the trial against the recorded baseline; expected lift is unknown until measured.",
+      successMeasure: goal
+        ? `Measure progress toward "${goal}" during the trial against the recorded baseline; expected lift is unknown until measured.`
+        : "Measure the target business outcome and margin during the trial against the recorded baseline; expected lift is unknown until measured.",
     },
   };
 }

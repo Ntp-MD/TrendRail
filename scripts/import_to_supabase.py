@@ -24,7 +24,7 @@ sys.path.insert(0, str(ROOT / "backend"))
 import db  # noqa: E402  (loads .env.local on import)
 
 DATA = ROOT / "data"
-ASSETS = ROOT / "legacy" / "assets"
+ASSETS = ROOT / "data" / "assets"
 STORAGE_BUCKET = "thumbnails"
 
 

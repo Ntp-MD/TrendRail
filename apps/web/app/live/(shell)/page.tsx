@@ -12,7 +12,7 @@ import { SubmitButton } from "@/components/submit-button";
 import { isDeviceAgentEnabled } from "@/lib/agent/config";
 import { listDevicesForSession } from "@/lib/agent/devices";
 import { generateConclusion, generateSwotAction, regenerateConclusion } from "@/lib/ai/actions";
-import { conclusionScopeKey, getBusinessProfile, getConclusion, getSwot } from "@/lib/ai/store";
+import { conclusionScopeKey, getBusinessProfile, getConclusion, getSwotWithMeta, type AiOutputMeta } from "@/lib/ai/store";
 import { isDeviceOnline } from "@/lib/data/jobs";
 import { getSummary, listProfiles, sourceLabel } from "@/lib/data/live";
 import { researchItemsHref } from "@/lib/data/research-links";
@@ -31,6 +31,28 @@ import { can } from "@/lib/workspaces/permissions";
 import { activeWorkspaceId } from "@/lib/workspaces/scoped";
 
 export const dynamic = "force-dynamic";
+
+function formatAiMeta(meta: AiOutputMeta | null, lang: "th" | "en"): string | null {
+  if (!meta) return null;
+  const parts: string[] = [];
+  if (meta.generatedAt) {
+    parts.push(`${tr(lang, "อัปเดตล่าสุด")} ${meta.generatedAt.slice(0, 10)}`);
+  }
+  if (typeof meta.itemCount === "number") {
+    parts.push(
+      trTemplate(lang, "จาก {count} รายการ", { count: meta.itemCount.toLocaleString("en-US") }),
+    );
+  }
+  if (meta.sources?.length) {
+    parts.push(meta.sources.slice(0, 4).map(sourceLabel).join(", "));
+  }
+  if (meta.origin === "fallback") {
+    parts.push(tr(lang, "สรุปอัตโนมัติจากข้อมูลดิบ"));
+  } else if (meta.origin === "fixture") {
+    parts.push(tr(lang, "ข้อมูลตัวอย่าง"));
+  }
+  return parts.length ? parts.join(" · ") : null;
+}
 
 export default async function OverviewPage({
   searchParams,
@@ -176,19 +198,23 @@ export default async function OverviewPage({
           online: isDeviceOnline(device.lastSeenAt, Date.now()),
         }))
       : [];
-  const [swot, businessProfile] = await Promise.all([getSwot(aiScopeKey), getBusinessProfile()]);
+  const [{ swot, meta: swotMeta }, businessProfile] = await Promise.all([
+    getSwotWithMeta(aiScopeKey),
+    getBusinessProfile(),
+  ]);
+  const aiMetaText = formatAiMeta(ai.meta, lang);
+  const swotMetaText = formatAiMeta(swotMeta, lang);
   // Get Started checklist: item presence comes from the summary already loaded.
   const startProgress = await getStartProgress(data.total > 0);
 
-  // SWOT generation is editor and above (items.manage). Mockup/legacy-owner
-  // mode has no workspace gate, so the button stays enabled there (offline).
   const canSwot =
-    !workspaceContext.enabled ||
-    can(
-      workspaceContext.workspace?.role ?? null,
-      "items.manage",
-      workspaceContext.workspace?.isOwner ?? false,
-    );
+    writable &&
+    (!workspaceContext.enabled ||
+      can(
+        workspaceContext.workspace?.role ?? null,
+        "items.manage",
+        workspaceContext.workspace?.isOwner ?? false,
+      ));
 
   function platformHref(next: string) {
     const params = new URLSearchParams(scopeParams);
@@ -274,6 +300,8 @@ export default async function OverviewPage({
         filters={`${scope.keyword || scope.profile?.name || tr(lang, "ทุกคีย์เวิร์ด")} · ${days ? trTemplate(lang, "{count} วัน", { count: String(days) }) : tr(lang, "ทุกช่วงเวลา")}`}
         scoped={Boolean(q || scope.profile || days)}
         collect={canCollect || preview}
+        businessProfile={businessProfile}
+        preview={preview}
         lang={lang}
       />
       {!data.total && controls}
@@ -369,7 +397,11 @@ export default async function OverviewPage({
               {ideas.length ? (
                 ideas.map((item) => (
                   <li key={`${item.id ?? item.url ?? item.title}`}>
-                    <a href={item.url} target="_blank" rel="noopener noreferrer">
+                    <a
+                      href={preview ? undefined : item.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
                       {item.title}
                     </a>
                     <span>
@@ -387,7 +419,7 @@ export default async function OverviewPage({
         </div>
       </div>
 
-      <NewSinceVisit items={slimItems} scopeKey={scopeKey} />
+      <NewSinceVisit preview={preview} items={slimItems} scopeKey={scopeKey} />
       {data.total > 0 && controls}
       <GetStartedCard progress={startProgress} />
       <div className="overview-analysis">
@@ -396,9 +428,9 @@ export default async function OverviewPage({
             <h3>
               <T th="สรุป AI" />
             </h3>
-            {writable ? (
+            {canSwot || preview ? (
               <ProcessForm
-                action={ai.conclusion ? regenerateConclusion : generateConclusion}
+                action={preview ? undefined : ai.conclusion ? regenerateConclusion : generateConclusion}
                 title="กำลังสร้างสรุป AI…"
                 subtitle="กำลังรวบรวมรายการและสรุปประเด็นหลักด้วย AI"
               >
@@ -411,14 +443,23 @@ export default async function OverviewPage({
                   />
                 ) : null}
                 <input type="hidden" name="days" value={String(days)} />
-                <SubmitButton pendingTh="กำลังสร้าง…" className="btn btn-ghost btn-sm">
+                <SubmitButton
+                  disabled={preview}
+                  pendingTh="กำลังสร้าง…"
+                  className="btn btn-ghost btn-sm"
+                >
                   <T th={ai.conclusion ? "สร้างสรุปใหม่" : "สร้างสรุป"} />
                 </SubmitButton>
               </ProcessForm>
-            ) : null}
+            ) : (
+              <span className="chart-note">
+                <T th="ต้องเป็น Editor ขึ้นไปจึงจะสร้างสรุป AI ได้" />
+              </span>
+            )}
           </div>
           {ai.conclusion ? (
             <>
+              {aiMetaText ? <p className="chart-note analysis-meta">{aiMetaText}</p> : null}
               <p className="analysis-lead">{ai.conclusion.issues[0]}</p>
               <details className="compact-disclosure">
                 <summary>{tr(lang, "ดูข้อค้นพบทั้งหมด")}</summary>
@@ -468,9 +509,9 @@ export default async function OverviewPage({
             <h3>
               <T th="SWOT" />
             </h3>
-            {canSwot ? (
+            {canSwot || preview ? (
               <ProcessForm
-                action={generateSwotAction}
+                action={preview ? undefined : generateSwotAction}
                 title="กำลังวิเคราะห์…"
                 subtitle="กำลังวิเคราะห์จุดแข็ง จุดอ่อน โอกาส และอุปสรรคจากข้อมูลที่เก็บไว้"
               >
@@ -484,7 +525,11 @@ export default async function OverviewPage({
                 ) : null}
                 <input type="hidden" name="days" value={String(days)} />
                 <input type="hidden" name="scopeKey" value={aiScopeKey} />
-                <SubmitButton pendingTh="กำลังวิเคราะห์…" className="btn btn-ghost btn-sm">
+                <SubmitButton
+                  disabled={preview}
+                  pendingTh="กำลังวิเคราะห์…"
+                  className="btn btn-ghost btn-sm"
+                >
                   <T th={swot ? "วิเคราะห์ SWOT ใหม่" : "วิเคราะห์ SWOT"} />
                 </SubmitButton>
               </ProcessForm>
@@ -504,6 +549,7 @@ export default async function OverviewPage({
           ) : null}
           {swot ? (
             <>
+              {swotMetaText ? <p className="chart-note analysis-meta">{swotMetaText}</p> : null}
               <p className="analysis-lead">{swot.strengths[0]}</p>
               <details className="compact-disclosure">
                 <summary>{tr(lang, "ดู SWOT ทั้งหมด")}</summary>

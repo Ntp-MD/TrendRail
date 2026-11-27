@@ -1,0 +1,42 @@
+flowchart TB
+  subgraph P1["1. Collect"]
+    K["Keyword / profile"] --> S["Source selection + window"]
+    S --> J["Job created"]
+    J --> I["Inline sources"]
+    J --> W["Worker sources"]
+    I --> R["Collected items"]
+    W --> R
+  end
+
+  subgraph P2["2. Store & scope"]
+    R --> WS["Workspace scope check"]
+    WS --> D[("items, keyword_stats, source_status")]
+  end
+
+  subgraph P3["3. Review"]
+    D --> O["Overview"]
+    D --> T["Items table"]
+    T --> E["Item edit / archive / trash"]
+    D --> K2["Terms"]
+    D --> AD["Ads view"]
+  end
+
+  subgraph P4["4. Analyze"]
+    T --> SEL["Selected evidence"]
+    SEL --> AN["Analysis canvas + findings"]
+    AN --> AI["AI assist / fallback"]
+    AN --> REV[("analysis_revisions")]
+  end
+
+  subgraph P5["5. Plan & share"]
+    AN --> CP["Content plan"]
+    REV --> SH["Share link"]
+    REV --> EX["CSV export"]
+    SH --> CL["Client view"]
+  end
+
+  subgraph P6["6. Admin"]
+    SET["Settings"] --> D
+    Q["Usage / quota"] --> AI
+    MEM["Members / roles"] --> WS
+  end

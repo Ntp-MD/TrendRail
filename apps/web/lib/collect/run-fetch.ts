@@ -37,12 +37,16 @@ const INLINE_LEASE_MS = 60 * 60_000;
 export type InlineFetchScope = {
   jobId: number;
   q: string;
+  keywords?: string[];
+  profileId?: string;
   sources: string[];
   maxAgeDays: number;
   workspaceId: string | null;
   ownerId: string;
   executionTarget?: "server" | "device";
 };
+
+const RANKED_INLINE_SOURCES = new Set(["google_trends", "wikipedia"]);
 
 function nowIso(): string {
   return new Date().toISOString();
@@ -109,9 +113,22 @@ export async function runInlineFetch(scope: InlineFetchScope): Promise<void> {
   const selected = scope.sources.length ? scope.sources : ["youtube"];
   const inlineSources = selected.filter(isInlineSource);
   const workerSources = selected.filter((source) => !isInlineSource(source));
+  const keywordList = (scope.keywords?.length ? scope.keywords : [q])
+    .map((entry) => entry.trim())
+    .filter(Boolean);
+  const work = keywordList
+    .map((keyword) => ({
+      keyword,
+      sources:
+        keyword === "*"
+          ? inlineSources.filter((source) => RANKED_INLINE_SOURCES.has(source))
+          : inlineSources,
+    }))
+    .filter((entry) => entry.sources.length > 0);
+  const totalSteps = work.reduce((count, entry) => count + entry.sources.length, 0);
 
-  // Pure-Playwright selection: nothing to do inline; the external worker owns this job.
-  if (!inlineSources.length) return;
+  // Pure-Playwright selection or wildcard with no ranked web source: worker owns this job.
+  if (!totalSteps) return;
 
   const owner = leaseOwner(jobId);
   try {
@@ -126,41 +143,51 @@ export async function runInlineFetch(scope: InlineFetchScope): Promise<void> {
   }
 
   try {
-    await patchProgress(jobId, owner, { total: inlineSources.length });
+    await patchProgress(jobId, owner, { total: totalSteps });
 
-    const items: CollectedItem[] = [];
     const errors: string[] = [];
+    let totalAdded = 0;
     let done = 0;
-    for (const source of inlineSources) {
-      try {
-        const result =
-          source === "gnews"
-            ? await collectGnews(q, scope.maxAgeDays)
-            : source === "web"
-              ? await collectReachWeb(q)
-              : source === "google_trends"
-                ? await collectGoogleTrends(q)
-                : source === "wikipedia"
-                  ? await collectWikipedia(q)
-                  : await collectYoutube(q, scope.maxAgeDays);
-        items.push(...result.items);
-        errors.push(...result.errors);
-      } catch (error) {
-        errors.push(`${source}: ${error instanceof Error ? error.message : String(error)}`);
+    for (const entry of work) {
+      const items: CollectedItem[] = [];
+      for (const source of entry.sources) {
+        try {
+          const result =
+            source === "gnews"
+              ? await collectGnews(entry.keyword, scope.maxAgeDays)
+              : source === "web"
+                ? await collectReachWeb(entry.keyword)
+                : source === "google_trends"
+                  ? await collectGoogleTrends(entry.keyword)
+                  : source === "wikipedia"
+                    ? await collectWikipedia(entry.keyword)
+                    : await collectYoutube(entry.keyword, scope.maxAgeDays);
+          items.push(...result.items);
+          errors.push(...result.errors);
+        } catch (error) {
+          errors.push(`${source}: ${error instanceof Error ? error.message : String(error)}`);
+        }
+        done++;
+        await patchProgress(jobId, owner, { progress: done });
       }
-      done++;
-      await patchProgress(jobId, owner, { progress: done });
-    }
 
-    const merged = await mergeItems(items, q, workspaceId, ownerId);
-    errors.push(...merged.errors);
+      const merged = await mergeItems(items, entry.keyword, workspaceId, ownerId);
+      totalAdded += merged.added;
+      errors.push(...merged.errors);
+    }
 
     // Hand any Playwright sources back to the external worker: shrink the payload to just
     // those and return the job to `queued` so the Node worker claims it as before.
     if (workerSources.length) {
       await patchOwnedJob(jobId, owner, {
         status: "queued",
-        payload: { q, sources: workerSources, max_age_days: scope.maxAgeDays },
+        payload: scope.profileId
+          ? {
+              profile_id: scope.profileId,
+              sources: workerSources,
+              max_age_days: scope.maxAgeDays,
+            }
+          : { q, sources: workerSources, max_age_days: scope.maxAgeDays },
         progress: 0,
         total: workerSources.length,
         started_at: null,
@@ -173,12 +200,12 @@ export async function runInlineFetch(scope: InlineFetchScope): Promise<void> {
 
     // A collect that wrote nothing but hit errors is a failure, not a success: the polling
     // toast keys off status, so leaving it "done" would report a phantom success.
-    const failed = merged.added === 0 && errors.length > 0;
+    const failed = totalAdded === 0 && errors.length > 0;
     await patchOwnedJob(jobId, owner, {
       status: failed ? "error" : "done",
       finished_at: nowIso(),
-      progress: inlineSources.length,
-      total: inlineSources.length,
+      progress: totalSteps,
+      total: totalSteps,
       lease_owner: null,
       lease_until: null,
       error: errors.length ? errors.join(" · ").slice(0, 500) : null,

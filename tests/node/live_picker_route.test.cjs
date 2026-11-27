@@ -42,7 +42,7 @@ test("Sources and the overview use the same workspace picker", () => {
   }
 });
 
-test("preview changes update the picker without accessing the database", async () => {
+test("preview ignores old source overrides and always uses fixture availability", async () => {
   const overrides = new Map([["trendrail-preview-enabled-youtube", "0"], ["trendrail-preview-connected-fbads", "1"]]);
   const loader = loadTs(path.resolve(WEB, "lib/data/search-sources.ts"), {
     "next/headers": { cookies: async () => ({ get: key => ({ value: overrides.get(key) }) }) },
@@ -52,7 +52,7 @@ test("preview changes update the picker without accessing the database", async (
     "@/lib/mock/fixtures": fixtures,
   });
   const { pickerList } = await loader.getSearchSources(null);
-  assert.deepEqual(pickerList.map(source => source.key), ["tiktok", "fbads", "wikipedia"]);
+  assert.deepEqual(pickerList.map(source => source.key), ["youtube", "tiktok", "wikipedia"]);
 });
 
 test("a disabled source is absent from the picker's FetchStrip sources", () => {

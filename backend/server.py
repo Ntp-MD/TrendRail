@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""TrendRail collector API and legacy static server — entrypoint.
+"""TrendRail collector API — entrypoint.
 
 Stdlib only. Binds 127.0.0.1:8000.
 

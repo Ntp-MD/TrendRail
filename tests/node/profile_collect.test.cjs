@@ -249,3 +249,29 @@ test("collectGoogleTrends and collectWikipedia parse feeds, decode entities, and
   const allWiki = await collectWikipedia("*");
   assert.equal(allWiki.items.length, 2);
 });
+
+test("collectGnews strips HTML from <description>, decodes entities, and falls back to title", async (t) => {
+  const { collectGnews } = loadTsModule(path.join(root, "lib/collect/sources.ts"), {});
+  const gnewsRss = `<?xml version="1.0" encoding="UTF-8"?><rss><channel>
+    <item>
+      <title>Lunch promo &amp; café news</title>
+      <link>https://news.google.com/articles/1</link>
+      <pubDate>Thu, 26 Nov 2026 08:00:00 +0000</pubDate>
+      <description>&lt;ol&gt;&lt;li&gt;&lt;a href="https://example.com"&gt;179 baht set &amp;amp; free drink&lt;/a&gt;&lt;/li&gt;&lt;/ol&gt;</description>
+      <source url="https://news.example">News &amp; Co</source>
+    </item>
+    <item>
+      <title>Plain headline only</title>
+      <link>https://news.google.com/articles/2</link>
+      <pubDate>Thu, 26 Nov 2026 07:00:00 +0000</pubDate>
+    </item>
+  </channel></rss>`;
+
+  t.mock.method(global, "fetch", async () => new Response(gnewsRss, { status: 200 }));
+  const { items } = await collectGnews("lunch", 30);
+  assert.equal(items.length, 2);
+  assert.equal(items[0].title, "Lunch promo & café news");
+  assert.equal(items[0].author, "News & Co");
+  assert.equal(items[0].body, "179 baht set & free drink");
+  assert.equal(items[1].body, "Plain headline only");
+});

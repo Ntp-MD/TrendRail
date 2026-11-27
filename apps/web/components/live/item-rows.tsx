@@ -2,6 +2,7 @@ import { Fragment, type ReactNode } from "react";
 import { scoreBand, sourceLabel } from "@/lib/data/live";
 import { type Lang, tr, trTemplate } from "@/lib/i18n";
 import type { Item } from "@/lib/types";
+import { appVariant } from "@/lib/variant";
 import { SelectAll } from "./select-all";
 import { SourceIcon } from "./source-icon";
 
@@ -112,7 +113,7 @@ export function ItemRows({
                     <a
                       className="row-title"
                       id={showDetails && item.id ? `item-${item.id}` : undefined}
-                      href={item.url}
+                      href={appVariant() === "mockup" ? undefined : item.url}
                       target="_blank"
                       rel="noopener noreferrer"
                     >
@@ -153,11 +154,10 @@ export function ItemRows({
                 )}
                 <td className="col-link">
                   <a
-                    className="row-open"
-                    href={item.url}
+                    className="row-open inline-nowrap"
+                    href={appVariant() === "mockup" ? undefined : item.url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    style={{ whiteSpace: "nowrap" }}
                   >
                     {tr(lang, "เปิด →")}
                   </a>

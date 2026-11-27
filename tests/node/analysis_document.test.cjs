@@ -258,3 +258,50 @@ test("csvProjection omits rows not marked for sharing", () => {
   assert.ok(!csv.includes("เซตกลางวัน"));
   assert.ok(!csv.includes("internal only"));
 });
+
+test("buildActionCard adapts to confirmed business context instead of hardcoding restaurants", () => {
+  const { buildActionCard } = load();
+  const doc = {
+    question: "How should we price our B2B IT audit?",
+    context: {
+      businessName: "CloudSafe Co.",
+      audience: "SME IT managers",
+      goals: "Book 15 audit calls per month",
+    },
+    snapshots: [
+      {
+        id: "s1",
+        channel: "google_news",
+        url: "https://news.example/it-audit",
+        excerpt: "Rival MSP advertises a 9,900 baht initial security assessment.",
+        publishedAt: "2026-11-19T00:00:00Z",
+        observedAt: null,
+        metrics: [],
+      },
+    ],
+    rows: [
+      {
+        id: "r1",
+        snapshotId: "s1",
+        message: "Initial audit promo",
+        offer: "9,900 baht",
+        terms: ["initial assessment"],
+        note: "",
+        includeInCsv: true,
+      },
+    ],
+    findings: [{ id: "f1", text: "Entry audit priced under 10k baht", snapshotIds: ["s1"] }],
+    keywords: [],
+    gaps: ["No data on conversion from entry audit to annual contract"],
+  };
+  const result = buildActionCard(doc);
+  assert.equal(result.ok, true);
+  const combined = [...result.action.steps, result.action.successMeasure].join("\n");
+  assert.ok(combined.includes("CloudSafe Co."));
+  assert.ok(combined.includes("SME IT managers"));
+  assert.ok(combined.includes("Book 15 audit calls per month"));
+  assert.equal(combined.toLowerCase().includes("restaurant"), false);
+  assert.equal(combined.toLowerCase().includes("weekday lunch"), false);
+  assert.ok(result.action.evidence[0].includes("Google News"));
+  assert.ok(result.action.evidence[0].includes("published 2026-11-19"));
+});

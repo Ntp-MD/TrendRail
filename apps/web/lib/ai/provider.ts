@@ -1,5 +1,11 @@
 import "server-only";
 
+import {
+  type AnalysisAssistDraft,
+  type AnalysisAssistInput,
+  fallbackAnalysisDraft,
+  sanitizeAnalysisAssist,
+} from "@/lib/analysis/assist";
 import { MOCK_AI_CONCLUSION, MOCK_AI_PLAN, MOCK_AI_SWOT, mockDraftFor } from "@/lib/mock/fixtures";
 import { appVariant } from "@/lib/variant";
 
@@ -16,6 +22,8 @@ export type SummarizeItem = {
   source: string;
   score: number;
   keyword: string;
+  body?: string;
+  published?: string;
 };
 
 export type SummarizeInput = {
@@ -54,13 +62,16 @@ function endpoint(): string {
   return `https://generativelanguage.googleapis.com/v1beta/models/${geminiModel()}:generateContent`;
 }
 
+function formatPromptItem(item: SummarizeItem, index: number): string {
+  const pub = typeof item.published === "string" ? item.published.trim().slice(0, 10) : "";
+  const bodyRaw = typeof item.body === "string" ? item.body.replace(/\s+/g, " ").trim() : "";
+  const snippet = bodyRaw && bodyRaw !== item.title.trim() ? ` — ${bodyRaw.slice(0, 140)}` : "";
+  const datePart = pub ? `, วันที่: ${pub}` : "";
+  return `${index + 1}. ${item.title} (แหล่ง: ${item.source}, คีย์เวิร์ด: ${item.keyword}, reach: ${Number(item.score) || 0}${datePart})${snippet}`;
+}
+
 function promptFor(input: SummarizeInput): string {
-  const lines = input.items
-    .slice(0, MAX_ITEMS)
-    .map(
-      (item, index) =>
-        `${index + 1}. ${item.title} (แหล่ง: ${item.source}, คีย์เวิร์ด: ${item.keyword}, reach: ${Number(item.score) || 0})`,
-    );
+  const lines = input.items.slice(0, MAX_ITEMS).map(formatPromptItem);
   const terms = input.topTerms
     .slice(0, MAX_TERMS)
     .map(([word, count]) => `${word} (${count})`)
@@ -613,12 +624,7 @@ export type SwotInput = {
 export type SwotSource = "fixture" | "llm" | "fallback";
 
 function promptForSwot(input: SwotInput): string {
-  const lines = input.items
-    .slice(0, MAX_ITEMS)
-    .map(
-      (item, index) =>
-        `${index + 1}. ${item.title} (แหล่ง: ${item.source}, คีย์เวิร์ด: ${item.keyword}, reach: ${Number(item.score) || 0})`,
-    );
+  const lines = input.items.slice(0, MAX_ITEMS).map(formatPromptItem);
   const terms = input.topTerms
     .slice(0, MAX_TERMS)
     .map(([word, count]) => `${word} (${count})`)
@@ -1089,4 +1095,108 @@ export async function generatePlan(
       approvedPillars,
     )
   ).plan;
+}
+
+/* ------------------------------------------------------------------ */
+/* Analysis workbench synthesis (LLM grounded strictly in snapshotId) */
+/* ------------------------------------------------------------------ */
+
+function promptForAnalysisAssist(input: AnalysisAssistInput): string {
+  const lang = input.lang === "en" ? "en" : "th";
+  const langInstruction =
+    lang === "en"
+      ? "Answer in clear, plain business English."
+      : "ตอบเป็นภาษาไทยสำหรับเจ้าของธุรกิจ ใช้ภาษาเข้าใจง่าย";
+  const contextLines = Object.entries(input.context ?? {})
+    .filter(([, value]) => typeof value === "string" && value.trim())
+    .map(([key, value]) => `- ${key}: ${value}`);
+  const evidenceLines = input.snapshots.slice(0, 20).map((s) => {
+    const pub = s.publishedAt?.trim().slice(0, 10);
+    const obs = s.observedAt?.trim().slice(0, 10);
+    const date = pub ? `published ${pub}` : obs ? `observed ${obs}` : "date unknown";
+    const metrics = s.metrics.length
+      ? ` · metrics: ${s.metrics.map((m) => `${m.value} ${m.unit}`).join(", ")}`
+      : "";
+    return `[${s.id}] (${s.channel}, ${date}${metrics}) ${s.excerpt.replace(/\s+/g, " ").trim().slice(0, 400)}`;
+  });
+
+  return [
+    `${langInstruction} Return JSON ONLY with no markdown or commentary:`,
+    '{"rows": [{"snapshotId": "s1", "offer": "price/promo", "terms": ["condition"]}], "findings": [{"text": "concise finding", "snapshotIds": ["s1"]}], "gaps": ["what is still unknown"]}',
+    "Rules:",
+    "- Cite ONLY existing snapshot IDs (e.g. s1, s2) inside finding.snapshotIds and row.snapshotId.",
+    "- Never invent metrics, prices, competitors, or lift estimates not written in the passages.",
+    "- State explicitly in `gaps` whenever dates, inclusions, margin, or real customer demand are missing.",
+    "",
+    `Business question: ${input.question.trim()}`,
+    ...(contextLines.length ? ["", "Business context:", ...contextLines] : []),
+    "",
+    "Selected evidence passages:",
+    ...evidenceLines,
+  ].join("\n");
+}
+
+async function callGeminiAnalysisAssist(input: AnalysisAssistInput): Promise<AnalysisAssistDraft> {
+  const apiKey = process.env.GEMINI_API_KEY?.trim();
+  if (!apiKey) throw new Error("GEMINI_API_KEY missing");
+  const validIds = new Set(input.snapshots.map((s) => s.id));
+  const body = {
+    contents: [{ role: "user", parts: [{ text: promptForAnalysisAssist(input) }] }],
+    generationConfig: {
+      responseMimeType: "application/json",
+      temperature: 0.3,
+      maxOutputTokens: 1536,
+    },
+  };
+  let lastError: unknown = null;
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    let response: Response;
+    try {
+      response = await fetch(endpoint(), {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-goog-api-key": apiKey },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+      });
+    } catch (error) {
+      lastError = error;
+      continue;
+    }
+    if (response.status === 429 || response.status === 503) {
+      lastError = new Error(`gemini ${response.status}`);
+      continue;
+    }
+    if (!response.ok) throw new Error(`gemini ${response.status}`);
+    const text = extractText(await response.json());
+    if (!text) throw new Error("gemini response empty");
+    const cleaned = text
+      .replace(/^```(?:json)?\s*/i, "")
+      .replace(/\s*```$/, "")
+      .trim();
+    let parsed: unknown = null;
+    try {
+      parsed = JSON.parse(cleaned);
+    } catch {
+      parsed = null;
+    }
+    const sanitized = sanitizeAnalysisAssist(parsed, validIds);
+    if (!sanitized) throw new Error("gemini response unparseable");
+    return sanitized;
+  }
+  throw lastError instanceof Error ? lastError : new Error("gemini request failed");
+}
+
+/** Synthesize structured comparison rows, cited findings, and coverage gaps from selected evidence. */
+export async function draftAnalysisWithSource(input: AnalysisAssistInput): Promise<{
+  draft: AnalysisAssistDraft;
+  source: "llm" | "fallback";
+}> {
+  if (appVariant() === "mockup") {
+    return { draft: fallbackAnalysisDraft(input), source: "fallback" };
+  }
+  try {
+    return { draft: await callGeminiAnalysisAssist(input), source: "llm" };
+  } catch {
+    return { draft: fallbackAnalysisDraft(input), source: "fallback" };
+  }
 }

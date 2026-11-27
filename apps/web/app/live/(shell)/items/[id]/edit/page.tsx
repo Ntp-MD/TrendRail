@@ -6,7 +6,7 @@ import { SubmitButton } from "@/components/submit-button";
 import { itemReturnHref } from "@/lib/data/item-return";
 import { getItem } from "@/lib/data/items-query";
 import { sourceLabel } from "@/lib/data/live";
-import { isWritable } from "@/lib/variant";
+import { appVariant, isWritable } from "@/lib/variant";
 import { workspaceCapabilities } from "@/lib/workspaces/capabilities";
 import { getWorkspaceContext } from "@/lib/workspaces/context";
 
@@ -47,7 +47,7 @@ export default async function EditItemPage({
           <div className="item-edit-head-actions">
             <a
               className="btn btn-ghost btn-sm"
-              href={item.url}
+              href={appVariant() === "mockup" ? undefined : item.url}
               target="_blank"
               rel="noopener noreferrer"
             >

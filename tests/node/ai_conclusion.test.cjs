@@ -158,8 +158,8 @@ test("valid LLM JSON is parsed and returned", () =>
   }));
 
 /** Load the real summary action with local-adapter fakes (no Next, no Supabase). */
-function loadSummaryAction({ profile = null } = {}) {
-  const calls = { generated: 0, summaryInput: null };
+function loadSummaryAction({ profile = null, deny = false, remaining = 20 } = {}) {
+  const calls = { generated: 0, summaryInput: null, savedMeta: null, toasts: [] };
   const mocks = {
     "next/cache": { revalidatePath: () => {} },
     "next/navigation": {
@@ -182,33 +182,46 @@ function loadSummaryAction({ profile = null } = {}) {
     },
     "@/lib/ai/quota": {
       AI_QUOTA_LIMIT: 20,
-      readQuota: async () => ({ used: 0, limit: 20, remaining: 20 }),
+      readQuota: async () => ({ used: 20 - remaining, limit: 20, remaining }),
       incrementQuota: async () => ({ used: 1, limit: 20, remaining: 19 }),
     },
     "@/lib/ai/store": {
       conclusionScopeKey: (scope) =>
         `kw:${scope.keyword || "all"}|days:${Number(scope.days) || 0}|2030-01-01`,
       getBusinessProfile: async () => (profile ? { ...profile } : null),
-      saveConclusion: async () => {},
+      saveConclusion: async (_key, _conclusion, meta) => {
+        calls.savedMeta = meta ?? null;
+      },
     },
     "@/lib/data/live": {
       getSummary: async () => ({
         items: [
           {
             title: "Nvidia ร่วงระนาว",
+            body: "รายละเอียดข่าว Nvidia ล่าสุด",
             url: "https://x/1",
             source: "gnews",
             score: 9000,
             keyword: "nvidia",
+            published: "2026-11-20T00:00:00Z",
+            created_at: "2026-11-20T01:00:00Z",
           },
         ],
         topTerms: [["nvidia", 9]],
       }),
       listProfiles: async () => [],
     },
-    "@/lib/toast": { flashToast: async () => {} },
+    "@/lib/toast": {
+      flashToast: async (message, kind) => {
+        calls.toasts.push({ message, kind: kind ?? "success" });
+      },
+    },
     "@/lib/variant": { assertWritable: () => {}, appVariant: () => "prod" },
-    "@/lib/workspaces/scoped": { requireWorkspacePermission: async () => {} },
+    "@/lib/workspaces/scoped": {
+      requireWorkspacePermission: async (perm) => {
+        if (deny) throw new Error(`workspace permission denied: ${perm}`);
+      },
+    },
   };
   const actions = loadTs(
     path.resolve(__dirname, "..", "..", "apps/web/lib/ai/actions.ts"),
@@ -238,10 +251,25 @@ test("summary action loads the saved business profile into the provider input", 
     assert.equal(calls.generated, 1);
     assert.deepEqual(calls.summaryInput.profile, SAMPLE_PROFILE);
     assert.ok(calls.summaryInput.items.length > 0);
+    assert.equal(calls.summaryInput.items[0].body, "รายละเอียดข่าว Nvidia ล่าสุด");
+    assert.equal(calls.summaryInput.items[0].published, "2026-11-20T00:00:00Z");
+    assert.equal(calls.savedMeta.origin, "llm");
+    assert.equal(calls.savedMeta.itemCount, 1);
     // No saved profile stays a null context rather than crashing generation.
     const empty = loadSummaryAction({ profile: null });
     await empty.actions.generateConclusion(summaryForm());
     assert.equal(empty.calls.summaryInput.profile, null);
+  }));
+
+test("viewer is denied conclusion generation without burning quota or generating", () =>
+  withEnv({ APP_VARIANT: "prod" }, async () => {
+    const { actions, calls } = loadSummaryAction({ deny: true });
+    await actions.generateConclusion(summaryForm());
+    assert.equal(calls.generated, 0);
+    assert.equal(calls.savedMeta, null);
+    assert.equal(calls.toasts.length, 1);
+    assert.equal(calls.toasts[0].kind, "error");
+    assert.ok(calls.toasts[0].message.includes("Editor"));
   }));
 
 /** Minimal chainable PostgREST stand-in for the quota usage row. */

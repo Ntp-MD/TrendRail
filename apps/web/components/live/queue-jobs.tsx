@@ -237,7 +237,7 @@ export function QueueJobs({
                     <span className="queue-device-name"> · {job.device.label}</span>
                   ) : null}
                   {nextAction ? (
-                    <span className="chart-note" style={{ display: "block", whiteSpace: "normal" }}>
+                    <span className="chart-note note-block">
                       {nextAction}
                     </span>
                   ) : null}

@@ -64,21 +64,21 @@ export default async function IdeasPage({
     days: sp.days,
   });
   const writable = isWritable();
+  const preview = appVariant() === "mockup";
   const [data, ai] = await Promise.all([
     getSummary({ q: scope.keyword, days: scope.days, keywords: scope.keywords }),
     getConclusion(conclusionScopeKey(scope)),
   ]);
   const aiSuggestions = ai.conclusion?.suggestions ?? [];
 
-  // Content generation is editor and above (items.manage). Mockup/legacy-owner mode has
-  // no workspace gate, so the button stays enabled there (mockup serves fixtures offline).
   const canGenerate =
-    !workspaceContext.enabled ||
-    can(
-      workspaceContext.workspace?.role ?? null,
-      "items.manage",
-      workspaceContext.workspace?.isOwner ?? false,
-    );
+    writable &&
+    (!workspaceContext.enabled ||
+      can(
+        workspaceContext.workspace?.role ?? null,
+        "items.manage",
+        workspaceContext.workspace?.isOwner ?? false,
+      ));
 
   // Selected draft to display: the action redirects back with item+style+format.
   const selectedStyle = sp.style && isContentStyle(sp.style) ? sp.style : null;
@@ -95,9 +95,34 @@ export default async function IdeasPage({
   );
   const requestedDraft = Boolean(sp.finding || sp.item);
   let draftText: string | null = null;
+  let analysisAnchor: {
+    itemId: string;
+    title: string;
+    url: string;
+    source: string;
+    score: number;
+    keyword: string;
+  } | null = null;
   if (fromAnalysis && sp.analysis && sp.finding) {
+    const stored = await getAnalysis(sp.analysis, revision);
+    const matchedFinding =
+      stored?.id === sp.analysis && stored.revision === revision
+        ? stored.document.findings.find((f) => f.id === sp.finding)
+        : undefined;
+    const matchedSnapshot = matchedFinding
+      ? stored?.document.snapshots.find((s) => matchedFinding.snapshotIds.includes(s.id))
+      : undefined;
+    if (matchedFinding) {
+      analysisAnchor = {
+        itemId: matchedSnapshot?.itemId || matchedSnapshot?.url || `${sp.analysis}:${sp.finding}`,
+        title: matchedFinding.text,
+        url: matchedSnapshot?.url ?? "",
+        source: matchedSnapshot?.channel ?? "manual",
+        score: matchedSnapshot?.metrics?.[0]?.value ?? 0,
+        keyword: stored?.document.context?.topic || stored?.document.question || "",
+      };
+    }
     if (appVariant() === "mockup") {
-      const stored = await getAnalysis(sp.analysis, revision);
       if (stored?.id === sp.analysis && stored.revision === revision)
         draftText = findingDraft(stored.document, sp.finding);
     } else {
@@ -186,6 +211,68 @@ export default async function IdeasPage({
               <T th="ดูไอเดียทั้งหมด" />
             </Link>
           </div>
+          {fromAnalysis && draftText && (canGenerate || preview) && (
+            <details className="compact-disclosure idea-generate">
+              <summary>{tr(lang, "เปลี่ยนข้อค้นพบเป็นโพสต์ด้วย AI")}</summary>
+              <ProcessForm
+                className="record-actions idea-actions"
+                action={preview ? undefined : generateContentAction}
+                title="กำลังสร้างคอนเทนต์…"
+                subtitle="กำลังร่างคอนเทนต์ตามสไตล์และรูปแบบที่เลือก"
+              >
+                <input
+                  type="hidden"
+                  name="itemId"
+                  value={analysisAnchor?.itemId ?? `${sp.analysis}:${sp.finding}`}
+                />
+                <input
+                  type="hidden"
+                  name="title"
+                  value={analysisAnchor?.title ?? draftText.split("\n")[0] ?? "Finding"}
+                />
+                <input type="hidden" name="url" value={analysisAnchor?.url ?? ""} />
+                <input type="hidden" name="source" value={analysisAnchor?.source ?? "manual"} />
+                <input type="hidden" name="score" value={String(analysisAnchor?.score ?? 0)} />
+                <input type="hidden" name="keyword" value={analysisAnchor?.keyword ?? ""} />
+                <input type="hidden" name="scopeKeyword" value={scope.keyword} />
+                {scope.profile ? (
+                  <input
+                    type="hidden"
+                    name="scopeProfile"
+                    value={String(scope.profile.id ?? scope.profile.name)}
+                  />
+                ) : null}
+                <input type="hidden" name="scopeDays" value={String(scope.days)} />
+                <select
+                  name="style"
+                  aria-label={tr(lang, "สไตล์")}
+                  defaultValue="casual"
+                  disabled={preview}
+                >
+                  {CONTENT_STYLES.map((style) => (
+                    <option key={style} value={style}>
+                      {tr(lang, STYLE_LABEL[style])}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  name="format"
+                  aria-label={tr(lang, "รูปแบบ")}
+                  defaultValue={CONTENT_FORMATS[0]}
+                  disabled={preview}
+                >
+                  {CONTENT_FORMATS.map((format) => (
+                    <option key={format} value={format}>
+                      {tr(lang, format)}
+                    </option>
+                  ))}
+                </select>
+                <SubmitButton disabled={preview} className="btn btn-ghost btn-sm" pendingTh="กำลังสร้าง…">
+                  <T th="สร้างคอนเทนต์" />
+                </SubmitButton>
+              </ProcessForm>
+            </details>
+          )}
         </section>
       )}
       <ContextBar
@@ -194,7 +281,7 @@ export default async function IdeasPage({
         keywordOptions={keywordOptions}
         total={data.total}
       />
-      {!aiSuggestions.length && writable ? (
+      {!aiSuggestions.length && canGenerate ? (
         <div className="card ideas-generate">
           <ProcessForm
             action={generateConclusion}
@@ -251,7 +338,7 @@ export default async function IdeasPage({
                   <div className="record-main">
                     <a
                       className="idea-link"
-                      href={item.url}
+                      href={appVariant() === "mockup" ? undefined : item.url}
                       target="_blank"
                       rel="noopener noreferrer"
                     >
@@ -266,12 +353,12 @@ export default async function IdeasPage({
                         : ""}
                     </span>
                   </div>
-                  {canGenerate ? (
+                  {canGenerate || preview ? (
                     <details className="compact-disclosure idea-generate">
                       <summary>{tr(lang, "สร้างคอนเทนต์จากรายการนี้")}</summary>
                       <ProcessForm
                         className="record-actions idea-actions"
-                        action={generateContentAction}
+                        action={preview ? undefined : generateContentAction}
                         title="กำลังสร้างคอนเทนต์…"
                         subtitle="กำลังร่างคอนเทนต์ตามสไตล์และรูปแบบที่เลือก"
                       >
@@ -298,6 +385,7 @@ export default async function IdeasPage({
                         <select
                           name="style"
                           aria-label={tr(lang, "สไตล์")}
+                          disabled={preview}
                           defaultValue={
                             selected?.itemId === (item.id ?? item.url ?? item.title)
                               ? selected.style
@@ -313,6 +401,7 @@ export default async function IdeasPage({
                         <select
                           name="format"
                           aria-label={tr(lang, "รูปแบบ")}
+                          disabled={preview}
                           defaultValue={
                             selected?.itemId === (item.id ?? item.url ?? item.title)
                               ? selected.format
@@ -326,6 +415,7 @@ export default async function IdeasPage({
                           ))}
                         </select>
                         <SubmitButton
+                          disabled={preview}
                           className="btn btn-ghost btn-sm"
                           pendingTh="กำลังสร้าง…"
                         >

@@ -83,21 +83,6 @@ class CoreTests(unittest.TestCase):
             api_server._send_json = original
         self.assertEqual(statuses, [415, 415])
 
-    def test_legacy_mutation_callers_send_json_content_type(self):
-        # Regression: headerless legacy Cancel/Empty Trash were rejected with 415, and Cancel
-        # hid the progress modal without checking the response.
-        html = (
-            pathlib.Path(api_server.__file__).resolve().parents[2] / "legacy/live/index.html"
-        ).read_text(encoding="utf-8")
-        self.assertRegex(
-            html,
-            r'fetch\("/api/cancel", \{\s*method: "POST",\s*headers: \{ "Content-Type": "application/json" \}',
-        )
-        self.assertRegex(
-            html,
-            r'fetch\("/api/trash", \{\s*method: "DELETE",\s*headers: \{ "Content-Type": "application/json" \}',
-        )
-
     def test_gdelt_source_survives_legacy_row_normalization(self):
         # Regression: GDELT was absent from the normalization allowlist, so legacy persistence
         # rewrote the source to manual and corrupted attribution.

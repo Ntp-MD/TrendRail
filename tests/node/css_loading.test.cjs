@@ -52,7 +52,9 @@ test("no route component re-declares a shared stylesheet link", () => {
 test("route-specific stylesheets stay with their route or route group", () => {
   const specific = {
     "privacy/page.tsx": ["legal.css"],
-    "login/page.tsx": ["demo.css"],
+    "login/page.tsx": ["demo.css", "login.css"],
+    "join/device/page.tsx": ["login.css"],
+    "join/[token]/page.tsx": ["login.css"],
     "share/[token]/page.tsx": ["summary.css"],
     // The live shell mounts route-group styles so they are parsed before page content;
     // page-owned links restyled the page after first paint (measured CLS).
@@ -60,6 +62,8 @@ test("route-specific stylesheets stay with their route or route group", () => {
       "user-menu.css",
       "layout-items.css",
       "layout-analysis.css",
+      "layout-overview.css",
+      "layout-workspace.css",
     ],
   };
   for (const [relative, names] of Object.entries(specific)) {

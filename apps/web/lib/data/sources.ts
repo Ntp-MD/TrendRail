@@ -37,7 +37,9 @@ export type FetchSource = {
 export const SOURCE_LABELS: Record<string, string> = {
   youtube: "YouTube",
   gnews: "Google News",
+  google_news: "Google News",
   web: "Web search",
+  website: "Website",
   tiktok: "TikTok",
   facebook: "Facebook",
   fbads: "FB Ads",

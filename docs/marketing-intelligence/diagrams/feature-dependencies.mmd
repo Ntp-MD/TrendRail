@@ -1,0 +1,29 @@
+flowchart LR
+  Auth["F-01/F-03 Access"] --> WS["F-07 Workspaces"]
+  WS --> Roles["F-09 Roles"]
+  WS --> Invites["F-10 Invites"]
+  WS --> Sources["F-13 Source registry"]
+  Sources --> Setup["F-15 BYOK / session"]
+  Sources --> Search["F-17 Search Now"]
+  Search --> Jobs["F-18 Jobs"]
+  Jobs --> Inline["F-19–F-23 Inline sources"]
+  Jobs --> Worker["F-24–F-26 Worker sources"]
+  Inline --> Items["F-29 Items"]
+  Worker --> Items
+  Items --> Overview["F-28 Overview"]
+  Items --> Fresh["F-32 New-since"]
+  Items --> Terms["F-33 Terms"]
+  Items --> Ads["F-34 Ads"]
+  Items --> Export["F-35 CSV"]
+  Items --> Analysis["F-36 Analysis"]
+  Analysis --> AI["F-37 AI conclusion"]
+  Analysis --> Content["F-38 AI content"]
+  Analysis --> Plan["F-39 Content plan"]
+  Analysis --> Share["F-40 Share"]
+  WS --> Share
+  Roles --> Settings["F-41 Settings"]
+  Settings --> Usage["F-42 Usage / quota"]
+  AI --> Usage
+  Share --> Client["Client"]
+  Plan --> Content
+  Export --> Analysis

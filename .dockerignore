@@ -12,5 +12,3 @@ docs/
 supabase/
 scripts/
 *.md
-legacy/assets/*.jpg
-legacy/live/_skelcheck.html

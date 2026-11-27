@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import {
   createAnalysisAction,
+  draftAnalysisFromEvidence,
   handoffFindingToIdeas,
   importAnalysis,
   saveAnalysis,
@@ -15,8 +16,6 @@ import {
   type AnalysisDocument,
   type BusinessAction,
   buildActionCard,
-  buildExport,
-  csvProjection,
   type Finding,
   type Keyword,
   parseImport,
@@ -56,6 +55,57 @@ const ANALYSIS_STAGES = [
   { id: "analysis-output", th: "ผลลัพธ์", en: "Output" },
 ] as const;
 
+const MONTHS_EN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const MONTHS_TH = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
+
+function formatIsoShort(iso: string, lang: "th" | "en"): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso.trim());
+  if (!m) return iso.slice(0, 10);
+  const year = Number(m[1]);
+  const month = Number(m[2]);
+  const day = Number(m[3]);
+  if (month < 1 || month > 12) return m[0];
+  return `${day} ${(lang === "en" ? MONTHS_EN : MONTHS_TH)[month - 1]} ${year}`;
+}
+
+function formatEvidenceDate(
+  publishedAt: string | null | undefined,
+  observedAt: string | null | undefined,
+  lang: "th" | "en",
+): string {
+  if (publishedAt?.trim()) {
+    const formatted = formatIsoShort(publishedAt, lang);
+    return lang === "en" ? `Published ${formatted}` : `เผยแพร่ ${formatted}`;
+  }
+  if (observedAt?.trim()) {
+    const formatted = formatIsoShort(observedAt, lang);
+    return lang === "en" ? `Observed ${formatted}` : `เก็บเมื่อ ${formatted}`;
+  }
+  return lang === "en" ? "Date unknown" : "ไม่ทราบวันที่";
+}
+
+const CONTEXT_LABELS: Record<string, { th: string; en: string }> = {
+  businessName: { th: "ชื่อธุรกิจ", en: "Business" },
+  products: { th: "สินค้า/บริการ", en: "Products" },
+  audience: { th: "กลุ่มเป้าหมาย", en: "Audience" },
+  goals: { th: "เป้าหมาย", en: "Goals" },
+  competitors: { th: "คู่แข่ง", en: "Competitors" },
+  tone: { th: "โทนเสียง", en: "Tone" },
+  topic: { th: "หัวข้อ", en: "Topic" },
+  market: { th: "ตลาด", en: "Market" },
+};
+
+const QUICK_CHANNELS = [
+  "facebook",
+  "tiktok",
+  "fbads",
+  "ttads",
+  "website",
+  "gnews",
+  "youtube",
+  "manual",
+] as const;
+
 function analysisSection(id: string): HTMLElement | null {
   return document.getElementById(id);
 }
@@ -67,6 +117,7 @@ type Props = {
   initialId: string;
   initialRevision: number;
   initialDocument: AnalysisDocument | null;
+  initialQuestion?: string;
   confirmedContext: AnalysisDocument["context"];
   writable: boolean;
   fixturePreview: boolean;
@@ -120,16 +171,17 @@ export function Workbench({
   initialId,
   initialRevision,
   initialDocument,
+  initialQuestion = "",
   confirmedContext,
   writable,
   fixturePreview,
 }: Props) {
   const t = (th: string, en: string) => (lang === "en" ? en : th);
-  const editable = writable || fixturePreview;
+  const editable = writable && !fixturePreview;
   const initial = initialDocument ? fromDocument(initialDocument) : null;
   const [analysisId, setAnalysisId] = useState(initialId);
   const [revision, setRevision] = useState(initialRevision);
-  const [question, setQuestion] = useState(initial?.question ?? "");
+  const [question, setQuestion] = useState(initial?.question ?? initialQuestion);
   const [rows, setRows] = useState<Row[]>(initial?.rows ?? []);
   const [findings, setFindings] = useState<Finding[]>(initial?.findings ?? []);
   const [keywords, setKeywords] = useState<Keyword[]>(initial?.keywords ?? []);
@@ -142,6 +194,11 @@ export function Workbench({
   const [candidateQuery, setCandidateQuery] = useState("");
   const [candidateSource, setCandidateSource] = useState("all");
   const [candidateLimit, setCandidateLimit] = useState(12);
+  const [quickChannel, setQuickChannel] = useState<string>("facebook");
+  const [quickUrl, setQuickUrl] = useState("");
+  const [quickExcerpt, setQuickExcerpt] = useState("");
+  const [quickOffer, setQuickOffer] = useState("");
+  const [quickPublished, setQuickPublished] = useState("");
   const [activeTab, setActiveTab] = useState<"findings" | "compare">("findings");
   const [activeStage, setActiveStage] = useState<string>(ANALYSIS_STAGES[0].id);
   const [highlightedRowId, setHighlightedRowId] = useState<string | null>(null);
@@ -153,7 +210,7 @@ export function Workbench({
   const [importRequestId, setImportRequestId] = useState("");
   const [csvPreview, setCsvPreview] = useState<CsvPreview | null>(null);
   const [busyAction, setBusyAction] = useState<
-    "save" | "csv" | "handoff" | "keyword" | "import" | null
+    "save" | "csv" | "handoff" | "keyword" | "import" | "assist" | null
   >(null);
   const [importDialogOpen, setImportDialogOpen] = useState(false);
   const [importPhase, setImportPhase] = useState<ProcessPhase>("working");
@@ -304,18 +361,7 @@ export function Workbench({
 
   function onSave() {
     setMessage("");
-    if (fixturePreview) {
-      const nextRevision = revision + 1;
-      setAnalysisId((current) => current || "mock-a");
-      setRevision(nextRevision);
-      setSavedDocument(document);
-      setSent(null);
-      showMessage(
-        t(`บันทึกตัวอย่างเวอร์ชัน ${nextRevision} แล้ว`, `Saved preview revision ${nextRevision}`),
-        "success",
-      );
-      return;
-    }
+    if (!editable) return;
     setBusyAction("save");
     startTransition(async () => {
       try {
@@ -418,17 +464,136 @@ export function Workbench({
     }
   }
 
+  function onQuickAdd() {
+    if (!editable) return;
+    const excerpt = quickExcerpt.trim();
+    if (!excerpt) {
+      showMessage(t("กรุณากรอกข้อความหรือสรุปจากหลักฐาน", "Enter a quote or summary first."), "error");
+      return;
+    }
+    const url = quickUrl.trim();
+    if (url && !/^https?:\/\//i.test(url)) {
+      showMessage(t("ลิงก์ต้องขึ้นต้นด้วย http:// หรือ https://", "Link must start with http:// or https://"), "error");
+      return;
+    }
+    const id = `manual-${rows.length + 1}-${Date.now().toString(36)}`;
+    const newRow: Row = {
+      id: `r-${id}`,
+      snapshotId: id,
+      channel: quickChannel || "manual",
+      url,
+      title: excerpt.slice(0, 80),
+      excerpt: excerpt.slice(0, 500),
+      publishedAt: quickPublished ? `${quickPublished}T00:00:00Z` : null,
+      observedAt: new Date().toISOString(),
+      metric: "none",
+      score: 0,
+      message: excerpt.slice(0, 500),
+      offer: quickOffer.trim(),
+      terms: [],
+      note: "",
+      includeInCsv: true,
+    };
+    setRows([...rows, newRow]);
+    setQuickUrl("");
+    setQuickExcerpt("");
+    setQuickOffer("");
+    setQuickPublished("");
+    showMessage(
+      t("เพิ่มหลักฐานด้วยตนเองแล้ว — ดูในรายการหลักฐานที่เลือก", "Added note/URL to selected evidence."),
+      "success",
+    );
+  }
+
+  function onDraftFromEvidence() {
+    if (!editable || isBusy) return;
+    if (!question.trim()) {
+      showMessage(t("พิมพ์คำถามที่ต้องการวิเคราะห์ก่อน", "Enter your analysis question first."), "error");
+      return;
+    }
+    if (!document.snapshots.length) {
+      showMessage(t("เลือกหลักฐานอย่างน้อย 1 รายการก่อน", "Select at least one evidence item first."), "error");
+      return;
+    }
+    setMessage("");
+    setBusyAction("assist");
+    startTransition(async () => {
+      try {
+        const res = await draftAnalysisFromEvidence({
+          question,
+          snapshots: document.snapshots,
+          context,
+          lang,
+        });
+        if (!res.ok) {
+          showMessage(
+            t(
+              `โควตา AI หมดแล้ว (${res.limit} ครั้ง/วัน) — ลองใหม่พรุ่งนี้`,
+              `Daily AI quota reached (${res.limit}/day) — try again tomorrow.`,
+            ),
+            "error",
+          );
+          return;
+        }
+        const bySnapshot = new Map(res.draft.rows.map((r) => [r.snapshotId, r]));
+        setRows((prev) =>
+          prev.map((row) => {
+            const patch = bySnapshot.get(row.snapshotId);
+            if (!patch) return row;
+            return {
+              ...row,
+              offer: row.offer.trim() ? row.offer : patch.offer,
+              terms: row.terms.length ? row.terms : patch.terms,
+            };
+          }),
+        );
+        setFindings((prev) => {
+          const existingIds = new Set(prev.map((f) => f.id));
+          let nextIndex = prev.length + 1;
+          const appended = res.draft.findings.map((f) => {
+            let id = `f${nextIndex++}`;
+            while (existingIds.has(id)) id = `f${nextIndex++}`;
+            existingIds.add(id);
+            return { ...f, id };
+          });
+          return [...prev, ...appended];
+        });
+        if (res.draft.gaps.length) {
+          const current = new Set(
+            gaps
+              .split("\n")
+              .map((line) => line.trim())
+              .filter(Boolean),
+          );
+          const additions = res.draft.gaps.filter((g) => !current.has(g));
+          if (additions.length) {
+            setGaps([gaps, ...additions].filter(Boolean).join("\n"));
+          }
+        }
+        showMessage(
+          res.source === "llm"
+            ? t(
+                `ร่างข้อค้นพบจากหลักฐานแล้ว (เหลือโควตา ${res.remainingQuota}/${res.limit}) — ตรวจแก้และกดบันทึกเวอร์ชัน`,
+                `Drafted findings from evidence (${res.remainingQuota}/${res.limit} quota left) — review and save revision.`,
+              )
+            : t(
+                "ร่างข้อค้นพบอัตโนมัติจากหลักฐานแล้ว (ไม่คิดโควตา) — ตรวจแก้และกดบันทึกเวอร์ชัน",
+                "Drafted structured findings from evidence locally (no quota used) — review and save revision.",
+              ),
+          res.source === "llm" ? "success" : "info",
+        );
+      } catch (error) {
+        showMessage(error instanceof Error ? error.message : String(error), "error");
+      } finally {
+        setBusyAction(null);
+      }
+    });
+  }
+
   function onHandoffFinding(findingId: string) {
     if (!analysisId) return;
     setMessage("");
-    if (fixturePreview) {
-      setSent({
-        finding: findingId,
-        href: findingIdeasHref(analysisId, revision, findingId),
-      });
-      showMessage(t("เตรียมข้อค้นพบสำหรับไอเดียแล้ว", "Finding prepared for Ideas"), "success");
-      return;
-    }
+    if (!editable) return;
     setBusyAction("handoff");
     startTransition(async () => {
       try {
@@ -446,16 +611,7 @@ export function Workbench({
   function onSaveKeyword(keywordId: string) {
     if (!analysisId) return;
     setMessage("");
-    if (fixturePreview) {
-      const keyword = keywords.find((item) => item.id === keywordId);
-      showMessage(
-        keyword
-          ? t(`บันทึกคำหลัก ${keyword.text} แล้ว`, `Saved keyword ${keyword.text}`)
-          : t("บันทึกคำหลักแล้ว", "Keyword saved"),
-        "success",
-      );
-      return;
-    }
+    if (!editable) return;
     setBusyAction("keyword");
     startTransition(async () => {
       try {
@@ -494,25 +650,7 @@ export function Workbench({
   function onConfirmImport() {
     const file = fileRef.current?.files?.[0];
     if (!file || !preview) return;
-    if (fixturePreview) {
-      const loaded = fromDocument(preview as AnalysisDocument);
-      setSavedDocument(preview);
-      setSent(null);
-      setQuestion(loaded.question);
-      setRows(loaded.rows);
-      setFindings(loaded.findings);
-      setKeywords(loaded.keywords);
-      setGaps(loaded.gaps);
-      setActions(loaded.actions);
-      setContext(loaded.context);
-      setOpenQuestion("");
-      setPreview(null);
-      setImportError(null);
-      setImportPhase("done");
-      setImportDialogOpen(true);
-      showMessage(t("นำเข้าตัวอย่างแล้ว", "Imported preview"), "success");
-      return;
-    }
+    if (!editable) return;
     setBusyAction("import");
     setImportError(null);
     setImportPhase("working");
@@ -547,38 +685,8 @@ export function Workbench({
     });
   }
 
-  function downloadFile(content: BlobPart, filename: string, type: string) {
-    const url = URL.createObjectURL(new Blob([content], { type }));
-    const link = window.document.createElement("a");
-    link.href = url;
-    link.download = filename;
-    link.click();
-    URL.revokeObjectURL(url);
-  }
-
-  function onDownloadJson() {
-    if (fixturePreview) {
-      const file = buildExport(document, {
-        exportedAt: new Date().toISOString(),
-        ...(analysisId ? { analysisId } : {}),
-        ...(revision ? { revision } : {}),
-      });
-      downloadFile(JSON.stringify(file, null, 2), "trendrail-analysis.json", "application/json");
-      return;
-    }
-    if (!analysisId) return;
-    window.location.href = `/api/analysis/download?id=${encodeURIComponent(analysisId)}`;
-  }
-
   async function onCsv() {
-    if (fixturePreview) {
-      downloadFile(
-        csvProjection(document),
-        "trendrail-analysis-table.csv",
-        "text/csv;charset=utf-8",
-      );
-      return;
-    }
+    if (fixturePreview) return;
     setBusyAction("csv");
     try {
       const response = await fetch("/api/analysis/export", {
@@ -607,76 +715,81 @@ export function Workbench({
     <div className="analysis-workspace">
       <div className="analysis-toolbar">
         <div className="analysis-commandbar">
-        <div>
-          <span className="analysis-workspace-label">
-            {t("พื้นที่ทำงานวิเคราะห์", "Analysis workspace")}
-          </span>
-          <span className="analysis-save-state" role="status">
-            {saveState}
-          </span>
-        </div>
-        <div className="analysis-command-actions">
-          <button
-            type="button"
-            className="btn btn-primary"
-            onClick={onSave}
-            disabled={!editable || isBusy}
-          >
-            {busyAction === "save" ? (
-              <>
-                <Spinner />
-                {t("กำลังบันทึก…", "Saving…")}
-              </>
-            ) : (
-              t("บันทึกเวอร์ชัน", "Save revision")
-            )}
-          </button>
-          {fixturePreview ? (
-            <button type="button" className="btn btn-ghost" onClick={onDownloadJson}>
-              {t("ดาวน์โหลด", "Download")}
-            </button>
-          ) : (
-            <a
-              className="btn btn-ghost"
-              href={
-                analysisId
-                  ? `/api/analysis/download?id=${encodeURIComponent(analysisId)}`
-                  : undefined
-              }
-              aria-disabled={!analysisId}
+          <div>
+            <span className="analysis-workspace-label">
+              {t("พื้นที่ทำงานวิเคราะห์", "Analysis workspace")}
+            </span>
+            <span className="analysis-save-state" role="status">
+              {saveState}
+            </span>
+          </div>
+          <div className="analysis-command-actions">
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={onSave}
+              disabled={!editable || isBusy}
             >
-              {t("ดาวน์โหลด", "Download")}
-            </a>
-          )}
-          <button type="button" className="btn btn-ghost" onClick={onCsv} disabled={isBusy}>
-            {busyAction === "csv" ? (
-              <>
-                <Spinner />
-                {t("กำลังส่งออก…", "Exporting…")}
-              </>
+              {busyAction === "save" ? (
+                <>
+                  <Spinner />
+                  {t("กำลังบันทึก…", "Saving…")}
+                </>
+              ) : (
+                t("บันทึกเวอร์ชัน", "Save revision")
+              )}
+            </button>
+            {fixturePreview ? (
+              <button type="button" className="btn btn-ghost" disabled>
+                {t("ดาวน์โหลด", "Download")}
+              </button>
             ) : (
-              t("ส่งออกตาราง CSV", "Export table CSV")
+              <a
+                className="btn btn-ghost"
+                href={
+                  analysisId
+                    ? `/api/analysis/download?id=${encodeURIComponent(analysisId)}`
+                    : undefined
+                }
+                aria-disabled={!analysisId}
+              >
+                {t("ดาวน์โหลด", "Download")}
+              </a>
             )}
-          </button>
+            <button
+              type="button"
+              className="btn btn-ghost"
+              onClick={onCsv}
+              disabled={fixturePreview || isBusy}
+            >
+              {busyAction === "csv" ? (
+                <>
+                  <Spinner />
+                  {t("กำลังส่งออก…", "Exporting…")}
+                </>
+              ) : (
+                t("ส่งออกตาราง CSV", "Export table CSV")
+              )}
+            </button>
+          </div>
         </div>
-      </div>
 
-      <nav className="analysis-stagebar" aria-label={t("ขั้นตอนการวิเคราะห์", "Analysis stages")}>
-        {ANALYSIS_STAGES.map((stage, index) => (
-          <a
-            key={stage.id}
-            href={`#${stage.id}`}
-            aria-current={activeStage === stage.id ? "location" : undefined}
-            onClick={() => {
-              setActiveStage(stage.id);
-              if (stage.id === "analysis-canvas") setActiveTab("findings");
-            }}
-          >
-            <span>{index + 1}</span>
-            {t(stage.th, stage.en)}
-          </a>
-        ))}
-      </nav>
+        <nav className="analysis-stagebar" aria-label={t("ขั้นตอนการวิเคราะห์", "Analysis stages")}>
+          {ANALYSIS_STAGES.map((stage, index) => (
+            <a
+              key={stage.id}
+              href={`#${stage.id}`}
+              aria-current={activeStage === stage.id ? "location" : undefined}
+              onClick={() => {
+                setActiveStage(stage.id);
+                if (stage.id === "analysis-canvas") setActiveTab("findings");
+              }}
+            >
+              <span>{index + 1}</span>
+              {t(stage.th, stage.en)}
+            </a>
+          ))}
+        </nav>
       </div>
 
       {message ? (
@@ -697,7 +810,7 @@ export function Workbench({
       <div className="analysis-layout">
         <aside className="analysis-library" id="analysis-library" aria-labelledby="library-title">
           <div className="analysis-panel-head">
-            <h4 id="library-title">{t("คลังหลักฐาน", "Evidence library")}</h4>
+            <h3 id="library-title">{t("คลังหลักฐาน", "Evidence library")}</h3>
             <span>{visibleCandidates.length}</span>
           </div>
           <div className="analysis-library-tools">
@@ -730,6 +843,75 @@ export function Workbench({
               </select>
             </label>
           </div>
+          <details className="compact-disclosure analysis-quick-add">
+            <summary>{t("เพิ่มหลักฐานด้วยตนเอง (URL / ข้อความ)", "Add note or URL")}</summary>
+            <div className="analysis-quick-fields">
+              <label>
+                {t("ช่องทาง", "Channel")}
+                <select
+                  value={quickChannel}
+                  onChange={(e) => setQuickChannel(e.target.value)}
+                  disabled={!editable}
+                >
+                  {QUICK_CHANNELS.map((ch) => (
+                    <option key={ch} value={ch}>
+                      {sourceLabel(ch)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                {t("ลิงก์ต้นทาง (ไม่บังคับ)", "Source URL (optional)")}
+                <input
+                  type="url"
+                  value={quickUrl}
+                  onChange={(e) => setQuickUrl(e.target.value)}
+                  disabled={!editable}
+                  placeholder="https://…"
+                />
+              </label>
+              <label>
+                {t("ข้อความ/โปรที่พบ", "Quoted copy or promo")}
+                <textarea
+                  rows={2}
+                  maxLength={500}
+                  value={quickExcerpt}
+                  onChange={(e) => setQuickExcerpt(e.target.value)}
+                  disabled={!editable}
+                  placeholder={t("เช่น ชุดกลางวัน 199 บาท จันทร์-ศุกร์", "e.g. Weekday set 199 baht Mon–Fri")}
+                />
+              </label>
+              <div className="analysis-quick-row">
+                <label>
+                  {t("ราคา/โปร (ไม่บังคับ)", "Offer (optional)")}
+                  <input
+                    type="text"
+                    value={quickOffer}
+                    onChange={(e) => setQuickOffer(e.target.value)}
+                    disabled={!editable}
+                    placeholder={t("199 บาท", "199 baht")}
+                  />
+                </label>
+                <label>
+                  {t("วันที่เผยแพร่", "Published date")}
+                  <input
+                    type="date"
+                    value={quickPublished}
+                    onChange={(e) => setQuickPublished(e.target.value)}
+                    disabled={!editable}
+                  />
+                </label>
+              </div>
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                disabled={!editable}
+                onClick={onQuickAdd}
+              >
+                {t("เพิ่มเป็นหลักฐาน", "Add to evidence")}
+              </button>
+            </div>
+          </details>
           <div className="analysis-library-list">
             {shownCandidates.map((candidate) => (
               <label key={candidate.id} className="record analysis-pick">
@@ -742,7 +924,8 @@ export function Workbench({
                 <span className="record-main">
                   <span className="analysis-pick-title">{candidate.title}</span>
                   <small className="record-meta">
-                    {sourceLabel(candidate.channel)}
+                    {sourceLabel(candidate.channel)} ·{" "}
+                    {formatEvidenceDate(candidate.publishedAt, candidate.observedAt, lang)}
                     {candidate.metric && candidate.metric !== "none"
                       ? ` · ${candidate.score.toLocaleString("en-US")} ${candidate.metric}`
                       : ""}
@@ -768,7 +951,7 @@ export function Workbench({
           </div>
           <div className="selected-evidence-tray">
             <div className="selected-evidence-head">
-              <h5>{t("หลักฐานที่เลือก", "Selected evidence")}</h5>
+              <h4>{t("หลักฐานที่เลือก", "Selected evidence")}</h4>
               <span>{rows.length}</span>
             </div>
             {rows.length ? (
@@ -781,7 +964,10 @@ export function Workbench({
                       onClick={() => openCompare(row.snapshotId)}
                     >
                       <span>{evidenceLabel(row)}</span>
-                      <small>{sourceLabel(row.channel)}</small>
+                      <small>
+                        {sourceLabel(row.channel)} ·{" "}
+                        {formatEvidenceDate(row.publishedAt, row.observedAt, lang)}
+                      </small>
                     </button>
                     <button
                       type="button"
@@ -813,7 +999,7 @@ export function Workbench({
 
         <section className="analysis-canvas" id="analysis-canvas" aria-labelledby="canvas-title">
           <div className="analysis-panel-head">
-            <h4 id="canvas-title">{t("พื้นที่ทำงาน", "Canvas")}</h4>
+            <h3 id="canvas-title">{t("พื้นที่ทำงาน", "Canvas")}</h3>
             <span>
               {rows.length} {t("หลักฐาน", "evidence")}
             </span>
@@ -832,55 +1018,59 @@ export function Workbench({
             />
           </section>
 
-          <div
-            className="analysis-tabs"
-            role="tablist"
-            onKeyDown={(event) => {
-              let next: typeof activeTab;
-              switch (event.key) {
-                case "Home":
-                  next = "findings";
-                  break;
-                case "End":
-                  next = "compare";
-                  break;
-                case "ArrowLeft":
-                case "ArrowRight":
-                  next = activeTab === "findings" ? "compare" : "findings";
-                  break;
-                default:
-                  return;
-              }
-              event.preventDefault();
-              setActiveTab(next);
-              window.document.getElementById(`${next}-tab`)?.focus();
-            }}
-            aria-label={t("มุมมองการวิเคราะห์", "Analysis views")}
-          >
-            <button
-              type="button"
-              role="tab"
-              id="findings-tab"
-              tabIndex={activeTab === "findings" ? 0 : -1}
-              aria-controls="analysis-findings-panel"
-              aria-selected={activeTab === "findings"}
-              onClick={() => setActiveTab("findings")}
+          <div className="analysis-tabs-wrap">
+            <div
+              className="analysis-tabs"
+              role="tablist"
+              onKeyDown={(event) => {
+                let next: typeof activeTab;
+                switch (event.key) {
+                  case "Home":
+                    next = "findings";
+                    break;
+                  case "End":
+                    next = "compare";
+                    break;
+                  case "ArrowLeft":
+                  case "ArrowRight":
+                    next = activeTab === "findings" ? "compare" : "findings";
+                    break;
+                  default:
+                    return;
+                }
+                event.preventDefault();
+                setActiveTab(next);
+                window.document.getElementById(`${next}-tab`)?.focus();
+              }}
+              aria-label={t("มุมมองการวิเคราะห์", "Analysis views")}
             >
-              {t("ข้อค้นพบ", "Findings")}
-              <span>{findings.length}</span>
-            </button>
-            <button
-              type="button"
-              role="tab"
-              id="compare-tab"
-              tabIndex={activeTab === "compare" ? 0 : -1}
-              aria-controls="analysis-compare-panel"
-              aria-selected={activeTab === "compare"}
-              onClick={() => setActiveTab("compare")}
-            >
-              {t("เปรียบเทียบหลักฐาน", "Compare evidence")}
-              <span>{rows.length}</span>
-            </button>
+              <button
+                type="button"
+                className="analysis-tab"
+                role="tab"
+                id="findings-tab"
+                tabIndex={activeTab === "findings" ? 0 : -1}
+                aria-controls="analysis-findings-panel"
+                aria-selected={activeTab === "findings"}
+                onClick={() => setActiveTab("findings")}
+              >
+                {t("ข้อค้นพบ", "Findings")}
+                <span>{findings.length}</span>
+              </button>
+              <button
+                type="button"
+                className="analysis-tab"
+                role="tab"
+                id="compare-tab"
+                tabIndex={activeTab === "compare" ? 0 : -1}
+                aria-controls="analysis-compare-panel"
+                aria-selected={activeTab === "compare"}
+                onClick={() => setActiveTab("compare")}
+              >
+                {t("เปรียบเทียบหลักฐาน", "Compare evidence")}
+                <span>{rows.length}</span>
+              </button>
+            </div>
           </div>
 
           {activeTab === "findings" ? (
@@ -892,19 +1082,30 @@ export function Workbench({
                     "Write findings and cite the evidence that supports them.",
                   )}
                 </p>
-                <button
-                  type="button"
-                  className="btn btn-ghost"
-                  disabled={!editable}
-                  onClick={() =>
-                    setFindings([
-                      ...findings,
-                      { id: `f${findings.length + 1}`, text: "", snapshotIds: [] },
-                    ])
-                  }
-                >
-                  {t("เพิ่มข้อค้นพบ", "Add finding")}
-                </button>
+                <div className="finding-head-actions">
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    disabled={!editable || isBusy || rows.length === 0 || !question.trim()}
+                    onClick={onDraftFromEvidence}
+                  >
+                    {busyAction === "assist" ? <Spinner /> : null}
+                    {t("ร่างข้อค้นพบจากหลักฐาน", "Draft from evidence")}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-ghost"
+                    disabled={!editable}
+                    onClick={() =>
+                      setFindings([
+                        ...findings,
+                        { id: `f${findings.length + 1}`, text: "", snapshotIds: [] },
+                      ])
+                    }
+                  >
+                    {t("เพิ่มข้อค้นพบ", "Add finding")}
+                  </button>
+                </div>
               </div>
               {findings.length ? (
                 <div className="finding-list">
@@ -912,6 +1113,7 @@ export function Workbench({
                     const draft = findingDraft(document, finding.id);
                     const saved =
                       draft && savedDocument && draft === findingDraft(savedDocument, finding.id);
+                    const citedRows = rows.filter((row) => finding.snapshotIds.includes(row.snapshotId));
                     return (
                       <article
                         className="finding-card"
@@ -920,7 +1122,7 @@ export function Workbench({
                         key={finding.id}
                       >
                         <div className="finding-card-head">
-                          <h5>{t(`ข้อค้นพบ ${index + 1}`, `Finding ${index + 1}`)}</h5>
+                          <h4>{t(`ข้อค้นพบ ${index + 1}`, `Finding ${index + 1}`)}</h4>
                           <span className="badge">
                             {saved ? t("บันทึกแล้ว", "Saved") : t("ร่าง", "Draft")}
                           </span>
@@ -939,42 +1141,72 @@ export function Workbench({
                             disabled={!editable}
                           />
                         </label>
-                        <fieldset className="finding-evidence">
-                          <legend>{t("หลักฐานที่รองรับ", "Supporting evidence")}</legend>
-                          {rows.length ? (
-                            rows.map((row) => (
-                              <label className="evidence-choice" key={row.snapshotId}>
-                                <input
-                                  type="checkbox"
-                                  checked={finding.snapshotIds.includes(row.snapshotId)}
-                                  onChange={(e) =>
-                                    setFindings(
-                                      findings.map((item, i) =>
-                                        i === index
-                                          ? {
-                                              ...item,
-                                              snapshotIds: e.target.checked
-                                                ? [...item.snapshotIds, row.snapshotId]
-                                                : item.snapshotIds.filter(
-                                                    (id) => id !== row.snapshotId,
-                                                  ),
-                                            }
-                                          : item,
-                                      ),
-                                    )
-                                  }
-                                  disabled={!editable}
-                                />
+                        {citedRows.length ? (
+                          <div className="cluster cluster-sm">
+                            {citedRows.map((row) => (
+                              <button
+                                key={row.snapshotId}
+                                type="button"
+                                className="finding-cite-chip"
+                                onClick={() => openCompare(row.snapshotId)}
+                              >
+                                <strong>{sourceLabel(row.channel)}</strong>
                                 <span>{evidenceLabel(row)}</span>
-                                <small>{sourceLabel(row.channel)}</small>
-                              </label>
-                            ))
-                          ) : (
-                            <p className="empty">
-                              {t("เลือกหลักฐานจากคลังก่อน", "Select evidence from the library first.")}
-                            </p>
-                          )}
-                        </fieldset>
+                                <small>{formatEvidenceDate(row.publishedAt, row.observedAt, lang)}</small>
+                              </button>
+                            ))}
+                          </div>
+                        ) : null}
+                        <details
+                          className="compact-disclosure finding-cite-picker"
+                          open={finding.snapshotIds.length === 0 || undefined}
+                        >
+                          <summary>
+                            {t(
+                              `แก้ไขอ้างอิงหลักฐาน (${finding.snapshotIds.length}/${rows.length})`,
+                              `Edit cited evidence (${finding.snapshotIds.length}/${rows.length})`,
+                            )}
+                          </summary>
+                          <fieldset className="finding-evidence">
+                            <legend>{t("หลักฐานที่รองรับ", "Supporting evidence")}</legend>
+                            {rows.length ? (
+                              rows.map((row) => (
+                                <label className="evidence-choice" key={row.snapshotId}>
+                                  <input
+                                    type="checkbox"
+                                    checked={finding.snapshotIds.includes(row.snapshotId)}
+                                    onChange={(e) =>
+                                      setFindings(
+                                        findings.map((item, i) =>
+                                          i === index
+                                            ? {
+                                                ...item,
+                                                snapshotIds: e.target.checked
+                                                  ? [...item.snapshotIds, row.snapshotId]
+                                                  : item.snapshotIds.filter(
+                                                      (id) => id !== row.snapshotId,
+                                                    ),
+                                              }
+                                            : item,
+                                        ),
+                                      )
+                                    }
+                                    disabled={!editable}
+                                  />
+                                  <span>{evidenceLabel(row)}</span>
+                                  <small>
+                                    {sourceLabel(row.channel)} ·{" "}
+                                    {formatEvidenceDate(row.publishedAt, row.observedAt, lang)}
+                                  </small>
+                                </label>
+                              ))
+                            ) : (
+                              <p className="empty">
+                                {t("เลือกหลักฐานจากคลังก่อน", "Select evidence from the library first.")}
+                              </p>
+                            )}
+                          </fieldset>
+                        </details>
                         <div className="finding-actions">
                           {fixturePreview && analysisId && revision > 0 && saved ? (
                             <Link
@@ -1051,10 +1283,20 @@ export function Workbench({
                     >
                       <div className="compare-record-head">
                         <div>
-                          <span>{sourceLabel(row.channel)}</span>
-                          <h5>{evidenceLabel(row)}</h5>
+                          <span>
+                            {sourceLabel(row.channel)} ·{" "}
+                            {formatEvidenceDate(row.publishedAt, row.observedAt, lang)}
+                            {row.metric && row.metric !== "none"
+                              ? ` · ${row.score.toLocaleString("en-US")} ${row.metric}`
+                              : ""}
+                          </span>
+                          <h4>{evidenceLabel(row)}</h4>
                         </div>
-                        <a href={row.url} target="_blank" rel="noopener noreferrer">
+                        <a
+                          href={fixturePreview ? undefined : row.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
                           {t("เปิดแหล่งที่มา", "Open source")}
                         </a>
                       </div>
@@ -1126,106 +1368,30 @@ export function Workbench({
 
         <aside className="analysis-output" id="analysis-output" aria-labelledby="output-title">
           <div className="analysis-panel-head">
-            <h4 id="output-title">{t("ผลลัพธ์และบริบท", "Output & context")}</h4>
+            <h3 id="output-title">{t("ผลลัพธ์และบริบท", "Output & context")}</h3>
           </div>
 
           <section className="output-section">
-            <div className="output-section-head">
-              <h5>{t("คำหลักที่เสนอ", "Suggested keywords")}</h5>
-              <button type="button" className="btn btn-ghost" onClick={onSuggest}>
-                {t("แนะนำจากข้อมูล", "Suggest")}
-              </button>
-            </div>
-            {keywords.map((keyword, index) => (
-              <div className="keyword-card" key={keyword.id}>
-                <label>
-                  {t("คำหลัก", "Keyword")}
-                  <input
-                    value={keyword.text}
-                    onChange={(e) =>
-                      setKeywords(
-                        keywords.map((item, i) =>
-                          i === index ? { ...item, text: e.target.value } : item,
-                        ),
-                      )
-                    }
-                    disabled={!editable}
-                  />
-                </label>
-                <label>
-                  {t("เหตุผล", "Rationale")}
-                  <textarea
-                    value={keyword.rationale}
-                    onChange={(e) =>
-                      setKeywords(
-                        keywords.map((item, i) =>
-                          i === index ? { ...item, rationale: e.target.value } : item,
-                        ),
-                      )
-                    }
-                    disabled={!editable}
-                  />
-                </label>
-                <label className="include-csv">
-                  <input type="checkbox" checked={keyword.observed} disabled readOnly />
-                  {t("พบในข้อความจริง", "Observed in passage")}
-                </label>
-                <label>
-                  {t("เชื่อมกับข้อค้นพบ", "Linked finding")}
-                  <select
-                    value={keyword.findingId}
-                    onChange={(e) =>
-                      setKeywords(
-                        keywords.map((item, i) =>
-                          i === index ? { ...item, findingId: e.target.value } : item,
-                        ),
-                      )
-                    }
-                    disabled={!editable}
-                  >
-                    {findings.map((finding) => (
-                      <option key={finding.id} value={finding.id}>
-                        {finding.id}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <button
-                  type="button"
-                  className="btn btn-ghost"
-                  disabled={!editable || !analysisId || isBusy}
-                  onClick={() => onSaveKeyword(keyword.id)}
-                >
-                  {busyAction === "keyword" ? <Spinner /> : null}
-                  {t("บันทึกคำหลักสำหรับค้นหา", "Save keyword for search")}
-                </button>
-              </div>
-            ))}
-            <button
-              type="button"
-              className="btn btn-ghost"
-              disabled={!editable || findings.length === 0}
-              onClick={() =>
-                setKeywords([
-                  ...keywords,
-                  {
-                    id: `k${keywords.length + 1}`,
-                    text: "",
-                    observed: false,
-                    rationale: "",
-                    findingId: findings[0]?.id ?? "",
-                  },
-                ])
-              }
-            >
-              {t("เพิ่มคำหลัก", "Add keyword")}
-            </button>
+            <label>
+              {t("สิ่งที่ยังไม่รู้ / ช่องว่างของข้อมูล", "What's still unknown (Coverage gaps)")}
+              <textarea
+                value={gaps}
+                aria-label={t("ช่องว่างของข้อมูล", "Coverage gaps")}
+                onChange={(e) => setGaps(e.target.value)}
+                disabled={!editable}
+              />
+            </label>
           </section>
 
           <section className="output-section">
             <div className="output-section-head">
-              <h5>{t("ข้อเสนอเชิงธุรกิจ", "Business action")}</h5>
-              <button type="button" className="btn btn-ghost" onClick={onBuildAction}>
+              <h4>{t("ข้อเสนอเชิงธุรกิจ", "Business action")}</h4>
+              <button
+                type="button"
+                className="btn btn-ghost"
+                onClick={onBuildAction}
+                disabled={!editable}
+              >
                 {t("สร้างจากหลักฐาน", "Build")}
               </button>
             </div>
@@ -1236,7 +1402,7 @@ export function Workbench({
             ) : null}
             {actions.map((action) => (
               <article className="action-card" key={action.id}>
-                <h6>{action.objective}</h6>
+                <h5>{action.objective}</h5>
                 <p>
                   <strong>{t("หลักฐาน", "Evidence")}</strong>
                 </p>
@@ -1266,27 +1432,122 @@ export function Workbench({
             ))}
           </section>
 
-          <section className="output-section">
-            <label>
-              {t("ช่องว่างของข้อมูล", "Coverage gaps")}
-              <textarea
-                value={gaps}
-                aria-label={t("ช่องว่างของข้อมูล", "Coverage gaps")}
-                onChange={(e) => setGaps(e.target.value)}
-                disabled={!editable}
-              />
-            </label>
-          </section>
+          <details className="compact-disclosure output-disclosure">
+            <summary>
+              {t(`คำหลักที่เสนอ (${keywords.length})`, `Suggested keywords (${keywords.length})`)}
+            </summary>
+            <div className="output-section">
+              <div className="output-section-head">
+                <h4>{t("คำหลักที่เสนอ", "Suggested keywords")}</h4>
+                <button
+                  type="button"
+                  className="btn btn-ghost"
+                  onClick={onSuggest}
+                  disabled={!editable}
+                >
+                  {t("แนะนำจากข้อมูล", "Suggest")}
+                </button>
+              </div>
+              {keywords.map((keyword, index) => (
+                <div className="keyword-card" key={keyword.id}>
+                  <label>
+                    {t("คำหลัก", "Keyword")}
+                    <input
+                      value={keyword.text}
+                      onChange={(e) =>
+                        setKeywords(
+                          keywords.map((item, i) =>
+                            i === index ? { ...item, text: e.target.value } : item,
+                          ),
+                        )
+                      }
+                      disabled={!editable}
+                    />
+                  </label>
+                  <label>
+                    {t("เหตุผล", "Rationale")}
+                    <textarea
+                      value={keyword.rationale}
+                      onChange={(e) =>
+                        setKeywords(
+                          keywords.map((item, i) =>
+                            i === index ? { ...item, rationale: e.target.value } : item,
+                          ),
+                        )
+                      }
+                      disabled={!editable}
+                    />
+                  </label>
+                  <label className="include-csv">
+                    <input type="checkbox" checked={keyword.observed} disabled readOnly />
+                    {t("พบในข้อความจริง", "Observed in passage")}
+                  </label>
+                  <label>
+                    {t("เชื่อมกับข้อค้นพบ", "Linked finding")}
+                    <select
+                      value={keyword.findingId}
+                      onChange={(e) =>
+                        setKeywords(
+                          keywords.map((item, i) =>
+                            i === index ? { ...item, findingId: e.target.value } : item,
+                          ),
+                        )
+                      }
+                      disabled={!editable}
+                    >
+                      {findings.map((finding, fi) => (
+                        <option key={finding.id} value={finding.id}>
+                          {t(`ข้อค้นพบ ${fi + 1}`, `Finding ${fi + 1}`)}
+                          {finding.text.trim() ? ` — ${finding.text.trim().slice(0, 40)}` : ""}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <button
+                    type="button"
+                    className="btn btn-ghost"
+                    disabled={!editable || !analysisId || isBusy}
+                    onClick={() => onSaveKeyword(keyword.id)}
+                  >
+                    {busyAction === "keyword" ? <Spinner /> : null}
+                    {t("บันทึกคำหลักสำหรับค้นหา", "Save keyword for search")}
+                  </button>
+                </div>
+              ))}
+              <button
+                type="button"
+                className="btn btn-ghost"
+                disabled={!editable || findings.length === 0}
+                onClick={() =>
+                  setKeywords([
+                    ...keywords,
+                    {
+                      id: `k${keywords.length + 1}`,
+                      text: "",
+                      observed: false,
+                      rationale: "",
+                      findingId: findings[0]?.id ?? "",
+                    },
+                  ])
+                }
+              >
+                {t("เพิ่มคำหลัก", "Add keyword")}
+              </button>
+            </div>
+          </details>
 
           {Object.keys(context).length ? (
             <details className="compact-disclosure output-disclosure">
               <summary>{t("บริบทธุรกิจที่ยืนยันแล้ว", "Confirmed business context")}</summary>
-              <ul>
-                {Object.entries(context).map(([key, value]) => (
-                  <li key={key}>
-                    <strong>{key}</strong> {value}
-                  </li>
-                ))}
+              <ul className="context-summary-list">
+                {Object.entries(context).map(([key, value]) => {
+                  const label = CONTEXT_LABELS[key];
+                  return (
+                    <li key={key}>
+                      <strong>{label ? t(label.th, label.en) : key}</strong> {value}
+                    </li>
+                  );
+                })}
               </ul>
             </details>
           ) : null}
@@ -1294,7 +1555,7 @@ export function Workbench({
           <details className="compact-disclosure output-disclosure">
             <summary>{t("นำเข้า ประวัติ และไฟล์", "Import, history & files")}</summary>
             <div className="output-section">
-              <h5>{t("นำเข้าจากสเปรดชีต", "Bring in a spreadsheet")}</h5>
+              <h4>{t("นำเข้าจากสเปรดชีต", "Bring in a spreadsheet")}</h4>
               <input
                 type="file"
                 accept=".csv,text/csv"
@@ -1338,7 +1599,7 @@ export function Workbench({
               ) : null}
             </div>
             <div className="output-section">
-              <h5>{t("นำเข้าไฟล์การวิเคราะห์", "Import an analysis file")}</h5>
+              <h4>{t("นำเข้าไฟล์การวิเคราะห์", "Import an analysis file")}</h4>
               <input
                 ref={fileRef}
                 type="file"
@@ -1361,17 +1622,25 @@ export function Workbench({
             </div>
             {analyses.length ? (
               <div className="output-section">
-                <h5>{t("ประวัติ", "History")}</h5>
+                <h4>{t("ประวัติ", "History")}</h4>
                 <div className="analysis-history">
-                  {analyses.map((analysis) => (
-                    <a
-                      key={analysis.id}
-                      href={`/live/analysis?analysis=${encodeURIComponent(analysis.id)}&revision=${analysis.currentRevision}`}
-                    >
-                      <span>{analysis.id}</span>
-                      <small>r{analysis.currentRevision}</small>
-                    </a>
-                  ))}
+                  {analyses.map((analysis) => {
+                    const historyTitle =
+                      analysis.id === analysisId && question.trim()
+                        ? question.trim()
+                        : `${formatIsoShort(analysis.updatedAt, lang)} · ${analysis.id.slice(0, 8)}`;
+                    return (
+                      <a
+                        key={analysis.id}
+                        href={`/live/analysis?analysis=${encodeURIComponent(analysis.id)}&revision=${analysis.currentRevision}`}
+                      >
+                        <span>{historyTitle}</span>
+                        <small>
+                          {t(`เวอร์ชัน ${analysis.currentRevision}`, `Rev ${analysis.currentRevision}`)}
+                        </small>
+                      </a>
+                    );
+                  })}
                 </div>
               </div>
             ) : null}

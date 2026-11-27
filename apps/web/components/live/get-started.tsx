@@ -21,7 +21,7 @@ const STEP_LABELS: Record<StartStepKey, string> = {
   profile: "กรอก Business profile",
   conclusion: "สร้างสรุป AI",
   content: "สร้างคอนเทนต์ 1 ชิ้น",
-  plan: "วางแผนคอนเทนต์ F1–F3",
+  plan: "วางแผนคอนเทนต์รายสัปดาห์",
 };
 
 /** Authored tick, same 24px stroke geometry as the sidebar/nav icons. */

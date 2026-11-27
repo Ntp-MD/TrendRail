@@ -10,7 +10,7 @@ export default function LiveLoading() {
           </div>
         ))}
       </div>
-      <div className="card" style={{ marginTop: 18 }}>
+      <div className="card">
         <div className="skel skel-line skel-short" />
         {[0, 1, 2, 3, 4].map((index) => (
           <div className="skel skel-row" key={index} />

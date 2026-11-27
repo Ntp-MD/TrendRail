@@ -102,7 +102,7 @@ export function Onboarding({ accountId }: { accountId: string | null }) {
 
         <p className="onboarding-note">{t("สร้าง workspace และแชร์ข้อมูลกับทีม/ลูกค้าได้จากที่เดียว")}</p>
 
-        <div className="onboarding-actions">
+        <div className="action-row cluster-end">
           <Link
             className="btn btn-ghost"
             href="/live/settings?section=workspace#workspace-manager"

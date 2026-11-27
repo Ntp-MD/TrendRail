@@ -1,6 +1,6 @@
 # TrendRail
 
-Evidence-led market intelligence and decision support for Thai businesses. Collection is user-initiated and workspace-isolated; scheduled and continuous monitoring are not available.
+TrendRail collects and analyzes workspace data on demand. Users start each collection request.
 
 ## Quick start
 

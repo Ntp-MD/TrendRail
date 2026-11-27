@@ -121,15 +121,17 @@ export async function enqueueFetch(
       };
 
   let id: number;
+  let matchedProfile: { keywords?: string[]; sources?: string[] } | undefined;
   try {
     const { workspaceId } = await writeScope();
     const [{ pickerList }, profiles] = await Promise.all([
       getSearchSources(workspaceId),
       byProfile ? listProfiles() : [],
     ]);
-    const selected = byProfile
-      ? profiles.find((row) => String(row.id ?? row.name) === profile)?.sources
-      : sources;
+    matchedProfile = byProfile
+      ? profiles.find((row) => String(row.id ?? row.name) === profile)
+      : undefined;
+    const selected = byProfile ? matchedProfile?.sources : sources;
     if (!canSearchSources(selected, pickerList)) {
       revalidatePath("/live");
       return { field: "sources", message: "แหล่งข่าวที่เลือกไม่พร้อมค้นหา กรุณาเลือกใหม่" };
@@ -144,10 +146,13 @@ export async function enqueueFetch(
     hasProfile: Boolean(profile),
   });
 
-  // Keyword-based fetches with stdlib sources run inline on Vercel: after the redirect
-  // response is flushed, `after()` collects YouTube/GNews, writes items and flips the job
-  // to done — so the `?job=<id>` poll shows progress without a local worker. Profile
-  // fetches and any Playwright sources still go through the external worker unchanged.
+  // Keyword-based and keyword-bearing profile fetches with stdlib/web sources run inline on Vercel:
+  // after the redirect response is flushed, `after()` collects web channels, writes items and flips
+  // the job to done — handing any remaining Playwright sources back to the external worker.
+  const profileKeywords = (matchedProfile?.keywords ?? [])
+    .map((entry) => entry.trim())
+    .filter(Boolean);
+  const profileSources = matchedProfile?.sources ?? [];
   if (executionTarget !== "device" && !byProfile && q && sources.some(isInlineSource)) {
     // Capture the write scope in request context: after() runs outside it. The inline
     // collector needs both ids to stamp items.user_id (NOT NULL) and items.workspace_id.
@@ -157,6 +162,25 @@ export async function enqueueFetch(
         jobId: id,
         q,
         sources,
+        maxAgeDays: max_age_days,
+        workspaceId: scope.workspaceId,
+        ownerId: scope.ownerId,
+      });
+    });
+  } else if (
+    executionTarget !== "device" &&
+    byProfile &&
+    profileKeywords.length > 0 &&
+    profileSources.some(isInlineSource)
+  ) {
+    const scope = await writeScope();
+    after(async () => {
+      await runInlineFetch({
+        jobId: id,
+        q: profileKeywords[0],
+        keywords: profileKeywords,
+        profileId: profile,
+        sources: profileSources,
         maxAgeDays: max_age_days,
         workspaceId: scope.workspaceId,
         ownerId: scope.ownerId,

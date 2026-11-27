@@ -198,10 +198,13 @@ export default async function SourcesPage() {
     .filter((source) => settingFor(source).enabled)
     .map((source) => source.id);
 
+  const wiredSources = sources.filter((source) => source.wired);
+  const unwiredSources = sources
+    .filter((source) => !source.wired)
+    .sort((a, b) => (STATUS_RANK[a.status] ?? 9) - (STATUS_RANK[b.status] ?? 9));
+
   const byPlatform = (platform: SourcePlatform) =>
-    sources
-      .filter((source) => source.platform === platform)
-      .sort((a, b) => (STATUS_RANK[a.status] ?? 9) - (STATUS_RANK[b.status] ?? 9));
+    wiredSources.filter((source) => source.platform === platform);
 
   return (
     <section className="page active" id="page-sources">
@@ -214,14 +217,18 @@ export default async function SourcesPage() {
           <T th="เปิดใช้งานแล้ว" />
         </span>
         <span className="src-summary-item">
-          <b>{sources.filter((source) => source.inPicker).length}</b>
+          <b>{wiredSources.filter((source) => source.inPicker).length}</b>
           <T th="เลือกได้ในหน้าค้นหา" />
         </span>
         <span className="src-summary-item">
-          <b>{sources.length}</b>
-          <T th="แหล่งข่าว" />
+          <b>{wiredSources.length}</b>
+          <T th="แหล่งข่าวที่พร้อมต่อใช้งาน" />
         </span>
-        <SourcesHealthTest enabledSources={enabledSources} canTest={canConfigure} simulate={preview}>
+        <SourcesHealthTest
+          enabledSources={enabledSources}
+          canTest={canConfigure}
+          simulate={preview}
+        >
           <Link className="btn btn-ghost btn-sm" href="/live#search-now">
             {tr(lang, "ไปที่ช่องค้นหา")}
           </Link>
@@ -230,6 +237,7 @@ export default async function SourcesPage() {
 
       {SOURCE_PLATFORMS.map((platform) => {
         const group = byPlatform(platform.id);
+        if (!group.length) return null;
         const live = group.filter((source) => source.inPicker).length;
         return (
           <div className="card src-group" key={platform.id}>
@@ -258,62 +266,6 @@ export default async function SourcesPage() {
                 </thead>
                 <tbody>
                   {group.map((source) => {
-                    // Planned/manual/removed rows: one line each, no repeated paragraph.
-                    if (!source.wired) {
-                      const reqLabel =
-                        source.req === "account"
-                          ? tr(lang, "ต้องใช้ account")
-                          : source.req === "byok"
-                            ? tr(lang, "ต้องใช้ API key ของคุณ")
-                            : "";
-                      return (
-                        <tr key={source.id}>
-                          <td data-label={tr(lang, "แหล่งข่าว")}>
-                            <span className="src-name">
-                              <SourceIcon source={source.id} size={18} />
-                              {source.name}
-                            </span>
-                          </td>
-                          <td data-label={tr(lang, "สถานะ")}>
-                            <span className="pill pill-gray">
-                              {tr(lang, STATUS_LABEL[source.status] ?? source.status)}
-                            </span>
-                          </td>
-                          <td data-label={tr(lang, "การเชื่อมต่อ")}>
-                            {source.connection ? (
-                              <span className={`pill ${CONNECTION_TONE[source.connection]}`}>
-                                {tr(lang, CONNECTION_LABEL[source.connection])}
-                              </span>
-                            ) : (
-                              <span className="src-dim">{tr(lang, SETUP_HINT[source.setup])}</span>
-                            )}
-                          </td>
-                          <td data-label={tr(lang, "รายการ")} className="src-dim">
-                            —
-                          </td>
-                          <td data-label={tr(lang, "ตรวจล่าสุด")} className="src-dim">
-                            —
-                          </td>
-                          <td data-label={tr(lang, "หมายเหตุ")} className="src-note">
-                            {source.note}
-                            {reqLabel ? ` · ${reqLabel}` : ""}
-                          </td>
-                          <td data-label={tr(lang, "การตั้งค่า")} className="src-setup">
-                            <IntegrationSetup
-                              key={workspaceId}
-                              sourceId={source.id}
-                              setting={settingFor(source)}
-                              help={SETUP_HELP[source.id] ?? null}
-                              canConfigure={canConfigure}
-                              operational={source.wired}
-                              simulate={preview}
-                              pollRequest={pollSetupRequest}
-                            />
-                          </td>
-                        </tr>
-                      );
-                    }
-
                     const count = source.count;
                     const last = source.last;
                     const health = source.health;
@@ -407,7 +359,7 @@ export default async function SourcesPage() {
                             canConfigure={canConfigure}
                             operational={source.wired}
                             simulate={preview}
-                            pollRequest={pollSetupRequest}
+                            pollRequest={preview ? undefined : pollSetupRequest}
                           />
                         </td>
                       </tr>
@@ -419,6 +371,94 @@ export default async function SourcesPage() {
           </div>
         );
       })}
+
+      {unwiredSources.length ? (
+        <details className="card compact-disclosure src-group src-roadmap-disclosure">
+          <summary>
+            {trTemplate(lang, "แหล่งข่าวเพิ่มเติมที่วางแผนไว้ ({count})", {
+              count: String(unwiredSources.length),
+            })}
+          </summary>
+          <p className="chart-note chart-note-wrap">
+            {tr(
+              lang,
+              "รายการนี้คือรายชื่อที่เคยประเมินไว้ ไม่ได้แปลว่าเปิดใช้งานแล้ว — ใช้ดูว่าช่องทางไหนต่อ pipeline ได้",
+            )}
+          </p>
+          <div className="tbl-scroll">
+            <table>
+              <caption className="visually-hidden">{tr(lang, "แหล่งข่าวที่วางแผนไว้")}</caption>
+              <thead>
+                <tr>
+                  <th scope="col">{tr(lang, "แหล่งข่าว")}</th>
+                  <th scope="col">{tr(lang, "สถานะ")}</th>
+                  <th scope="col">{tr(lang, "การเชื่อมต่อ")}</th>
+                  <th scope="col">{tr(lang, "รายการ")}</th>
+                  <th scope="col">{tr(lang, "ตรวจล่าสุด")}</th>
+                  <th scope="col">{tr(lang, "หมายเหตุ")}</th>
+                  <th scope="col">{tr(lang, "การตั้งค่า")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {unwiredSources.map((source) => {
+                  const reqLabel =
+                    source.req === "account"
+                      ? tr(lang, "ต้องใช้ account")
+                      : source.req === "byok"
+                        ? tr(lang, "ต้องใช้ API key ของคุณ")
+                        : "";
+                  return (
+                    <tr key={source.id}>
+                      <td data-label={tr(lang, "แหล่งข่าว")}>
+                        <span className="src-name">
+                          <SourceIcon source={source.id} size={18} />
+                          {source.name}
+                        </span>
+                      </td>
+                      <td data-label={tr(lang, "สถานะ")}>
+                        <span className="pill pill-gray">
+                          {tr(lang, STATUS_LABEL[source.status] ?? source.status)}
+                        </span>
+                      </td>
+                      <td data-label={tr(lang, "การเชื่อมต่อ")}>
+                        {source.connection ? (
+                          <span className={`pill ${CONNECTION_TONE[source.connection]}`}>
+                            {tr(lang, CONNECTION_LABEL[source.connection])}
+                          </span>
+                        ) : (
+                          <span className="src-dim">{tr(lang, SETUP_HINT[source.setup])}</span>
+                        )}
+                      </td>
+                      <td data-label={tr(lang, "รายการ")} className="src-dim">
+                        —
+                      </td>
+                      <td data-label={tr(lang, "ตรวจล่าสุด")} className="src-dim">
+                        —
+                      </td>
+                      <td data-label={tr(lang, "หมายเหตุ")} className="src-note">
+                        {source.note}
+                        {reqLabel ? ` · ${reqLabel}` : ""}
+                      </td>
+                      <td data-label={tr(lang, "การตั้งค่า")} className="src-setup">
+                        <IntegrationSetup
+                          key={workspaceId}
+                          sourceId={source.id}
+                          setting={settingFor(source)}
+                          help={SETUP_HELP[source.id] ?? null}
+                          canConfigure={canConfigure}
+                          operational={source.wired}
+                          simulate={preview}
+                          pollRequest={preview ? undefined : pollSetupRequest}
+                        />
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </details>
+      ) : null}
 
       <p className="chart-note chart-note-wrap">
         {tr(

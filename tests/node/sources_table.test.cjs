@@ -8,7 +8,7 @@ const test = require("node:test");
 
 const ROOT = path.resolve(__dirname, "..", "..");
 const PAGE = path.join(ROOT, "apps/web/app/live/(shell)/sources/page.tsx");
-const CSS = path.join(ROOT, "apps/web/public/assets/css/layout.css");
+const CSS = path.join(ROOT, "apps/web/public/assets/css/layout-workspace.css");
 
 test("every source cell carries the label used by the mobile card layout", () => {
   const source = fs.readFileSync(PAGE, "utf8");
@@ -20,7 +20,7 @@ test("the sources table sizes real content instead of equal columns", () => {
   const css = fs.readFileSync(CSS, "utf8");
   assert.match(css, /\.src-group th:nth-child\(3\) \{ width: 140px; \}/);
   assert.match(css, /\.src-group th:nth-child\(7\) \{ width: 176px; \}/);
-  assert.match(css, /\.src-group \.src-note \{ font-size: 12px; \}/);
+  assert.match(css, /\.src-group \.src-note \{ font-size: var\(--fs-meta\); \}/);
 });
 
 test("below the table breakpoint sources render as labelled cards without page scroll", () => {

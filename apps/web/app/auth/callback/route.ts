@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { canAppAccess } from "@/lib/auth/app-access";
 import { loginPath, safeNext } from "@/lib/auth/next";
 import { createSupabaseServerClient } from "@/lib/supabase/ssr";
+import { appVariant } from "@/lib/variant-core";
 import { lookupAccountInvite } from "@/lib/workspaces/invites";
 import { normalizeEmail } from "@/lib/workspaces/invites-core";
 
@@ -13,6 +14,7 @@ function inviteTokenFromNext(next: string): string | null {
 
 export async function GET(request: Request) {
   const url = new URL(request.url);
+  if (appVariant() === "mockup") return NextResponse.redirect(new URL("/", url.origin));
   const next = safeNext(url.searchParams.get("next"));
 
   const providerError = url.searchParams.get("error_description") ?? url.searchParams.get("error");

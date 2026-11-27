@@ -112,11 +112,15 @@ async function handleRequest(request: NextRequest, requestId: string) {
   }
 
   if (app === "mockup") {
+    if (request.method !== "GET" && request.method !== "HEAD") {
+      return new NextResponse("Fixture preview is read-only", { status: 403 });
+    }
     // Mockup serves /live/* from fixtures with no login and no Supabase: every data
     // function returns fixture data when APP_VARIANT=mockup, so nothing reaches the
     // database. API/share/join still need the backend and redirect home.
     if (
       pathname.startsWith("/api/") ||
+      pathname.startsWith("/live/join/") ||
       pathname === "/share" ||
       pathname.startsWith("/share/") ||
       pathname === "/join" ||

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { T } from "@/components/i18n/language-provider";
 import { ItemRows } from "@/components/live/item-rows";
 import { queryItems } from "@/lib/data/items-query";
@@ -44,11 +45,11 @@ export default async function AdsPage() {
         {total ? (
           <p className={`ad-note${stale ? " stale" : ""}`}>
             <b>
-              <T th={stale ? "ข้อมูลโฆษณาอาจเก่า" : "โฆษณาเก็บแบบ manual"} />
+              <T th={stale ? "ข้อมูลโฆษณาอาจเก่า" : "โฆษณาเก็บแบบค้นหาด้วยตนเอง"} />
             </b>
             {" · "}
             <T th="บันทึกล่าสุด" /> {ageLabel} —{" "}
-            <T th="ปิดการเก็บอัตโนมัติแล้ว ให้กด Search Now บน prod (FB Ads / TikTok Ads) เพื่ออัปเดต ส่วนโหมด live เป็นอ่านอย่างเดียว" />
+            <T th="โฆษณาจะอัปเดตเมื่อกดค้นหาด้วยตนเองจากหน้าภาพรวม (เลือก FB Ads หรือ TikTok Ads)" />
           </p>
         ) : null}
         {total ? (
@@ -59,8 +60,11 @@ export default async function AdsPage() {
           <div className="empty ads-empty">
             <T th="ยังไม่มีโฆษณาที่เก็บไว้" />
             <span className="chart-note">
-              <T th="กด Search Now บน prod เลือก FB Ads / TikTok Ads เพื่อเก็บแคมเปญแรกของคุณ" />
+              <T th="ไปที่หน้าภาพรวมแล้วเลือก FB Ads หรือ TikTok Ads ในช่องค้นหา เพื่อเก็บแคมเปญแรกของคุณ" />
             </span>
+            <Link className="btn btn-ghost btn-sm" href="/live#search-now">
+              {tr(lang, "ไปที่ช่องค้นหา")}
+            </Link>
           </div>
         )}
       </div>

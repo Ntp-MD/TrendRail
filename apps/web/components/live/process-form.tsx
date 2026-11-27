@@ -3,12 +3,7 @@
 import { type CSSProperties, type ReactNode, useState } from "react";
 
 import { useT } from "@/components/i18n/language-provider";
-import {
-  type ActionOutcome,
-  executeProcessAction,
-  ProcessDialog,
-  type ProcessPhase,
-} from "./process-dialog";
+import { executeProcessAction, ProcessDialog, type ProcessPhase } from "./process-dialog";
 
 /**
  * Tier 3 process wrapper for slow blocking server actions (AI generation, batch
@@ -25,7 +20,7 @@ export function ProcessForm({
   hidden,
   children,
 }: {
-  action?: (formData: FormData) => void | Promise<ActionOutcome>;
+  action?: Parameters<typeof executeProcessAction>[0];
   title: string;
   subtitle?: string;
   className?: string;
@@ -72,7 +67,13 @@ export function ProcessForm({
         style={style}
         hidden={hidden}
       >
-        {children}
+        {action ? (
+          children
+        ) : (
+          <fieldset disabled className="fieldset-contents">
+            {children}
+          </fieldset>
+        )}
       </form>
       <ProcessDialog
         open={open}

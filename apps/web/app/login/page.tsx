@@ -58,6 +58,7 @@ export default async function LoginPage({
 
   return (
     <>
+      <link rel="stylesheet" href="/assets/css/login.css" />
       <link rel="stylesheet" href="/assets/css/demo.css" />
       <main className="login-shell">
         <section className="login-brand" data-enter aria-labelledby="login-brand-title">

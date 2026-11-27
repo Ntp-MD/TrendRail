@@ -1,0 +1,29 @@
+flowchart LR
+  Owner["Owner / founder"]
+  Team["Marketing team"]
+  Client["Client (share link)"]
+  Operator["Worker operator"]
+
+  TrendRail["TrendRail web app<br/>Next.js on Vercel"]
+  Supabase["Supabase<br/>Postgres + Auth + Storage"]
+  Inline["Inline sources<br/>YouTube, GNews, web, Trends, Wikipedia"]
+  Worker["Local workers<br/>Node + Python + Playwright"]
+  Agent["Customer device agent<br/>(disabled in prod)"]
+  Gemini["Google Gemini API"]
+  AdSources["TikTok / Facebook<br/>sessions"]
+  Public["Public login / mockup"]
+
+  Owner --> TrendRail
+  Team --> TrendRail
+  Client --> TrendRail
+  Operator --> Worker
+  Public --> TrendRail
+  TrendRail --> Supabase
+  TrendRail --> Inline
+  TrendRail --> Gemini
+  TrendRail --> Worker
+  Worker --> AdSources
+  Worker --> Supabase
+  Agent --> Supabase
+  Inline --> TrendRail
+  Client -.->|read-only token| Supabase

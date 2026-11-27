@@ -16,7 +16,15 @@ export type SlimItem = {
 };
 
 /** "New since last visit" uses a local timestamp per scope; no server state needed. */
-export function NewSinceVisit({ items, scopeKey }: { items: SlimItem[]; scopeKey: string }) {
+export function NewSinceVisit({
+  items,
+  scopeKey,
+  preview,
+}: {
+  items: SlimItem[];
+  scopeKey: string;
+  preview: boolean;
+}) {
   const lang = useLang();
   const t = useT();
   const key = seenStorageKey(scopeKey);
@@ -24,11 +32,12 @@ export function NewSinceVisit({ items, scopeKey }: { items: SlimItem[]; scopeKey
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
+    if (preview) return;
     setSeenAt(parseSeenAt(localStorage.getItem(key)));
     setMounted(true);
-  }, [key]);
+  }, [key, preview]);
 
-  if (!mounted) {
+  if (!preview && !mounted) {
     return <div className="card new-since skeleton-card" aria-busy="true" />;
   }
 
@@ -73,7 +82,7 @@ export function NewSinceVisit({ items, scopeKey }: { items: SlimItem[]; scopeKey
         </svg>
       </summary>
       <div className="new-since-head">
-        <button className="btn btn-ghost" type="button" onClick={markSeen}>
+        <button className="btn btn-ghost" type="button" onClick={markSeen} disabled={preview}>
           {t("อัปเดตว่าอ่านแล้ว")}
         </button>
       </div>
@@ -81,7 +90,7 @@ export function NewSinceVisit({ items, scopeKey }: { items: SlimItem[]; scopeKey
         <ul className="latest-list">
           {shown.map((item) => (
             <li key={`${item.id ?? item.url ?? item.title}`}>
-              <a href={item.url} target="_blank" rel="noopener noreferrer">
+              <a href={preview ? undefined : item.url} target="_blank" rel="noopener noreferrer">
                 {item.title}
               </a>
               <span>

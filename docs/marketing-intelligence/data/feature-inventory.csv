@@ -1,0 +1,45 @@
+﻿feature_id,module,name,status,customer_value_1_5,evidence,notes
+F-01,M1 Access,Email/password sign-in,WORKING,5,app/login/page.tsx; proxy.ts,Core access
+F-02,M1 Access,Google sign-in,PARTIAL,2,app/login/page.tsx,Observed disabled
+F-03,M1 Access,Invite-only access,WORKING,5,lib/auth/app-access.ts; proxy.ts,Core
+F-04,M1 Access,Password reset,WORKING,3,app/login/page.tsx,Self-service
+F-05,M1 Access,Thai/English UI,WORKING,4,lib/i18n.ts,Table stakes
+F-06,M1 Access,Light/dark theme,WORKING,2,lib/theme.ts,Table stakes
+F-07,M2 Workspace,Workspaces 3+2,WORKING,5,lib/workspaces/limits.ts; docs/db.md,Tenant model
+F-08,M2 Workspace,Workspace switcher,WORKING,4,components/live/workspace-switcher.tsx,Agency fit
+F-09,M2 Workspace,Roles and permissions,WORKING,5,lib/workspaces/permissions.ts,Agency fit
+F-10,M2 Workspace,Workspace invites,WORKING,4,lib/workspaces/invites.ts,Team fit
+F-11,M2 Workspace,Client share links,WORKING,5,lib/workspaces/shares.ts; app/share/[token]/page.tsx,Agency differentiator
+F-12,M2 Workspace,Workspace lifecycle,WORKING,3,lib/workspaces/actions.ts,Admin
+F-13,M3 Sources,Source registry/picker,WORKING,4,lib/data/sources.ts,Transparency
+F-14,M3 Sources,Source health/connections,WORKING,4,components/live/sources-health-test.tsx,Trust
+F-15,M3 Sources,BYOK/session setup,WORKING,4,lib/integrations/settings.ts,Conditional
+F-16,M3 Sources,Availability limits,WORKING,3,lib/data/sources.ts,Trust
+F-17,M4 Collection,Search Now,WORKING,5,lib/collect/run-fetch.ts; app/live/(shell)/page.tsx,Core
+F-18,M4 Collection,Job queue/progress,WORKING,5,lib/data/jobs.ts; components/live/job-indicator.tsx,Core
+F-19,M4 Collection,YouTube search,WORKING,4,lib/collect/sources.ts,Core source
+F-20,M4 Collection,Google News RSS,WORKING,4,lib/collect/sources.ts,Core source
+F-21,M4 Collection,Web search (Agent Reach),WORKING,3,lib/collect/agent-reach.ts,Conditional
+F-22,M4 Collection,Google Trends TH,WORKING,4,lib/collect/sources.ts,Qualified
+F-23,M4 Collection,Wikipedia TH,WORKING,3,lib/collect/sources.ts,Qualified
+F-24,M4 Collection,TikTok search,PARTIAL,4,lib/data/sources.ts; backend/services/sources.py,Worker/session
+F-25,M4 Collection,Facebook Ads Library,PARTIAL,4,lib/data/sources.ts; lib/integrations/source-help.ts,Fragile; ToS risk
+F-26,M4 Collection,TikTok Ads/Creative Center,PARTIAL,4,lib/data/sources.ts,Fragile; no official API
+F-27,M4 Collection,GDELT collector,BLOCKED,2,lib/data/sources.ts; backend/collectors/registry.py,429
+F-28,M5 Items,Overview dashboard,WORKING,4,app/live/(shell)/page.tsx,Orientation
+F-29,M5 Items,Items table,WORKING,5,app/live/(shell)/items/page.tsx,Core
+F-30,M5 Items,Item detail/edit,WORKING,4,app/live/(shell)/items/[id]/edit/page.tsx,Data quality
+F-31,M5 Items,Archive/trash/restore,WORKING,4,lib/data/items-query.ts; app/live/(shell)/trash/page.tsx,Safety
+F-32,M5 Items,New-since/mark read,WORKING,3,components/live/items-freshness.tsx,Habit
+F-33,M5 Items,Terms/tracked keywords,WORKING,4,app/live/(shell)/terms/page.tsx,Insight
+F-34,M5 Items,Ads view,WORKING,4,app/live/(shell)/ads/page.tsx,Display only
+F-35,M5 Items,CSV import/export,WORKING,3,app/api/export/*; lib/analysis/document.ts,Escape hatch
+F-36,M6 Analysis,Analysis workbench,WORKING,5,components/live/workbench.tsx; docs/db.md,Differentiator
+F-37,M6 Analysis,AI conclusion/SWOT,WORKING,4,lib/ai/provider.ts,Conditional; quota
+F-38,M6 Analysis,AI content drafts,WORKING,4,app/live/(shell)/ideas/page.tsx,Conditional
+F-39,M6 Analysis,Content plan,WORKING,4,app/live/(shell)/plan/page.tsx,Workflow
+F-40,M6 Analysis,Client share summary,WORKING,5,app/share/[token]/page.tsx,Differentiator
+F-41,M7 Admin,Settings hub,WORKING,3,app/live/(shell)/settings/page.tsx,Admin
+F-42,M7 Admin,Usage/quota/limits,WORKING,3,lib/data/usage.ts; lib/ai/quota.ts,Trust
+F-43,M7 Admin,Device agent,DISABLED,2,docs/db.md; backend/device_agent/*,Not sellable
+F-44,M7 Admin,Variants/health,WORKING,1,docs/deploy.md; proxy.ts,Internal

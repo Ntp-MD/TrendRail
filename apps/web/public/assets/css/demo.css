@@ -1,3 +1,5 @@
+/* Preview/mockup login refinements. */
+@layer scoped {
 .login-brand-body {
   display: flex;
   flex: 1;
@@ -6,67 +8,28 @@
   gap: 28px;
   min-height: 0;
 }
-
 .login-demo {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: 5px;
-  margin-top: 16px;
+  gap: var(--space-1h);
   padding-top: 14px;
   border-top: 1px dashed var(--line);
   color: var(--muted-2);
-  font-size: 11.5px;
+  font-size: var(--fs-meta);
 }
-
-.login-demo-label {
-  color: var(--muted-2);
-}
-
-.login-demo-link {
-  color: var(--link);
-  font-weight: 700;
-  text-decoration: none;
-}
-
-.login-demo-link:hover {
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-.login-card {
-  animation: login-rise 0.2s cubic-bezier(0.2, 0.7, 0.2, 1) both;
-}
-
-@keyframes login-rise {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-.login-form label {
-  font-size: 11.5px;
-}
-
-.login-card-head p {
-  font-size: 14px;
-}
-
+.login-demo-label { color: var(--muted-2); }
+.login-demo-link { color: var(--link); font-weight: 700; text-decoration: none; }
+.login-demo-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+.login-card { animation: login-rise 0.2s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+@keyframes login-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+.login-form label { font-size: var(--fs-meta); }
+.login-card-head p { font-size: var(--fs-section); }
 @media (max-width: 900px) {
-  .login-brand-body {
-    flex: none;
-    gap: 20px;
-  }
+  .login-brand-body { flex: none; gap: 20px; }
 }
-
 @media (prefers-reduced-motion: reduce) {
-  .login-card {
-    animation: none;
-  }
+  .login-card { animation: none; }
+}
 }

@@ -1,13 +1,7 @@
 # Documentation
 
 TrendRail is currently a manual, on-demand business-intelligence platform. Users start collection;
-workers handle requested jobs only. Scheduled and continuous collection are not available. Read the
-Product Brief for direction and the Roadmap for current capability and open gates.
-
-## Product
-
-- [Product brief](product-brief.md) — product intent, on-demand operating model, and evidence rules.
-- [Roadmap](roadmap.md) — what works now, what is not ready, and the next release gates.
+workers handle requested jobs only. Scheduled and continuous collection are not available.
 
 ## Engineering
 
@@ -15,4 +9,5 @@ Product Brief for direction and the Roadmap for current capability and open gate
 - [Database](db.md) — schema, migrations, RLS, and data ownership.
 - [Deploy and operations](deploy.md) — environments, workers, health, and recovery.
 - [Design system](design.md) — visual tokens and component guidance.
+- [CSS architecture](css.md) — cascade layers, stylesheet ownership, and mounting rules.
 - [Mockup workflow](mockup.md) — fixture dashboard review and audit process.

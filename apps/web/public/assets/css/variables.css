@@ -1,99 +1,120 @@
 /* Design tokens: @font-face + CSS variables (light/dark). No component rules. */
-@font-face{
-  font-family:"Inter";
-  src:url("../fonts/inter-latin-400-normal.woff2") format("woff2");
-  font-weight:400;
-  font-display:optional;
-}
-@font-face{
-  font-family:"Inter";
-  src:url("../fonts/inter-latin-500-normal.woff2") format("woff2");
-  font-weight:500;
-  font-display:optional;
-}
-@font-face{
-  font-family:"Inter";
-  src:url("../fonts/inter-latin-600-normal.woff2") format("woff2");
-  font-weight:600;
-  font-display:optional;
-}
-@font-face{
-  font-family:"Inter";
-  src:url("../fonts/inter-latin-700-normal.woff2") format("woff2");
-  font-weight:700;
-  font-display:optional;
-}
-@font-face{
-  font-family:"LINE Seed Sans TH";
-  src:url("../fonts/LINESeedSansTH-Regular.woff2") format("woff2"),url("../fonts/LINESeedSansTH-Regular.ttf") format("truetype");
-  font-weight:400;
-  font-display:optional;
-}
-@font-face{
-  font-family:"LINE Seed Sans TH";
-  src:url("../fonts/LINESeedSansTH-Bold.woff2") format("woff2"),url("../fonts/LINESeedSansTH-Bold.ttf") format("truetype");
-  font-weight:700;
-  font-display:optional;
-}
-@font-face{
-  font-family:"LINE Seed Sans TH";
-  src:url("../fonts/LINESeedSansTH-Heavy.woff2") format("woff2"),url("../fonts/LINESeedSansTH-Heavy.ttf") format("truetype");
-  font-weight:800;
-  font-display:optional;
-}
+@font-face{font-family:"Inter";src:url("../fonts/inter-latin-400-normal.woff2") format("woff2");font-weight:400;font-display:optional;}
+@font-face{font-family:"Inter";src:url("../fonts/inter-latin-500-normal.woff2") format("woff2");font-weight:500;font-display:optional;}
+@font-face{font-family:"Inter";src:url("../fonts/inter-latin-600-normal.woff2") format("woff2");font-weight:600;font-display:optional;}
+@font-face{font-family:"Inter";src:url("../fonts/inter-latin-700-normal.woff2") format("woff2");font-weight:700;font-display:optional;}
+@font-face{font-family:"LINE Seed Sans TH";src:url("../fonts/LINESeedSansTH-Regular.woff2") format("woff2"),url("../fonts/LINESeedSansTH-Regular.ttf") format("truetype");font-weight:400;font-display:optional;}
+@font-face{font-family:"LINE Seed Sans TH";src:url("../fonts/LINESeedSansTH-Bold.woff2") format("woff2"),url("../fonts/LINESeedSansTH-Bold.ttf") format("truetype");font-weight:700;font-display:optional;}
+@font-face{font-family:"LINE Seed Sans TH";src:url("../fonts/LINESeedSansTH-Heavy.woff2") format("woff2"),url("../fonts/LINESeedSansTH-Heavy.ttf") format("truetype");font-weight:800;font-display:optional;}
 :root{
   --brand:#22c55e;
   --brand-dark:#15803d;
+  --brand-dark-ink:#052e16;
   --action:var(--brand-dark);
   --action-hover:#116232;
-  /* Chart series fallback (charts.tsx): cyan keeps the set separable from gnews blue. */
+  --on-action:#ffffff;
   --accent:#0891b2;
   --danger:#dc2626;
   --warning:#ffb800;
   --warning-ink:#8a5a00;
   --brand-ink:#166534;
-
   --brand-soft:#d9f2e5;
   --danger-soft:#fde2e1;
   --info-soft:#e2ecff;
-
   --space-1:4px;
+  --space-1h:6px;
   --space-2:8px;
+  --space-2h:10px;
   --space-3:12px;
+  --space-3h:14px;
   --space-4:16px;
   --space-5:24px;
-  /* Closed radius scale. Card keeps the legacy `--radius` alias. */
-  --radius:16px;
+  --gap-page:var(--space-4);
+  --gap-card:var(--space-3);
+  --gap-group:var(--space-2);
+  --gap-field:var(--space-1);
+  --z-layer-table:2;
+  --z-layer-table-head:3;
+  --z-layer-table-corner:4;
+  --z-layer-sticky-bar:5;
+  --z-layer-sticky:10;
+  --z-layer-nav:20;
+  --z-layer-popover:30;
+  --z-layer-dropdown:40;
+  --z-layer-menu:60;
+  --z-layer-toast:80;
+  --z-layer-floating:90;
+  --z-layer-overlay:95;
+  --z-layer-modal:100;
+  --z-layer-alert:120;
+  --radius-xs:4px;
+  --radius-sm:6px;
   --radius-btn:8px;
+  --radius-md:10px;
   --radius-toast:12px;
-
-  /* Role-based type scale: shared components use these instead of ad-hoc px. */
-  --fs-page:20px;
-  --fs-section:14px;
-  --fs-body:13px;
-  --fs-meta:12px;
+  --radius:16px;
+  --radius-pill:999px;
+  --fs-2xs:10px;
   --fs-micro:11px;
+  --fs-meta:12px;
+  --fs-body:13px;
+  --fs-section:14px;
+  --fs-md:16px;
+  --fs-lg:18px;
+  --fs-page:20px;
+  --fs-xl:24px;
   --lh-tight:1.25;
   --lh-body:1.5;
-
-  /* Surface ladder: one level per role; nested panels use the inset level. */
   --surface-card:var(--panel);
   --surface-inset:var(--panel-2);
   --line-card:var(--line);
   --line-inset:var(--line-2);
-
   --ease-out:cubic-bezier(0.22,1,0.36,1);
   --dur-layout:500ms;
   --dur-color:300ms;
   --dur-control:200ms;
+  --dur-fast:150ms;
   --font:"Inter","LINE Seed Sans TH","Noto Sans Thai","Segoe UI",Arial,sans-serif;
   --shadow:0 6px 24px rgba(15,23,42,.08);
   --shadow-lg:0 12px 40px rgba(15,23,42,.12);
   --shadow-hover:0 10px 24px rgba(15,23,42,.12);
+  --shadow-btn-inset:inset 0 1px 0 rgba(255,255,255,.14);
+  --shadow-btn-hover:0 4px 12px rgba(2,6,23,.16);
+  --backdrop-dim:rgba(15,23,42,.46);
+  --backdrop-soft:rgba(12,16,24,.55);
   --ring:0 0 0 3px rgba(21,128,61,.22);
   --selection:#d1fae5;
   --scroll-thumb:#c3ccd9;
   --scroll-thumb-hover:#a8b3c4;
+  --hero-bg:#0d3026;
+  --hero-glow:#164f3c;
+  --hero-ink:#f3fcf6;
+  --hero-kicker:#b5e8ca;
+  --hero-accent:#77e4a3;
+  --hero-muted:#c1d6cb;
+  --hero-strong:#e2f4e9;
+  --hero-line:#42715b;
+  --hero-track:#345b4c;
+  --hero-bar:#77d4a2;
+  --hero-bar-top:#b8f7c8;
+  --hero-btn-bg:#b3f5c8;
+  --hero-btn-hover:#d5ffe1;
+  --hero-btn-ink:#103323;
+  --brand-panel-bg:radial-gradient(900px 520px at 88% -12%,rgba(34,197,94,.16),transparent 62%),radial-gradient(760px 540px at -12% 112%,rgba(47,107,255,.14),transparent 58%),linear-gradient(160deg,#0d1526 0%,#0b1220 55%,#0a101d 100%);
+  --brand-panel-ink:#f8fafc;
+  --brand-panel-sub:#aab6c8;
+  --brand-panel-list:#c6d0df;
+  --brand-panel-foot:#7f8da3;
+  --brand-panel-muted:#94a3b8;
+  --brand-panel-title:#e2e8f0;
+  --brand-panel-line:rgba(255,255,255,.1);
+  --overlay-bg:rgba(11,18,32,.9);
+  --overlay-ink:#f8fafc;
+  --overlay-border:rgba(255,255,255,.16);
+  --overlay-btn-border:rgba(255,255,255,.28);
+  --overlay-meta:rgba(255,255,255,.78);
+  --overlay-muted:rgba(255,255,255,.72);
+  --overlay-note:rgba(255,255,255,.6);
 }
 [data-theme="light"]{
   color-scheme:light;
@@ -112,7 +133,30 @@
   --donut-track:#f1f5f9;
   --row-green:rgba(34,197,94,.10);
   --row-yellow:rgba(251,191,36,.14);
-  /* Source chart colours: brand-true in light, lifted for dark contrast. */
+  --brand-soft-strong:#dcfce7;
+  --brand-soft-hover:#bbf7d0;
+  --brand-border:#86efac;
+  --brand-tint:rgba(34,197,94,.08);
+  --brand-tint-md:rgba(34,197,94,.14);
+  --brand-border-soft:rgba(34,197,94,.35);
+  --brand-fg:#15803d;
+  --brand-bright:#4ade80;
+  --brand-alert-bg:#f0fdf4;
+  --danger-ink:#b91c1c;
+  --danger-ink-strong:#991b1b;
+  --danger-border:#fecaca;
+  --danger-soft-tint:rgba(255,107,107,.18);
+  --danger-alert-bg:#fef2f2;
+  --warning-soft:rgba(251,191,36,.22);
+  --warning-alert-ink:#92400e;
+  --neutral-soft:rgba(100,116,139,.16);
+  --neutral-ink:#334155;
+  --teal-soft:rgba(15,118,110,.16);
+  --teal-ink:#0f766e;
+  --toggle-bg:#cbd5e1;
+  --toggle-bg-hover:#94a3b8;
+  --badge-active-bg:rgba(255,255,255,.65);
+  --shadow-card-lg:0 28px 70px rgba(15,23,42,.12);
   --src-youtube:#ff0033;
   --src-gnews:#2f6bff;
   --src-tiktok:#111827;
@@ -146,9 +190,33 @@
   --donut-track:#2b3044;
   --row-green:rgba(34,197,94,.18);
   --row-yellow:rgba(251,191,36,.16);
+  --brand-soft-strong:rgba(34,197,94,.2);
+  --brand-soft-hover:rgba(34,197,94,.28);
+  --brand-border:#14532d;
+  --brand-tint:rgba(34,197,94,.12);
+  --brand-tint-md:rgba(34,197,94,.18);
+  --brand-border-soft:rgba(34,197,94,.35);
+  --brand-fg:#86efac;
+  --brand-bright:#4ade80;
+  --brand-alert-bg:rgba(34,197,94,.1);
+  --danger-ink:#fca5a5;
+  --danger-ink-strong:#fca5a5;
+  --danger-border:#7f1d1d;
+  --danger-soft-tint:rgba(255,107,107,.2);
+  --danger-alert-bg:rgba(239,68,68,.1);
+  --warning-soft:rgba(251,191,36,.2);
+  --warning-alert-ink:#fcd34d;
+  --neutral-soft:rgba(100,116,139,.24);
+  --neutral-ink:#cbd5e1;
+  --teal-soft:rgba(15,118,110,.24);
+  --teal-ink:#5eead4;
+  --toggle-bg:#475569;
+  --toggle-bg-hover:#64748b;
+  --badge-active-bg:rgba(5,46,22,.35);
   --shadow:0 6px 24px rgba(0,0,0,.35);
   --shadow-lg:0 12px 40px rgba(0,0,0,.45);
   --shadow-hover:0 10px 28px rgba(0,0,0,.5);
+  --shadow-card-lg:0 28px 70px rgba(0,0,0,.35);
   --ring:0 0 0 3px rgba(74,222,128,.28);
   --selection:rgba(34,197,94,.32);
   --scroll-thumb:#3a4157;

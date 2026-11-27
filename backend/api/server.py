@@ -15,7 +15,7 @@ import runtime
 from collectors import dry_run as collector_dry_run
 from collectors.job import validate_collect_payload
 from collectors.store import job_cancel_check, job_progress
-from runtime import APP, HOST, LIVE, PORT, STATIC, atomic_write, ensure_data, now_iso
+from runtime import HOST, PORT, atomic_write, ensure_data, now_iso
 from services.items import (
     analyze,
     archive_items,
@@ -46,7 +46,7 @@ from services.profiles import fetch_profile, load_profiles, validate_profile
 from services.sources import COLLECTORS
 from services.status import keyword_list, log_source, status_payload
 
-from api.http import _cors, _redirect, _resolve, _send, _send_bytes, _send_download, _send_json
+from api.http import _cors, _resolve, _send, _send_bytes, _send_download, _send_json
 
 # Browsers can send these cross-origin without a preflight; this API has no auth, so
 # mutating requests must use a non-simple Content-Type (JSON or binary upload).
@@ -146,14 +146,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):  # noqa: N802
         parsed = urllib.parse.urlparse(self.path)
         path = urllib.parse.unquote(parsed.path)
-        if path in ("/", "/index.html"):
-            _send(self, STATIC / "index.html")
-        elif path in ("/live", "/live/", "/live/index.html"):
-            _send(self, LIVE / "index.html")
-        elif path in ("/dashboard-live.html", "/dashboard.html"):
-            _redirect(self, "/live/")
-        elif path == "/app/dashboard.html":
-            _redirect(self, "/")
+        if path == "/":
+            _send_json(self, {"ok": True, "service": "trendrail-api"})
         elif path == "/api/summary":
             q = urllib.parse.parse_qs(parsed.query).get("q", [""])[0]
             _send_json(self, analyze(q, write=False))
@@ -184,15 +178,6 @@ class Handler(BaseHTTPRequestHandler):
                     "application/json; charset=utf-8",
                     f"social-tracker-{stamp}.json",
                 )
-        elif path.startswith("/fonts/"):
-            rel = path[len("/fonts/") :]
-            found = _resolve(runtime.ASSETS / "fonts", rel)
-            _send(self, found) if found else _send_json(self, {"error": "not found"}, 404)
-        elif path.startswith("/assets/css/"):
-            # CSS is shared with apps/web; legacy only carries markup and images.
-            rel = path[len("/assets/css/") :]
-            found = _resolve(runtime.ROOT / "apps/web/public/assets/css", rel)
-            _send(self, found) if found else _send_json(self, {"error": "not found"}, 404)
         elif path.startswith("/assets/"):
             rel = path[len("/assets/") :]
             name = Path(rel).name
@@ -210,15 +195,8 @@ class Handler(BaseHTTPRequestHandler):
                     return
             found = _resolve(runtime.ASSETS, rel)
             _send(self, found) if found else _send_json(self, {"error": "not found"}, 404)
-        elif path.startswith("/app/"):
-            found = _resolve(APP, path[len("/app/") :])
-            _send(self, found) if found else _send_json(self, {"error": "not found"}, 404)
         else:
-            found = _resolve(STATIC, path.lstrip("/"))
-            if found is not None and found.is_file():
-                _send(self, found)
-            else:
-                _send_json(self, {"error": "not found"}, 404)
+            _send_json(self, {"error": "not found"}, 404)
 
     def do_POST(self):  # noqa: N802
         parsed = urllib.parse.urlparse(self.path)
@@ -559,5 +537,5 @@ def main() -> None:
     migrate_items()
     purge_trash()  # 2.5 auto-purge expired trash on server start
     server = ThreadingHTTPServer((HOST, PORT), Handler)
-    print(f"social-tracker on http://{HOST}:{PORT}  (mock: /, live: /live/)")
+    print(f"social-tracker API on http://{HOST}:{PORT}")
     server.serve_forever()

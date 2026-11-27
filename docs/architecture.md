@@ -1,8 +1,7 @@
 # Architecture
 
 The system and operations sections describe the current implementation. The
-[analysis workbench](#analysis-workbench) describes the implemented manual workflow. Release status
-lives in the [roadmap](roadmap.md).
+[analysis workbench](#analysis-workbench) describes the implemented manual workflow.
 
 ## System shape
 
@@ -11,8 +10,7 @@ plus a local Python collector stack and two local workers. Collection is manual-
 scheduler.
 
 Workers execute jobs after a user starts them; they do not initiate monitoring. Source adapters in
-the repository are implementation paths, not guarantees of provider access or useful results. See
-the [roadmap](roadmap.md) for verified source status and product scope.
+the repository are implementation paths, not guarantees of provider access or useful results.
 
 The pieces:
 
@@ -256,6 +254,5 @@ reconnecting.
 - `docs/db.md` — schema, RLS, and workspace scope.
 - `docs/deploy.md` — variants, environment variables, workers, health, and CI.
 - `docs/design.md` — visual tokens and design reference.
-- `docs/product-brief.md` — intended customer outcomes and evidence rules.
-- `docs/roadmap.md` — current capability, product delivery order, backlog, and release gates.
+- `docs/css.md` — cascade layers, stylesheet ownership, and mounting rules.
 - `packaging/README.md` — device-agent build, installer, signing, and verification status.

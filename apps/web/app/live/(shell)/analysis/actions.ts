@@ -2,7 +2,10 @@
 
 import "server-only";
 
+import { draftAnalysisWithSource } from "@/lib/ai/provider";
+import { AI_QUOTA_LIMIT, incrementQuota, readQuota } from "@/lib/ai/quota";
 import { saveContent } from "@/lib/ai/store";
+import type { AnalysisAssistInput } from "@/lib/analysis/assist";
 import { type AnalysisDocument, parseImport, validateDocument } from "@/lib/analysis/document";
 import { findingDraft, findingIdeasHref } from "@/lib/analysis/finding-draft";
 import { findingDraftKey } from "@/lib/analysis/finding-draft-key";
@@ -116,4 +119,45 @@ export async function saveKeywordForSearch(
   }
   await saveSearchKeyword(keyword.text);
   return { ok: true as const, keyword: keyword.text };
+}
+
+/** Synthesize structured comparison offers, cited findings, and coverage gaps from selected evidence. */
+export async function draftAnalysisFromEvidence(input: AnalysisAssistInput) {
+  await gate();
+  const question = typeof input?.question === "string" ? input.question.trim() : "";
+  if (!question) throw new Error("question is required");
+  const snapshots = Array.isArray(input?.snapshots) ? input.snapshots.slice(0, 20) : [];
+  if (!snapshots.length) throw new Error("select at least one evidence item");
+
+  const quota = await readQuota();
+  if (quota.remaining <= 0) {
+    return {
+      ok: false as const,
+      error: "quota_exhausted" as const,
+      limit: AI_QUOTA_LIMIT,
+    };
+  }
+
+  const normalized: AnalysisAssistInput = {
+    question: question.slice(0, 500),
+    snapshots: snapshots.map((s) => ({
+      ...s,
+      excerpt: String(s.excerpt ?? "").slice(0, 400),
+    })),
+    context: input.context ?? {},
+    lang: input.lang === "en" ? "en" : "th",
+  };
+  const { draft, source } = await draftAnalysisWithSource(normalized);
+  let remainingQuota = quota.remaining;
+  if (source === "llm") {
+    const after = await incrementQuota();
+    remainingQuota = after.remaining;
+  }
+  return {
+    ok: true as const,
+    source,
+    draft,
+    remainingQuota,
+    limit: quota.limit,
+  };
 }

@@ -235,8 +235,8 @@ export async function collectGnews(q: string, maxAgeDays: number): Promise<Colle
   // Google News RSS <item> blocks; parse with a regex over the channel-free item bodies.
   const itemBlocks = xml.split(/<item[\s>]/i).slice(1);
   for (const block of itemBlocks) {
-    const title = (
-      block.match(/<title>(?:<!\[CDATA\[)?([\s\S]*?)(?:\]\]>)?<\/title>/i)?.[1] ?? ""
+    const title = decodeXml(
+      block.match(/<title>(?:<!\[CDATA\[)?([\s\S]*?)(?:\]\]>)?<\/title>/i)?.[1] ?? "",
     ).trim();
     const link = (
       block.match(/<link>(?:<!\[CDATA\[)?([\s\S]*?)(?:\]\]>)?<\/link>/i)?.[1] ?? ""
@@ -245,13 +245,17 @@ export async function collectGnews(q: string, maxAgeDays: number): Promise<Colle
     if (!title || !link) continue;
     const published = pub && !Number.isNaN(Date.parse(pub)) ? new Date(pub).toISOString() : "";
     if (olderThan(published, cutoff)) continue;
+    const rawDesc =
+      block.match(/<description>(?:<!\[CDATA\[)?([\s\S]*?)(?:\]\]>)?<\/description>/i)?.[1] ?? "";
+    const snippet = cleanRssSnippet(rawDesc);
+    const body = (snippet && snippet !== title ? snippet : title).slice(0, 500);
     const channelMatch = block.match(/<source[^>]*>([\s\S]*?)<\/source>/i);
-    const channelName = channelMatch ? channelMatch[1].trim() : "";
+    const channelName = channelMatch ? decodeXml(channelMatch[1]).trim() : "";
     const channelUrlAttr = block.match(/<source[^>]*url="([^"]*)"/i)?.[1] ?? "";
     items.push({
       url: link,
       title,
-      body: title.slice(0, 500),
+      body,
       source: "gnews",
       keyword: q,
       author: channelName || "google-news",
@@ -268,6 +272,14 @@ export async function collectGnews(q: string, maxAgeDays: number): Promise<Colle
   }
   void canonicalUrl; // canonicalization happens in merge, matching the Python path
   return { items, errors: [] };
+}
+
+function cleanRssSnippet(raw: string): string {
+  if (!raw) return "";
+  return decodeXml(decodeXml(raw).replace(/<[^>]+>/g, " "))
+    .replace(/\u00a0/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 function decodeXml(text: string): string {

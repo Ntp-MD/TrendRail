@@ -1,0 +1,66 @@
+flowchart TB
+  subgraph Access["M1 Access & account"]
+    A1["Email sign-in"]
+    A2["Invite-only access"]
+    A3["Password reset"]
+    A4["Thai / English"]
+    A5["Theme"]
+  end
+
+  subgraph Workspace["M2 Workspaces & roles"]
+    W1["Workspaces 3+2"]
+    W2["Switcher"]
+    W3["Roles & permissions"]
+    W4["Invites"]
+    W5["Share links"]
+    W6["Archive / delete / transfer"]
+  end
+
+  subgraph Sources["M3 Sources & integrations"]
+    S1["Source registry"]
+    S2["Health / connections"]
+    S3["BYOK / session setup"]
+    S4["Availability limits"]
+  end
+
+  subgraph Collection["M4 Collection & jobs"]
+    C1["Search Now"]
+    C2["Job queue / progress"]
+    C3["Inline sources"]
+    C4["Worker sources"]
+  end
+
+  subgraph Items["M5 Items & signals"]
+    I1["Overview"]
+    I2["Items table"]
+    I3["Item edit"]
+    I4["Archive / trash"]
+    I5["New-since"]
+    I6["Terms"]
+    I7["Ads view"]
+    I8["CSV import/export"]
+  end
+
+  subgraph Analysis["M6 Analysis & content"]
+    N1["Analysis workbench"]
+    N2["AI conclusion / SWOT"]
+    N3["AI content drafts"]
+    N4["Content plan"]
+    N5["Client share summary"]
+  end
+
+  subgraph Admin["M7 Settings & operations"]
+    D1["Settings"]
+    D2["Usage / quota"]
+    D3["Device agent (disabled)"]
+    D4["Variants / health"]
+  end
+
+  Access --> Workspace
+  Workspace --> Sources
+  Sources --> Collection
+  Collection --> Items
+  Items --> Analysis
+  Workspace --> Analysis
+  Admin --> Workspace
+  Admin --> Collection

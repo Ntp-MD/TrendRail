@@ -38,9 +38,18 @@ function text(form: FormData, key: string): string {
   return String(form.get(key) ?? "").trim();
 }
 
+const CONCLUSION_DENIED_TH = "สิทธิ์ไม่พอ — ต้องเป็น Editor ขึ้นไปจึงจะสร้างสรุป AI ได้";
+
 async function runGeneration(form: FormData, verb: "สร้าง" | "อัปเดต"): Promise<void> {
   assertWritable();
-  await requireWorkspacePermission("items.view");
+  try {
+    await requireWorkspacePermission("items.manage");
+  } catch {
+    await flashToast(CONCLUSION_DENIED_TH, "error");
+    revalidatePath("/live");
+    revalidatePath("/live/ideas");
+    return;
+  }
   const keyword = text(form, "keyword");
   const profile = text(form, "profile");
   const days = Math.max(0, Number(text(form, "days")) || 0);
@@ -76,13 +85,20 @@ async function runGeneration(form: FormData, verb: "สร้าง" | "อั�
       source: item.source ?? "",
       score: Number(item.score) || 0,
       keyword: item.keyword ?? "",
+      body: item.body ?? "",
+      published: item.published || item.created_at || "",
     })),
     topTerms: data.topTerms.slice(0, 12),
     profile: businessProfile,
   };
 
   const { conclusion, source } = await summarizeWithSource(input);
-  await saveConclusion(scopeKey, conclusion);
+  await saveConclusion(scopeKey, conclusion, {
+    generatedAt: new Date().toISOString(),
+    itemCount: input.items.length,
+    sources: [...new Set(input.items.map((item) => item.source).filter(Boolean))],
+    origin: source,
+  });
   if (source === "llm") {
     const after = await incrementQuota();
     await flashToast(`${verb}สรุป AI แล้ว (เหลือโควตา ${after.remaining}/${after.limit})`);
@@ -254,9 +270,24 @@ export async function generatePlanAction(form: FormData): Promise<void> {
     redirect(planUrl(form));
   }
 
-  // Later steps reuse earlier drafts as context; F3 additionally requires approval.
+  // Later steps reuse earlier drafts and recent collected market items as context; calendar requires approval.
   let context = text(form, "context");
   let approvedPillars: PlanPillar[] = [];
+  if (!mockup) {
+    const market = await getSummary({ days: 30 }).catch(() => null);
+    if (market?.items?.length) {
+      const topTitles = market.items
+        .slice(0, 5)
+        .map((item) => `- ${item.title} (${item.source})`)
+        .join("\n");
+      const terms = market.topTerms
+        .slice(0, 6)
+        .map(([word]) => word)
+        .join(", ");
+      const signalBlock = `สัญญาณตลาดล่าสุด (30 วัน):\n${topTitles}${terms ? `\nคำยอดนิยม: ${terms}` : ""}`;
+      context = context ? `${context}\n${signalBlock}` : signalBlock;
+    }
+  }
   if (!mockup && (step === "pillars" || step === "calendar")) {
     const strategyRow = await getPlan(planScopeKey(planId, "strategy"));
     const summary = strategyRow.plan?.strategy?.summary?.trim();
@@ -266,7 +297,7 @@ export async function generatePlanAction(form: FormData): Promise<void> {
     const pillarsRow = await getPlan(planScopeKey(planId, "pillars"));
     const pillars = pillarsRow.plan?.pillars ?? [];
     if (!pillarsRow.plan?.approved || !pillars.length) {
-      await flashToast("กรุณาอนุมัติเสาหลัก (F2) ก่อนสร้างปฏิทิน", "error");
+      await flashToast("กรุณาอนุมัติเสาหลักก่อนสร้างปฏิทิน", "error");
       redirect(planUrl(form));
     }
     approvedPillars = pillars;
@@ -314,7 +345,7 @@ export async function savePlanAction(form: FormData): Promise<void> {
   const planId = text(form, "planId") || "default";
   const stepRaw = text(form, "step");
   if (stepRaw !== "pillars") {
-    await flashToast("ขั้นตอนนี้แก้ไขไม่ได้ — แก้ไขได้เฉพาะเสาหลัก (F2)", "error");
+    await flashToast("ขั้นตอนนี้แก้ไขไม่ได้ — แก้ไขได้เฉพาะเสาหลัก", "error");
     redirect(planUrl(form));
   }
   const scopeKey = planScopeKey(planId, stepRaw);
@@ -336,7 +367,7 @@ export async function savePlanAction(form: FormData): Promise<void> {
   }
   const approved = text(form, "approved") === "yes";
   await savePlan(scopeKey, { ...previous, pillars, approved });
-  await flashToast(approved ? "อนุมัติเสาหลักแล้ว — ไปต่อ F3 ได้เลย" : "บันทึกเสาหลักแล้ว");
+  await flashToast(approved ? "อนุมัติเสาหลักแล้ว — ไปสร้างปฏิทินได้เลย" : "บันทึกเสาหลักแล้ว");
   redirect(planUrl(form, new URLSearchParams({ step: "pillars" })));
 }
 
@@ -409,18 +440,26 @@ export async function generateSwotAction(form: FormData): Promise<void> {
     keyword ? { q: keyword, days } : keywords.length ? { keywords, days } : { days },
   );
   const profile = await getBusinessProfile().catch(() => null);
+  const swotItems = data.items.slice(0, 12).map((item) => ({
+    title: item.title ?? "",
+    url: item.url ?? "",
+    source: item.source ?? "",
+    score: Number(item.score) || 0,
+    keyword: item.keyword ?? "",
+    body: item.body ?? "",
+    published: item.published || item.created_at || "",
+  }));
   const { swot, source } = await generateSwotWithSource({
-    items: data.items.slice(0, 12).map((item) => ({
-      title: item.title ?? "",
-      url: item.url ?? "",
-      source: item.source ?? "",
-      score: Number(item.score) || 0,
-      keyword: item.keyword ?? "",
-    })),
+    items: swotItems,
     topTerms: data.topTerms.slice(0, 12),
     profile,
   });
-  await saveSwot(scopeKey, swot);
+  await saveSwot(scopeKey, swot, {
+    generatedAt: new Date().toISOString(),
+    itemCount: swotItems.length,
+    sources: [...new Set(swotItems.map((item) => item.source).filter(Boolean))],
+    origin: source,
+  });
   if (source === "llm") {
     const after = await incrementQuota();
     await flashToast(`วิเคราะห์ SWOT แล้ว (เหลือโควตา ${after.remaining}/${after.limit})`);

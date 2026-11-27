@@ -28,6 +28,41 @@ import { activeWorkspaceId, writeScope } from "@/lib/workspaces/scoped";
 
 export const CONCLUSION_KIND = "conclusion" as const;
 
+export type AiOutputMeta = {
+  generatedAt?: string;
+  itemCount?: number;
+  sources?: string[];
+  origin?: "llm" | "fallback" | "fixture";
+};
+
+function readMeta(payload: unknown, updatedAt?: unknown): AiOutputMeta | null {
+  const rawMeta =
+    payload && typeof payload === "object"
+      ? (payload as { meta?: unknown }).meta
+      : undefined;
+  const metaObj =
+    rawMeta && typeof rawMeta === "object" ? (rawMeta as Record<string, unknown>) : null;
+  const generatedAt =
+    typeof metaObj?.generatedAt === "string"
+      ? metaObj.generatedAt
+      : typeof updatedAt === "string"
+        ? updatedAt
+        : undefined;
+  const itemCount =
+    typeof metaObj?.itemCount === "number" && Number.isFinite(metaObj.itemCount)
+      ? metaObj.itemCount
+      : undefined;
+  const sources = Array.isArray(metaObj?.sources)
+    ? metaObj.sources.filter((s): s is string => typeof s === "string" && s.length > 0)
+    : undefined;
+  const origin =
+    metaObj?.origin === "llm" || metaObj?.origin === "fallback" || metaObj?.origin === "fixture"
+      ? metaObj.origin
+      : undefined;
+  if (!generatedAt && itemCount === undefined && !sources?.length && !origin) return null;
+  return { generatedAt, itemCount, sources, origin };
+}
+
 export type ConclusionScope = {
   keyword?: string;
   keywords?: string[];
@@ -52,30 +87,49 @@ export function conclusionScopeKey(scope: ConclusionScope): string {
 /** Stored conclusion for a scope; mockup returns the fixture (no DB). Never throws. */
 export async function getConclusion(
   scopeKey: string,
-): Promise<{ conclusion: AiConclusion | null; stored: boolean }> {
-  if (appVariant() === "mockup") return { conclusion: MOCK_AI_CONCLUSION, stored: true };
+): Promise<{ conclusion: AiConclusion | null; stored: boolean; meta: AiOutputMeta | null }> {
+  if (appVariant() === "mockup") {
+    return {
+      conclusion: MOCK_AI_CONCLUSION,
+      stored: true,
+      meta: {
+        generatedAt: "2026-11-21T00:00:00Z",
+        itemCount: 12,
+        sources: ["gnews", "youtube", "fbads"],
+        origin: "fixture",
+      },
+    };
+  }
   try {
     const workspaceId = await activeWorkspaceId();
-    if (!workspaceId) return { conclusion: null, stored: false };
+    if (!workspaceId) return { conclusion: null, stored: false, meta: null };
     const { data, error } = await supabaseAdmin()
       .from("ai_outputs")
-      .select("payload")
+      .select("payload,updated_at")
       .eq("workspace_id", workspaceId)
       .eq("kind", CONCLUSION_KIND)
       .eq("scope_key", scopeKey)
       .maybeSingle();
-    if (error || !data) return { conclusion: null, stored: false };
-    const payload = (data as { payload: unknown }).payload;
-    if (!isAiConclusion(payload)) return { conclusion: null, stored: false };
-    return { conclusion: payload, stored: true };
+    if (error || !data) return { conclusion: null, stored: false, meta: null };
+    const row = data as { payload: unknown; updated_at?: unknown };
+    if (!isAiConclusion(row.payload)) return { conclusion: null, stored: false, meta: null };
+    return {
+      conclusion: row.payload,
+      stored: true,
+      meta: readMeta(row.payload, row.updated_at),
+    };
   } catch {
     // A missing table/row must never break the page — callers render Generate instead.
-    return { conclusion: null, stored: false };
+    return { conclusion: null, stored: false, meta: null };
   }
 }
 
 /** Upsert the conclusion row for a scope (regeneration rewrites the same row). */
-export async function saveConclusion(scopeKey: string, conclusion: AiConclusion): Promise<void> {
+export async function saveConclusion(
+  scopeKey: string,
+  conclusion: AiConclusion,
+  meta?: AiOutputMeta,
+): Promise<void> {
   if (appVariant() === "mockup") return;
   const scope = await writeScope();
   if (!scope.workspaceId) throw new Error("workspace context missing");
@@ -84,7 +138,7 @@ export async function saveConclusion(scopeKey: string, conclusion: AiConclusion)
       workspace_id: scope.workspaceId,
       kind: CONCLUSION_KIND,
       scope_key: scopeKey,
-      payload: conclusion,
+      payload: meta ? { ...conclusion, meta } : conclusion,
     },
     { onConflict: "workspace_id,kind,scope_key" },
   );
@@ -390,32 +444,52 @@ export async function saveQuotaBytes(maxBytes: number | null): Promise<void> {
 /* SWOT cache (kind='swot', conclusion-style scope fingerprint).        */
 /* ------------------------------------------------------------------ */
 
-/** Stored SWOT; mockup returns the fixture (no DB). Never throws. */
-export async function getSwot(scopeKey: string): Promise<AiSwot | null> {
+/** Stored SWOT + provenance metadata; mockup returns the fixture (no DB). Never throws. */
+export async function getSwotWithMeta(
+  scopeKey: string,
+): Promise<{ swot: AiSwot | null; meta: AiOutputMeta | null }> {
   if (appVariant() === "mockup") {
     const { MOCK_AI_SWOT } = await import("@/lib/mock/fixtures");
-    return { ...MOCK_AI_SWOT };
+    return {
+      swot: { ...MOCK_AI_SWOT },
+      meta: {
+        generatedAt: "2026-11-21T00:00:00Z",
+        itemCount: 12,
+        sources: ["gnews", "youtube", "fbads"],
+        origin: "fixture",
+      },
+    };
   }
   try {
     const workspaceId = await activeWorkspaceId();
-    if (!workspaceId) return null;
+    if (!workspaceId) return { swot: null, meta: null };
     const { data, error } = await supabaseAdmin()
       .from("ai_outputs")
-      .select("payload")
+      .select("payload,updated_at")
       .eq("workspace_id", workspaceId)
       .eq("kind", SWOT_KIND)
       .eq("scope_key", scopeKey)
       .maybeSingle();
-    if (error || !data) return null;
-    const payload = (data as { payload: unknown }).payload;
-    return isAiSwot(payload) ? payload : null;
+    if (error || !data) return { swot: null, meta: null };
+    const row = data as { payload: unknown; updated_at?: unknown };
+    if (!isAiSwot(row.payload)) return { swot: null, meta: null };
+    return { swot: row.payload, meta: readMeta(row.payload, row.updated_at) };
   } catch {
-    return null;
+    return { swot: null, meta: null };
   }
 }
 
+/** Stored SWOT; mockup returns the fixture (no DB). Never throws. */
+export async function getSwot(scopeKey: string): Promise<AiSwot | null> {
+  return (await getSwotWithMeta(scopeKey)).swot;
+}
+
 /** Upsert the SWOT row for a scope (regeneration rewrites the same row). */
-export async function saveSwot(scopeKey: string, swot: AiSwot): Promise<void> {
+export async function saveSwot(
+  scopeKey: string,
+  swot: AiSwot,
+  meta?: AiOutputMeta,
+): Promise<void> {
   if (appVariant() === "mockup") return;
   if (!isAiSwot(swot)) throw new Error("swot invalid");
   const scope = await writeScope();
@@ -425,7 +499,7 @@ export async function saveSwot(scopeKey: string, swot: AiSwot): Promise<void> {
       workspace_id: scope.workspaceId,
       kind: SWOT_KIND,
       scope_key: scopeKey,
-      payload: swot,
+      payload: meta ? { ...swot, meta } : swot,
     },
     { onConflict: "workspace_id,kind,scope_key" },
   );

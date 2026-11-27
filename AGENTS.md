@@ -2,9 +2,18 @@
 
 ## Highest priority rule for feature development and UX/UI
 
-- **Mockup (`http://localhost:3000`)** is the required environment for presenting the full product, previewing the overall UX/UI, and conducting UX/UI audits. Every feature must be available to try with fixed showcase data.
+- **Mockup (`http://localhost:3000`)** is the required environment for presenting the full product, previewing the overall UX/UI, and conducting UX/UI audits. Demonstrate each feature with fixed showcase data. Controls may navigate between predefined states. Disable controls that would otherwise run a real operation.
 - **Every new feature needs a mockup update.** When proposing a feature, describe the fixture data and interactions that will demonstrate it. Include them when implementing the feature. If the update is deferred, remind the owner in the handoff and identify exactly what still needs to be added.
 - **Local Prod (`http://localhost:3001`)** is where features are developed and manually tested with production authentication, configuration, and the same database as `https://trendrail.vercel.app/`. Get owner authorization before testing a write to that database. Keep feature changes local until the owner explicitly approves deployment. This includes pushing to `main`, which triggers deployment.
+
+## Design for busy business owners
+
+Design for owners and small teams at small and medium-sized businesses who have little time to gather business information. Judge a feature by how much work it saves them on a specific question.
+
+- Start with a question an owner would ask in their own words, such as “Which nearby lunch offers cost less than ours?” Use familiar business terms in headings, filters, and buttons.
+- Reuse the workspace's confirmed details and selected records. Ask for input only when it affects the result. Keep advanced settings available on demand.
+- Lead with the answer the evidence supports. Keep the source, date, and any limitation easy to find. When evidence is missing, say what is still unknown.
+- During a mockup review, follow one realistic question from the first screen to the result. Check whether a first-time owner can find where to start, understand the result, and verify its source without coaching. Flag repeated entry, unexplained terms, and choices the owner has no basis to make.
 
 ## Browser tool
 
@@ -14,6 +23,11 @@
 
 - Work on `main` only. Never create, switch to, or work in a git worktree, and never move the session to another directory. Keep all changes in the single working tree at the repo root; this overrides any workflow that isolates work in a branch or worktree.
 - Shared stylesheets (`variables`, `base`, `component`, `layout`, `cookie`) mount only in `apps/web/app/layout.tsx`. Never add these `<link rel="stylesheet">` tags to a page or route layout: React unmounts them on client navigation, leaving a frame with browser-default body margin and no flex rules, a full-page layout shift. `tests/node/css_loading.test.cjs` enforces this.
+- Follow the layered CSS cascade order (`@layer reset, components, layout, scoped;` declared in `base.css`). Place shared semantic classes in `component.css`, shell/layout classes in `layout.css`, and route-scoped rules inside `@layer scoped` in their route stylesheet. Never redefine a shared semantic class as a top-level selector inside a scoped stylesheet, never use `!important`, never hardcode numeric `z-index` (use `--z-layer-*`), and never write static layout/spacing inline `style={{...}}`.
+- Parents own element spacing via `display: flex` (`flex-direction: row | column`) or `grid` with `gap` using `--gap-*` / `--space-*` tokens; never push siblings apart with outer child margins or rely on browser UA margins (`base.css` resets block HTML tag margins). Reuse shared primitives (`.stack`, `.cluster`, `.action-row`, `.field-stack`, `.fieldset-stack`, `.card`, `.card-section`). `tests/node/html_css_architecture.test.cjs` enforces this.
+- Keep semantic HTML intact across TSX (`<header>`, `<main>`, `<nav>`, `<section>`, `<article>`, `<aside>`, unbroken `h1` → `h2` → `h3` → `h4` hierarchy, and an explicit `type=` on every `<button>`).
+
+- UI conventions html/css Cascade and layers: reset -> components -> layout -> scoped styles. A shared semantic class lives in a shared stylesheet, a subsystem-shared class in the subsystem stylesheet, a single-component class in its scoped style. Never redefine a shared class as a top-level block in a scoped style, never !important, never a hardcoded z-index (use --z-layer-\*), never a static inline style="..."
 
 ## Project map
 
