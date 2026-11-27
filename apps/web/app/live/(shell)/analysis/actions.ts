@@ -2,8 +2,9 @@
 
 import "server-only";
 
+import { PROMPT_VERSION } from "@/lib/ai/contracts";
 import { draftAnalysisWithSource } from "@/lib/ai/provider";
-import { AI_QUOTA_LIMIT, incrementQuota, readQuota } from "@/lib/ai/quota";
+import { refundQuota, reserveQuota } from "@/lib/ai/quota";
 import { saveContent } from "@/lib/ai/store";
 import type { AnalysisAssistInput } from "@/lib/analysis/assist";
 import { type AnalysisDocument, parseImport, validateDocument } from "@/lib/analysis/document";
@@ -129,12 +130,13 @@ export async function draftAnalysisFromEvidence(input: AnalysisAssistInput) {
   const snapshots = Array.isArray(input?.snapshots) ? input.snapshots.slice(0, 20) : [];
   if (!snapshots.length) throw new Error("select at least one evidence item");
 
-  const quota = await readQuota();
-  if (quota.remaining <= 0) {
+  const reservation = await reserveQuota();
+  if (!reservation.allowed) {
     return {
       ok: false as const,
       error: "quota_exhausted" as const,
-      limit: AI_QUOTA_LIMIT,
+      limit: reservation.limit,
+      period: reservation.period,
     };
   }
 
@@ -147,17 +149,40 @@ export async function draftAnalysisFromEvidence(input: AnalysisAssistInput) {
     context: input.context ?? {},
     lang: input.lang === "en" ? "en" : "th",
   };
-  const { draft, source } = await draftAnalysisWithSource(normalized);
-  let remainingQuota = quota.remaining;
-  if (source === "llm") {
-    const after = await incrementQuota();
-    remainingQuota = after.remaining;
+  let assistResult: Awaited<ReturnType<typeof draftAnalysisWithSource>>;
+  try {
+    assistResult = await draftAnalysisWithSource(normalized);
+  } catch (error) {
+    try {
+      await refundQuota(reservation.period);
+    } catch {
+      // Best-effort refund
+    }
+    throw error;
+  }
+  const { draft, source, provider, model } = assistResult;
+  let remainingQuota = reservation.remaining;
+  if (source !== "llm") {
+    try {
+      const refunded = await refundQuota(reservation.period);
+      remainingQuota = refunded.remaining;
+    } catch {
+      remainingQuota = Math.min(reservation.limit, reservation.remaining + 1);
+    }
   }
   return {
     ok: true as const,
     source,
     draft,
     remainingQuota,
-    limit: quota.limit,
+    limit: reservation.limit,
+    period: reservation.period,
+    provenance: {
+      mode: "owner" as const,
+      provider: source === "llm" ? ((provider ?? "gemini") as "sensenova" | "gemini") : ("fallback" as const),
+      ...(model && source === "llm" ? { model } : {}),
+      promptVersion: PROMPT_VERSION,
+      generatedAt: new Date().toISOString(),
+    },
   };
 }

@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
+import { PROMPT_VERSION } from "@/lib/ai/contracts";
 import {
   generateContentWithSource,
   generatePlanWithSource,
@@ -16,7 +17,7 @@ import {
   type SummarizeInput,
   summarizeWithSource,
 } from "@/lib/ai/provider";
-import { AI_QUOTA_LIMIT, incrementQuota, readQuota } from "@/lib/ai/quota";
+import { type QuotaReservation, refundQuota, reserveQuota } from "@/lib/ai/quota";
 import {
   conclusionScopeKey,
   contentScopeKey,
@@ -36,6 +37,19 @@ import { requireWorkspacePermission } from "@/lib/workspaces/scoped";
 
 function text(form: FormData, key: string): string {
   return String(form.get(key) ?? "").trim();
+}
+
+function monthlyExhaustedToast(limit: number): string {
+  return `โควตา AI รายเดือนหมดแล้ว (${limit} ครั้ง/เดือน) — ลองใหม่เดือนหน้าหรือใช้ API ของคุณเองใน Settings → Brain`;
+}
+
+async function safeRefund(reservation: QuotaReservation | null): Promise<void> {
+  if (!reservation || !reservation.allowed) return;
+  try {
+    await refundQuota(reservation.period);
+  } catch {
+    // Best-effort refund: never obscure the user-facing fallback or failure toast.
+  }
 }
 
 const CONCLUSION_DENIED_TH = "สิทธิ์ไม่พอ — ต้องเป็น Editor ขึ้นไปจึงจะสร้างสรุป AI ได้";
@@ -66,9 +80,9 @@ async function runGeneration(form: FormData, verb: "สร้าง" | "อั�
   }
   const scopeKey = conclusionScopeKey({ keyword, keywords, days });
 
-  const quota = await readQuota();
-  if (quota.remaining <= 0) {
-    await flashToast(`โควตา AI หมดแล้ว (${AI_QUOTA_LIMIT} ครั้ง/วัน) — ลองใหม่พรุ่งนี้`, "error");
+  const reservation = await reserveQuota();
+  if (!reservation.allowed) {
+    await flashToast(monthlyExhaustedToast(reservation.limit), "error");
     revalidatePath("/live");
     revalidatePath("/live/ideas");
     return;
@@ -92,30 +106,50 @@ async function runGeneration(form: FormData, verb: "สร้าง" | "อั�
     profile: businessProfile,
   };
 
-  const { conclusion, source } = await summarizeWithSource(input);
+  let conclusionResult: Awaited<ReturnType<typeof summarizeWithSource>>;
+  try {
+    conclusionResult = await summarizeWithSource(input);
+  } catch {
+    await safeRefund(reservation);
+    await flashToast("AI ไม่พร้อม — แสดงสรุปจากข้อมูลดิบแทน (ไม่คิดโควตา)", "info");
+    revalidatePath("/live");
+    revalidatePath("/live/ideas");
+    return;
+  }
+  const { conclusion, source, provider, model } = conclusionResult;
+  if (source !== "llm") {
+    await safeRefund(reservation);
+  }
+
   await saveConclusion(scopeKey, conclusion, {
     generatedAt: new Date().toISOString(),
     itemCount: input.items.length,
     sources: [...new Set(input.items.map((item) => item.source).filter(Boolean))],
     origin: source,
+    mode: "owner",
+    provider: source === "llm" ? (provider ?? "gemini") : source === "fixture" ? "fixture" : "fallback",
+    ...(model && source === "llm" ? { model } : {}),
+    promptVersion: PROMPT_VERSION,
+    ...(reservation.actorId ? { actorId: reservation.actorId } : {}),
   });
+
   if (source === "llm") {
-    const after = await incrementQuota();
-    await flashToast(`${verb}สรุป AI แล้ว (เหลือโควตา ${after.remaining}/${after.limit})`);
+    await flashToast(
+      `${verb}สรุป AI แล้ว (เหลือโควตา ${reservation.remaining}/${reservation.limit})`,
+    );
   } else {
-    // Fallback used no LLM call, so it costs no quota.
     await flashToast("AI ไม่พร้อม — แสดงสรุปจากข้อมูลดิบแทน (ไม่คิดโควตา)", "info");
   }
   revalidatePath("/live");
   revalidatePath("/live/ideas");
 }
 
-/** First summary for a scope (user-triggered only, counts quota on LLM success). */
+/** First summary for a scope (user-triggered only, reserves monthly trial quota). */
 export async function generateConclusion(form: FormData): Promise<void> {
   await runGeneration(form, "สร้าง");
 }
 
-/** Rewrite the same scope row (user-triggered only, counts quota on LLM success). */
+/** Rewrite the same scope row (user-triggered only, reserves monthly trial quota). */
 export async function regenerateConclusion(form: FormData): Promise<void> {
   await runGeneration(form, "อัปเดต");
 }
@@ -126,7 +160,6 @@ export async function regenerateConclusion(form: FormData): Promise<void> {
 
 const CONTENT_DENIED_TH = "สิทธิ์ไม่พอ — ต้องเป็น Editor ขึ้นไปจึงจะสร้างคอนเทนต์ AI ได้";
 
-/** Ideas URL preserving the current scope (keyword/profile/days). */
 function ideasUrl(form: FormData, extra?: URLSearchParams): string {
   const params = new URLSearchParams();
   const keyword = text(form, "scopeKeyword");
@@ -142,11 +175,6 @@ function ideasUrl(form: FormData, extra?: URLSearchParams): string {
   return `/live/ideas${query ? `?${query}` : ""}`;
 }
 
-/**
- * Generate a content draft for one collected item in the chosen style × format.
- * Editor and above only; viewer submissions are denied with a toast (never generate).
- * Mockup skips the writable/permission gates and serves the fixture — fully offline.
- */
 export async function generateContentAction(form: FormData): Promise<void> {
   const mockup = appVariant() === "mockup";
   if (!mockup) {
@@ -168,35 +196,53 @@ export async function generateContentAction(form: FormData): Promise<void> {
     redirect(ideasUrl(form));
   }
 
-  const quota = await readQuota();
-  if (quota.remaining <= 0) {
-    await flashToast(`โควตา AI หมดแล้ว (${AI_QUOTA_LIMIT} ครั้ง/วัน) — ลองใหม่พรุ่งนี้`, "error");
+  const reservation = mockup ? null : await reserveQuota();
+  if (reservation && !reservation.allowed) {
+    await flashToast(monthlyExhaustedToast(reservation.limit), "error");
     redirect(ideasUrl(form));
   }
 
   const scopeKey = contentScopeKey(itemId, styleRaw, formatRaw);
   const businessProfile = await getBusinessProfile().catch(() => null);
-  const { draft, source } = await generateContentWithSource(
-    {
-      item: {
-        id: itemId,
-        title,
-        url: text(form, "url"),
-        source: text(form, "source"),
-        score: Number(text(form, "score")) || 0,
-        keyword: text(form, "keyword"),
+  let contentRes: Awaited<ReturnType<typeof generateContentWithSource>>;
+  try {
+    contentRes = await generateContentWithSource(
+      {
+        item: {
+          id: itemId,
+          title,
+          url: text(form, "url"),
+          source: text(form, "source"),
+          score: Number(text(form, "score")) || 0,
+          keyword: text(form, "keyword"),
+        },
+        profile: businessProfile,
       },
-      profile: businessProfile,
-    },
-    styleRaw,
-    formatRaw,
-  );
-  await saveContent(scopeKey, draft);
-  if (source === "llm") {
-    const after = await incrementQuota();
-    await flashToast(`สร้างคอนเทนต์แล้ว (เหลือโควตา ${after.remaining}/${after.limit})`);
+      styleRaw,
+      formatRaw,
+    );
+  } catch {
+    await safeRefund(reservation);
+    await flashToast("AI ไม่พร้อม — แสดงดราฟต์จากข้อมูลดิบแทน (ไม่คิดโควตา)", "info");
+    redirect(ideasUrl(form));
+  }
+  const { draft, source, provider, model } = contentRes;
+  if (source !== "llm") {
+    await safeRefund(reservation);
+  }
+
+  await saveContent(scopeKey, draft, {
+    generatedAt: new Date().toISOString(),
+    origin: source,
+    mode: "owner",
+    provider: source === "llm" ? (provider ?? "gemini") : source === "fixture" ? "fixture" : "fallback",
+    ...(model && source === "llm" ? { model } : {}),
+    promptVersion: PROMPT_VERSION,
+    ...(reservation?.actorId ? { actorId: reservation.actorId } : {}),
+  });
+  if (source === "llm" && reservation) {
+    await flashToast(`สร้างคอนเทนต์แล้ว (เหลือโควตา ${reservation.remaining}/${reservation.limit})`);
   } else {
-    // Fallback used no LLM call, so it costs no quota.
     await flashToast("AI ไม่พร้อม — แสดงดราฟต์จากข้อมูลดิบแทน (ไม่คิดโควตา)", "info");
   }
   redirect(
@@ -210,7 +256,6 @@ export async function generateContentAction(form: FormData): Promise<void> {
 
 const PLAN_DENIED_TH = "สิทธิ์ไม่พอ — ต้องเป็น Editor ขึ้นไปจึงจะสร้างแผน AI ได้";
 
-/** Plan URL preserving the plan id (and optionally the step highlight). */
 function planUrl(form: FormData, extra?: URLSearchParams): string {
   const params = new URLSearchParams();
   const planId = text(form, "planId");
@@ -228,11 +273,6 @@ const PLAN_STEP_LABEL: Record<PlanStep, string> = {
   calendar: "ปฏิทิน",
 };
 
-/**
- * Generate one plan step from the F1 interview answers.
- * Editor and above only; viewer submissions are denied with a toast (never generate).
- * Mockup skips the writable/permission gates and serves the fixture — fully offline.
- */
 export async function generatePlanAction(form: FormData): Promise<void> {
   const mockup = appVariant() === "mockup";
   if (!mockup) {
@@ -264,15 +304,25 @@ export async function generatePlanAction(form: FormData): Promise<void> {
     redirect(planUrl(form));
   }
 
-  const quota = await readQuota();
-  if (quota.remaining <= 0) {
-    await flashToast(`โควตา AI หมดแล้ว (${AI_QUOTA_LIMIT} ครั้ง/วัน) — ลองใหม่พรุ่งนี้`, "error");
+  let context = text(form, "context");
+  let approvedPillars: PlanPillar[] = [];
+  if (!mockup && step === "calendar") {
+    const pillarsRow = await getPlan(planScopeKey(planId, "pillars"));
+    const pillars = pillarsRow.plan?.pillars ?? [];
+    if (!pillarsRow.plan?.approved || !pillars.length) {
+      await flashToast("กรุณาอนุมัติเสาหลัก (F2) ก่อนสร้างปฏิทิน", "error");
+      redirect(planUrl(form));
+    }
+    approvedPillars = pillars;
+    context = `${context}\nเสาหลักที่อนุมัติ: ${pillars.map((pillar) => pillar.name).join(" · ")}`;
+  }
+
+  const reservation = mockup ? null : await reserveQuota();
+  if (reservation && !reservation.allowed) {
+    await flashToast(monthlyExhaustedToast(reservation.limit), "error");
     redirect(planUrl(form));
   }
 
-  // Later steps reuse earlier drafts and recent collected market items as context; calendar requires approval.
-  let context = text(form, "context");
-  let approvedPillars: PlanPillar[] = [];
   if (!mockup) {
     const market = await getSummary({ days: 30 }).catch(() => null);
     if (market?.items?.length) {
@@ -293,43 +343,54 @@ export async function generatePlanAction(form: FormData): Promise<void> {
     const summary = strategyRow.plan?.strategy?.summary?.trim();
     if (summary) context = context ? `${context}\nกลยุทธ์: ${summary}` : `กลยุทธ์: ${summary}`;
   }
-  if (!mockup && step === "calendar") {
-    const pillarsRow = await getPlan(planScopeKey(planId, "pillars"));
-    const pillars = pillarsRow.plan?.pillars ?? [];
-    if (!pillarsRow.plan?.approved || !pillars.length) {
-      await flashToast("กรุณาอนุมัติเสาหลักก่อนสร้างปฏิทิน", "error");
-      redirect(planUrl(form));
-    }
-    approvedPillars = pillars;
-    context = `${context}\nเสาหลักที่อนุมัติ: ${pillars.map((pillar) => pillar.name).join(" · ")}`;
-  }
 
   const scopeKey = planScopeKey(planId, step);
-  const { plan, source } = await generatePlanWithSource(input, step, context, approvedPillars);
+  let planRes: Awaited<ReturnType<typeof generatePlanWithSource>>;
+  try {
+    planRes = await generatePlanWithSource(input, step, context, approvedPillars);
+  } catch {
+    await safeRefund(reservation);
+    await flashToast("AI ไม่พร้อม — แสดงแผนจากบรีฟแทน (ไม่คิดโควตา)", "info");
+    redirect(planUrl(form));
+  }
+  const { plan, source, provider, model } = planRes;
+  if (source !== "llm") {
+    await safeRefund(reservation);
+  }
+
   const previous = (await getPlan(scopeKey)).plan ?? {};
+  const meta = {
+    generatedAt: new Date().toISOString(),
+    origin: source,
+    mode: "owner" as const,
+    provider: (source === "llm"
+      ? (provider ?? "gemini")
+      : source === "fixture"
+        ? "fixture"
+        : "fallback") as "sensenova" | "gemini" | "fixture" | "fallback",
+    ...(model && source === "llm" ? { model } : {}),
+    promptVersion: PROMPT_VERSION,
+    ...(reservation?.actorId ? { actorId: reservation.actorId } : {}),
+  };
   let next: PlanPayload;
-  if ("strategy" in plan) next = { ...previous, input, strategy: plan.strategy };
-  else if ("pillars" in plan) next = { ...previous, input, pillars: plan.pillars, approved: false };
-  else next = { ...previous, input, calendar: plan.calendar };
+  if ("strategy" in plan) next = { ...previous, input, strategy: plan.strategy, meta };
+  else if ("pillars" in plan)
+    next = { ...previous, input, pillars: plan.pillars, approved: false, meta };
+  else next = { ...previous, input, calendar: plan.calendar, meta };
   await savePlan(scopeKey, next);
-  if (source === "llm") {
-    const after = await incrementQuota();
+
+  if (source === "llm" && reservation) {
     await flashToast(
-      `สร้าง${PLAN_STEP_LABEL[step]}แล้ว (เหลือโควตา ${after.remaining}/${after.limit})`,
+      `สร้าง${PLAN_STEP_LABEL[step]}แล้ว (เหลือโควตา ${reservation.remaining}/${reservation.limit})`,
     );
   } else if (source === "fixture") {
     await flashToast("โหลดแผนตัวอย่างแล้ว (โหมดตัวอย่าง ไม่คิดโควตา)", "info");
   } else {
-    // Fallback used no LLM call, so it costs no quota.
     await flashToast("AI ไม่พร้อม — แสดงแผนจากบรีฟแทน (ไม่คิดโควตา)", "info");
   }
   redirect(planUrl(form, new URLSearchParams({ step })));
 }
 
-/**
- * Save F2 pillar edits and/or the approval flag. No LLM call, so no quota.
- * Editor and above only; mockup is a no-op redirect (fixtures are fixed).
- */
 export async function savePlanAction(form: FormData): Promise<void> {
   const mockup = appVariant() === "mockup";
   if (!mockup) {
@@ -345,7 +406,7 @@ export async function savePlanAction(form: FormData): Promise<void> {
   const planId = text(form, "planId") || "default";
   const stepRaw = text(form, "step");
   if (stepRaw !== "pillars") {
-    await flashToast("ขั้นตอนนี้แก้ไขไม่ได้ — แก้ไขได้เฉพาะเสาหลัก", "error");
+    await flashToast("ขั้นตอนนี้แก้ไขไม่ได้ — แก้ไขได้เฉพาะเสาหลัก (F2)", "error");
     redirect(planUrl(form));
   }
   const scopeKey = planScopeKey(planId, stepRaw);
@@ -367,7 +428,7 @@ export async function savePlanAction(form: FormData): Promise<void> {
   }
   const approved = text(form, "approved") === "yes";
   await savePlan(scopeKey, { ...previous, pillars, approved });
-  await flashToast(approved ? "อนุมัติเสาหลักแล้ว — ไปสร้างปฏิทินได้เลย" : "บันทึกเสาหลักแล้ว");
+  await flashToast(approved ? "อนุมัติเสาหลักแล้ว — ไปต่อ F3 ได้เลย" : "บันทึกเสาหลักแล้ว");
   redirect(planUrl(form, new URLSearchParams({ step: "pillars" })));
 }
 
@@ -377,22 +438,10 @@ export async function savePlanAction(form: FormData): Promise<void> {
 
 const SWOT_DENIED_TH = "สิทธิ์ไม่พอ — ต้องเป็น Editor ขึ้นไปจึงจะวิเคราะห์ SWOT ได้";
 
-/**
- * The Overview SWOT card posts this server-computed fingerprint (same shape as
- * the conclusion scope key). Anything else is a stale/forged form — reject
- * before any generation or write (fail closed).
- */
 function isSwotScopeKey(value: string): boolean {
   return value.length > 0 && value.includes("|days:") && /\|\d{4}-\d{2}-\d{2}$/.test(value);
 }
 
-/**
- * Analyze SWOT for an overview scope. Editor and above only; viewer
- * submissions are denied with a toast (never generate, never write).
- * Mockup skips the writable/permission gates and serves the stored fixture —
- * fully offline, no fetch, no quota. LLM success counts 1 quota; fixture and
- * fallback saves cost nothing.
- */
 export async function generateSwotAction(form: FormData): Promise<void> {
   const mockup = appVariant() === "mockup";
   if (!mockup) {
@@ -413,9 +462,9 @@ export async function generateSwotAction(form: FormData): Promise<void> {
     return;
   }
 
-  const quota = await readQuota();
-  if (quota.remaining <= 0) {
-    await flashToast(`โควตา AI หมดแล้ว (${AI_QUOTA_LIMIT} ครั้ง/วัน) — ลองใหม่พรุ่งนี้`, "error");
+  const reservation = mockup ? null : await reserveQuota();
+  if (reservation && !reservation.allowed) {
+    await flashToast(monthlyExhaustedToast(reservation.limit), "error");
     revalidatePath("/live");
     return;
   }
@@ -449,24 +498,42 @@ export async function generateSwotAction(form: FormData): Promise<void> {
     body: item.body ?? "",
     published: item.published || item.created_at || "",
   }));
-  const { swot, source } = await generateSwotWithSource({
-    items: swotItems,
-    topTerms: data.topTerms.slice(0, 12),
-    profile,
-  });
+
+  let swotRes: Awaited<ReturnType<typeof generateSwotWithSource>>;
+  try {
+    swotRes = await generateSwotWithSource({
+      items: swotItems,
+      topTerms: data.topTerms.slice(0, 12),
+      profile,
+    });
+  } catch {
+    await safeRefund(reservation);
+    await flashToast("AI ไม่พร้อม — แสดง SWOT จากข้อมูลดิบแทน (ไม่คิดโควตา)", "info");
+    revalidatePath("/live");
+    return;
+  }
+  const { swot, source, provider, model } = swotRes;
+  if (source !== "llm") {
+    await safeRefund(reservation);
+  }
+
   await saveSwot(scopeKey, swot, {
     generatedAt: new Date().toISOString(),
     itemCount: swotItems.length,
     sources: [...new Set(swotItems.map((item) => item.source).filter(Boolean))],
     origin: source,
+    mode: "owner",
+    provider: source === "llm" ? (provider ?? "gemini") : source === "fixture" ? "fixture" : "fallback",
+    ...(model && source === "llm" ? { model } : {}),
+    promptVersion: PROMPT_VERSION,
+    ...(reservation?.actorId ? { actorId: reservation.actorId } : {}),
   });
-  if (source === "llm") {
-    const after = await incrementQuota();
-    await flashToast(`วิเคราะห์ SWOT แล้ว (เหลือโควตา ${after.remaining}/${after.limit})`);
+
+  if (source === "llm" && reservation) {
+    await flashToast(`วิเคราะห์ SWOT แล้ว (เหลือโควตา ${reservation.remaining}/${reservation.limit})`);
   } else if (source === "fixture") {
     await flashToast("โหลด SWOT ตัวอย่างแล้ว (โหมดตัวอย่าง ไม่คิดโควตา)", "info");
   } else {
-    // Fallback used no LLM call, so it costs no quota.
     await flashToast("AI ไม่พร้อม — แสดง SWOT จากข้อมูลดิบแทน (ไม่คิดโควตา)", "info");
   }
   revalidatePath("/live");

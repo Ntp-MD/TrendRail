@@ -135,6 +135,10 @@ gate.
 Variant, AI, collector, worker:
 
 - `APP_VARIANT` — `prod`
+- `AI_PROVIDER` — optional server AI override (`sensenova` or `gemini`; auto-selects SenseNova when `SENSENOVA_API_KEY` is set, else Gemini)
+- `SENSENOVA_API_KEY` — empty; server only, never `NEXT_PUBLIC_`
+- `SENSENOVA_BASE_URL` — `https://token.sensenova.ai/v1` (OpenAI-compatible endpoint)
+- `SENSENOVA_MODEL` — `sensenova-6.8-flash`
 - `GEMINI_API_KEY` — empty; server only, never `NEXT_PUBLIC_`
 - `GEMINI_MODEL` — `gemini-3.1-flash-lite`
 - Settings > Profiles > Collect calls an authenticated server action once per saved keyword.

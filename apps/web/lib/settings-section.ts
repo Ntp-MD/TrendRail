@@ -15,6 +15,7 @@ export const SETTINGS_SECTIONS = [
   "profiles",
   "jobs",
   "business",
+  "brain",
   "devices",
 ] as const;
 

@@ -1,75 +1,117 @@
 import "server-only";
 
-import { USAGE_KIND } from "@/lib/ai/store";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { appVariant } from "@/lib/variant";
-import { activeWorkspaceId, writeScope } from "@/lib/workspaces/scoped";
+import { requireActorId } from "@/lib/workspaces/scoped";
 
-/** Shared daily LLM budget per workspace across all kinds (conclusion/content/plan). */
+/** Default monthly per-user free-trial LLM budget for Owner mode. */
 export const AI_QUOTA_LIMIT = 20;
+
+export function monthlyTrialLimit(): number {
+  const raw = Number(process.env.AI_MONTHLY_TRIAL_LIMIT);
+  if (Number.isInteger(raw) && raw >= 1 && raw <= 1000) return raw;
+  return AI_QUOTA_LIMIT;
+}
 
 export type QuotaStatus = {
   used: number;
   limit: number;
   remaining: number;
+  period: string;
+  scope: "user_monthly";
 };
 
-export function usageDateKey(date: Date = new Date()): string {
-  return date.toISOString().slice(0, 10);
+export type QuotaReservation = QuotaStatus & {
+  allowed: boolean;
+  actorId?: string;
+};
+
+/** UTC year-month key (`YYYY-MM`) for monthly per-user quota tracking. */
+export function usagePeriodKey(date: Date = new Date()): string {
+  return date.toISOString().slice(0, 7);
 }
 
-function status(used: number): QuotaStatus {
+function buildStatus(used: number, period: string, limit = monthlyTrialLimit()): QuotaStatus {
   const clamped = Math.max(0, used);
-  return { used: clamped, limit: AI_QUOTA_LIMIT, remaining: Math.max(0, AI_QUOTA_LIMIT - clamped) };
+  return {
+    used: clamped,
+    limit,
+    remaining: Math.max(0, limit - clamped),
+    period,
+    scope: "user_monthly",
+  };
 }
 
-/** Today's usage count; mockup skips DB and reports a full quota. */
-export async function readQuota(): Promise<QuotaStatus> {
-  if (appVariant() === "mockup") return status(0);
-  const workspaceId = await activeWorkspaceId();
-  if (!workspaceId) throw new Error("workspace context missing");
+/** Current month's usage for the signed-in user; mockup skips DB and reports a full trial budget. */
+export async function readQuota(date: Date = new Date()): Promise<QuotaStatus> {
+  const period = usagePeriodKey(date);
+  const limit = monthlyTrialLimit();
+  if (appVariant() === "mockup") return buildStatus(0, period, limit);
+
+  const actorId = await requireActorId();
   const { data, error } = await supabaseAdmin()
-    .from("ai_outputs")
-    .select("payload")
-    .eq("workspace_id", workspaceId)
-    .eq("kind", USAGE_KIND)
-    .eq("scope_key", usageDateKey())
+    .from("ai_user_monthly_usage")
+    .select("used")
+    .eq("user_id", actorId)
+    .eq("period_key", period)
     .maybeSingle();
   if (error) throw new Error(`usage read: ${error.message}`);
-  const count = Number((data?.payload as { count?: unknown } | null)?.count) || 0;
-  return status(count);
+  const used = Number((data as { used?: unknown } | null)?.used) || 0;
+  return buildStatus(used, period, limit);
 }
 
 /**
- * Increment today's usage after a successful LLM call (regenerations count too —
- * it counts calls, not rows). Soft limit under concurrent clicks, accepted per plan.
- * Mockup skips DB.
+ * Atomically reserve 1 run in `public.reserve_ai_monthly_quota` for the signed-in user
+ * BEFORE calling the Owner Gemini provider. Mockup skips DB.
  */
-export async function incrementQuota(): Promise<QuotaStatus> {
-  if (appVariant() === "mockup") return status(0);
-  const scope = await writeScope();
-  if (!scope.workspaceId) throw new Error("workspace context missing");
-  const date = usageDateKey();
-  const { data, error } = await supabaseAdmin()
-    .from("ai_outputs")
-    .select("payload")
-    .eq("workspace_id", scope.workspaceId)
-    .eq("kind", USAGE_KIND)
-    .eq("scope_key", date)
-    .maybeSingle();
-  if (error) throw new Error(`usage read: ${error.message}`);
-  const count = Number((data?.payload as { count?: unknown } | null)?.count) || 0;
-  const next = await supabaseAdmin()
-    .from("ai_outputs")
-    .upsert(
-      {
-        workspace_id: scope.workspaceId,
-        kind: USAGE_KIND,
-        scope_key: date,
-        payload: { count: count + 1 },
-      },
-      { onConflict: "workspace_id,kind,scope_key" },
-    );
-  if (next.error) throw new Error(`usage write: ${next.error.message}`);
-  return status(count + 1);
+export async function reserveQuota(date: Date = new Date()): Promise<QuotaReservation> {
+  const period = usagePeriodKey(date);
+  const limit = monthlyTrialLimit();
+  if (appVariant() === "mockup") {
+    return { allowed: true, ...buildStatus(0, period, limit) };
+  }
+
+  const actorId = await requireActorId();
+  const { data, error } = await supabaseAdmin().rpc("reserve_ai_monthly_quota", {
+    p_user: actorId,
+    p_period: period,
+    p_limit: limit,
+  });
+  if (error) throw new Error(`usage reserve: ${error.message}`);
+  const row = (Array.isArray(data) ? data[0] : data) as
+    | { allowed?: boolean; used?: number; limit_count?: number; remaining?: number }
+    | undefined;
+  if (!row || typeof row.allowed !== "boolean") {
+    throw new Error("usage reserve returned invalid payload");
+  }
+  const effectiveLimit = Number(row.limit_count) > 0 ? Number(row.limit_count) : limit;
+  const used = Math.max(0, Number(row.used) || 0);
+  const remaining = Math.max(0, Number(row.remaining) || 0);
+  return {
+    allowed: row.allowed,
+    used,
+    limit: effectiveLimit,
+    remaining,
+    period,
+    scope: "user_monthly",
+    actorId,
+  };
+}
+
+/**
+ * Refund 1 reserved run atomically when an Owner Gemini call fails or falls back locally.
+ */
+export async function refundQuota(period: string = usagePeriodKey()): Promise<QuotaStatus> {
+  const limit = monthlyTrialLimit();
+  if (appVariant() === "mockup") return buildStatus(0, period, limit);
+
+  const actorId = await requireActorId();
+  const { data, error } = await supabaseAdmin().rpc("refund_ai_monthly_quota", {
+    p_user: actorId,
+    p_period: period,
+  });
+  if (error) throw new Error(`usage refund: ${error.message}`);
+  const row = (Array.isArray(data) ? data[0] : data) as { used?: number } | undefined;
+  const used = Math.max(0, Number(row?.used) || 0);
+  return buildStatus(used, period, limit);
 }

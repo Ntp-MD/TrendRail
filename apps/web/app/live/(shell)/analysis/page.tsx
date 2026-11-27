@@ -2,6 +2,7 @@ import { T } from "@/components/i18n/language-provider";
 import { Workbench } from "@/components/live/workbench";
 import { getBusinessProfile } from "@/lib/ai/store";
 import { getAnalysis, listAnalyses } from "@/lib/data/analysis-store";
+import { listCompetitors } from "@/lib/data/competitors";
 import { queryItems } from "@/lib/data/items-query";
 import { getLang } from "@/lib/i18n-server";
 import { appVariant, isWritable } from "@/lib/variant";
@@ -15,12 +16,13 @@ type Params = { analysis?: string | string[]; revision?: string | string[]; ques
 export default async function AnalysisPage({ searchParams }: { searchParams?: Promise<Params> }) {
   const params = searchParams ? await searchParams : {};
   const lang = await getLang();
-  const [analyses, items, fbads, ttads, profile, workspace] = await Promise.all([
+  const [analyses, items, fbads, ttads, profile, competitors, workspace] = await Promise.all([
     listAnalyses(),
     queryItems({ state: "active", pageSize: 60 }),
     queryItems({ state: "active", source: "fbads", pageSize: 60 }),
     queryItems({ state: "active", source: "ttads", pageSize: 60 }),
     getBusinessProfile(),
+    listCompetitors(),
     getWorkspaceContext(),
   ]);
   const context = profile
@@ -83,6 +85,7 @@ export default async function AnalysisPage({ searchParams }: { searchParams?: Pr
         initialDocument={stored?.document ?? null}
         initialQuestion={initialQuestion}
         confirmedContext={stored?.document?.context ?? context}
+        competitors={competitors}
         writable={
           isWritable() &&
           (!workspace.enabled ||

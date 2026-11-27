@@ -158,8 +158,15 @@ test("valid LLM JSON is parsed and returned", () =>
   }));
 
 /** Load the real summary action with local-adapter fakes (no Next, no Supabase). */
-function loadSummaryAction({ profile = null, deny = false, remaining = 20 } = {}) {
-  const calls = { generated: 0, summaryInput: null, savedMeta: null, toasts: [] };
+function loadSummaryAction({ profile = null, deny = false, remaining = 20, genSource = "llm" } = {}) {
+  const calls = {
+    generated: 0,
+    summaryInput: null,
+    savedMeta: null,
+    toasts: [],
+    reserved: 0,
+    refunded: 0,
+  };
   const mocks = {
     "next/cache": { revalidatePath: () => {} },
     "next/navigation": {
@@ -174,16 +181,61 @@ function loadSummaryAction({ profile = null, deny = false, remaining = 20 } = {}
       summarizeWithSource: async (input) => {
         calls.generated += 1;
         calls.summaryInput = input;
+        if (genSource === "fallback") {
+          return {
+            conclusion: { issues: ["สำรอง"], risks: ["ส1"], suggestions: ["ท1"] },
+            source: "fallback",
+            errorCode: "provider_error",
+          };
+        }
         return {
           conclusion: { issues: ["ป1"], risks: ["ส1"], suggestions: ["ท1"] },
           source: "llm",
+          model: "gemini-3.1-flash-lite",
         };
       },
     },
     "@/lib/ai/quota": {
       AI_QUOTA_LIMIT: 20,
-      readQuota: async () => ({ used: 20 - remaining, limit: 20, remaining }),
-      incrementQuota: async () => ({ used: 1, limit: 20, remaining: 19 }),
+      readQuota: async () => ({
+        used: 20 - remaining,
+        limit: 20,
+        remaining,
+        period: "2026-11",
+        scope: "user_monthly",
+      }),
+      reserveQuota: async () => {
+        calls.reserved += 1;
+        if (remaining <= 0) {
+          return {
+            allowed: false,
+            used: 20,
+            limit: 20,
+            remaining: 0,
+            period: "2026-11",
+            scope: "user_monthly",
+          };
+        }
+        return {
+          allowed: true,
+          used: 20 - remaining + 1,
+          limit: 20,
+          remaining: remaining - 1,
+          period: "2026-11",
+          scope: "user_monthly",
+          actorId: "actor-1",
+        };
+      },
+      refundQuota: async () => {
+        calls.refunded += 1;
+        return {
+          used: 20 - remaining,
+          limit: 20,
+          remaining,
+          period: "2026-11",
+          scope: "user_monthly",
+        };
+      },
     },
     "@/lib/ai/store": {
       conclusionScopeKey: (scope) =>
@@ -221,6 +273,7 @@ function loadSummaryAction({ profile = null, deny = false, remaining = 20 } = {}
       requireWorkspacePermission: async (perm) => {
         if (deny) throw new Error(`workspace permission denied: ${perm}`);
       },
+      requireActorId: async () => "actor-1",
     },
   };
   const actions = loadTs(
@@ -254,7 +307,16 @@ test("summary action loads the saved business profile into the provider input", 
     assert.equal(calls.summaryInput.items[0].body, "รายละเอียดข่าว Nvidia ล่าสุด");
     assert.equal(calls.summaryInput.items[0].published, "2026-11-20T00:00:00Z");
     assert.equal(calls.savedMeta.origin, "llm");
+    assert.equal(calls.savedMeta.mode, "owner");
+    assert.equal(calls.savedMeta.provider, "gemini");
     assert.equal(calls.savedMeta.itemCount, 1);
+    assert.equal(calls.reserved, 1);
+    assert.equal(calls.refunded, 0);
+    // Fallback refunds the reserved monthly credit immediately.
+    const fb = loadSummaryAction({ genSource: "fallback" });
+    await fb.actions.generateConclusion(summaryForm());
+    assert.equal(fb.calls.reserved, 1);
+    assert.equal(fb.calls.refunded, 1);
     // No saved profile stays a null context rather than crashing generation.
     const empty = loadSummaryAction({ profile: null });
     await empty.actions.generateConclusion(summaryForm());
@@ -266,13 +328,14 @@ test("viewer is denied conclusion generation without burning quota or generating
     const { actions, calls } = loadSummaryAction({ deny: true });
     await actions.generateConclusion(summaryForm());
     assert.equal(calls.generated, 0);
+    assert.equal(calls.reserved, 0);
     assert.equal(calls.savedMeta, null);
     assert.equal(calls.toasts.length, 1);
     assert.equal(calls.toasts[0].kind, "error");
     assert.ok(calls.toasts[0].message.includes("Editor"));
   }));
 
-/** Minimal chainable PostgREST stand-in for the quota usage row. */
+/** Minimal PostgREST + RPC stand-in for monthly per-user usage. */
 function quotaClient(state, captures) {
   const chain = {
     eq: () => chain,
@@ -283,11 +346,28 @@ function quotaClient(state, captures) {
       captures.from.push(table);
       return {
         select: () => chain,
-        upsert: async (row, options) => {
-          captures.upsert = { row, options };
-          return { error: null };
-        },
       };
+    },
+    rpc: async (fn, args) => {
+      captures.rpc.push({ fn, args });
+      if (fn === "reserve_ai_monthly_quota") {
+        const current = state.row?.used ?? 0;
+        const limit = args.p_limit ?? 20;
+        if (current >= limit) {
+          return { data: [{ allowed: false, used: current, limit_count: limit, remaining: 0 }], error: null };
+        }
+        state.row = { used: current + 1 };
+        return {
+          data: [{ allowed: true, used: current + 1, limit_count: limit, remaining: limit - (current + 1) }],
+          error: null,
+        };
+      }
+      if (fn === "refund_ai_monthly_quota") {
+        const next = Math.max(0, (state.row?.used ?? 0) - 1);
+        state.row = { used: next };
+        return { data: [{ used: next }], error: null };
+      }
+      return { data: null, error: new Error(`unexpected rpc: ${fn}`) };
     },
   };
 }
@@ -296,48 +376,76 @@ function loadQuota(state, captures) {
   const mocks = {
     "@/lib/supabase/server": { supabaseAdmin: () => quotaClient(state, captures) },
     "@/lib/workspaces/scoped": {
-      activeWorkspaceId: async () => "ws-1",
-      writeScope: async () => ({ workspaceId: "ws-1", ownerId: "owner-1" }),
+      requireActorId: async () => "user-1",
     },
   };
   return loadTs(path.resolve(__dirname, "..", "..", "apps/web/lib/ai/quota.ts"), mocks);
 }
 
-test("quota reads today's usage and reports remaining budget", () =>
+test("quota reads this month's per-user usage and reports remaining budget", () =>
   withEnv({ APP_VARIANT: "prod" }, async () => {
-    const captures = { from: [], upsert: null };
-    const quota = loadQuota({ row: { payload: { count: 19 } } }, captures);
-    const status = await quota.readQuota();
-    assert.deepEqual(status, { used: 19, limit: 20, remaining: 1 });
-    assert.deepEqual(captures.from, ["ai_outputs"]);
+    const captures = { from: [], rpc: [] };
+    const quota = loadQuota({ row: { used: 19 } }, captures);
+    const status = await quota.readQuota(new Date("2026-11-28T00:00:00Z"));
+    assert.deepEqual(status, {
+      used: 19,
+      limit: 20,
+      remaining: 1,
+      period: "2026-11",
+      scope: "user_monthly",
+    });
+    assert.deepEqual(captures.from, ["ai_user_monthly_usage"]);
   }));
 
-test("quota exhaustion reports zero remaining", () =>
+test("quota exhaustion denies reservation cleanly", () =>
   withEnv({ APP_VARIANT: "prod" }, async () => {
-    const captures = { from: [], upsert: null };
-    const quota = loadQuota({ row: { payload: { count: 20 } } }, captures);
-    const status = await quota.readQuota();
-    assert.equal(status.remaining, 0);
+    const captures = { from: [], rpc: [] };
+    const quota = loadQuota({ row: { used: 20 } }, captures);
+    const res = await quota.reserveQuota(new Date("2026-11-28T00:00:00Z"));
+    assert.equal(res.allowed, false);
+    assert.equal(res.remaining, 0);
   }));
 
-test("quota increment upserts count+1 on (workspace_id, kind, scope_key)", () =>
+test("quota reserve & refund invoke atomic per-user RPCs", () =>
   withEnv({ APP_VARIANT: "prod" }, async () => {
-    const captures = { from: [], upsert: null };
-    const quota = loadQuota({ row: { payload: { count: 7 } } }, captures);
-    const status = await quota.incrementQuota();
-    assert.deepEqual(status, { used: 8, limit: 20, remaining: 12 });
-    assert.equal(captures.upsert.row.workspace_id, "ws-1");
-    assert.equal(captures.upsert.row.kind, "usage");
-    assert.match(captures.upsert.row.scope_key, /^\d{4}-\d{2}-\d{2}$/);
-    assert.deepEqual(captures.upsert.row.payload, { count: 8 });
-    assert.equal(captures.upsert.options.onConflict, "workspace_id,kind,scope_key");
+    const captures = { from: [], rpc: [] };
+    const quota = loadQuota({ row: { used: 7 } }, captures);
+    const reserved = await quota.reserveQuota(new Date("2026-11-28T00:00:00Z"));
+    assert.deepEqual(reserved, {
+      allowed: true,
+      used: 8,
+      limit: 20,
+      remaining: 12,
+      period: "2026-11",
+      scope: "user_monthly",
+      actorId: "user-1",
+    });
+    assert.deepEqual(captures.rpc[0], {
+      fn: "reserve_ai_monthly_quota",
+      args: { p_user: "user-1", p_period: "2026-11", p_limit: 20 },
+    });
+    const refunded = await quota.refundQuota("2026-11");
+    assert.equal(refunded.used, 7);
+    assert.deepEqual(captures.rpc[1], {
+      fn: "refund_ai_monthly_quota",
+      args: { p_user: "user-1", p_period: "2026-11" },
+    });
   }));
 
 test("mockup quota skips DB entirely", () =>
   withEnv({ APP_VARIANT: "mockup" }, async () => {
-    const captures = { from: [], upsert: null };
-    const quota = loadQuota({ row: { payload: { count: 20 } } }, captures);
-    assert.deepEqual(await quota.readQuota(), { used: 0, limit: 20, remaining: 20 });
-    assert.deepEqual(await quota.incrementQuota(), { used: 0, limit: 20, remaining: 20 });
+    const captures = { from: [], rpc: [] };
+    const quota = loadQuota({ row: { used: 20 } }, captures);
+    const d = new Date("2026-11-28T00:00:00Z");
+    assert.deepEqual(await quota.readQuota(d), {
+      used: 0,
+      limit: 20,
+      remaining: 20,
+      period: "2026-11",
+      scope: "user_monthly",
+    });
+    assert.equal((await quota.reserveQuota(d)).allowed, true);
+    assert.equal((await quota.refundQuota("2026-11")).used, 0);
     assert.deepEqual(captures.from, []);
+    assert.deepEqual(captures.rpc, []);
   }));

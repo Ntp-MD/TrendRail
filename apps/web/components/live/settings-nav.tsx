@@ -15,6 +15,7 @@ const LABELS: Record<SettingsSection, string> = {
   profiles: "โปรไฟล์คำค้น",
   jobs: "คิวงาน",
   business: "Business profile",
+  brain: "สมอง AI",
   devices: "อุปกรณ์",
 };
 

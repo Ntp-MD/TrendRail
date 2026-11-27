@@ -34,6 +34,21 @@ export async function requireWorkspacePermission(permission: WorkspacePermission
   }
 }
 
+/**
+ * Authenticated user id for per-user operations (such as monthly free-trial quota).
+ * Fails closed in prod when no verified user session exists.
+ */
+export async function requireActorId(): Promise<string> {
+  const context = await getWorkspaceContext();
+  if (context.enabled) {
+    if (!context.accountId) throw new Error("authenticated user missing");
+    return context.accountId;
+  }
+  const ownerId = process.env.SUPABASE_USER_ID;
+  if (!ownerId) throw new Error("SUPABASE_USER_ID missing");
+  return ownerId;
+}
+
 export async function writeScope(): Promise<WorkspaceWriteScope> {
   const context = await getWorkspaceContext();
   if (context.enabled) {

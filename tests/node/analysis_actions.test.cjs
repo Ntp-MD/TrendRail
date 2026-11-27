@@ -56,8 +56,8 @@ function loadActions(overrides = {}) {
     content: [],
     denied: 0,
     writes: 0,
-    quotaReads: 0,
-    quotaIncrements: 0,
+    quotaReserves: 0,
+    quotaRefunds: 0,
     assistCalls: 0,
   };
   const providerPath = path.resolve(__dirname, "..", "..", "apps/web/lib/ai/provider.ts");
@@ -82,13 +82,44 @@ function loadActions(overrides = {}) {
     },
     "@/lib/ai/quota": {
       AI_QUOTA_LIMIT: 20,
-      readQuota: async () => {
-        calls.quotaReads += 1;
-        return { used: 20 - remaining, limit: 20, remaining };
+      readQuota: async () => ({
+        used: 20 - remaining,
+        limit: 20,
+        remaining,
+        period: "2026-11",
+        scope: "user_monthly",
+      }),
+      reserveQuota: async () => {
+        calls.quotaReserves += 1;
+        if (remaining <= 0) {
+          return {
+            allowed: false,
+            used: 20,
+            limit: 20,
+            remaining: 0,
+            period: "2026-11",
+            scope: "user_monthly",
+          };
+        }
+        return {
+          allowed: true,
+          used: 20 - remaining + 1,
+          limit: 20,
+          remaining: Math.max(0, remaining - 1),
+          period: "2026-11",
+          scope: "user_monthly",
+          actorId: "actor-1",
+        };
       },
-      incrementQuota: async () => {
-        calls.quotaIncrements += 1;
-        return { used: 20 - Math.max(0, remaining - 1), limit: 20, remaining: Math.max(0, remaining - 1) };
+      refundQuota: async () => {
+        calls.quotaRefunds += 1;
+        return {
+          used: 20 - remaining,
+          limit: 20,
+          remaining,
+          period: "2026-11",
+          scope: "user_monthly",
+        };
       },
     },
     "@/lib/ai/provider": {
@@ -319,7 +350,9 @@ test("draftAnalysisFromEvidence enforces permission and quota gates and validate
 
   const exhausted = loadActions({ remaining: 0 });
   const qRes = await exhausted.actions.draftAnalysisFromEvidence(input);
-  assert.deepEqual(qRes, { ok: false, error: "quota_exhausted", limit: 20 });
+  assert.equal(qRes.ok, false);
+  assert.equal(qRes.error, "quota_exhausted");
+  assert.equal(qRes.limit, 20);
   assert.equal(exhausted.calls.assistCalls, 0);
 
   const llm = loadActions({
@@ -337,19 +370,25 @@ test("draftAnalysisFromEvidence enforces permission and quota gates and validate
         new Set(["s1"]),
       ),
       source: "llm",
+      model: "gemini-3.1-flash-lite",
     }),
   });
   const okRes = await llm.actions.draftAnalysisFromEvidence(input);
   assert.equal(okRes.ok, true);
   assert.equal(okRes.source, "llm");
+  assert.equal(okRes.provenance.mode, "owner");
+  assert.equal(okRes.provenance.provider, "gemini");
   assert.equal(okRes.draft.findings.length, 1);
   assert.deepEqual(okRes.draft.findings[0].snapshotIds, ["s1"]);
-  assert.equal(llm.calls.quotaIncrements, 1);
+  assert.equal(llm.calls.quotaReserves, 1);
+  assert.equal(llm.calls.quotaRefunds, 0);
 
   const fallback = loadActions({ remaining: 20 });
   const fbRes = await fallback.actions.draftAnalysisFromEvidence(input);
   assert.equal(fbRes.ok, true);
   assert.equal(fbRes.source, "fallback");
   assert.equal(fbRes.draft.rows[0].offer, "199 baht");
-  assert.equal(fallback.calls.quotaIncrements, 0);
+  assert.equal(fallback.calls.quotaReserves, 1);
+  assert.equal(fallback.calls.quotaRefunds, 1);
+  assert.equal(fbRes.remainingQuota, 20);
 });

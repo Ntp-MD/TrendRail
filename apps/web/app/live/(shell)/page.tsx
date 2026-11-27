@@ -12,6 +12,7 @@ import { SubmitButton } from "@/components/submit-button";
 import { isDeviceAgentEnabled } from "@/lib/agent/config";
 import { listDevicesForSession } from "@/lib/agent/devices";
 import { generateConclusion, generateSwotAction, regenerateConclusion } from "@/lib/ai/actions";
+import { formatProvenanceLabel } from "@/lib/ai/contracts";
 import { conclusionScopeKey, getBusinessProfile, getConclusion, getSwotWithMeta, type AiOutputMeta } from "@/lib/ai/store";
 import { isDeviceOnline } from "@/lib/data/jobs";
 import { getSummary, listProfiles, sourceLabel } from "@/lib/data/live";
@@ -204,6 +205,8 @@ export default async function OverviewPage({
   ]);
   const aiMetaText = formatAiMeta(ai.meta, lang);
   const swotMetaText = formatAiMeta(swotMeta, lang);
+  const aiProvenance = formatProvenanceLabel(ai.meta, lang);
+  const swotProvenance = formatProvenanceLabel(swotMeta, lang);
   // Get Started checklist: item presence comes from the summary already loaded.
   const startProgress = await getStartProgress(data.total > 0);
 
@@ -459,7 +462,12 @@ export default async function OverviewPage({
           </div>
           {ai.conclusion ? (
             <>
-              {aiMetaText ? <p className="chart-note analysis-meta">{aiMetaText}</p> : null}
+              {aiMetaText || aiProvenance ? (
+                <div className="cluster cluster-sm analysis-meta">
+                  {aiMetaText ? <p className="chart-note chart-note-wrap">{aiMetaText}</p> : null}
+                  {aiProvenance ? <span className="pill pill-blue">{aiProvenance}</span> : null}
+                </div>
+              ) : null}
               <p className="analysis-lead">{ai.conclusion.issues[0]}</p>
               <details className="compact-disclosure">
                 <summary>{tr(lang, "ดูข้อค้นพบทั้งหมด")}</summary>
@@ -549,7 +557,12 @@ export default async function OverviewPage({
           ) : null}
           {swot ? (
             <>
-              {swotMetaText ? <p className="chart-note analysis-meta">{swotMetaText}</p> : null}
+              {swotMetaText || swotProvenance ? (
+                <div className="cluster cluster-sm analysis-meta">
+                  {swotMetaText ? <p className="chart-note chart-note-wrap">{swotMetaText}</p> : null}
+                  {swotProvenance ? <span className="pill pill-blue">{swotProvenance}</span> : null}
+                </div>
+              ) : null}
               <p className="analysis-lead">{swot.strengths[0]}</p>
               <details className="compact-disclosure">
                 <summary>{tr(lang, "ดู SWOT ทั้งหมด")}</summary>

@@ -4,8 +4,14 @@ import { CopyButton } from "@/components/live/copy-button";
 import { ProcessForm } from "@/components/live/process-form";
 import { SubmitButton } from "@/components/submit-button";
 import { generatePlanAction, savePlanAction } from "@/lib/ai/actions";
+import { formatProvenanceLabel } from "@/lib/ai/contracts";
 import { isPlanStep, type PlanDay, type PlanStep } from "@/lib/ai/provider";
-import { getBusinessProfile, getPlan, PLAN_DEFAULT_ID, planScopeKey } from "@/lib/ai/store";
+import {
+  getBusinessProfile,
+  getPlanWithMeta,
+  PLAN_DEFAULT_ID,
+  planScopeKey,
+} from "@/lib/ai/store";
 import { tr, trTemplate } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n-server";
 import { appVariant, isWritable } from "@/lib/variant";
@@ -72,11 +78,13 @@ export default async function PlanPage({
       ));
 
   const [strategyRow, pillarsRow, calendarRow, businessProfile] = await Promise.all([
-    getPlan(planScopeKey(planId, "strategy")),
-    getPlan(planScopeKey(planId, "pillars")),
-    getPlan(planScopeKey(planId, "calendar")),
+    getPlanWithMeta(planScopeKey(planId, "strategy")),
+    getPlanWithMeta(planScopeKey(planId, "pillars")),
+    getPlanWithMeta(planScopeKey(planId, "calendar")),
     getBusinessProfile(),
   ]);
+  const strategyProvenance = formatProvenanceLabel(strategyRow.meta, lang);
+  const calendarProvenance = formatProvenanceLabel(calendarRow.meta, lang);
   const interview = strategyRow.plan?.input ?? pillarsRow.plan?.input ?? calendarRow.plan?.input;
   // F1 prefill: explicit reset-link values → stored interview → saved profile → blank.
   // Display defaults only — F1 generation never writes the profile (Settings save does).
@@ -250,9 +258,12 @@ export default async function PlanPage({
         )}
         {strategy ? (
           <section className="card-section plan-result" aria-labelledby="strategy-result-title">
-            <h4 id="strategy-result-title">
-              <T th="กลยุทธ์ AI" />
-            </h4>
+            <div className="cluster cluster-sm">
+              <h4 id="strategy-result-title">
+                <T th="กลยุทธ์ AI" />
+              </h4>
+              {strategyProvenance ? <span className="pill pill-blue">{strategyProvenance}</span> : null}
+            </div>
             <p className="plan-summary">{strategy.summary}</p>
             <details className="compact-disclosure">
               <summary>
@@ -420,6 +431,7 @@ export default async function PlanPage({
                 <T th="ปฏิทินรายสัปดาห์" />
               </h4>
               <span className="action-row">
+                {calendarProvenance ? <span className="pill pill-blue">{calendarProvenance}</span> : null}
                 <CopyButton text={csv} />
                 <a
                   className="btn btn-ghost btn-sm"

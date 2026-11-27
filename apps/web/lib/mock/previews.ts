@@ -3,16 +3,20 @@
  * scripts/generate_fixtures.mjs, so regenerating the prod-mirroring data cannot
  * overwrite these deterministic UI states.
  */
-import type {
-  AiConclusion,
-  AiDraft,
-  AiSwot,
-  BusinessProfile,
-  PlanDay,
-  PlanInput,
-  PlanPillar,
-  PlanStrategy,
-} from "@/lib/ai/provider";
+import {
+  type AiConclusion,
+  type AiDraft,
+  type AiSwot,
+  type BrainMode,
+  type BrainProvider,
+  type BusinessProfile,
+  type CompetitorRecord,
+  type PlanDay,
+  type PlanInput,
+  type PlanPillar,
+  type PlanStrategy,
+  PROMPT_VERSION,
+} from "@/lib/ai/contracts";
 import type { AnalysisDocument } from "@/lib/analysis/document";
 
 /* ------------------------------------------------------------------ */
@@ -530,5 +534,221 @@ export const MOCK_ANALYSIS_REVISION: {
           "Measure weekday lunch orders and contribution margin over a 14-day trial against Sakura House's baseline; expected lift is unknown until measured.",
       },
     ],
+    provenance: {
+      mode: "owner",
+      provider: "fixture",
+      model: "sensenova-6.8-flash",
+      promptVersion: PROMPT_VERSION,
+      generatedAt: "2026-11-20T09:00:00Z",
+    },
   },
+};
+
+/* ------------------------------------------------------------------ */
+/* Multi-mode Brain + workspace competitors fixtures (mockup only).    */
+/* ------------------------------------------------------------------ */
+
+export const MOCK_COMPETITORS: CompetitorRecord[] = [
+  {
+    id: "comp-siam-kitchen",
+    workspaceId: "mock-ws",
+    name: "Siam Kitchen",
+    aliases: ["ครัวสยาม", "Siam Kitchen BKK"],
+    urls: ["https://news.example/siam-kitchen-lunch-promo"],
+    category: "มื้อกลางวันออฟฟิศ",
+    notes: "โปรเซต 179 บาท จันทร์–ศุกร์ ก่อน 13:00 น. (ยังไม่ยืนยันปริมาณอาหารรวม)",
+    confirmed: true,
+    createdAt: "2026-11-18T08:00:00Z",
+    updatedAt: "2026-11-21T09:00:00Z",
+  },
+  {
+    id: "comp-bangkok-bites",
+    workspaceId: "mock-ws",
+    name: "Bangkok Bites",
+    aliases: ["บางกอกไบท์"],
+    urls: ["https://bangkokbites.example/lunch"],
+    category: "บุฟเฟต์มื้อกลางวัน",
+    notes: "ราคา 219 บาท ห้ามใช้ร่วมกับโปรอื่น",
+    confirmed: true,
+    createdAt: "2026-11-19T08:00:00Z",
+    updatedAt: "2026-11-21T09:30:00Z",
+  },
+  {
+    id: "comp-noodle-works",
+    workspaceId: "mock-ws",
+    name: "Noodle Works",
+    aliases: [],
+    urls: ["https://ads.example/noodle-works-group"],
+    category: "กลุ่มลูกค้าออฟฟิศ",
+    notes: "นำเข้าจาก Business Profile — รอเจ้าของร้านยืนยัน (โปร 159 บาท/คน เฉพาะกลุ่ม 4 คนขึ้นไป)",
+    confirmed: false,
+    createdAt: "2026-11-20T08:00:00Z",
+    updatedAt: "2026-11-20T08:00:00Z",
+  },
+];
+
+export type BrainPreviewScenario = {
+  id: "owner" | "client_api_gemini" | "client_api_openrouter" | "client_mcp";
+  mode: BrainMode;
+  provider: BrainProvider;
+  model: string;
+  label: { th: string; en: string };
+  summary: { th: string; en: string };
+  quotaDelta: { th: string; en: string };
+};
+
+export type BrainPreviewOutcome = {
+  id: "success" | "invalid_key" | "quota_exhausted" | "malformed_json";
+  label: { th: string; en: string };
+  tone: "ok" | "error";
+  statusText: { th: string; en: string };
+  detailText: { th: string; en: string };
+};
+
+export const MOCK_BRAIN_PREVIEW: {
+  monthlyQuota: {
+    used: number;
+    limit: number;
+    remaining: number;
+    period: string;
+    scope: "user_monthly";
+  };
+  scenarios: BrainPreviewScenario[];
+  outcomes: BrainPreviewOutcome[];
+} = {
+  monthlyQuota: {
+    used: 4,
+    limit: 20,
+    remaining: 16,
+    period: "2026-11",
+    scope: "user_monthly",
+  },
+  scenarios: [
+    {
+      id: "owner",
+      mode: "owner",
+      provider: "sensenova",
+      model: "sensenova-6.8-flash",
+      label: {
+        th: "โหมด Owner (ทดลองใช้รายเดือน)",
+        en: "Owner mode (Monthly free trial)",
+      },
+      summary: {
+        th: "เรียก SenseNova 6.8 Flash ผ่านเซิร์ฟเวอร์ของ TrendRail พร้อมจองโควตา 1 ครั้ง/งาน และคืนสิทธิ์อัตโนมัติหากผู้ให้บริการล้มเหลว",
+        en: "Runs SenseNova 6.8 Flash via TrendRail server with 1 atomic monthly-trial credit per call and automatic refund if the provider fails.",
+      },
+      quotaDelta: {
+        th: "ใช้โควตาทดลองฟรีของบัญชีผู้ใช้ (20 ครั้ง/เดือน)",
+        en: "Consumes per-user monthly trial quota (20/month)",
+      },
+    },
+    {
+      id: "client_api_gemini",
+      mode: "client_api",
+      provider: "gemini",
+      model: "gemini-2.5-flash",
+      label: {
+        th: "Client API — Google Gemini (เบราว์เซอร์)",
+        en: "Client API — Google Gemini (Browser)",
+      },
+      summary: {
+        th: "ส่งพรอมป์ต์จากเบราว์เซอร์ไปยัง Gemini โดยตรง คีย์ API เก็บในเบราว์เซอร์เท่านั้น ไม่ผ่านเซิร์ฟเวอร์ TrendRail และไม่หักโควตารายเดือน",
+        en: "Calls Google Gemini directly from this browser. Your key stays in browser storage only, never touches TrendRail servers, and uses zero trial quota.",
+      },
+      quotaDelta: {
+        th: "ไม่ใช้โควตาทดลอง (0/20)",
+        en: "Zero owner quota consumed (0/20)",
+      },
+    },
+    {
+      id: "client_api_openrouter",
+      mode: "client_api",
+      provider: "openrouter",
+      model: "google/gemini-2.5-flash",
+      label: {
+        th: "Client API — OpenRouter PKCE (เบราว์เซอร์)",
+        en: "Client API — OpenRouter PKCE (Browser)",
+      },
+      summary: {
+        th: "เชื่อมต่อคีย์ผ่าน OpenRouter OAuth PKCE ในเบราว์เซอร์โดยตรง รองรับหลายโมเดลและไม่เก็บคีย์บนฐานข้อมูลของ TrendRail",
+        en: "Connects via OpenRouter OAuth PKCE directly in your browser. Supports multiple models while keeping credentials off TrendRail servers.",
+      },
+      quotaDelta: {
+        th: "ไม่ใช้โควตาทดลอง (0/20)",
+        en: "Zero owner quota consumed (0/20)",
+      },
+    },
+    {
+      id: "client_mcp",
+      mode: "client_mcp",
+      provider: "external_mcp",
+      model: "copy-paste-json-v1",
+      label: {
+        th: "Client MCP — สะพานคัดลอก/วาง JSON",
+        en: "Client MCP — Copy/Paste JSON Bridge",
+      },
+      summary: {
+        th: "คัดลอกบรีฟหลักฐานไปรันใน Claude/ChatGPT/Codex ของคุณ แล้ววางผลลัพธ์ JSON กลับมาตรวจสอบและบันทึกในพื้นที่วิเคราะห์ (remote /api/mcp เลื่อนไปเฟสถัดไป)",
+        en: "Copy the bounded evidence brief to your own Claude/ChatGPT/Codex session and paste validated JSON back into Workbench (remote /api/mcp deferred).",
+      },
+      quotaDelta: {
+        th: "ไม่ใช้โควตาทดลอง (0/20)",
+        en: "Zero owner quota consumed (0/20)",
+      },
+    },
+  ],
+  outcomes: [
+    {
+      id: "success",
+      label: { th: "สำเร็จ + แสดงแหล่งที่มา", en: "Success + provenance" },
+      tone: "ok",
+      statusText: {
+        th: "ตรวจสอบรูปแบบข้อมูลแล้ว พร้อมบันทึกหลักฐานอ้างอิงและแหล่งที่มา (Provenance)",
+        en: "Output schema verified and ready to save with explicit brain provenance.",
+      },
+      detailText: {
+        th: "อ้างอิงเฉพาะหลักฐาน s1–s5 และแยกสิ่งที่ยังไม่ทราบไว้อย่างชัดเจน ไม่มีการส่งคีย์ API ไปยังเซิร์ฟเวอร์",
+        en: "Cites only snapshots s1–s5 with coverage gaps preserved; no browser API keys sent to TrendRail servers.",
+      },
+    },
+    {
+      id: "invalid_key",
+      label: { th: "คีย์ API ไม่ถูกต้อง (401/403)", en: "Invalid API key (401/403)" },
+      tone: "error",
+      statusText: {
+        th: "รหัสข้อผิดพลาด: invalid_key — ผู้ให้บริการปฏิเสธคีย์ของคุณ (ไม่มีการสลับไปใช้โควตา Owner อัตโนมัติ)",
+        en: "Error invalid_key — provider rejected your browser API key (never silently falls back to Owner quota).",
+      },
+      detailText: {
+        th: "ตรวจสอบคีย์ในช่องตั้งค่าหรือกดเชื่อมต่อ OpenRouter (PKCE) ใหม่",
+        en: "Re-enter your key in this browser or reconnect OpenRouter (PKCE) to continue in Client API mode.",
+      },
+    },
+    {
+      id: "quota_exhausted",
+      label: { th: "โควตาเดือนหมด (20/20)", en: "Monthly trial exhausted (20/20)" },
+      tone: "error",
+      statusText: {
+        th: "โควตา AI รายเดือนหมดแล้ว (20 ครั้ง/เดือน) — ลองใหม่เดือนหน้าหรือเปลี่ยนเป็นโหมด Client API / Copy-Paste JSON",
+        en: "Monthly AI trial quota reached (20/month) — try again next month or switch to Client API / Copy-Paste JSON.",
+      },
+      detailText: {
+        th: "ข้อมูลและการวิเคราะห์ที่บันทึกไว้ทั้งหมดยังเปิดดูและส่งออกได้ตามปกติ",
+        en: "All saved evidence and revisions remain readable and exportable.",
+      },
+    },
+    {
+      id: "malformed_json",
+      label: { th: "JSON ไม่ตรงรูปแบบ (คัดกรองก่อนบันทึก)", en: "Malformed JSON rejected" },
+      tone: "error",
+      statusText: {
+        th: "รูปแบบ JSON ไม่ถูกต้อง หรืออ้างอิง snapshotId ที่ไม่มีในรายการ — ปฏิเสธก่อนบันทึกและคืนโควตาอัตโนมัติ (โหมด Owner)",
+        en: "Invalid JSON structure or ungrounded snapshotId rejected before any write; Owner quota auto-refunded when reserved.",
+      },
+      detailText: {
+        th: "ใช้ปุ่ม 'คัดลอกบรีฟสำหรับ AI ภายนอก' เพื่อคัดลอก schema ที่ถูกต้องแล้ววางผลลัพธ์ JSON อีกครั้ง",
+        en: "Copy the schema brief from Analysis Workbench and paste the clean JSON block back.",
+      },
+    },
+  ],
 };

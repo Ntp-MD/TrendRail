@@ -10,6 +10,7 @@ browser dependency installed (the CI test job installs dev tools only).
 """
 
 import argparse
+import re
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -25,6 +26,7 @@ PAGES = [
     ("/live/archive", "#page-archive", None),
     ("/live/trash", "#page-trash", None),
     ("/live/settings", "#page-settings", None),
+    ("/live/settings?section=brain", "#page-settings", "OpenRouter"),
 ]
 
 
@@ -71,7 +73,7 @@ def run(base: str, out: Path) -> list[str]:
                 loc.wait_for(state="attached", timeout=10_000)
                 if expect_text and expect_text not in page.content():
                     errors.append(f"{path}: expected '{expect_text}' in page")
-                name = path.strip("/").replace("/", "-") or "root"
+                name = re.sub(r"[^a-zA-Z0-9_-]+", "-", path.strip("/")).strip("-") or "root"
                 page.screenshot(path=str(out / f"{name}.png"), full_page=True)
                 print(f"ok {path}")
             except Exception as exc:  # noqa: BLE001

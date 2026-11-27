@@ -385,6 +385,23 @@ body:has(.cookie-notice) .plan-pillars-form .plan-actions { bottom: 72px; }
   gap: var(--gap-group);
   padding-bottom: var(--space-2);
 }
+.brain-mode-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gap-group); }
+.brain-mode-btn {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-field);
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--panel-2);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+.brain-mode-btn:hover { border-color: var(--link); }
+.brain-mode-btn[aria-pressed="true"] { border-color: var(--link); background: var(--row-green); }
+.brain-mode-btn span { font-size: var(--fs-meta); color: var(--muted); line-height: 1.45; }
+.brain-meter { padding: 12px 14px; border: 1px solid var(--line-2); border-radius: var(--radius-md); background: var(--panel-2); }
 @media (max-width: 1280px) {
   .src-group .tbl-scroll { max-height: none; overflow: visible; padding: 0 4px 4px; }
   .src-group .tbl-scroll table { display: block; width: 100%; table-layout: auto; }
@@ -431,7 +448,7 @@ body:has(.cookie-notice) .plan-pillars-form .plan-actions { bottom: 72px; }
   .src-group tbody td.src-setup .btn, .src-group tbody td.src-setup .setup-open-toggle { min-height: 44px; }
 }
 @media (max-width: 900px) {
-  .term-rank-grid, .plan-steps, .plan-field-grid { grid-template-columns: 1fr; }
+  .term-rank-grid, .plan-steps, .plan-field-grid, .brain-mode-grid { grid-template-columns: 1fr; }
   .plan-day { grid-template-columns: 1fr; gap: 2px; }
 }
 @media (max-width: 600px) {

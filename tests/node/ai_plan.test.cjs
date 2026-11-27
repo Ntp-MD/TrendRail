@@ -335,7 +335,8 @@ function loadActions({
     revalidate: [],
     generated: 0,
     saved: [],
-    incremented: 0,
+    reserved: 0,
+    refunded: 0,
     planInput: null,
     planStep: null,
     planContext: null,
@@ -374,6 +375,7 @@ function loadActions({
               })),
             },
             source: genSource === "fallback" ? "fallback" : genSource,
+            ...(genSource === "llm" ? { model: "gemini-3.1-flash-lite" } : {}),
           };
         }
         if (genSource === "fallback") {
@@ -385,15 +387,50 @@ function loadActions({
         return {
           plan: { strategy: { summary: "กลยุทธ์จริง", angles: ["มุมจริง"] } },
           source: genSource,
+          model: "gemini-3.1-flash-lite",
         };
       },
     },
     "@/lib/ai/quota": {
       AI_QUOTA_LIMIT: 20,
-      readQuota: async () => ({ used: 20 - remaining, limit: 20, remaining }),
-      incrementQuota: async () => {
-        calls.incremented += 1;
-        return { used: 1, limit: 20, remaining: 19 };
+      readQuota: async () => ({
+        used: 20 - remaining,
+        limit: 20,
+        remaining,
+        period: "2026-11",
+        scope: "user_monthly",
+      }),
+      reserveQuota: async () => {
+        calls.reserved += 1;
+        if (remaining <= 0) {
+          return {
+            allowed: false,
+            used: 20,
+            limit: 20,
+            remaining: 0,
+            period: "2026-11",
+            scope: "user_monthly",
+          };
+        }
+        return {
+          allowed: true,
+          used: 20 - remaining + 1,
+          limit: 20,
+          remaining: remaining - 1,
+          period: "2026-11",
+          scope: "user_monthly",
+          actorId: "actor-1",
+        };
+      },
+      refundQuota: async () => {
+        calls.refunded += 1;
+        return {
+          used: 20 - remaining,
+          limit: 20,
+          remaining,
+          period: "2026-11",
+          scope: "user_monthly",
+        };
       },
     },
     "@/lib/ai/store": {
@@ -415,6 +452,7 @@ function loadActions({
       requireWorkspacePermission: async () => {
         if (deny) throw new Error("workspace permission denied: items.manage");
       },
+      requireActorId: async () => "actor-1",
     },
   };
   const actions = loadTs(resolveApp("lib/ai/actions.ts"), mocks);
@@ -454,7 +492,7 @@ test("viewer is denied with a message and never generates", () =>
     assert.ok(calls.toasts[0].message.includes("Editor"));
     assert.equal(calls.generated, 0);
     assert.equal(calls.saved.length, 0);
-    assert.equal(calls.incremented, 0);
+    assert.equal(calls.reserved, 0);
     // Denied viewers return to the plan — no step param, no error page.
     assert.ok(calls.redirect && calls.redirect.startsWith("/live/plan"));
     assert.ok(!calls.redirect.includes("step="));
@@ -466,10 +504,11 @@ test("exhausted quota shows a clear message and never generates", () =>
     await runAction(actions, "generatePlanAction", planForm(), calls);
     assert.equal(calls.toasts.length, 1);
     assert.equal(calls.toasts[0].kind, "error");
-    assert.ok(calls.toasts[0].message.includes("โควตา AI หมดแล้ว (20 ครั้ง/วัน)"));
+    assert.ok(calls.toasts[0].message.includes("โควตา AI รายเดือนหมดแล้ว (20 ครั้ง/เดือน)"));
     assert.equal(calls.generated, 0);
     assert.equal(calls.saved.length, 0);
-    assert.equal(calls.incremented, 0);
+    assert.equal(calls.reserved, 1);
+    assert.equal(calls.refunded, 0);
   }));
 
 test("successful LLM generation saves, counts quota, and redirects to the step", () =>
@@ -480,7 +519,8 @@ test("successful LLM generation saves, counts quota, and redirects to the step",
     assert.equal(calls.saved.length, 1);
     assert.equal(calls.saved[0].scopeKey, "plan:default|step:strategy");
     assert.deepEqual(calls.saved[0].plan.strategy, { summary: "กลยุทธ์จริง", angles: ["มุมจริง"] });
-    assert.equal(calls.incremented, 1);
+    assert.equal(calls.reserved, 1);
+    assert.equal(calls.refunded, 0);
     assert.ok(calls.toasts[0].message.includes("เหลือโควตา 19/20"));
     assert.ok(calls.redirect.includes("step=strategy"));
   }));
@@ -491,7 +531,8 @@ test("fallback plan saves without counting quota", () =>
     await runAction(actions, "generatePlanAction", planForm(), calls);
     assert.equal(calls.generated, 1);
     assert.equal(calls.saved.length, 1);
-    assert.equal(calls.incremented, 0);
+    assert.equal(calls.reserved, 1);
+    assert.equal(calls.refunded, 1);
     assert.equal(calls.toasts[0].kind, "info");
     assert.ok(calls.toasts[0].message.includes("ไม่คิดโควตา"));
     assert.ok(calls.redirect.includes("step=strategy"));
@@ -533,7 +574,7 @@ test("calendar requires approved pillars and never generates without them", () =
     assert.ok(calls.toasts[0].message.includes("อนุมัติเสาหลัก"));
     assert.equal(calls.generated, 0);
     assert.equal(calls.saved.length, 0);
-    assert.equal(calls.incremented, 0);
+    assert.equal(calls.reserved, 0);
   }));
 
 test("calendar generation passes the saved profile and approved pillars through", () =>
@@ -590,7 +631,7 @@ test("saving pillars persists edits and the approval flag without quota", () =>
     assert.equal(calls.saved[0].plan.pillars.length, 3);
     assert.equal(calls.saved[0].plan.pillars[0].name, "เสา ก");
     assert.equal(calls.saved[0].plan.approved, true);
-    assert.equal(calls.incremented, 0);
+    assert.equal(calls.reserved, 0);
     assert.ok(calls.toasts[0].message.includes("อนุมัติเสาหลักแล้ว"));
     assert.ok(calls.redirect.includes("step=pillars"));
   }));

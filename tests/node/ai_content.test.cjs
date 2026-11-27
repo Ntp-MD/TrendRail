@@ -310,7 +310,8 @@ function loadActions({ deny = false, remaining = 20, genSource = "llm", profile 
     revalidate: [],
     generated: 0,
     saved: [],
-    incremented: 0,
+    reserved: 0,
+    refunded: 0,
     contentInput: null,
   };
   const mocks = {
@@ -331,22 +332,60 @@ function loadActions({ deny = false, remaining = 20, genSource = "llm", profile 
       generateContentWithSource: async (input) => {
         calls.generated += 1;
         calls.contentInput = input;
-        return { draft: { draft: "DRAFT-TEXT" }, source: genSource };
+        return {
+          draft: { draft: "DRAFT-TEXT" },
+          source: genSource,
+          ...(genSource === "llm" ? { model: "gemini-3.1-flash-lite" } : {}),
+        };
       },
     },
     "@/lib/ai/quota": {
       AI_QUOTA_LIMIT: 20,
-      readQuota: async () => ({ used: 20 - remaining, limit: 20, remaining }),
-      incrementQuota: async () => {
-        calls.incremented += 1;
-        return { used: 1, limit: 20, remaining: 19 };
+      readQuota: async () => ({
+        used: 20 - remaining,
+        limit: 20,
+        remaining,
+        period: "2026-11",
+        scope: "user_monthly",
+      }),
+      reserveQuota: async () => {
+        calls.reserved += 1;
+        if (remaining <= 0) {
+          return {
+            allowed: false,
+            used: 20,
+            limit: 20,
+            remaining: 0,
+            period: "2026-11",
+            scope: "user_monthly",
+          };
+        }
+        return {
+          allowed: true,
+          used: 20 - remaining + 1,
+          limit: 20,
+          remaining: remaining - 1,
+          period: "2026-11",
+          scope: "user_monthly",
+          actorId: "actor-1",
+        };
+      },
+      refundQuota: async () => {
+        calls.refunded += 1;
+        return {
+          used: 20 - remaining,
+          limit: 20,
+          remaining,
+          period: "2026-11",
+          scope: "user_monthly",
+        };
       },
     },
     "@/lib/ai/store": {
       contentScopeKey: (itemId, style, format) => `item:${itemId}|style:${style}|format:${format}`,
       getBusinessProfile: async () => (profile ? { ...profile } : null),
-      saveContent: async (scopeKey, draft) => {
-        calls.saved.push({ scopeKey, draft });
+      saveContent: async (scopeKey, draft, meta) => {
+        calls.saved.push({ scopeKey, draft, meta });
       },
     },
     "@/lib/data/live": {
@@ -365,6 +404,7 @@ function loadActions({ deny = false, remaining = 20, genSource = "llm", profile 
       requireWorkspacePermission: async () => {
         if (deny) throw new Error("workspace permission denied: items.manage");
       },
+      requireActorId: async () => "actor-1",
     },
   };
   const actions = loadTs(resolveApp("lib/ai/actions.ts"), mocks);
@@ -409,7 +449,7 @@ test("viewer is denied with a message and never generates", () =>
     assert.ok(calls.toasts[0].message.includes("Editor"));
     assert.equal(calls.generated, 0);
     assert.equal(calls.saved.length, 0);
-    assert.equal(calls.incremented, 0);
+    assert.equal(calls.reserved, 0);
     // Denied viewers return to the scope — no draft params, no error page.
     assert.ok(calls.redirect && calls.redirect.startsWith("/live/ideas?"));
     assert.ok(!calls.redirect.includes("style="));
@@ -421,10 +461,11 @@ test("exhausted quota shows a clear message and never generates", () =>
     await runAction(actions, contentForm(), calls);
     assert.equal(calls.toasts.length, 1);
     assert.equal(calls.toasts[0].kind, "error");
-    assert.ok(calls.toasts[0].message.includes("โควตา AI หมดแล้ว (20 ครั้ง/วัน)"));
+    assert.ok(calls.toasts[0].message.includes("โควตา AI รายเดือนหมดแล้ว (20 ครั้ง/เดือน)"));
     assert.equal(calls.generated, 0);
     assert.equal(calls.saved.length, 0);
-    assert.equal(calls.incremented, 0);
+    assert.equal(calls.reserved, 1);
+    assert.equal(calls.refunded, 0);
   }));
 
 test("successful LLM generation saves, counts quota, and redirects to the draft", () =>
@@ -432,10 +473,13 @@ test("successful LLM generation saves, counts quota, and redirects to the draft"
     const { actions, calls } = loadActions({ remaining: 20, genSource: "llm" });
     await runAction(actions, contentForm(), calls);
     assert.equal(calls.generated, 1);
-    assert.deepEqual(calls.saved, [
-      { scopeKey: "item:mock-1|style:sales|format:คลิปสั้น", draft: { draft: "DRAFT-TEXT" } },
-    ]);
-    assert.equal(calls.incremented, 1);
+    assert.equal(calls.saved.length, 1);
+    assert.equal(calls.saved[0].scopeKey, "item:mock-1|style:sales|format:คลิปสั้น");
+    assert.deepEqual(calls.saved[0].draft, { draft: "DRAFT-TEXT" });
+    assert.equal(calls.saved[0].meta.mode, "owner");
+    assert.equal(calls.saved[0].meta.provider, "gemini");
+    assert.equal(calls.reserved, 1);
+    assert.equal(calls.refunded, 0);
     assert.ok(calls.toasts[0].message.includes("เหลือโควตา 19/20"));
     assert.ok(calls.redirect.includes("item=mock-1"));
     assert.ok(calls.redirect.includes("style=sales"));
@@ -461,7 +505,8 @@ test("fallback draft saves without counting quota", () =>
     await runAction(actions, contentForm(), calls);
     assert.equal(calls.generated, 1);
     assert.equal(calls.saved.length, 1);
-    assert.equal(calls.incremented, 0);
+    assert.equal(calls.reserved, 1);
+    assert.equal(calls.refunded, 1);
     assert.equal(calls.toasts[0].kind, "info");
     assert.ok(calls.toasts[0].message.includes("ไม่คิดโควตา"));
     assert.ok(calls.redirect.includes("item=mock-1"));

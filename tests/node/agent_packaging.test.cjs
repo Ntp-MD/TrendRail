@@ -29,7 +29,7 @@ const RUNTIME_REQUIREMENTS = read("requirements.txt");
 const SECRET_PATTERNS = [
   /eyJ[A-Za-z0-9_-]{16,}\.[A-Za-z0-9_-]{16,}\.[A-Za-z0-9_-]{8,}/,
   /-----BEGIN [A-Z ]*PRIVATE KEY-----/,
-  /(SUPABASE_SERVICE_ROLE_KEY|BROWSERLESS_TOKEN|GEMINI_API_KEY|INTEGRATION_KEY_SECRET)\s*[=:]\s*["']?[A-Za-z0-9_./+-]{12,}/i,
+  /(SUPABASE_SERVICE_ROLE_KEY|BROWSERLESS_TOKEN|GEMINI_API_KEY|SENSENOVA_API_KEY|INTEGRATION_KEY_SECRET)\s*[=:]\s*["']?[A-Za-z0-9_./+-]{12,}/i,
   /\bsb_secret_[A-Za-z0-9_-]{8,}/,
   /\bsbp_[A-Za-z0-9]{12,}/,
 ];

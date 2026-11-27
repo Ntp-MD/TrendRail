@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 
 import { T } from "@/components/i18n/language-provider";
 import { AgentDevices } from "@/components/live/agent-devices";
+import { BrainSettings } from "@/components/live/brain-settings";
 import { ConfirmForm } from "@/components/live/confirm-form";
 import { ProcessForm } from "@/components/live/process-form";
 import { ProfileCollect } from "@/components/live/profile-collect";
@@ -14,9 +15,12 @@ import { SubmitButton } from "@/components/submit-button";
 import { isDeviceAgentEnabled } from "@/lib/agent/config";
 import { listAgentDevices } from "@/lib/agent/device-store";
 import { type AgentDevice, listDevicesForSession } from "@/lib/agent/devices";
+import { describeServerLlm } from "@/lib/ai/adapters/server";
+import { readQuota } from "@/lib/ai/quota";
 import { getBusinessProfile, PROFILE_KIND } from "@/lib/ai/store";
 import { isOwner } from "@/lib/auth/owner";
 import { getVerifiedUser } from "@/lib/auth/verified-user";
+import { listCompetitors } from "@/lib/data/competitors";
 import { getCounts } from "@/lib/data/counts";
 import { deviceWaitReason, getQueueHealth, listRecentJobs, type RecentJob } from "@/lib/data/jobs";
 import { getSampleMetadata, listProfiles, sourceLabel } from "@/lib/data/live";
@@ -41,6 +45,11 @@ import {
   saveBusinessProfileAction,
   updateOwnPassword,
 } from "./actions";
+import {
+  addCompetitorAction,
+  deleteCompetitorAction,
+  toggleCompetitorConfirmAction,
+} from "./competitor-actions";
 
 export const dynamic = "force-dynamic";
 
@@ -131,6 +140,7 @@ export default async function SettingsPage({
   const showsJobs = isFallback || section === "jobs";
   const showsData = isFallback || section === "data";
   const showsBusiness = isFallback || section === "business";
+  const showsBrain = isFallback || section === "brain";
   const showsDevices = isFallback || section === "devices";
 
   // Shared per-request verified user (same read as the shell and workspace context),
@@ -138,7 +148,7 @@ export default async function SettingsPage({
   // shared profiles reader and the narrow sample metadata instead of a full summary.
   const needsProfiles = isFallback || section === "profiles";
   const needsSources = isFallback || section === "data";
-  const [profiles, metadata, counts, verified, businessProfile, businessUpdatedAt] =
+  const [profiles, metadata, counts, verified, businessProfile, businessUpdatedAt, brainQuota, competitors] =
     await Promise.all([
       needsProfiles
         ? listProfiles().catch(() => [])
@@ -152,6 +162,8 @@ export default async function SettingsPage({
         ? getBusinessProfile().catch((): null => null)
         : Promise.resolve(null as Awaited<ReturnType<typeof getBusinessProfile>>),
       showsBusiness ? getBusinessProfileUpdatedAt().catch((): null => null) : Promise.resolve(null),
+      showsBrain ? readQuota().catch((): null => null) : Promise.resolve(null),
+      showsBrain ? listCompetitors().catch(() => []) : Promise.resolve([]),
     ]);
   const workspaceContext =
     showsWorkspace ||
@@ -159,6 +171,7 @@ export default async function SettingsPage({
     section === "profiles" ||
     section === "jobs" ||
     section === "business" ||
+    section === "brain" ||
     section === "devices"
       ? await getWorkspaceContext()
       : null;
@@ -646,10 +659,28 @@ export default async function SettingsPage({
             </SubmitButton>
           </form>
           <p className="src-detail src-note settings-prose">
-            <T th="ข้อมูลนี้ใช้ประกอบการตอบของ AI และจะถูกส่งไปประมวลผลกับผู้ให้บริการ AI ภายนอก (Google Gemini) เมื่อสร้างสรุป คอนเทนต์ แผน หรือ SWOT" />{" "}
+            <T th="ข้อมูลนี้ใช้ประกอบการตอบของ AI และจะถูกส่งไปประมวลผลกับผู้ให้บริการ AI ภายนอก (SenseNova / Google Gemini) เมื่อสร้างสรุป คอนเทนต์ แผน หรือ SWOT" />{" "}
             <T th="กรอกสินค้า/บริการ กลุ่มเป้าหมาย หรือเป้าหมายอย่างน้อยหนึ่งข้อ" />
           </p>
         </div>
+      ) : null}
+
+      {showsBrain ? (
+        <BrainSettings
+          preview={preview}
+          lang={lang}
+          canManage={caps.manageItems || (writable && !workspaceContext?.enabled)}
+          quota={brainQuota}
+          competitors={competitors}
+          serverBrain={
+            preview
+              ? { provider: "sensenova", model: "sensenova-6.8-flash", configured: true }
+              : describeServerLlm()
+          }
+          addCompetitorAction={addCompetitorAction}
+          toggleCompetitorConfirmAction={toggleCompetitorConfirmAction}
+          deleteCompetitorAction={deleteCompetitorAction}
+        />
       ) : null}
 
       {showsJobs ? (

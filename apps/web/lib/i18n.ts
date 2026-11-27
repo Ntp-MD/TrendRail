@@ -254,8 +254,8 @@ export const EN: Record<string, string> = {
   "ต้องเป็น Editor ขึ้นไปจึงจะวิเคราะห์ SWOT ได้": "An editor or owner can generate a SWOT analysis.",
   "ยังไม่มี Business Profile — ": "No business profile yet. ",
   "ไปกรอกใน Settings": "Add one in Settings",
-  "ข้อมูลนี้ใช้ประกอบการตอบของ AI และจะถูกส่งไปประมวลผลกับผู้ให้บริการ AI ภายนอก (Google Gemini) เมื่อสร้างสรุป คอนเทนต์ แผน หรือ SWOT":
-    "AI uses this information to shape its answers and sends it to the external AI provider (Google Gemini) when generating a summary, content draft, plan, or SWOT analysis.",
+  "ข้อมูลนี้ใช้ประกอบการตอบของ AI และจะถูกส่งไปประมวลผลกับผู้ให้บริการ AI ภายนอก (SenseNova / Google Gemini) เมื่อสร้างสรุป คอนเทนต์ แผน หรือ SWOT":
+    "AI uses this information to shape its answers and sends it to the external AI provider (SenseNova / Google Gemini) when generating a summary, content draft, plan, or SWOT analysis.",
   "กรอกสินค้า/บริการ กลุ่มเป้าหมาย หรือเป้าหมายอย่างน้อยหนึ่งข้อ":
     "Fill in at least one of products/services, target audience, or goals.",
   คลังเก็บ: "Archive",
@@ -809,6 +809,7 @@ export const EN: Record<string, string> = {
   "กำลังเชื่อมต่อ Google…": "Connecting to Google…",
   "กำลังบันทึก…": "Saving…",
   "กำลังสร้าง…": "Creating…",
+  "กำลังลบ…": "Deleting…",
   "กำลังส่ง…": "Sending…",
   "กำลังตั้งค่า…": "Setting up…",
   "กำลังวิเคราะห์…": "Analyzing…",
@@ -1105,6 +1106,21 @@ export const EN: Record<string, string> = {
   "ยังไม่มีไอเดียในช่วงนี้": "No ideas in this range yet.",
   "ข้อมูลจากการเก็บแบบ manual · read-only share link":
     "Collected manually · read-only share link",
+  "สมอง AI": "AI Brain",
+  "สิทธิ์ไม่พอ — ต้องเป็น Editor ขึ้นไปจึงจะจัดการคู่แข่งได้":
+    "Permission denied — Editor role or higher is required to manage competitors.",
+  บันทึกข้อมูลคู่แข่งแล้ว: "Competitor saved",
+  ยืนยันคู่แข่งแล้ว: "Competitor confirmed",
+  เปลี่ยนเป็นรอตรวจสอบแล้ว: "Competitor marked unconfirmed",
+  ลบคู่แข่งแล้ว: "Competitor deleted",
+  ข้อมูลคู่แข่งไม่ถูกต้อง: "Invalid competitor data",
+  กรุณากรอกชื่อคู่แข่ง: "Enter a competitor name",
+  "ชื่อคู่แข่งยาวเกินไป (ไม่เกิน 120 ตัวอักษร)": "Competitor name is too long (max 120 characters)",
+  "ลิงก์คู่แข่งต้องขึ้นต้นด้วย http:// หรือ https://":
+    "Competitor URLs must start with http:// or https://",
+  "จำนวนลิงก์คู่แข่งต้องไม่เกิน 10 ลิงก์": "No more than 10 competitor URLs allowed",
+  "หมวดหมู่ยาวเกินไป (ไม่เกิน 80 ตัวอักษร)": "Category is too long (max 80 characters)",
+  "หมายเหตุยาวเกินไป (ไม่เกิน 500 ตัวอักษร)": "Notes are too long (max 500 characters)",
 };
 
 /** Thai translations for English flashToast keys and action labels emitted by server actions. */
@@ -1173,6 +1189,13 @@ export function trToast(lang: Lang, message: string): string {
 
   let m = message.match(/^โควตา AI หมดแล้ว \((\d+) ครั้ง\/วัน\) — ลองใหม่พรุ่งนี้$/);
   if (m) return `Daily AI quota reached (${m[1]}/day) — try again tomorrow.`;
+
+  m = message.match(
+    /^โควตา AI รายเดือนหมดแล้ว \((\d+) ครั้ง\/เดือน\) — ลองใหม่เดือนหน้าหรือใช้ API ของคุณเองใน Settings → Brain$/,
+  );
+  if (m) {
+    return `Monthly AI trial quota reached (${m[1]}/month) — try again next month or use your own API key in Settings → Brain.`;
+  }
 
   m = message.match(/^(สร้าง|อัปเดต)สรุป AI แล้ว \(เหลือโควตา (\d+)\/(\d+)\)$/);
   if (m) {

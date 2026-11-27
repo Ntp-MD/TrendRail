@@ -4,12 +4,16 @@ import {
   type AiConclusion,
   type AiDraft,
   type AiSwot,
+  type BrainMode,
+  type BrainProvider,
   type BusinessProfile,
   type ContentFormat,
   type ContentStyle,
   isAiConclusion,
   isAiDraft,
   isAiSwot,
+  isBrainMode,
+  isBrainProvider,
   isBusinessProfile,
   isContentFormat,
   isContentStyle,
@@ -20,7 +24,7 @@ import {
   type PlanInput,
   type PlanPillar,
   type PlanStrategy,
-} from "@/lib/ai/provider";
+} from "@/lib/ai/contracts";
 import { MOCK_AI_CONCLUSION, MOCK_AI_PLAN, mockDraftFor } from "@/lib/mock/fixtures";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { appVariant } from "@/lib/variant";
@@ -33,7 +37,18 @@ export type AiOutputMeta = {
   itemCount?: number;
   sources?: string[];
   origin?: "llm" | "fallback" | "fixture";
+  mode?: BrainMode;
+  provider?: BrainProvider;
+  model?: string;
+  promptVersion?: string;
+  actorId?: string;
 };
+
+function shortMetaString(value: unknown, maxLen: number): string | undefined {
+  if (typeof value !== "string") return undefined;
+  const trimmed = value.trim();
+  return trimmed && trimmed.length <= maxLen ? trimmed : undefined;
+}
 
 function readMeta(payload: unknown, updatedAt?: unknown): AiOutputMeta | null {
   const rawMeta =
@@ -59,8 +74,34 @@ function readMeta(payload: unknown, updatedAt?: unknown): AiOutputMeta | null {
     metaObj?.origin === "llm" || metaObj?.origin === "fallback" || metaObj?.origin === "fixture"
       ? metaObj.origin
       : undefined;
-  if (!generatedAt && itemCount === undefined && !sources?.length && !origin) return null;
-  return { generatedAt, itemCount, sources, origin };
+  const mode = isBrainMode(metaObj?.mode) ? metaObj.mode : undefined;
+  const provider = isBrainProvider(metaObj?.provider) ? metaObj.provider : undefined;
+  const model = shortMetaString(metaObj?.model, 160);
+  const promptVersion = shortMetaString(metaObj?.promptVersion, 80);
+  const actorId = shortMetaString(metaObj?.actorId, 128);
+
+  if (
+    !generatedAt &&
+    itemCount === undefined &&
+    !sources?.length &&
+    !origin &&
+    !mode &&
+    !provider &&
+    !model
+  ) {
+    return null;
+  }
+  return {
+    generatedAt,
+    itemCount,
+    sources,
+    origin,
+    ...(mode ? { mode } : {}),
+    ...(provider ? { provider } : {}),
+    ...(model ? { model } : {}),
+    ...(promptVersion ? { promptVersion } : {}),
+    ...(actorId ? { actorId } : {}),
+  };
 }
 
 export type ConclusionScope = {
@@ -97,6 +138,9 @@ export async function getConclusion(
         itemCount: 12,
         sources: ["gnews", "youtube", "fbads"],
         origin: "fixture",
+        mode: "owner",
+        provider: "fixture",
+        model: "sensenova-6.8-flash",
       },
     };
   }
@@ -168,39 +212,61 @@ export function parseContentScopeKey(scopeKey: string): {
   return { style, format };
 }
 
-/** Stored draft for an item + style + format; mockup returns the fixture (no DB). */
-export async function getContent(
+/** Stored draft + provenance metadata for an item + style + format; mockup uses fixtures. */
+export async function getContentWithMeta(
   scopeKey: string,
-): Promise<{ draft: AiDraft | null; stored: boolean }> {
+): Promise<{ draft: AiDraft | null; stored: boolean; meta: AiOutputMeta | null }> {
   if (appVariant() === "mockup") {
     const parsed = parseContentScopeKey(scopeKey);
     return {
       draft: parsed ? mockDraftFor(parsed.style, parsed.format) : mockDraftFor("casual", "คลิปสั้น"),
       stored: true,
+      meta: {
+        generatedAt: "2026-11-21T00:00:00Z",
+        origin: "fixture",
+        mode: "owner",
+        provider: "fixture",
+      },
     };
   }
   try {
     const workspaceId = await activeWorkspaceId();
-    if (!workspaceId) return { draft: null, stored: false };
+    if (!workspaceId) return { draft: null, stored: false, meta: null };
     const { data, error } = await supabaseAdmin()
       .from("ai_outputs")
-      .select("payload")
+      .select("payload,updated_at")
       .eq("workspace_id", workspaceId)
       .eq("kind", CONTENT_KIND)
       .eq("scope_key", scopeKey)
       .maybeSingle();
-    if (error || !data) return { draft: null, stored: false };
-    const payload = (data as { payload: unknown }).payload;
-    if (!isAiDraft(payload)) return { draft: null, stored: false };
-    return { draft: payload, stored: true };
+    if (error || !data) return { draft: null, stored: false, meta: null };
+    const row = data as { payload: unknown; updated_at?: unknown };
+    if (!isAiDraft(row.payload)) return { draft: null, stored: false, meta: null };
+    return {
+      draft: { draft: row.payload.draft },
+      stored: true,
+      meta: readMeta(row.payload, row.updated_at),
+    };
   } catch {
     // A missing table/row must never break the page — callers render Generate instead.
-    return { draft: null, stored: false };
+    return { draft: null, stored: false, meta: null };
   }
 }
 
+/** Stored draft for an item + style + format; mockup returns the fixture (no DB). */
+export async function getContent(
+  scopeKey: string,
+): Promise<{ draft: AiDraft | null; stored: boolean }> {
+  const result = await getContentWithMeta(scopeKey);
+  return { draft: result.draft, stored: result.stored };
+}
+
 /** Upsert the draft row for an item + style + format (regeneration rewrites it). */
-export async function saveContent(scopeKey: string, draft: AiDraft): Promise<void> {
+export async function saveContent(
+  scopeKey: string,
+  draft: AiDraft,
+  meta?: AiOutputMeta,
+): Promise<void> {
   if (appVariant() === "mockup") return;
   const scope = await writeScope();
   if (!scope.workspaceId) throw new Error("workspace context missing");
@@ -209,7 +275,7 @@ export async function saveContent(scopeKey: string, draft: AiDraft): Promise<voi
       workspace_id: scope.workspaceId,
       kind: CONTENT_KIND,
       scope_key: scopeKey,
-      payload: draft,
+      payload: meta ? { ...draft, meta } : draft,
     },
     { onConflict: "workspace_id,kind,scope_key" },
   );
@@ -245,6 +311,7 @@ export type PlanPayload = {
   /** F2 pillars approved by the user — F3 generation requires this. */
   approved?: boolean;
   calendar?: PlanDay[] | null;
+  meta?: AiOutputMeta;
 };
 
 function isPlanInputValue(value: unknown): value is PlanInput {
@@ -271,41 +338,54 @@ export function isPlanPayload(value: unknown): value is PlanPayload {
   return true;
 }
 
-/** Stored plan row; mockup returns the fixture state (no DB). Never throws. */
-export async function getPlan(
+/** Stored plan row + provenance metadata; mockup returns fixture state (no DB). */
+export async function getPlanWithMeta(
   scopeKey: string,
-): Promise<{ plan: PlanPayload | null; stored: boolean }> {
+): Promise<{ plan: PlanPayload | null; stored: boolean; meta: AiOutputMeta | null }> {
   if (appVariant() === "mockup") {
     return {
       plan: {
         input: MOCK_AI_PLAN.input,
         strategy: MOCK_AI_PLAN.strategy,
         pillars: MOCK_AI_PLAN.pillars,
-        // The fixture flow is fully worked: all three steps render complete.
         approved: true,
         calendar: MOCK_AI_PLAN.calendar,
       },
       stored: true,
+      meta: {
+        generatedAt: "2026-11-21T00:00:00Z",
+        origin: "fixture",
+        mode: "owner",
+        provider: "fixture",
+      },
     };
   }
   try {
     const workspaceId = await activeWorkspaceId();
-    if (!workspaceId) return { plan: null, stored: false };
+    if (!workspaceId) return { plan: null, stored: false, meta: null };
     const { data, error } = await supabaseAdmin()
       .from("ai_outputs")
-      .select("payload")
+      .select("payload,updated_at")
       .eq("workspace_id", workspaceId)
       .eq("kind", PLAN_KIND)
       .eq("scope_key", scopeKey)
       .maybeSingle();
-    if (error || !data) return { plan: null, stored: false };
-    const payload = (data as { payload: unknown }).payload;
-    if (!isPlanPayload(payload)) return { plan: null, stored: false };
-    return { plan: payload, stored: true };
+    if (error || !data) return { plan: null, stored: false, meta: null };
+    const row = data as { payload: unknown; updated_at?: unknown };
+    if (!isPlanPayload(row.payload)) return { plan: null, stored: false, meta: null };
+    return { plan: row.payload, stored: true, meta: readMeta(row.payload, row.updated_at) };
   } catch {
     // A missing table/row must never break the page — callers render Generate instead.
-    return { plan: null, stored: false };
+    return { plan: null, stored: false, meta: null };
   }
+}
+
+/** Stored plan row; mockup returns the fixture state (no DB). Never throws. */
+export async function getPlan(
+  scopeKey: string,
+): Promise<{ plan: PlanPayload | null; stored: boolean }> {
+  const result = await getPlanWithMeta(scopeKey);
+  return { plan: result.plan, stored: result.stored };
 }
 
 /** Upsert one plan step row (regeneration rewrites the same row). */
@@ -346,7 +426,8 @@ export function isWorkspaceQuota(value: unknown): value is WorkspaceQuota {
 }
 
 /** Prompt budget for the profile block (chars); longer profiles truncate with a marker. */
-export { PROFILE_BUDGET, profileBlock } from "@/lib/ai/provider";
+export { PROFILE_BUDGET } from "@/lib/ai/contracts";
+export { profileBlock } from "@/lib/ai/prompts";
 
 /** Saved profile; mockup returns the fixture (no DB). Never throws. */
 export async function getBusinessProfile(): Promise<BusinessProfile | null> {
@@ -457,6 +538,8 @@ export async function getSwotWithMeta(
         itemCount: 12,
         sources: ["gnews", "youtube", "fbads"],
         origin: "fixture",
+        mode: "owner",
+        provider: "fixture",
       },
     };
   }

@@ -5,6 +5,7 @@
  * directly. It owns validation, the versioned JSON file contract and the table CSV.
  */
 
+import { type BrainProvenance, validateProvenance } from "@/lib/ai/contracts";
 import { csvCell } from "@/lib/data/analysis-export";
 import { sourceLabel } from "@/lib/data/sources";
 
@@ -81,6 +82,7 @@ export type AnalysisDocument = {
   keywords: Keyword[];
   gaps: string[];
   actions?: BusinessAction[];
+  provenance?: BrainProvenance;
 };
 
 export type ExportedAnalysis = {
@@ -166,6 +168,9 @@ export function validateDocument(document: unknown): string[] {
     if (!isText(action?.successMeasure) || !action.successMeasure.trim()) {
       errors.push("action success measure is required");
     }
+  }
+  if (doc.provenance !== undefined && validateProvenance(doc.provenance) === null) {
+    errors.push("provenance is invalid");
   }
   return errors;
 }

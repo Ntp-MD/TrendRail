@@ -5,13 +5,20 @@ import { CopyButton } from "@/components/live/copy-button";
 import { ProcessForm } from "@/components/live/process-form";
 import { SubmitButton } from "@/components/submit-button";
 import { generateConclusion, generateContentAction } from "@/lib/ai/actions";
+import { formatProvenanceLabel } from "@/lib/ai/contracts";
 import {
   CONTENT_FORMATS,
   CONTENT_STYLES,
   isContentFormat,
   isContentStyle,
 } from "@/lib/ai/provider";
-import { conclusionScopeKey, contentScopeKey, getConclusion, getContent } from "@/lib/ai/store";
+import {
+  type AiOutputMeta,
+  conclusionScopeKey,
+  contentScopeKey,
+  getConclusion,
+  getContentWithMeta,
+} from "@/lib/ai/store";
 import { findingDraft } from "@/lib/analysis/finding-draft";
 import { findingDraftKey } from "@/lib/analysis/finding-draft-key";
 import { getAnalysis } from "@/lib/data/analysis-store";
@@ -95,6 +102,7 @@ export default async function IdeasPage({
   );
   const requestedDraft = Boolean(sp.finding || sp.item);
   let draftText: string | null = null;
+  let draftMeta: AiOutputMeta | null = null;
   let analysisAnchor: {
     itemId: string;
     title: string;
@@ -123,11 +131,14 @@ export default async function IdeasPage({
       };
     }
     if (appVariant() === "mockup") {
-      if (stored?.id === sp.analysis && stored.revision === revision)
+      if (stored?.id === sp.analysis && stored.revision === revision) {
         draftText = findingDraft(stored.document, sp.finding);
+        draftMeta = stored.document.provenance ?? { mode: "owner", provider: "fixture", origin: "fixture" };
+      }
     } else {
-      draftText =
-        (await getContent(findingDraftKey(sp.analysis, revision, sp.finding))).draft?.draft ?? null;
+      const contentRes = await getContentWithMeta(findingDraftKey(sp.analysis, revision, sp.finding));
+      draftText = contentRes.draft?.draft ?? null;
+      draftMeta = contentRes.meta;
     }
   } else if (legacyFinding && appVariant() === "mockup") {
     const doc = MOCK_ANALYSIS_REVISION.document;
@@ -135,13 +146,20 @@ export default async function IdeasPage({
       const first = doc.snapshots.find((snapshot) => entry.snapshotIds.includes(snapshot.id));
       return (first?.itemId || first?.url) === sp.item;
     });
-    if (finding) draftText = findingDraft(doc, finding.id);
+    if (finding) {
+      draftText = findingDraft(doc, finding.id);
+      draftMeta = doc.provenance ?? { mode: "owner", provider: "fixture", origin: "fixture" };
+    }
   } else if (selected || legacyFinding) {
     const key = selected
       ? contentScopeKey(selected.itemId, selected.style, selected.format)
       : contentScopeKey(sp.item!, "formal", "post");
-    draftText = (await getContent(key)).draft?.draft ?? null;
+    const contentRes = await getContentWithMeta(key);
+    draftText = contentRes.draft?.draft ?? null;
+    draftMeta = contentRes.meta;
   }
+  const draftProvenance = formatProvenanceLabel(draftMeta, lang);
+  const aiProvenance = formatProvenanceLabel(ai.meta, lang);
   const byKeyword = new Map<string, typeof data.items>();
   for (const item of [...data.items].sort(
     (a, b) => (Number(b.score) || 0) - (Number(a.score) || 0),
@@ -177,7 +195,10 @@ export default async function IdeasPage({
             <h3 id="draft-title">
               {tr(lang, fromAnalysis || legacyFinding ? "ร่างจากข้อค้นพบ" : "ดราฟต์ AI")}
             </h3>
-            {draftText && <CopyButton text={draftText} />}
+            <span className="cluster cluster-sm">
+              {draftProvenance ? <span className="pill pill-blue">{draftProvenance}</span> : null}
+              {draftText && <CopyButton text={draftText} />}
+            </span>
           </div>
           {draftText ? (
             <>
@@ -326,6 +347,9 @@ export default async function IdeasPage({
               <p className="idea-insight">
                 <span className="idea-insight-label">{tr(lang, "AI แนะนำ")}</span>
                 <span>{aiSuggestions[index % aiSuggestions.length]}</span>
+                {aiProvenance && index === 0 ? (
+                  <span className="pill pill-blue">{aiProvenance}</span>
+                ) : null}
               </p>
             ) : null}
             <ul className="latest-list idea-list">

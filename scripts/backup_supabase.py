@@ -46,6 +46,8 @@ TABLES = (
     "account_invites",
     "workspace_shares",
     "ai_outputs",
+    "ai_user_monthly_usage",
+    "competitors",
     "analyses",
     "analysis_revisions",
     "source_connections",

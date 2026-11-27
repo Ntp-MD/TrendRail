@@ -28,6 +28,7 @@ const SETTINGS_SECTION_TITLES: Record<SettingsSection, string> = {
   profiles: "โปรไฟล์คำค้น",
   jobs: "คิวงาน",
   business: "ข้อมูลธุรกิจ",
+  brain: "สมอง AI",
   devices: "อุปกรณ์ที่จับคู่แล้ว",
 };
 

@@ -11,6 +11,20 @@ import {
   saveKeywordForSearch,
 } from "@/app/live/(shell)/analysis/actions";
 import { Spinner } from "@/components/submit-button";
+import { runBrowserAnalysisAssist } from "@/lib/ai/adapters/browser";
+import { readBrainConfig } from "@/lib/ai/browser-storage";
+import {
+  type BrainMode,
+  type BrainProvenance,
+  type CompetitorRecord,
+  formatProvenanceLabel,
+  PROMPT_VERSION,
+} from "@/lib/ai/contracts";
+import {
+  buildCopyPasteBrief,
+  type CopyPasteParseResult,
+  parseCopyPasteResult,
+} from "@/lib/ai/prompts";
 import { applyCsvImport, type CsvPreview, previewCsvImport } from "@/lib/analysis/csv-import";
 import {
   type AnalysisDocument,
@@ -119,6 +133,7 @@ type Props = {
   initialDocument: AnalysisDocument | null;
   initialQuestion?: string;
   confirmedContext: AnalysisDocument["context"];
+  competitors?: CompetitorRecord[];
   writable: boolean;
   fixturePreview: boolean;
 };
@@ -131,6 +146,7 @@ function fromDocument(doc: AnalysisDocument): {
   gaps: string;
   actions: BusinessAction[];
   context: AnalysisDocument["context"];
+  provenance?: BrainProvenance;
 } {
   const byId = new Map(doc.snapshots.map((snapshot) => [snapshot.id, snapshot]));
   const rows: Row[] = doc.rows.map((row) => {
@@ -161,6 +177,7 @@ function fromDocument(doc: AnalysisDocument): {
     gaps: doc.gaps.join("\n"),
     actions: doc.actions ?? [],
     context: doc.context,
+    provenance: doc.provenance,
   };
 }
 
@@ -173,6 +190,7 @@ export function Workbench({
   initialDocument,
   initialQuestion = "",
   confirmedContext,
+  competitors = [],
   writable,
   fixturePreview,
 }: Props) {
@@ -190,6 +208,11 @@ export function Workbench({
   const [context, setContext] = useState<AnalysisDocument["context"]>(
     initial?.context ?? confirmedContext,
   );
+  const [provenance, setProvenance] = useState<BrainProvenance | undefined>(initial?.provenance);
+  const [brainMode, setBrainMode] = useState<BrainMode>("owner");
+  const [briefText, setBriefText] = useState("");
+  const [pasteJson, setPasteJson] = useState("");
+  const [pastePreview, setPastePreview] = useState<CopyPasteParseResult | null>(null);
   const [openQuestion, setOpenQuestion] = useState("");
   const [candidateQuery, setCandidateQuery] = useState("");
   const [candidateSource, setCandidateSource] = useState("all");
@@ -223,6 +246,10 @@ export function Workbench({
     setMessageTone(tone);
     setMessage(text);
   }
+
+  useEffect(() => {
+    setBrainMode(readBrainConfig().mode);
+  }, []);
 
   useEffect(() => {
     if (!importDialogOpen || importPhase !== "done") return;
@@ -280,8 +307,9 @@ export function Workbench({
         .map((line) => line.trim())
         .filter(Boolean),
       actions,
+      ...(provenance ? { provenance } : {}),
     }),
-    [question, rows, findings, keywords, gaps, actions, context],
+    [question, rows, findings, keywords, gaps, actions, context, provenance],
   );
 
   const candidateSources = [...new Set(candidates.map((candidate) => candidate.channel))].sort(
@@ -505,6 +533,50 @@ export function Workbench({
     );
   }
 
+  function mergeAssistResult(
+    assistRows: Array<{ snapshotId: string; offer: string; terms: string[] }>,
+    assistFindings: Array<{ id: string; text: string; snapshotIds: string[] }>,
+    assistGaps: string[],
+    nextProvenance?: BrainProvenance,
+  ) {
+    const bySnapshot = new Map(assistRows.map((r) => [r.snapshotId, r]));
+    setRows((prev) =>
+      prev.map((row) => {
+        const patch = bySnapshot.get(row.snapshotId);
+        if (!patch) return row;
+        return {
+          ...row,
+          offer: row.offer.trim() ? row.offer : patch.offer,
+          terms: row.terms.length ? row.terms : patch.terms,
+        };
+      }),
+    );
+    setFindings((prev) => {
+      const existingIds = new Set(prev.map((f) => f.id));
+      let nextIndex = prev.length + 1;
+      const appended = assistFindings.map((f) => {
+        let id = `f${nextIndex++}`;
+        while (existingIds.has(id)) id = `f${nextIndex++}`;
+        existingIds.add(id);
+        return { ...f, id };
+      });
+      return [...prev, ...appended];
+    });
+    if (assistGaps.length) {
+      const current = new Set(
+        gaps
+          .split("\n")
+          .map((line) => line.trim())
+          .filter(Boolean),
+      );
+      const additions = assistGaps.filter((g) => !current.has(g));
+      if (additions.length) {
+        setGaps([gaps, ...additions].filter(Boolean).join("\n"));
+      }
+    }
+    if (nextProvenance) setProvenance(nextProvenance);
+  }
+
   function onDraftFromEvidence() {
     if (!editable || isBusy) return;
     if (!question.trim()) {
@@ -515,10 +587,55 @@ export function Workbench({
       showMessage(t("เลือกหลักฐานอย่างน้อย 1 รายการก่อน", "Select at least one evidence item first."), "error");
       return;
     }
+    const cfg = readBrainConfig();
+    setBrainMode(cfg.mode);
+
+    if (cfg.mode === "client_mcp") {
+      showMessage(
+        t(
+          "โหมด Client MCP เปิดอยู่ — ใช้สะพานคัดลอก/วาง JSON ในแผงผลลัพธ์ (ไม่ใช้โควตา Owner)",
+          "Client MCP mode active — use the Copy/Paste JSON Bridge in Output & context (uses 0 Owner quota).",
+        ),
+        "info",
+      );
+      return;
+    }
+
     setMessage("");
     setBusyAction("assist");
     startTransition(async () => {
       try {
+        if (cfg.mode === "client_api") {
+          const browserRes = await runBrowserAnalysisAssist(
+            { provider: cfg.provider, apiKey: cfg.apiKey, model: cfg.model },
+            { question, snapshots: document.snapshots, context, lang },
+          );
+          if (!browserRes.ok) {
+            showMessage(
+              t(
+                `ข้อผิดพลาด Client API [${browserRes.code}]: ${browserRes.message} — ตรวจสอบใน Settings → สมอง AI (ไม่สลับไปใช้โควตา Owner)`,
+                `Client API error [${browserRes.code}]: ${browserRes.message} — check Settings → AI Brain (never falls back to Owner quota).`,
+              ),
+              "error",
+            );
+            return;
+          }
+          mergeAssistResult(
+            browserRes.draft.rows,
+            browserRes.draft.findings,
+            browserRes.draft.gaps,
+            browserRes.provenance,
+          );
+          showMessage(
+            t(
+              `ร่างข้อค้นพบผ่าน ${cfg.provider === "openrouter" ? "OpenRouter" : "Gemini"} ในเบราว์เซอร์แล้ว (ไม่ใช้โควตา Owner) — ตรวจแก้และกดบันทึกเวอร์ชัน`,
+              `Drafted findings via browser ${cfg.provider === "openrouter" ? "OpenRouter" : "Gemini"} (0 Owner quota used) — review and save revision.`,
+            ),
+            "success",
+          );
+          return;
+        }
+
         const res = await draftAnalysisFromEvidence({
           question,
           snapshots: document.snapshots,
@@ -528,57 +645,23 @@ export function Workbench({
         if (!res.ok) {
           showMessage(
             t(
-              `โควตา AI หมดแล้ว (${res.limit} ครั้ง/วัน) — ลองใหม่พรุ่งนี้`,
-              `Daily AI quota reached (${res.limit}/day) — try again tomorrow.`,
+              `โควตา AI รายเดือนหมดแล้ว (${res.limit} ครั้ง/เดือน) — ลองใหม่เดือนหน้าหรือเปลี่ยนเป็น Client API ใน Settings → สมอง AI`,
+              `Monthly AI trial quota reached (${res.limit}/month) — try again next month or switch to Client API in Settings → AI Brain.`,
             ),
             "error",
           );
           return;
         }
-        const bySnapshot = new Map(res.draft.rows.map((r) => [r.snapshotId, r]));
-        setRows((prev) =>
-          prev.map((row) => {
-            const patch = bySnapshot.get(row.snapshotId);
-            if (!patch) return row;
-            return {
-              ...row,
-              offer: row.offer.trim() ? row.offer : patch.offer,
-              terms: row.terms.length ? row.terms : patch.terms,
-            };
-          }),
-        );
-        setFindings((prev) => {
-          const existingIds = new Set(prev.map((f) => f.id));
-          let nextIndex = prev.length + 1;
-          const appended = res.draft.findings.map((f) => {
-            let id = `f${nextIndex++}`;
-            while (existingIds.has(id)) id = `f${nextIndex++}`;
-            existingIds.add(id);
-            return { ...f, id };
-          });
-          return [...prev, ...appended];
-        });
-        if (res.draft.gaps.length) {
-          const current = new Set(
-            gaps
-              .split("\n")
-              .map((line) => line.trim())
-              .filter(Boolean),
-          );
-          const additions = res.draft.gaps.filter((g) => !current.has(g));
-          if (additions.length) {
-            setGaps([gaps, ...additions].filter(Boolean).join("\n"));
-          }
-        }
+        mergeAssistResult(res.draft.rows, res.draft.findings, res.draft.gaps, res.provenance);
         showMessage(
           res.source === "llm"
             ? t(
-                `ร่างข้อค้นพบจากหลักฐานแล้ว (เหลือโควตา ${res.remainingQuota}/${res.limit}) — ตรวจแก้และกดบันทึกเวอร์ชัน`,
-                `Drafted findings from evidence (${res.remainingQuota}/${res.limit} quota left) — review and save revision.`,
+                `ร่างข้อค้นพบจากหลักฐานแล้ว (เหลือโควตารายเดือน ${res.remainingQuota}/${res.limit}) — ตรวจแก้และกดบันทึกเวอร์ชัน`,
+                `Drafted findings from evidence (${res.remainingQuota}/${res.limit} monthly quota left) — review and save revision.`,
               )
             : t(
-                "ร่างข้อค้นพบอัตโนมัติจากหลักฐานแล้ว (ไม่คิดโควตา) — ตรวจแก้และกดบันทึกเวอร์ชัน",
-                "Drafted structured findings from evidence locally (no quota used) — review and save revision.",
+                "AI ไม่พร้อม — ร่างข้อค้นพบจากหลักฐานแบบอัตโนมัติ (คืนโควตาแล้ว) — ตรวจแก้และกดบันทึกเวอร์ชัน",
+                "AI unavailable — drafted grounded findings locally (quota refunded) — review and save revision.",
               ),
           res.source === "llm" ? "success" : "info",
         );
@@ -588,6 +671,94 @@ export function Workbench({
         setBusyAction(null);
       }
     });
+  }
+
+  async function onCopyBrief() {
+    const contextObj: Record<string, string> = {};
+    for (const [k, v] of Object.entries(context ?? {})) {
+      if (typeof v === "string" && v.trim()) contextObj[k] = v;
+    }
+    const brief = buildCopyPasteBrief({
+      question: question || initialQuestion || "",
+      context: contextObj,
+      competitors,
+      snapshots: rows.map((r) => ({
+        id: r.snapshotId,
+        channel: r.channel,
+        url: r.url,
+        title: r.title || r.message || r.excerpt,
+        message: r.message || r.excerpt,
+        offer: r.offer,
+        publishedAt: r.publishedAt,
+        observedAt: r.observedAt,
+      })),
+    });
+    setBriefText(brief);
+    try {
+      await navigator.clipboard?.writeText?.(brief);
+      showMessage(
+        t("คัดลอกบรีฟสำหรับ AI ภายนอกแล้ว", "Copied external AI brief to clipboard."),
+        "success",
+      );
+    } catch {
+      showMessage(
+        t("สร้างบรีฟด้านล่างแล้ว — คัดลอกข้อความจากกล่องได้ทันที", "Brief generated below — copy directly from the box."),
+        "info",
+      );
+    }
+  }
+
+  function onPreviewCopyPaste() {
+    const allowedIds = rows.map((r) => r.snapshotId);
+    const result = parseCopyPasteResult(pasteJson, allowedIds, lang);
+    setPastePreview(result);
+    if (!result.ok) {
+      showMessage(result.error, "error");
+    } else {
+      showMessage(
+        t(
+          `ตรวจสอบผ่านแล้ว: ${result.findings.length} ข้อค้นพบ · ${result.coverageGaps.length} ช่องว่างข้อมูล`,
+          `Validated JSON: ${result.findings.length} findings · ${result.coverageGaps.length} coverage gaps`,
+        ),
+        "info",
+      );
+    }
+  }
+
+  function onApplyCopyPaste() {
+    if (!editable || !pastePreview?.ok) return;
+    const bridgeProvenance: BrainProvenance = {
+      mode: "client_mcp",
+      provider: "external_mcp",
+      model: "copy-paste-json-v1",
+      promptVersion: PROMPT_VERSION,
+      generatedAt: new Date().toISOString(),
+    };
+    if (pastePreview.importedDocument) {
+      const loaded = fromDocument(pastePreview.importedDocument);
+      setQuestion(loaded.question);
+      setRows(loaded.rows);
+      setFindings(loaded.findings);
+      setKeywords(loaded.keywords);
+      setGaps(loaded.gaps);
+      setActions(loaded.actions);
+      setContext(loaded.context);
+      setProvenance(loaded.provenance ?? bridgeProvenance);
+    } else {
+      mergeAssistResult(
+        pastePreview.rows,
+        pastePreview.findings,
+        pastePreview.coverageGaps,
+        bridgeProvenance,
+      );
+    }
+    setActiveTab("findings");
+    setPasteJson("");
+    setPastePreview(null);
+    showMessage(
+      t("นำเข้าผลลัพธ์จากสะพาน JSON แล้ว — ตรวจแก้และกดบันทึกเวอร์ชัน", "Applied validated JSON bridge output — review and save revision."),
+      "success",
+    );
   }
 
   function onHandoffFinding(findingId: string) {
@@ -670,6 +841,7 @@ export function Workbench({
         setGaps(loaded.gaps);
         setActions(loaded.actions);
         setContext(loaded.context);
+        setProvenance(loaded.provenance);
         setOpenQuestion("");
         setPreview(null);
         setImportPhase("done");
@@ -711,17 +883,27 @@ export function Workbench({
     }
   }
 
+  const provenanceBadge = formatProvenanceLabel(provenance, lang);
+  const modeBadge =
+    brainMode === "client_api"
+      ? t("โหมด: Client API", "Mode: Client API")
+      : brainMode === "client_mcp"
+        ? t("โหมด: Client MCP", "Mode: Client MCP")
+        : t("โหมด: Owner", "Mode: Owner");
+
   return (
     <div className="analysis-workspace">
       <div className="analysis-toolbar">
         <div className="analysis-commandbar">
-          <div>
+          <div className="cluster cluster-sm">
             <span className="analysis-workspace-label">
               {t("พื้นที่ทำงานวิเคราะห์", "Analysis workspace")}
             </span>
             <span className="analysis-save-state" role="status">
               {saveState}
             </span>
+            <span className="pill pill-gray">{modeBadge}</span>
+            {provenanceBadge ? <span className="pill pill-blue">{provenanceBadge}</span> : null}
           </div>
           <div className="analysis-command-actions">
             <button
@@ -1551,6 +1733,78 @@ export function Workbench({
               </ul>
             </details>
           ) : null}
+
+          <details className="compact-disclosure output-disclosure">
+            <summary>{t("สะพานคัดลอก/วาง JSON (Client MCP)", "Copy/Paste JSON Bridge (Client MCP)")}</summary>
+            <div className="output-section stack stack-sm">
+              <p className="chart-note chart-note-wrap">
+                {t(
+                  "คัดลอกบรีฟหลักฐานไปรันใน Claude/ChatGPT/Codex ของคุณ แล้ววางผลลัพธ์ JSON กลับมาตรวจสอบก่อนนำเข้า (remote /api/mcp เลื่อนไปเฟสถัดไป)",
+                  "Copy the bounded evidence brief into your own Claude/ChatGPT/Codex session and paste validated JSON back (remote /api/mcp deferred).",
+                )}
+              </p>
+              <div className="cluster cluster-sm">
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  onClick={onCopyBrief}
+                  disabled={!rows.length && !question.trim()}
+                >
+                  {t("คัดลอกบรีฟสำหรับ AI ภายนอก", "Copy AI brief")}
+                </button>
+              </div>
+              {briefText ? (
+                <label className="field-stack">
+                  <span className="form-label">{t("บรีฟที่สร้างแล้ว (JSON + คำสั่ง)", "Generated brief")}</span>
+                  <textarea rows={4} readOnly value={briefText} />
+                </label>
+              ) : null}
+              <label className="field-stack">
+                <span className="form-label">{t("วางผลลัพธ์ JSON จาก AI ภายนอก", "Paste external AI JSON")}</span>
+                <textarea
+                  rows={4}
+                  value={pasteJson}
+                  onChange={(event) => {
+                    setPasteJson(event.target.value);
+                    setPastePreview(null);
+                  }}
+                  placeholder='{"findings": [{"text": "...", "snapshotIds": ["s1"]}], "coverageGaps": ["..."]}'
+                />
+              </label>
+              <div className="cluster cluster-sm">
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  onClick={onPreviewCopyPaste}
+                >
+                  {t("ตรวจสอบ JSON", "Preview JSON")}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  disabled={!editable || !pastePreview?.ok}
+                  onClick={onApplyCopyPaste}
+                >
+                  {t("นำเข้าสู่ร่างนี้", "Apply to draft")}
+                </button>
+              </div>
+              {pastePreview ? (
+                pastePreview.ok ? (
+                  <p className="notice notice-ok" role="status">
+                    {t(
+                      `พร้อมนำเข้า: ${pastePreview.findings.length} ข้อค้นพบ · ${pastePreview.coverageGaps.length} ช่องว่างข้อมูล`,
+                      `Ready: ${pastePreview.findings.length} findings · ${pastePreview.coverageGaps.length} coverage gaps`,
+                    )}
+                    {pastePreview.warnings.length ? ` — ${pastePreview.warnings.join("; ")}` : ""}
+                  </p>
+                ) : (
+                  <p className="notice notice-error" role="alert">
+                    {pastePreview.error}
+                  </p>
+                )
+              ) : null}
+            </div>
+          </details>
 
           <details className="compact-disclosure output-disclosure">
             <summary>{t("นำเข้า ประวัติ และไฟล์", "Import, history & files")}</summary>

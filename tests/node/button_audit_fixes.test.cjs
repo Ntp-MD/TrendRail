@@ -115,6 +115,13 @@ test("trToast translates static Thai toasts, dynamic Thai quota/validation templ
     "Daily AI quota reached (20/day) — try again tomorrow.",
   );
   assert.equal(
+    i18n.trToast(
+      "en",
+      "โควตา AI รายเดือนหมดแล้ว (20 ครั้ง/เดือน) — ลองใหม่เดือนหน้าหรือใช้ API ของคุณเองใน Settings → Brain",
+    ),
+    "Monthly AI trial quota reached (20/month) — try again next month or use your own API key in Settings → Brain.",
+  );
+  assert.equal(
     i18n.trToast("en", "สร้างสรุป AI แล้ว (เหลือโควตา 19/20)"),
     "AI summary generated (19/20 quota remaining)",
   );
