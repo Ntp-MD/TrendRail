@@ -19,6 +19,33 @@ const NOTES: Note[] = [
   {
     version: RELEASE_VERSION,
     date: RELEASE_DATE,
+    title: { th: "ผู้ช่วย Raily, ตัวอย่างติดตามราคา และหน้าตาใหม่ที่อ่านง่ายขึ้น", en: "Raily assistant, price watch preview and cleaner screens" },
+    items: [
+      {
+        th: "เปิดตัวผู้ช่วยแชท AI ชื่อ Raily พร้อมตอบแบบสตรีมทันที เมนูคำถามด่วน คำตอบทันทีสำหรับคำถามพบบ่อย ค้นหาเว็บสาธารณะได้ และส่งต่อทีมงานพร้อมสรุป 3 บรรทัดเมื่อติดปัญหา",
+        en: "Launched Raily AI chat with streamed answers, quick-reply starter menus, instant cached product answers, optional public web search and a 3-line specialist handoff when you need help.",
+      },
+      {
+        th: "เพิ่มหน้าตัวอย่างติดตามราคา (/live/monitor) ในโหมดตัวอย่าง เพื่อดูการเปลี่ยนราคาสินค้าคู่แข่งและสถานะการเฝ้าติดตาม",
+        en: "Added the Price Watch preview (/live/monitor) in mockup mode to inspect competitor price changes and watch states.",
+      },
+      {
+        th: "ปรับหน้าตาการ์ด เมนูนำทาง และระยะห่างให้สะอาดอ่านง่ายขึ้น พร้อมแสดงสถานะเมนู Analysis ที่ล็อกไว้อย่างชัดเจน",
+        en: "Refreshed cards, navigation and spacing for cleaner scanning, and clarified the locked Analysis menu state.",
+      },
+      {
+        th: "เพิ่มตัวเลือกอ่านเอกสารคลัง Project Discovery แบบโหลดตามต้องการพร้อมกรองรายละเอียดเทคนิคออกโดยอัตโนมัติ",
+        en: "Added an on-demand document library browser to Project Discovery with internal infrastructure details filtered out.",
+      },
+      {
+        th: "ขยายประวัติบันทึกการอัปเดตครบตั้งแต่เวอร์ชัน 0.1.0 พร้อมรายละเอียดทั้งภาษาไทยและอังกฤษ",
+        en: "Expanded the patch notes timeline back to 0.1.0 with full Thai and English coverage.",
+      },
+    ],
+  },
+  {
+    version: "0.8.0",
+    date: "2026-11-24",
     title: { th: "ติดตามกระแสไทยและดูคิวงานรายวัน", en: "Thai trend rankings and daily job numbers" },
     items: [
       {
@@ -44,7 +71,7 @@ const NOTES: Note[] = [
     ],
   },
   {
-    version: "0.7",
+    version: "0.7.0",
     date: "2026-11-15",
     title: { th: "ใช้งานกับทีมและลูกค้าได้จริง", en: "Built for teams and clients" },
     items: [
@@ -71,7 +98,7 @@ const NOTES: Note[] = [
     ],
   },
   {
-    version: "0.6",
+    version: "0.6.0",
     date: "2026-11-15",
     title: { th: "แยกพื้นที่ทำงานของแต่ละทีม", en: "Separate workspaces per team" },
     items: [
@@ -94,7 +121,7 @@ const NOTES: Note[] = [
     ],
   },
   {
-    version: "0.5",
+    version: "0.5.0",
     date: "2026-11-15",
     title: { th: "ตัวเลขเชื่อถือได้ อ่านง่ายขึ้น", en: "Clearer, more honest numbers" },
     items: [
@@ -117,94 +144,211 @@ const NOTES: Note[] = [
     ],
   },
   {
-    version: "0.4",
+    version: "0.4.0",
     date: "2026-11-14",
-    title: { th: "ใช้งานบนมือถือลื่นขึ้น", en: "Better on mobile" },
+    title: { th: "หน้าตาทั้งแอปเป็นระบบเดียว", en: "One consistent interface" },
     items: [
       {
-        th: "เมนูบอกหน้าที่กำลังดู และเลื่อนดูเมนูบนมือถือได้",
-        en: "Navigation shows the current page and scrolls on phones.",
+        th: "ใช้ชุดสี ระยะห่าง และรูปทรงปุ่มเดียวกันทั้งแอป",
+        en: "One token set for colors, spacing and buttons across every screen.",
       },
       {
-        th: "ปุ่ม ตาราง และตัวเลขบนมือถือจัดใหม่ให้กดง่ายขึ้น",
-        en: "Buttons, tables and metrics reflow for touch.",
+        th: "เหลือ Content Calendar และ Reports เป็นเมนูที่ล็อกไว้",
+        en: "Content Calendar and Reports remain locked menus.",
       },
       {
-        th: "หน้าแหล่งข่าวบอกสถานะและเวลาอัปเดตล่าสุด",
-        en: "Sources show status and last-run time.",
-      },
-      {
-        th: "เก็บข้อมูลเฉพาะเมื่อสั่งเท่านั้น ไม่ดึงเองอัตโนมัติ",
-        en: "Manual-only collection; nothing runs on a timer.",
+        th: "แยกโค้ดเซิร์ฟเวอร์ออกจากตัวเก็บข้อมูล และจัดโครงสร้างโปรเจกต์ใหม่",
+        en: "Split server code from collectors and reorganized the project.",
       },
     ],
   },
   {
-    version: "0.3",
+    version: "0.3.2",
+    date: "2026-11-14",
+    title: { th: "ควบคุมการเก็บข้อมูลได้ทุกขั้น", en: "Control every collection" },
+    items: [
+      {
+        th: "เพิ่มแหล่งข่าว GDELT และ Google News พร้อมตัวเก็บข้อมูลในโปรเซสเดียว",
+        en: "Added GDELT and Google News collectors with an in-process collector worker.",
+      },
+      {
+        th: "ยกเลิกงานที่กำลังเก็บได้ และเห็นสุขภาพแหล่งข่าวกับข้อผิดพลาดแยกแหล่ง",
+        en: "Cancel a running collect and see per-source health and errors.",
+      },
+      {
+        th: "ส่งออกผลวิเคราะห์ AI และสำรองข้อมูล Supabase ได้",
+        en: "Export AI analysis and take a logical Supabase backup.",
+      },
+    ],
+  },
+  {
+    version: "0.3.1",
     date: "2026-11-13",
-    title: { th: "หน้าตาครบ พร้อมนำเสนอ", en: "Complete presentation" },
+    title: { th: "บัญชีที่ขยายทีมได้", en: "Accounts that scale" },
     items: [
       {
-        th: "หน้าตัวอย่าง (mockup) ครบทุกเมนู พร้อมป้ายข้อมูลจำลอง",
-        en: "Full mockup with every menu and sample-data labels.",
+        th: "เปิดบัญชีแบบเชิญเท่านั้น โดยยืนยันอีเมลแรกและตั้งรหัสผ่านเอง",
+        en: "Invite-only accounts verified by the first email, then a password is set.",
       },
       {
-        th: "หน้าเข้าสู่ระบบใหม่ พร้อมหน้าแจ้ง Privacy/PDPA และประกาศคุกกี้",
-        en: "New login page with Privacy/PDPA and cookie notice.",
+        th: "เพิ่มบทบาทสมาชิกและเมนูบัญชีสำหรับเจ้าของพื้นที่ทำงาน",
+        en: "Member roles and an account menu for workspace owners.",
       },
       {
-        th: "มีปุ่มดูเดโม และโหมดอ่านอย่างเดียวสำหรับลูกค้า",
-        en: "Demo entry and a read-only client mode.",
-      },
-      {
-        th: "แจ้งเตือนทันทีเมื่อแหล่งข่าวมีปัญหา",
-        en: "Source failures are surfaced immediately.",
+        th: "เปิดโหมดตัวอย่างแบบอ่านอย่างเดียวให้ลองได้ก่อนสมัคร",
+        en: "A read-only demo mode to explore before signing up.",
       },
     ],
   },
   {
-    version: "0.2",
+    version: "0.3.0",
+    date: "2026-11-13",
+    title: { th: "เข้าสู่ระบบและความเป็นส่วนตัวชัดเจนขึ้น", en: "Clearer sign-in and privacy" },
+    items: [
+      {
+        th: "ออกแบบหน้าเข้าสู่ระบบใหม่ และเพิ่มปุ่ม Google",
+        en: "Redesigned the sign-in page and added Google sign-in.",
+      },
+      {
+        th: "เพิ่มหน้าความเป็นส่วนตัวและแจ้งเตือนคุกกี้ตาม PDPA",
+        en: "Added the PDPA privacy page and cookie notice.",
+      },
+      {
+        th: "แยกหน้าเข้าสู่ระบบออกจากแดชบอร์ด และเก็บ URL ให้สะอาด",
+        en: "Separated sign-in from the dashboard and kept URLs clean.",
+      },
+    ],
+  },
+  {
+    version: "0.2.2",
+    date: "2026-11-12",
+    title: { th: "มองเห็นสุขภาพระบบ", en: "See system health" },
+    items: [
+      {
+        th: "เพิ่มบันทึกสุขภาพระบบแบบมีโครงสร้างและแจ้งเตือนเฉพาะปัญหาที่เปิดอยู่",
+        en: "Structured health logs and alerts limited to one open issue.",
+      },
+      {
+        th: "แสดงเวลาสถานะแหล่งข่าวตามเวลา Bangkok",
+        en: "Source status timestamps shown in Bangkok time.",
+      },
+      {
+        th: "แก้ยอดภาพรวมและหน่วยตัวเลขให้ตรงกับข้อมูลจริง",
+        en: "Corrected overview totals and metric units.",
+      },
+    ],
+  },
+  {
+    version: "0.2.1",
+    date: "2026-11-12",
+    title: { th: "เข้าสู่ระบบและส่งงานอย่างปลอดภัย", en: "Sign in and ship safely" },
+    items: [
+      {
+        th: "เข้าสู่ระบบด้วยลิงก์อีเมล หรือใช้รหัสผ่านสำรอง",
+        en: "Sign in with an email link or the password fallback.",
+      },
+      {
+        th: "เพิ่ม CI ตัวตรวจโค้ด และล็อกเวอร์ชัน Node/Python",
+        en: "Added CI, lint/format checks and pinned Node/Python versions.",
+      },
+      {
+        th: "เพิ่มชุดทดสอบ E2E สำหรับทุก variant",
+        en: "Variant-level end-to-end smoke tests.",
+      },
+    ],
+  },
+  {
+    version: "0.2.0",
     date: "2026-11-11",
-    title: { th: "ใช้งานผ่านเว็บได้ทุกที่", en: "Use it anywhere on the web" },
+    title: { th: "เว็บแอปใหม่บน Next.js", en: "The Next.js web app" },
     items: [
       {
-        th: "เปิดเว็บใช้งานได้ทุกที่ ไม่ต้องอยู่หน้าเครื่อง",
-        en: "Web access without being tied to one machine.",
+        th: "เพิ่ม แก้ และลบรายการ พร้อมเก็บถาวร ย้าย และลบเป็นชุด",
+        en: "Item add/edit/delete with bulk archive, move and delete.",
       },
       {
-        th: "เพิ่ม แก้ ย้าย และลบรายการได้หลายรายการพร้อมกัน",
-        en: "Bulk add, edit, move and delete.",
+        th: "ส่งออก CSV และสำรอง/นำเข้าข้อมูล JSON",
+        en: "CSV export plus JSON backup and import.",
       },
       {
-        th: "นำเข้าและส่งออกข้อมูลเป็นไฟล์ได้",
-        en: "File import and export.",
-      },
-      {
-        th: "กดค้นหาแล้วระบบทำงานเบื้องหลังโดยไม่ต้องรอหน้าจอค้าง",
-        en: "Searches run in the background without blocking the UI.",
+        th: "เปิดใช้งานบน Vercel และเปลี่ยนแบรนด์เป็น TrendRail",
+        en: "Deployed to Vercel and renamed the brand to TrendRail.",
       },
     ],
   },
   {
-    version: "0.1",
-    date: "2026-11-10",
-    title: { th: "เริ่มต้นใช้งาน", en: "First release" },
+    version: "0.1.3",
+    date: "2026-11-11",
+    title: { th: "จากต้นแบบสู่โครงจริง", en: "From prototype to structure" },
     items: [
       {
-        th: "ค้นเทรนด์ 5 ช่องทาง: YouTube, Google News, TikTok, Facebook Ads, TikTok Ads",
-        en: "Five channels: YouTube, Google News, TikTok, Facebook Ads, TikTok Ads.",
+        th: "ตั้งโครง npm workspaces สำหรับเว็บ worker และ shared types",
+        en: "Scaffolded npm workspaces for web, worker and shared types.",
       },
       {
-        th: "บันทึกโปรไฟล์คำค้นและช่วงเวลาไว้ใช้ซ้ำ",
-        en: "Saved keyword profiles and date ranges.",
+        th: "เพิ่มชั้นอ่านข้อมูล Supabase ฝั่งเซิร์ฟเวอร์เท่านั้น",
+        en: "Added a server-only Supabase read layer.",
       },
       {
-        th: "เก็บและกู้คืนรายการใน Archive พร้อมนำเข้า–ส่งออกข้อมูล",
-        en: "Archive/restore plus import/export.",
+        th: "เปิดหน้าอ่านอย่างเดียวชุดแรก ภาพรวม รายการ แหล่งข่าว คำยอดนิยม ไอเดีย โฆษณา คลัง และตั้งค่า",
+        en: "First read-only pages: Overview, Items, Sources, Terms, Ideas, Ads, Archive and Settings.",
+      },
+    ],
+  },
+  {
+    version: "0.1.2",
+    date: "2026-11-10",
+    title: { th: "ข้อมูลอยู่ต่อและตรวจสอบได้", en: "Data that persists" },
+    items: [
+      {
+        th: "เก็บรายการลง Supabase เพื่อให้ข้อมูลอยู่ต่อหลังรีเฟรช",
+        en: "Stored items in Supabase so records survive a refresh.",
       },
       {
-        th: "หน้าแรกสรุปภาพรวมและรายการยอดนิยม",
-        en: "Overview and top-items home page.",
+        th: "เพิ่มไอคอนแพลตฟอร์ม และจัดโฟลเดอร์ CSS ให้ดูแลง่าย",
+        en: "Added platform icons and organized the CSS folder.",
+      },
+      {
+        th: "เพิ่มชุดทดสอบแรก และคำเตือนเมื่อ deploy แบบไม่มี API",
+        en: "Added the first tests and a warning for static-only deploys.",
+      },
+    ],
+  },
+  {
+    version: "0.1.1",
+    date: "2026-11-09",
+    title: { th: "เก็บข้อมูลจากหลายแพลตฟอร์ม", en: "Collect from every platform" },
+    items: [
+      {
+        th: "เชื่อม YouTube, Google News, TikTok, Facebook Ads และ TikTok Ads",
+        en: "Connected YouTube, Google News, TikTok, Facebook Ads and TikTok Ads.",
+      },
+      {
+        th: "ดึงข้อมูลตามโปรไฟล์คีย์เวิร์ดที่บันทึกไว้",
+        en: "Fetches records for saved keyword profiles.",
+      },
+      {
+        th: "ปรับหน้าจอให้ใช้ได้บนมือถือ พร้อมข้อมูลตัวอย่างที่ตรงกับเว็บจริง",
+        en: "Responsive layout plus mock data that matches the real app.",
+      },
+    ],
+  },
+  {
+    version: "0.1.0",
+    date: "2026-11-06",
+    title: { th: "จุดเริ่มต้น", en: "First prototype" },
+    items: [
+      {
+        th: "แดชบอร์ดต้นแบบสำหรับติดตามโพสต์จากโซเชียล",
+        en: "A prototype dashboard for tracking social posts.",
+      },
+      {
+        th: "ตารางรวมโพสต์พร้อมแหล่งที่มาและยอดการมองเห็น",
+        en: "A combined feed with source and reach.",
+      },
+      {
+        th: "หน้าตาแรกที่ใช้วางแผนข้อมูลและทิศทางของผลิตภัณฑ์",
+        en: "The first screen that shaped the data and product direction.",
       },
     ],
   },

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
-
 import { FeatureExplorer, TreeExplorer } from "./discovery-client";
+import { filterTechnicalTree, loadDiscoveryDocs } from "./docs";
+import { DiscoveryDocsBrowser } from "./docs-browser";
 import {
   aarrr,
   bets,
@@ -15,6 +16,8 @@ import {
   verification,
 } from "./report-data";
 import { projectTree } from "./tree-data";
+
+export const dynamic = "force-static";
 
 export const metadata: Metadata = {
   title: "Project Discovery — TrendRail",
@@ -37,6 +40,11 @@ function toneClass(score: number): string {
 }
 
 export default function ProjectDiscoveryPage() {
+  const docs = loadDiscoveryDocs();
+  const visibleTree = filterTechnicalTree(projectTree);
+  const categories = [...new Set(docs.map((doc) => doc.category))];
+  const omittedBlocks = docs.reduce((sum, doc) => sum + doc.omittedBlocks, 0);
+
   return (
     <main className="discovery">
       <div className="discovery-topline">
@@ -119,6 +127,7 @@ export default function ProjectDiscoveryPage() {
         <a href="#market">Market</a>
         <a href="#plan">Plan</a>
         <a href="#verification">Verification</a>
+        <a href="#library">Full docs</a>
         <a href="#tree">Tree</a>
       </nav>
 
@@ -127,8 +136,8 @@ export default function ProjectDiscoveryPage() {
           <p className="discovery-eyebrow">01 · Executive overview</p>
           <h2 id="overview-title">Three bets, three risks, three openings</h2>
           <p>
-            The product workflow is ahead of the go-to-market system. The decision is not whether to add
-            more features; it is whether a small Thai team or agency will pay for the monthly
+            The product workflow is ahead of the go-to-market system. The decision is not whether to
+            add more features; it is whether a small Thai team or agency will pay for the monthly
             evidence-to-content cycle.
           </p>
         </div>
@@ -182,9 +191,9 @@ export default function ProjectDiscoveryPage() {
           <p className="discovery-eyebrow">02 · Marketing readiness</p>
           <h2 id="readiness-title">The shape is the plan</h2>
           <p>
-            Seventeen dimensions, 0-5 each, total {maxScore}. The score measures marketing readiness,
-            not product quality. Zero means the capability is absent from the repository or public
-            surface, not that the team failed privately.
+            Seventeen dimensions, 0-5 each, total {maxScore}. The score measures marketing
+            readiness, not product quality. Zero means the capability is absent from the repository
+            or public surface, not that the team failed privately.
           </p>
         </div>
 
@@ -193,7 +202,9 @@ export default function ProjectDiscoveryPage() {
             {totalScore}/{maxScore}
           </strong>
           <span>{scorePercent}%</span>
-          <p>Strong product and engineering; weak public surface, proof, pricing, and measurement.</p>
+          <p>
+            Strong product and engineering; weak public surface, proof, pricing, and measurement.
+          </p>
         </div>
 
         <div className="discovery-readiness">
@@ -236,9 +247,9 @@ export default function ProjectDiscoveryPage() {
           <p className="discovery-eyebrow">04 · Market</p>
           <h2 id="market-title">A social-first market, a crowded listening shelf</h2>
           <p>
-            TrendRail should not fight enterprise listening suites on coverage. Its credible position is
-            a Thai SMB/agency workflow: a bounded, source-visible sample that becomes a content decision
-            and a client-ready report.
+            TrendRail should not fight enterprise listening suites on coverage. Its credible
+            position is a Thai SMB/agency workflow: a bounded, source-visible sample that becomes a
+            content decision and a client-ready report.
           </p>
         </div>
 
@@ -307,8 +318,8 @@ export default function ProjectDiscoveryPage() {
           ))}
         </div>
         <p className="discovery-note">
-          Full 15-row matrix with observed dates: <code>data/competitor-matrix.csv</code>. Public list
-          prices, not validated discounts or taxes.
+          Full 15-row matrix with observed dates: <code>data/competitor-matrix.csv</code>. Public
+          list prices, not validated discounts or taxes.
         </p>
       </section>
 
@@ -317,8 +328,9 @@ export default function ProjectDiscoveryPage() {
           <p className="discovery-eyebrow">05 · Master plan</p>
           <h2 id="plan-title">A pilot-led plan, not a public splash</h2>
           <p>
-            The plan optimizes for proving the monthly job with 3 paid pilots before spending on scale.
-            Every move names an owner, a metric, and a validation method. DRAFT until the owner decides.
+            The plan optimizes for proving the monthly job with 3 paid pilots before spending on
+            scale. Every move names an owner, a metric, and a validation method. DRAFT until the
+            owner decides.
           </p>
         </div>
 
@@ -377,15 +389,17 @@ export default function ProjectDiscoveryPage() {
           <p className="discovery-eyebrow">06 · Verification</p>
           <h2 id="verification-title">Evidence, not a slide deck</h2>
           <p>
-            The package was checked structurally and independently. Findings were fixed and re-checked.
-            No application source was modified by the audit.
+            The package was checked structurally and independently. Findings were fixed and
+            re-checked. No application source was modified by the audit.
           </p>
         </div>
 
         <div className="discovery-verification">
           {verification.map((item) => (
             <div className="discovery-verification-row" key={item.check}>
-              <span className={`discovery-status ${item.status === "PASS" ? "status-working" : "status-partial"}`}>
+              <span
+                className={`discovery-status ${item.status === "PASS" ? "status-working" : "status-partial"}`}
+              >
                 {item.status}
               </span>
               <div>
@@ -399,10 +413,10 @@ export default function ProjectDiscoveryPage() {
         <div className="discovery-callout">
           <h3>Independent review</h3>
           <p>
-            A separate verification pass read the package and found ten issues: a missing final report,
-            feature-score drift, a unit-economics mismatch, readiness arithmetic, a wrong path, skill
-            counts, a content-count contradiction, an unanchored ARPU, claims numbering, and missing
-            inline sources. All were fixed; a re-check passed.
+            A separate verification pass read the package and found ten issues: a missing final
+            report, feature-score drift, a unit-economics mismatch, readiness arithmetic, a wrong
+            path, skill counts, a content-count contradiction, an unanchored ARPU, claims numbering,
+            and missing inline sources. All were fixed; a re-check passed.
           </p>
           <p>
             Source integrity: the latest app file is older than the audit start; audit writes are
@@ -412,27 +426,47 @@ export default function ProjectDiscoveryPage() {
         </div>
       </section>
 
+      <section id="library" className="discovery-section" aria-labelledby="library-title">
+        <div className="discovery-section-head">
+          <p className="discovery-eyebrow">07 · Full document library</p>
+          <h2 id="library-title">Every document, without database or deployment detail</h2>
+          <p>
+            All {docs.length} Markdown documents in the package are available in a searchable
+            reader. Database, deployment, infrastructure, secret, and migration blocks are omitted;
+            each document shows how many technical blocks were removed. The library loads on demand
+            so this report stays fast.
+          </p>
+        </div>
+
+        <DiscoveryDocsBrowser
+          documentCount={docs.length}
+          categoryCount={categories.length}
+          omittedBlocks={omittedBlocks}
+        />
+      </section>
+
       <section id="tree" className="discovery-section" aria-labelledby="tree-title">
         <div className="discovery-section-head">
-          <p className="discovery-eyebrow">07 · Current tree</p>
+          <p className="discovery-eyebrow">08 · Current tree</p>
           <h2 id="tree-title">The repository, as it is</h2>
           <p>
             {discoveryMeta.files} files and {discoveryMeta.dirs} directories. Generated and ignored
-            folders are excluded: <code>node_modules</code>, <code>.next*</code>, <code>.vercel</code>,{" "}
-            <code>data</code>, <code>sessions</code>, <code>screenshots</code>, build output, caches,
-            and secrets. Search or expand a folder.
+            folders are excluded: <code>node_modules</code>, <code>.next*</code>,{" "}
+            <code>.vercel</code>, <code>data</code>, <code>sessions</code>, <code>screenshots</code>
+            , build output, caches, and secrets. Database and deployment nodes are also omitted.
+            Search or expand a folder.
           </p>
         </div>
-        <TreeExplorer tree={projectTree} />
+        {visibleTree ? <TreeExplorer tree={visibleTree} /> : null}
       </section>
 
       <footer className="discovery-footer">
         <div>
           <strong>TrendRail — Project Discovery</strong>
           <p>
-            Generated {discoveryMeta.date} from revision {discoveryMeta.revision}. This is an internal
-            working document with pricing and strategy hypotheses; it is not customer-validated and is
-            marked noindex.
+            Generated {discoveryMeta.date} from revision {discoveryMeta.revision}. This is an
+            internal working document with pricing and strategy hypotheses; it is not
+            customer-validated and is marked noindex.
           </p>
         </div>
         <div className="discovery-footer-links">

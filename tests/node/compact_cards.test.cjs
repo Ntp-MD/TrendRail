@@ -15,8 +15,9 @@ test("shared cards and pages use parent flex gap and flat panels", () => {
   const component = read("component.css");
   assert.match(layout, /\.page\.active\s*\{[^}]*display:\s*flex;[^}]*flex-direction:\s*column;[^}]*gap:\s*var\(--gap-page\);/);
   assert.match(layout, /\.card\s*\{[^}]*padding:\s*16px;[^}]*display:\s*flex;[^}]*flex-direction:\s*column;[^}]*gap:\s*var\(--gap-card\);/);
-  assert.match(component, /\.card\s*\{[^}]*box-shadow:\s*none;/);
-  assert.match(layout, /\.card-head[\s\S]*?padding-bottom:\s*(10|12)px;/);
+  assert.match(component, /\.card\s*\{[^}]*box-shadow:\s*var\(--shadow-card\);/);
+  assert.doesNotMatch(component, /\.card\s*\{[^}]*border:/);
+  assert.match(layout, /\.card-head[\s\S]*?padding-block:\s*(10|12)px;/);
   assert.match(layout, /\.card-head[\s\S]*?margin:\s*0;/);
 });
 
@@ -249,7 +250,7 @@ test("mobile settings fields and theme switch focus remain accessible", () => {
   const layout = read("layout.css");
   const component = read("component.css");
   assert.match(layout, /@media\s*\(max-width:\s*600px\)[\s\S]*?\.workspace-form\s+input,[\s\S]*?\.workspace-form\s+select,[\s\S]*?\.workspace-form\s+textarea\s*\{[^}]*min-height:\s*44px;/);
-  assert.match(component, /\.switch:focus-visible\s*\{[^}]*outline:\s*2px solid var\(--link\);/);
+  assert.match(component, /\.switch:focus-visible\s*\{[^}]*box-shadow:\s*var\(--ring\);/);
 });
 
 test("settings exposes a sticky section navigator", () => {

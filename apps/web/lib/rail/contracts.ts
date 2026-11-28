@@ -1,0 +1,262 @@
+/** Rail support chat shared protocol: limits, typed events, SSE, scope, and storage. */
+
+export const RAIL_MAX_MESSAGE = 2000;
+export const RAIL_MAX_HISTORY_TURNS = 12;
+export const RAIL_MAX_HISTORY_CONTENT = 4000;
+export const RAIL_SCOPE_TTL_MS = 2 * 60 * 60 * 1000;
+
+export type RailRole = "user" | "assistant";
+
+export type RailTurn = { role: RailRole; content: string };
+
+export type StaticFaqCategory =
+  | "hours_support"
+  | "pricing_access"
+  | "data_sources"
+  | "faq"
+  | "product_knowledge";
+
+export type RailEscalationReason =
+  | "frustration"
+  | "account_or_access"
+  | "repetitive_loop"
+  | "explicit_agent_request";
+
+export type RailHandoffPayload = {
+  reason: RailEscalationReason;
+  deliveryStatus: "confirmed" | "unconfigured" | "failed";
+  ticketId?: string;
+  summaryLines: [string, string, string];
+  supportLabelTh?: string;
+  supportLabelEn?: string;
+  supportUrl?: string;
+};
+
+export type RailStatusPhase =
+  | "reading_workspace"
+  | "searching_web"
+  | "thinking"
+  | "writing"
+  | "escalating";
+
+export type RailWorkspaceCard = {
+  kind: "profile" | "competitors" | "usage" | "plan" | "jobs" | "items";
+  titleTh: string;
+  titleEn: string;
+  bodyTh: string;
+  bodyEn: string;
+  href?: string;
+  sourceTh: string;
+  sourceEn: string;
+};
+
+export type RailWebSource = {
+  title: string;
+  url: string;
+  domain: string;
+  published?: string;
+  checkedAt: string;
+  excerpt?: string;
+};
+
+export type RailAction = {
+  kind: "link" | "follow_up" | "sign_in";
+  labelTh: string;
+  labelEn: string;
+  href?: string;
+  promptTh?: string;
+  promptEn?: string;
+};
+
+export type RailErrorCode =
+  | "invalid_request"
+  | "rate_limited"
+  | "busy"
+  | "provider_outage"
+  | "search_failed"
+  | "session_expired"
+  | "timeout";
+
+export type RailChatEvent =
+  | { type: "status"; phase: RailStatusPhase; textTh: string; textEn: string }
+  | { type: "cache_hit"; key: string; category: StaticFaqCategory }
+  | { type: "workspace_card"; card: RailWorkspaceCard }
+  | { type: "web_sources"; sources: RailWebSource[]; failed?: boolean }
+  | { type: "delta"; text: string }
+  | { type: "draft"; text: string; titleTh: string; titleEn: string }
+  | { type: "handoff"; handoff: RailHandoffPayload }
+  | { type: "actions"; actions: RailAction[] }
+  | {
+      type: "error";
+      code: RailErrorCode;
+      detailTh: string;
+      detailEn: string;
+      retryAfterSec?: number;
+    }
+  | { type: "done"; actions?: RailAction[] };
+
+export type RailChatRequest = {
+  message: string;
+  history: RailTurn[];
+};
+
+export type RailRequestCheck =
+  | { ok: true; message: string; history: RailTurn[] }
+  | { ok: false; error: string };
+
+/** Accept only http(s) URLs (and optionally mailto:) to prevent XSS schemes in UI links. */
+export function sanitizeSafeUrl(raw: unknown, allowMailto = false): string | undefined {
+  if (typeof raw !== "string") return undefined;
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.length > 500) return undefined;
+  if (allowMailto && /^mailto:[^\s@]+@[^\s@]+\.[^\s@]+$/i.test(trimmed)) {
+    return trimmed;
+  }
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return undefined;
+    return parsed.toString();
+  } catch {
+    return undefined;
+  }
+}
+
+/** Server-side validation; client-supplied system roles never reach the model. */
+export function validateChatRequest(value: unknown): RailRequestCheck {
+  if (!value || typeof value !== "object") return { ok: false, error: "invalid_body" };
+  const record = value as { message?: unknown; history?: unknown };
+  if (typeof record.message !== "string") return { ok: false, error: "invalid_message" };
+  const message = record.message.trim();
+  if (!message) return { ok: false, error: "empty_message" };
+  if (message.length > RAIL_MAX_MESSAGE) return { ok: false, error: "message_too_long" };
+
+  const rawHistory = record.history;
+  if (rawHistory !== undefined && !Array.isArray(rawHistory)) {
+    return { ok: false, error: "invalid_history" };
+  }
+  const history: RailTurn[] = [];
+  for (const entry of (rawHistory ?? []) as unknown[]) {
+    if (!entry || typeof entry !== "object") return { ok: false, error: "invalid_history" };
+    const turn = entry as { role?: unknown; content?: unknown };
+    if (turn.role !== "user" && turn.role !== "assistant") {
+      return { ok: false, error: "invalid_history_role" };
+    }
+    if (typeof turn.content !== "string") return { ok: false, error: "invalid_history_content" };
+    history.push({
+      role: turn.role,
+      content: turn.content.slice(0, RAIL_MAX_HISTORY_CONTENT),
+    });
+  }
+  return {
+    ok: true,
+    message,
+    history: history.slice(-RAIL_MAX_HISTORY_TURNS),
+  };
+}
+
+export type RailScope = {
+  variant: string;
+  accountId?: string | null;
+  workspaceId?: string | null;
+};
+
+/** `guest` or `${variant}|${accountId}|${workspaceId}`; matches the shell's jobKey shape. */
+export function scopeKey(scope: RailScope): string {
+  if (!scope.accountId || !scope.workspaceId) return `${scope.variant}|guest`;
+  return `${scope.variant}|${scope.accountId}|${scope.workspaceId}`;
+}
+
+export function conversationStorageKey(key: string): string {
+  return `trendrail-rail:${key}`;
+}
+
+export type StoredConversation = {
+  savedAt: number;
+  messages: RailTurn[];
+  draft: string;
+};
+
+export function serializeConversation(value: StoredConversation): string {
+  return JSON.stringify({ v: 1, ...value });
+}
+
+/** Strict read: malformed, stale (>2h), or future-dated caches are discarded. */
+export function parseStoredConversation(
+  raw: string | null | undefined,
+  now: number,
+): StoredConversation | null {
+  if (!raw) return null;
+  let value: unknown;
+  try {
+    value = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  if (!value || typeof value !== "object") return null;
+  const record = value as {
+    v?: unknown;
+    savedAt?: unknown;
+    messages?: unknown;
+    draft?: unknown;
+  };
+  if (record.v !== 1) return null;
+  if (typeof record.savedAt !== "number" || !Number.isFinite(record.savedAt)) return null;
+  if (now - record.savedAt > RAIL_SCOPE_TTL_MS) return null;
+  if (record.savedAt > now + 5 * 60 * 1000) return null;
+  if (!Array.isArray(record.messages) || typeof record.draft !== "string") return null;
+  if (record.draft.length > RAIL_MAX_MESSAGE) return null;
+  const messages: RailTurn[] = [];
+  for (const entry of record.messages) {
+    if (!entry || typeof entry !== "object") return null;
+    const turn = entry as { role?: unknown; content?: unknown };
+    if (turn.role !== "user" && turn.role !== "assistant") return null;
+    if (typeof turn.content !== "string") return null;
+    messages.push({ role: turn.role, content: turn.content.slice(0, RAIL_MAX_HISTORY_CONTENT) });
+  }
+  return { savedAt: record.savedAt, messages, draft: record.draft };
+}
+
+export function encodeSseEvent(event: RailChatEvent): string {
+  return `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`;
+}
+
+/** Incremental SSE parser for fetch streaming; returns complete events and the tail. */
+export function parseSseChunk(buffer: string): { events: RailChatEvent[]; rest: string } {
+  const normalized = buffer.replace(/\r\n/g, "\n");
+  const blocks = normalized.split("\n\n");
+  const rest = blocks.pop() ?? "";
+  const events: RailChatEvent[] = [];
+  for (const block of blocks) {
+    const data = block
+      .split("\n")
+      .filter((line) => line.startsWith("data:"))
+      .map((line) => line.slice(5).trimStart())
+      .join("\n");
+    if (!data) continue;
+    try {
+      const parsed = JSON.parse(data) as RailChatEvent;
+      if (parsed && typeof parsed === "object" && typeof parsed.type === "string") {
+        events.push(parsed);
+      }
+    } catch {
+      // A truncated event is dropped; the next chunk carries the rest.
+    }
+  }
+  return { events, rest };
+}
+
+const THAI_PATTERN = /[\u0E00-\u0E7F]/;
+
+export function detectMessageLanguage(text: string): "th" | "en" | null {
+  const thai = (text.match(/[\u0E00-\u0E7F]/g) ?? []).length;
+  const latin = (text.match(/[A-Za-z]/g) ?? []).length;
+  if (thai > 0 && thai >= latin / 3) return "th";
+  if (latin > 0) return "en";
+  if (THAI_PATTERN.test(text)) return "th";
+  return null;
+}
+
+export function firstLine(text: string, max = 140): string {
+  const line = text.split(/\n/)[0]?.trim() ?? "";
+  return line.length > max ? `${line.slice(0, max - 1)}…` : line;
+}

@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { BrandLogo } from "@/components/brand-logo";
-import { useT } from "@/components/i18n/language-provider";
+import { useLang, useT } from "@/components/i18n/language-provider";
 import { PatchNotes } from "@/components/live/patch-notes";
 import { RELEASE_DATE, RELEASE_VERSION } from "@/lib/release";
 import { resolveSettingsSection } from "@/lib/settings-section";
-import { QueueBadge } from "./queue-activity";
+import { LockedAnalysisLink } from "./locked-analysis-link";
+import { QueueBadge, useShowMonitor } from "./queue-activity";
 import { useDashboardPath } from "./use-dashboard-path";
 
 type NavItem = { href: string; label: string; icon: ReactNode };
@@ -49,6 +50,12 @@ const RESEARCH: NavItem[] = [
     ),
   },
 ];
+
+const MONITOR: NavItem = {
+  href: "/live/monitor",
+  label: "ติดตามราคา",
+  icon: <path d="M3 17l6-6 4 4 8-8M14 7h7v7" />,
+};
 
 /** Ads stays top-level and workspace-wide. */
 const ADS: NavItem = {
@@ -140,11 +147,18 @@ function NavLink({
 export function Sidebar({
   counts,
   writable = true,
+  showMonitor: showMonitorProp = false,
+  lockAnalysis = false,
 }: {
   counts: { items: number; sources: number; archive: number; ads: number };
   writable?: boolean;
+  showMonitor?: boolean;
+  lockAnalysis?: boolean;
 }) {
+  const contextShowMonitor = useShowMonitor();
+  const showMonitor = showMonitorProp || contextShowMonitor;
   const t = useT();
+  const lang = useLang();
   const path = useDashboardPath();
   const search = useSearchParams();
   // Keep the research scope when moving between Overview, Items, Terms and Ideas.
@@ -189,13 +203,29 @@ export function Sidebar({
         <div className="stack stack-xs">
           <span className="nav-label">{t("ค้นคว้า")}</span>
           {RESEARCH.map((item) => (
-            <NavLink
-              key={item.href}
-              item={item}
-              current={active(path, item.href)}
-              badge={item.href === "/live/items" ? counts.items : undefined}
-              query={scopeQuery}
-            />
+            <Fragment key={item.href}>
+              {lockAnalysis && item.href === "/live/analysis" ? (
+                <LockedAnalysisLink
+                  label={t(item.label)}
+                  title={
+                    lang === "th"
+                      ? t(item.label) + " — ล็อกอยู่ อัปเกรดเพื่อปลดล็อก"
+                      : t(item.label) + " — locked, upgrade to unlock"
+                  }
+                  icon={item.icon}
+                />
+              ) : (
+                <NavLink
+                  item={item}
+                  current={active(path, item.href)}
+                  badge={item.href === "/live/items" ? counts.items : undefined}
+                  query={scopeQuery}
+                />
+              )}
+              {showMonitor && item.href === "/live/analysis" ? (
+                <NavLink item={MONITOR} current={active(path, MONITOR.href)} />
+              ) : null}
+            </Fragment>
           ))}
         </div>
         <div className="stack stack-xs">

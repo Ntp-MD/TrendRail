@@ -18,6 +18,15 @@ const AGENT_MACHINE_PATHS = new Set([
   "/api/agent/v1/complete",
 ]);
 
+/**
+ * Approved guest/public boundary for Rail. These handlers resolve identity themselves,
+ * perform no private reads without a verified workspace, and enforce their own body caps,
+ * single-flight, and burst limits; the proxy must not require a session for public help.
+ * The panel's session hint returns only mode and workspace name.
+ */
+const RAIL_PUBLIC_PATHS = new Set(["/api/support-chat", "/api/rail/session"]);
+const PUBLIC_DOCS_PATH = "/api/project-discovery/docs";
+
 function agentMachineResponse(status: number, code: string): Response {
   return new Response(JSON.stringify({ error: code }), {
     status,
@@ -27,6 +36,7 @@ function agentMachineResponse(status: number, code: string): Response {
 
 function needsAuth(pathname: string): boolean {
   if (pathname === "/api/health") return false;
+  if (pathname === PUBLIC_DOCS_PATH) return false;
   if (pathname === "/api/share" || pathname.startsWith("/api/share/")) return false;
   return (
     pathname === "/" ||
@@ -119,7 +129,7 @@ async function handleRequest(request: NextRequest, requestId: string) {
     // function returns fixture data when APP_VARIANT=mockup, so nothing reaches the
     // database. API/share/join still need the backend and redirect home.
     if (
-      pathname.startsWith("/api/") ||
+      (pathname.startsWith("/api/") && pathname !== PUBLIC_DOCS_PATH) ||
       pathname.startsWith("/live/join/") ||
       pathname === "/share" ||
       pathname.startsWith("/share/") ||
@@ -163,6 +173,14 @@ async function handleRequest(request: NextRequest, requestId: string) {
     }
     if (request.method !== "GET" && request.method !== "HEAD") {
       return new NextResponse("Read-only live deployment", { status: 403 });
+    }
+    return NextResponse.next();
+  }
+
+  if (app === "prod" && RAIL_PUBLIC_PATHS.has(pathname)) {
+    const expected = pathname === "/api/support-chat" ? "POST" : "GET";
+    if (request.method !== expected) {
+      return new NextResponse("Method not allowed", { status: 405 });
     }
     return NextResponse.next();
   }

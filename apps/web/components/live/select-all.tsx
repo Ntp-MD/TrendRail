@@ -24,18 +24,20 @@ export function SelectAll({ label = "Select all rows" }: { label?: string }) {
   }, []);
 
   return (
-    <input
-      ref={ref}
-      type="checkbox"
-      aria-label={label}
-      onChange={(event) => {
-        const form = event.currentTarget.closest("form");
-        if (!form) return;
-        for (const item of form.querySelectorAll<HTMLInputElement>('input[name="ids"]')) {
-          item.checked = event.currentTarget.checked;
-        }
-        event.currentTarget.indeterminate = false;
-      }}
-    />
+    <label className="check-hit">
+      <input
+        ref={ref}
+        type="checkbox"
+        aria-label={label}
+        onChange={(event) => {
+          const form = event.currentTarget.closest("form");
+          if (!form) return;
+          for (const item of form.querySelectorAll<HTMLInputElement>('input[name="ids"]')) {
+            item.checked = event.currentTarget.checked;
+          }
+          event.currentTarget.indeterminate = false;
+        }}
+      />
+    </label>
   );
 }

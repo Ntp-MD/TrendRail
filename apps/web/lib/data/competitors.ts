@@ -29,26 +29,41 @@ function toCompetitorRecord(row: Record<string, unknown>): CompetitorRecord {
 
 /** List workspace competitors (mockup uses fixed offline fixtures). */
 export async function listCompetitors(): Promise<CompetitorRecord[]> {
+  const result = await readCompetitorsResult();
+  return result.status === "ok" ? result.value : [];
+}
+
+export type CompetitorsRead =
+  | { status: "ok"; value: CompetitorRecord[] }
+  | { status: "empty" }
+  | { status: "error" };
+
+/** Typed competitor read: an absent list and a failed query stay distinguishable. */
+export async function readCompetitorsResult(): Promise<CompetitorsRead> {
   if (appVariant() === "mockup") {
-    return MOCK_COMPETITORS.map((row) => ({
-      ...row,
-      aliases: [...row.aliases],
-      urls: [...row.urls],
-    }));
+    return {
+      status: "ok",
+      value: MOCK_COMPETITORS.map((row) => ({
+        ...row,
+        aliases: [...row.aliases],
+        urls: [...row.urls],
+      })),
+    };
   }
   try {
     const workspaceId = await activeWorkspaceId();
-    if (!workspaceId) return [];
+    if (!workspaceId) return { status: "empty" };
     const { data, error } = await supabaseAdmin()
       .from("competitors")
       .select("id,workspace_id,name,aliases,urls,category,notes,confirmed,created_at,updated_at")
       .eq("workspace_id", workspaceId)
       .order("confirmed", { ascending: false })
       .order("created_at", { ascending: false });
-    if (error || !data) return [];
-    return (data as Record<string, unknown>[]).map(toCompetitorRecord);
+    if (error) return { status: "error" };
+    if (!data?.length) return { status: "empty" };
+    return { status: "ok", value: (data as Record<string, unknown>[]).map(toCompetitorRecord) };
   } catch {
-    return [];
+    return { status: "error" };
   }
 }
 

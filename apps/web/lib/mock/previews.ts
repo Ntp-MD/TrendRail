@@ -18,6 +18,7 @@ import {
   PROMPT_VERSION,
 } from "@/lib/ai/contracts";
 import type { AnalysisDocument } from "@/lib/analysis/document";
+import type { MonitorPreviewFixture } from "@/lib/monitor/preview-model";
 
 /* ------------------------------------------------------------------ */
 /* AI fixtures (Phase 1) — hand-maintained. NOT part of the generated  */
@@ -541,6 +542,189 @@ export const MOCK_ANALYSIS_REVISION: {
       promptVersion: PROMPT_VERSION,
       generatedAt: "2026-11-20T09:00:00Z",
     },
+  },
+};
+
+/** Fixed showcase data for the self-hosted price monitor preview (mockup only). */
+export const MOCK_PRICE_MONITOR: MonitorPreviewFixture = {
+  ownerQuestion: {
+    th: "ข้อเสนอมื้อกลางวันร้านใกล้เคียงไหนเปลี่ยนราคาตั้งแต่เช็กล่าสุด?",
+    en: "Which nearby lunch offer changed price since I last checked?",
+  },
+  workerLabel: {
+    th: "ตัวติดตามบนเครื่องเจ้าของ (Windows PC)",
+    en: "Owner PC monitor (Windows)",
+  },
+  monitorLastContact: {
+    offline: "2026-11-27T13:05:00Z",
+    online: "2026-11-27T16:15:00Z",
+  },
+  savedSearches: [
+    {
+      id: "nearby-lunch",
+      title: {
+        th: "ชุดอาหารกลางวันใกล้ร้าน (3 เมนู)",
+        en: "Nearby weekday lunch sets (3 menus)",
+      },
+      query: {
+        th: "ชุดอาหารกลางวัน วันธรรมดา ราคา",
+        en: "nearby weekday lunch set price",
+      },
+      savedAt: "2026-11-24T04:00:00Z",
+      menuIds: ["siam-bento", "aree-noodle", "curry-corner"],
+    },
+    {
+      id: "lunch-under-100",
+      title: {
+        th: "ชุดมื้อกลางวันไม่เกิน 100 บาท (1 เมนู)",
+        en: "Weekday lunch sets under THB 100 (1 menu)",
+      },
+      query: {
+        th: "ชุดอาหารกลางวัน ไม่เกิน 100 บาท",
+        en: "weekday lunch set under THB 100",
+      },
+      savedAt: "2026-11-26T04:30:00Z",
+      menuIds: ["siam-bento"],
+    },
+  ],
+  menus: [
+    {
+      id: "siam-bento",
+      savedSearchId: "nearby-lunch",
+      shopName: { th: "ข้าวกล่องสยาม", en: "Siam Bento Box" },
+      menuName: {
+        th: "เซตข้าวหมูกระเทียมมื้อกลางวัน",
+        en: "Weekday Garlic Pork Lunch Set",
+      },
+      portion: { th: "1 กล่อง + ชาเย็น", en: "1 rice box + iced tea" },
+      sourceUrl: "https://siambento.example/lunch-set",
+      initialWatchStatus: "watching",
+      lastSuccessfulReadingAt: "2026-11-27T11:30:00Z",
+      observations: [
+        {
+          checkId: "chk-sb-01",
+          evidenceId: "snap-sb-20261124",
+          observedAt: "2026-11-24T11:30:00Z",
+          outcome: "observed",
+          amount: 99,
+          currency: "THB",
+          portion: { th: "1 กล่อง + ชาเย็น", en: "1 rice box + iced tea" },
+          sourceUrl: "https://siambento.example/lunch-set",
+          quote: {
+            th: "เซตข้าวหมูกระเทียมมื้อกลางวัน (1 กล่อง + ชาเย็น) ราคา THB 99 เฉพาะวันจันทร์–ศุกร์ 11:00–14:00 น. (เก็บหลักฐาน 24 พ.ย. 2026)",
+            en: "Weekday Garlic Pork Lunch Set (1 rice box + iced tea) — THB 99, Monday–Friday 11:00–14:00 (captured 24 Nov 2026).",
+          },
+        },
+        {
+          checkId: "chk-sb-02",
+          evidenceId: "snap-sb-20261127",
+          observedAt: "2026-11-27T11:30:00Z",
+          outcome: "observed",
+          amount: 89,
+          currency: "THB",
+          portion: { th: "1 กล่อง + ชาเย็น", en: "1 rice box + iced tea" },
+          sourceUrl: "https://siambento.example/lunch-set",
+          quote: {
+            th: "อัปเดตโปรเดือนพฤศจิกายน: เซตข้าวหมูกระเทียมมื้อกลางวัน (1 กล่อง + ชาเย็น) ลดจาก THB 99 เหลือ THB 89 วันจันทร์–ศุกร์ 11:00–14:00 น.",
+            en: "November lunch update: Weekday Garlic Pork Lunch Set (1 rice box + iced tea) is now THB 89 (down from THB 99), Monday–Friday 11:00–14:00.",
+          },
+        },
+      ],
+    },
+    {
+      id: "aree-noodle",
+      savedSearchId: "nearby-lunch",
+      shopName: { th: "อารีย์ก๋วยเตี๋ยวบาร์", en: "Aree Noodle Bar" },
+      menuName: { th: "เซตต้มยำมื้อกลางวัน", en: "Tom Yum Lunch Combo" },
+      portion: { th: "ก๋วยเตี๋ยว 1 ชาม + เกี๊ยว", en: "1 noodle bowl + dumplings" },
+      sourceUrl: "https://areenoodle.example/menu/lunch",
+      initialWatchStatus: "watching",
+      lastSuccessfulReadingAt: "2026-11-27T05:00:00Z",
+      observations: [
+        {
+          checkId: "chk-an-01",
+          evidenceId: "snap-an-20261125",
+          observedAt: "2026-11-25T05:00:00Z",
+          outcome: "observed",
+          amount: 119,
+          currency: "THB",
+          portion: { th: "ก๋วยเตี๋ยว 1 ชาม + เกี๊ยว", en: "1 noodle bowl + dumplings" },
+          sourceUrl: "https://areenoodle.example/menu/lunch",
+          quote: {
+            th: "เซตต้มยำมื้อกลางวัน (ก๋วยเตี๋ยว 1 ชาม + เกี๊ยว) ราคา THB 119 วันจันทร์–ศุกร์",
+            en: "Tom Yum Lunch Combo (1 noodle bowl + dumplings) — THB 119, Monday–Friday.",
+          },
+        },
+        {
+          checkId: "chk-an-02",
+          evidenceId: "snap-an-20261127",
+          observedAt: "2026-11-27T05:00:00Z",
+          outcome: "observed",
+          amount: 119,
+          currency: "THB",
+          portion: { th: "ก๋วยเตี๋ยว 1 ชาม + เกี๊ยว", en: "1 noodle bowl + dumplings" },
+          sourceUrl: "https://areenoodle.example/menu/lunch",
+          quote: {
+            th: "เซตต้มยำมื้อกลางวัน (ก๋วยเตี๋ยว 1 ชาม + เกี๊ยว) ยังคงราคา THB 119",
+            en: "Tom Yum Lunch Combo (1 noodle bowl + dumplings) remains THB 119.",
+          },
+          note: {
+            th: "หน้าเว็บแก้ข้อความเวลาปิดร้านในส่วนท้ายหน้า ไม่ใช่ราคา — ไม่แจ้งเตือนเปลี่ยนราคา",
+            en: "Page footer closing hours changed while menu price stayed THB 119 — zero price alerts raised.",
+          },
+        },
+      ],
+    },
+    {
+      id: "curry-corner",
+      savedSearchId: "nearby-lunch",
+      shopName: { th: "แกงกะหรี่สุขุมวิท", en: "Sukhumvit Curry Corner" },
+      menuName: { th: "เซตแกงกะหรี่จานด่วน", en: "Express Curry Lunch Set" },
+      portion: { th: "ข้าวแกงกะหรี่ + ซุปมิโสะ", en: "Curry rice + miso soup" },
+      sourceUrl: "https://currycorner.example/weekday-deals",
+      initialWatchStatus: "watching",
+      lastSuccessfulReadingAt: "2026-11-26T05:15:00Z",
+      observations: [
+        {
+          checkId: "chk-cc-01",
+          evidenceId: "snap-cc-20261126",
+          observedAt: "2026-11-26T05:15:00Z",
+          outcome: "observed",
+          amount: 129,
+          currency: "THB",
+          portion: { th: "ข้าวแกงกะหรี่ + ซุปมิโสะ", en: "Curry rice + miso soup" },
+          sourceUrl: "https://currycorner.example/weekday-deals",
+          quote: {
+            th: "เซตแกงกะหรี่จานด่วน (ข้าวแกงกะหรี่ + ซุปมิโสะ) ราคา THB 129 เฉพาะมื้อกลางวัน",
+            en: "Express Curry Lunch Set (Curry rice + miso soup) — THB 129 weekday lunch special.",
+          },
+        },
+        {
+          checkId: "chk-cc-02",
+          evidenceId: "snap-cc-20261127-err",
+          observedAt: "2026-11-27T05:15:00Z",
+          outcome: "read_failed",
+          amount: null,
+          currency: "THB",
+          portion: { th: "ข้าวแกงกะหรี่ + ซุปมิโสะ", en: "Curry rice + miso soup" },
+          sourceUrl: "https://currycorner.example/weekday-deals",
+          quote: {
+            th: "หน้าโปรโมชันแสดงป้าย 'สอบถามราคาหน้าร้าน' และไม่พบตัวเลขราคาในแท็บที่เลือก",
+            en: "Promotions tab showed 'Ask in store' with no numeric THB price in the watched section.",
+          },
+          note: {
+            th: "อ่านราคาไม่สำเร็จในรอบนี้ จึงคงเวลาการอ่านที่สำเร็จล่าสุดไว้ที่ 26 พ.ย. 2026",
+            en: "Read failed on this check, so last successful reading remains at 26 Nov 2026.",
+          },
+        },
+      ],
+    },
+  ],
+  queuedCheck: {
+    jobLabel: "#M-204",
+    menuId: "siam-bento",
+    queuedAt: "2026-11-27T15:40:00Z",
+    requestedBy: { th: "เจ้าของพื้นที่ทำงาน", en: "Workspace owner" },
   },
 };
 

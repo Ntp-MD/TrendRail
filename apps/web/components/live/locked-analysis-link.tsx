@@ -1,11 +1,31 @@
-import { T } from "@/components/i18n/language-provider";
+import type { ReactNode } from "react";
 
-export function LockedAnalysisLink() {
+/** Disabled nav row for the Analysis workbench; the lock icon holds the count-badge slot. */
+export function LockedAnalysisLink({
+  label,
+  title,
+  icon,
+}: {
+  label: string;
+  title: string;
+  icon?: ReactNode;
+}) {
   return (
-    <button className="locked" type="button" disabled>
+    <button className="locked" type="button" disabled title={title} aria-label={title}>
+      {icon ? (
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          aria-hidden="true"
+        >
+          {icon}
+        </svg>
+      ) : null}
+      {label}
       <svg
-        width="16"
-        height="16"
+        className="lock-ico"
         viewBox="0 0 24 24"
         fill="none"
         stroke="currentColor"
@@ -15,7 +35,6 @@ export function LockedAnalysisLink() {
         <rect x="5" y="10" width="14" height="11" rx="2" />
         <path d="M8 10V7a4 4 0 0 1 8 0v3" />
       </svg>
-      <T th="พื้นที่ทำงานวิเคราะห์" />
     </button>
   );
 }

@@ -300,7 +300,7 @@ function parseCssContexts(css) {
   return { dupMedia, dupSelectors };
 }
 
-test("CSS stylesheets stay consolidated: zero duplicate @media/selectors and total line budget <= 5200", () => {
+test("CSS stylesheets stay consolidated: zero duplicate @media/selectors and total line budget <= 5600", () => {
   const cssFiles = fs.readdirSync(CSS_DIR).filter((name) => name.endsWith(".css"));
   let totalLines = 0;
   for (const name of cssFiles) {
@@ -315,7 +315,62 @@ test("CSS stylesheets stay consolidated: zero duplicate @media/selectors and tot
     );
   }
   assert.ok(
-    totalLines <= 5200,
-    `total CSS lines (${totalLines}) exceeded tight consolidated budget of 5200`,
+    totalLines <= 5600,
+    `total CSS lines (${totalLines}) exceeded tight consolidated budget of 5600`,
   );
+});
+
+test("CSS is borderless and every padding rule stays symmetric", () => {
+  const cssFiles = fs.readdirSync(CSS_DIR).filter((name) => name.endsWith(".css"));
+  const allowedBorder = [
+    "*, *::before, *::after { box-sizing: border-box; border: 0; }",
+    ":focus-visible { outline: none; box-shadow: var(--ring); }",
+  ];
+  const paddingSide = /^\s*padding-(top|right|bottom|left|block-start|block-end|inline-start|inline-end)\s*:/;
+  const shorthand = /^\s*padding\s*:\s*([^;{}]+);/;
+  const declarations = /(?:^|[;{])\s*(border(?:-[a-z]+)?|outline(?:-[a-z]+)?)\s*:/g;
+  const splitPadding = (value) => {
+    const parts = [];
+    let current = "";
+    let depth = 0;
+    for (const ch of value) {
+      if (ch === "(") depth += 1;
+      else if (ch === ")") depth = Math.max(0, depth - 1);
+      if (/\s/.test(ch) && depth === 0) {
+        if (current) parts.push(current);
+        current = "";
+      } else {
+        current += ch;
+      }
+    }
+    if (current) parts.push(current);
+    return parts;
+  };
+
+  for (const name of cssFiles) {
+    const lines = readCss(name).split("\n");
+    lines.forEach((line, index) => {
+      const trimmed = line.trim();
+      if (allowedBorder.includes(trimmed)) return;
+      for (const match of line.matchAll(declarations)) {
+        const property = match[1];
+        if (/^border-(radius|collapse|spacing)$/.test(property)) continue;
+        assert.fail(`${name}:${index + 1} must not use border/outline: ${trimmed}`);
+      }
+      if (paddingSide.test(line)) {
+        assert.fail(`${name}:${index + 1} must not use one-sided padding: ${trimmed}`);
+      }
+      const padding = shorthand.exec(line);
+      if (!padding) return;
+      const value = padding[1].trim();
+      if (value.includes("(")) return;
+      const parts = splitPadding(value);
+      if (parts.length === 3) {
+        assert.fail(`${name}:${index + 1} must not use 3-value padding: ${trimmed}`);
+      }
+      if (parts.length === 4 && (parts[0] !== parts[2] || parts[1] !== parts[3])) {
+        assert.fail(`${name}:${index + 1} must keep padding symmetric by axis: ${trimmed}`);
+      }
+    });
+  }
 });

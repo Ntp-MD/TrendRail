@@ -72,9 +72,7 @@ function extractChoiceContent(payload: unknown): string | null {
 }
 
 function isTimeoutError(error: unknown): boolean {
-  return (
-    error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError")
-  );
+  return error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError");
 }
 
 /**
@@ -93,6 +91,28 @@ export async function callServerSenseNova(
     baseUrl?: string;
   } = {},
 ): Promise<SenseNovaCallResult> {
+  return callServerSenseNovaMessages([{ role: "user", content: prompt }], {
+    ...options,
+    responseFormat: { type: "json_object" },
+  });
+}
+
+type ChatMessage = {
+  role: "system" | "user" | "assistant";
+  content: string;
+};
+
+async function callServerSenseNovaMessages(
+  messages: ChatMessage[],
+  options: {
+    temperature?: number;
+    maxOutputTokens?: number;
+    timeoutMs?: number;
+    model?: string;
+    baseUrl?: string;
+    responseFormat?: { type: "json_object" };
+  } = {},
+): Promise<SenseNovaCallResult> {
   const model = options.model?.trim() || serverSenseNovaModel();
   const baseUrl = options.baseUrl?.trim() || serverSenseNovaBaseUrl();
   const apiKey = process.env.SENSENOVA_API_KEY?.trim();
@@ -107,8 +127,8 @@ export async function callServerSenseNova(
 
   const body = {
     model,
-    messages: [{ role: "user", content: prompt }],
-    response_format: { type: "json_object" },
+    messages,
+    ...(options.responseFormat ? { response_format: { type: "json_object" } } : {}),
     temperature: options.temperature ?? 0.4,
     max_tokens: resolveMaxTokens(options.maxOutputTokens),
   };
@@ -134,7 +154,8 @@ export async function callServerSenseNova(
         signal: AbortSignal.timeout(timeoutMs),
       });
     } catch (error) {
-      const msg = error instanceof Error ? redactSecret(error.message, apiKey) : "sensenova network error";
+      const msg =
+        error instanceof Error ? redactSecret(error.message, apiKey) : "sensenova network error";
       lastFailure = {
         ok: false,
         code: "network_error",
@@ -191,4 +212,151 @@ export async function callServerSenseNova(
   }
 
   return lastFailure;
+}
+
+function streamDeltaText(payload: unknown): string {
+  if (!payload || typeof payload !== "object") return "";
+  const choices = (payload as { choices?: unknown }).choices;
+  if (!Array.isArray(choices) || !choices.length) return "";
+  const delta = (choices[0] as { delta?: { content?: unknown } })?.delta?.content;
+  if (typeof delta === "string") return delta;
+  if (Array.isArray(delta)) {
+    return delta
+      .map((part) =>
+        part && typeof part === "object" && typeof (part as { text?: unknown }).text === "string"
+          ? (part as { text: string }).text
+          : "",
+      )
+      .join("");
+  }
+  return "";
+}
+
+export type SenseNovaStreamResult =
+  | { ok: true; text: string; model: string }
+  | { ok: false; code: SenseNovaCallErrorCode; status?: number; model: string; message: string };
+
+/** Rail output budget: raw-data looks are small, analysis gets more room to reason. */
+function outputTokensForEffort(effort?: "low" | "medium" | "high"): number {
+  if (effort === "low") return 700;
+  if (effort === "high") return 1600;
+  return 900;
+}
+
+/**
+ * Streaming chat completion for Rail. Server owns roles/model; deltas are surfaced to the
+ * caller as they arrive. The non-streaming JSON path above is unchanged for current callers.
+ */
+export async function callServerSenseNovaStream(
+  messages: ChatMessage[],
+  options: {
+    temperature?: number;
+    maxOutputTokens?: number;
+    timeoutMs?: number;
+    model?: string;
+    baseUrl?: string;
+    signal?: AbortSignal;
+    reasoningEffort?: "low" | "medium" | "high";
+    onDelta?: (text: string) => void;
+  } = {},
+): Promise<SenseNovaStreamResult> {
+  const model = options.model?.trim() || serverSenseNovaModel();
+  const baseUrl = options.baseUrl?.trim() || serverSenseNovaBaseUrl();
+  const apiKey = process.env.SENSENOVA_API_KEY?.trim();
+  if (!apiKey)
+    return { ok: false, code: "missing_key", model, message: "SENSENOVA_API_KEY missing" };
+
+  const controller = new AbortController();
+  const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const onExternalAbort = () => controller.abort();
+  options.signal?.addEventListener("abort", onExternalAbort, { once: true });
+  if (options.signal?.aborted) controller.abort();
+
+  try {
+    const response = await fetch(endpointForCompletions(baseUrl), {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify({
+        model,
+        messages,
+        stream: true,
+        temperature: options.temperature ?? 0.5,
+        max_tokens: resolveMaxTokens(
+          options.maxOutputTokens ?? outputTokensForEffort(options.reasoningEffort),
+        ),
+        ...(options.reasoningEffort ? { reasoning_effort: options.reasoningEffort } : {}),
+      }),
+      signal: controller.signal,
+    });
+
+    if (response.status === 429 || response.status === 503) {
+      return {
+        ok: false,
+        code: "rate_limited",
+        status: response.status,
+        model,
+        message: `sensenova ${response.status}`,
+      };
+    }
+    if (!response.ok || !response.body) {
+      return {
+        ok: false,
+        code: "provider_error",
+        status: response.status,
+        model,
+        message: `sensenova ${response.status}`,
+      };
+    }
+
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    let text = "";
+    let finished = false;
+    while (!finished) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split(/\r?\n/);
+      buffer = lines.pop() ?? "";
+      for (const line of lines) {
+        if (!line.startsWith("data:")) continue;
+        const data = line.slice(5).trim();
+        if (!data) continue;
+        if (data === "[DONE]") {
+          finished = true;
+          break;
+        }
+        let payload: unknown;
+        try {
+          payload = JSON.parse(data);
+        } catch {
+          continue;
+        }
+        const delta = streamDeltaText(payload);
+        if (!delta) continue;
+        text += delta;
+        options.onDelta?.(delta);
+      }
+    }
+    if (!text.trim()) {
+      return { ok: false, code: "empty_response", model, message: "sensenova stream empty" };
+    }
+    return { ok: true, text, model };
+  } catch (error) {
+    const message =
+      error instanceof Error && error.name === "AbortError"
+        ? "sensenova stream aborted"
+        : error instanceof Error
+          ? redactSecret(error.message, apiKey)
+          : "sensenova stream error";
+    return { ok: false, code: "network_error", model, message };
+  } finally {
+    clearTimeout(timer);
+    options.signal?.removeEventListener("abort", onExternalAbort);
+  }
 }

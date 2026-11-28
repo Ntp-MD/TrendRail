@@ -32,20 +32,39 @@ function summary(row: Record<string, unknown>): AnalysisSummary {
   };
 }
 
+export type AnalysesRead =
+  | { status: "ok"; value: AnalysisSummary[] }
+  | { status: "empty" }
+  | { status: "error" };
+
+/** Typed analysis list: absence and query failure stay distinguishable. */
+export async function readAnalysesResult(): Promise<AnalysesRead> {
+  if (appVariant() === "mockup") {
+    return { status: "ok", value: MOCK_ANALYSES.map((row) => summary(row)) };
+  }
+  try {
+    const workspaceId = await activeWorkspaceId();
+    if (!workspaceId) return { status: "empty" };
+    const { data, error } = await supabaseAdmin()
+      .from("analyses")
+      .select("id,current_revision,origin,updated_at")
+      .eq("workspace_id", workspaceId)
+      .order("updated_at", { ascending: false });
+    if (error) return { status: "error" };
+    if (!data?.length) return { status: "empty" };
+    return {
+      status: "ok",
+      value: (data ?? []).map((row) => summary(row as Record<string, unknown>)),
+    };
+  } catch {
+    return { status: "error" };
+  }
+}
+
 /** List analyses in the active workspace; mockup uses offline fixtures. */
 export async function listAnalyses(): Promise<AnalysisSummary[]> {
-  if (appVariant() === "mockup") {
-    return MOCK_ANALYSES.map((row) => summary(row));
-  }
-  const workspaceId = await activeWorkspaceId();
-  if (!workspaceId) return [];
-  const { data, error } = await supabaseAdmin()
-    .from("analyses")
-    .select("id,current_revision,origin,updated_at")
-    .eq("workspace_id", workspaceId)
-    .order("updated_at", { ascending: false });
-  if (error) return [];
-  return (data ?? []).map((row) => summary(row as Record<string, unknown>));
+  const result = await readAnalysesResult();
+  return result.status === "ok" ? result.value : [];
 }
 
 /** Open one revision by analysis ID; a foreign workspace cannot read it. */

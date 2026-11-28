@@ -53,8 +53,8 @@ export default async function LiveLayout({ children }: { children: ReactNode }) 
   // one batch: streaming them into the topbar after first paint re-wrapped its action row on
   // phones and pushed the page down (layout shift), so the shell renders complete instead.
   const countsPromise = getCounts().catch(() => ZERO_COUNTS);
-  const [toast, workspaceContext, counts, latestAt, usage, startProgress, lang] =
-    await Promise.all([
+  const [toast, workspaceContext, counts, latestAt, usage, startProgress, lang] = await Promise.all(
+    [
       readToast(),
       getWorkspaceContext(),
       countsPromise,
@@ -62,7 +62,8 @@ export default async function LiveLayout({ children }: { children: ReactNode }) 
       getWorkspaceUsage().catch(() => null),
       countsPromise.then((value) => getStartProgress(value.items > 0)),
       getLang(),
-    ]);
+    ],
+  );
   const workspaceSlots = workspaceSlotState({
     owned: workspaceContext.memberships.filter((membership) => membership.isOwner).length,
     shared: workspaceContext.memberships.filter((membership) => !membership.isOwner).length,
@@ -88,7 +89,11 @@ export default async function LiveLayout({ children }: { children: ReactNode }) 
   }`;
 
   return (
-    <QueueActivityProvider key={jobKey} initial={variant === "mockup" ? MOCK_QUEUE_ACTIVITY : null}>
+    <QueueActivityProvider
+      key={jobKey}
+      initial={variant === "mockup" ? MOCK_QUEUE_ACTIVITY : null}
+      showMonitor={variant === "mockup"}
+    >
       <link rel="stylesheet" href="/assets/css/user-menu.css" />
       {/* Route-group stylesheets load with the shell, before any page content. A page-owned
           <link> was discovered only when that page streamed, so its rules repainted content
@@ -101,7 +106,11 @@ export default async function LiveLayout({ children }: { children: ReactNode }) 
         Skip to content
       </a>
       <div className="app">
-        <Sidebar counts={counts} writable={showManagementLinks} />
+        <Sidebar
+          counts={counts}
+          writable={showManagementLinks}
+          lockAnalysis={variant !== "mockup"}
+        />
         <main className="main" id="top">
           <header className="topbar">
             <div className="topbar-heading">
@@ -156,7 +165,11 @@ export default async function LiveLayout({ children }: { children: ReactNode }) 
               )}
             </div>
           </header>
-          <MobileNav writable={showManagementLinks} collectionEntry={collectionEntry} />
+          <MobileNav
+            writable={showManagementLinks}
+            collectionEntry={collectionEntry}
+            lockAnalysis={variant !== "mockup"}
+          />
           <ToastHost toast={toast} />
           <Onboarding accountId={accountId ?? workspaceContext.accountId} />
           <div id="live-content" tabIndex={-1}>

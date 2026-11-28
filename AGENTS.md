@@ -1,90 +1,92 @@
-# TrendRail — agent instructions
+# TrendRail — Agent Instructions
 
-## Highest priority rule for feature development and UX/UI
+## 1. Non-Negotiable Rules & Boundaries
 
-- **Mockup (`http://localhost:3000`)** is the required environment for presenting the full product, previewing the overall UX/UI, and conducting UX/UI audits. Demonstrate each feature with fixed showcase data. Controls may navigate between predefined states. Disable controls that would otherwise run a real operation.
-- **Every new feature needs a mockup update.** When proposing a feature, describe the fixture data and interactions that will demonstrate it. Include them when implementing the feature. If the update is deferred, remind the owner in the handoff and identify exactly what still needs to be added.
-- **Local Prod (`http://localhost:3001`)** is where features are developed and manually tested with production authentication, configuration, and the same database as `https://trendrail.vercel.app/`. Get owner authorization before testing a write to that database. Keep feature changes local until the owner explicitly approves deployment. This includes pushing to `main`, which triggers deployment.
+- **Single working tree on `main`:** Work on `main` only. Never create, switch to, or work in a git worktree, and never move the session to another directory. Keep all changes in the repo root; this overrides any workflow that isolates work in branches or worktrees.
+- **No unauthorized production writes:** Never write to the production database without explicit owner authorization.
+- **No unauthorized deployments:** Keep all feature changes local until the owner explicitly approves deployment, including pushing to `main` (which triggers deployment).
+- **Fail closed:** Always fail closed on identity, workspace membership, and scope.
+- **Variant boundaries:** Prod is the only writable variant. Mockup never calls Supabase or the backend. Live stays retired except `/api/health`.
 
-## Design for busy business owners
+## 2. Environments & Feature Workflow
 
-Design for owners and small teams at small and medium-sized businesses who have little time to gather business information. Judge a feature by how much work it saves them on a specific question.
+Run Mockup and Local Prod as separate processes on their own ports—both can run at once. An internal rewrite maps `/` to `/live`, while in-app links still point to `/live/*`. There is no `/mock` proxy and no path-based variant.
 
-- Start with a question an owner would ask in their own words, such as “Which nearby lunch offers cost less than ours?” Use familiar business terms in headings, filters, and buttons.
-- Reuse the workspace's confirmed details and selected records. Ask for input only when it affects the result. Keep advanced settings available on demand.
-- Lead with the answer the evidence supports. Keep the source, date, and any limitation easy to find. When evidence is missing, say what is still unknown.
-- During a mockup review, follow one realistic question from the first screen to the result. Check whether a first-time owner can find where to start, understand the result, and verify its source without coaching. Flag repeated entry, unexplained terms, and choices the owner has no basis to make.
+- **Mockup (`http://localhost:3000` / `http://127.0.0.1:3000`):** Run via `npm run dev:mockup`. Required for presenting the full product, previewing UX/UI, and conducting UX/UI audits. Uses fixed showcase data with no Supabase or backend calls. Controls may switch between predefined states; disable controls that would trigger real operations.
+- **Mockup update rule:** Every new feature requires a mockup update. Describe the fixture data and interactions when proposing a feature, and include them during implementation. If deferred, explicitly state what is still missing in the handoff.
+- **Local Prod (`http://localhost:3001` / `http://127.0.0.1:3001`):** Run via `npm run dev:prod -- 3001`. Uses root `.env.local`, production authentication, and the same database as `https://trendrail.vercel.app/`. Use this for development and manual testing, with owner approval before any DB write.
+- **Supabase setup:** Supabase Auth redirect URLs must match the exact host—allow `http://localhost:3001/auth/callback` and, if accessed by IP, `http://127.0.0.1:3001/auth/callback`. Supabase CLI may be used to integrate SQL for features.
 
-## Browser tool
+## 3. Product & UX Design Principles
 
-`obscura` is the browser tool for headless browsing, screenshots, CDP, MCP, and scraping. Its CLI is on PATH at `%LOCALAPPDATA%\Programs\obscura`.
+Design for busy SMB owners and small teams with little time to gather business information. Judge every feature by how much work it saves them on a specific question.
 
-## Hard rules
+- **Start with the owner's question:** Frame flows around how an owner asks it (e.g., “Which nearby lunch offers cost less than ours?”). Use plain business terms in headings, filters, and buttons.
+- **Minimize input:** Reuse confirmed workspace details and selected records. Ask for input only when it changes the result, and keep advanced settings on demand.
+- **Lead with evidence:** Show the supported answer first, with source, date, and limitations easy to find. When evidence is missing, state what is still unknown.
+- **Mockup review walkthrough:** Trace one realistic question from the first screen to the final result. Verify that a first-time owner can find where to start, understand the answer, and check its source without coaching. Flag repeated entry, unexplained terms, and choices the owner has no basis to make.
 
-- Work on `main` only. Never create, switch to, or work in a git worktree, and never move the session to another directory. Keep all changes in the single working tree at the repo root; this overrides any workflow that isolates work in a branch or worktree.
-- Shared stylesheets (`variables`, `base`, `component`, `layout`, `cookie`) mount only in `apps/web/app/layout.tsx`. Never add these `<link rel="stylesheet">` tags to a page or route layout: React unmounts them on client navigation, leaving a frame with browser-default body margin and no flex rules, a full-page layout shift. `tests/node/css_loading.test.cjs` enforces this.
-- Follow the layered CSS cascade order (`@layer reset, components, layout, scoped;` declared in `base.css`). Place shared semantic classes in `component.css`, shell/layout classes in `layout.css`, and route-scoped rules inside `@layer scoped` in their route stylesheet. Never redefine a shared semantic class as a top-level selector inside a scoped stylesheet, never use `!important`, never hardcode numeric `z-index` (use `--z-layer-*`), and never write static layout/spacing inline `style={{...}}`.
-- Parents own element spacing via `display: flex` (`flex-direction: row | column`) or `grid` with `gap` using `--gap-*` / `--space-*` tokens; never push siblings apart with outer child margins or rely on browser UA margins (`base.css` resets block HTML tag margins). Reuse shared primitives (`.stack`, `.cluster`, `.action-row`, `.field-stack`, `.fieldset-stack`, `.card`, `.card-section`). `tests/node/html_css_architecture.test.cjs` enforces this.
-- Keep semantic HTML intact across TSX (`<header>`, `<main>`, `<nav>`, `<section>`, `<article>`, `<aside>`, unbroken `h1` → `h2` → `h3` → `h4` hierarchy, and an explicit `type=` on every `<button>`).
+## 4. UI, HTML & CSS Architecture
 
-- UI conventions html/css Cascade and layers: reset -> components -> layout -> scoped styles. A shared semantic class lives in a shared stylesheet, a subsystem-shared class in the subsystem stylesheet, a single-component class in its scoped style. Never redefine a shared class as a top-level block in a scoped style, never !important, never a hardcoded z-index (use --z-layer-\*), never a static inline style="..."
+Enforced by `tests/node/css_loading.test.cjs` and `tests/node/html_css_architecture.test.cjs`.
 
-## Project map
+- **Global stylesheet mounting:** Mount shared stylesheets (`variables`, `base`, `component`, `layout`, `cookie`) only in `apps/web/app/layout.tsx`. Never add these `<link rel="stylesheet">` tags to a page or route layout—React unmounts them during client navigation, causing default body margins, missing flex rules, and full-page layout shifts.
+- **Strict cascade layers:** Follow `@layer reset, components, layout, scoped;` (declared in `base.css`):
+  - Shared semantic classes live in `component.css`.
+  - Shell and layout classes live in `layout.css`.
+  - Subsystem-shared classes live in their subsystem stylesheet.
+  - Route-specific or single-component rules live inside `@layer scoped` in their own stylesheet.
+- **Forbidden CSS patterns:** Never redefine a shared semantic class as a top-level selector inside a scoped stylesheet. Never use `!important`. Never hardcode numeric `z-index` values (use `--z-layer-*`). Never write static layout or spacing inline styles (`style={{...}}` or `style="..."`).
+- **Parent-owned spacing:** Parents control child spacing via `display: flex` (`flex-direction: row | column`) or `grid` with `gap` using `--gap-*` / `--space-*` tokens. Never push siblings apart with outer child margins or rely on UA margins (`base.css` resets block margins). Reuse shared primitives: `.stack`, `.cluster`, `.action-row`, `.field-stack`, `.fieldset-stack`, `.card`, `.card-section`.
+- **Symmetric padding only:** Never apply padding to only 1 side or 3 sides—avoid single-side properties (`padding-top`, `padding-right`, `padding-bottom`, `padding-left`, `padding-block-start/end`, `padding-inline-start/end`), 3-value shorthand (`padding: <top> <x> <bottom>`), or 4-value shorthand that pads only 1 or 3 sides. Keep padding symmetric: uniform on all 4 sides (`padding: <token>`) or paired by axis (`padding: <y> <x>`, `padding-block`, `padding-inline`). Use parent `gap` rather than one-sided padding to separate elements.
+- **Semantic HTML in TSX:** Preserve `<header>`, `<main>`, `<nav>`, `<section>`, `<article>`, `<aside>`, an unbroken `h1` → `h2` → `h3` → `h4` heading hierarchy, and an explicit `type=` attribute on every `<button>`.
 
-- `apps/web/`: Next.js App Router and three deployment variants.
-- `backend/`: Python API, legacy services, and collector framework. The Python worker runs `collect` jobs locally.
-- `apps/worker/`: legacy `fetch` and `refresh_views` jobs.
-- `legacy/`: static UI still served by the Python API. Keep it unless the owner requests removal. Both UIs use the same CSS from `apps/web/public/assets/css`, served to legacy at `/assets/css`; legacy-only selectors live in that shared CSS.
-- `supabase/migrations/`: append-only schema history. `data/` and `sessions/` are local, ignored runtime data; never commit them or edit generated build output.
+## 5. Project Map
 
-## Boundaries
+- `apps/web/`: Next.js App Router and the three deployment variants.
+- `backend/`: Python API, legacy services, and collector framework (Python worker runs `collect` jobs locally).
+- `apps/worker/`: Legacy `fetch` and `refresh_views` jobs.
+- `supabase/migrations/`: Append-only schema history.
+- `data/` and `sessions/`: Local, ignored runtime data. Never commit them or edit generated build output.
 
-Fail closed on identity, workspace membership, and scope. Prod is the only writable variant; mockup never calls Supabase; live stays retired except `/api/health`.
+## 6. Browser Automation (`obscura`)
 
-## Local development
+Use `obscura` (on PATH at `%LOCALAPPDATA%\Programs\obscura`) for headless browsing, screenshots, scraping, CDP, and MCP.
 
-Run the fixture mockup and the production-backed app as separate processes:
+- **Isolation:** Always run in a fresh headless process; never attach to the owner's browser or profile.
+- **Common commands:**
+  - Fetch/inspect: `obscura fetch <url> --allow-private-network --screenshot <file>` (supports `--eval` and `--dump`; `--allow-private-network` is required for local dev servers).
+  - Scraping: `obscura scrape ... --format json`.
+  - CDP / MCP: `obscura serve --port 9222` and `obscura mcp`.
+- **Screenshot hygiene:** Clear old PNGs from `screenshots/` before each audit and cite only current-run captures.
 
-- `npm run dev:mockup` — fixture dashboard on `http://127.0.0.1:3000/`, no Supabase and no backend calls.
-- `npm run dev:prod -- 3001` — authenticated app on `http://127.0.0.1:3001/` using root `.env.local`; writes affect the configured database.
+## 7. Verification & Handoff
 
-Both can run at once on their own ports. An internal rewrite maps `/` to `/live`; in-app links still point to `/live/*`. There is no `/mock` proxy and no path-based variant.
+Run only the checks touched by your change and report any failures or skips. Automated tests must use fixtures and local adapters only (keep the forced local adapter in `tests/python/test_core.py`). Keep the Python Playwright e2e suite as-is (`python -m unittest discover -s e2e -v`).
 
-Supabase Auth must allow `http://localhost:3001/auth/callback`. If the app is opened via `127.0.0.1`, allow `http://127.0.0.1:3001/auth/callback` too — redirect URLs must match exactly. Supabase CLI may be used to integrate SQL for features.
+- **Python:** `python -m unittest discover -s tests/python`, then `python -m py_compile backend/server.py backend/db.py backend/playwright_login.py`.
+- **Web:** `npx tsc --noEmit -p apps/web/tsconfig.json`.
+- **Worker:** `npm run typecheck`.
+- **Node fixtures:** `node --test tests/node/*.test.cjs`.
+- **Build config or shared types:** `npm run build`.
+- **UI or API:** Smoke-test affected routes and variants with fixtures or disposable local data (never write to prod without approval).
+- **i18n:** Verify both languages using the language switch.
+- **Mockup:** Update preview fixtures and run `npm run audit:mockup`.
+- **Docs:** Confirm modified relative links resolve.
+- **Lint & format:** Run Biome/Ruff on touched files only. CI runs `npm run lint` and `npm run format:check`—let Linux CI decide whole-tree formatting since Windows CRLF creates noise.
 
-## Verification
+**Handoff report must include:** what changed, exact checks run with results, owner actions needed, and anything left unfinished (including deferred mockup updates).
 
-Run the checks the change touches and report any failures or skips. Automated tests use only fixtures and local adapters. The forced local adapter stays in `tests/python/test_core.py`.
+## 8. Engineering & Documentation Standards
 
-Pick the checks by what changed:
-
-- Python — `python -m unittest discover -s tests/python`, then `python -m py_compile backend/server.py backend/db.py backend/playwright_login.py`.
-- Web — `npx tsc --noEmit -p apps/web/tsconfig.json`.
-- Worker — `npm run typecheck`.
-- Node fixtures — `node --test tests/node/*.test.cjs`.
-- Build config or shared types — `npm run build`.
-- UI or API — smoke affected routes and variants with fixtures or disposable local data; never write to prod without authorization.
-- i18n — check both languages through the language switch.
-- Mockup — update the preview fixture and run `npm run audit:mockup`.
-- Docs — confirm changed relative links resolve.
-
-Browser checks use `obscura` (on PATH): `obscura fetch <url> --allow-private-network --screenshot <file>`, `--eval`, `--dump`. Use a fresh process; never attach to the owner's browser or profile. Local dev servers need `--allow-private-network`. `obscura scrape ... --format json`, `obscura serve --port 9222`, and `obscura mcp` cover scraping, CDP, and MCP. Clear old PNGs from `screenshots/` before each audit and cite only current-run captures. Keep the Python Playwright e2e suite as-is (`python -m unittest discover -s e2e -v`).
-
-Run Biome/Ruff lint and format on touched files. CI runs `npm run lint` and `npm run format:check`; Windows CRLF creates whole-tree noise, so let Linux CI decide.
-
-Report what changed, the exact checks and results, owner action needed, and what's unfinished.
-
-## Engineering mindset
-
-- Efficiency — make the smallest correct change. Reuse existing modules, tokens, and data before adding new ones.
-- Normalization — keep one source of truth per fact. Generate duplicated constants between runtime and SQL from one spec; never hand-maintain parallel lists.
-- Performance serving — keep first paint stable. Reserve layout and image boxes, prefer server rendering over client work, and run browser checks headless off the owner's session.
-- Clean code — name by purpose, keep one job per function, remove dead paths, and add no speculative abstraction.
-- Best practice — follow each ecosystem's conventions and the committed design system. Verify with the project's checks before reporting done.
-
-## Docs
-
-- Repository code and reviewed docs remain authoritative.
-- Keep `docs/superpowers/plans/` for features queued for implementation or currently being built. Remove plans and specs when delivery is verified or the feature is shelved. Keep reactivation conditions in the relevant operating guide. Write generated research reports under the ignored `data/reports/` directory.
-- Do not write tables in `.md` files. Use prose and lists instead.
-- Write all `.md` files in English only.
+- **Efficiency:** Make the smallest correct change. Reuse existing modules, tokens, and data before adding new ones.
+- **Normalization:** Maintain one source of truth per fact. Generate duplicated runtime/SQL constants from a single spec; never hand-maintain parallel lists.
+- **Performance:** Keep first paint stable by reserving layout and image boxes, preferring server rendering over client work, and running browser checks headless off the owner's session.
+- **Clean code:** Name by purpose, keep one job per function, remove dead paths, and avoid speculative abstraction.
+- **Best practice:** Follow each ecosystem's conventions and the committed design system; verify with project checks before reporting done.
+- **Documentation rules:**
+  - Repository code and reviewed docs are authoritative.
+  - Use `docs/superpowers/plans/` only for queued or in-progress features; remove plans and specs once verified or shelved, keeping reactivation conditions in the relevant operating guide.
+  - Write generated research reports to the ignored `data/reports/` directory.
+  - Never use tables in `.md` files—use prose and lists only.
+  - Write all `.md` files in English only.

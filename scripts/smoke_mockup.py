@@ -17,6 +17,7 @@ from urllib.parse import urlsplit
 PAGES = [
     ("/live", "#page-overview", "153"),
     ("/live/items", "#page-items", None),
+    ("/live/monitor", "#page-monitor", "THB 89"),
     ("/live/analysis", "#page-analysis", None),
     ("/live/ads", "#page-ads", None),
     ("/live/plan", "#page-plan", None),
@@ -78,6 +79,26 @@ def run(base: str, out: Path) -> list[str]:
                 print(f"ok {path}")
             except Exception as exc:  # noqa: BLE001
                 errors.append(f"{path}: {exc}")
+
+        try:
+            page.goto(base + "/live", wait_until="domcontentloaded")
+            page.locator(".rail-launcher").wait_for(state="visible", timeout=10_000)
+            page.wait_for_timeout(800)
+            for _ in range(4):
+                if page.locator(".rail-panel").is_visible():
+                    break
+                page.locator(".rail-launcher").click()
+                page.wait_for_timeout(900)
+            page.locator(".rail-panel").wait_for(state="visible", timeout=5_000)
+            page.locator(".rail-panel .rail-chip").first.click()
+            page.wait_for_timeout(1200)
+            if "Raily" not in page.content():
+                errors.append("rail: panel content missing")
+            page.screenshot(path=str(out / "rail-chat.png"), full_page=False)
+            print("ok rail panel")
+        except Exception as exc:  # noqa: BLE001
+            errors.append(f"rail: {exc}")
+
         ctx.close()
         browser.close()
 

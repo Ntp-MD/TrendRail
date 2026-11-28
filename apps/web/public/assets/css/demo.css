@@ -14,8 +14,7 @@
   align-items: center;
   justify-content: center;
   gap: var(--space-1h);
-  padding-top: 14px;
-  border-top: 1px dashed var(--line);
+  padding-block: 14px;
   color: var(--muted-2);
   font-size: var(--fs-meta);
 }

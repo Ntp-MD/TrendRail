@@ -7,20 +7,29 @@ import { trTemplate } from "@/lib/i18n";
 export type QueueActivity = { count: number; running: boolean };
 const Activity = createContext<QueueActivity | null>(null);
 const Update = createContext<(value: QueueActivity | null) => void>(() => {});
+const ShowMonitor = createContext(false);
 
 export function QueueActivityProvider({
   initial,
+  showMonitor = false,
   children,
 }: {
   initial: QueueActivity | null;
+  showMonitor?: boolean;
   children: ReactNode;
 }) {
   const [activity, setActivity] = useState(initial);
   return (
-    <Update.Provider value={setActivity}>
-      <Activity.Provider value={activity}>{children}</Activity.Provider>
-    </Update.Provider>
+    <ShowMonitor.Provider value={showMonitor}>
+      <Update.Provider value={setActivity}>
+        <Activity.Provider value={activity}>{children}</Activity.Provider>
+      </Update.Provider>
+    </ShowMonitor.Provider>
   );
+}
+
+export function useShowMonitor() {
+  return useContext(ShowMonitor);
 }
 
 export function useUpdateQueueActivity() {

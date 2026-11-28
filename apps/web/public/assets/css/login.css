@@ -81,8 +81,7 @@
   justify-content: space-between;
   gap: var(--space-4);
   margin-top: auto;
-  padding-top: 18px;
-  border-top: 1px solid var(--brand-panel-line);
+  padding-block: 18px;
   color: var(--brand-panel-foot);
   font-size: var(--fs-micro);
   font-weight: 600;
@@ -122,20 +121,19 @@
   width: 100%;
   height: 46px;
   padding: 0 13px;
-  border: 1px solid var(--line);
   border-radius: var(--radius-toast);
-  background: var(--panel);
+  background: var(--input-bg);
   color: var(--text);
   font-size: var(--fs-section);
 }
 .login-form input::placeholder { color: var(--muted-2); }
-.login-form input:focus-visible { border-color: var(--link); outline: 2px solid var(--link); outline-offset: 1px; }
+.login-form input:focus-visible { box-shadow: var(--ring); }
 .login-form input:-webkit-autofill, .login-form input:-webkit-autofill:hover, .login-form input:-webkit-autofill:focus {
   -webkit-text-fill-color: var(--text);
   -webkit-box-shadow: 0 0 0 1000px var(--panel) inset;
   box-shadow: 0 0 0 1000px var(--panel) inset;
 }
-.login-form .btn { width: 100%; min-height: 46px; margin-top: 2px; justify-content: center; }
+.login-form .btn { width: 100%; min-height: 46px; justify-content: center; }
 .google-signin-btn {
   display: flex;
   align-items: center;
@@ -144,38 +142,33 @@
   width: 100%;
   min-height: 46px;
   padding: 0 14px;
-  border: 1px solid var(--line);
   border-radius: var(--radius-toast);
-  background: var(--panel);
+  background: var(--panel-2);
   color: var(--text);
   font-size: var(--fs-meta);
   font-weight: 600;
   cursor: pointer;
-  transition: background var(--dur-control) ease, border-color var(--dur-control) ease, box-shadow var(--dur-control) ease, transform var(--dur-control) ease;
+  transition: background var(--dur-control) ease, box-shadow var(--dur-control) ease, transform var(--dur-control) ease;
 }
 .google-signin-btn:hover {
-  border-color: var(--muted-2);
   background: var(--panel-2);
   box-shadow: 0 6px 18px rgba(15, 23, 42, 0.08);
   transform: translateY(-1px);
 }
 .google-signin-btn:active { transform: translateY(0); }
-.google-signin-btn:focus-visible { border-color: var(--link); outline: 2px solid var(--link); outline-offset: 1px; }
+.google-signin-btn:focus-visible { box-shadow: var(--ring); }
 .google-signin-btn svg { flex: 0 0 18px; width: 18px; height: 18px; }
 .login-alert {
   padding: 11px 13px;
-  border: 1px solid transparent;
   border-radius: var(--radius-toast);
   font-size: var(--fs-meta);
   line-height: var(--lh-body);
 }
 .login-alert-ok {
-  border-color: var(--brand-soft-hover);
   background: var(--brand-alert-bg);
   color: var(--brand-ink);
 }
 .login-alert-err {
-  border-color: var(--danger-border);
   background: var(--danger-alert-bg);
   color: var(--danger-ink-strong);
 }
@@ -204,7 +197,6 @@
   gap: var(--space-1h);
   margin: 0;
   padding: 12px 14px;
-  border: 1px solid var(--line);
   border-radius: var(--radius-toast);
   background: var(--panel-2);
   font-size: var(--fs-meta);
@@ -213,7 +205,7 @@
   display: grid;
   gap: var(--space-1h);
   margin: 0;
-  padding-left: 20px;
+  padding-inline: 20px;
   font-size: var(--fs-meta);
 }
 .pairing-steps li { line-height: var(--lh-body); }
@@ -234,8 +226,8 @@
   content: "";
   width: 6px;
   height: 6px;
-  border-right: 1.5px solid currentColor;
-  border-bottom: 1.5px solid currentColor;
+  background: currentColor;
+  clip-path: polygon(0 20%, 20% 0, 50% 30%, 80% 0, 100% 20%, 50% 70%);
   transform: rotate(-45deg);
   transition: transform var(--dur-fast) ease;
 }
@@ -251,7 +243,7 @@
 }
 .login-foot-links { display: flex; justify-content: center; gap: var(--space-4); margin: 0; }
 .login-back:hover { color: var(--text); text-decoration: underline; }
-[data-theme="dark"] .login-alert-ok { border-color: #14532d; background: rgba(34, 197, 94, 0.1); color: var(--brand-ink); }
+[data-theme="dark"] .login-alert-ok { background: rgba(34, 197, 94, 0.1); color: var(--brand-ink); }
 .password-field { position: relative; display: block; }
 .password-field input { padding-right: 46px; }
 .password-toggle {
@@ -263,14 +255,13 @@
   justify-content: center;
   width: 34px;
   height: 34px;
-  border: 0;
   border-radius: var(--radius-btn);
   background: transparent;
   cursor: pointer;
   transform: translateY(-50%);
 }
 .password-toggle:hover { background: var(--panel-2); color: var(--text); }
-.password-toggle:focus-visible { outline: 2px solid var(--link); outline-offset: 1px; }
+.password-toggle:focus-visible { box-shadow: var(--ring); }
 .password-toggle svg { width: 18px; height: 18px; }
 .login-topbar {
   position: static;

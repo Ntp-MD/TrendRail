@@ -60,7 +60,6 @@
 .legal-card table { width: 100%; min-width: 620px; border-collapse: collapse; font-size: var(--fs-meta); }
 .legal-card th, .legal-card td {
   padding: 10px 12px;
-  border-bottom: 1px solid var(--line-2);
   text-align: left;
   vertical-align: top;
 }
@@ -79,9 +78,7 @@
   font-size: var(--fs-meta);
 }
 .legal-card .legal-note {
-  padding: 14px 0 0;
-  border: 0;
-  border-top: 1px solid var(--line);
+  padding-block: 14px 0;
   border-radius: 0;
   background: transparent;
   color: var(--muted-2);

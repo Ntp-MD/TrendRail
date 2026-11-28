@@ -13,6 +13,7 @@
   --action:var(--brand-dark);
   --action-hover:#116232;
   --on-action:#ffffff;
+  --avatar-bg:#a16207;
   --accent:#0891b2;
   --danger:#dc2626;
   --warning:#ffb800;
@@ -129,7 +130,7 @@
   --link:#15803d;
   --side-active-bg:#dcfce7;
   --side-active-text:#15803d;
-  --input-bg:#ffffff;
+  --input-bg:#f1f5f9;
   --donut-track:#f1f5f9;
   --row-green:rgba(34,197,94,.10);
   --row-yellow:rgba(251,191,36,.14);
@@ -157,6 +158,7 @@
   --toggle-bg-hover:#94a3b8;
   --badge-active-bg:rgba(255,255,255,.65);
   --shadow-card-lg:0 28px 70px rgba(15,23,42,.12);
+  --shadow-card:0 1px 3px rgba(15,23,42,.07);
   --src-youtube:#ff0033;
   --src-gnews:#2f6bff;
   --src-tiktok:#111827;
@@ -217,6 +219,7 @@
   --shadow-lg:0 12px 40px rgba(0,0,0,.45);
   --shadow-hover:0 10px 28px rgba(0,0,0,.5);
   --shadow-card-lg:0 28px 70px rgba(0,0,0,.35);
+  --shadow-card:0 1px 3px rgba(0,0,0,.45);
   --ring:0 0 0 3px rgba(74,222,128,.28);
   --selection:rgba(34,197,94,.32);
   --scroll-thumb:#3a4157;

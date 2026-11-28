@@ -11,6 +11,7 @@ const TITLES: [string, string][] = [
   ["/live/ideas", "ไอเดียคอนเทนต์"],
   ["/live/plan", "แผนคอนเทนต์"],
   ["/live/items", "รายการทั้งหมด"],
+  ["/live/monitor", "ติดตามราคา"],
   ["/live/analysis", "พื้นที่ทำงานวิเคราะห์"],
   ["/live/archive", "คลังเก็บ"],
   ["/live/ads", "โฆษณา"],

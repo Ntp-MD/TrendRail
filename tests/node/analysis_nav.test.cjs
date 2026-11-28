@@ -1,5 +1,5 @@
-// Analysis is a shipped workspace. Both navigation surfaces must expose a real
-// /live/analysis link instead of a disabled padlock button.
+// Analysis stays reachable in the mockup, but prod/live lock the menu row.
+// Both navigation surfaces must keep the real /live/analysis destination.
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -20,7 +20,9 @@ for (const [name, source] of [
   test(`${name} exposes a real Analysis link in the Research group`, () => {
     assert.match(source, new RegExp(`href:\\s*"${ROUTE}"`));
     assert.match(source, new RegExp(`label:\\s*"${LABEL}"`));
-    assert.doesNotMatch(source, /LockedAnalysisLink/);
+    assert.match(source, /lockAnalysis && item\.href === "\/live\/analysis"/);
+    assert.match(source, /<LockedAnalysisLink/);
+    assert.match(source, /<NavLink|<Link/);
   });
 }
 

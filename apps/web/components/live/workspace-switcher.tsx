@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import { selectWorkspace } from "@/app/live/(shell)/workspace-actions";
 import { createOwnedWorkspace } from "@/app/live/(shell)/workspace-admin-actions";
 import { useT } from "@/components/i18n/language-provider";
@@ -23,6 +23,15 @@ export function WorkspaceSwitcher({
   const pathname = usePathname();
   const active = memberships.find((membership) => membership.workspaceId === activeId);
   const createInput = useRef<HTMLInputElement>(null);
+  const previousActive = useRef(activeId);
+
+  // Rail keeps one scoped conversation; after the server action redirect lands on the new
+  // workspace, notify it so cached private messages are wiped before the next question.
+  useEffect(() => {
+    if (previousActive.current === activeId) return;
+    previousActive.current = activeId;
+    window.dispatchEvent(new Event("trendrail-scope-change"));
+  }, [activeId]);
 
   // Thread-style create: opening the menu focuses the name field, so it's type-a-name +
   // Enter — no extra click into the input.

@@ -102,7 +102,10 @@ test("layout resolves computed progress before paint and passes it to the dialog
   assert.match(src, /countsPromise = getCounts\(\)\.catch\(\(\) => ZERO_COUNTS\)/);
   assert.match(src, /getStartProgress\(value\.items > 0\)/);
   assert.match(src, /<GetStartedButton progress=\{startProgress\} \/>/);
-  assert.match(src, /<Sidebar counts=\{counts\} writable=\{showManagementLinks\} \/>/);
+  assert.match(
+      src,
+      /<Sidebar\s+counts=\{counts\}\s+writable=\{showManagementLinks\}\s+lockAnalysis=\{variant !== "mockup"\}\s+\/>/,
+    );
   assert.doesNotMatch(src, /ShellGetStarted/);
 });
 

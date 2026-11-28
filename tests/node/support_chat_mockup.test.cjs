@@ -1,0 +1,270 @@
+// Rail support chat: mockup fixture coverage, shell wiring, and abuse guardrails.
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const Module = require("node:module");
+const path = require("node:path");
+const test = require("node:test");
+const ts = require("typescript");
+
+const root = path.resolve(__dirname, "..", "..");
+const web = path.join(root, "apps/web");
+
+function read(rel) {
+  return fs.readFileSync(path.join(web, rel), "utf8");
+}
+
+function loadTs(filename) {
+  const source = fs.readFileSync(filename, "utf8");
+  const compiled = ts.transpileModule(source, {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  }).outputText;
+  const loaded = new Module(filename, module);
+  loaded.filename = filename;
+  loaded.paths = module.paths;
+  loaded.require = (id) => {
+    if (id === "server-only") return {};
+    if (id.startsWith("@/")) return loadTs(path.join(web, `${id.slice(2)}.ts`));
+    if (id.startsWith(".")) return loadTs(path.resolve(path.dirname(filename), `${id}.ts`));
+    return require(id);
+  };
+  loaded._compile(compiled, filename);
+  return loaded.exports;
+}
+
+const preview = loadTs(path.join(web, "lib/rail/preview.ts"));
+const demo = loadTs(path.join(web, "lib/rail/demo.ts"));
+
+test("mockup demo never shows workspace cards to a guest", () => {
+  const guestPromo = demo.demoReply({
+    message: "Any lunch promotion worth matching this week?",
+    mode: "guest",
+    scenario: "normal",
+    workspace: "a",
+    pathname: "/live",
+    uiLang: "en",
+  });
+  assert.equal(
+    guestPromo.some((step) => step.event.type === "workspace_card"),
+    false,
+    "guest promo must not read workspace facts",
+  );
+  assert.equal(
+    guestPromo.some(
+      (step) =>
+        step.event.type === "actions" &&
+        step.event.actions.some((action) => action.kind === "sign_in"),
+    ),
+    true,
+    "guest promo offers sign-in to see collected records",
+  );
+
+  const guestData = demo.demoReply({
+    message: "What data did we collect?",
+    mode: "guest",
+    scenario: "normal",
+    workspace: "a",
+    pathname: "/live",
+    uiLang: "en",
+  });
+  assert.equal(
+    guestData.some((step) => step.event.type === "workspace_card"),
+    false,
+    "guest data question must not leak collected records",
+  );
+  assert.equal(
+    guestData.some(
+      (step) =>
+        step.event.type === "actions" &&
+        step.event.actions.some((action) => action.kind === "sign_in"),
+    ),
+    true,
+  );
+
+  const goalQuestion = demo.demoReply({
+    message: "What goal did we set?",
+    mode: "member",
+    scenario: "normal",
+    workspace: "a",
+    pathname: "/live",
+    uiLang: "en",
+  });
+  assert.equal(
+    goalQuestion.some((step) => step.event.type === "workspace_card"),
+    false,
+    "goal questions must not render a workspace fact card",
+  );
+  assert.equal(
+    goalQuestion.some(
+      (step) =>
+        step.event.type === "delta" &&
+        /raw data|collected data|ข้อมูลดิบ/i.test(step.event.text),
+    ),
+    true,
+    "goal questions get the raw-data boundary reply",
+  );
+});
+
+test("member demo shows collected records and the corrected Asok week", () => {
+  const memberData = demo.demoReply({
+    message: "What data did we collect?",
+    mode: "member",
+    scenario: "normal",
+    workspace: "a",
+    pathname: "/live",
+    uiLang: "en",
+  });
+  const cards = memberData
+    .filter((step) => step.event.type === "workspace_card")
+    .map((step) => step.event.card);
+  assert.equal(cards.length, 1);
+  assert.equal(cards[0].kind, "items");
+  assert.match(cards[0].bodyEn, /collected/i);
+  const correction = demo.demoReply({
+    message: "I meant the Asok branch next week",
+    mode: "member",
+    scenario: "normal",
+    workspace: "a",
+    pathname: "/live",
+    uiLang: "en",
+  });
+  const sources = correction
+    .filter((step) => step.event.type === "web_sources")
+    .flatMap((step) => step.event.sources);
+  assert.equal(sources.length, 1);
+  assert.match(sources[0].title, /Siam Kitchen/);
+  assert.match(sources[0].title, /189/);
+  assert.match(sources[0].url, /asok/);
+});
+
+test("mockup fixture covers every review state with fixed data", () => {
+  const data = preview.MOCK_RAIL_CHAT;
+  assert.ok(data.workspace.name);
+  assert.ok(data.records.items > 0);
+  assert.ok(data.records.latest.length > 0);
+  assert.ok(data.workspace.profileHref.includes("#business-profile"));
+  assert.ok(data.offers.length >= 2);
+  for (const offer of data.offers) {
+    assert.ok(offer.shop && offer.price && offer.source.url && offer.source.publishedAt);
+  }
+  assert.ok(data.offers.some((offer) => offer.validUntil === "2026-11-30"));
+  assert.ok(data.expiredOffer.validUntil < "2026-11-28");
+  assert.ok(data.caption.en.length > 20 && data.caption.th.length > 20);
+  assert.ok(data.shortCaption.en.length < data.caption.en.length);
+  assert.ok(data.searchFailure.detailEn.length > 0);
+  assert.ok(data.outage.detailEn.length > 0);
+  assert.ok(data.secondWorkspace.records.items !== data.records.items);
+});
+
+test("mockup starter and follow-up chips stay within product destinations", () => {
+  const productMap = loadTs(path.join(web, "lib/rail/product-map.ts"));
+  for (const chip of preview.MOCK_RAIL_CHAT.starterChips) {
+    assert.ok(chip.promptTh && chip.promptEn);
+  }
+  for (const route of ["/login", "/live", "/live/analysis", "/live/plan", "/live/settings"]) {
+    const mapper = productMap.railStarterChips(route, "member");
+    assert.ok(mapper.length <= 2, `${route} offers at most two starters`);
+  }
+  const hrefs = [
+    preview.MOCK_RAIL_CHAT.workspace.profileHref,
+    ...preview.MOCK_RAIL_CHAT.actions.map((action) => action.href),
+  ];
+  for (const href of hrefs) {
+    assert.ok(href.startsWith("/"), `mockup action must stay in-app: ${href}`);
+  }
+});
+
+test("the panel is mounted at the root and spans guest and member pages", () => {
+  const layout = read("app/layout.tsx");
+  assert.match(layout, /<RailChat\b/);
+  assert.match(layout, /rail-chat\.css/);
+  assert.match(layout, /variant=\{variant\}/);
+});
+
+test("panel implements accessible, mobile-aware, IME-safe chat UX", () => {
+  const panel = read("components/rail/rail-chat.tsx");
+  for (const token of [
+    "isComposing",
+    "aria-live",
+    "aria-expanded",
+    "role=\"dialog\"",
+    "visualViewport",
+    "sessionStorage",
+    "conversationStorageKey",
+    "navigator.onLine",
+    "railIsHiddenPath",
+    "Copied",
+    "Shorten",
+    "Translate",
+    "Retry",
+    "New reply",
+  ]) {
+    assert.ok(panel.includes(token), `rail chat panel missing ${token}`);
+  }
+  assert.match(panel, /webSearch/);
+  assert.match(panel, /demo/);
+  assert.match(panel, /scenario/i);
+  assert.doesNotMatch(panel, /style=\{\{/);
+});
+
+test("the production stream boundary validates, limits, and stays guest-safe", () => {
+  const route = read("app/api/support-chat/route.ts");
+  assert.match(route, /export const maxDuration = 60/);
+  assert.match(route, /export async function POST/);
+  assert.match(route, /validateChatRequest/);
+  assert.match(route, /SlidingWindowLimiter/);
+  assert.match(route, /InFlightGuard/);
+  assert.match(route, /text\/event-stream/);
+  assert.match(route, /encodeSseEvent/);
+  assert.match(route, /readWorkspaceFacts/);
+  assert.match(route, /forceWeb/);
+  assert.match(route, /buildPublicSearchQuery/);
+  assert.match(route, /callServerSenseNovaStream/);
+  assert.match(route, /appVariant\(\)/);
+  assert.match(route, /401/);
+  assert.doesNotMatch(route, /SUPABASE_SERVICE_ROLE_KEY|SENSENOVA_API_KEY/);
+
+  const proxy = read("proxy.ts");
+  assert.match(proxy, /"\/api\/support-chat"/);
+  assert.match(proxy, /"\/api\/rail\/session"/);
+  assert.match(proxy, /RAIL_PUBLIC_PATHS/);
+});
+
+test("SenseNova streaming is added without changing the JSON call path", () => {
+  const adapter = read("lib/ai/adapters/sensenova-server.ts");
+  assert.match(adapter, /export async function callServerSenseNovaStream/);
+  assert.match(adapter, /stream:\s*true/);
+  assert.match(adapter, /export async function callServerSenseNova\(/);
+  assert.match(adapter, /response_format:\s*\{\s*type:\s*"json_object"\s*\}/);
+});
+
+test("rail CSS respects stacking, overlays, safe areas, and reduced motion", () => {
+  const css = read("public/assets/css/rail-chat.css");
+  assert.match(css, /@layer layout\s*\{/);
+  assert.match(css, /--z-layer-floating/);
+  assert.match(css, /--z-layer-overlay/);
+  assert.match(css, /100dvh/);
+  assert.match(css, /env\(safe-area-inset-bottom\)/);
+  assert.match(css, /body:has\(\.cookie-notice/);
+  assert.match(css, /body:has\(\.job-overlay/);
+  assert.match(css, /body:has\(\.bulk-bar/);
+  assert.match(css, /@media print/);
+  assert.match(css, /prefers-reduced-motion/);
+  assert.doesNotMatch(css, /!important/);
+});
+
+test("typed workspace readers keep empty and failure distinct", () => {
+  const store = read("lib/ai/store.ts");
+  assert.match(store, /readBusinessProfileResult/);
+  assert.match(store, /"empty"/);
+  assert.match(store, /"error"/);
+  const readers = read("lib/rail/readers.ts");
+  assert.match(readers, /readWorkspaceFacts/);
+  assert.match(readers, /buildWorkspaceCards/);
+  assert.match(readers, /ok \| empty \| error|status: "empty"/);
+});
+
+test("the mockup smoke audit opens the Rail panel", () => {
+  const smoke = fs.readFileSync(path.join(root, "scripts/smoke_mockup.py"), "utf8");
+  assert.match(smoke, /rail-launcher/);
+  assert.match(smoke, /rail-panel/);
+});

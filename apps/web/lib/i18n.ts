@@ -70,22 +70,24 @@ export const EN: Record<string, string> = {
   พื้นที่ทำงานวิเคราะห์: "Analysis workbench",
   รายการ: "Items",
   ไอเดีย: "Ideas",
-  "คำยอดนิยม": "Top terms",
+  คำยอดนิยม: "Top terms",
   วิเคราะห์: "Analyze",
   เริ่มจากคำถามธุรกิจของคุณ: "Start with your business question",
   คำถามที่ต้องการวิเคราะห์: "Question to answer",
   "เริ่มวิเคราะห์ →": "Start analysis →",
   "เปิดตัวอย่างการวิเคราะห์ →": "Open sample analysis →",
   "เช่น คู่แข่งในย่านตั้งราคาโปรอย่างไร?": "e.g. Which nearby offers cost less than ours?",
-  "เช่น ข้อเสนอของ {competitors} ต่างจากเราอย่างไร?": "e.g. How do {competitors} offers compare to ours?",
-  "เช่น คู่แข่งตั้งราคาหรือโปรสำหรับ {products} อย่างไร?": "e.g. How do competitors price or promote {products}?",
+  "เช่น ข้อเสนอของ {competitors} ต่างจากเราอย่างไร?":
+    "e.g. How do {competitors} offers compare to ours?",
+  "เช่น คู่แข่งตั้งราคาหรือโปรสำหรับ {products} อย่างไร?":
+    "e.g. How do competitors price or promote {products}?",
   "จาก {count} รายการ": "based on {count} items",
   สรุปอัตโนมัติจากข้อมูลดิบ: "rule-based summary",
   "ต้องเป็น Editor ขึ้นไปจึงจะสร้างสรุป AI ได้": "An editor or owner can generate an AI summary.",
   "1. ธุรกิจของคุณ": "1. Your business",
   "2. เสาหลักคอนเทนต์": "2. Content pillars",
   "3. ปฏิทินรายสัปดาห์": "3. Weekly calendar",
-  "ปรับข้อมูลเฉพาะแผนนี้": "Adjust brief for this plan",
+  ปรับข้อมูลเฉพาะแผนนี้: "Adjust brief for this plan",
   "กรอกข้อมูลธุรกิจในขั้นตอนที่ 1 แล้วสร้างกลยุทธ์ก่อน": "Fill in step 1 and generate a strategy first.",
   "อนุมัติแล้ว — ไปต่อขั้นตอนที่ 3 ได้เลย": "Approved — ready for step 3.",
   "อนุมัติเสาหลักในขั้นตอนที่ 2 ก่อนสร้างปฏิทิน": "Approve pillars in step 2 before generating the calendar.",
@@ -100,7 +102,7 @@ export const EN: Record<string, string> = {
   เล่าเรื่อง: "Storytelling",
   สร้างคอนเทนต์จากรายการนี้: "Draft content from this item",
   สร้างดราฟต์: "Draft content",
-  "โฆษณาเก็บแบบค้นหาด้วยตนเอง": "Collected via manual search",
+  โฆษณาเก็บแบบค้นหาด้วยตนเอง: "Collected via manual search",
   "โฆษณาจะอัปเดตเมื่อกดค้นหาด้วยตนเองจากหน้าภาพรวม (เลือก FB Ads หรือ TikTok Ads)":
     "Ads update when you run a manual search from Overview (select FB Ads or TikTok Ads).",
   "ไปที่หน้าภาพรวมแล้วเลือก FB Ads หรือ TikTok Ads ในช่องค้นหา เพื่อเก็บแคมเปญแรกของคุณ":
@@ -117,9 +119,8 @@ export const EN: Record<string, string> = {
   อ่านอย่างเดียว: "Read-only",
   ชื่อผู้ใช้: "Name",
   สิทธิ์เข้าถึง: "Access",
-  "คุณเป็นเจ้าของพื้นที่ทำงานและข้อมูลทั้งหมด": "You own this workspace and its data.",
-  "สมาชิกที่ได้รับเชิญจะใช้พื้นที่ทำงานและข้อมูลนี้ร่วมกัน":
-    "Invited members share this workspace and its data.",
+  คุณเป็นเจ้าของพื้นที่ทำงานและข้อมูลทั้งหมด: "You own this workspace and its data.",
+  สมาชิกที่ได้รับเชิญจะใช้พื้นที่ทำงานและข้อมูลนี้ร่วมกัน: "Invited members share this workspace and its data.",
   รหัสผ่านเข้าสู่ระบบ: "Sign-in password",
   "ปิดการเข้าสู่ระบบด้วย magic-link ชั่วคราว": "Magic-link login is disabled",
   อัปเดตรหัสผ่านแล้ว: "Password updated.",
@@ -128,7 +129,7 @@ export const EN: Record<string, string> = {
   รหัสผ่านใหม่: "New password",
   ยืนยันรหัสผ่าน: "Confirm password",
   บันทึกรหัสผ่าน: "Save password",
-  "คุณไม่มีสิทธิ์จัดการลิงก์แชร์ในพื้นที่ทำงานนี้":
+  คุณไม่มีสิทธิ์จัดการลิงก์แชร์ในพื้นที่ทำงานนี้:
     "You do not have permission to manage share links in this workspace.",
   "บันทึกไว้ {count} โปรไฟล์": "{count} saved",
   คีย์เวิร์ดหลัก: "Keywords",
@@ -173,8 +174,7 @@ export const EN: Record<string, string> = {
   "สิทธิ์ไม่พอ — ต้องเป็น Editor ขึ้นไปจึงจะสร้างสรุป AI ได้":
     "Permission denied — Editor role or higher is required to generate an AI summary.",
   กรุณาอนุมัติเสาหลักก่อนสร้างปฏิทิน: "Approve the content pillars before generating the calendar.",
-  "ขั้นตอนนี้แก้ไขไม่ได้ — แก้ไขได้เฉพาะเสาหลัก":
-    "This step cannot be edited — only pillars are editable.",
+  "ขั้นตอนนี้แก้ไขไม่ได้ — แก้ไขได้เฉพาะเสาหลัก": "This step cannot be edited — only pillars are editable.",
   "อนุมัติเสาหลักแล้ว — ไปสร้างปฏิทินได้เลย": "Pillars approved — ready to build your calendar.",
   ไอเดียคอนเทนต์: "Content ideas",
   แผนคอนเทนต์: "Content plan",
@@ -489,7 +489,7 @@ export const EN: Record<string, string> = {
   "เลือกช่วง 7 หรือ 30 วันเพื่อดูคำใหม่/กำลังมา": "Pick a 7 or 30-day range to see new/rising terms",
   ครั้ง: "times",
   "{count} ครั้ง · ก่อนหน้า {previous}": "{count} times · previous {previous}",
-  "อันดับคำที่ถูกกล่าวถึง": "Most-mentioned terms",
+  อันดับคำที่ถูกกล่าวถึง: "Most-mentioned terms",
   "คำทั้งหมด {count} คำ": "All {count} terms",
   ไม่พบคำที่ตรงกับ: "No terms match",
   ไม่พบคีย์เวิร์ดที่ตรงกับ: "No keywords match",
@@ -507,16 +507,16 @@ export const EN: Record<string, string> = {
   รอดำเนินการ: "Pending",
   ธุรกิจของคุณ: "Your business",
   เสาหลักคอนเทนต์: "Content pillars",
-  "สร้างกลยุทธ์": "Generate strategy",
-  "สร้างกลยุทธ์ใหม่": "Regenerate strategy",
+  สร้างกลยุทธ์: "Generate strategy",
+  สร้างกลยุทธ์ใหม่: "Regenerate strategy",
   "ใช้ข้อมูลจาก Business Profile": "Use Business Profile data",
   "ต้องเป็น Editor ขึ้นไปจึงจะสร้างแผน AI ได้": "An editor or owner can generate the AI plan.",
   "กลยุทธ์ AI": "AI strategy",
-  "ดูมุมเนื้อหาทั้งหมด": "View all content angles",
+  ดูมุมเนื้อหาทั้งหมด: "View all content angles",
   "AI ช่วยร่าง — ตรวจทานก่อนนำไปใช้ ไม่มีการเผยแพร่อัตโนมัติ":
     "AI draft — review before use; nothing is published automatically.",
   "สร้างเสาหลัก (3-5 เสา)": "Generate pillars (3–5)",
-  "สร้างเสาหลักใหม่": "Regenerate pillars",
+  สร้างเสาหลักใหม่: "Regenerate pillars",
   "กรอกบรีฟ F1 แล้วสร้างกลยุทธ์ก่อน": "Fill in the F1 brief and generate a strategy first.",
   "เสาที่ {n}": "Pillar {n}",
   ชื่อเสาหลัก: "Pillar name",
@@ -527,7 +527,7 @@ export const EN: Record<string, string> = {
   บันทึกและอนุมัติ: "Save and approve",
   "อนุมัติเสาหลัก (F2) ก่อนสร้างปฏิทิน": "Approve pillars (F2) before generating the calendar.",
   "สร้างปฏิทิน 7 วัน": "Generate a 7-day calendar",
-  "สร้างปฏิทินใหม่": "Regenerate calendar",
+  สร้างปฏิทินใหม่: "Regenerate calendar",
   ปฏิทินรายสัปดาห์: "Weekly calendar",
   "ดาวน์โหลด CSV": "Download CSV",
   "โหมดตัวอย่าง — แผนนี้เป็นข้อมูลตัวอย่าง ไม่มีการเรียก AI จริง":
@@ -641,10 +641,10 @@ export const EN: Record<string, string> = {
   แหล่งข่าวที่วางแผนไว้: "Planned sources",
   "รายการนี้คือรายชื่อที่เคยประเมินไว้ ไม่ได้แปลว่าเปิดใช้งานแล้ว — ใช้ดูว่าช่องทางไหนต่อ pipeline ได้":
     "Evaluated candidates only — not live yet; use it to see which channels could join the pipeline.",
-  "ทดสอบแหล่งที่เปิดใช้": "Test enabled",
+  ทดสอบแหล่งที่เปิดใช้: "Test enabled",
   "กำลังทดสอบแหล่งที่เปิดใช้…": "Testing enabled…",
-  "กำลังทดสอบแหล่งข้อมูลที่เปิดใช้งาน": "Testing enabled sources",
-  "ตรวจสอบการเชื่อมต่อปลายทางโดยไม่บันทึกรายการ": "Checking live endpoints without saving items",
+  กำลังทดสอบแหล่งข้อมูลที่เปิดใช้งาน: "Testing enabled sources",
+  ตรวจสอบการเชื่อมต่อปลายทางโดยไม่บันทึกรายการ: "Checking live endpoints without saving items",
   // reach signal bands (item rows)
   ร้อน: "Hot",
   // archive page
@@ -863,7 +863,7 @@ export const EN: Record<string, string> = {
     "Testing the session reopens the browser to sign in again.",
   "เปิด browser เพื่อเข้าสู่ระบบ": "Open browser to sign in",
   เปิดใช้งาน: "Enable",
-  "ไปที่ช่องค้นหา": "Go to Search Now",
+  ไปที่ช่องค้นหา: "Go to Search Now",
   เปิดใช้งานแล้ว: "Enabled",
   "ต้องเปิดใช้งาน workspace ก่อนตั้งค่าแหล่งนี้": "Enable workspaces before configuring this source.",
   "เกิดข้อผิดพลาด กรุณาลองใหม่": "Something went wrong. Try again.",
@@ -939,10 +939,10 @@ export const EN: Record<string, string> = {
   "รายการจะถูกย้ายไปถังขยะ และกู้คืนได้ภายใน 7 วัน":
     "The item moves to Trash, where you can restore it for 7 days.",
   ลบถาวร: "Delete forever",
-  "รายการนี้จะถูกลบออกจากฐานข้อมูลอย่างถาวรและกู้คืนไม่ได้":
+  รายการนี้จะถูกลบออกจากฐานข้อมูลอย่างถาวรและกู้คืนไม่ได้:
     "This permanently removes the item from the database. It cannot be undone.",
   ลบโปรไฟล์: "Delete profile",
-  "การลบโปรไฟล์นี้จะลบคีย์เวิร์ดที่บันทึกไว้ทั้งหมดอย่างถาวรและกู้คืนไม่ได้":
+  การลบโปรไฟล์นี้จะลบคีย์เวิร์ดที่บันทึกไว้ทั้งหมดอย่างถาวรและกู้คืนไม่ได้:
     "This permanently removes the saved profile and its keywords. It cannot be undone.",
   ลบรายการเก่า: "Prune old items",
   "ลบรายการ youtube / gnews / tiktok ที่เก่ากว่าจำนวนวันที่ระบุอย่างถาวร โฆษณาจะไม่ถูกลบ และกู้คืนไม่ได้":
@@ -958,7 +958,7 @@ export const EN: Record<string, string> = {
   "สิทธิ์การเข้าถึงของสมาชิกนี้จะถูกยกเลิกทันที และต้องได้รับคำเชิญใหม่เพื่อเข้าร่วมอีกครั้ง":
     "This revokes the member's access immediately. They will need a new invite to rejoin.",
   นำออก: "Remove",
-  "ลิงก์คำเชิญนี้จะหยุดทำงานทันทีและไม่สามารถนำกลับมาใช้ได้อีก":
+  ลิงก์คำเชิญนี้จะหยุดทำงานทันทีและไม่สามารถนำกลับมาใช้ได้อีก:
     "This invite link stops working and cannot be used again.",
   ยกเลิกลิงก์แชร์: "Revoke share link",
   "ลิงก์สำหรับลูกค้าจะหยุดทำงานทันทีและกู้คืนไม่ได้ หากต้องการแชร์ต้องสร้างลิงก์ใหม่":
@@ -969,22 +969,20 @@ export const EN: Record<string, string> = {
   "ลิงก์สมัครบัญชีนี้จะหยุดทำงานทันทีและใช้ซ้ำไม่ได้ หากต้องการเชิญใหม่ต้องสร้างลิงก์ใหม่":
     "This account invite link stops working and cannot be used again. Create a new one to re-invite.",
   เพิกถอนอุปกรณ์: "Revoke device",
-  "อุปกรณ์นี้จะหยุดรับงานทันทีและต้องจับคู่ใหม่หากต้องการใช้งานอีกครั้ง":
+  อุปกรณ์นี้จะหยุดรับงานทันทีและต้องจับคู่ใหม่หากต้องการใช้งานอีกครั้ง:
     "This device stops taking jobs immediately and must be paired again to resume.",
   เพิกถอนอุปกรณ์แล้ว: "Device revoked",
   อัปเดตสถานะอุปกรณ์แล้ว: "Device status updated",
   "กำลังสร้างสรุป AI…": "Generating AI summary…",
-  "กำลังรวบรวมรายการและสรุปประเด็นหลักด้วย AI":
-    "Summarizing collected items and key takeaways with AI.",
+  "กำลังรวบรวมรายการและสรุปประเด็นหลักด้วย AI": "Summarizing collected items and key takeaways with AI.",
   "กำลังวิเคราะห์จุดแข็ง จุดอ่อน โอกาส และอุปสรรคจากข้อมูลที่เก็บไว้":
     "Analyzing strengths, weaknesses, opportunities, and threats from collected items.",
   "กำลังสร้างคอนเทนต์…": "Generating content draft…",
-  "กำลังร่างคอนเทนต์ตามสไตล์และรูปแบบที่เลือก": "Drafting content in the selected style and format.",
+  กำลังร่างคอนเทนต์ตามสไตล์และรูปแบบที่เลือก: "Drafting content in the selected style and format.",
   "กำลังสร้างแผน AI…": "Generating AI plan…",
-  "กำลังร่างแผนคอนเทนต์จากบรีฟที่ระบุ": "Drafting the content plan from your brief.",
+  กำลังร่างแผนคอนเทนต์จากบรีฟที่ระบุ: "Drafting the content plan from your brief.",
   "กำลังเพิ่มงานเก็บข้อมูลเข้าคิว…": "Queuing collection jobs…",
-  "กำลังสร้างงานเก็บข้อมูลสำหรับคีย์เวิร์ดในโปรไฟล์นี้":
-    "Creating collection jobs for this profile's keywords.",
+  กำลังสร้างงานเก็บข้อมูลสำหรับคีย์เวิร์ดในโปรไฟล์นี้: "Creating collection jobs for this profile's keywords.",
   "กำลังนำเข้าข้อมูล…": "Importing items…",
   "กำลังตรวจสอบและบันทึกรายการจากไฟล์ JSON": "Validating and saving items from your JSON file.",
   ซ่อนไว้เบื้องหลัง: "Hide in background",
@@ -993,14 +991,13 @@ export const EN: Record<string, string> = {
     "Browser opened — finish signing in, then close the window.",
   "กำลังทดสอบ…": "Testing…",
   "กำลังนำเข้าการวิเคราะห์…": "Importing analysis…",
-  "กำลังตรวจสอบและสร้างสำเนาการวิเคราะห์ในพื้นที่ทำงาน":
+  กำลังตรวจสอบและสร้างสำเนาการวิเคราะห์ในพื้นที่ทำงาน:
     "Validating and creating an analysis copy in this workspace.",
   "กำลังส่งออก…": "Exporting…",
   "กำลังเพิ่มงานรีเฟรชยอดวิวเข้าคิว…": "Queuing view refresh…",
-  "กำลังสร้างงานอัปเดตยอดวิวสำหรับรายการที่เลือก":
-    "Creating a view-refresh job for the selected items.",
+  กำลังสร้างงานอัปเดตยอดวิวสำหรับรายการที่เลือก: "Creating a view-refresh job for the selected items.",
   "กำลังจับคู่อุปกรณ์…": "Pairing device…",
-  "กำลังยืนยันสิทธิ์และเชื่อมคอมพิวเตอร์กับพื้นที่ทำงานนี้":
+  กำลังยืนยันสิทธิ์และเชื่อมคอมพิวเตอร์กับพื้นที่ทำงานนี้:
     "Verifying permission and linking this computer to your workspace.",
   "กำลังตรวจสอบ…": "Checking…",
   "กำลังตั้งค่าบัญชีและพื้นที่ทำงาน…": "Setting up account and workspace…",
@@ -1047,38 +1044,36 @@ export const EN: Record<string, string> = {
   "โควตาต้องเป็นตัวเลขไม่ต่ำกว่า 1 MB (เว้นว่าง = ไม่จำกัด)":
     "Quota must be a number of at least 1 MB (leave blank for unlimited).",
   // public notice pages and invite flow
-  "เข้าสู่ระบบ": "Sign in",
-  "ลิงก์เชิญใช้งานไม่ได้": "This invite can't be used",
+  เข้าสู่ระบบ: "Sign in",
+  ลิงก์เชิญใช้งานไม่ได้: "This invite can't be used",
   "เข้าร่วม TrendRail": "Join TrendRail",
-  "ลิงก์เชิญนี้ไม่ถูกต้อง หมดอายุ หรือถูกใช้ไปแล้ว":
-    "This invite is invalid, expired, or already used.",
-  "ไปที่หน้าเข้าสู่ระบบ": "Go to sign in",
+  "ลิงก์เชิญนี้ไม่ถูกต้อง หมดอายุ หรือถูกใช้ไปแล้ว": "This invite is invalid, expired, or already used.",
+  ไปที่หน้าเข้าสู่ระบบ: "Go to sign in",
   "ส่งลิงก์ยืนยันไปที่ {email} แล้ว กรุณาเปิดอีเมลและกดลิงก์ เพื่อยืนยันตัวตน":
     "We sent a verification link to {email} — open the email and click the link to verify.",
   "ลิงก์เชิญนี้ใช้ได้กับอีเมลนี้เท่านั้น — หลังยืนยันแล้วคุณจะได้ workspace ว่างของตัวเอง":
     "This invite works only for that email. After verifying you'll get your own empty workspace.",
-  "กลับหน้าเข้าสู่ระบบ": "Back to sign in",
+  กลับหน้าเข้าสู่ระบบ: "Back to sign in",
   "TrendRail เปิดรับเฉพาะผู้ที่ได้รับ invite จากเจ้าของเท่านั้น กรอกอีเมลเพื่อรับลิงก์ยืนยันตัวตน (magic link)":
     "TrendRail is invite-only. Enter your email to receive a verification (magic) link.",
-  "อีเมลของคุณ": "Your email",
-  "ส่งลิงก์ยืนยันไปที่อีเมล": "Send verification link",
+  อีเมลของคุณ: "Your email",
+  ส่งลิงก์ยืนยันไปที่อีเมล: "Send verification link",
   "ลิงก์เชิญหนึ่งลิงก์ใช้ได้กับหนึ่งอีเมลเท่านั้น และใช้ได้ครั้งเดียว":
     "Each invite works for one email and can be used once.",
   "มี account แล้ว?": "Already have an account?",
-  "ลิงก์เชิญไม่ถูกต้อง หมดอายุ หรือถูกใช้ไปแล้ว":
-    "The invite link is invalid, expired, or already used.",
-  "กรุณากรอกอีเมลให้ถูกต้อง": "Enter a valid email address.",
+  "ลิงก์เชิญไม่ถูกต้อง หมดอายุ หรือถูกใช้ไปแล้ว": "The invite link is invalid, expired, or already used.",
+  กรุณากรอกอีเมลให้ถูกต้อง: "Enter a valid email address.",
   "ลิงก์นี้ถูกใช้กับอีเมลอื่นแล้ว — ต้องขอ invite ใหม่จากเจ้าของ":
     "This link was already used with a different email — ask the owner for a new invite.",
   "ส่งลิงก์ยืนยันไม่สำเร็จ กรุณาลองใหม่": "Could not send the verification link. Try again.",
   "ลิงก์ยืนยันหมดอายุหรือเปิดไม่ถูกวิธี — กรุณากดลิงก์ในอีเมลใหม่":
     "The verification link expired or was opened incorrectly — click the link in the email again.",
   "รหัสผ่านต้องยาวอย่างน้อย 8 ตัวอักษร": "The password must be at least 8 characters.",
-  "รหัสผ่านทั้งสองช่องไม่ตรงกัน": "The two passwords do not match.",
-  "ลิงก์เชิญนี้ถูกใช้ไปแล้ว": "This invite was already used.",
+  รหัสผ่านทั้งสองช่องไม่ตรงกัน: "The two passwords do not match.",
+  ลิงก์เชิญนี้ถูกใช้ไปแล้ว: "This invite was already used.",
   "อีเมลนี้มี workspace ของตัวเองแล้ว — ไม่สามารถใช้ account invite ซ้ำได้":
     "This email already owns a workspace — an account invite can't be used again.",
-  "เกิดข้อผิดพลาด": "Something went wrong.",
+  เกิดข้อผิดพลาด: "Something went wrong.",
   "หน้า public summary แบบเดิมปิดให้บริการแล้ว": "The old public summary page is retired",
   "ลิงก์สรุปสำหรับลูกค้าตอนนี้เป็นลิงก์เฉพาะรายจาก workspace ใน TrendRail prod — สร้างได้ที่":
     "Client summaries are now per-workspace links from TrendRail prod — create one in",
@@ -1087,25 +1082,78 @@ export const EN: Record<string, string> = {
   "ถ้าคุณเป็นลูกค้า กรุณาขอลิงก์ใหม่จากเจ้าของ workspace — ลิงก์เดิมใช้เปิดไม่ได้แล้ว":
     "If you're a client, ask the workspace owner for a new link — the old one no longer works.",
   "เปิด TrendRail": "Open TrendRail",
-  "ลิงก์นี้ใช้งานไม่ได้": "This link can't be used",
+  ลิงก์นี้ใช้งานไม่ได้: "This link can't be used",
   "ลิงก์นี้หมดอายุแล้ว กรุณาขอลิงก์ใหม่จากเจ้าของ workspace":
     "This link has expired — ask the workspace owner for a new one.",
-  "ลิงก์นี้ถูกยกเลิกหรือไม่ถูกต้อง": "This link was revoked or is invalid.",
-  "กลับหน้าแรก": "Back to home",
+  ลิงก์นี้ถูกยกเลิกหรือไม่ถูกต้อง: "This link was revoked or is invalid.",
+  กลับหน้าแรก: "Back to home",
   // client share summary
-  "สรุปสำหรับลูกค้า": "Client summary",
-  "สรุปสำหรับ": "Summary for",
-  "ลิงก์หมดอายุ": "Link expires",
+  สรุปสำหรับลูกค้า: "Client summary",
+  สรุปสำหรับ: "Summary for",
+  ลิงก์หมดอายุ: "Link expires",
   "ดาวน์โหลด CSV ได้": "CSV download enabled",
-  "รายการที่เก็บไว้": "Items collected",
-  "ไฮไลต์ที่ควรรู้": "Highlights to know",
-  "คำที่พูดถึง": "Terms being mentioned",
-  "ไอเดียที่ต่อยอดได้": "Ideas to build on",
-  "ยังไม่มีรายการในช่วงนี้": "No items in this range yet.",
-  "ยังไม่มีคำที่พบบ่อย": "No frequent terms yet.",
-  "ยังไม่มีไอเดียในช่วงนี้": "No ideas in this range yet.",
-  "ข้อมูลจากการเก็บแบบ manual · read-only share link":
-    "Collected manually · read-only share link",
+  รายการที่เก็บไว้: "Items collected",
+  ไฮไลต์ที่ควรรู้: "Highlights to know",
+  คำที่พูดถึง: "Terms being mentioned",
+  ไอเดียที่ต่อยอดได้: "Ideas to build on",
+  ยังไม่มีรายการในช่วงนี้: "No items in this range yet.",
+  ยังไม่มีคำที่พบบ่อย: "No frequent terms yet.",
+  ยังไม่มีไอเดียในช่วงนี้: "No ideas in this range yet.",
+  "ข้อมูลจากการเก็บแบบ manual · read-only share link": "Collected manually · read-only share link",
+  // self-hosted price monitor preview
+  ติดตามราคา: "Price watch",
+  คำค้นที่บันทึกไว้: "Saved search",
+  คำค้น: "Query",
+  ค้นหาเมนูเพิ่ม: "Search more menus",
+  เมนูที่ติดตาม: "Watched menus",
+  เพิ่มเมนู: "Add menu",
+  กำลังติดตาม: "Watching",
+  หยุดติดตามชั่วคราว: "Pause watch",
+  กลับมาติดตามต่อ: "Resume watch",
+  เช็กราคาตอนนี้: "Check price now",
+  การอ่านราคาล่าสุดที่สำเร็จของเมนูนี้: "Menu last successful reading",
+  การติดต่อล่าสุดของตัวติดตามบนเครื่อง: "Monitor last contact",
+  ขนาดที่เปรียบเทียบ: "Portion compared",
+  ประวัติการอ่านราคาและข้อความต้นทาง: "Dated readings & source passages",
+  เปิดข้อความต้นทาง: "Open source passage",
+  ราคาเริ่มต้น: "Earlier reading",
+  ราคาล่าสุด: "Latest reading",
+  ราคาคงเดิม: "No price change",
+  "ลดลง {amount}": "{amount} drop",
+  "เพิ่มขึ้น {amount}": "{amount} increase",
+  อ่านราคาไม่สำเร็จ: "Read failed",
+  สถานะตัวติดตามบนเครื่องและงานรอคิว: "Owner PC monitor & queued check",
+  "เครื่องออฟไลน์ (มีงานรอคิว)": "Monitor offline (queued check)",
+  เครื่องออนไลน์: "Monitor online",
+  สลับสถานะตัวอย่างของตัวติดตาม: "Switch monitor preview state",
+  รอตัวติดตามบนเครื่อง: "Waiting for monitor",
+  งานเช็กด้วยตนเองที่รอคิว: "Queued manual check",
+  เมนูเป้าหมาย: "Target menu",
+  เวลาที่เข้าคิว: "Queued at",
+  ผู้สั่งเช็ก: "Requested by",
+  ยกเลิกงาน: "Cancel check",
+  ลิงก์ต้นทาง: "Source URL",
+  รหัสหลักฐาน: "Evidence ID",
+  รหัสรอบเช็ก: "Check ID",
+  วันที่อ่านข้อมูล: "Observed at",
+  เมนู: "menus",
+  รอบเช็ก: "checks",
+  "พบ 1 จาก 3 เมนูที่เปลี่ยนราคา: ข้าวกล่องสยามลดลง THB 10 (THB 99 → THB 89)":
+    "1 of 3 watched menus changed price: Siam Bento Box dropped THB 10 (THB 99 → THB 89).",
+  "ข้อมูลตัวอย่าง — ปุ่มใช้สลับสถานะตัวอย่างเท่านั้น ปิดการส่งงานเช็กจริงและการแก้ไข · ราคาที่เปลี่ยนแล้วกลับมาเท่าเดิมระหว่างรอบเช็กอาจไม่ถูกตรวจพบ":
+    "Sample data — controls switch preview states only; real checks and edits are disabled. Prices that change and revert between checks can go unseen.",
+  "หยุดติดตามชั่วคราว (สถานะตัวอย่าง) — จะไม่มีการเช็กใหม่ระหว่างหยุด แต่ยังเปิดดูหลักฐานเดิมได้":
+    "Watch paused (preview state) — no new checks run while paused, and saved evidence remains readable.",
+  "ตัวติดตามบนเครื่องออฟไลน์อยู่ — หลักฐานที่บันทึกไว้ยังเปิดดูได้ และงานเช็กด้วยตนเองนี้จะรอในคิวจนกว่าคอมพิวเตอร์ Windows ของคุณจะกลับมาออนไลน์":
+    "Monitor PC is offline — saved evidence stays readable on the website, and this manual check waits in the queue until your Windows PC reconnects.",
+  "ตัวติดตามบนเครื่องออนไลน์และพร้อมรับงานเช็กด้วยตนเอง ไม่มีงานค้างในคิว (สถานะออนไลน์ไม่ได้เปลี่ยนเวลาการอ่านราคาล่าสุดของเมนูจนกว่าจะมีรอบเช็กใหม่สำเร็จ)":
+    "Monitor PC is online and ready for manual checks. No checks are waiting in the queue (monitor contact does not advance a menu's last successful reading until a new check succeeds).",
+  ระบบติดตามราคาแบบโฮสต์เองยังไม่เปิดใช้งานในพื้นที่ทำงานนี้:
+    "Self-hosted price monitoring is not enabled in this workspace yet.",
+  คุณยังใช้การค้นหาด้วยตนเองจากหน้าภาพรวมและดูงานในคิวได้ตามปกติ:
+    "You can continue using manual search from Overview and inspecting the job queue.",
+  กลับไปหน้าภาพรวม: "Back to Overview",
+  ดูคิวงาน: "Open queue",
   "สมอง AI": "AI Brain",
   "สิทธิ์ไม่พอ — ต้องเป็น Editor ขึ้นไปจึงจะจัดการคู่แข่งได้":
     "Permission denied — Editor role or higher is required to manage competitors.",
@@ -1116,11 +1164,58 @@ export const EN: Record<string, string> = {
   ข้อมูลคู่แข่งไม่ถูกต้อง: "Invalid competitor data",
   กรุณากรอกชื่อคู่แข่ง: "Enter a competitor name",
   "ชื่อคู่แข่งยาวเกินไป (ไม่เกิน 120 ตัวอักษร)": "Competitor name is too long (max 120 characters)",
-  "ลิงก์คู่แข่งต้องขึ้นต้นด้วย http:// หรือ https://":
-    "Competitor URLs must start with http:// or https://",
+  "ลิงก์คู่แข่งต้องขึ้นต้นด้วย http:// หรือ https://": "Competitor URLs must start with http:// or https://",
   "จำนวนลิงก์คู่แข่งต้องไม่เกิน 10 ลิงก์": "No more than 10 competitor URLs allowed",
   "หมวดหมู่ยาวเกินไป (ไม่เกิน 80 ตัวอักษร)": "Category is too long (max 80 characters)",
   "หมายเหตุยาวเกินไป (ไม่เกิน 500 ตัวอักษร)": "Notes are too long (max 500 characters)",
+  // Raily support chat
+  "Raily เป็น AI — ตรวจสอบข้อมูลสำคัญก่อนตัดสินใจ":
+    "Raily is AI — verify important details before deciding.",
+  คำถามต่อเนื่อง: "Follow-up questions",
+  คำถามเริ่มต้น: "Starting questions",
+  คำถามตัวอย่าง: "Example questions",
+  จากพื้นที่ทำงาน: "From workspace",
+  ตรวจเมื่อ: "Checked",
+  ตัวควบคุมเดโม: "Demo controls",
+  "ถามเกี่ยวกับธุรกิจของคุณ…": "Ask about your business…",
+  "ปุ่มเหล่านี้สลับสถานะตัวอย่างเท่านั้น ไม่เรียก API และไม่บันทึกข้อมูล":
+    "These controls switch preview states only; no API call and no saved data.",
+  "ผู้ช่วย AI": "AI assistant",
+  ผู้เยี่ยมชม: "Guest",
+  "พิมพ์คำถามถึง Raily": "Message Raily",
+  "พื้นที่ทำงาน A": "Workspace A",
+  "พื้นที่ทำงาน B": "Workspace B",
+  มีคำตอบใหม่: "New reply",
+  ย่อแชต: "Minimize chat",
+  ล้างบทสนทนาแล้ว: "Conversation cleared",
+  สถานการณ์ตัวอย่าง: "Preview scenario",
+  สถานะผู้ใช้ตัวอย่าง: "Preview access state",
+  ส่ง: "Send",
+  ค้นหาเว็บ: "Web search",
+  ค้นหาเว็บก่อนตอบ: "Search the web before answering",
+  หยุด: "Stop",
+  "หยุดรอคำตอบแล้ว — คำถามยังอยู่ กดลองใหม่ได้": "Stopped waiting — your question is kept; retry anytime.",
+  "หลักฐานจากเว็บยังไม่ครบ — สิ่งที่อ่านได้แล้วยังอยู่ด้านบน":
+    "Web evidence is incomplete — facts already read stay above.",
+  "ออฟไลน์อยู่ — ข้อความร่างถูกเก็บไว้": "You are offline — your draft is saved.",
+  เปิดต้นทาง: "Open source",
+  "เปิดแชตกับ Raily ผู้ช่วย AI": "Open chat with Raily, the AI assistant",
+  เผยแพร่: "Published",
+  เริ่มแชตใหม่: "Start a new chat",
+  เลิกทำ: "Undo",
+  แก้ไขคำถาม: "Edit question",
+  แหล่งข้อมูลเว็บ: "Web sources",
+  "โหมดตัวอย่าง — ข้อมูลคงที่ ไม่มีการเรียก API": "Preview mode — fixed data, no API calls.",
+  ค้นเว็บช้า: "Slow search",
+  ค้นเว็บล้มเหลว: "Search failure",
+  โปรหมดอายุ: "Expired offer",
+  ผู้ให้บริการล่ม: "Provider outage",
+  เมนูเริ่มต้น: "Quick menu",
+  ตอบทันที: "Instant answer",
+  ส่งต่อเจ้าหน้าที่แล้ว: "Specialist notified",
+  "สรุปส่งต่อ 3 บรรทัด": "3-line handoff summary",
+  คัดลอกสรุป: "Copy summary",
+  ส่งต่อเจ้าหน้าที่: "Escalation",
 };
 
 /** Thai translations for English flashToast keys and action labels emitted by server actions. */
@@ -1212,7 +1307,9 @@ export function trToast(lang: Lang, message: string): string {
   m = message.match(/^วิเคราะห์ SWOT แล้ว \(เหลือโควตา (\d+)\/(\d+)\)$/);
   if (m) return `SWOT analysis generated (${m[1]}/${m[2]} quota remaining)`;
 
-  m = message.match(/^(ชื่อธุรกิจ|สินค้า\/บริการ|กลุ่มเป้าหมาย|เป้าหมาย|คู่แข่ง)ยาวเกินไป \(ไม่เกิน (\d+) ตัวอักษร\)$/);
+  m = message.match(
+    /^(ชื่อธุรกิจ|สินค้า\/บริการ|กลุ่มเป้าหมาย|เป้าหมาย|คู่แข่ง)ยาวเกินไป \(ไม่เกิน (\d+) ตัวอักษร\)$/,
+  );
   if (m) return `${PROFILE_FIELD_EN[m[1]] ?? m[1]} is too long (max ${m[2]} characters)`;
 
   return message;

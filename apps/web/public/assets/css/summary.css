@@ -4,7 +4,7 @@ body { background: var(--bg); }
 .client-shell {
   max-width: 1040px;
   margin: 0 auto;
-  padding: 32px 24px 56px;
+  padding: 44px 24px;
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
@@ -26,8 +26,7 @@ body { background: var(--bg); }
 .client-for { color: var(--muted); font-size: var(--fs-meta); }
 .client-actions { display: flex; gap: var(--space-2); flex-wrap: wrap; }
 .client-meta {
-  padding-bottom: 14px;
-  border-bottom: 1px solid var(--line);
+  padding-block: 14px;
   color: var(--muted);
   font-size: var(--fs-meta);
   line-height: 1.6;
@@ -38,7 +37,6 @@ body { background: var(--bg); }
   flex-direction: column;
   gap: var(--space-1);
   padding: 14px 16px;
-  border: 1px solid var(--line);
   border-radius: var(--radius);
   background: var(--panel);
 }
@@ -51,9 +49,9 @@ body { background: var(--bg); }
 .client-stat span { color: var(--muted); font-size: var(--fs-meta); }
 .client-card {
   padding: 18px 20px;
-  border: 1px solid var(--line);
   border-radius: var(--radius);
   background: var(--panel);
+  box-shadow: var(--shadow-card);
   display: flex;
   flex-direction: column;
   gap: var(--gap-card);
@@ -80,7 +78,6 @@ body { background: var(--bg); }
   flex-direction: column;
   gap: 3px;
   padding: 10px 12px;
-  border: 1px solid var(--line);
   border-radius: var(--radius-toast);
   background: var(--panel-2);
 }
@@ -101,7 +98,6 @@ body { background: var(--bg); }
 .client-terms { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .client-term {
   padding: 6px 11px;
-  border: 1px solid var(--line);
   border-radius: var(--radius-pill);
   background: var(--panel-2);
   color: var(--text);
@@ -115,8 +111,7 @@ body { background: var(--bg); }
   justify-content: space-between;
   gap: var(--space-3);
   flex-wrap: wrap;
-  padding-top: 14px;
-  border-top: 1px solid var(--line);
+  padding-block: 14px;
   color: var(--muted);
   font-size: var(--fs-meta);
 }
@@ -150,7 +145,7 @@ body { background: var(--bg); }
     --link: #15803d;
   }
   .client-shell { max-width: none; padding: 0; }
-  .client-card, .client-stat { break-inside: avoid; border-color: #e7ebf3; }
+  .client-card, .client-stat { break-inside: avoid; }
   .client-list li { break-inside: avoid; }
   .client-footer { padding-top: var(--space-4); }
 }

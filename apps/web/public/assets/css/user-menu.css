@@ -5,16 +5,15 @@
   display: flex;
   align-items: center;
   gap: var(--space-2h);
-  padding: 4px 8px 4px 4px;
-  border: 1px solid transparent;
+  padding: 4px 8px;
   border-radius: var(--radius-pill);
   background: transparent;
   color: var(--text);
   cursor: pointer;
-  transition: background-color var(--dur-fast) ease, border-color var(--dur-fast) ease;
+  transition: background-color var(--dur-fast) ease;
 }
-.user-menu-trigger:hover { border-color: var(--line); background: var(--panel-2); }
-.user-menu-trigger:focus-visible { outline: none; border-color: var(--brand); box-shadow: var(--ring); }
+.user-menu-trigger:hover { background: var(--panel-2); }
+.user-menu-trigger:focus-visible { box-shadow: var(--ring); }
 .user-menu .avatar { background: var(--brand-fg); }
 .user-menu-trigger .uname { font-size: var(--fs-meta); font-weight: 600; white-space: nowrap; }
 .user-menu-chevron {
@@ -31,7 +30,6 @@
   z-index: var(--z-layer-menu);
   width: 260px;
   padding: 8px;
-  border: 1px solid var(--line);
   border-radius: var(--radius-toast);
   background: var(--panel);
   box-shadow: var(--shadow-lg);
@@ -41,8 +39,8 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: 8px 10px 10px;
-  border-bottom: 1px solid var(--line-2);
+  padding-block: 8px;
+  padding-inline: 10px;
 }
 .user-menu-head b, .user-menu-head strong { display: block; font-size: var(--fs-meta); line-height: 1.35; }
 .user-menu-head span {
@@ -57,7 +55,6 @@
   width: 100%;
   align-items: center;
   padding: 9px 10px;
-  border: 0;
   border-radius: var(--radius-btn);
   background: transparent;
   color: var(--text);

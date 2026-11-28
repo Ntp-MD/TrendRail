@@ -3,9 +3,10 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { useT } from "@/components/i18n/language-provider";
+import { useLang, useT } from "@/components/i18n/language-provider";
 import { resolveSettingsSection } from "@/lib/settings-section";
-import { QueueBadge } from "./queue-activity";
+import { LockedAnalysisLink } from "./locked-analysis-link";
+import { QueueBadge, useShowMonitor } from "./queue-activity";
 import { useDashboardPath } from "./use-dashboard-path";
 
 type NavItem = { href: string; label: string };
@@ -17,6 +18,8 @@ const RESEARCH: NavItem[] = [
   { href: "/live/ideas", label: "ไอเดียคอนเทนต์" },
   { href: "/live/plan", label: "แผนคอนเทนต์" },
 ];
+
+const MONITOR: NavItem = { href: "/live/monitor", label: "ติดตามราคา" };
 
 const ADS: NavItem = { href: "/live/ads", label: "โฆษณา" };
 const ARCHIVE: NavItem = { href: "/live/archive", label: "คลังเก็บ" };
@@ -53,11 +56,18 @@ function Chevron() {
 export function MobileNav({
   writable = true,
   collectionEntry = "sources",
+  showMonitor: showMonitorProp = false,
+  lockAnalysis = false,
 }: {
   writable?: boolean;
   collectionEntry?: "profiles" | "sources";
+  showMonitor?: boolean;
+  lockAnalysis?: boolean;
 }) {
+  const contextShowMonitor = useShowMonitor();
+  const showMonitor = showMonitorProp || contextShowMonitor;
   const t = useT();
+  const lang = useLang();
   const path = useDashboardPath();
   const search = useSearchParams();
   const [open, setOpen] = useState<"research" | "collection" | "more" | null>(null);
@@ -100,7 +110,8 @@ export function MobileNav({
     }
   }, [path]);
 
-  const researchActive = RESEARCH.some((item) => active(path, item.href));
+  const researchItems = showMonitor ? [RESEARCH[0]!, MONITOR, ...RESEARCH.slice(1)] : RESEARCH;
+  const researchActive = researchItems.some((item) => active(path, item.href));
   // Section-only changes decide whether Collection or Settings owns the active state.
   const resolvedSection =
     path === "/live/settings"
@@ -178,17 +189,29 @@ export function MobileNav({
       </button>
       {open === "research" ? (
         <div className="mobile-nav-panel" id={RESEARCH_PANEL_ID}>
-          {RESEARCH.map((item) => (
-            <Link
-              key={item.href}
-              href={withScope(item.href)}
-              className={active(path, item.href) ? "active" : undefined}
-              aria-current={active(path, item.href) ? "page" : undefined}
-              onClick={() => close(true)}
-            >
-              {t(item.label)}
-            </Link>
-          ))}
+          {researchItems.map((item) =>
+            lockAnalysis && item.href === "/live/analysis" ? (
+              <LockedAnalysisLink
+                key={item.href}
+                label={t(item.label)}
+                title={
+                  lang === "th"
+                    ? t(item.label) + " — ล็อกอยู่ อัปเกรดเพื่อปลดล็อก"
+                    : t(item.label) + " — locked, upgrade to unlock"
+                }
+              />
+            ) : (
+              <Link
+                key={item.href}
+                href={item.href === MONITOR.href ? item.href : withScope(item.href)}
+                className={active(path, item.href) ? "active" : undefined}
+                aria-current={active(path, item.href) ? "page" : undefined}
+                onClick={() => close(true)}
+              >
+                {t(item.label)}
+              </Link>
+            ),
+          )}
         </div>
       ) : null}
       <button

@@ -38,6 +38,8 @@ function reachYoutubeEndpoint(): string {
 async function signedReachPost(
   channel: "youtube" | "web",
   keyword: string,
+  timeoutMs = 35_000,
+  externalSignal?: AbortSignal,
 ): Promise<Record<string, unknown>> {
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!key) throw new Error("Agent Reach signing key unavailable");
@@ -62,7 +64,9 @@ async function signedReachPost(
     body,
     redirect: "error",
     cache: "no-store",
-    signal: AbortSignal.timeout(35_000),
+    signal: externalSignal
+      ? AbortSignal.any([externalSignal, AbortSignal.timeout(timeoutMs)])
+      : AbortSignal.timeout(timeoutMs),
   });
   if (!response.ok) throw new Error(`Agent Reach HTTP ${response.status}`);
   return (await response.json()) as Record<string, unknown>;
@@ -100,16 +104,12 @@ export async function collectReachYoutube(keyword: string) {
   return { items, errors: [] };
 }
 
-export async function collectReachWeb(keyword: string) {
-  const { items: rawItems } = await signedReachPost("web", keyword);
+export async function collectReachWeb(keyword: string, timeoutMs = 35_000, signal?: AbortSignal) {
+  const { items: rawItems } = await signedReachPost("web", keyword, timeoutMs, signal);
   if (!Array.isArray(rawItems)) throw new Error("Invalid Agent Reach response");
   const now = new Date().toISOString();
   const items: CollectedItem[] = rawItems.map((entry) => {
-    if (
-      typeof entry?.url !== "string" ||
-      typeof entry?.title !== "string" ||
-      !entry.title.trim()
-    ) {
+    if (typeof entry?.url !== "string" || typeof entry?.title !== "string" || !entry.title.trim()) {
       throw new Error("Invalid Agent Reach web item");
     }
     let parsed: URL;
@@ -132,7 +132,10 @@ export async function collectReachWeb(keyword: string) {
       title: entry.title.trim(),
       source: "web",
       keyword,
-      author: typeof entry.author === "string" && entry.author.trim() ? entry.author.trim() : parsed.hostname,
+      author:
+        typeof entry.author === "string" && entry.author.trim()
+          ? entry.author.trim()
+          : parsed.hostname,
       body: typeof entry.body === "string" ? entry.body : "",
       channel_url: parsed.origin,
       score: 0,
