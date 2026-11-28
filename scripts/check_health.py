@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Fail when deployed health endpoints are down, unhealthy, or the worker is stale.
 
-Used by .github/workflows/health.yml. Override targets with HEALTH_URLS
+Run manually to verify live deployments. Override targets with HEALTH_URLS
 (comma-separated) for local testing.
 """
 

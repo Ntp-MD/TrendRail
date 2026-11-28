@@ -15,8 +15,8 @@ import {
 import {
   analyzeEscalation,
   buildEscalationReply,
+  buildHandoffPayload,
   buildThreeLineSummary,
-  dispatchEscalationWebhook,
 } from "@/lib/rail/escalation";
 import { productKnowledgeReply } from "@/lib/rail/product-knowledge";
 import { railBreadcrumb } from "@/lib/rail/product-map";
@@ -65,8 +65,8 @@ const STATUS_COPY = {
   thinking: { textTh: "กำลังเรียบเรียงคำตอบ", textEn: "Composing the answer" },
   writing: { textTh: "กำลังร่างข้อความ", textEn: "Drafting the copy" },
   escalating: {
-    textTh: "กำลังสรุปเคสและส่งต่อเจ้าหน้าที่",
-    textEn: "Preparing 3-line specialist handoff",
+    textTh: "กำลังสรุปประเด็น 3 บรรทัด",
+    textEn: "Preparing 3-line support summary",
   },
 } as const;
 
@@ -274,16 +274,10 @@ export async function POST(request: Request) {
             workspaceName: session.workspaceName,
             lang,
           });
-          const handoff = await dispatchEscalationWebhook({
-            scope: resolvedScope,
-            mode: member ? "member" : "guest",
+          const handoff = buildHandoffPayload({
             reason: escalation.reason,
             summaryLines,
-            history: checked.history as RailTurn[],
-            lang,
-            signal: request.signal,
           });
-          if (request.signal.aborted) return;
           const reply = buildEscalationReply(handoff, lang);
           send({ type: "handoff", handoff });
           send({ type: "delta", text: reply.text });

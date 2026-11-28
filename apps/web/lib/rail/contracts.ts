@@ -24,8 +24,6 @@ export type RailEscalationReason =
 
 export type RailHandoffPayload = {
   reason: RailEscalationReason;
-  deliveryStatus: "confirmed" | "unconfigured" | "failed";
-  ticketId?: string;
   summaryLines: [string, string, string];
   supportLabelTh?: string;
   supportLabelEn?: string;

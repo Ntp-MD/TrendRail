@@ -22,8 +22,8 @@ const NOTES: Note[] = [
     title: { th: "ผู้ช่วย Raily, ตัวอย่างติดตามราคา และหน้าตาใหม่ที่อ่านง่ายขึ้น", en: "Raily assistant, price watch preview and cleaner screens" },
     items: [
       {
-        th: "เปิดตัวผู้ช่วยแชท AI ชื่อ Raily พร้อมตอบแบบสตรีมทันที เมนูคำถามด่วน คำตอบทันทีสำหรับคำถามพบบ่อย ค้นหาเว็บสาธารณะได้ และส่งต่อทีมงานพร้อมสรุป 3 บรรทัดเมื่อติดปัญหา",
-        en: "Launched Raily AI chat with streamed answers, quick-reply starter menus, instant cached product answers, optional public web search and a 3-line specialist handoff when you need help.",
+        th: "เปิดตัวผู้ช่วยแชท AI ชื่อ Raily พร้อมตอบแบบสตรีมทันที เมนูคำถามด่วน คำตอบทันทีสำหรับคำถามพบบ่อย ค้นหาเว็บสาธารณะได้ และสรุปประเด็น 3 บรรทัดพร้อมคัดลอกส่งทีมงานเมื่อติดปัญหา",
+        en: "Launched Raily AI chat with streamed answers, quick-reply starter menus, instant cached product answers, optional public web search and a copyable 3-line support summary when you need help.",
       },
       {
         th: "เพิ่มหน้าตัวอย่างติดตามราคา (/live/monitor) ในโหมดตัวอย่าง เพื่อดูการเปลี่ยนราคาสินค้าคู่แข่งและสถานะการเฝ้าติดตาม",

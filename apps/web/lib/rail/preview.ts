@@ -262,12 +262,10 @@ export const MOCK_RAIL_CHAT: RailPreviewFixture = {
   handoffSample: {
     th: {
       reason: "explicit_agent_request",
-      deliveryStatus: "confirmed",
-      ticketId: "TR-2048",
       summaryLines: [
         "1) ประเด็นล่าสุด: ผู้ใช้งานขอส่งต่อเจ้าหน้าที่เพื่อช่วยตรวจสอบสิทธิ์และพื้นที่ทำงาน",
         "2) สาเหตุส่งต่อ: ผู้ใช้งานขอติดต่อเจ้าหน้าที่โดยตรง",
-        "3) แนวทางถัดไป: เจ้าหน้าที่ตรวจสอบพื้นที่ทำงานและติดต่อกลับภายใน 15 นาทีในเวลาทำการ",
+        "3) แนวทางถัดไป: คัดลอกสรุปนี้ส่งให้ทีมงานทางช่องทางติดต่อเพื่อช่วยตรวจสอบสิทธิ์และพื้นที่ทำงาน",
       ],
       supportLabelTh: "เปิดตั้งค่าพื้นที่ทำงาน",
       supportLabelEn: "Open workspace settings",
@@ -275,12 +273,10 @@ export const MOCK_RAIL_CHAT: RailPreviewFixture = {
     },
     en: {
       reason: "explicit_agent_request",
-      deliveryStatus: "confirmed",
-      ticketId: "TR-2048",
       summaryLines: [
         "1) User inquiry: Requested priority specialist help for workspace and source setup",
         "2) Escalation trigger: Direct human specialist request",
-        "3) Next action: Specialist reviewing workspace status and replying within 15 mins during support hours",
+        "3) Next action: Copy and share this summary with support to review your workspace access",
       ],
       supportLabelTh: "เปิดตั้งค่าพื้นที่ทำงาน",
       supportLabelEn: "Open workspace settings",

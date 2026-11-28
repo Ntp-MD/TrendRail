@@ -1,7 +1,6 @@
 // Raily TrendRail-native concierge tests: Answer->Detail->Next Step prompt,
-// static FAQ TTL cache, sentiment/loop escalation + HMAC webhook, Raily branding, and zero e-commerce code.
+// static FAQ TTL cache, sentiment/loop 3-line escalation summary, Raily branding, and zero e-commerce or webhook code.
 const assert = require("node:assert/strict");
-const crypto = require("node:crypto");
 const fs = require("node:fs");
 const Module = require("node:module");
 const path = require("node:path");
@@ -36,8 +35,6 @@ function loadTs(filename, mocks = {}) {
 
 const ENV_KEYS = [
   "RAIL_STATIC_FAQ_JSON",
-  "RAIL_ESCALATION_WEBHOOK_URL",
-  "RAIL_ESCALATION_WEBHOOK_SECRET",
   "RAIL_SUPPORT_CONTACT_URL",
   "RAIL_SUPPORT_CHANNEL_LABEL",
 ];
@@ -127,7 +124,7 @@ test("static inquiry cache hits, expires by TTL, supports env overrides, and yie
   );
 });
 
-test("sentiment, account lockout, and repetitive loop trigger 3-line summary and HMAC-signed handoff", async () => {
+test("sentiment, account lockout, and repetitive loop trigger 3-line summary and direct contact channel", async () => {
   const access = escalationMod.analyzeEscalation("I am locked out and lost access to my workspace", []);
   assert.equal(access.shouldEscalate, true);
   assert.equal(access.reason, "account_or_access");
@@ -157,57 +154,77 @@ test("sentiment, account lockout, and repetitive loop trigger 3-line summary and
 
   await withEnv(
     {
-      RAIL_ESCALATION_WEBHOOK_URL: "https://hooks.example.test/handoff",
-      RAIL_ESCALATION_WEBHOOK_SECRET: "whsec_test_123",
+      RAIL_SUPPORT_CHANNEL_LABEL: "LINE OA",
+      RAIL_SUPPORT_CONTACT_URL: "https://line.me/R/ti/p/@trendrail",
     },
-    async () => {
-      let headersSeen;
-      let rawSeen;
-      const handoff = await escalationMod.dispatchEscalationWebhook({
-        scope: "prod|guest",
-        mode: "guest",
+    () => {
+      const handoff = escalationMod.buildHandoffPayload({
         reason: "account_or_access",
         summaryLines: summary,
-        history: [],
-        lang: "en",
-        now: new Date("2026-11-28T10:00:00Z"),
-        fetchImpl: async (_url, init) => {
-          headersSeen = init.headers;
-          rawSeen = init.body;
-          return new Response(JSON.stringify({ ticketId: "TCK-77" }), { status: 201 });
-        },
       });
-      assert.equal(handoff.deliveryStatus, "confirmed");
-      assert.equal(handoff.ticketId, "TCK-77");
-      const expectedSig =
-        "sha256=" +
-        crypto
-          .createHmac("sha256", "whsec_test_123")
-          .update(`${headersSeen["X-Rail-Timestamp"]}.${rawSeen}`)
-          .digest("hex");
-      assert.equal(headersSeen["X-Rail-Signature"], expectedSig);
+      assert.equal(handoff.supportLabelTh, "LINE OA");
+      assert.equal(handoff.supportLabelEn, "LINE OA");
+      assert.equal(handoff.supportUrl, "https://line.me/R/ti/p/@trendrail");
+
+      const reply = escalationMod.buildEscalationReply(handoff, "en");
+      assert.equal(reply.actions[1]?.href, "https://line.me/R/ti/p/@trendrail");
     },
   );
 
-  await withEnv({}, async () => {
-    const unconfigured = await escalationMod.dispatchEscalationWebhook({
-      scope: "prod|guest",
-      mode: "guest",
+  await withEnv({ RAIL_SUPPORT_CONTACT_URL: "mailto:support@trendrail.example" }, () => {
+    const mailtoHandoff = escalationMod.buildHandoffPayload({
       reason: "explicit_agent_request",
       summaryLines: summary,
-      history: [],
-      lang: "en",
     });
-    assert.equal(unconfigured.deliveryStatus, "unconfigured");
+    assert.equal(mailtoHandoff.supportUrl, "mailto:support@trendrail.example");
+  });
+
+  await withEnv({ RAIL_SUPPORT_CONTACT_URL: "javascript:alert(1)" }, () => {
+    const unsafeHandoff = escalationMod.buildHandoffPayload({
+      reason: "explicit_agent_request",
+      summaryLines: summary,
+    });
+    assert.equal(unsafeHandoff.supportUrl, undefined);
+  });
+
+  await withEnv({}, () => {
+    const plain = escalationMod.buildHandoffPayload({
+      reason: "explicit_agent_request",
+      summaryLines: summary,
+    });
+    assert.equal(plain.supportUrl, undefined);
+    const reply = escalationMod.buildEscalationReply(plain, "th");
+    assert.equal(reply.actions[1]?.href, "/live/settings");
   });
 });
 
-test("customer-facing chat uses Raily branding and zero e-commerce artifacts", () => {
+test("customer-facing chat uses Raily branding and zero e-commerce or webhook artifacts", () => {
   const ui = fs.readFileSync(path.join(web, "components/rail/rail-chat.tsx"), "utf8");
   assert.match(ui, /<h2 id="rail-title">Raily<\/h2>/);
   assert.match(ui, /<span className="rail-launcher-label">Raily<\/span>/);
   assert.match(ui, /Raily เป็น AI — ตรวจสอบข้อมูลสำคัญก่อนตัดสินใจ/);
   assert.doesNotMatch(ui, /RailCatalogCard|rail-intake|orderNumber|productInterest/);
+
+  const forbiddenWebhook = new RegExp(
+    [
+      "RAIL_ESCALATION_WEB" + "HOOK",
+      "signWebhook" + "Payload",
+      "dispatchEscalation" + "Webhook",
+      "X-Rail-" + "Signature",
+      "delivery" + "Status",
+      "ticket" + "Id",
+    ].join("|"),
+  );
+  for (const rel of [
+    "apps/web/lib/rail/escalation.ts",
+    "apps/web/lib/rail/contracts.ts",
+    "apps/web/app/api/support-chat/route.ts",
+    "apps/web/components/rail/rail-chat.tsx",
+    ".env.example",
+  ]) {
+    const text = fs.readFileSync(path.join(root, rel), "utf8");
+    assert.doesNotMatch(text, forbiddenWebhook, `${rel} must not retain webhook artifacts`);
+  }
 
   assert.equal(fs.existsSync(path.join(web, "lib/rail/catalog.ts")), false);
   assert.equal(fs.existsSync(path.join(web, "lib/rail/reengage.ts")), false);
@@ -237,7 +254,7 @@ test("customer-facing chat uses Raily branding and zero e-commerce artifacts", (
   const handoff = esc.find((step) => step.event.type === "handoff")?.event.handoff;
   assert.ok(handoff);
   assert.equal(handoff.summaryLines.length, 3);
-  assert.equal(handoff.deliveryStatus, "confirmed");
+  assert.equal(handoff.supportUrl, "/live/settings");
 
   assert.equal(productMap.RAIL_WELCOME_INTENTS.length, 4);
   const i18n = loadTs(path.join(web, "lib/i18n.ts"));

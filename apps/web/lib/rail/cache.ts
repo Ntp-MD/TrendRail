@@ -117,8 +117,8 @@ export const STATIC_FAQ_ENTRIES: Record<
   },
   hours_support: {
     category: "hours_support",
-    th: "ผู้ช่วย Raily ตอบคำถามได้ตลอด 24 ชั่วโมง และทีมดูแลผู้ใช้งานพร้อมตรวจสอบเคสเฉพาะทางในวันจันทร์–เสาร์ เวลา 09:00–19:00 น. (เวลาประเทศไทย) ค่ะ ✨\n• คำถามทั่วไปและวิธีใช้งานคอนโซลตอบได้ทันทีผ่านแชตนี้\n• หากต้องการความช่วยเหลือจากเจ้าหน้าที่ ระบบสามารถสรุป 3 บรรทัดส่งต่อให้ทีมดูแลต่อได้ทันที\nคุณต้องการถามวิธีใช้งานฟีเจอร์ต่อ หรือให้ส่งเรื่องคุยกับเจ้าหน้าที่ตอนนี้เลยไหมคะ?",
-    en: "Raily stays available 24/7, and our human specialist team covers direct escalations Monday–Saturday, 09:00–19:00 ICT. ✨\n• Product navigation, drafting, and public web lookups resolve instantly right here.\n• For account or workspace issues, Raily sends a 3-line summary directly to a specialist.\nWould you like help finding a TrendRail page or a direct transfer to a specialist?",
+    th: "ผู้ช่วย Raily ตอบคำถามได้ตลอด 24 ชั่วโมง และทีมดูแลผู้ใช้งานพร้อมตรวจสอบเคสเฉพาะทางในวันจันทร์–เสาร์ เวลา 09:00–19:00 น. (เวลาประเทศไทย) ค่ะ ✨\n• คำถามทั่วไปและวิธีใช้งานคอนโซลตอบได้ทันทีผ่านแชตนี้\n• หากต้องการความช่วยเหลือจากเจ้าหน้าที่ Raily สามารถสร้างสรุป 3 บรรทัดให้คัดลอกส่งต่อได้ทันที\nคุณต้องการถามวิธีใช้งานฟีเจอร์ต่อ หรือให้ช่วยสรุปประเด็น 3 บรรทัดเพื่อติดต่อทีมงานคะ?",
+    en: "Raily stays available 24/7, and our human specialist team covers escalations Monday–Saturday, 09:00–19:00 ICT. ✨\n• Product navigation, drafting, and public web lookups resolve instantly right here.\n• For account or workspace issues, Raily prepares a copyable 3-line summary you can share directly with support.\nWould you like help finding a TrendRail page or a 3-line summary prepared for support?",
     actions: [
       {
         kind: "follow_up",

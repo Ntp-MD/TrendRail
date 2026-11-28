@@ -57,8 +57,7 @@ CI has no deploy step. Vercel deploys from git pushes directly.
   `trendrail-live`. Each has production deployments with `githubCommitRef: main`.
 - A push to `main` starts a production deployment on all three projects. There is no preview gate.
   Push to a non-`main` branch first if you want preview deployments before production.
-- CI (`.github/workflows/ci.yml`) runs lint, format, tests, typechecks, and build on push and pull
-  requests, but it does not gate or perform the Vercel deployment.
+- GitHub Actions workflows are disabled/removed; run checks locally before pushing to `main`.
 - The Vercel CLI is authenticated as `ntp-md` locally. `vercel whoami` and
   `vercel teams list --format json` confirm the account and team.
 
@@ -104,8 +103,7 @@ Node 22 (`.nvmrc`, `engines.node`), Python 3.12 (`.python-version`). `apps/web` 
 - `npm run format:check` — Biome/Ruff format check
 - `npm run test:e2e` — read-only Playwright E2E
 
-CI (`.github/workflows/ci.yml`) runs all of the above on push to `main` and on PRs. Windows CRLF
-creates whole-tree format noise; check touched files locally and let Linux CI decide.
+Run checks locally before pushing to `main`; on Windows, run lint/format on touched files only to avoid CRLF noise.
 
 Python tests force the JSON adapter via `tests/python/test_core.py`; they never touch Supabase.
 
@@ -302,8 +300,7 @@ SmartScreen, upgrade and uninstall checks. See the
 failed fetch or `ok:false` fails the check. Missing or stale worker status is only a warning, since
 the workers run on the owner's PC and may be offline.
 
-`.github/workflows/health.yml` runs every 30 minutes and on dispatch, opening or updating a "Health
-check failing" issue on failure and closing it on recovery.
+Run `python scripts/check_health.py` manually whenever you want to verify deployed health endpoints.
 
 ## Operational rules
 

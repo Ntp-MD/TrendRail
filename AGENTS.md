@@ -73,7 +73,7 @@ Run only the checks touched by your change and report any failures or skips. Aut
 - **i18n:** Verify both languages using the language switch.
 - **Mockup:** Update preview fixtures and run `npm run audit:mockup`.
 - **Docs:** Confirm modified relative links resolve.
-- **Lint & format:** Run Biome/Ruff on touched files only. CI runs `npm run lint` and `npm run format:check`—let Linux CI decide whole-tree formatting since Windows CRLF creates noise.
+- **Lint & format:** Run Biome/Ruff on touched files only to avoid whole-tree Windows CRLF noise.
 
 **Handoff report must include:** what changed, exact checks run with results, owner actions needed, and anything left unfinished (including deferred mockup updates).
 

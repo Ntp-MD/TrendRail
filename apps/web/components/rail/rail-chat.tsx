@@ -234,11 +234,7 @@ function RailHandoffCard({
   return (
     <article className="rail-card rail-handoff">
       <div className="rail-draft-head">
-        <strong>
-          {handoff.deliveryStatus === "confirmed"
-            ? `${t("ส่งต่อเจ้าหน้าที่แล้ว")}${handoff.ticketId ? ` #${handoff.ticketId}` : ""}`
-            : t("สรุปส่งต่อ 3 บรรทัด")}
-        </strong>
+        <strong>{t("สรุปส่งต่อ 3 บรรทัด")}</strong>
         <button
           type="button"
           className="rail-inline-btn"

@@ -1,5 +1,3 @@
-import { createHmac } from "node:crypto";
-
 import {
   type RailAction,
   type RailEscalationReason,
@@ -167,125 +165,39 @@ export function buildThreeLineSummary(input: {
 
   const line3 = cleanLine(
     input.lang === "th"
-      ? "3) แนวทางถัดไป: เจ้าหน้าที่ตรวจสอบสิทธิ์/พื้นที่ทำงานและติดต่อกลับภายใน 15 นาทีในเวลาทำการ"
-      : "3) Next action: Specialist to review workspace/account status and respond within 15 mins during support hours",
+      ? "3) แนวทางถัดไป: คัดลอกสรุปนี้ส่งให้ทีมงานทางช่องทางติดต่อเพื่อช่วยตรวจสอบสิทธิ์และพื้นที่ทำงาน"
+      : "3) Next action: Copy and share this summary with support to review your workspace/account access",
   );
 
   return [line1, line2, line3];
 }
 
-export function signWebhookPayload(secret: string, timestampSec: number, rawBody: string): string {
-  const digest = createHmac("sha256", secret).update(`${timestampSec}.${rawBody}`).digest("hex");
-  return `sha256=${digest}`;
-}
-
 /**
- * Dispatches an HMAC-SHA256 signed handoff payload to the configured support webhook.
- * Never claims a ticket or transfer is confirmed unless HTTP 2xx confirms receipt.
+ * Builds the 3-line support handoff payload with an optional configured contact channel.
  */
-export async function dispatchEscalationWebhook(input: {
-  scope: string;
-  mode: "guest" | "member";
+export function buildHandoffPayload(input: {
   reason: RailEscalationReason;
   summaryLines: [string, string, string];
-  history: readonly RailTurn[];
-  lang: "th" | "en";
-  signal?: AbortSignal;
-  fetchImpl?: typeof fetch;
-  now?: Date;
-}): Promise<RailHandoffPayload> {
-  const webhookUrl = sanitizeSafeUrl(process.env.RAIL_ESCALATION_WEBHOOK_URL);
-  const webhookSecret = process.env.RAIL_ESCALATION_WEBHOOK_SECRET?.trim();
+}): RailHandoffPayload {
   const supportUrl = sanitizeSafeUrl(process.env.RAIL_SUPPORT_CONTACT_URL, true);
   const supportLabel = process.env.RAIL_SUPPORT_CHANNEL_LABEL?.trim() || undefined;
 
-  const basePayload: Omit<RailHandoffPayload, "deliveryStatus" | "ticketId"> = {
+  return {
     reason: input.reason,
     summaryLines: input.summaryLines,
     ...(supportLabel ? { supportLabelTh: supportLabel, supportLabelEn: supportLabel } : {}),
     ...(supportUrl ? { supportUrl } : {}),
   };
-
-  if (!webhookUrl || !webhookSecret) {
-    return {
-      ...basePayload,
-      deliveryStatus: "unconfigured",
-    };
-  }
-
-  const now = input.now ?? new Date();
-  const timestampSec = Math.floor(now.getTime() / 1000);
-  const rawBody = JSON.stringify({
-    event: "rail.escalation.v1",
-    createdAt: now.toISOString(),
-    scope: input.scope,
-    mode: input.mode,
-    lang: input.lang,
-    reason: input.reason,
-    summaryLines: input.summaryLines,
-    recentHistory: input.history.slice(-6),
-  });
-  const signature = signWebhookPayload(webhookSecret, timestampSec, rawBody);
-
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 5_000);
-  const onAbort = () => controller.abort();
-  input.signal?.addEventListener("abort", onAbort, { once: true });
-  if (input.signal?.aborted) controller.abort();
-
-  try {
-    const fetchFn = input.fetchImpl ?? fetch;
-    const response = await fetchFn(webhookUrl, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "X-Rail-Event": "rail.escalation.v1",
-        "X-Rail-Timestamp": String(timestampSec),
-        "X-Rail-Signature": signature,
-      },
-      body: rawBody,
-      signal: controller.signal,
-    });
-
-    if (!response.ok) {
-      return { ...basePayload, deliveryStatus: "failed" };
-    }
-
-    const body = (await response.json().catch(() => null)) as Record<string, unknown> | null;
-    const ticketIdRaw = body?.ticketId ?? body?.id ?? body?.reference;
-    const ticketId =
-      typeof ticketIdRaw === "string" || typeof ticketIdRaw === "number"
-        ? String(ticketIdRaw).slice(0, 64)
-        : undefined;
-
-    return {
-      ...basePayload,
-      deliveryStatus: "confirmed",
-      ...(ticketId ? { ticketId } : {}),
-    };
-  } catch {
-    return { ...basePayload, deliveryStatus: "failed" };
-  } finally {
-    clearTimeout(timer);
-    input.signal?.removeEventListener("abort", onAbort);
-  }
 }
 
 export function buildEscalationReply(
   handoff: RailHandoffPayload,
   lang: "th" | "en",
 ): { text: string; actions: RailAction[] } {
-  const confirmed = handoff.deliveryStatus === "confirmed";
-  const ref = handoff.ticketId ? ` (#${handoff.ticketId})` : "";
-
   const text =
     lang === "th"
-      ? confirmed
-        ? `ฉันเข้าใจความกังวลของคุณและส่งต่อเรื่องนี้พร้อมสรุป 3 บรรทัดให้เจ้าหน้าที่ผู้เชี่ยวชาญแล้วค่ะ${ref} 🙏\n• ทีมงานจะตรวจสอบและติดต่อกลับภายใน 15 นาทีในเวลาทำการ (จันทร์–เสาร์ 09:00–19:00 น.)\n• สรุปประเด็นทั้งหมดแนบไว้ด้านล่างเรียบร้อยแล้ว ไม่ต้องอธิบายซ้ำ\nระหว่างรอ คุณต้องการเปิดหน้าตั้งค่าพื้นที่ทำงาน หรือดูเวลาทำการเจ้าหน้าที่ไหมคะ?`
-        : `ฉันเข้าใจความกังวลของคุณและสรุปประเด็น 3 บรรทัดพร้อมให้เจ้าหน้าที่รับช่วงต่อทันทีค่ะ 🙏\n• คัดลอกสรุปด้านล่างเพื่อส่งให้ทีมงานตรวจสอบและดูแลให้เสร็จภายใน 15 นาทีในเวลาทำการ\n• ข้อมูลสำคัญถูกรวบรวมไว้ครบแล้ว ไม่ต้องพิมพ์เล่าใหม่\nต้องการคัดลอกสรุปตอนนี้ หรือเปิดหน้าตั้งค่าพื้นที่ทำงานก่อนไหมคะ?`
-      : confirmed
-        ? `I understand how frustrating this is, and I've handed your case directly to a specialist with a 3-line summary${ref}. 🙏\n• Our team will review your case and respond with a concrete fix within 15 minutes during support hours (Mon–Sat, 09:00–19:00 ICT).\n• Everything you shared is attached below so you won't need to repeat yourself.\nWould you like to open workspace settings or check support hours while they review?`
-        : `I understand how frustrating this is, and I've prepared a 3-line handoff summary so a specialist can resolve this right away. 🙏\n• Copy the summary card below for priority review within 15 minutes during support hours (Mon–Sat, 09:00–19:00 ICT).\n• All key details are packed into 3 lines so you won't have to repeat yourself.\nWould you like to copy the summary now or check support hours first?`;
+      ? "ฉันเข้าใจความกังวลของคุณและสรุปประเด็น 3 บรรทัดพร้อมให้ส่งต่อทีมงานทันทีค่ะ 🙏\n• คัดลอกสรุปด้านล่างเพื่อส่งให้ทีมงานตรวจสอบโดยไม่ต้องพิมพ์เล่าใหม่\n• เวลาดูแลเคสเฉพาะทางของทีมงาน: จันทร์–เสาร์ 09:00–19:00 น.\nต้องการคัดลอกสรุปตอนนี้ หรือเปิดหน้าตั้งค่าพื้นที่ทำงานก่อนไหมคะ?"
+      : "I understand how frustrating this is, and I've prepared a 3-line support summary ready to share right away. 🙏\n• Copy the summary card below to pass straight to our team without repeating yourself.\n• Specialist support hours: Mon–Sat, 09:00–19:00 ICT.\nWould you like to copy the summary now or check support hours first?";
 
   const actions: RailAction[] = [
     {

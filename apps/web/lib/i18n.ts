@@ -1212,7 +1212,6 @@ export const EN: Record<string, string> = {
   ผู้ให้บริการล่ม: "Provider outage",
   เมนูเริ่มต้น: "Quick menu",
   ตอบทันที: "Instant answer",
-  ส่งต่อเจ้าหน้าที่แล้ว: "Specialist notified",
   "สรุปส่งต่อ 3 บรรทัด": "3-line handoff summary",
   คัดลอกสรุป: "Copy summary",
   ส่งต่อเจ้าหน้าที่: "Escalation",

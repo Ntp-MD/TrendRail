@@ -270,8 +270,8 @@ export function demoReply(input: {
         event: {
           type: "status",
           phase: "escalating",
-          textTh: "กำลังสรุปเคสและส่งต่อเจ้าหน้าที่",
-          textEn: "Preparing 3-line specialist handoff",
+          textTh: "กำลังสรุปประเด็น 3 บรรทัด",
+          textEn: "Preparing 3-line support summary",
         },
       },
       { delayMs: 220, event: { type: "handoff", handoff } },
@@ -281,8 +281,8 @@ export function demoReply(input: {
           type: "delta",
           text: pick(
             lang,
-            `ฉันเข้าใจความกังวลของคุณและส่งต่อเรื่องนี้พร้อมสรุป 3 บรรทัดให้เจ้าหน้าที่แล้วค่ะ (#${handoff.ticketId}) 🙏\n• ทีมงานจะตรวจสอบและติดต่อกลับภายใน 15 นาทีในเวลาทำการ (จันทร์–เสาร์ 09:00–19:00 น.)\n• ข้อมูลสำคัญทั้งหมดแนบไว้ด้านล่างแล้ว ไม่ต้องอธิบายซ้ำ\nระหว่างรอ ต้องการเปิดตั้งค่าพื้นที่ทำงาน หรือดูเวลาทำการเจ้าหน้าที่ไหมคะ?`,
-            `I understand how frustrating this is, and I've handed your case to a specialist with a 3-line summary (#${handoff.ticketId}). 🙏\n• Our team will respond with a concrete fix within 15 minutes during support hours (Mon–Sat, 09:00–19:00 ICT).\n• Everything is attached below so you won't need to repeat yourself.\nWould you like to open workspace settings or check support hours while they review?`,
+            "ฉันเข้าใจความกังวลของคุณและสรุปประเด็น 3 บรรทัดพร้อมให้ส่งต่อทีมงานทันทีค่ะ 🙏\n• คัดลอกสรุปด้านล่างเพื่อส่งให้ทีมงานตรวจสอบโดยไม่ต้องพิมพ์เล่าใหม่\n• เวลาดูแลเคสเฉพาะทางของทีมงาน: จันทร์–เสาร์ 09:00–19:00 น.\nต้องการคัดลอกสรุปตอนนี้ หรือเปิดหน้าตั้งค่าพื้นที่ทำงานก่อนไหมคะ?",
+            "I understand how frustrating this is, and I've prepared a 3-line support summary ready to share right away. 🙏\n• Copy the summary card below to pass straight to our team without repeating yourself.\n• Specialist support hours: Mon–Sat, 09:00–19:00 ICT.\nWould you like to copy the summary now or check support hours first?",
           ),
         },
       },
