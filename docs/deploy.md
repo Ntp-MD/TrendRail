@@ -26,7 +26,7 @@ The cloud collector’s function configuration lives in `apps/web/vercel.json`.
   `LIVE_READ_ANON`.
 - **prod**: missing `SUPABASE_USER_ID` or Supabase public config gives 503. Unexpected auth errors
   give 503. No user gives 401 for writes and a redirect to `/login` for reads. Access requires owner
-  or active workspace membership when `WORKSPACES_ENABLED=1`; `/live/join/*` is exempt. Fails
+  or active workspace membership. A signed-in user can visit a workspace invite page to claim a valid token. Fails
   closed.
 
 `/` is in the auth matcher. A `beforeFiles` rewrite maps `/` to `/live` internally in every variant.
@@ -119,7 +119,6 @@ Supabase and auth:
 - `SUPABASE_STRICT` — `1`; `0` falls back to `data/*.json` in `backend/db.py`
 - `NEXT_PUBLIC_SUPABASE_URL` — empty; public, anon/publishable only
 - `NEXT_PUBLIC_SUPABASE_ANON_KEY` — empty; public, anon/publishable only
-- `WORKSPACES_ENABLED` — `1`; `0` is unsupported and untested
 - `NEXT_PUBLIC_SITE_URL` — `http://localhost:3000`; prod uses `https://trendrail.vercel.app`
 - `GOOGLE_LOGIN_ENABLED` — `0`, button visible but disabled
 - `LIVE_RETIRED` — `1`, set on the live deployment only

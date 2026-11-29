@@ -75,7 +75,7 @@ def run(base: str, out: Path) -> list[str]:
                 if expect_text and expect_text not in page.content():
                     errors.append(f"{path}: expected '{expect_text}' in page")
                 name = re.sub(r"[^a-zA-Z0-9_-]+", "-", path.strip("/")).strip("-") or "root"
-                page.screenshot(path=str(out / f"{name}.png"), full_page=True)
+                page.screenshot(caret="initial", path=str(out / f"{name}.png"), full_page=True)
                 print(f"ok {path}")
             except Exception as exc:  # noqa: BLE001
                 errors.append(f"{path}: {exc}")
@@ -94,7 +94,7 @@ def run(base: str, out: Path) -> list[str]:
             page.wait_for_timeout(1200)
             if "Raily" not in page.content():
                 errors.append("rail: panel content missing")
-            page.screenshot(path=str(out / "rail-chat.png"), full_page=False)
+            page.screenshot(caret="initial", path=str(out / "rail-chat.png"), full_page=False)
             print("ok rail panel")
         except Exception as exc:  # noqa: BLE001
             errors.append(f"rail: {exc}")

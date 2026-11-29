@@ -50,15 +50,16 @@ async function readAgentSourceConnections(
   return byDevice;
 }
 
-/** All devices with their per-device readiness; callers scope this by workspace. */
-export async function listAgentDevices(): Promise<AgentDevice[]> {
+/** Read the active workspace devices and optionally their source readiness. */
+export async function listAgentDevices(workspaceId: string, includeReadiness = true): Promise<AgentDevice[]> {
   const { data, error } = await supabaseAdmin()
     .from("agent_devices")
-    .select("id,label,user_id,workspace_id,paused,revoked_at,last_seen_at,app_version");
+    .select("id,label,user_id,workspace_id,paused,revoked_at,last_seen_at,app_version")
+    .eq("workspace_id", workspaceId);
   if (error) return [];
   const rows = (data ?? []) as Array<Record<string, unknown>>;
-  const sources = await readAgentSourceConnections(rows.map((row) => String(row.id)));
-  return rows.map((row) => mapAgentDevice(row, sources.get(String(row.id)) ?? []));
+  const sources = includeReadiness ? await readAgentSourceConnections(rows.map((row) => String(row.id))) : new Map<string, AgentDeviceSource[]>();
+  return rows.map((row) => mapAgentDevice({ ...row, label: row.label ?? (includeReadiness ? "—" : "Unnamed device") }, sources.get(String(row.id)) ?? []));
 }
 
 /** One device by id; used by the server actions that re-check authority before a write. */

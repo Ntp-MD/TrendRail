@@ -32,3 +32,8 @@ export function loginPath(
   const query = params.toString();
   return query ? `/login?${query}` : "/login";
 }
+
+/** The invite page checks the token and its bound email before a membership can be claimed. */
+export function isWorkspaceInvitePath(path: string): boolean {
+  return /^\/live\/join\/[A-Za-z0-9_-]+\/?$/.test(path);
+}

@@ -58,6 +58,11 @@ TABLES = (
     "agent_access_tokens",
     "agent_source_connections",
     "agent_rate_limits",
+    "rail_knowledge_documents",
+    "rail_knowledge_chunks",
+    "rail_memory",
+    "rail_index_outbox",
+    "rail_usage_events",
 )
 PAGE = 1000
 

@@ -23,7 +23,7 @@ import { canSearchSources } from "@/lib/data/sources";
 import { getStartProgress } from "@/lib/get-started";
 import { tr, trTemplate } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n-server";
-import { supabaseAdmin } from "@/lib/supabase/server";
+import { listAgentDevices } from "@/lib/agent/device-store";
 import type { Profile } from "@/lib/types";
 import { appVariant, isWritable } from "@/lib/variant";
 import { workspaceCapabilities } from "@/lib/workspaces/capabilities";
@@ -171,22 +171,7 @@ export default async function OverviewPage({
     deviceAgentEnabled && writable
       ? (
           await listDevicesForSession({
-            list: async () => {
-              const { data } = await supabaseAdmin()
-                .from("agent_devices")
-                .select("id,label,user_id,workspace_id,paused,revoked_at,last_seen_at,app_version");
-              return ((data ?? []) as Array<Record<string, unknown>>).map((row) => ({
-                id: String(row.id),
-                label: String(row.label ?? "Unnamed device"),
-                ownerUserId: String(row.user_id ?? ""),
-                workspaceId: String(row.workspace_id ?? ""),
-                paused: Boolean(row.paused),
-                revoked: Boolean(row.revoked_at),
-                lastSeenAt: typeof row.last_seen_at === "string" ? row.last_seen_at : null,
-                appVersion: String(row.app_version ?? ""),
-                sources: [],
-              }));
-            },
+            list: (workspaceId) => listAgentDevices(workspaceId, false),
             session: {
               userId: workspaceContext.accountId ?? "",
               workspaceId: workspaceContext.workspace?.workspaceId ?? null,
@@ -437,6 +422,7 @@ export default async function OverviewPage({
                 title="กำลังสร้างสรุป AI…"
                 subtitle="กำลังรวบรวมรายการและสรุปประเด็นหลักด้วย AI"
               >
+                {!preview && <small>{lang === "th" ? "ใช้โควตา AI ของเซิร์ฟเวอร์ 1 ครั้ง" : "Uses one server AI credit."}</small>}
                 <input type="hidden" name="keyword" value={scope.keyword} />
                 {scope.profile ? (
                   <input
@@ -523,6 +509,7 @@ export default async function OverviewPage({
                 title="กำลังวิเคราะห์…"
                 subtitle="กำลังวิเคราะห์จุดแข็ง จุดอ่อน โอกาส และอุปสรรคจากข้อมูลที่เก็บไว้"
               >
+                {!preview && <small>{lang === "th" ? "ใช้โควตา AI ของเซิร์ฟเวอร์ 1 ครั้ง" : "Uses one server AI credit."}</small>}
                 <input type="hidden" name="keyword" value={scope.keyword} />
                 {scope.profile ? (
                   <input

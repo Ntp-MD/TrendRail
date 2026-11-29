@@ -21,9 +21,9 @@ function load(relativePath, mocks = {}) {
   loaded.paths = module.paths;
   loaded.require = (id) => {
     if (Object.hasOwn(mocks, id)) return mocks[id];
-    // The app access gate is owner-allowlist only in these fixtures.
+    // Run the shared admission rule against fixture membership.
     if (id === "@/lib/auth/app-access") {
-      return { canAppAccess: async (userId, email) => owner.canAccess(userId, email) };
+      return load("apps/web/lib/auth/app-access.ts", { "server-only": {}, "@/lib/auth/owner": owner, "@/lib/auth/workspace-access": mocks["@/lib/auth/workspace-access"] ?? { isWorkspaceMember: async () => false } });
     }
     if (id === "@/lib/workspaces/invites") {
       return { lookupAccountInvite: async () => null };
@@ -265,7 +265,7 @@ test("workspace members pass the gate when workspaces are enabled", async () => 
   delete process.env.WORKSPACES_ENABLED;
 });
 
-test("invite mode allows listed emails only", async () => {
+test("allowlisted email alone cannot open a workspace", async () => {
   process.env.APP_VARIANT = "prod";
   process.env.SUPABASE_USER_ID = "owner-id";
   process.env.NEXT_PUBLIC_SUPABASE_URL = "https://example.invalid";
@@ -284,7 +284,7 @@ test("invite mode allows listed emails only", async () => {
     "@/lib/auth/owner": owner,
     "@/lib/variant-core": variantCore,
   });
-  assert.equal((await proxy(request("https://example.test/live"))).status, 200);
+  assert.equal((await proxy(request("https://example.test/live"))).status, 403);
   user = { id: "unlisted-id", email: "other@example.test" };
   assert.equal((await proxy(request("https://example.test/live"))).status, 403);
   user = { id: "no-email-id" };
@@ -331,7 +331,7 @@ test("callback keeps owner sessions and signs out other accounts", async () => {
   assert.equal(signedOut, 2);
 });
 
-test("invite mode lets an allowlisted callback through", async () => {
+test("ordinary callback denies allowlisted nonmembers", async () => {
   process.env.SUPABASE_USER_ID = "owner-id";
   process.env.ALLOW_INVITED_USERS = "1";
   process.env.INVITED_EMAILS = "invited@example.test";
@@ -349,7 +349,7 @@ test("invite mode lets an allowlisted callback through", async () => {
     "@/lib/supabase/ssr": { createSupabaseServerClient: async () => ({ auth }) },
   });
   const response = await GET(request("https://example.test/auth/callback?code=valid"));
-  assert.equal(response.location, "https://example.test/live");
+  assert.equal(new URL(response.location).pathname, "/login");
   delete process.env.ALLOW_INVITED_USERS;
   delete process.env.INVITED_EMAILS;
 });

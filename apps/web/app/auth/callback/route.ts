@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { canAppAccess } from "@/lib/auth/app-access";
-import { loginPath, safeNext } from "@/lib/auth/next";
+import { isWorkspaceInvitePath, loginPath, safeNext } from "@/lib/auth/next";
 import { createSupabaseServerClient } from "@/lib/supabase/ssr";
 import { appVariant } from "@/lib/variant-core";
 import { lookupAccountInvite } from "@/lib/workspaces/invites";
@@ -59,7 +59,7 @@ export async function GET(request: Request) {
     return NextResponse.redirect(new URL(next, url.origin));
   }
 
-  if (!(await canAppAccess(data.user?.id, data.user?.email))) {
+  if (!isWorkspaceInvitePath(next) && !(await canAppAccess(data.user?.id))) {
     await supabase.auth.signOut({ scope: "local" });
     return NextResponse.redirect(
       new URL(loginPath({ error: "This account does not have access.", next }), url.origin),

@@ -67,8 +67,10 @@ const activeItems = demoItems.map((it, i) => itemLiteral(it, `mock-${i + 1}`)).j
 
 // Archive/trash: prod currently has none, but the Archive/Trash pages need a
 // couple of rows to demonstrate the restore/delete actions in the demo.
-const archiveSource = demoItems
-  .slice(6, 10)
+const archiveSource = [
+  ...demoItems.slice(6, 9),
+  { keyword: "coffee", source: "wikipedia", url: "https://en.wikipedia.org/wiki/Coffee", title: "Coffee", author: "Wikipedia", created_at: "2026-11-09T00:00:00Z" },
+]
   .map((it, i) =>
     itemLiteral(it, `mock-archived-${i + 1}`, { archived_at: "2026-11-10T00:00:00Z" }),
   )

@@ -156,7 +156,7 @@ test("platform answers use customer-visible features only", () => {
   const monitor = knowledge.productKnowledgeReply("What is Price monitor?", "th");
   assert.ok(monitor);
   assert.match(monitor.text, /ติดตามราคา/);
-  assert.equal(monitor.href, "/live/monitor");
+  assert.equal(monitor.href, "/live/items");
   const facts = JSON.stringify(knowledge.RAIL_PRODUCT_FACTS);
   assert.doesNotMatch(facts, /service_role|supabase|SUPABASE|environment variable|quota/i);
   assert.doesNotMatch(facts, /\\bgoals?\\b|เป้าหมายของเรา|forecast|prediction/i);

@@ -13,10 +13,7 @@ test("TypeScript and Python source lists keep their intended distinct values", (
   assert.ok(types.includes('export type Source = Exclude<keyof typeof storedSources, "manual">'));
 
   const query = read("apps/web/lib/data/items-query.ts");
-  assert.match(
-    query,
-    /KNOWN_SOURCES = \["youtube", "gnews", "tiktok", "facebook", "fbads", "ttads"\]/,
-  );
+  assert.match(query, /rpc\("archive_source_counts"/);
 
   const db = read("backend/db.py");
   assert.ok(db.includes('SOURCES = tuple(json.loads((ROOT / "source_keys.json").read_text'));

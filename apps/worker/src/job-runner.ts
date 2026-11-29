@@ -75,25 +75,7 @@ export async function runJob(job: JobLike, attempts: number, deps: RunnerDeps): 
     // retry (then fail) instead of flashing a success toast. Written rows plus errors stays
     // "done" with the error note, which the toast already surfaces as a warning.
     if (writtenCount(out) === 0 && errors.length > 0) {
-      const message = errors.join(" · ").slice(0, 500);
-      if (attempts < deps.maxAttempts) {
-        await deps.patch(job.id, {
-          status: "queued",
-          started_at: null,
-          error: message,
-          lease_owner: null,
-          lease_until: null,
-        });
-        return;
-      }
-      await deps.patch(job.id, {
-        status: "error",
-        finished_at: new Date().toISOString(),
-        error: message,
-        lease_owner: null,
-        lease_until: null,
-      });
-      return;
+      throw new Error(errors.join(" · "));
     }
 
     await deps.patch(job.id, {

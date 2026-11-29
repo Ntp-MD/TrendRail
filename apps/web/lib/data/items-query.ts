@@ -22,6 +22,7 @@ export type ItemState = "active" | "archived" | "trash";
 export type SortKey = "score" | "published" | "created_at" | "source" | "title";
 
 export type ItemQuery = {
+  includeBody?: boolean;
   state?: ItemState;
   q?: string;
   /** Exact keyword scope from the context bar. */
@@ -113,6 +114,7 @@ export async function queryItems({
   from = "",
   savedSince = "",
   to = "",
+  includeBody = false,
   workspaceId: explicitWorkspaceId,
 }: ItemQuery): Promise<{ items: Item[]; total: number; page: number; pages: number }> {
   // Mockup: filter/paginate fixture items, no Supabase.
@@ -132,7 +134,7 @@ export async function queryItems({
       to,
     });
 
-  let query = supabaseAdmin().from(itemsTable()).select(ITEM_LIST_COLUMNS, { count: "exact" });
+  let query = supabaseAdmin().from(itemsTable()).select(includeBody ? `${ITEM_LIST_COLUMNS},body` : ITEM_LIST_COLUMNS, { count: "exact" });
   const workspaceId =
     explicitWorkspaceId === undefined ? await activeWorkspaceId() : explicitWorkspaceId;
 
@@ -176,8 +178,6 @@ export async function queryItems({
   };
 }
 
-export const KNOWN_SOURCES = ["youtube", "gnews", "tiktok", "facebook", "fbads", "ttads"] as const;
-
 export async function countArchived(): Promise<{
   total: number;
   bySource: Record<string, number>;
@@ -192,31 +192,17 @@ export async function countArchived(): Promise<{
   }
   const db = supabaseAdmin();
   const workspaceId = await activeWorkspaceId();
-  const archived = () => {
-    let query = db
-      .from(itemsTable())
-      .select("id", { count: "exact", head: true })
-      .is("deleted_at", null)
-      .not("archived_at", "is", null);
-    if (workspaceId) query = query.eq("workspace_id", workspaceId);
-    return query;
-  };
-
-  // One round-trip per source, but issued concurrently (a single grouped query isn't in the
-  // typed client), so wall-clock is one query, not seven.
-  const [total, ...counts] = await Promise.all([
-    archived(),
-    ...KNOWN_SOURCES.map((source) => archived().eq("source", source)),
-  ]);
-  const firstError = [total, ...counts].find((res) => res.error)?.error;
-  if (firstError) throw new Error(`archive: ${firstError.message}`);
-
+  if (!workspaceId) throw new Error("workspace context missing");
+  const { data, error } = await db.rpc("archive_source_counts", { p_workspace: workspaceId });
+  if (error) throw new Error(`archive: ${error.message}`);
   const bySource: Record<string, number> = {};
-  KNOWN_SOURCES.forEach((source, index) => {
-    const count = counts[index].count ?? 0;
-    if (count > 0) bySource[source] = count;
-  });
-  return { total: total.count ?? 0, bySource };
+  let total = 0;
+  for (const row of data ?? []) {
+    const count = Number(row.item_count);
+    total += count;
+    if (row.source) bySource[row.source] = count;
+  }
+  return { total, bySource };
 }
 
 export async function getItem(id: string): Promise<Item | null> {

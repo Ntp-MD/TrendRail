@@ -26,6 +26,7 @@ import {
   type PlanStrategy,
 } from "@/lib/ai/contracts";
 import { MOCK_AI_CONCLUSION, MOCK_AI_PLAN, mockDraftFor } from "@/lib/mock/fixtures";
+import { enqueueRailIndexSafely } from "@/lib/rail/index-worker";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { appVariant } from "@/lib/variant";
 import { activeWorkspaceId, writeScope } from "@/lib/workspaces/scoped";
@@ -409,6 +410,17 @@ export async function savePlan(scopeKey: string, plan: PlanPayload): Promise<voi
     { onConflict: "workspace_id,kind,scope_key" },
   );
   if (error) throw new Error(`plan write: ${error.message}`);
+  await enqueueRailIndexSafely({
+    workspaceId: scope.workspaceId,
+    eventType: "update",
+    sourceType: "plan",
+    sourceId: scopeKey,
+    payload: {
+      title: "Content plan",
+      content: JSON.stringify(plan),
+      metadata: { scopeKey },
+    },
+  });
 }
 
 /* ------------------------------------------------------------------ */
@@ -493,6 +505,17 @@ export async function saveBusinessProfile(profile: BusinessProfile): Promise<voi
     { onConflict: "workspace_id,kind,scope_key" },
   );
   if (error) throw new Error(`profile write: ${error.message}`);
+  await enqueueRailIndexSafely({
+    workspaceId: scope.workspaceId,
+    eventType: "update",
+    sourceType: "profile",
+    sourceId: SINGLETON_SCOPE,
+    payload: {
+      title: profile.business_name || "Business profile",
+      content: JSON.stringify(profile),
+      metadata: { scopeKey: SINGLETON_SCOPE },
+    },
+  });
 }
 
 /** Saved byte cap; null = unlimited (no row, invalid, or non-positive). */

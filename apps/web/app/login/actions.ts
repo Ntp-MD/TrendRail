@@ -4,7 +4,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { canAppAccess } from "@/lib/auth/app-access";
-import { DEFAULT_NEXT, loginPath, safeNext } from "@/lib/auth/next";
+import { DEFAULT_NEXT, isWorkspaceInvitePath, loginPath, safeNext } from "@/lib/auth/next";
 import { createSupabaseServerClient } from "@/lib/supabase/ssr";
 import { appVariant } from "@/lib/variant";
 
@@ -98,7 +98,7 @@ export async function signInWithPassword(form: FormData): Promise<void> {
     redirect(loginPath({ error: "อีเมลหรือรหัสผ่านไม่ถูกต้อง", password: true, next }));
   }
 
-  if (!(await canAppAccess(data.user?.id, data.user?.email))) {
+  if (!isWorkspaceInvitePath(next) && !(await canAppAccess(data.user?.id))) {
     await supabase.auth.signOut({ scope: "local" });
     redirect(
       loginPath({

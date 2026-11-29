@@ -593,8 +593,8 @@ export function Workbench({
     if (cfg.mode === "client_mcp") {
       showMessage(
         t(
-          "โหมด Client MCP เปิดอยู่ — ใช้สะพานคัดลอก/วาง JSON ในแผงผลลัพธ์ (ไม่ใช้โควตา Owner)",
-          "Client MCP mode active — use the Copy/Paste JSON Bridge in Output & context (uses 0 Owner quota).",
+          "โหมด AI ภายนอก เปิดอยู่ — ใช้สะพานคัดลอก/วาง JSON ในแผงผลลัพธ์ (ไม่ใช้โควตา Owner)",
+          "External AI mode active — use the Copy/Paste JSON Bridge in Output & context (uses 0 Owner quota).",
         ),
         "info",
       );
@@ -888,7 +888,7 @@ export function Workbench({
     brainMode === "client_api"
       ? t("โหมด: Client API", "Mode: Client API")
       : brainMode === "client_mcp"
-        ? t("โหมด: Client MCP", "Mode: Client MCP")
+        ? t("โหมด: AI ภายนอก", "Mode: External AI")
         : t("โหมด: Owner", "Mode: Owner");
 
   return (
@@ -1735,12 +1735,12 @@ export function Workbench({
           ) : null}
 
           <details className="compact-disclosure output-disclosure">
-            <summary>{t("สะพานคัดลอก/วาง JSON (Client MCP)", "Copy/Paste JSON Bridge (Client MCP)")}</summary>
+            <summary>{t("คัดลอกบรีฟไปใช้กับ AI ภายนอก", "Copy a brief to an external AI")}</summary>
             <div className="output-section stack stack-sm">
               <p className="chart-note chart-note-wrap">
                 {t(
-                  "คัดลอกบรีฟหลักฐานไปรันใน Claude/ChatGPT/Codex ของคุณ แล้ววางผลลัพธ์ JSON กลับมาตรวจสอบก่อนนำเข้า (remote /api/mcp เลื่อนไปเฟสถัดไป)",
-                  "Copy the bounded evidence brief into your own Claude/ChatGPT/Codex session and paste validated JSON back (remote /api/mcp deferred).",
+                  "คัดลอกบรีฟหลักฐานไปรันใน Claude/ChatGPT/Codex ของคุณ แล้ววางผลลัพธ์ JSON กลับมาตรวจสอบก่อนนำเข้า",
+                  "Copy the bounded evidence brief into your own Claude/ChatGPT/Codex session and paste validated JSON back.",
                 )}
               </p>
               <div className="cluster cluster-sm">

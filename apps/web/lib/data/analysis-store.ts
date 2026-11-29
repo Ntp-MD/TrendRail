@@ -2,6 +2,7 @@ import "server-only";
 
 import type { AnalysisDocument } from "@/lib/analysis/document";
 import { MOCK_ANALYSES, MOCK_ANALYSIS_REVISION } from "@/lib/mock/previews";
+import { enqueueRailIndexSafely } from "@/lib/rail/index-worker";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { appVariant } from "@/lib/variant";
 import { activeWorkspaceId, writeScope } from "@/lib/workspaces/scoped";
@@ -192,5 +193,16 @@ export async function saveRevision(input: {
     | undefined;
   if (!result) return { ok: false, reason: "write_failed" };
   if (result.conflict) return { ok: false, reason: "conflict", revision: result.revision };
+  await enqueueRailIndexSafely({
+    workspaceId: scope.workspaceId,
+    eventType: "update",
+    sourceType: "analyses",
+    sourceId: input.analysisId,
+    payload: {
+      title: "Analysis revision",
+      content: JSON.stringify(input.document),
+      metadata: { revision: result.revision },
+    },
+  });
   return { ok: true, revision: result.revision };
 }

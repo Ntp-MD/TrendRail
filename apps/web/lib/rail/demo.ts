@@ -1,6 +1,7 @@
 import { resolveStaticInquiry } from "@/lib/rail/cache";
 import {
   detectMessageLanguage,
+  isRailPause,
   type RailChatEvent,
   type RailHandoffPayload,
 } from "@/lib/rail/contracts";
@@ -20,7 +21,12 @@ export type DemoScenario =
   | "search_error"
   | "outage"
   | "expired"
-  | "escalation";
+  | "escalation"
+  | "knowledge"
+  | "lexical"
+  | "memory"
+  | "verifier_failure"
+  | "fallback";
 export type DemoMode = "guest" | "member";
 export type DemoWorkspace = "a" | "b";
 
@@ -71,8 +77,7 @@ const SIGN_IN = /sign in|log in|login|เข้าสู่ระบบ/i;
 const CORRECTION = /asok|อโศก|next week|สัปดาห์หน้า|สาขา|branch/i;
 const ESCALATION_RE =
   /\b(locked out|account suspended|cannot log in|can't sign in|billing dispute|furious|worst|terrible|human agent|live agent|real person|speak to (a )?(human|agent|manager|specialist)|talk to (a )?(human|specialist)|transfer me)\b|เข้าบัญชีไม่ได้|สิทธิ์หาย|แย่มาก|คุยกับคน|คุยกับเจ้าหน้าที่|ติดต่อเจ้าหน้าที่|ส่งต่อ/i;
-const HESITATION_RE =
-  /\b(let me think|think about it|maybe later|not sure yet|decide later)\b|ขอคิดดูก่อน|ยังไม่แน่ใจ|ดูอีกที/i;
+
 const PROMO =
   /promotion|promo|offer|deal|lunch|price|this week|competitor|โปร|ราคา|มื้อกลางวัน|สัปดาห์นี้|คู่แข่ง/i;
 const WRITING =
@@ -181,6 +186,143 @@ export function demoReply(input: {
       },
     ],
   });
+  if (input.scenario === "memory" && input.mode === "member") {
+    return [
+      {
+        delayMs: 180,
+        event: {
+          type: "status",
+          phase: "read_only_data",
+          textTh: "กำลังอ่านการตั้งค่าหลักฐาน",
+          textEn: "Reading evidence settings",
+        },
+      },
+      { delayMs: 180, event: { type: "memory_saved", kind: "preference" } },
+      {
+        delayMs: 160,
+        event: {
+          type: "delta",
+          text: lang === "th" ? data.knowledge.memoryTh : data.knowledge.memoryEn,
+        },
+      },
+      { delayMs: 50, event: { type: "done" } },
+    ];
+  }
+  if (input.scenario === "fallback") {
+    return [
+      {
+        delayMs: 180,
+        event: {
+          type: "status",
+          phase: "read_only_data",
+          textTh: "กำลังตรวจสอบระบบค้นหาสมาร์ต",
+          textEn: "Checking smart retrieval",
+        },
+      },
+      ...(input.mode === "member"
+        ? [
+            {
+              delayMs: 180,
+              event: {
+                type: "tool_result" as const,
+                tool: "search_workspace_records" as const,
+                ok: false,
+                evidenceIds: [],
+                code: "unavailable",
+              },
+            },
+          ]
+        : []),
+      {
+        delayMs: 180,
+        event: {
+          type: "delta",
+          text: lang === "th" ? data.knowledge.fallbackTh : data.knowledge.fallbackEn,
+        },
+      },
+      { delayMs: 50, event: { type: "done" } },
+    ];
+  }
+  if (
+    input.mode === "member" &&
+    ["knowledge", "lexical", "verifier_failure"].includes(input.scenario)
+  ) {
+    const lexical = input.scenario === "lexical";
+    const evidence = data.records.latest.slice(0, lexical ? 1 : 2).map((record, index) => ({
+      id: index === 0 ? "W:item:siam-kitchen-lunch-promo" : "W:item:lunch",
+      sourceId: index === 0 ? "siam-kitchen-lunch-promo" : "lunch",
+      kind: "workspace" as const,
+        title: lang === "th" ? record.titleTh : record.titleEn,
+        url: record.url,
+        checkedAt: `${record.collectedAt}T12:00:00Z`,
+      excerpt: `${record.source} · ${record.url}`,
+    }));
+    const answer = lexical
+      ? lang === "th"
+        ? data.knowledge.lookupAnswerTh
+        : data.knowledge.lookupAnswerEn
+      : input.scenario === "verifier_failure"
+        ? lang === "th"
+          ? data.knowledge.abstainTh
+          : data.knowledge.abstainEn
+        : lang === "th"
+          ? data.knowledge.answerTh
+          : data.knowledge.answerEn;
+    return [
+      {
+        delayMs: 180,
+        event: {
+          type: "status",
+          phase: "read_only_data",
+          textTh: "กำลังอ่านหลักฐานแบบไม่แก้ไขข้อมูล",
+          textEn: "Reading read-only evidence",
+        },
+      },
+      {
+        delayMs: 220,
+        event: {
+          type: "tool_result",
+          tool: lexical ? "search_workspace_records" : "compare_workspace_records",
+          ok: true,
+          evidenceIds: evidence.map((item) => item.id),
+        },
+      },
+      { delayMs: 120, event: { type: "knowledge", evidence } },
+      { delayMs: 180, event: { type: "delta", text: answer } },
+      ...(input.scenario === "verifier_failure"
+        ? [{ delayMs: 80, event: { type: "verification" as const, status: "abstained" as const } }]
+        : [
+            {
+              delayMs: 80,
+              event: {
+                type: "citations" as const,
+                citations: [
+                  {
+                    claim: lexical
+                      ? lang === "th"
+                        ? "ราคาจากรายการที่เก็บไว้"
+                        : "Recorded price"
+                      : lang === "th"
+                        ? "ราคาและส่วนต่างจากรายการที่เก็บไว้"
+                        : "Recorded prices and difference",
+                    evidenceIds: evidence.map((item) => item.id),
+                  },
+                ],
+              },
+            },
+            ...(input.scenario === "knowledge"
+              ? [
+                  {
+                    delayMs: 80,
+                    event: { type: "verification" as const, status: "verified" as const },
+                  },
+                ]
+              : []),
+          ]),
+      { delayMs: 50, event: { type: "done" } },
+    ];
+  }
+
   const boundaryReply = (): DemoStep[] => [
     {
       delayMs: 200,
@@ -281,8 +423,8 @@ export function demoReply(input: {
           type: "delta",
           text: pick(
             lang,
-            "ฉันเข้าใจความกังวลของคุณและสรุปประเด็น 3 บรรทัดพร้อมให้ส่งต่อทีมงานทันทีค่ะ 🙏\n• คัดลอกสรุปด้านล่างเพื่อส่งให้ทีมงานตรวจสอบโดยไม่ต้องพิมพ์เล่าใหม่\n• เวลาดูแลเคสเฉพาะทางของทีมงาน: จันทร์–เสาร์ 09:00–19:00 น.\nต้องการคัดลอกสรุปตอนนี้ หรือเปิดหน้าตั้งค่าพื้นที่ทำงานก่อนไหมคะ?",
-            "I understand how frustrating this is, and I've prepared a 3-line support summary ready to share right away. 🙏\n• Copy the summary card below to pass straight to our team without repeating yourself.\n• Specialist support hours: Mon–Sat, 09:00–19:00 ICT.\nWould you like to copy the summary now or check support hours first?",
+            "คัดลอกสรุปด้านล่างเพื่อส่งให้ทีมงานตรวจสอบได้ค่ะ",
+            "Copy the summary below to share it with support.",
           ),
         },
       },
@@ -311,41 +453,9 @@ export function demoReply(input: {
     ];
   }
 
-  if (HESITATION_RE.test(input.message)) {
+  if (isRailPause(input.message)) {
     return [
-      {
-        delayMs: 150,
-        event: {
-          type: "delta",
-          text: pick(
-            lang,
-            "เข้าใจเลยค่ะ ใช้เวลาพิจารณาได้เต็มที่เลยนะคะ 😊\n• หากมีข้อสงสัยเรื่องการเชื่อมต่อแหล่งข่าว วิธีส่งออก CSV หรือการแชร์ลิงก์ให้ลูกค้า ถามเพิ่มได้ทันทีค่ะ\n• คุณยังสามารถลองถามจากตัวอย่างข้อมูลดิบก่อนตัดสินใจใช้งานจริงได้ด้วย\nตอนนี้มีจุดไหนเกี่ยวกับช่องทางข้อมูลหรือการแชร์ที่อยากให้ช่วยอธิบายเพิ่มไหมคะ?",
-            "Understood! Take all the time you need. 😊\n• If anything feels unclear around source setup, CSV exports, or client share links, I can clarify it in seconds.\n• We can also walk through a sample workflow before you set anything up.\nIs there any detail on data sources or sharing I can clarify right now?",
-          ),
-        },
-      },
-      {
-        delayMs: 80,
-        event: {
-          type: "actions",
-          actions: [
-            {
-              kind: "follow_up",
-              labelTh: "ดูช่องทางที่รองรับ",
-              labelEn: "Check supported sources",
-              promptTh: "TrendRail รองรับช่องทางและแหล่งข่าวไหนบ้าง",
-              promptEn: "Which platforms and sources does TrendRail support?",
-            },
-            {
-              kind: "follow_up",
-              labelTh: "ดูวิธีแชร์และส่งออก",
-              labelEn: "Check sharing & exports",
-              promptTh: "วิธีแชร์ให้ลูกค้าและส่งออก CSV ทำอย่างไร",
-              promptEn: "How do I share links or export CSV?",
-            },
-          ],
-        },
-      },
+      { delayMs: 50, event: { type: "delta", text: pick(lang, "ได้ค่ะ", "Of course.") } },
       { delayMs: 50, event: { type: "done" } },
     ];
   }

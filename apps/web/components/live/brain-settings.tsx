@@ -4,8 +4,8 @@ import { useEffect, useState } from "react";
 import { SubmitButton } from "@/components/submit-button";
 import { testBrowserConnection } from "@/lib/ai/adapters/browser";
 import {
-  clearBrowserApiKey,
   type ClientApiProvider,
+  clearBrowserApiKey,
   DEFAULT_CLIENT_MODELS,
   exchangeOpenRouterCode,
   isClientApiProvider,
@@ -14,13 +14,10 @@ import {
   saveBrowserApiKey,
   startOpenRouterPkce,
 } from "@/lib/ai/browser-storage";
-import {
-  type BrainMode,
-  type CompetitorRecord,
-  formatProvenanceLabel,
-} from "@/lib/ai/contracts";
+import { type BrainMode, type CompetitorRecord, formatProvenanceLabel } from "@/lib/ai/contracts";
 import type { QuotaStatus } from "@/lib/ai/quota";
 import { MOCK_BRAIN_PREVIEW, MOCK_COMPETITORS } from "@/lib/mock/previews";
+import { RailMemorySettings } from "./rail-memory-settings";
 
 type ActionFn = (formData: FormData) => Promise<void>;
 
@@ -34,6 +31,11 @@ export function BrainSettings({
   addCompetitorAction,
   toggleCompetitorConfirmAction,
   deleteCompetitorAction,
+  memoryEnabled,
+  memories,
+  canManageMemory,
+  setMemoryEnabled,
+  clearMemory,
 }: {
   preview: boolean;
   lang: "th" | "en";
@@ -48,6 +50,16 @@ export function BrainSettings({
   addCompetitorAction: ActionFn;
   toggleCompetitorConfirmAction: ActionFn;
   deleteCompetitorAction: ActionFn;
+  memoryEnabled: boolean;
+  memories: Array<{
+    id: string;
+    kind: "summary" | "preference";
+    content: string;
+    expiresAt: string;
+  }>;
+  canManageMemory: boolean;
+  setMemoryEnabled: ActionFn;
+  clearMemory: () => Promise<void>;
 }) {
   const t = (th: string, en: string) => (lang === "en" ? en : th);
   const activeServerProviderLabel =
@@ -65,12 +77,10 @@ export function BrainSettings({
   const [testing, setTesting] = useState(false);
 
   // Mockup simulation controls
-  const [simScenarioId, setSimScenarioId] = useState<
-    (typeof MOCK_BRAIN_PREVIEW.scenarios)[number]["id"]
-  >("owner");
-  const [simOutcomeId, setSimOutcomeId] = useState<
-    (typeof MOCK_BRAIN_PREVIEW.outcomes)[number]["id"]
-  >("success");
+  const [simScenarioId, setSimScenarioId] =
+    useState<(typeof MOCK_BRAIN_PREVIEW.scenarios)[number]["id"]>("owner");
+  const [simOutcomeId, setSimOutcomeId] =
+    useState<(typeof MOCK_BRAIN_PREVIEW.outcomes)[number]["id"]>("success");
 
   useEffect(() => {
     const cfg = readBrainConfig();
@@ -138,8 +148,8 @@ export function BrainSettings({
             )
           : nextMode === "client_mcp"
             ? t(
-                "เลือกโหมด Client MCP — ใช้สะพานคัดลอก/วาง JSON ในหน้าวิเคราะห์ (ไม่ใช้โควตา Owner)",
-                "Client MCP mode selected — use the Copy/Paste JSON Bridge in Analysis Workbench (0 Owner quota).",
+                "เลือกโหมด AI ภายนอก — ใช้สะพานคัดลอก/วาง JSON ในหน้าวิเคราะห์ (ไม่ใช้โควตา Owner)",
+                "External AI mode selected — use the Copy/Paste JSON Bridge in Analysis Workbench (0 Owner quota).",
               )
             : t(
                 "เลือกโหมด Owner — ใช้โควตาทดลองฟรีรายเดือนของบัญชีนี้",
@@ -238,19 +248,21 @@ export function BrainSettings({
 
         <p className="chart-note chart-note-wrap">
           {t(
-            "เลือกวิธีประมวลผล AI ในเบราว์เซอร์นี้ — โควตา Owner นับต่อผู้ใช้ต่อเดือนและคืนสิทธิ์อัตโนมัติเมื่อผู้ให้บริการล้มเหลว ส่วนคีย์ในโหมด Client API จะอยู่ในเบราว์เซอร์ของคุณเท่านั้น",
-            "Choose how AI runs for you in this browser. Owner mode counts per-user monthly trial credits and auto-refunds provider failures; Client API keys never leave your browser.",
+            "เลือกวิธีร่างข้อค้นพบในหน้าวิเคราะห์ ส่วนภาพรวม ไอเดีย และแผนใช้โควตาเซิร์ฟเวอร์ — โควตา Owner นับต่อผู้ใช้ต่อเดือนและคืนสิทธิ์อัตโนมัติเมื่อผู้ให้บริการล้มเหลว ส่วนคีย์ในโหมด Client API จะอยู่ในเบราว์เซอร์ของคุณเท่านั้น",
+            "Choose how Analysis Workbench drafts findings. Overview, Ideas and Plan use server credits. Owner mode counts per-user monthly trial credits and auto-refunds provider failures; Client API keys never leave your browser.",
           )}
         </p>
 
-        <div className="brain-mode-grid" role="group" aria-label={t("โหมดสมอง AI", "AI Brain modes")}>
+        <fieldset className="brain-mode-grid" aria-label={t("โหมด AI", "AI Brain modes")}>
           <button
             type="button"
             className="brain-mode-btn"
             aria-pressed={mode === "owner"}
             onClick={() => selectMode("owner")}
           >
-            <strong>{t("1. Owner Mode (ทดลองฟรีรายเดือน)", "1. Owner mode (Monthly free trial)")}</strong>
+            <strong>
+              {t("1. Owner Mode (ทดลองฟรีรายเดือน)", "1. Owner mode (Monthly free trial)")}
+            </strong>
             <span>
               {t(
                 `ใช้ ${activeServerProviderLabel} (${activeServerModel}) ผ่านเซิร์ฟเวอร์ TrendRail · จำกัด 20 ครั้ง/ผู้ใช้/เดือน`,
@@ -264,7 +276,9 @@ export function BrainSettings({
             aria-pressed={mode === "client_api"}
             onClick={() => selectMode("client_api")}
           >
-            <strong>{t("2. Client API (ต่อตรงจากเบราว์เซอร์)", "2. Client API (Browser direct)")}</strong>
+            <strong>
+              {t("2. Client API (ต่อตรงจากเบราว์เซอร์)", "2. Client API (Browser direct)")}
+            </strong>
             <span>
               {t(
                 "ใช้คีย์ Gemini หรือ OpenRouter ของคุณเอง · ไม่ใช้โควตา Owner",
@@ -278,20 +292,24 @@ export function BrainSettings({
             aria-pressed={mode === "client_mcp"}
             onClick={() => selectMode("client_mcp")}
           >
-            <strong>{t("3. Client MCP (คัดลอก/วาง JSON)", "3. Client MCP (Copy/Paste JSON)")}</strong>
+            <strong>
+              {t("3. คัดลอกบรีฟไปใช้กับ AI ภายนอก", "3. Copy a brief to an external AI")}
+            </strong>
             <span>
               {t(
-                "คัดลอกบรีฟไปรันนอกระบบแล้ววาง JSON กลับมาตรวจสอบ (remote /api/mcp เลื่อนไปเฟสถัดไป)",
-                "Copy/Paste JSON bridge in Workbench (remote /api/mcp deferred).",
+                "คัดลอกบรีฟไปรันนอกระบบแล้ววาง JSON กลับมาตรวจสอบ",
+                "Copy/Paste JSON bridge in Workbench.",
               )}
             </span>
           </button>
-        </div>
+        </fieldset>
       </div>
 
-      <div className="card stack">
+      <div className="card stack" hidden={mode !== "client_api"}>
         <div className="card-head">
-          <h3>{t("ตั้งค่า Client API (เฉพาะในเบราว์เซอร์นี้)", "Client API setup (this browser only)")}</h3>
+          <h3>
+            {t("ตั้งค่า Client API (เฉพาะในเบราว์เซอร์นี้)", "Client API setup (this browser only)")}
+          </h3>
           <span className={hasSavedKey ? "pill pill-green" : "pill pill-gray"}>
             {hasSavedKey
               ? t("มีคีย์ในเบราว์เซอร์แล้ว", "Browser key ready")
@@ -335,7 +353,9 @@ export function BrainSettings({
             />
           </label>
           <label className="form-field form-field-wide">
-            <span className="form-label">{t("API key (เก็บเฉพาะเบราว์เซอร์)", "API key (stored locally in browser)")}</span>
+            <span className="form-label">
+              {t("API key (เก็บเฉพาะเบราว์เซอร์)", "API key (stored locally in browser)")}
+            </span>
             <input
               type="password"
               autoComplete="off"
@@ -344,7 +364,10 @@ export function BrainSettings({
               onChange={(event) => setApiKeyInput(event.target.value)}
               placeholder={
                 hasSavedKey
-                  ? t("•••••••• (มีคีย์ที่บันทึกไว้แล้ว — วางคีย์ใหม่เพื่อแทนที่)", "•••••••• (key stored — paste to replace)")
+                  ? t(
+                      "•••••••• (มีคีย์ที่บันทึกไว้แล้ว — วางคีย์ใหม่เพื่อแทนที่)",
+                      "•••••••• (key stored — paste to replace)",
+                    )
                   : provider === "gemini"
                     ? "AIza…"
                     : "sk-or-v1-…"
@@ -360,7 +383,12 @@ export function BrainSettings({
             disabled={preview}
             onChange={(event) => setRememberOnDevice(event.target.checked)}
           />
-          <span>{t("จำคีย์ไว้บนเครื่องนี้ (localStorage แทน sessionStorage)", "Remember key on this device (localStorage instead of sessionStorage)")}</span>
+          <span>
+            {t(
+              "จำคีย์ไว้บนเครื่องนี้ (localStorage แทน sessionStorage)",
+              "Remember key on this device (localStorage instead of sessionStorage)",
+            )}
+          </span>
         </label>
 
         <div className="cluster cluster-sm">
@@ -414,11 +442,23 @@ export function BrainSettings({
         ) : null}
       </div>
 
+      <RailMemorySettings
+        enabled={memoryEnabled}
+        memories={memories}
+        canManage={canManageMemory}
+        preview={preview}
+        lang={lang}
+        onEnabledChange={setMemoryEnabled}
+        onClear={clearMemory}
+      />
+
       {preview ? (
         <div className="card stack" id="brain-preview-simulator">
           <div className="card-head">
             <h3>{t("สถานะตัวอย่าง Multi-Mode Brain", "Multi-Mode Brain preview states")}</h3>
-            <span className="pill pill-gray">{t("โหมดตัวอย่าง · ปิดการเขียนจริง", "Preview · real calls disabled")}</span>
+            <span className="pill pill-gray">
+              {t("โหมดตัวอย่าง · ปิดการเขียนจริง", "Preview · real calls disabled")}
+            </span>
           </div>
           <p className="chart-note chart-note-wrap">
             {t(
@@ -426,37 +466,48 @@ export function BrainSettings({
               "Switch preview modes and failure states below to audit UX and error recovery without real API keys or writes.",
             )}
           </p>
-          <div className="cluster cluster-sm" role="group" aria-label={t("โหมดตัวอย่าง", "Preview modes")}>
+          <fieldset className="cluster cluster-sm" aria-label={t("โหมดตัวอย่าง", "Preview modes")}>
             {MOCK_BRAIN_PREVIEW.scenarios.map((scenario) => (
               <button
                 key={scenario.id}
                 type="button"
-                className={simScenarioId === scenario.id ? "btn btn-primary btn-sm" : "btn btn-ghost btn-sm"}
+                className={
+                  simScenarioId === scenario.id ? "btn btn-primary btn-sm" : "btn btn-ghost btn-sm"
+                }
                 aria-pressed={simScenarioId === scenario.id}
                 onClick={() => setSimScenarioId(scenario.id)}
               >
                 {scenario.label[lang]}
               </button>
             ))}
-          </div>
-          <div className="cluster cluster-sm" role="group" aria-label={t("ผลลัพธ์ตัวอย่าง", "Preview outcomes")}>
+          </fieldset>
+          <fieldset
+            className="cluster cluster-sm"
+            aria-label={t("ผลลัพธ์ตัวอย่าง", "Preview outcomes")}
+          >
             {MOCK_BRAIN_PREVIEW.outcomes.map((outcome) => (
               <button
                 key={outcome.id}
                 type="button"
-                className={simOutcomeId === outcome.id ? "btn btn-primary btn-sm" : "btn btn-ghost btn-sm"}
+                className={
+                  simOutcomeId === outcome.id ? "btn btn-primary btn-sm" : "btn btn-ghost btn-sm"
+                }
                 aria-pressed={simOutcomeId === outcome.id}
                 onClick={() => setSimOutcomeId(outcome.id)}
               >
                 {outcome.label[lang]}
               </button>
             ))}
-          </div>
+          </fieldset>
           <div className="brain-meter stack stack-sm">
             <div className="cluster cluster-sm">
               <span className="pill pill-blue">
                 {formatProvenanceLabel(
-                  { mode: simScenario.mode, provider: simScenario.provider, model: simScenario.model },
+                  {
+                    mode: simScenario.mode,
+                    provider: simScenario.provider,
+                    model: simScenario.model,
+                  },
                   lang,
                 )}
               </span>
@@ -504,7 +555,9 @@ export function BrainSettings({
                     {comp.category ? <span className="pill pill-gray">{comp.category}</span> : null}
                   </div>
                   <span className="record-meta">
-                    {comp.aliases.length ? `${t("ชื่อเรียกอื่น", "Aliases")}: ${comp.aliases.join(", ")} · ` : ""}
+                    {comp.aliases.length
+                      ? `${t("ชื่อเรียกอื่น", "Aliases")}: ${comp.aliases.join(", ")} · `
+                      : ""}
                     {comp.urls.length ? comp.urls.join(", ") : t("ยังไม่ระบุลิงก์", "No URL recorded")}
                   </span>
                   {comp.notes ? <p className="chart-note chart-note-wrap">{comp.notes}</p> : null}
@@ -538,7 +591,9 @@ export function BrainSettings({
             ))}
           </ul>
         ) : (
-          <p className="empty">{t("ยังไม่มีรายชื่อคู่แข่งในพื้นที่ทำงาน", "No competitors saved in this workspace yet.")}</p>
+          <p className="empty">
+            {t("ยังไม่มีรายชื่อคู่แข่งในพื้นที่ทำงาน", "No competitors saved in this workspace yet.")}
+          </p>
         )}
 
         <form
@@ -570,7 +625,9 @@ export function BrainSettings({
               />
             </label>
             <label className="form-field">
-              <span className="form-label">{t("ชื่อเรียกอื่น (คั่นด้วย ,)", "Aliases (comma-separated)")}</span>
+              <span className="form-label">
+                {t("ชื่อเรียกอื่น (คั่นด้วย ,)", "Aliases (comma-separated)")}
+              </span>
               <input
                 type="text"
                 name="aliases"
@@ -579,13 +636,10 @@ export function BrainSettings({
               />
             </label>
             <label className="form-field">
-              <span className="form-label">{t("ลิงก์เว็บไซต์/เพจ (คั่นด้วย ,)", "URLs (comma-separated)")}</span>
-              <input
-                type="text"
-                name="urls"
-                disabled={preview}
-                placeholder="https://example.com"
-              />
+              <span className="form-label">
+                {t("ลิงก์เว็บไซต์/เพจ (คั่นด้วย ,)", "URLs (comma-separated)")}
+              </span>
+              <input type="text" name="urls" disabled={preview} placeholder="https://example.com" />
             </label>
             <label className="form-field form-field-wide">
               <span className="form-label">{t("หมายเหตุ", "Notes")}</span>
@@ -594,7 +648,10 @@ export function BrainSettings({
                 name="notes"
                 maxLength={500}
                 disabled={preview}
-                placeholder={t("เช่น จุดต่างเรื่องราคาหรือเงื่อนไขโปร", "e.g. Pricing model or offer notes")}
+                placeholder={t(
+                  "เช่น จุดต่างเรื่องราคาหรือเงื่อนไขโปร",
+                  "e.g. Pricing model or offer notes",
+                )}
               />
             </label>
           </div>

@@ -136,6 +136,57 @@ test("member demo shows collected records and the corrected Asok week", () => {
   assert.match(sources[0].url, /asok/);
 });
 
+test("member knowledge demo shows read-only tools, evidence, citations, and verification", () => {
+  const steps = demo.demoReply({
+    message: preview.MOCK_RAIL_CHAT.knowledge.promptEn,
+    mode: "member",
+    scenario: "knowledge",
+    workspace: "a",
+    pathname: "/live",
+    uiLang: "en",
+  });
+  assert.ok(steps.some((step) => step.event.type === "status" && step.event.phase === "read_only_data"));
+  assert.ok(steps.some((step) => step.event.type === "tool_result" && step.event.ok));
+  assert.ok(steps.some((step) => step.event.type === "knowledge" && step.event.evidence.length === 2));
+  assert.ok(steps.some((step) => step.event.type === "citations"));
+  assert.ok(steps.some((step) => step.event.type === "verification" && step.event.status === "verified"));
+
+  const guest = demo.demoReply({
+    message: preview.MOCK_RAIL_CHAT.knowledge.promptEn,
+    mode: "guest",
+    scenario: "knowledge",
+    workspace: "a",
+    pathname: "/live",
+    uiLang: "en",
+  });
+  assert.equal(guest.some((step) => step.event.type === "knowledge"), false);
+});
+
+test("mockup covers lexical lookup, memory, verifier abstention, and fallback", () => {
+  const run = (scenario) => demo.demoReply({
+    message: preview.MOCK_RAIL_CHAT.knowledge.promptEn,
+    mode: "member",
+    scenario,
+    workspace: "a",
+    pathname: "/live",
+    uiLang: "en",
+  });
+  const lexical = run("lexical");
+  assert.ok(lexical.some((step) => step.event.type === "knowledge" && step.event.evidence.length === 1));
+  assert.ok(lexical.some((step) => step.event.type === "citations"));
+
+  const memory = run("memory");
+  assert.ok(memory.some((step) => step.event.type === "memory_saved" && step.event.kind === "preference"));
+
+  const abstained = run("verifier_failure");
+  assert.ok(abstained.some((step) => step.event.type === "verification" && step.event.status === "abstained"));
+  assert.equal(abstained.some((step) => step.event.type === "citations"), false);
+
+  const fallback = run("fallback");
+  assert.ok(fallback.some((step) => step.event.type === "tool_result" && !step.event.ok));
+  assert.equal(fallback.some((step) => step.event.type === "knowledge"), false);
+});
+
 test("mockup fixture covers every review state with fixed data", () => {
   const data = preview.MOCK_RAIL_CHAT;
   assert.ok(data.workspace.name);
@@ -153,6 +204,8 @@ test("mockup fixture covers every review state with fixed data", () => {
   assert.ok(data.searchFailure.detailEn.length > 0);
   assert.ok(data.outage.detailEn.length > 0);
   assert.ok(data.secondWorkspace.records.items !== data.records.items);
+  assert.ok(data.knowledge.promptEn && data.knowledge.answerEn);
+  assert.ok(data.starterChips.some((chip) => chip.id === "knowledge"));
 });
 
 test("mockup starter and follow-up chips stay within product destinations", () => {

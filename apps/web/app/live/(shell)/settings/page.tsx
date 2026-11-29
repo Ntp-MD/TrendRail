@@ -17,7 +17,7 @@ import { listAgentDevices } from "@/lib/agent/device-store";
 import { type AgentDevice, listDevicesForSession } from "@/lib/agent/devices";
 import { describeServerLlm } from "@/lib/ai/adapters/server";
 import { readQuota } from "@/lib/ai/quota";
-import { getBusinessProfile, PROFILE_KIND } from "@/lib/ai/store";
+import { readBusinessProfileResult } from "@/lib/ai/store";
 import { isOwner } from "@/lib/auth/owner";
 import { getVerifiedUser } from "@/lib/auth/verified-user";
 import { listCompetitors } from "@/lib/data/competitors";
@@ -27,12 +27,12 @@ import { getSampleMetadata, listProfiles, sourceLabel } from "@/lib/data/live";
 import { tr, trTemplate } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n-server";
 import { MOCK_PROFILE_COLLECTION } from "@/lib/mock/previews";
+import { readRailMemory } from "@/lib/rail/memory";
 import { resolveSettingsSection } from "@/lib/settings-section";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { appVariant, isWritable } from "@/lib/variant";
 import { workspaceCapabilities } from "@/lib/workspaces/capabilities";
 import { getWorkspaceContext } from "@/lib/workspaces/context";
-import { activeWorkspaceId } from "@/lib/workspaces/scoped";
 import type { WorkspaceMembership } from "@/lib/workspaces/selection";
 
 import {
@@ -50,6 +50,7 @@ import {
   deleteCompetitorAction,
   toggleCompetitorConfirmAction,
 } from "./competitor-actions";
+import { clearRailMemoryAction, setRailMemoryEnabled } from "./memory-actions";
 
 export const dynamic = "force-dynamic";
 
@@ -64,28 +65,18 @@ const SAMPLE_WORKSPACE: WorkspaceMembership = {
   role: null,
 };
 
-/**
- * updated_at of the stored profile row (the payload itself holds no timestamp).
- * Local to Settings — getBusinessProfile keeps its signature. Null in mockup
- * or when nothing is saved. Never throws.
- */
-async function getBusinessProfileUpdatedAt(): Promise<string | null> {
-  if (appVariant() === "mockup") return null;
+async function getRailMemoryEnabled(workspaceId: string): Promise<boolean> {
   try {
-    const workspaceId = await activeWorkspaceId();
-    if (!workspaceId) return null;
     const { data, error } = await supabaseAdmin()
-      .from("ai_outputs")
-      .select("updated_at")
-      .eq("workspace_id", workspaceId)
-      .eq("kind", PROFILE_KIND)
-      .eq("scope_key", "default")
+      .from("workspaces")
+      .select("rail_memory_enabled")
+      .eq("id", workspaceId)
       .maybeSingle();
-    if (error || !data) return null;
-    const updatedAt = (data as { updated_at?: unknown }).updated_at;
-    return typeof updatedAt === "string" ? updatedAt : null;
+    return (
+      !error && (data as { rail_memory_enabled?: boolean } | null)?.rail_memory_enabled === true
+    );
   } catch {
-    return null;
+    return false;
   }
 }
 
@@ -148,23 +139,27 @@ export default async function SettingsPage({
   // shared profiles reader and the narrow sample metadata instead of a full summary.
   const needsProfiles = isFallback || section === "profiles";
   const needsSources = isFallback || section === "data";
-  const [profiles, metadata, counts, verified, businessProfile, businessUpdatedAt, brainQuota, competitors] =
-    await Promise.all([
-      needsProfiles
-        ? listProfiles().catch(() => [])
-        : Promise.resolve([] as Awaited<ReturnType<typeof listProfiles>>),
-      needsSources
-        ? getSampleMetadata()
-        : Promise.resolve(null as Awaited<ReturnType<typeof getSampleMetadata>> | null),
-      isFallback || section === "data" ? getCounts() : Promise.resolve(null),
-      getVerifiedUser(),
-      showsBusiness
-        ? getBusinessProfile().catch((): null => null)
-        : Promise.resolve(null as Awaited<ReturnType<typeof getBusinessProfile>>),
-      showsBusiness ? getBusinessProfileUpdatedAt().catch((): null => null) : Promise.resolve(null),
-      showsBrain ? readQuota().catch((): null => null) : Promise.resolve(null),
-      showsBrain ? listCompetitors().catch(() => []) : Promise.resolve([]),
-    ]);
+  const [
+    profiles,
+    metadata,
+    counts,
+    verified,
+    profileResult,
+    brainQuota,
+    competitors,
+  ] = await Promise.all([
+    needsProfiles
+      ? listProfiles().catch(() => [])
+      : Promise.resolve([] as Awaited<ReturnType<typeof listProfiles>>),
+    needsSources
+      ? getSampleMetadata()
+      : Promise.resolve(null as Awaited<ReturnType<typeof getSampleMetadata>> | null),
+    isFallback || section === "data" ? getCounts() : Promise.resolve(null),
+    getVerifiedUser(),
+    showsBusiness ? readBusinessProfileResult() : Promise.resolve(null),
+    showsBrain ? readQuota().catch((): null => null) : Promise.resolve(null),
+    showsBrain ? listCompetitors().catch(() => []) : Promise.resolve([]),
+  ]);
   const workspaceContext =
     showsWorkspace ||
     section === "data" ||
@@ -206,6 +201,34 @@ export default async function SettingsPage({
   const accountName: string = verified.name || "—";
   const accountEmail = verified.email || "—";
   const accountId = verified.id;
+
+  let memoryEnabled = false;
+  let memories: Array<{
+    id: string;
+    kind: "summary" | "preference";
+    content: string;
+    expiresAt: string;
+  }> = [];
+  if (showsBrain && !preview && workspaceContext?.workspace?.workspaceId && accountId) {
+    const [enabled, memory] = await Promise.all([
+      getRailMemoryEnabled(workspaceContext.workspace.workspaceId),
+      readRailMemory({
+        workspaceId: workspaceContext.workspace.workspaceId,
+        accountId,
+        query: "",
+        limit: 20,
+      }).catch(() => ({ ok: false as const, code: "unavailable" as const })),
+    ]);
+    memoryEnabled = enabled;
+    if (memory.ok) {
+      memories = memory.evidence.map((item) => ({
+        id: item.sourceId,
+        kind: item.metadata?.kind === "preference" ? "preference" : "summary",
+        content: item.content,
+        expiresAt: String(item.metadata?.expiresAt ?? ""),
+      }));
+    }
+  }
 
   const deviceSession = {
     userId: accountId ?? "",
@@ -261,6 +284,8 @@ export default async function SettingsPage({
     ? tr(lang, "เจ้าของระบบ")
     : (workspaceRole ?? (accountEmail !== "—" ? tr(lang, "สมาชิกที่ได้รับเชิญ") : "—"));
 
+  const businessProfile = profileResult?.status === "ok" ? profileResult.value : null;
+  const businessUpdatedAt = profileResult?.status === "ok" ? profileResult.updatedAt : null;
   const businessUpdatedLabel = ((): string | null => {
     if (!businessUpdatedAt) return null;
     const parsed = new Date(businessUpdatedAt);
@@ -493,7 +518,12 @@ export default async function SettingsPage({
           >
             <label>
               <T th="ชื่อโปรไฟล์" />
-              <input name="name" placeholder={tr(lang, "เช่น ITOPPLUS")} required disabled={preview} />
+              <input
+                name="name"
+                placeholder={tr(lang, "เช่น ITOPPLUS")}
+                required
+                disabled={preview}
+              />
             </label>
             <label>
               <T th="คีย์เวิร์ดหลัก" />
@@ -680,6 +710,11 @@ export default async function SettingsPage({
           addCompetitorAction={addCompetitorAction}
           toggleCompetitorConfirmAction={toggleCompetitorConfirmAction}
           deleteCompetitorAction={deleteCompetitorAction}
+          memoryEnabled={memoryEnabled}
+          memories={memories}
+          canManageMemory={caps.manageMembers}
+          setMemoryEnabled={setRailMemoryEnabled}
+          clearMemory={clearRailMemoryAction}
         />
       ) : null}
 

@@ -1,4 +1,4 @@
-import { csvCell } from "@/lib/data/analysis-export";
+import { itemRowsCsv } from "@/lib/data/analysis-export";
 import { queryItems } from "@/lib/data/items-query";
 import type { Item } from "@/lib/types";
 import { lookupWorkspaceShare } from "@/lib/workspaces/shares";
@@ -28,34 +28,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ tok
     if (!chunk.items.length || items.length >= chunk.total) break;
   }
 
-  const header = [
-    "keyword",
-    "source",
-    "title",
-    "author",
-    "url",
-    "score",
-    "metric",
-    "published",
-    "created_at",
-  ];
-  const rows = items.map((item) =>
-    [
-      item.keyword,
-      item.source,
-      item.title,
-      item.author,
-      item.url,
-      item.score,
-      item.metric,
-      item.published,
-      item.created_at,
-    ]
-      .map(csvCell)
-      .join(","),
-  );
-  const csv = `\uFEFF${[header.join(","), ...rows].join("\r\n")}`;
-  return new Response(csv, {
+  return new Response(itemRowsCsv(items), {
     headers: {
       "Content-Type": "text/csv; charset=utf-8",
       "Content-Disposition": 'attachment; filename="trendrail-client-share.csv"',

@@ -13,7 +13,7 @@ const CSS = path.join(ROOT, "apps/web/public/assets/css/layout-workspace.css");
 test("every source cell carries the label used by the mobile card layout", () => {
   const source = fs.readFileSync(PAGE, "utf8");
   const labels = source.match(/data-label=\{tr\(lang,/g) ?? [];
-  assert.equal(labels.length, 14, "two row styles times seven labelled cells");
+  assert.equal(labels.length, 7, "seven labelled cells per operational source row");
 });
 
 test("the sources table sizes real content instead of equal columns", () => {

@@ -66,3 +66,15 @@ Working note — ยังไม่ใช่ข้อสรุปที่อน
 
 29. Google Meridian — 1.6K — Marketing Mix Modeling วิเคราะห์ผลกระทบของช่องทางการตลาดและการจัดสรรงบ
 30. Meta Robyn — 1.5K — ใช้ Statistical Modeling และ Machine Learning วิเคราะห์ประสิทธิภาพสื่อและงบการตลาด
+
+
+
+https://github.com/mankidev/antialgorithm?fbclid=IwZXh0bgNhZW0CMTAAcGRvZgVicmlkETFRRWxCMldsbWNIT0p4aVZJc3J0YwZhcHBfaWQQMjIyMDM5MTc4ODIwMDg5MgABH0_O2SoxV-vnLmqJureREUITIzv1CU3k3MQIKeHdlTRdTT8YTRIc128XbYwi_aem_U4X9qdDRpvgsKst9tae0Vg
+
+https://github.com/mankidev/antialgorithm
+https://github.com/coollabsio/coolify
+https://github.com/deadinternetstudios/100x-engineer-skill
+https://github.com/Shubhamsaboo/awesome-llm-apps
+https://github.com/xyc999-ai/go-bot
+https://github.com/cubiclesoft/ultimate-web-scraper
+https://github.com/mir-ashiq/canvix

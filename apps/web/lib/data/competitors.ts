@@ -6,6 +6,7 @@ import {
   validateCompetitorInput,
 } from "@/lib/ai/contracts";
 import { MOCK_COMPETITORS } from "@/lib/mock/previews";
+import { enqueueRailIndexSafely } from "@/lib/rail/index-worker";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { appVariant } from "@/lib/variant";
 import { activeWorkspaceId, requireActorId, writeScope } from "@/lib/workspaces/scoped";
@@ -96,7 +97,19 @@ export async function addCompetitor(input: CompetitorInput): Promise<CompetitorR
     .select("id,workspace_id,name,aliases,urls,category,notes,confirmed,created_at,updated_at")
     .single();
   if (error || !data) throw new Error(error?.message || "competitor write failed");
-  return toCompetitorRecord(data as Record<string, unknown>);
+  const record = toCompetitorRecord(data as Record<string, unknown>);
+  await enqueueRailIndexSafely({
+    workspaceId: scope.workspaceId,
+    eventType: "update",
+    sourceType: "competitors",
+    sourceId: record.id,
+    payload: {
+      title: record.name,
+      content: [record.name, record.notes, ...record.aliases].filter(Boolean).join("\n"),
+      metadata: { confirmed: record.confirmed, urls: record.urls },
+    },
+  });
+  return record;
 }
 
 /** Toggle confirmed state of a workspace competitor. */
@@ -110,6 +123,17 @@ export async function setCompetitorConfirmed(id: string, confirmed: boolean): Pr
     .eq("id", id)
     .eq("workspace_id", scope.workspaceId);
   if (error) throw new Error(`competitor update: ${error.message}`);
+  await enqueueRailIndexSafely({
+    workspaceId: scope.workspaceId,
+    eventType: "update",
+    sourceType: "competitors",
+    sourceId: id,
+    payload: {
+      title: "Competitor",
+      content: `Competitor ${id} confirmed=${confirmed}`,
+      metadata: { confirmed },
+    },
+  });
 }
 
 /** Delete one workspace competitor. */
@@ -123,4 +147,10 @@ export async function deleteCompetitor(id: string): Promise<void> {
     .eq("id", id)
     .eq("workspace_id", scope.workspaceId);
   if (error) throw new Error(`competitor delete: ${error.message}`);
+  await enqueueRailIndexSafely({
+    workspaceId: scope.workspaceId,
+    eventType: "delete",
+    sourceType: "competitors",
+    sourceId: id,
+  });
 }

@@ -59,6 +59,20 @@ export type RailPreviewFixture = {
     name: string;
     records: { items: number; sources: number };
   };
+  knowledge: {
+    promptTh: string;
+    promptEn: string;
+    answerTh: string;
+    answerEn: string;
+    lookupAnswerTh: string;
+    lookupAnswerEn: string;
+    memoryTh: string;
+    memoryEn: string;
+    abstainTh: string;
+    abstainEn: string;
+    fallbackTh: string;
+    fallbackEn: string;
+  };
   offers: RailPreviewOffer[];
   correctionOffer: RailPreviewOffer;
   expiredOffer: RailPreviewOffer;
@@ -119,6 +133,25 @@ export const MOCK_RAIL_CHAT: RailPreviewFixture = {
   secondWorkspace: {
     name: "Sakura House สาขา 2 (ตัวอย่าง)",
     records: { items: 8, sources: 2 },
+  },
+  knowledge: {
+    promptTh: "เปรียบเทียบราคามื้อกลางวันของ Siam Kitchen กับ Bangkok Bites",
+    promptEn: "Compare Siam Kitchen and Bangkok Bites lunch prices",
+    answerTh:
+      "จากรายการที่เก็บไว้ Siam Kitchen ราคา 179 บาท และ Bangkok Bites ราคา 219 บาท ต่างกัน 40 บาท [W:item:siam-kitchen-lunch-promo] [W:item:lunch] เงื่อนไขและวันที่ใช้งานต่างกัน ควรตรวจสอบรายละเอียดก่อนตัดสินใจ",
+    answerEn:
+      "From the collected records, Siam Kitchen is THB 179 and Bangkok Bites is THB 219, a THB 40 difference [W:item:siam-kitchen-lunch-promo] [W:item:lunch]. Their terms and validity dates differ, so check the details before deciding.",
+    lookupAnswerTh: "พบรายการ Siam Kitchen ชุดมื้อกลางวัน 179 บาท [W:item:siam-kitchen-lunch-promo]",
+    lookupAnswerEn:
+      "Found the Siam Kitchen weekday lunch set at THB 179 [W:item:siam-kitchen-lunch-promo].",
+    memoryTh: "จดจำแล้วว่าคุณต้องการคำตอบสั้นและตรงประเด็น",
+    memoryEn: "Saved your preference for short, direct answers.",
+    abstainTh: "ฉันยังยืนยันคำตอบนี้จากหลักฐานไม่ครบ จึงไม่จะเดา — ลองเพิ่มรายการที่ต้องการเปรียบเทียบ",
+    abstainEn:
+      "I could not verify this answer completely, so I will not guess. Add the records you want compared and try again.",
+    fallbackTh: "ระบบค้นหาสมาร์ตไม่พร้อมใช้งานชั่วคราว ฉันยังตอบข้อมูลพื้นฐานและนำทางได้ตามปกติ",
+    fallbackEn:
+      "Smart retrieval is temporarily unavailable. Basic product help and navigation still work.",
   },
   offers: [
     {
@@ -245,6 +278,13 @@ export const MOCK_RAIL_CHAT: RailPreviewFixture = {
       textEn: "Draft a lunch promotion caption",
       promptTh: "ร่างแคปชันโปรกลางวันให้หน่อย",
       promptEn: "Draft a lunch promotion caption",
+    },
+    {
+      id: "knowledge",
+      textTh: "เปรียบเทียบราคามื้อกลางวันจากรายการที่เก็บไว้",
+      textEn: "Compare collected lunch prices",
+      promptTh: "เปรียบเทียบราคามื้อกลางวันของ Siam Kitchen กับ Bangkok Bites",
+      promptEn: "Compare Siam Kitchen and Bangkok Bites lunch prices",
     },
   ],
   actions: [

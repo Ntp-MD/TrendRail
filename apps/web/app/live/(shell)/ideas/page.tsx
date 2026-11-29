@@ -241,6 +241,7 @@ export default async function IdeasPage({
                 title="กำลังสร้างคอนเทนต์…"
                 subtitle="กำลังร่างคอนเทนต์ตามสไตล์และรูปแบบที่เลือก"
               >
+                {!preview && <small>{lang === "th" ? "ใช้โควตา AI ของเซิร์ฟเวอร์ 1 ครั้ง" : "Uses one server AI credit."}</small>}
                 <input
                   type="hidden"
                   name="itemId"
@@ -309,6 +310,7 @@ export default async function IdeasPage({
             title="กำลังสร้างสรุป AI…"
             subtitle="กำลังรวบรวมรายการและสรุปประเด็นหลักด้วย AI"
           >
+            {!preview && <small>{lang === "th" ? "ใช้โควตา AI ของเซิร์ฟเวอร์ 1 ครั้ง" : "Uses one server AI credit."}</small>}
             <input type="hidden" name="keyword" value={scope.keyword} />
             {scope.profile ? (
               <input
@@ -386,6 +388,7 @@ export default async function IdeasPage({
                         title="กำลังสร้างคอนเทนต์…"
                         subtitle="กำลังร่างคอนเทนต์ตามสไตล์และรูปแบบที่เลือก"
                       >
+                        {!preview && <small>{lang === "th" ? "ใช้โควตา AI ของเซิร์ฟเวอร์ 1 ครั้ง" : "Uses one server AI credit."}</small>}
                         {" "}
                         <input
                           type="hidden"

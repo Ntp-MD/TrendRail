@@ -11,11 +11,15 @@ import {
   parseStoredConversation,
   type RailAction,
   type RailChatEvent,
+  type RailClaimCitation,
+  type RailEvidenceView,
   type RailHandoffPayload,
+  type RailToolEvent,
   type RailTurn,
   type RailWebSource,
   type RailWorkspaceCard,
   type StaticFaqCategory,
+  sanitizeSafeUrl,
   serializeConversation,
 } from "@/lib/rail/contracts";
 import {
@@ -26,11 +30,7 @@ import {
   demoReply,
 } from "@/lib/rail/demo";
 import { MOCK_RAIL_CHAT } from "@/lib/rail/preview";
-import {
-  RAIL_WELCOME_INTENTS,
-  railIsHiddenPath,
-  railStarterChips,
-} from "@/lib/rail/product-map";
+import { RAIL_WELCOME_INTENTS, railIsHiddenPath, railStarterChips } from "@/lib/rail/product-map";
 
 type SessionInfo = {
   mode: "guest" | "member";
@@ -56,6 +56,11 @@ type RailMessage = {
   handoff?: RailHandoffPayload;
   sources?: RailWebSource[];
   sourcesFailed?: boolean;
+  evidence?: RailEvidenceView[];
+  citations?: RailClaimCitation[];
+  tools?: Array<Omit<RailToolEvent, "type">>;
+  verification?: "verified" | "abstained";
+  memorySaved?: "summary" | "preference";
   draft?: { text: string; titleTh: string; titleEn: string };
   actions?: RailAction[];
   error?: RailError;
@@ -97,6 +102,16 @@ function formatSourceDate(value: string | undefined, lang: "th" | "en"): string 
   const parsed = new Date(/^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T12:00:00` : value);
   if (Number.isNaN(parsed.getTime())) return value;
   return parsed.toLocaleDateString(lang === "th" ? "th-TH" : "en-GB", { dateStyle: "medium" });
+}
+
+function evidenceHref(item: RailEvidenceView): string | undefined {
+  if (
+    item.kind === "workspace" &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(item.sourceId)
+  ) {
+    return `/live/items/${item.sourceId}`;
+  }
+  return sanitizeSafeUrl(item.url);
 }
 
 function iconForCard(kind: RailWorkspaceCard["kind"]) {
@@ -637,6 +652,36 @@ export function RailChat({ variant }: { variant: "prod" | "mockup" | "live" }) {
       }
       if (event.type === "web_sources") {
         updateMessage(id, { sources: event.sources, sourcesFailed: event.failed === true });
+        return;
+      }
+      if (event.type === "knowledge") {
+        updateMessage(id, { evidence: event.evidence });
+        return;
+      }
+      if (event.type === "tool_result") {
+        updateMessage(id, (message) => ({
+          tools: [
+            ...(message.tools ?? []),
+            {
+              tool: event.tool,
+              ok: event.ok,
+              evidenceIds: event.evidenceIds,
+              code: event.code,
+            },
+          ],
+        }));
+        return;
+      }
+      if (event.type === "citations") {
+        updateMessage(id, { citations: event.citations });
+        return;
+      }
+      if (event.type === "verification") {
+        updateMessage(id, { verification: event.status });
+        return;
+      }
+      if (event.type === "memory_saved") {
+        updateMessage(id, { memorySaved: event.kind });
         return;
       }
       if (event.type === "draft") {
@@ -1279,6 +1324,18 @@ export function RailChat({ variant }: { variant: "prod" | "mockup" | "live" }) {
               ) : (
                 <div className="rail-answer">
                   {message.cacheHit ? <span className="rail-badge">{t("ตอบทันที")}</span> : null}
+                  {message.verification ? (
+                    <span
+                      className={`rail-badge ${message.verification === "verified" ? "rail-badge-verified" : "rail-badge-abstained"}`}
+                    >
+                      {message.verification === "verified"
+                        ? t("ตรวจสอบจากหลักฐานแล้ว")
+                        : t("ยังยืนยันไม่ครบ")}
+                    </span>
+                  ) : null}
+                  {message.memorySaved ? (
+                    <span className="rail-badge">{t("จดจำความต้องการแล้ว")}</span>
+                  ) : null}
                   {message.text ? (
                     <p className="rail-answer-text">
                       {renderRich(message.text)}
@@ -1286,6 +1343,63 @@ export function RailChat({ variant }: { variant: "prod" | "mockup" | "live" }) {
                         <span className="rail-streaming-dot" aria-hidden="true" />
                       ) : null}
                     </p>
+                  ) : null}
+                  {message.evidence?.length ? (
+                    <details className="rail-evidence">
+                      <summary>
+                        <span>{t("หลักฐานที่ใช้")}</span>
+                        <span>{message.evidence.length}</span>
+                      </summary>
+                      <ul>
+                        {message.evidence.map((item) => {
+                          const href = evidenceHref(item);
+                          return (
+                            <li key={item.id}>
+                              {href ? (
+                                href.startsWith("/") ? (
+                                  <Link href={href}>{item.title}</Link>
+                                ) : (
+                                  <a href={href} target="_blank" rel="noreferrer noopener">
+                                    {item.title}
+                                  </a>
+                                )
+                              ) : (
+                                <strong>{item.title}</strong>
+                              )}
+                              <span className="rail-source-meta">
+                                {item.id} · {t("ตรวจเมื่อ")} {formatSourceDate(item.checkedAt, lang)}
+                              </span>
+                              {item.excerpt ? <p>{item.excerpt}</p> : null}
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    </details>
+                  ) : null}
+                  {message.citations?.length ? (
+                    <details className="rail-citations">
+                      <summary>{t("อ้างอิงคำตอบ")}</summary>
+                      <ol>
+                        {message.citations.map((citation) => (
+                          <li key={`${citation.claim}-${citation.evidenceIds.join(",")}`}>
+                            <p>{citation.claim}</p>
+                            <span className="rail-source-meta">
+                              {citation.evidenceIds.join(", ")}
+                            </span>
+                          </li>
+                        ))}
+                      </ol>
+                    </details>
+                  ) : null}
+                  {message.tools?.length ? (
+                    <ul className="rail-tools" aria-label={t("การอ่านข้อมูลแบบไม่แก้ไข")}>
+                      {message.tools.map((tool) => (
+                        <li key={`${tool.tool}-${tool.evidenceIds.join(",")}`} data-ok={tool.ok}>
+                          <span>{tool.ok ? t("อ่านได้") : t("อ่านไม่ได้")}</span>
+                          <code>{tool.tool.replaceAll("_", " ")}</code>
+                        </li>
+                      ))}
+                    </ul>
                   ) : null}
                   {message.cards?.map((card) => (
                     <RailCard
@@ -1549,6 +1663,11 @@ export function RailChat({ variant }: { variant: "prod" | "mockup" | "live" }) {
                       ["expired", "โปรหมดอายุ"],
                       ["escalation", "ส่งต่อเจ้าหน้าที่"],
                       ["outage", "ผู้ให้บริการล่ม"],
+                      ["knowledge", lang === "th" ? "หลักฐาน/เครื่องมือ" : "Evidence/tools"],
+                      ["lexical", lang === "th" ? "ค้นหาคำจากรายการ" : "Lexical lookup"],
+                      ["memory", lang === "th" ? "จดจำความต้องการ" : "Memory"],
+                      ["verifier_failure", lang === "th" ? "ยืนยันไม่ครบ" : "Verifier abstains"],
+                      ["fallback", lang === "th" ? "ระบบค้นหาล้มเหลว" : "Retrieval fallback"],
                     ] as Array<[DemoScenario, string]>
                   ).map(([value, label]) => (
                     <button

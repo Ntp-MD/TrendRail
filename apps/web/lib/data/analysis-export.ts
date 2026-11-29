@@ -230,3 +230,9 @@ export async function collectAnalysisRows(
   }
   return { items, total, truncated: items.length < total && items.length >= maxRows };
 }
+
+export function itemRowsCsv(items: readonly Item[]): string {
+  const columns = ["keyword", "source", "title", "author", "url", "score", "metric", "published", "created_at"] as const;
+  const rows = items.map(item => columns.map(column => csvCell(item[column])).join(","));
+  return `\uFEFF${[columns.join(","), ...rows].join("\r\n")}`;
+}

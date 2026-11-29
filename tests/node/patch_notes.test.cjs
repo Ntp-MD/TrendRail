@@ -7,7 +7,18 @@ const test = require("node:test");
 const ROOT = path.resolve(__dirname, "..", "..");
 const WEB = path.join(ROOT, "apps/web");
 
-test("patch notes cover 0.01 through the current release, newest first", () => {
+function expectedVersionsDescending(currentVersion) {
+  const match = /^0\.(\d+)\.(\d+)$/.exec(currentVersion);
+  assert.ok(match, `unexpected release version format: ${currentVersion}`);
+  const maxStep = Number(match[1]) * 10 + Number(match[2]);
+  const list = [];
+  for (let step = maxStep; step >= 1; step -= 1) {
+    list.push(`0.${Math.floor(step / 10)}.${step % 10}`);
+  }
+  return list;
+}
+
+test("patch notes cover 0.0.1 through the current release in +0.0.1 steps, newest first", () => {
   const src = fs.readFileSync(path.join(WEB, "components/live/patch-notes.tsx"), "utf8");
   const release = fs.readFileSync(path.join(WEB, "lib/release.ts"), "utf8");
   const current = /RELEASE_VERSION = "([^"]+)"/.exec(release)?.[1];
@@ -22,24 +33,7 @@ test("patch notes cover 0.01 through the current release, newest first", () => {
     (match) => match[1] ?? currentDate,
   );
 
-  assert.deepEqual(versions, [
-    current,
-    "0.8.0",
-    "0.7.0",
-    "0.6.0",
-    "0.5.0",
-    "0.4.0",
-    "0.3.2",
-    "0.3.1",
-    "0.3.0",
-    "0.2.2",
-    "0.2.1",
-    "0.2.0",
-    "0.1.3",
-    "0.1.2",
-    "0.1.1",
-    "0.1.0",
-  ]);
+  assert.deepEqual(versions, expectedVersionsDescending(current));
   assert.equal(dates.length, versions.length);
   for (let index = 0; index < dates.length; index += 1) {
     assert.match(dates[index], /^\d{4}-\d{2}-\d{2}$/);
@@ -52,11 +46,11 @@ test("patch notes cover 0.01 through the current release, newest first", () => {
 test("every patch note entry carries Thai and English copy", () => {
   const src = fs.readFileSync(path.join(WEB, "components/live/patch-notes.tsx"), "utf8");
   const notes = src.slice(src.indexOf("const NOTES"), src.indexOf("function copy"));
-  const entries = notes.split(/\n  \{\n    version:/).slice(1);
-  assert.ok(entries.length >= 12, "expected at least twelve releases");
+  const entries = notes.split(/\r?\n  \{\r?\n    version:/).slice(1);
+  assert.equal(entries.length, 79, "expected 79 releases from 0.0.1 through 0.7.9");
   for (const entry of entries) {
     const version = /^\s*"([^"]+)"/.exec(entry)?.[1] ?? "current";
-    assert.match(entry, /title: \{ th: "[^"]+", en: "[^"]+" \}/, `${version} title`);
+    assert.match(entry, /title: \{[\s\S]*?th: "[^"]+",[\s\S]*?en: "[^"]+"[\s\S]*?\}/, `${version} title`);
     assert.match(entry, /th: "[^"]+"/, `${version} Thai item`);
     assert.match(entry, /en: "[^"]+"/, `${version} English item`);
   }

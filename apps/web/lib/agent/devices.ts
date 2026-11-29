@@ -44,11 +44,11 @@ export async function assertDeviceForSession(
 
 /** List only devices bound to the active workspace; no membership means no read. */
 export async function listDevicesForSession(args: {
-  list: () => Promise<AgentDevice[]>;
+  list: (workspaceId: string) => Promise<AgentDevice[]>;
   session: DeviceSession;
 }): Promise<AgentDevice[]> {
   if (!args.session.membershipActive || !args.session.workspaceId) return [];
-  const rows = await args.list();
+  const rows = await args.list(args.session.workspaceId);
   return rows.filter((row) => row.workspaceId === args.session.workspaceId);
 }
 

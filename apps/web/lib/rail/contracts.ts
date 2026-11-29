@@ -1,5 +1,7 @@
 /** Rail support chat shared protocol: limits, typed events, SSE, scope, and storage. */
 
+import type { RailToolName } from "./knowledge-types";
+
 export const RAIL_MAX_MESSAGE = 2000;
 export const RAIL_MAX_HISTORY_TURNS = 12;
 export const RAIL_MAX_HISTORY_CONTENT = 4000;
@@ -32,6 +34,7 @@ export type RailHandoffPayload = {
 
 export type RailStatusPhase =
   | "reading_workspace"
+  | "read_only_data"
   | "searching_web"
   | "thinking"
   | "writing"
@@ -57,6 +60,43 @@ export type RailWebSource = {
   excerpt?: string;
 };
 
+export type RailClaimCitation = { claim: string; evidenceIds: string[] };
+
+export type RailVerificationIssueCode =
+  | "unsupported_claim"
+  | "missing_citation"
+  | "scope_violation"
+  | "stale_evidence"
+  | "arithmetic"
+  | "injection";
+
+export type RailVerificationResult =
+  | { ok: true; citations: RailClaimCitation[] }
+  | { ok: false; issues: Array<{ code: RailVerificationIssueCode; detail: string }> };
+
+export type RailEvidenceView = {
+  id: string;
+  sourceId: string;
+  kind: "workspace" | "web" | "product" | "memory";
+  title: string;
+  url?: string;
+  checkedAt: string;
+  excerpt?: string;
+};
+
+export type RailKnowledgeEvent = {
+  type: "knowledge";
+  evidence: RailEvidenceView[];
+};
+
+export type RailToolEvent = {
+  type: "tool_result";
+  tool: RailToolName;
+  ok: boolean;
+  evidenceIds: string[];
+  code?: string;
+};
+
 export type RailAction = {
   kind: "link" | "follow_up" | "sign_in";
   labelTh: string;
@@ -79,6 +119,11 @@ export type RailChatEvent =
   | { type: "status"; phase: RailStatusPhase; textTh: string; textEn: string }
   | { type: "cache_hit"; key: string; category: StaticFaqCategory }
   | { type: "workspace_card"; card: RailWorkspaceCard }
+  | RailKnowledgeEvent
+  | RailToolEvent
+  | { type: "citations"; citations: RailClaimCitation[] }
+  | { type: "verification"; status: "verified" | "abstained" }
+  | { type: "memory_saved"; kind: "summary" | "preference" }
   | { type: "web_sources"; sources: RailWebSource[]; failed?: boolean }
   | { type: "delta"; text: string }
   | { type: "draft"; text: string; titleTh: string; titleEn: string }
@@ -257,4 +302,10 @@ export function detectMessageLanguage(text: string): "th" | "en" | null {
 export function firstLine(text: string, max = 140): string {
   const line = text.split(/\n/)[0]?.trim() ?? "";
   return line.length > max ? `${line.slice(0, max - 1)}…` : line;
+}
+
+const PAUSE_RE = /^(?:let me think(?: about it)?|maybe later|ขอคิดดูก่อน|ไว้ก่อน)(?:นะ|ค่ะ|ครับ)?[.! ]*$/i;
+
+export function isRailPause(message: string): boolean {
+  return PAUSE_RE.test(message.trim());
 }

@@ -1,7 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { type NextRequest, NextResponse } from "next/server";
-import { loginPath } from "@/lib/auth/next";
-import { canAccess, isOwner } from "@/lib/auth/owner";
+import { isWorkspaceInvitePath, loginPath } from "@/lib/auth/next";
+import { canAppAccess } from "@/lib/auth/app-access";
 import { isStaleSessionError } from "@/lib/auth/session-error";
 import { appVariant } from "@/lib/variant-core";
 
@@ -46,23 +46,6 @@ function needsAuth(pathname: string): boolean {
   );
 }
 
-/**
- * Owner always passes. When workspaces are enabled, invited accounts need an active
- * workspace membership instead of the legacy invite-email allowlist. With the flag off the
- * previous owner/invite-email behaviour is unchanged.
- */
-async function canAccessAccount(
-  userId: string | null | undefined,
-  email: string | null | undefined,
-): Promise<boolean> {
-  if (isOwner(userId)) return true;
-  if (!userId) return false;
-  if (process.env.WORKSPACES_ENABLED === "1") {
-    const { isWorkspaceMember } = await import("@/lib/auth/workspace-access");
-    return isWorkspaceMember(userId);
-  }
-  return canAccess(userId, email);
-}
 
 /** Clear the Supabase SSR auth cookie and any chunked variants after a stale session. */
 function clearAuthCookies(request: NextRequest, response: NextResponse): void {
@@ -257,7 +240,7 @@ async function handleRequest(request: NextRequest, requestId: string) {
 
   // Invited accounts are not members yet, so the invite acceptance page itself must be
   // reachable; the page/action verifies the token and email lock.
-  if (!pathname.startsWith("/live/join/") && !(await canAccessAccount(user.id, user.email))) {
+  if (!isWorkspaceInvitePath(pathname) && !(await canAppAccess(user.id))) {
     return new NextResponse("Access is limited to workspace members", { status: 403 });
   }
 

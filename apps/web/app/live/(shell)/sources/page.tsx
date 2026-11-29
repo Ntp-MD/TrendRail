@@ -385,78 +385,11 @@ export default async function SourcesPage() {
               "รายการนี้คือรายชื่อที่เคยประเมินไว้ ไม่ได้แปลว่าเปิดใช้งานแล้ว — ใช้ดูว่าช่องทางไหนต่อ pipeline ได้",
             )}
           </p>
-          <div className="tbl-scroll">
-            <table>
-              <caption className="visually-hidden">{tr(lang, "แหล่งข่าวที่วางแผนไว้")}</caption>
-              <thead>
-                <tr>
-                  <th scope="col">{tr(lang, "แหล่งข่าว")}</th>
-                  <th scope="col">{tr(lang, "สถานะ")}</th>
-                  <th scope="col">{tr(lang, "การเชื่อมต่อ")}</th>
-                  <th scope="col">{tr(lang, "รายการ")}</th>
-                  <th scope="col">{tr(lang, "ตรวจล่าสุด")}</th>
-                  <th scope="col">{tr(lang, "หมายเหตุ")}</th>
-                  <th scope="col">{tr(lang, "การตั้งค่า")}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {unwiredSources.map((source) => {
-                  const reqLabel =
-                    source.req === "account"
-                      ? tr(lang, "ต้องใช้ account")
-                      : source.req === "byok"
-                        ? tr(lang, "ต้องใช้ API key ของคุณ")
-                        : "";
-                  return (
-                    <tr key={source.id}>
-                      <td data-label={tr(lang, "แหล่งข่าว")}>
-                        <span className="src-name">
-                          <SourceIcon source={source.id} size={18} />
-                          {source.name}
-                        </span>
-                      </td>
-                      <td data-label={tr(lang, "สถานะ")}>
-                        <span className="pill pill-gray">
-                          {tr(lang, STATUS_LABEL[source.status] ?? source.status)}
-                        </span>
-                      </td>
-                      <td data-label={tr(lang, "การเชื่อมต่อ")}>
-                        {source.connection ? (
-                          <span className={`pill ${CONNECTION_TONE[source.connection]}`}>
-                            {tr(lang, CONNECTION_LABEL[source.connection])}
-                          </span>
-                        ) : (
-                          <span className="src-dim">{tr(lang, SETUP_HINT[source.setup])}</span>
-                        )}
-                      </td>
-                      <td data-label={tr(lang, "รายการ")} className="src-dim">
-                        —
-                      </td>
-                      <td data-label={tr(lang, "ตรวจล่าสุด")} className="src-dim">
-                        —
-                      </td>
-                      <td data-label={tr(lang, "หมายเหตุ")} className="src-note">
-                        {source.note}
-                        {reqLabel ? ` · ${reqLabel}` : ""}
-                      </td>
-                      <td data-label={tr(lang, "การตั้งค่า")} className="src-setup">
-                        <IntegrationSetup
-                          key={workspaceId}
-                          sourceId={source.id}
-                          setting={settingFor(source)}
-                          help={SETUP_HELP[source.id] ?? null}
-                          canConfigure={canConfigure}
-                          operational={source.wired}
-                          simulate={preview}
-                          pollRequest={preview ? undefined : pollSetupRequest}
-                        />
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+          <ul>
+            {unwiredSources.map((source) => (
+              <li key={source.id}><strong>{source.name}</strong> · {tr(lang, STATUS_LABEL[source.status] ?? source.status)} · {source.note}</li>
+            ))}
+          </ul>
         </details>
       ) : null}
 

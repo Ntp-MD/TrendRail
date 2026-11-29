@@ -1,6 +1,7 @@
 import "server-only";
 
 import { getVerifiedUser } from "@/lib/auth/verified-user";
+import type { RailKnowledgeRole } from "@/lib/rail/knowledge-types";
 import { getWorkspaceContext } from "@/lib/workspaces/context";
 
 export type RailSession = {
@@ -9,6 +10,7 @@ export type RailSession = {
   accountId: string | null;
   workspaceId: string | null;
   workspaceName: string | null;
+  role: RailKnowledgeRole | null;
 };
 
 /**
@@ -24,6 +26,7 @@ export async function resolveRailSession(): Promise<RailSession> {
       accountId: null,
       workspaceId: null,
       workspaceName: null,
+      role: null,
     };
   }
   const context = await getWorkspaceContext();
@@ -34,6 +37,7 @@ export async function resolveRailSession(): Promise<RailSession> {
       accountId: user.id,
       workspaceId: null,
       workspaceName: null,
+      role: null,
     };
   }
   return {
@@ -42,5 +46,15 @@ export async function resolveRailSession(): Promise<RailSession> {
     accountId: user.id,
     workspaceId: context.workspace.workspaceId,
     workspaceName: context.workspace.name,
+    role: context.workspace.isOwner
+      ? "owner"
+      : context.workspace.roleName === "admin"
+        ? "admin"
+        : context.workspace.roleName === "viewer"
+          ? "viewer"
+          : context.workspace.roleName === "editor" ||
+              context.workspace.permissions.includes("items.view")
+            ? "editor"
+            : "viewer",
   };
 }

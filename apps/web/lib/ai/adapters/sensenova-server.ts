@@ -12,8 +12,14 @@ export type SenseNovaCallErrorCode =
   | "network_error"
   | "empty_response";
 
+export type SenseNovaUsage = {
+  promptTokens: number;
+  completionTokens?: number;
+  totalTokens?: number;
+};
+
 export type SenseNovaCallResult =
-  | { ok: true; text: string; model: string }
+  | { ok: true; text: string; model: string; usage?: SenseNovaUsage }
   | { ok: false; code: SenseNovaCallErrorCode; status?: number; model: string; message: string };
 
 export function serverSenseNovaBaseUrl(): string {
@@ -69,6 +75,22 @@ function extractChoiceContent(payload: unknown): string | null {
     return joined || null;
   }
   return null;
+}
+
+function extractUsage(payload: unknown): SenseNovaUsage | undefined {
+  const usage = (payload as { usage?: unknown })?.usage;
+  if (!usage || typeof usage !== "object") return undefined;
+  const value = usage as {
+    prompt_tokens?: unknown;
+    completion_tokens?: unknown;
+    total_tokens?: unknown;
+  };
+  const promptTokens = typeof value.prompt_tokens === "number" ? value.prompt_tokens : 0;
+  const completionTokens =
+    typeof value.completion_tokens === "number" ? value.completion_tokens : undefined;
+  const totalTokens = typeof value.total_tokens === "number" ? value.total_tokens : undefined;
+  if (!promptTokens && !completionTokens && !totalTokens) return undefined;
+  return { promptTokens, completionTokens, totalTokens };
 }
 
 function isTimeoutError(error: unknown): boolean {
@@ -208,7 +230,7 @@ async function callServerSenseNovaMessages(
         message: "sensenova response empty",
       };
     }
-    return { ok: true, text, model };
+    return { ok: true, text, model, usage: extractUsage(json) };
   }
 
   return lastFailure;
@@ -233,7 +255,7 @@ function streamDeltaText(payload: unknown): string {
 }
 
 export type SenseNovaStreamResult =
-  | { ok: true; text: string; model: string }
+  | { ok: true; text: string; model: string; usage?: SenseNovaUsage }
   | { ok: false; code: SenseNovaCallErrorCode; status?: number; model: string; message: string };
 
 /** Rail output budget: raw-data looks are small, analysis gets more room to reason. */
@@ -316,6 +338,7 @@ export async function callServerSenseNovaStream(
     const decoder = new TextDecoder();
     let buffer = "";
     let text = "";
+    let usage: SenseNovaUsage | undefined;
     let finished = false;
     while (!finished) {
       const { done, value } = await reader.read();
@@ -338,6 +361,7 @@ export async function callServerSenseNovaStream(
           continue;
         }
         const delta = streamDeltaText(payload);
+        usage = extractUsage(payload) ?? usage;
         if (!delta) continue;
         text += delta;
         options.onDelta?.(delta);
@@ -346,7 +370,7 @@ export async function callServerSenseNovaStream(
     if (!text.trim()) {
       return { ok: false, code: "empty_response", model, message: "sensenova stream empty" };
     }
-    return { ok: true, text, model };
+    return { ok: true, text, model, usage };
   } catch (error) {
     const message =
       error instanceof Error && error.name === "AbortError"

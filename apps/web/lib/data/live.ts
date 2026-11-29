@@ -23,7 +23,6 @@ export type Summary = {
   sampleSize: number;
   sampled: boolean;
   topTerms: [string, number][];
-  profiles: Profile[];
 };
 
 /** PostgREST caps a response at 1,000 rows; page through so totals are not sampled. */
@@ -91,12 +90,6 @@ function mockSummary(scope: SummaryScope): Summary {
     sampleSize: items.length,
     sampled: false,
     topTerms: topTerms(items, scope.topTermsLimit ?? 12),
-    profiles: MOCK_PROFILES.map((profile, index) => ({
-      id: `mock-profile-${index + 1}`,
-      name: profile.name,
-      keywords: profile.keywords,
-      sources: profile.sources,
-    })) as Profile[],
   };
 }
 
@@ -129,21 +122,8 @@ export async function getSummary(scope: SummaryScope = {}): Promise<Summary> {
   if (until) countQuery = countQuery.lt("created_at", until);
   if (workspaceId) countQuery = countQuery.eq("workspace_id", workspaceId);
 
-  const profilePromise =
-    appVariant() === "live"
-      ? Promise.resolve({ data: [] as Profile[], error: null })
-      : (() => {
-          let query = db.from("profiles").select("id,name,keywords,sources").order("name");
-          if (workspaceId) query = query.eq("workspace_id", workspaceId);
-          return query;
-        })();
-
-  const [{ count, error: countError }, profileRes] = await Promise.all([
-    countQuery,
-    profilePromise,
-  ]);
+  const { count, error: countError } = await countQuery;
   if (countError) throw new Error(`items count: ${countError.message}`);
-  if (profileRes.error) throw new Error(`profiles: ${profileRes.error.message}`);
 
   const items: Item[] = [];
   const sampleLimit = Math.min(count ?? SAMPLE_SIZE, SAMPLE_SIZE);
@@ -198,7 +178,6 @@ export async function getSummary(scope: SummaryScope = {}): Promise<Summary> {
     sampleSize: items.length,
     sampled: (count ?? items.length) > items.length,
     topTerms: topTerms(items, scope.topTermsLimit ?? 12),
-    profiles: (profileRes.data ?? []) as Profile[],
   };
 }
 

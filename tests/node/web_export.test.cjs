@@ -357,3 +357,36 @@ test("JSON export route serves the backup payload when permitted", async () => {
   assert.equal(payload.format, "social-tracker.items");
   assert.equal(payload.count, 1);
 });
+
+test("member and token-scoped item exports serialize identical authorized records", async () => {
+  const records = [item({ title: 'กาแฟ, "เย็น"\nแก้ว', author: null }), item()];
+  const calls = [];
+  const shared = {
+    "@/lib/data/analysis-export": lib,
+    "@/lib/data/items-query": { queryItems: async input => {
+      calls.push(input);
+      return { items: [records[input.page - 1]], total: records.length };
+    } },
+  };
+  const privateRoute = load("apps/web/app/api/export/items/route.ts", { ...shared,
+    "@/lib/workspaces/scoped": { requireWorkspacePermission: async permission => assert.equal(permission, "exports.run") },
+    "@/lib/log-event": { logEvent() {} },
+  });
+  const share = { state: "valid", allowDownloads: true, workspaceId: "client", keywords: ["coffee"] };
+  const publicRoute = load("apps/web/app/api/share/[token]/export/route.ts", { ...shared,
+    "@/lib/workspaces/shares": { lookupWorkspaceShare: async () => share },
+  });
+  const req = new Request("https://example.test/api/export/items");
+  const getShare = () => publicRoute.GET(req, { params: Promise.resolve({ token: "test" }) });
+  const privateBytes = Buffer.from(await (await privateRoute.GET(req)).arrayBuffer());
+  const publicBytes = Buffer.from(await (await getShare()).arrayBuffer());
+  assert.deepEqual(privateBytes, publicBytes);
+  assert.equal(privateBytes.subarray(0,3).toString("hex"), "efbbbf");
+  assert.deepEqual(calls.map(c => c.page), [1,2,1,2]);
+  assert.ok(calls.slice(2).every(c => c.workspaceId === "client"));
+  share.allowDownloads = false;
+  assert.equal((await getShare()).status, 403);
+  share.state = "revoked";
+  assert.equal((await getShare()).status, 404);
+  assert.equal(calls.length, 4);
+});

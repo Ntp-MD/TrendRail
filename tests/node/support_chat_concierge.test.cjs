@@ -62,16 +62,8 @@ const productMap = loadTs(path.join(web, "lib/rail/product-map.ts"));
 
 test("Raily prompt embeds Answer -> Detail -> Next Step rules with zero e-commerce terms", () => {
   const prompt = promptMod.RAIL_CONCIERGE_SYSTEM_PROMPT;
-  for (const phrase of [
-    'You are Raily (Nong Raily), TrendRail\'s AI assistant and workflow guide with the persona of a "Knowledgeable Friend."',
-    "### 1. Core Framework (Answer → Detail → Next Step):",
-    "### 2. Tone, Persona & Mobile Formatting:",
-    "### 3. Edge Cases & Friction Handling:",
-    "Curate down to a maximum of 2 top choices",
-    'Never end with open-ended, passive sign-offs like "Let me know if you have questions."',
-  ]) {
-    assert.ok(prompt.includes(phrase), `missing prompt section: ${phrase}`);
-  }
+  assert.match(prompt, /Answer the question directly/);
+  assert.match(prompt, /Respect a request to pause/);
   assert.doesNotMatch(prompt, /out of stock|restock date|size m or l|checkout link|shoppers|catalog links/i);
 
   const messages = promptMod.buildRailMessages(
@@ -114,6 +106,8 @@ test("static inquiry cache hits, expires by TTL, supports env overrides, and yie
 
   assert.equal(cacheMod.matchStaticInquiry("I cannot log in and I am locked out!"), null);
   assert.equal(cacheMod.matchStaticInquiry("What data did our workspace save?"), null);
+  assert.equal(cacheMod.matchStaticInquiry("ราคากาแฟในอโศกเท่าไร"), null);
+  assert.equal(cacheMod.matchStaticInquiry("Compare coffee pricing in Asok"), null);
 
   await withEnv(
     { RAIL_STATIC_FAQ_JSON: JSON.stringify({ hours_support: { en: "Support is open Mon-Sat." } }) },

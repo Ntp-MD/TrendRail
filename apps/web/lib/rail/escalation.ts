@@ -196,8 +196,8 @@ export function buildEscalationReply(
 ): { text: string; actions: RailAction[] } {
   const text =
     lang === "th"
-      ? "ฉันเข้าใจความกังวลของคุณและสรุปประเด็น 3 บรรทัดพร้อมให้ส่งต่อทีมงานทันทีค่ะ 🙏\n• คัดลอกสรุปด้านล่างเพื่อส่งให้ทีมงานตรวจสอบโดยไม่ต้องพิมพ์เล่าใหม่\n• เวลาดูแลเคสเฉพาะทางของทีมงาน: จันทร์–เสาร์ 09:00–19:00 น.\nต้องการคัดลอกสรุปตอนนี้ หรือเปิดหน้าตั้งค่าพื้นที่ทำงานก่อนไหมคะ?"
-      : "I understand how frustrating this is, and I've prepared a 3-line support summary ready to share right away. 🙏\n• Copy the summary card below to pass straight to our team without repeating yourself.\n• Specialist support hours: Mon–Sat, 09:00–19:00 ICT.\nWould you like to copy the summary now or check support hours first?";
+      ? "คัดลอกสรุปด้านล่างเพื่อส่งให้ทีมงานตรวจสอบได้ค่ะ"
+      : "Copy the summary below to share it with support.";
 
   const actions: RailAction[] = [
     {

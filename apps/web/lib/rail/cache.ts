@@ -75,8 +75,8 @@ export const STATIC_FAQ_ENTRIES: Record<
 > = {
   pricing_access: {
     category: "pricing_access",
-    th: "ผู้ช่วยแชต Raily และระบบค้นหาเว็บสาธารณะใช้งานได้ฟรี ไม่คิดโควตาข้อความ ส่วนตัวคอนโซล TrendRail เปิดให้เข้าใช้งานผ่านลิงก์เชิญจากเจ้าของพื้นที่ทำงานค่ะ ✨\n• การเชิญและสร้างบัญชีใหม่ทำผ่านคำเชิญที่ออกให้รายอีเมลโดยไม่มีแพ็กเกจคิดค่าบริการสาธารณะในขั้นเบต้า\n• ผู้เยี่ยมชมถามข้อมูลฟีเจอร์ ค้นหาเว็บ หรือร่างคอนเทนต์ได้ทันทีโดยไม่ต้องสมัครก่อน\nคุณต้องการดูวิธีเข้าสู่ระบบ หรือสำรวจฟีเจอร์หลักของ TrendRail ก่อนดีคะ?",
-    en: "Raily chat and public web search are free with zero per-message quota, while TrendRail workspace access is invite-only during beta. ✨\n• Team workspaces are provisioned through owner-issued email invites with no public paid checkout.\n• Guests can still explore TrendRail features, draft copy, or run public web lookups immediately.\nWould you like sign-in guidance or a quick walkthrough of TrendRail's core tools first?",
+    th: "ผู้ช่วยแชต Raily และระบบค้นหาเว็บสาธารณะใช้งานได้ฟรี ไม่คิดโควตาข้อความ ส่วนตัวคอนโซล TrendRail เปิดให้เข้าใช้งานผ่านลิงก์เชิญจากเจ้าของพื้นที่ทำงานค่ะ ✨\n• การเชิญและสร้างบัญชีใหม่ทำผ่านคำเชิญที่ออกให้รายอีเมลโดยไม่มีแพ็กเกจคิดค่าบริการสาธารณะในขั้นเบต้า\n• ผู้เยี่ยมชมถามข้อมูลฟีเจอร์ ค้นหาเว็บ หรือร่างคอนเทนต์ได้ทันทีโดยไม่ต้องสมัครก่อน",
+    en: "Raily chat and public web search are free with zero per-message quota, while TrendRail workspace access is invite-only during beta. ✨\n• Team workspaces are provisioned through owner-issued email invites during beta.\n• Guests can still explore TrendRail features, draft copy, or run public web lookups immediately.",
     actions: [
       {
         kind: "follow_up",
@@ -96,8 +96,8 @@ export const STATIC_FAQ_ENTRIES: Record<
   },
   data_sources: {
     category: "data_sources",
-    th: "TrendRail รองรับการเก็บข้อมูลจาก YouTube, Google News, TikTok, Facebook Ads และ TikTok Ads โดยผู้ใช้เป็นผู้กดเริ่มเก็บข้อมูลตามคีย์เวิร์ดที่ต้องการค่ะ 📡\n• ช่องทาง inline (เช่น YouTube, Google News) ทำงานบนเซิร์ฟเวอร์ ส่วนโซเชียลและโฆษณาที่ต้องใช้เบราว์เซอร์ทำงานผ่าน local worker\n• ทุกแหล่งที่เชื่อมต่อและสถานะความพร้อมตรวจสอบได้ในหน้า Integrations\nคุณต้องการดูวิธีเชื่อมต่อแหล่งข้อมูล หรืออยากดูตัวอย่างการร่างคอนเทนต์จากข่าวที่เก็บไว้ดีคะ?",
-    en: "TrendRail collects manually triggered records from YouTube, Google News, TikTok, Facebook Ads, and TikTok Ads. 📡\n• Inline sources (YouTube, Google News) run on-demand via the server, while Playwright social/ad sources run through the worker.\n• Source readiness and connections are managed directly inside Integrations.\nWould you like to open Integrations setup steps or draft sample copy from collected signals?",
+    th: "TrendRail รองรับการเก็บข้อมูลจาก YouTube, Google News, TikTok, Facebook Ads และ TikTok Ads โดยผู้ใช้เป็นผู้กดเริ่มเก็บข้อมูลตามคีย์เวิร์ดที่ต้องการค่ะ 📡\n• ช่องทาง inline (เช่น YouTube, Google News) ทำงานบนเซิร์ฟเวอร์ ส่วนโซเชียลและโฆษณาที่ต้องใช้เบราว์เซอร์ทำงานผ่าน local worker\n• ทุกแหล่งที่เชื่อมต่อและสถานะความพร้อมตรวจสอบได้ในหน้า Integrations",
+    en: "TrendRail collects manually triggered records from YouTube, Google News, TikTok, Facebook Ads, and TikTok Ads. 📡\n• Inline sources (YouTube, Google News) run on-demand via the server, while Playwright social/ad sources run through the worker.\n• Source readiness and connections are managed directly inside Integrations.",
     actions: [
       {
         kind: "follow_up",
@@ -117,15 +117,15 @@ export const STATIC_FAQ_ENTRIES: Record<
   },
   hours_support: {
     category: "hours_support",
-    th: "ผู้ช่วย Raily ตอบคำถามได้ตลอด 24 ชั่วโมง และทีมดูแลผู้ใช้งานพร้อมตรวจสอบเคสเฉพาะทางในวันจันทร์–เสาร์ เวลา 09:00–19:00 น. (เวลาประเทศไทย) ค่ะ ✨\n• คำถามทั่วไปและวิธีใช้งานคอนโซลตอบได้ทันทีผ่านแชตนี้\n• หากต้องการความช่วยเหลือจากเจ้าหน้าที่ Raily สามารถสร้างสรุป 3 บรรทัดให้คัดลอกส่งต่อได้ทันที\nคุณต้องการถามวิธีใช้งานฟีเจอร์ต่อ หรือให้ช่วยสรุปประเด็น 3 บรรทัดเพื่อติดต่อทีมงานคะ?",
-    en: "Raily stays available 24/7, and our human specialist team covers escalations Monday–Saturday, 09:00–19:00 ICT. ✨\n• Product navigation, drafting, and public web lookups resolve instantly right here.\n• For account or workspace issues, Raily prepares a copyable 3-line summary you can share directly with support.\nWould you like help finding a TrendRail page or a 3-line summary prepared for support?",
+    th: "ยังไม่มีเวลาทำการที่ยืนยันแล้วค่ะ คุณคัดลอกสรุปเพื่อส่งให้ทีมงานได้",
+    en: "Confirmed support hours are unavailable. You can copy a summary to send to support.",
     actions: [
       {
         kind: "follow_up",
-        labelTh: "คุยกับเจ้าหน้าที่",
-        labelEn: "Talk to specialist",
-        promptTh: "ขอส่งต่อและพูดคุยกับเจ้าหน้าที่โดยตรง",
-        promptEn: "Transfer me to a human specialist",
+        labelTh: "เตรียมสรุปส่งทีมงาน",
+        labelEn: "Prepare support summary",
+        promptTh: "ช่วยเตรียมสรุปเพื่อส่งต่อเจ้าหน้าที่",
+        promptEn: "Prepare a summary for a human agent",
       },
       {
         kind: "follow_up",
@@ -138,8 +138,8 @@ export const STATIC_FAQ_ENTRIES: Record<
   },
   faq: {
     category: "faq",
-    th: "คุณสามารถแชร์ผลสรุปให้ลูกค้าแบบอ่านอย่างเดียวและส่งออกรายการที่เก็บไว้เป็น CSV/Markdown ได้จากในพื้นที่ทำงานเลยค่ะ 💡\n• ลิงก์แชร์แบบอ่านอย่างเดียวกำหนดอายุได้ 3–30 วัน และเลือกเปิด/ปิดการดาวน์โหลดได้\n• รายการที่ลบจะเก็บในถังขยะ 7 วันก่อนลบถาวร จึงกู้คืนได้ทันท่วงที\nคุณต้องการดูวิธีสร้างลิงก์แชร์ให้ลูกค้า หรือวิธีส่งออกข้อมูลเป็น CSV ดีคะ?",
-    en: "You can share read-only summaries with clients and export filtered items as CSV or Markdown straight from your workspace. 💡\n• Client share links support 3–30 day expiration windows and optional CSV download toggles.\n• Removed items stay recoverable in Trash for 7 days.\nWould you like to open Sharing settings or check Data export options?",
+    th: "คุณสามารถแชร์ผลสรุปให้ลูกค้าแบบอ่านอย่างเดียวและส่งออกรายการที่เก็บไว้เป็น CSV/Markdown ได้จากในพื้นที่ทำงานเลยค่ะ 💡\n• ลิงก์แชร์แบบอ่านอย่างเดียวกำหนดอายุได้ 3–30 วัน และเลือกเปิด/ปิดการดาวน์โหลดได้\n• รายการที่ลบจะเก็บในถังขยะ 7 วันก่อนลบถาวร จึงกู้คืนได้ทันท่วงที",
+    en: "You can share read-only summaries with clients and export filtered items as CSV or Markdown straight from your workspace. 💡\n• Client share links support 3–30 day expiration windows and optional CSV download toggles.\n• Removed items stay recoverable in Trash for 7 days.",
     actions: [
       {
         kind: "follow_up",
@@ -217,7 +217,7 @@ export function matchStaticInquiry(
   }
   if (HOURS_RE.test(text)) return "hours_support";
   if (DATA_SOURCES_RE.test(text)) return "data_sources";
-  if (PRICING_ACCESS_RE.test(text)) return "pricing_access";
+  if (PRICING_ACCESS_RE.test(text) && (/trendrail|raily|เทรนด์เรล|เรลลี่/i.test(text) || /invite.only|สมัครสมาชิก|ลิงก์เชิญ|เชิญเข้าใช้|sign ?up|create an account/i.test(text))) return "pricing_access";
   if (FAQ_RE.test(text)) return "faq";
   return null;
 }

@@ -496,10 +496,10 @@ export const RAIL_WELCOME_INTENTS: readonly RailWelcomeIntent[] = [
   },
   {
     id: "intent-support",
-    labelTh: "คุยกับเจ้าหน้าที่",
-    labelEn: "Talk to specialist",
-    promptTh: "ขอส่งต่อและพูดคุยกับเจ้าหน้าที่โดยตรง",
-    promptEn: "Transfer me to a human specialist",
+    labelTh: "เตรียมสรุปส่งทีมงาน",
+    labelEn: "Prepare support summary",
+    promptTh: "ช่วยเตรียมสรุปเพื่อส่งต่อเจ้าหน้าที่",
+    promptEn: "Prepare a summary for a human agent",
   },
 ];
 

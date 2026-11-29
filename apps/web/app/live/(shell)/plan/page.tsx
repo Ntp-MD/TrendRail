@@ -206,6 +206,7 @@ export default async function PlanPage({
             title="กำลังสร้างแผน AI…"
             subtitle="กำลังร่างแผนคอนเทนต์จากบรีฟที่ระบุ"
           >
+            {!preview && <small>{lang === "th" ? "ใช้โควตา AI ของเซิร์ฟเวอร์ 1 ครั้ง" : "Uses one server AI credit."}</small>}
             <input type="hidden" name="planId" value={planId} />
             <input type="hidden" name="step" value="strategy" />
             {hasConfirmedBrief ? (
@@ -301,6 +302,7 @@ export default async function PlanPage({
               title="กำลังสร้างแผน AI…"
               subtitle="กำลังร่างแผนคอนเทนต์จากบรีฟที่ระบุ"
             >
+              {!preview && <small>{lang === "th" ? "ใช้โควตา AI ของเซิร์ฟเวอร์ 1 ครั้ง" : "Uses one server AI credit."}</small>}
               <input type="hidden" name="planId" value={planId} />
               <input type="hidden" name="step" value="pillars" />
               <input type="hidden" name="product" value={interview.product} />
@@ -410,6 +412,7 @@ export default async function PlanPage({
             title="กำลังสร้างแผน AI…"
             subtitle="กำลังร่างแผนคอนเทนต์จากบรีฟที่ระบุ"
           >
+            {!preview && <small>{lang === "th" ? "ใช้โควตา AI ของเซิร์ฟเวอร์ 1 ครั้ง" : "Uses one server AI credit."}</small>}
             <input type="hidden" name="planId" value={planId} />
             <input type="hidden" name="step" value="calendar" />
             <input type="hidden" name="product" value={interview?.product ?? ""} />

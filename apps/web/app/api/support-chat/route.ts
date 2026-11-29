@@ -5,6 +5,7 @@ import { loginPath } from "@/lib/auth/next";
 import { resolveStaticInquiry, StaticInquiryCache, type StaticInquiryHit } from "@/lib/rail/cache";
 import {
   detectMessageLanguage,
+  isRailPause,
   encodeSseEvent,
   type RailAction,
   type RailChatEvent,
@@ -18,6 +19,9 @@ import {
   buildHandoffPayload,
   buildThreeLineSummary,
 } from "@/lib/rail/escalation";
+import { railKnowledgeEnabled } from "@/lib/rail/knowledge-config";
+import { createRailKnowledgeRuntime } from "@/lib/rail/knowledge-runtime";
+import type { RailEvidence, RailRetrievalScope } from "@/lib/rail/knowledge-types";
 import { productKnowledgeReply } from "@/lib/rail/product-knowledge";
 import { railBreadcrumb } from "@/lib/rail/product-map";
 import { buildRailMessages, type RailChatMessage, railFollowUps } from "@/lib/rail/prompt";
@@ -44,6 +48,8 @@ import {
   searchPublicWeb,
 } from "@/lib/rail/retrieval";
 import { resolveRailSession } from "@/lib/rail/session";
+import { recordRailUsage } from "@/lib/rail/usage";
+import { extractRailCitations, verifyRailAnswerWithRetry } from "@/lib/rail/verifier";
 import { appVariant } from "@/lib/variant";
 
 export const runtime = "nodejs";
@@ -61,6 +67,7 @@ const STATUS_COPY = {
     textTh: "กำลังตรวจสอบข้อมูลธุรกิจ",
     textEn: "Checking your business profile",
   },
+  read_only_data: { textTh: "กำลังอ่านหลักฐานแบบไม่แก้ไขข้อมูล", textEn: "Reading read-only evidence" },
   searching_web: { textTh: "กำลังค้นหาเว็บ", textEn: "Searching the web" },
   thinking: { textTh: "กำลังเรียบเรียงคำตอบ", textEn: "Composing the answer" },
   writing: { textTh: "กำลังร่างข้อความ", textEn: "Drafting the copy" },
@@ -149,6 +156,18 @@ function looksLikeWriting(message: string): boolean {
 function defaultTopics(topics: RailTopic[]): RailTopic[] {
   if (topics.length) return [...new Set(topics)];
   return ["items", "profile", "competitors"];
+}
+
+function evidenceView(item: RailEvidence) {
+  return {
+    id: item.id,
+    sourceId: item.sourceId,
+    kind: item.kind,
+    title: item.title,
+    url: item.url,
+    checkedAt: item.checkedAt,
+    excerpt: item.content.slice(0, 280),
+  };
 }
 
 export async function POST(request: Request) {
@@ -263,6 +282,12 @@ export async function POST(request: Request) {
       try {
         if (request.signal.aborted) return;
 
+        if (isRailPause(checked.message)) {
+          send({ type: "delta", text: lang === "th" ? "ได้ค่ะ" : "Of course." });
+          send({ type: "done" });
+          return;
+        }
+
         // Stage 1: Sentiment, account/access issue, explicit agent, or loop escalation guard.
         const escalation = analyzeEscalation(checked.message, checked.history as RailTurn[]);
         if (escalation.shouldEscalate && escalation.reason) {
@@ -329,6 +354,14 @@ export async function POST(request: Request) {
           intent.kind !== "web" &&
           !writing
         ) {
+          if (navigation.dest.id === "monitor") {
+            const monitor = productKnowledgeReply("What is Price Monitor?", lang);
+            if (monitor) {
+              send({ type: "delta", text: monitor.text });
+              send({ type: "done" });
+              return;
+            }
+          }
           const href = navigation.dest.section
             ? `/live/settings?section=${navigation.dest.section}${navigation.dest.hash ? `#${navigation.dest.hash}` : ""}`
             : `${navigation.dest.path}${navigation.dest.hash ? `#${navigation.dest.hash}` : ""}`;
@@ -388,19 +421,6 @@ export async function POST(request: Request) {
         const product = productKnowledgeReply(checked.message, lang);
         if (product && !writing && !recordQuestion) {
           const cacheKey = `product:${lang}:${product.href}`;
-          staticInquiryCache.set(cacheKey, {
-            cacheKey,
-            category: "product_knowledge",
-            text: product.text,
-            actions: [
-              {
-                kind: "link",
-                labelTh: "เปิดหน้าที่เกี่ยวข้อง",
-                labelEn: "Open the related page",
-                href: product.href,
-              },
-            ],
-          });
           send({ type: "cache_hit", key: cacheKey, category: "product_knowledge" });
           send({ type: "delta", text: product.text });
           send({
@@ -455,6 +475,31 @@ export async function POST(request: Request) {
             : null;
         if (request.signal.aborted) return;
 
+        const knowledgeOn =
+          railKnowledgeEnabled({ accountId: session.accountId, role: session.role }) && member;
+        const knowledgeScope: RailRetrievalScope | null = knowledgeOn
+          ? {
+              mode: "member",
+              workspaceId: session.workspaceId,
+              accountId: session.accountId,
+              role: session.role ?? "viewer",
+            }
+          : null;
+        const knowledgeRuntime = createRailKnowledgeRuntime();
+        const knowledgePromise =
+          knowledgeOn && knowledgeScope
+            ? knowledgeRuntime.prepare({
+                message: checked.message,
+                scope: knowledgeScope,
+                lang,
+                topics,
+                signal: request.signal,
+              })
+            : null;
+        if (knowledgePromise) {
+          send({ type: "status", phase: "read_only_data", ...STATUS_COPY.read_only_data });
+        }
+
         const factsPromise = wantsWorkspace ? readWorkspaceFacts(topics) : null;
         const searchPromise = searchQuery
           ? searchPublicWeb(searchQuery, { timeoutMs: 15_000, signal: request.signal })
@@ -465,8 +510,16 @@ export async function POST(request: Request) {
         }
 
         const facts = factsPromise ? await factsPromise.catch(() => null) : null;
+        const knowledge = knowledgePromise ? await knowledgePromise.catch(() => null) : null;
+        const allEvidence = knowledge
+          ? [
+              ...new Map(
+                [...knowledge.evidence, ...knowledge.memoryEvidence].map((item) => [item.id, item]),
+              ).values(),
+            ]
+          : [];
 
-        if (facts) {
+        if (facts || knowledge) {
           // Membership and scope can change mid-request; fail closed before private output.
           const fresh = await resolveRailSession();
           if (fresh.mode !== "member" || fresh.workspaceId !== session.workspaceId) {
@@ -480,22 +533,53 @@ export async function POST(request: Request) {
             send({ type: "done" });
             return;
           }
+        }
+
+        if (facts) {
           for (const card of buildWorkspaceCards(facts)) {
             send({ type: "workspace_card", card });
+          }
+        }
+
+        if (knowledgeOn && knowledgeScope && knowledge) {
+          const remembered = await knowledgeRuntime
+            .remember({
+              message: checked.message,
+              scope: knowledgeScope,
+            })
+            .catch(() => ({ ok: false as const }));
+          if (remembered.ok) send({ type: "memory_saved", kind: remembered.kind });
+          for (const event of knowledge.toolEvents) {
+            send({ type: "tool_result", ...event });
+          }
+          if (allEvidence.length) {
+            send({ type: "knowledge", evidence: allEvidence.map(evidenceView) });
           }
         }
 
         if (searchPromise) {
           send({ type: "status", phase: "searching_web", ...STATUS_COPY.searching_web });
         }
+        const searchStartedAt = Date.now();
         const search = searchPromise ? await searchPromise : null;
+        if (searchPromise) {
+          await Promise.allSettled([
+            recordRailUsage({
+              workspaceId: session.workspaceId ?? undefined,
+              accountId: session.accountId ?? undefined,
+              operation: "web",
+              units: search?.status === "ok" ? search.sources.length : 0,
+              latencyMs: Math.max(0, Date.now() - searchStartedAt),
+            }),
+          ]);
+        }
         if (search?.status === "ok") {
           send({ type: "web_sources", sources: search.sources });
         } else if (search) {
           send({ type: "web_sources", sources: [], failed: true });
         }
 
-        const hasEvidence = Boolean(facts || search?.status === "ok");
+        const hasEvidence = Boolean(facts || search?.status === "ok" || allEvidence.length);
         if (!hasEvidence) {
           send({
             type: "status",
@@ -528,17 +612,25 @@ export async function POST(request: Request) {
             workspaceName: session.workspaceName,
             facts: facts ?? undefined,
             sources: search?.status === "ok" ? search.sources : undefined,
+            evidence: allEvidence.length ? allEvidence : undefined,
           },
           checked.history as RailTurn[],
           checked.message,
         );
 
+        const verifyKnowledge =
+          knowledgeOn &&
+          !writing &&
+          knowledge?.risk === "high" &&
+          allEvidence.length > 0 &&
+          knowledgeScope !== null;
+        const modelStartedAt = Date.now();
         const result = await callServerSenseNovaStream(messages, {
           temperature: 0.45,
           reasoningEffort: reasoningEffortForMessage(checked.message),
           timeoutMs: 40_000,
           signal: request.signal,
-          onDelta: writing ? undefined : (text) => send({ type: "delta", text }),
+          onDelta: writing || verifyKnowledge ? undefined : (text) => send({ type: "delta", text }),
         });
 
         if (!result.ok) {
@@ -557,6 +649,56 @@ export async function POST(request: Request) {
           });
           send({ type: "done" });
           return;
+        }
+
+        await Promise.allSettled([
+          recordRailUsage({
+            workspaceId: session.workspaceId ?? undefined,
+            accountId: session.accountId ?? undefined,
+            operation: "model",
+            units:
+              result.usage?.totalTokens ??
+              (result.usage?.promptTokens ?? 0) + (result.usage?.completionTokens ?? 0),
+            latencyMs: Math.max(0, Date.now() - modelStartedAt),
+          }),
+        ]);
+
+        if (verifyKnowledge && knowledgeScope) {
+          if (request.signal.aborted) return;
+          const verifierStartedAt = Date.now();
+          const verified = await verifyRailAnswerWithRetry({
+            answer: result.text,
+            evidence: allEvidence,
+            scope: knowledgeScope,
+            lang,
+            signal: request.signal,
+          }).catch(() => null);
+          await Promise.allSettled([
+            recordRailUsage({
+              workspaceId: session.workspaceId ?? undefined,
+              accountId: session.accountId ?? undefined,
+              operation: "verifier",
+              units: 1,
+              latencyMs: Math.max(0, Date.now() - verifierStartedAt),
+            }),
+          ]);
+          if (verified?.ok) {
+            send({ type: "citations", citations: verified.citations });
+            send({ type: "verification", status: "verified" });
+            send({ type: "delta", text: result.text });
+          } else {
+            send({ type: "verification", status: "abstained" });
+            send({
+              type: "delta",
+              text:
+                lang === "th"
+                  ? "ฉันยังยืนยันคำตอบนี้จากหลักฐานที่อ่านได้ไม่ครบ จึงไม่จะเดาค่าที่สำคัญ — ลองเพิ่มรายการหรือแหล่งข้อมูลที่ต้องการเปรียบเทียบ"
+                  : "I could not verify this answer completely from the available evidence, so I will not guess. Add the records or sources you want compared and try again.",
+            });
+          }
+        } else if (!writing && allEvidence.length) {
+          const citations = extractRailCitations(result.text, allEvidence);
+          if (citations.length) send({ type: "citations", citations });
         }
 
         const copyMatch = writing ? /<copy>([\s\S]*?)<\/copy>/i.exec(result.text) : null;

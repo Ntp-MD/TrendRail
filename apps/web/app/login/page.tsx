@@ -10,7 +10,7 @@ import { ThemeToggle } from "@/components/live/theme-toggle";
 import { PasswordInput } from "@/components/login/password-input";
 import { SubmitButton } from "@/components/submit-button";
 import { canAppAccess } from "@/lib/auth/app-access";
-import { DEFAULT_NEXT, loginPath, safeNext } from "@/lib/auth/next";
+import { DEFAULT_NEXT, isWorkspaceInvitePath, loginPath, safeNext } from "@/lib/auth/next";
 import { COOKIE_NOTICE_COOKIE, COOKIE_NOTICE_VALUE } from "@/lib/cookie-notice";
 import { tr } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n-server";
@@ -54,7 +54,7 @@ export default async function LoginPage({
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (await canAppAccess(user?.id, user?.email)) redirect(target);
+  if ((user && isWorkspaceInvitePath(target)) || await canAppAccess(user?.id)) redirect(target);
 
   return (
     <>

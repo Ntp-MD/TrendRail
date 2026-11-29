@@ -18,9 +18,9 @@ export default async function AnalysisPage({ searchParams }: { searchParams?: Pr
   const lang = await getLang();
   const [analyses, items, fbads, ttads, profile, competitors, workspace] = await Promise.all([
     listAnalyses(),
-    queryItems({ state: "active", pageSize: 60 }),
-    queryItems({ state: "active", source: "fbads", pageSize: 60 }),
-    queryItems({ state: "active", source: "ttads", pageSize: 60 }),
+    queryItems({ includeBody: true, state: "active", pageSize: 60 }),
+    queryItems({ includeBody: true, state: "active", source: "fbads", pageSize: 60 }),
+    queryItems({ includeBody: true, state: "active", source: "ttads", pageSize: 60 }),
     getBusinessProfile(),
     listCompetitors(),
     getWorkspaceContext(),
