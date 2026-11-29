@@ -266,7 +266,7 @@ as $$
       or c.content ilike '%' || q.value || '%'
       or c.search_vector @@ plainto_tsquery('simple', q.value)
     )
-  order by lexical_score desc, d.updated_at desc, c.id
+  order by 11 desc, d.updated_at desc, c.id
   limit least(greatest(p_limit, 1), 12);
 $$;
 
@@ -353,7 +353,7 @@ begin
       p_filters ->> 'to' is null
       or coalesce((d.metadata ->> 'publishedAt')::timestamptz, d.created_at) <= (p_filters ->> 'to')::timestamptz
     )
-  order by lexical_score desc, d.updated_at desc, c.id
+  order by 11 desc, d.updated_at desc, c.id
   limit least(greatest(p_limit, 1), 12);
 end;
 $$;
