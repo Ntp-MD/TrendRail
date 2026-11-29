@@ -139,27 +139,20 @@ export default async function SettingsPage({
   // shared profiles reader and the narrow sample metadata instead of a full summary.
   const needsProfiles = isFallback || section === "profiles";
   const needsSources = isFallback || section === "data";
-  const [
-    profiles,
-    metadata,
-    counts,
-    verified,
-    profileResult,
-    brainQuota,
-    competitors,
-  ] = await Promise.all([
-    needsProfiles
-      ? listProfiles().catch(() => [])
-      : Promise.resolve([] as Awaited<ReturnType<typeof listProfiles>>),
-    needsSources
-      ? getSampleMetadata()
-      : Promise.resolve(null as Awaited<ReturnType<typeof getSampleMetadata>> | null),
-    isFallback || section === "data" ? getCounts() : Promise.resolve(null),
-    getVerifiedUser(),
-    showsBusiness ? readBusinessProfileResult() : Promise.resolve(null),
-    showsBrain ? readQuota().catch((): null => null) : Promise.resolve(null),
-    showsBrain ? listCompetitors().catch(() => []) : Promise.resolve([]),
-  ]);
+  const [profiles, metadata, counts, verified, profileResult, brainQuota, competitors] =
+    await Promise.all([
+      needsProfiles
+        ? listProfiles().catch(() => [])
+        : Promise.resolve([] as Awaited<ReturnType<typeof listProfiles>>),
+      needsSources
+        ? getSampleMetadata()
+        : Promise.resolve(null as Awaited<ReturnType<typeof getSampleMetadata>> | null),
+      isFallback || section === "data" ? getCounts() : Promise.resolve(null),
+      getVerifiedUser(),
+      showsBusiness ? readBusinessProfileResult() : Promise.resolve(null),
+      showsBrain ? readQuota().catch((): null => null) : Promise.resolve(null),
+      showsBrain ? listCompetitors().catch(() => []) : Promise.resolve([]),
+    ]);
   const workspaceContext =
     showsWorkspace ||
     section === "data" ||
@@ -601,6 +594,12 @@ export default async function SettingsPage({
                 </div>
                 <div>
                   <span className="account-label">
+                    <T th="ตลาด/พื้นที่ให้บริการ" />
+                  </span>
+                  <div className="account-value">{businessProfile.market || "—"}</div>
+                </div>
+                <div>
+                  <span className="account-label">
                     <T th="เป้าหมาย" />
                   </span>
                   <div className="account-value">{businessProfile.goals || "—"}</div>
@@ -644,8 +643,18 @@ export default async function SettingsPage({
                 name="audience"
                 rows={2}
                 maxLength={500}
-                placeholder={tr(lang, "เช่น คนทำงานวัย 25-35 ปีที่ดื่มกาแฟทุกเช้า")}
+                placeholder={tr(lang, "เช่น ผู้หญิงวัยทำงาน อายุ 25-35 ปี ที่อาศัยในกรุงเทพฯ")}
                 defaultValue={businessProfile?.audience ?? ""}
+                disabled={preview}
+              />
+            </label>
+            <label>
+              <T th="ตลาด/พื้นที่ให้บริการ" />
+              <input
+                name="market"
+                maxLength={200}
+                placeholder={tr(lang, "เช่น ประเทศไทย หรือ กรุงเทพฯ และปริมณฑล")}
+                defaultValue={businessProfile?.market ?? ""}
                 disabled={preview}
               />
             </label>

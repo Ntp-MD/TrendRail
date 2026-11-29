@@ -148,19 +148,14 @@ test("knowledge flag defaults off and supports an owner/admin canary", () => {
   }
 });
 
-test("route and UI wire feature flag, read-only status, verification, and structured evidence", () => {
-  const route = fs.readFileSync(path.join(WEB, "app/api/support-chat/route.ts"), "utf8");
+test("phase-one handler excludes private knowledge retrieval while config and UI stay wired", () => {
+  const handler = fs.readFileSync(path.join(WEB, "lib/rail/handler.ts"), "utf8");
   const config = fs.readFileSync(path.join(WEB, "lib/rail/knowledge-config.ts"), "utf8");
   const ui = fs.readFileSync(path.join(WEB, "components/rail/rail-chat.tsx"), "utf8");
   assert.match(config, /RAIL_KNOWLEDGE_ENABLED/);
-  assert.match(route, /railKnowledgeEnabled\(\{/);
-  assert.match(route, /read_only_data/);
-  assert.match(route, /verifyRailAnswerWithRetry/);
-  assert.match(route, /type: "knowledge"/);
-  assert.match(route, /type: "citations"/);
-  assert.match(route, /operation: "model"/);
-  assert.match(route, /operation: "verifier"/);
-  assert.match(route, /operation: "web"/);
+  assert.doesNotMatch(handler, /readWorkspaceFacts|createRailKnowledgeRuntime/);
+  assert.match(handler, /operation: "model"/);
+  assert.match(handler, /operation: "web"/);
   assert.match(ui, /event\.type === "knowledge"/);
   assert.match(ui, /event\.type === "citations"/);
   assert.match(ui, /rail-evidence/);

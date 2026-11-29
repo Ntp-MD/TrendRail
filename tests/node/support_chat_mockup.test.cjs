@@ -249,11 +249,13 @@ test("panel implements accessible, mobile-aware, IME-safe chat UX", () => {
     "Shorten",
     "Translate",
     "Retry",
-    "New reply",
+    "Jump to latest",
+    "data-docked",
+    "rail-dock-btn",
   ]) {
     assert.ok(panel.includes(token), `rail chat panel missing ${token}`);
   }
-  assert.match(panel, /webSearch/);
+  assert.doesNotMatch(panel, /webSearch/);
   assert.match(panel, /demo/);
   assert.match(panel, /scenario/i);
   assert.doesNotMatch(panel, /style=\{\{/);
@@ -262,19 +264,21 @@ test("panel implements accessible, mobile-aware, IME-safe chat UX", () => {
 test("the production stream boundary validates, limits, and stays guest-safe", () => {
   const route = read("app/api/support-chat/route.ts");
   assert.match(route, /export const maxDuration = 60/);
-  assert.match(route, /export async function POST/);
-  assert.match(route, /validateChatRequest/);
-  assert.match(route, /SlidingWindowLimiter/);
-  assert.match(route, /InFlightGuard/);
-  assert.match(route, /text\/event-stream/);
-  assert.match(route, /encodeSseEvent/);
-  assert.match(route, /readWorkspaceFacts/);
-  assert.match(route, /forceWeb/);
-  assert.match(route, /buildPublicSearchQuery/);
-  assert.match(route, /callServerSenseNovaStream/);
-  assert.match(route, /appVariant\(\)/);
-  assert.match(route, /401/);
-  assert.doesNotMatch(route, /SUPABASE_SERVICE_ROLE_KEY|SENSENOVA_API_KEY/);
+  assert.match(route, /createSupportChatHandler/);
+
+  const handler = read("lib/rail/handler.ts");
+  assert.match(handler, /validateChatRequest/);
+  assert.match(handler, /SlidingWindowLimiter/);
+  assert.match(handler, /InFlightGuard/);
+  assert.match(handler, /text\/event-stream/);
+  assert.match(handler, /encodeSseEvent/);
+  assert.match(handler, /assessRailRequest/);
+  assert.match(handler, /buildPublicSearchQuery/);
+  assert.match(handler, /callServerSenseNovaStream/);
+  assert.match(handler, /appVariant\(\)/);
+  assert.match(handler, /401/);
+  assert.doesNotMatch(handler, /SUPABASE_SERVICE_ROLE_KEY|SENSENOVA_API_KEY/);
+  assert.doesNotMatch(handler, /forceWeb/);
 
   const proxy = read("proxy.ts");
   assert.match(proxy, /"\/api\/support-chat"/);

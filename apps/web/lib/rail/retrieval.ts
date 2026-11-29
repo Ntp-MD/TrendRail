@@ -1,6 +1,7 @@
 import "server-only";
 
-import type { RailWebSource } from "@/lib/rail/contracts";
+import { callServerSenseNova } from "@/lib/ai/adapters/sensenova-server";
+import type { RailTurn, RailWebSource } from "@/lib/rail/contracts";
 import {
   isRailNavigationQuestion,
   type RailDestination,
@@ -11,11 +12,12 @@ import {
 } from "@/lib/rail/product-map";
 
 /** Public, source-backed web lookup bound for interactive chat (~15 s, no job row). */
-export const RAIL_WEB_TIMEOUT_MS = 15_000;
+export const RAIL_WEB_TIMEOUT_MS = 10_000;
 
 const PRIVATE_EN =
-  /\b(my|our|we|us|i|me|saved|goal|goals|profile|workspace|account|competitors?|analysis|plan)\b/gi;
-const PRIVATE_TH = /เป้าหมาย|ของเรา|ที่บันทึก|โปรไฟล์|พื้นที่ทำงาน|บัญชี|คู่แข่ง|แผนของเรา/g;
+  /\b(my|our|we|us|i|me|saved|goal|goals|profile|workspace|account|competitors?|analysis|plan|subscription|quota|sales|unit cost|cost|margin|report)\b/gi;
+const PRIVATE_TH =
+  /เป้าหมาย|ของเรา|ที่บันทึก|โปรไฟล์|พื้นที่ทำงาน|บัญชี|คู่แข่ง|แผนของเรา|แพ็กเกจ|โควตา|ยอดขาย|ต้นทุน|รายงานของเรา/g;
 const STOPWORDS = new Set([
   "what",
   "did",
@@ -49,7 +51,8 @@ export function buildPublicSearchQuery(message: string): string | null {
     .replace(PRIVATE_EN, " ")
     .replace(PRIVATE_TH, " ")
     .replace(/คืออะไร|อะไร|อย่างไร|ทำไม|ที่ไหน|เมื่อไร|หรือไม่|หรือ|ไหม|ครับ|ค่ะ|คะ|และ|กับ|ว่า/g, " ")
-    .replace(/[^\p{L}\p{N}\s]/gu, " ")
+    .replace(/\p{N}+/gu, " ")
+    .replace(/[^\p{L}\s]/gu, " ")
     .replace(/\s+/g, " ")
     .trim();
   const tokens = cleaned.split(/\s+/).filter((token) => token.length > 1);
@@ -189,6 +192,101 @@ function breadcrumbLine(dest: RailDestination, lang: "th" | "en"): string {
   return lang === "th"
     ? `เปิด ${trail.join(" → ")} ได้ที่ ${href}`
     : `Open ${trail.join(" → ")} at ${href}`;
+}
+
+/** True when the user explicitly asks not to search the public web. */
+export function wantsWebOptOut(message: string): boolean {
+  return /\b(don't|do not|no|without|skip|avoid)\s+(search\s+)?(the\s+)?web\b|ไม่ต้องค้นเว็บ|ไม่ค้นเว็บ|ไม่ใช้เว็บ/i.test(
+    message,
+  );
+}
+
+/** True when the turn asks about private account state, subscription, quota, or saved workspace records. */
+export function isPrivateAccountOrWorkspaceQuestion(message: string): boolean {
+  const trimmed = message.trim();
+  if (isNavigationIntent(trimmed)) return false;
+  const asksWhichPlan =
+    /\b(which|what)\s+(plan|subscription|tier)\b.*\b(account|i|we|this|my|our)\b|\b(my|our|this account's?)\s+(current\s+)?(plan|subscription|tier|quota)\b|ตอนนี้.{0,12}(ใช้|มี)?แพ็กเกจอะไร|แพ็กเกจของ(ฉัน|เรา|บัญชีนี้)|โควตา(ที่เหลือ|คงเหลือ)/i.test(
+      trimmed,
+    );
+  const asksSalesOrSaved =
+    /\b(my|our|we|i)\b[\s\S]*\b(sales|revenue|saved|remaining quota|quota left|records?|items?|collected)\b|ยอดขายของเรา|ข้อมูลที่(เรา)?บันทึก|เก็บไว้กี่รายการ|โควตาเหลือ/i.test(
+      trimmed,
+    );
+  return asksWhichPlan || asksSalesOrSaved || asksAboutWorkspaceRecords(trimmed);
+}
+
+/** True when the turn asks for arithmetic on numbers already supplied in the conversation. */
+export function isConversationArithmeticQuestion(
+  message: string,
+  history: RailTurn[] = [],
+): boolean {
+  const combined = [...history.slice(-4).map((turn) => turn.content), message].join(" ");
+  const hasNumbers = (combined.match(/\b\d+(?:\.\d+)?\b/g) ?? []).length >= 2;
+  const asksMath =
+    /\b(cost|margin|shortfall|difference|match(ing)?|profit|loss|per unit|how much would)\b|ส่วนต่าง|ขาดทุน|กำไร|ต้นทุน|ต่างกันเท่าไร|ถ้าขายราคา/i.test(
+      message,
+    );
+  const asksPublicToday =
+    /\b(today|current|apply to everyone|valid|branch|public|offer|promotion|terms)\b|วันนี้|ทุกคน|สาขา|เงื่อนไข|โปรโมชัน/i.test(
+      message,
+    );
+  return hasNumbers && asksMath && !asksPublicToday;
+}
+
+export type ModelSearchDecision = {
+  needsWeb: boolean;
+  publicQuery: string | null;
+  clarification: string | null;
+  malformed?: boolean;
+};
+
+/**
+ * For ambiguous or mixed turns, ask the existing SenseNova JSON adapter what facts
+ * are needed and whether an independently public query is warranted.
+ * Treats malformed output or timeout as insufficient evidence (needsWeb: false).
+ */
+export async function decidePublicSearchWithModel(
+  input: { message: string; history: RailTurn[]; lang: "th" | "en" },
+  callModel: typeof callServerSenseNova = callServerSenseNova,
+): Promise<ModelSearchDecision> {
+  const recent = input.history
+    .slice(-4)
+    .map((turn) => `${turn.role}: ${turn.content.slice(0, 300)}`)
+    .join("\n");
+  const prompt = `Decide if this TrendRail user turn needs a public web search.
+Return strict JSON only:
+{"needsWeb":true|false,"publicQuery":"public business/offer terms only or null","clarification":"one concrete question only if two answers differ and only the user can resolve, else null"}
+Rules:
+- Never include private unit costs, report values, workspace names, account IDs, or personal details in publicQuery.
+- Set needsWeb=false for private account questions, pure arithmetic on user-supplied numbers, or product navigation.
+- Language for clarification: ${input.lang === "th" ? "Thai" : "English"}.
+Recent conversation:
+${recent || "(none)"}
+Latest user message:
+${input.message}`;
+  try {
+    const res = await callModel(prompt, { timeoutMs: 6_000, maxOutputTokens: 512 });
+    if (!res.ok)
+      return { needsWeb: false, publicQuery: null, clarification: null, malformed: true };
+    const parsed = JSON.parse(res.text) as {
+      needsWeb?: unknown;
+      publicQuery?: unknown;
+      clarification?: unknown;
+    };
+    if (typeof parsed.needsWeb !== "boolean") {
+      return { needsWeb: false, publicQuery: null, clarification: null, malformed: true };
+    }
+    const rawQuery = typeof parsed.publicQuery === "string" ? parsed.publicQuery : null;
+    const safeQuery = parsed.needsWeb && rawQuery ? buildPublicSearchQuery(rawQuery) : null;
+    const clarification =
+      typeof parsed.clarification === "string" && parsed.clarification.trim()
+        ? parsed.clarification.trim().slice(0, 240)
+        : null;
+    return { needsWeb: Boolean(safeQuery), publicQuery: safeQuery, clarification };
+  } catch {
+    return { needsWeb: false, publicQuery: null, clarification: null, malformed: true };
+  }
 }
 
 /** True for explicit "where/how/open" product questions, not record comparisons. */

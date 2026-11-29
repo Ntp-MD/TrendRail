@@ -246,6 +246,7 @@ export async function saveBusinessProfileAction(form: FormData): Promise<void> {
     products: form.get("products"),
     audience: form.get("audience"),
     goals: form.get("goals"),
+    market: form.get("market"),
     competitors: form.get("competitors"),
     tone: form.get("tone"),
   });

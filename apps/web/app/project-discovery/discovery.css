@@ -242,7 +242,6 @@
     gap: var(--space-1h);
     padding: var(--space-1h);
     border-radius: var(--radius-pill);
-    background: var(--bg);
     background: color-mix(in srgb, var(--bg) 92%, transparent);
     -webkit-backdrop-filter: blur(12px);
     backdrop-filter: blur(12px);
@@ -1340,9 +1339,15 @@
     line-height: var(--lh-tight);
   }
 
-  .discovery-markdown h4 { font-size: var(--fs-lg); }
-  .discovery-markdown h5 { font-size: var(--fs-section); }
-  .discovery-markdown h6 { font-size: var(--fs-md); }
+  .discovery-markdown h4 {
+    font-size: var(--fs-lg);
+  }
+  .discovery-markdown h5 {
+    font-size: var(--fs-section);
+  }
+  .discovery-markdown h6 {
+    font-size: var(--fs-md);
+  }
 
   .discovery-markdown p,
   .discovery-markdown li {
@@ -1391,26 +1396,41 @@
   }
 
   @media (max-width: 900px) {
-    .discovery-docs-toolbar { grid-template-columns: minmax(0, 1fr) 200px; }
-    .discovery-docs-count { grid-column: 1 / -1; padding-block: 0; }
-    .discovery-docs-layout { grid-template-columns: 240px minmax(0, 1fr); }
+    .discovery-docs-toolbar {
+      grid-template-columns: minmax(0, 1fr) 200px;
+    }
+    .discovery-docs-count {
+      grid-column: 1 / -1;
+      padding-block: 0;
+    }
+    .discovery-docs-layout {
+      grid-template-columns: 240px minmax(0, 1fr);
+    }
   }
 
   @media (max-width: 760px) {
     .discovery-library-launch,
     .discovery-library-state,
     .discovery-docs-empty,
-    .discovery-docs-viewer { padding: 16px; }
+    .discovery-docs-viewer {
+      padding: 16px;
+    }
     .discovery-docs-toolbar {
       position: static;
       grid-template-columns: 1fr;
     }
-    .discovery-docs-count { grid-column: auto; }
-    .discovery-docs-layout { grid-template-columns: 1fr; }
+    .discovery-docs-count {
+      grid-column: auto;
+    }
+    .discovery-docs-layout {
+      grid-template-columns: 1fr;
+    }
     .discovery-docs-index {
       position: static;
       max-height: 240px;
     }
-    .discovery-docs-viewer { scroll-margin-top: 16px; }
+    .discovery-docs-viewer {
+      scroll-margin-top: 16px;
+    }
   }
 }

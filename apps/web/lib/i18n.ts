@@ -540,6 +540,7 @@ export const EN: Record<string, string> = {
   "เช่น เพิ่มลูกค้าประจำและยอดขายช่วงเช้า": "e.g. grow regulars and morning sales",
   "สินค้า/บริการ": "Products/services",
   กลุ่มเป้าหมาย: "Target audience",
+  "ตลาด/พื้นที่ให้บริการ": "Market or service area",
   เป้าหมาย: "Goal",
   "ยังไม่มีไอเดียในขอบเขตนี้ — เก็บข้อมูลหรือเปลี่ยนช่วงเวลา":
     "No ideas in this scope — collect data or change the range",

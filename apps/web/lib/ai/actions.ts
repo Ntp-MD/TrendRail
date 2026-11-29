@@ -44,7 +44,7 @@ function monthlyExhaustedToast(limit: number): string {
 }
 
 async function safeRefund(reservation: QuotaReservation | null): Promise<void> {
-  if (!reservation || !reservation.allowed) return;
+  if (!reservation?.allowed) return;
   try {
     await refundQuota(reservation.period);
   } catch {
@@ -127,16 +127,15 @@ async function runGeneration(form: FormData, verb: "สร้าง" | "อั�
     sources: [...new Set(input.items.map((item) => item.source).filter(Boolean))],
     origin: source,
     mode: "owner",
-    provider: source === "llm" ? (provider ?? "gemini") : source === "fixture" ? "fixture" : "fallback",
+    provider:
+      source === "llm" ? (provider ?? "gemini") : source === "fixture" ? "fixture" : "fallback",
     ...(model && source === "llm" ? { model } : {}),
     promptVersion: PROMPT_VERSION,
     ...(reservation.actorId ? { actorId: reservation.actorId } : {}),
   });
 
   if (source === "llm") {
-    await flashToast(
-      `${verb}สรุป AI แล้ว (เหลือโควตา ${reservation.remaining}/${reservation.limit})`,
-    );
+    await flashToast(`${verb}สรุป AI แล้ว (เหลือโควตา ${reservation.remaining}/${reservation.limit})`);
   } else {
     await flashToast("AI ไม่พร้อม — แสดงสรุปจากข้อมูลดิบแทน (ไม่คิดโควตา)", "info");
   }
@@ -235,7 +234,8 @@ export async function generateContentAction(form: FormData): Promise<void> {
     generatedAt: new Date().toISOString(),
     origin: source,
     mode: "owner",
-    provider: source === "llm" ? (provider ?? "gemini") : source === "fixture" ? "fixture" : "fallback",
+    provider:
+      source === "llm" ? (provider ?? "gemini") : source === "fixture" ? "fixture" : "fallback",
     ...(model && source === "llm" ? { model } : {}),
     promptVersion: PROMPT_VERSION,
     ...(reservation?.actorId ? { actorId: reservation.actorId } : {}),
@@ -523,7 +523,8 @@ export async function generateSwotAction(form: FormData): Promise<void> {
     sources: [...new Set(swotItems.map((item) => item.source).filter(Boolean))],
     origin: source,
     mode: "owner",
-    provider: source === "llm" ? (provider ?? "gemini") : source === "fixture" ? "fixture" : "fallback",
+    provider:
+      source === "llm" ? (provider ?? "gemini") : source === "fixture" ? "fixture" : "fallback",
     ...(model && source === "llm" ? { model } : {}),
     promptVersion: PROMPT_VERSION,
     ...(reservation?.actorId ? { actorId: reservation.actorId } : {}),

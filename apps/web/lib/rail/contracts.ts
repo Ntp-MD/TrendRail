@@ -220,10 +220,10 @@ export type StoredConversation = {
 };
 
 export function serializeConversation(value: StoredConversation): string {
-  return JSON.stringify({ v: 1, ...value });
+  return JSON.stringify({ v: 2, ...value });
 }
 
-/** Strict read: malformed, stale (>2h), or future-dated caches are discarded. */
+/** Strict read: legacy (v1), malformed, stale (>2h), or future-dated caches are discarded. */
 export function parseStoredConversation(
   raw: string | null | undefined,
   now: number,
@@ -242,7 +242,7 @@ export function parseStoredConversation(
     messages?: unknown;
     draft?: unknown;
   };
-  if (record.v !== 1) return null;
+  if (record.v !== 2) return null;
   if (typeof record.savedAt !== "number" || !Number.isFinite(record.savedAt)) return null;
   if (now - record.savedAt > RAIL_SCOPE_TTL_MS) return null;
   if (record.savedAt > now + 5 * 60 * 1000) return null;

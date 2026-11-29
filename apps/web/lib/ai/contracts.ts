@@ -76,6 +76,7 @@ export type BusinessProfile = {
   products: string;
   audience: string;
   goals: string;
+  market?: string | null;
   competitors?: string | null;
   tone?: string | null;
 };
@@ -323,6 +324,9 @@ export function isBusinessProfile(value: unknown): value is BusinessProfile {
     record.competitors !== null &&
     typeof record.competitors !== "string"
   ) {
+    return false;
+  }
+  if (record.market !== undefined && record.market !== null && typeof record.market !== "string") {
     return false;
   }
   if (record.tone !== undefined && record.tone !== null && typeof record.tone !== "string") {

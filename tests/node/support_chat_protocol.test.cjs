@@ -95,7 +95,14 @@ test("stored conversations expire after two hours and reject malformed payloads"
   assert.equal(protocol.parseStoredConversation("not json", now), null);
   assert.equal(
     protocol.parseStoredConversation(
-      JSON.stringify({ v: 1, savedAt: now, messages: [{ role: "system", content: "x" }], draft: "" }),
+      JSON.stringify({ v: 2, savedAt: now, messages: [{ role: "system", content: "x" }], draft: "" }),
+      now,
+    ),
+    null,
+  );
+  assert.equal(
+    protocol.parseStoredConversation(
+      JSON.stringify({ v: 1, savedAt: now, messages: [{ role: "user", content: "legacy" }], draft: "" }),
       now,
     ),
     null,
@@ -172,4 +179,25 @@ test("reasoning effort adapts to question shape", () => {
   assert.equal(retrieval.reasoningEffortForMessage("มีรายการล่าสุดไหม"), "low");
   assert.equal(retrieval.reasoningEffortForMessage("How much do you charge?"), "medium");
   assert.equal(retrieval.reasoningEffortForMessage("hi"), "low");
+});
+
+test("phase-one helpers classify opt-out, private account questions, and conversation arithmetic", () => {
+  assert.equal(retrieval.wantsWebOptOut("Compare prices without web search"), true);
+  assert.equal(retrieval.wantsWebOptOut("ไม่ต้องค้นเว็บ"), true);
+  assert.equal(retrieval.isPrivateAccountOrWorkspaceQuestion("Which plan does this account have?"), true);
+  assert.equal(retrieval.isPrivateAccountOrWorkspaceQuestion("Where do I check the current plan?"), false);
+  assert.equal(
+    retrieval.isConversationArithmeticQuestion(
+      "What would matching 89 cost if my unit cost is 94?",
+      [{ role: "user", content: "Competitor price is 89 and unit cost is 94" }],
+    ),
+    true,
+  );
+  assert.equal(
+    retrieval.isConversationArithmeticQuestion(
+      "Does the competitor's 89 offer apply to everyone today?",
+      [{ role: "user", content: "Competitor price is 89 and unit cost is 94" }],
+    ),
+    false,
+  );
 });

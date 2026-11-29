@@ -50,6 +50,8 @@ TABLES = (
     "competitors",
     "analyses",
     "analysis_revisions",
+    "market_brief_runs",
+    "market_candidate_decisions",
     "source_connections",
     "integration_settings",
     "integration_setup_requests",

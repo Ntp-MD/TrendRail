@@ -70,9 +70,9 @@ function TreeBranch({
         <span className="discovery-dir-count">{countFiles(node)}</span>
       </summary>
       <div className="discovery-children">
-        {children.map((child, index) => (
+        {children.map((child) => (
           <TreeBranch
-            key={`${child.name}-${index}`}
+            key={`${path}/${child.name}`}
             node={child}
             base={path}
             depth={depth + 1}
@@ -127,7 +127,7 @@ export function FeatureExplorer({ features }: { features: DiscoveryFeature[] }) 
             placeholder="ค้นหา F-ID, ชื่อ, หลักฐาน…"
           />
         </label>
-        <div className="discovery-chips" role="group" aria-label="Module filter">
+        <div className="discovery-chips" role="toolbar" aria-label="Module filter">
           {modules.map((item) => (
             <button
               key={item}
@@ -173,9 +173,7 @@ export function FeatureExplorer({ features }: { features: DiscoveryFeature[] }) 
         );
       })}
 
-      {grouped.length === 0 ? (
-        <p className="discovery-empty">ไม่พบฟีเจอร์ที่ตรงกับคำค้น</p>
-      ) : null}
+      {grouped.length === 0 ? <p className="discovery-empty">ไม่พบฟีเจอร์ที่ตรงกับคำค้น</p> : null}
     </div>
   );
 }
@@ -202,13 +200,13 @@ export function TreeExplorer({ tree }: { tree: TreeNode }) {
           {total} files{needle ? " matched" : ""}
         </span>
       </div>
-      <div className="discovery-tree-body" aria-label="Project tree">
+      <section className="discovery-tree-body" aria-label="Project tree">
         {filtered ? (
           <TreeBranch node={filtered} base="" depth={0} query={needle} />
         ) : (
           <p className="discovery-empty">ไม่พบไฟล์ที่ตรงกับคำค้น</p>
         )}
-      </div>
+      </section>
     </div>
   );
 }

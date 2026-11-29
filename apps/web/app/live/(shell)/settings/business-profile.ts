@@ -18,6 +18,7 @@ export const DEFAULT_BUSINESS_TONE: BusinessTone = "casual";
 /** Length caps: name ~200 chars, longer free-text fields ~500 chars. */
 export const BUSINESS_NAME_LIMIT = 200;
 export const BUSINESS_FIELD_LIMIT = 500;
+export const BUSINESS_MARKET_LIMIT = 200;
 
 const MB = 1024 * 1024;
 
@@ -29,6 +30,7 @@ export type BusinessProfileInput = {
   products?: unknown;
   audience?: unknown;
   goals?: unknown;
+  market?: unknown;
   competitors?: unknown;
   tone?: unknown;
 };
@@ -54,11 +56,18 @@ export function validateBusinessProfile(input: BusinessProfileInput): BusinessPr
   const products = text(input.products);
   const audience = text(input.audience);
   const goals = text(input.goals);
+  const market = text(input.market);
   const competitors = text(input.competitors);
   const toneRaw = text(input.tone);
 
   if (business_name.length > BUSINESS_NAME_LIMIT) {
     return { ok: false, error: `ชื่อธุรกิจยาวเกินไป (ไม่เกิน ${BUSINESS_NAME_LIMIT} ตัวอักษร)` };
+  }
+  if (market.length > BUSINESS_MARKET_LIMIT) {
+    return {
+      ok: false,
+      error: `ตลาด/พื้นที่ให้บริการยาวเกินไป (ไม่เกิน ${BUSINESS_MARKET_LIMIT} ตัวอักษร)`,
+    };
   }
   const longFields: Array<[string, string]> = [
     ["สินค้า/บริการ", products],
@@ -87,6 +96,7 @@ export function validateBusinessProfile(input: BusinessProfileInput): BusinessPr
       products,
       audience,
       goals,
+      ...(market ? { market } : {}),
       competitors: competitors || null,
       tone: toneRaw || DEFAULT_BUSINESS_TONE,
     },

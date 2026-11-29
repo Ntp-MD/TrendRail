@@ -196,8 +196,8 @@ export function MobileNav({
                 label={t(item.label)}
                 title={
                   lang === "th"
-                    ? t(item.label) + " — ล็อกอยู่ อัปเกรดเพื่อปลดล็อก"
-                    : t(item.label) + " — locked, upgrade to unlock"
+                    ? `${t(item.label)} — ล็อกอยู่ อัปเกรดเพื่อปลดล็อก`
+                    : `${t(item.label)} — locked, upgrade to unlock`
                 }
               />
             ) : (

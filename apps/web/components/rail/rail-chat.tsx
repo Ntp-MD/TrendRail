@@ -302,7 +302,8 @@ export function RailChat({ variant }: { variant: "prod" | "mockup" | "live" }) {
   const [online, setOnline] = useState(true);
   const [banner, setBanner] = useState<Banner | null>(null);
   const [retryIn, setRetryIn] = useState(0);
-  const [webSearch, setWebSearch] = useState(false);
+  const [docked, setDocked] = useState(false);
+  const [canDock, setCanDock] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [undo, setUndo] = useState<{ messages: RailMessage[]; draft: string } | null>(null);
   const [slow, setSlow] = useState(false);
@@ -327,6 +328,8 @@ export function RailChat({ variant }: { variant: "prod" | "mockup" | "live" }) {
   const resolvedOnceRef = useRef(false);
   const openRef = useRef(false);
   const atBottomRef = useRef(true);
+  const followTailRef = useRef(false);
+  const activeAssistantIdRef = useRef<string | null>(null);
   const lastScrollTopRef = useRef(0);
   const undoRef = useRef<{ messages: RailMessage[]; draft: string } | null>(null);
   const copiedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -379,6 +382,25 @@ export function RailChat({ variant }: { variant: "prod" | "mockup" | "live" }) {
     const timer = setTimeout(() => setSlow(true), 6000);
     return () => clearTimeout(timer);
   }, [status]);
+
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 1120px)");
+    const update = () => setCanDock(mq.matches);
+    update();
+    mq.addEventListener("change", update);
+    return () => mq.removeEventListener("change", update);
+  }, []);
+
+  useEffect(() => {
+    if (open && docked && canDock) {
+      document.documentElement.dataset.railDocked = "true";
+    } else {
+      delete document.documentElement.dataset.railDocked;
+    }
+    return () => {
+      delete document.documentElement.dataset.railDocked;
+    };
+  }, [canDock, docked, open]);
 
   useEffect(() => {
     const viewport = window.visualViewport;
@@ -552,10 +574,31 @@ export function RailChat({ variant }: { variant: "prod" | "mockup" | "live" }) {
   // biome-ignore lint/correctness/useExhaustiveDependencies: re-scroll on new messages and status
   useEffect(() => {
     if (!open || !atBottomRef.current) return;
-    requestAnimationFrame(() => {
+    const frame = requestAnimationFrame(() => {
       const node = scrollRef.current;
-      if (node) node.scrollTop = node.scrollHeight;
+      if (!node || !atBottomRef.current) return;
+      const maxScroll = Math.max(0, node.scrollHeight - node.clientHeight);
+      if (followTailRef.current) {
+        node.scrollTop = maxScroll;
+        return;
+      }
+      const activeId = activeAssistantIdRef.current;
+      const msgNode = activeId
+        ? node.querySelector<HTMLElement>(`[data-msg-id="${activeId}"]`)
+        : null;
+      if (msgNode) {
+        const containerRect = node.getBoundingClientRect();
+        const messageRect = msgNode.getBoundingClientRect();
+        const messageTop = messageRect.top - containerRect.top + node.scrollTop;
+        const cap = Math.max(0, messageTop - 14);
+        const target = Math.min(maxScroll, cap);
+        node.scrollTop = target;
+        if (maxScroll - target > 24) setNewReply(true);
+      } else {
+        node.scrollTop = maxScroll;
+      }
     });
+    return () => cancelAnimationFrame(frame);
   }, [messages, status, open]);
 
   const closePanel = useCallback(() => {
@@ -566,6 +609,7 @@ export function RailChat({ variant }: { variant: "prod" | "mockup" | "live" }) {
   const scrollToBottom = useCallback(() => {
     const node = scrollRef.current;
     if (node) node.scrollTop = node.scrollHeight;
+    followTailRef.current = true;
     atBottomRef.current = true;
     setNewReply(false);
     setUnread(false);
@@ -574,12 +618,14 @@ export function RailChat({ variant }: { variant: "prod" | "mockup" | "live" }) {
   const onScroll = useCallback(() => {
     const node = scrollRef.current;
     if (!node) return;
-    const bottom = node.scrollTop + node.clientHeight >= node.scrollHeight - 64;
+    const bottom = node.scrollTop + node.clientHeight >= node.scrollHeight - 24;
     if (bottom) {
       atBottomRef.current = true;
+      followTailRef.current = true;
       setNewReply(false);
     } else if (node.scrollTop < lastScrollTopRef.current - 2) {
       atBottomRef.current = false;
+      followTailRef.current = false;
     }
     lastScrollTopRef.current = node.scrollTop;
   }, []);
@@ -711,7 +757,7 @@ export function RailChat({ variant }: { variant: "prod" | "mockup" | "live" }) {
         setStatus(null);
         setAnnouncement(pick(langRef.current, "ตอบกลับเสร็จแล้ว", "Reply complete"));
         if (!openRef.current) setUnread(true);
-        if (atBottomRef.current) requestAnimationFrame(scrollToBottom);
+        if (followTailRef.current && atBottomRef.current) requestAnimationFrame(scrollToBottom);
       }
     },
     [scrollToBottom, updateMessage],
@@ -730,7 +776,6 @@ export function RailChat({ variant }: { variant: "prod" | "mockup" | "live" }) {
         workspace: demoWorkspace,
         pathname,
         uiLang: langRef.current,
-        web: webSearch,
       });
       for (const step of steps) {
         await new Promise((resolve) => setTimeout(resolve, step.delayMs));
@@ -741,7 +786,7 @@ export function RailChat({ variant }: { variant: "prod" | "mockup" | "live" }) {
       setBusy(false);
       setStatus(null);
     },
-    [applyEvent, demoMode, demoScenario, demoWorkspace, pathname, webSearch],
+    [applyEvent, demoMode, demoScenario, demoWorkspace, pathname],
   );
 
   const runProdTurn = useCallback(
@@ -765,7 +810,6 @@ export function RailChat({ variant }: { variant: "prod" | "mockup" | "live" }) {
             message: text,
             history,
             lang: langRef.current,
-            web: webSearch,
           }),
           signal: controller.signal,
         });
@@ -859,7 +903,7 @@ export function RailChat({ variant }: { variant: "prod" | "mockup" | "live" }) {
         }
       }
     },
-    [applyEvent, expireSession, updateMessage, webSearch],
+    [applyEvent, expireSession, updateMessage],
   );
 
   const submitPrompt = useCallback(
@@ -925,6 +969,8 @@ export function RailChat({ variant }: { variant: "prod" | "mockup" | "live" }) {
       } else {
         history = scopeChanged ? [] : turnsFrom(messages);
         assistantId = newId("assistant");
+        activeAssistantIdRef.current = assistantId;
+        followTailRef.current = false;
         setMessages((current) => [
           ...current,
           { id: newId("user"), role: "user", text: trimmed },
@@ -1197,6 +1243,7 @@ export function RailChat({ variant }: { variant: "prod" | "mockup" | "live" }) {
         aria-modal="false"
         aria-labelledby="rail-title"
         data-open={open ? "true" : "false"}
+        data-docked={docked && canDock ? "true" : "false"}
         hidden={!open}
         onKeyDown={onPanelKeyDown}
       >
@@ -1227,6 +1274,38 @@ export function RailChat({ variant }: { variant: "prod" | "mockup" | "live" }) {
                 <path d="M3 6h18M8 6V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v1M6 6l1 14h10l1-14" />
               </svg>
             </button>
+            {canDock ? (
+              <button
+                type="button"
+                className="rail-icon-btn rail-dock-btn"
+                aria-pressed={docked}
+                aria-label={
+                  docked
+                    ? pick(lang, "ย่อกลับเป็นหน้าต่างลอย", "Return to compact view")
+                    : pick(lang, "ขยายชิดขวา", "Dock beside report")
+                }
+                title={
+                  docked
+                    ? pick(lang, "ย่อกลับเป็นหน้าต่างลอย", "Return to compact view")
+                    : pick(lang, "ขยายชิดขวา", "Dock beside report")
+                }
+                onClick={() => setDocked((value) => !value)}
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  aria-hidden="true"
+                >
+                  {docked ? (
+                    <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3" />
+                  ) : (
+                    <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" />
+                  )}
+                </svg>
+              </button>
+            ) : null}
             <button
               type="button"
               className="rail-icon-btn"
@@ -1318,7 +1397,12 @@ export function RailChat({ variant }: { variant: "prod" | "mockup" | "live" }) {
           ) : null}
 
           {messages.map((message) => (
-            <article key={message.id} className="rail-msg" data-role={message.role}>
+            <article
+              key={message.id}
+              data-msg-id={message.id}
+              className="rail-msg"
+              data-role={message.role}
+            >
               {message.role === "user" ? (
                 <p className="rail-bubble">{message.text}</p>
               ) : (
@@ -1691,7 +1775,7 @@ export function RailChat({ variant }: { variant: "prod" | "mockup" | "live" }) {
 
         {newReply ? (
           <button type="button" className="rail-new-reply" onClick={scrollToBottom}>
-            {pick(lang, "คำตอบใหม่", "New reply")} ↓
+            {pick(lang, "ข้ามไปล่าสุด", "Jump to latest")} ↓
           </button>
         ) : null}
 
@@ -1724,25 +1808,6 @@ export function RailChat({ variant }: { variant: "prod" | "mockup" | "live" }) {
             }}
           />
           <div className="rail-composer-actions">
-            <button
-              type="button"
-              className={`rail-chip rail-web-toggle${webSearch ? " rail-chip-active" : ""}`}
-              aria-pressed={webSearch}
-              title={t("ค้นหาเว็บก่อนตอบ")}
-              onClick={() => setWebSearch((value) => !value)}
-            >
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                aria-hidden="true"
-              >
-                <circle cx="12" cy="12" r="9" />
-                <path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18" />
-              </svg>
-              {t("ค้นหาเว็บ")}
-            </button>
             <span className="rail-counter" aria-live="off">
               {draft.length > MAX_MESSAGE * 0.8 ? `${draft.length}/${MAX_MESSAGE}` : ""}
             </span>

@@ -201,6 +201,27 @@ test("validation trims fields, defaults tone to casual, nulls empty competitors"
   });
 });
 
+test("validation accepts an optional market and caps it at 200 characters", () => {
+  const helper = loadHelper();
+  const result = helper.validateBusinessProfile({
+    products: "Refill packaging",
+    audience: "Hotels",
+    market: "  Thailand  ",
+  });
+  assert.equal(result.ok, true);
+  assert.equal(result.profile.market, "Thailand");
+  assert.equal(
+    helper.validateBusinessProfile({ products: "x", market: "x".repeat(201) }).ok,
+    false,
+  );
+  assert.equal(
+    helper.validateBusinessProfile({ products: "x", market: "x".repeat(200) }).ok,
+    true,
+  );
+  const without = helper.validateBusinessProfile({ products: "x" });
+  assert.equal("market" in without.profile, false);
+});
+
 test("validation rejects a bad tone but accepts the four content styles", () => {
   const helper = loadHelper();
   const bad = helper.validateBusinessProfile({ products: "กาแฟ", tone: "super-sales" });
@@ -307,6 +328,16 @@ test("valid business submit saves the trimmed profile and toasts success in Thai
   assert.equal(calls.toasts.length, 1);
   assert.equal(calls.toasts[0].message, "บันทึกข้อมูลธุรกิจแล้ว");
   assert.ok(calls.revalidate.some((args) => args[0] === "/live/settings"));
+});
+
+test("valid business submit carries the optional market", async () => {
+  const { actions, calls } = loadSettingsActions();
+  await runAction(
+    () => actions.saveBusinessProfileAction(businessForm({ market: "Thailand" })),
+    calls,
+  );
+  assert.equal(calls.savedProfiles.length, 1);
+  assert.equal(calls.savedProfiles[0].market, "Thailand");
 });
 
 test("non-owner quota submit is denied with a Thai toast and zero writes", async () => {

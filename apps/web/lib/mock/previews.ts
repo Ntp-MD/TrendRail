@@ -18,6 +18,7 @@ import {
   PROMPT_VERSION,
 } from "@/lib/ai/contracts";
 import type { AnalysisDocument } from "@/lib/analysis/document";
+import type { MarketBriefResult } from "@/lib/data/market-brief-runs";
 import type { MonitorPreviewFixture } from "@/lib/monitor/preview-model";
 
 /* ------------------------------------------------------------------ */
@@ -303,6 +304,7 @@ export const MOCK_BUSINESS_PROFILE: BusinessProfile = {
   business_name: "ร้านกาแฟสเปเชียลตี้",
   products: "ร้านกาแฟสเปเชียลตี้ใจกลางเมือง",
   audience: "คนทำงานวัย 25-35 ปีที่ดื่มกาแฟทุกเช้า",
+  market: "กรุงเทพฯ และปริมณฑล",
   goals: "เพิ่มลูกค้าประจำและยอดขายช่วงเช้า",
   competitors: "ร้านกาแฟเจ้าดังในย่าน",
   tone: "casual",
@@ -310,6 +312,82 @@ export const MOCK_BUSINESS_PROFILE: BusinessProfile = {
 
 /** Fixed quota shown in mockup (100 MB cap for the demo workspace). */
 export const MOCK_QUOTA: { maxBytes: number | null } = { maxBytes: 100 * 1024 * 1024 };
+
+/** Fixed market brief shown in the mockup Overview: real panel, fixture evidence. */
+export const MOCK_MARKET_BRIEF_RESULT: MarketBriefResult = {
+  version: 2,
+  status: "found",
+  name: "Bay Hotel Supplies",
+  scopeKey: "mock-market-scope",
+  checkedAt: "2026-11-29T09:00:00Z",
+  plan: {
+    questions: [
+      {
+        id: "mock-question-discovery",
+        kind: "discovery",
+        query: "refill packaging hotels",
+        sources: ["web"],
+        decision: "same-customers",
+        missingFact: "recent-offer",
+      },
+      {
+        id: "mock-question-competitor",
+        kind: "competitor",
+        query: "bay hotel supplies",
+        sources: ["web"],
+        decision: "competitor-change",
+        missingFact: "competitor-change",
+      },
+    ],
+    gaps: [],
+  },
+  questions: [
+    {
+      questionId: "mock-question-discovery",
+      status: "found",
+      calls: 1,
+      evidenceIds: ["https://hotel.example/notice"],
+    },
+    {
+      questionId: "mock-question-competitor",
+      status: "found",
+      calls: 1,
+      evidenceIds: ["https://hotel.example/notice"],
+    },
+  ],
+  attempts: [
+    {
+      questionId: "mock-question-discovery",
+      source: "web",
+      query: "refill packaging hotels",
+      outcome: "found",
+      at: "2026-11-29T09:00:00Z",
+    },
+  ],
+  findings: [
+    {
+      id: "mock-finding-bay-hotel",
+      questionId: "mock-question-discovery",
+      kind: "discovery",
+      title: "Bay Hotel accepts refill bottle samples until 15 December",
+      body: "Submit a 500 ml refill bottle sample by 15 December. Order volume has yet to be determined.",
+      why: "same-customers",
+      url: "https://hotel.example/notice",
+      source: "web",
+      author: "Bay Hotel",
+      published: "2026-11-28",
+      observedAt: "2026-11-29T09:00:00Z",
+      matches: ["refill", "packaging", "hotels"],
+      goalMatch: true,
+      limitation: "",
+    },
+  ],
+  gaps: [],
+  comparison: {
+    baseline: false,
+    changes: [{ kind: "new", findingId: "mock-finding-bay-hotel" }],
+  },
+};
 
 /** Fixed SWOT shown in mockup instead of calling the LLM. */
 export const MOCK_AI_SWOT: AiSwot = {

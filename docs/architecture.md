@@ -249,6 +249,50 @@ local database becomes useful if customers need to open, edit and save inside Tr
 disconnected session. That decision would add device storage, recovery and reconciliation after
 reconnecting.
 
+## Market intelligence
+
+The Overview can turn the saved business profile into a user-started market brief. The owner
+describes products, customers, goals, market and competitors once in Settings. The profile stays in
+the existing `ai_outputs` profile row; no new profile table is needed.
+
+A pure planner in `apps/web/lib/analysis/market-plan.ts` builds at most four public questions:
+discovery, market direction, and up to two confirmed competitors. Goals affect only the comparison
+scope key and local ranking; they never enter an outbound query. `web` is used when enabled, while
+`gnews` is used only when the market names Thailand. Disabled providers and an unknown market become
+visible coverage gaps rather than silent omissions.
+
+A pure executor in `apps/web/lib/analysis/market-run.ts` runs the plan with a hard budget of six
+external calls and two calls per question. Identical queries are reused, and recent workspace
+evidence is reused only when it came from the same normalized query. Tracking parameters are removed
+for matching, and product-size parameters are preserved. Findings carry the source link, publication
+or observation date, the question decision, a goal-match marker, and a limitation when the
+publication date is unknown. A source adapter error is a failed check, never an empty result.
+
+The Overview server action in `apps/web/lib/analysis/check-market.ts` requires `collect.run` and
+claims one row in `market_brief_runs` with the client idempotency key before any provider call. A
+finished run replays its stored result; a concurrent claim reports busy. A partial unique index
+allows one active run per workspace and scope, and a running row older than ten minutes is failed so
+an abandoned tab cannot block the scope forever. A failed or partial check is stored as failed and
+never becomes the latest successful baseline. A persistence failure is retried once and surfaced as
+a save failure instead of silently losing the findings. The migration
+`20261129020000_market_brief_runs.sql` adds the run table and the candidate-decision table, both
+workspace-scoped with member read policies and service-role writes. It is local and not applied to
+production. The follow-up migration `20261129030000_market_brief_usage.sql` includes both tables in
+workspace usage accounting. Each result stores the plan, per-question status, attempts, findings,
+gaps, and a comparison with the previous run of the same scope key. The latest successful brief is
+readable by workspace members; only `collect.run` members see the run control.
+
+Discovery findings can suggest candidate competitors from public web hosts. A fixed skip list
+excludes news, social and directory hosts, and known competitor URLs; a news-only discovery run
+yields no candidates. The owner confirms or dismisses a suggestion through `items.manage`. A
+confirmation updates the existing `competitors` registry and links its ID; a dismissal writes a
+`market_candidate_decisions` row without creating a second registry. Repeated decisions upsert one
+row per workspace and candidate key.
+
+The first release does not use model-assisted planning, extract entity names beyond hostnames, claim
+opportunities beyond a goal-match marker, or run on a schedule. Those remain separate product and
+owner decisions. The manual Search Now path and the existing Analysis workbench are unchanged.
+
 ## Related documents
 
 - `docs/db.md` — schema, RLS, and workspace scope.

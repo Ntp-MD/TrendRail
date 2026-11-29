@@ -5,17 +5,32 @@ import { ContextBar } from "@/components/live/context-bar";
 import { FetchStrip } from "@/components/live/fetch-strip";
 import { GetStartedCard } from "@/components/live/get-started";
 import { formatScore, ItemRows } from "@/components/live/item-rows";
+import { MarketBrief } from "@/components/live/market-brief";
+import { MarketBriefPreview } from "@/components/live/market-brief-preview";
+import { MarketCheck } from "@/components/live/market-check";
 import { NewSinceVisit } from "@/components/live/new-since";
 import { OverviewBrief } from "@/components/live/overview-brief";
 import { ProcessForm } from "@/components/live/process-form";
 import { SubmitButton } from "@/components/submit-button";
 import { isDeviceAgentEnabled } from "@/lib/agent/config";
+import { listAgentDevices } from "@/lib/agent/device-store";
 import { listDevicesForSession } from "@/lib/agent/devices";
 import { generateConclusion, generateSwotAction, regenerateConclusion } from "@/lib/ai/actions";
 import { formatProvenanceLabel } from "@/lib/ai/contracts";
-import { conclusionScopeKey, getBusinessProfile, getConclusion, getSwotWithMeta, type AiOutputMeta } from "@/lib/ai/store";
+import {
+  type AiOutputMeta,
+  conclusionScopeKey,
+  getBusinessProfile,
+  getConclusion,
+  getSwotWithMeta,
+} from "@/lib/ai/store";
+import { discoverMarketCandidates } from "@/lib/analysis/market-candidates";
+import { buildMarketPlan } from "@/lib/analysis/market-plan";
+import { readCompetitorsResult } from "@/lib/data/competitors";
 import { isDeviceOnline } from "@/lib/data/jobs";
 import { getSummary, listProfiles, sourceLabel } from "@/lib/data/live";
+import { readLatestMarketBriefRun } from "@/lib/data/market-brief-runs";
+import { readMarketCandidateDecisions } from "@/lib/data/market-decisions";
 import { researchItemsHref } from "@/lib/data/research-links";
 import { resolveScope } from "@/lib/data/scope";
 import { getSearchSources } from "@/lib/data/search-sources";
@@ -23,7 +38,7 @@ import { canSearchSources } from "@/lib/data/sources";
 import { getStartProgress } from "@/lib/get-started";
 import { tr, trTemplate } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n-server";
-import { listAgentDevices } from "@/lib/agent/device-store";
+import { getIntegrationSettings } from "@/lib/integrations/settings";
 import type { Profile } from "@/lib/types";
 import { appVariant, isWritable } from "@/lib/variant";
 import { workspaceCapabilities } from "@/lib/workspaces/capabilities";
@@ -188,6 +203,66 @@ export default async function OverviewPage({
     getSwotWithMeta(aiScopeKey),
     getBusinessProfile(),
   ]);
+  const marketContext =
+    workspaceId && !preview
+      ? await Promise.all([
+          getIntegrationSettings(workspaceId).catch(() => []),
+          readCompetitorsResult(),
+          readLatestMarketBriefRun(workspaceId),
+        ])
+      : null;
+  const integrationSettings = marketContext?.[0] ?? [];
+  const competitorRecords = marketContext?.[1] ?? { status: "empty" as const };
+  const latestMarketBrief = marketContext?.[2] ?? null;
+  const enabledMarketSources = new Set(
+    integrationSettings.filter((row) => row.enabled).map((row) => row.sourceId),
+  );
+  const confirmedMarketCompetitors =
+    competitorRecords.status === "ok"
+      ? competitorRecords.value.filter(
+          (record) => record.confirmed && record.workspaceId === workspaceId,
+        )
+      : [];
+  const marketPlan = buildMarketPlan({
+    profile: businessProfile,
+    competitors: confirmedMarketCompetitors,
+    enabled: enabledMarketSources,
+  });
+  const marketScopeChanged = Boolean(
+    latestMarketBrief && latestMarketBrief.scopeKey !== marketPlan.scopeKey,
+  );
+  const marketDecisions =
+    workspaceId && !preview ? await readMarketCandidateDecisions(workspaceId) : new Map();
+  const knownMarketUrls =
+    competitorRecords.status === "ok"
+      ? competitorRecords.value
+          .filter((record) => record.workspaceId === workspaceId)
+          .flatMap((record) => record.urls)
+      : [];
+  const marketCandidates = latestMarketBrief
+    ? discoverMarketCandidates({
+        plan: {
+          scopeKey: latestMarketBrief.scopeKey,
+          questions: latestMarketBrief.plan.questions,
+          gaps: latestMarketBrief.plan.gaps,
+        },
+        run: {
+          questions: latestMarketBrief.questions,
+          attempts: latestMarketBrief.attempts,
+          findings: latestMarketBrief.findings,
+          gaps: latestMarketBrief.gaps,
+        },
+        knownUrls: knownMarketUrls,
+      }).filter((candidate) => !marketDecisions.has(candidate.key))
+    : [];
+  const canDecideMarket =
+    writable &&
+    (!workspaceContext.enabled ||
+      can(
+        workspaceContext.workspace?.role ?? null,
+        "items.manage",
+        workspaceContext.workspace?.isOwner ?? false,
+      ));
   const aiMetaText = formatAiMeta(ai.meta, lang);
   const swotMetaText = formatAiMeta(swotMeta, lang);
   const aiProvenance = formatProvenanceLabel(ai.meta, lang);
@@ -280,6 +355,29 @@ export default async function OverviewPage({
       <h2 className="visually-hidden">
         <T th="ภาพรวม" />
       </h2>
+      {preview && <MarketBriefPreview th={lang === "th"} />}
+      {workspaceId && (
+        <MarketCheck
+          key={workspaceId}
+          workspace={workspaceId}
+          profile={businessProfile}
+          latest={latestMarketBrief}
+          plannedQuestions={canCollect ? marketPlan.questions : []}
+          candidates={canDecideMarket && !marketScopeChanged ? marketCandidates : []}
+          canRun={canCollect}
+          canDecide={canDecideMarket}
+          scopeChanged={marketScopeChanged}
+          th={lang === "th"}
+        />
+      )}
+      {(preview || workspaceId) && businessProfile && (
+        <MarketBrief
+          products={businessProfile.products}
+          audience={businessProfile.audience}
+          items={data.items}
+          th={lang === "th"}
+        />
+      )}
       <OverviewBrief
         data={data}
         latest={latest[0]}
@@ -418,11 +516,17 @@ export default async function OverviewPage({
             </h3>
             {canSwot || preview ? (
               <ProcessForm
-                action={preview ? undefined : ai.conclusion ? regenerateConclusion : generateConclusion}
+                action={
+                  preview ? undefined : ai.conclusion ? regenerateConclusion : generateConclusion
+                }
                 title="กำลังสร้างสรุป AI…"
                 subtitle="กำลังรวบรวมรายการและสรุปประเด็นหลักด้วย AI"
               >
-                {!preview && <small>{lang === "th" ? "ใช้โควตา AI ของเซิร์ฟเวอร์ 1 ครั้ง" : "Uses one server AI credit."}</small>}
+                {!preview && (
+                  <small>
+                    {lang === "th" ? "ใช้โควตา AI ของเซิร์ฟเวอร์ 1 ครั้ง" : "Uses one server AI credit."}
+                  </small>
+                )}
                 <input type="hidden" name="keyword" value={scope.keyword} />
                 {scope.profile ? (
                   <input
@@ -509,7 +613,11 @@ export default async function OverviewPage({
                 title="กำลังวิเคราะห์…"
                 subtitle="กำลังวิเคราะห์จุดแข็ง จุดอ่อน โอกาส และอุปสรรคจากข้อมูลที่เก็บไว้"
               >
-                {!preview && <small>{lang === "th" ? "ใช้โควตา AI ของเซิร์ฟเวอร์ 1 ครั้ง" : "Uses one server AI credit."}</small>}
+                {!preview && (
+                  <small>
+                    {lang === "th" ? "ใช้โควตา AI ของเซิร์ฟเวอร์ 1 ครั้ง" : "Uses one server AI credit."}
+                  </small>
+                )}
                 <input type="hidden" name="keyword" value={scope.keyword} />
                 {scope.profile ? (
                   <input
@@ -546,7 +654,9 @@ export default async function OverviewPage({
             <>
               {swotMetaText || swotProvenance ? (
                 <div className="cluster cluster-sm analysis-meta">
-                  {swotMetaText ? <p className="chart-note chart-note-wrap">{swotMetaText}</p> : null}
+                  {swotMetaText ? (
+                    <p className="chart-note chart-note-wrap">{swotMetaText}</p>
+                  ) : null}
                   {swotProvenance ? <span className="pill pill-blue">{swotProvenance}</span> : null}
                 </div>
               ) : null}

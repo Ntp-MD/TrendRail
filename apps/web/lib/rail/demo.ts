@@ -112,7 +112,6 @@ export function demoReply(input: {
   workspace: DemoWorkspace;
   pathname: string;
   uiLang: "th" | "en";
-  web?: boolean;
   data?: RailPreviewFixture;
 }): DemoStep[] {
   const data = input.data ?? MOCK_RAIL_CHAT;
@@ -165,13 +164,6 @@ export function demoReply(input: {
         labelTh: "เปิดรายการที่เก็บไว้",
         labelEn: "Open collected records",
         href: data.workspace.itemsHref,
-      },
-      {
-        kind: "follow_up",
-        labelTh: "มีแหล่งข่าวอะไรบ้าง",
-        labelEn: "Which sources are connected?",
-        promptTh: "ตอนนี้มีแหล่งข่าวอะไรเชื่อมต่ออยู่บ้าง",
-        promptEn: "Which sources are connected right now?",
       },
     ],
   });
@@ -252,9 +244,9 @@ export function demoReply(input: {
       id: index === 0 ? "W:item:siam-kitchen-lunch-promo" : "W:item:lunch",
       sourceId: index === 0 ? "siam-kitchen-lunch-promo" : "lunch",
       kind: "workspace" as const,
-        title: lang === "th" ? record.titleTh : record.titleEn,
-        url: record.url,
-        checkedAt: `${record.collectedAt}T12:00:00Z`,
+      title: lang === "th" ? record.titleTh : record.titleEn,
+      url: record.url,
+      checkedAt: `${record.collectedAt}T12:00:00Z`,
       excerpt: `${record.source} · ${record.url}`,
     }));
     const answer = lexical
@@ -434,13 +426,6 @@ export function demoReply(input: {
           type: "actions",
           actions: [
             {
-              kind: "follow_up",
-              labelTh: "ดูเวลาทำการเจ้าหน้าที่",
-              labelEn: "Check support hours",
-              promptTh: "เวลาทำการเจ้าหน้าที่เปิดกี่โมง",
-              promptEn: "What are your support hours?",
-            },
-            {
               kind: "link",
               labelTh: "เปิดตั้งค่าพื้นที่ทำงาน",
               labelEn: "Open workspace settings",
@@ -617,28 +602,6 @@ export function demoReply(input: {
           text: caption,
           titleTh: "ข้อความที่ร่างให้",
           titleEn: "Drafted copy",
-        },
-      },
-      {
-        delayMs: 100,
-        event: {
-          type: "actions",
-          actions: [
-            {
-              kind: "follow_up",
-              labelTh: "ทำโทนกันเองกว่านี้",
-              labelEn: "Make it more casual",
-              promptTh: "เขียนแคปชันนี้อีกครั้งแบบกันเองกว่านี้",
-              promptEn: "Rewrite this caption in a more casual tone",
-            },
-            {
-              kind: "follow_up",
-              labelTh: "เพิ่มวันและเงื่อนไข",
-              labelEn: "Add dates and terms",
-              promptTh: "เพิ่มวันและเงื่อนไขการใช้โปรในแคปชันนี้",
-              promptEn: "Add the validity days and terms to this caption",
-            },
-          ],
         },
       },
       { delayMs: 50, event: { type: "done" } },
@@ -841,7 +804,65 @@ export function demoReply(input: {
     ];
   }
 
-  if (input.web) {
+  if (/which plan|what plan|แพ็กเกจ(ของฉัน|อะไร)/i.test(input.message)) {
+    return [
+      {
+        delayMs: 120,
+        event: {
+          type: "delta",
+          text: pick(
+            lang,
+            "แชตยังตรวจสอบแพ็กเกจของบัญชีให้ไม่ได้ในตอนนี้ — เจ้าของบัญชีตรวจดูได้ที่ /live/settings",
+            "Chat cannot inspect account subscriptions in this phase — the account owner can check at /live/settings",
+          ),
+        },
+      },
+      {
+        delayMs: 80,
+        event: {
+          type: "actions",
+          actions: [
+            {
+              kind: "link",
+              labelTh: "เปิดตั้งค่า",
+              labelEn: "Open Settings",
+              href: "/live/settings",
+            },
+          ],
+        },
+      },
+      { delayMs: 40, event: { type: "done" } },
+    ];
+  }
+
+  if (/long reply|multi-screen|คำตอบยาว/i.test(input.message)) {
+    const paragraphs =
+      lang === "th"
+        ? [
+            "สรุปประเด็นสำคัญ: แนวโน้มโปรโมชันมื้อกลางวันรอบนี้เน้นเซตราคาประหยัดก่อนเที่ยง",
+            "\n\nรายละเอียดเพิ่มเติม 1: ร้านที่เน้นพนักงานออฟฟิศมักจัดชุดจานหลักคู่เครื่องดื่มในช่วงจันทร์–ศุกร์",
+            "\n\nรายละเอียดเพิ่มเติม 2: ควรระบุเวลาสิ้นสุดและเงื่อนไขสาขาให้ชัดเพื่อไม่ให้ลูกค้าเข้าใจผิด",
+            "\n\nรายละเอียดเพิ่มเติม 3: เปรียบเทียบต้นทุนต่อจานในบทสนทนาก่อนตั้งราคาเทียบเคียง",
+            "\n\nรายละเอียดเพิ่มเติม 4: ตรวจแหล่งข่าวและวันที่เผยแพร่ทุกครั้งก่อนนำข้อมูลไปใช้ตัดสินใจ",
+          ]
+        : [
+            "Key takeaway: Weekday lunch promotions this week focus on pre-noon set meals.",
+            "\n\nDetail 1: Office-district restaurants frequently pair one main dish with a drink Monday to Friday.",
+            "\n\nDetail 2: State branch scope and cutoff times clearly so customers know which locations qualify.",
+            "\n\nDetail 3: Check per-unit cost in the conversation before matching a competitor's public price.",
+            "\n\nDetail 4: Always verify the source domain, publication date, and validity window before acting.",
+          ];
+    return [
+      ...paragraphs.map((chunk, index) => ({
+        delayMs: index === 0 ? 120 : 180,
+        event: { type: "delta" as const, text: chunk },
+      })),
+      { delayMs: 80, event: { type: "web_sources", sources: sourceCards(data.offers) } },
+      { delayMs: 60, event: { type: "done" } },
+    ];
+  }
+
+  if (/web|trend|lunch|ข่าว|เว็บ|โปร/i.test(input.message)) {
     const sample = data.webSample;
     return [
       {
@@ -873,7 +894,6 @@ export function demoReply(input: {
           text: lang === "th" ? sample.answerTh : sample.answerEn,
         },
       },
-      { delayMs: 100, event: input.mode === "member" ? dataActions() : guestActions() },
       { delayMs: 50, event: { type: "done" } },
     ];
   }

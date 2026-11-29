@@ -99,7 +99,7 @@ export function PriceMonitorPreview({ data }: { data: MonitorPreviewFixture }) {
             "ข้อมูลตัวอย่าง — ปุ่มใช้สลับสถานะตัวอย่างเท่านั้น ปิดการส่งงานเช็กจริงและการแก้ไข · ราคาที่เปลี่ยนแล้วกลับมาเท่าเดิมระหว่างรอบเช็กอาจไม่ถูกตรวจพบ",
           )}
         </p>
-        <div className="cluster" role="group" aria-label={t("คำค้นที่บันทึกไว้")}>
+        <div className="cluster" role="toolbar" aria-label={t("คำค้นที่บันทึกไว้")}>
           {data.savedSearches.map((search) => {
             const active = search.id === activeSearch.id;
             return (
@@ -259,9 +259,7 @@ export function PriceMonitorPreview({ data }: { data: MonitorPreviewFixture }) {
 
             {isPaused ? (
               <p className="notice" role="status">
-                {t(
-                  "หยุดติดตามชั่วคราว (สถานะตัวอย่าง) — จะไม่มีการเช็กใหม่ระหว่างหยุด แต่ยังเปิดดูหลักฐานเดิมได้",
-                )}
+                {t("หยุดติดตามชั่วคราว (สถานะตัวอย่าง) — จะไม่มีการเช็กใหม่ระหว่างหยุด แต่ยังเปิดดูหลักฐานเดิมได้")}
               </p>
             ) : null}
           </article>
@@ -286,11 +284,7 @@ export function PriceMonitorPreview({ data }: { data: MonitorPreviewFixture }) {
                   <article className="monitor-reading" key={obs.checkId}>
                     <div className="cluster cluster-between">
                       <strong>
-                        {isFirst
-                          ? `${t("ราคาเริ่มต้น")}: `
-                          : isLast
-                            ? `${t("ราคาล่าสุด")}: `
-                            : ""}
+                        {isFirst ? `${t("ราคาเริ่มต้น")}: ` : isLast ? `${t("ราคาล่าสุด")}: ` : ""}
                         {priceText}
                       </strong>
                       <span className="chart-note">{whenText}</span>
@@ -339,7 +333,7 @@ export function PriceMonitorPreview({ data }: { data: MonitorPreviewFixture }) {
               </span>
             </div>
 
-            <div className="cluster" role="group" aria-label={t("สลับสถานะตัวอย่างของตัวติดตาม")}>
+            <div className="cluster" role="toolbar" aria-label={t("สลับสถานะตัวอย่างของตัวติดตาม")}>
               <button
                 type="button"
                 className={

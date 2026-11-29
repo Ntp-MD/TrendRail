@@ -84,6 +84,16 @@ class handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_POST(self):
+        try:
+            length = int(self.headers.get("Content-Length", "0") or 0)
+        except ValueError:
+            length = 0
+        body = b""
+        try:
+            if 0 < length <= 4096:
+                body = self.rfile.read(length)
+        except OSError:
+            return self.reply(400, {"error": "invalid_request"})
         secret = os.environ.get("SUPABASE_SERVICE_ROLE_KEY")
         if os.environ.get("APP_VARIANT", "prod") != "prod" or not secret:
             return self.reply(403, {"error": "disabled"})
@@ -91,13 +101,11 @@ class handler(BaseHTTPRequestHandler):
         if channel not in ("youtube", "web"):
             return self.reply(400, {"error": "invalid_channel"})
         try:
-            length = int(self.headers.get("Content-Length", ""))
             stamp = self.headers.get("X-Reach-Time", "")
             if not 0 < length <= 4096 or abs(time.time() - int(stamp)) > 60:
                 raise ValueError
         except ValueError:
             return self.reply(400, {"error": "invalid_request"})
-        body = self.rfile.read(length)
         digest = hmac.new(
             secret.encode(), f"{channel}-search:{stamp}:".encode() + body, hashlib.sha256
         )
