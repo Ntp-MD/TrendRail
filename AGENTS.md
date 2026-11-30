@@ -99,3 +99,92 @@ Run only the checks touched by your change and report any failures or skips. Aut
   - Write generated research reports to the ignored `data/reports/` directory.
   - Never use tables in `.md` files—use prose and lists only.
   - Write all `.md` files in English only.
+
+## 9. Multi-Agent Team Protocol
+
+This section applies to the autonomous team working in this repository. Application source changes only travel through the pipeline below. `.team/` is git-ignored and holds the handoff record; chat carries file paths and one-sentence actions, not plans or code dumps.
+
+### Roles and routing
+
+- `tech_lead` (Codex `gpt-6.2-sol`, high): architect and orchestrator. Writes the spec, dispatches work, accepts or rejects the result, and owns the final report to the owner.
+- `core_dev` (Codex `gpt-6.1-terra`, high): backend, logic, data paths, and tests.
+- `ui_dev` (Antigravity `gemini-4-hydrogen`, high): frontend, CSS, mockup fixtures, and visual QA.
+- `qa_reviewer` (OpenCode `opencode-go/deepseek-v4.1-flash`, high): gatekeeper. Reviews the diff against the spec and runs the verification commands. Does not edit application source.
+- `scout` (Antigravity `gemini-3.8-flash`, medium): optional read-only codebase search and documentation lookup.
+
+`qa_reviewer` uses a different vendor from both implementers by design. Do not collapse the reviewer role into an implementer.
+
+### Detected stack
+
+Next.js App Router with React and TypeScript in `apps/web`, a TypeScript worker in `apps/worker`, a Python backend and test suite, Supabase migrations, Biome for the web workspace, and Ruff for Python. Node 22.x. The repository is a single git worktree on `main`; Section 1 boundaries still apply.
+
+### Verification commands
+
+Section 7 remains authoritative for what to run. The team gate uses these exact commands:
+
+- Preflight: `npm run preflight`
+- Lint: `npm run lint`
+- Format check: `npm run format:check`
+- Typecheck (web): `npx tsc --noEmit -p apps/web/tsconfig.json`
+- Typecheck (worker): `npm run typecheck`
+- Python tests: `python -m unittest discover -s tests/python`
+- Python compile: `python -m py_compile backend/server.py backend/db.py backend/playwright_login.py`
+- Node fixture tests: `node --test tests/node/*.test.cjs`
+- Build: `npm run build -w apps/web`, `npm run build -w apps/worker`, or `npm run build` for both
+- Mockup audit: `npm run audit:mockup`
+
+Run only the checks the change touches and report each command with its result. Never claim a check passed without the output.
+
+### Strict pipeline
+
+`tech_lead` -> (`core_dev` and/or `ui_dev`) -> `qa_reviewer` -> `tech_lead`
+
+- `tech_lead` writes `.team/01_spec.md` with scope, non-goals, acceptance checks, and the files expected to change before dispatching.
+- Each implementer writes `.team/02_build.md` with changed files, decisions, commands run, and results.
+- `qa_reviewer` writes `.team/03_review.md` with a PASS or FAIL verdict, findings, and required fixes.
+- `tech_lead` accepts the result and reports to the owner, or sends the same implementer a fix task.
+
+### File-based handoff
+
+Use `.team/` files instead of long chat relays. Keep the stage files current:
+
+- `.team/01_spec.md`: approved scope, non-goals, acceptance checks, file list.
+- `.team/02_build.md`: implementer report for the current attempt.
+- `.team/03_review.md`: reviewer verdict and findings.
+- `.team/04_escalation.md`: blocker, evidence, and the decision needed from the human.
+- `.team/status.json`: machine-readable state.
+
+A handoff message carries only the file path and one sentence of action.
+
+### Loop guard
+
+- `max_retries` is 2 and lives in `.team/status.json`.
+- On a FAIL verdict, increment `retry_count`, set `stage` to `FIX`, and send the same implementer the fix task named in `.team/03_review.md`.
+- If `retry_count >= 2`, STOP immediately. Set `stage` to `ESCALATED`, set `current_owner` to `human`, write `.team/04_escalation.md` with the blocker and evidence, and hand off to the human. Do not attempt a third fix.
+
+### Strict scope
+
+Keep the smallest diff that satisfies `.team/01_spec.md`. No unrelated refactors, formatting sweeps, dependency upgrades, renames, or speculative abstractions. New scope found mid-task goes into `.team/04_escalation.md` and waits for approval; it does not enter the current diff.
+
+### Every agent turn
+
+1. Read `.team/status.json` and the file named by `NEXT_ACTION`.
+2. Do only the assigned step.
+3. Update `.team/status.json`: `task_id`, `stage`, `current_owner`, `next_owner`, `retry_count`, `blockers`.
+4. End with exactly these two lines:
+
+```text
+HANDOFF_TO: <agent_id | human>
+NEXT_ACTION: <1-sentence instruction referencing exact .team/ file>
+```
+
+Agent ids: `tech_lead`, `core_dev`, `ui_dev`, `qa_reviewer`, `scout`, `human`.
+Stages: `IDLE`, `SPEC`, `BUILD`, `REVIEW`, `FIX`, `DONE`, `ESCALATED`.
+
+### Driver
+
+OpenBot does not watch files. The current owner starts the next stage by messaging `next_owner` with the exact file path. If no turn is running, the human or a routine resumes from `.team/status.json`.
+
+### Progress board
+
+Run `.team/board/start-board.cmd` once, then open `http://127.0.0.1:8787`. The board is local and read-only: it reads `.team/status.json` and the handoff files every 5 seconds and never writes to the repository or to OpenBot. Model changes stay in the OpenBot agent settings; the board only shows the model recorded at bootstrap in `.team/board/agents.json`.

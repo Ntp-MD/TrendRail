@@ -37,3 +37,6 @@ packaging/output/
 .windsurfrules
 .taste-skill/
 .superpowers/
+
+# multi-agent team handoff state
+.team/
