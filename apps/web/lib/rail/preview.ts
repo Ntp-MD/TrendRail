@@ -73,6 +73,12 @@ export type RailPreviewFixture = {
     fallbackTh: string;
     fallbackEn: string;
   };
+  focus: {
+    permissionTh: string;
+    permissionEn: string;
+    declineTh: string;
+    declineEn: string;
+  };
   offers: RailPreviewOffer[];
   correctionOffer: RailPreviewOffer;
   expiredOffer: RailPreviewOffer;
@@ -152,6 +158,12 @@ export const MOCK_RAIL_CHAT: RailPreviewFixture = {
     fallbackTh: "ระบบค้นหาสมาร์ตไม่พร้อมใช้งานชั่วคราว ฉันยังตอบข้อมูลพื้นฐานและนำทางได้ตามปกติ",
     fallbackEn:
       "Smart retrieval is temporarily unavailable. Basic product help and navigation still work.",
+  },
+  focus: {
+    permissionTh: "ในพื้นที่ทำงานยังไม่มีรายการที่ใช้ยืนยันคำตอบนี้ ต้องการให้ค้นหาข้อมูลจากภายนอกไหมครับ",
+    permissionEn: "I could not find a collected record in this workspace to answer this. Would you like me to search external sources?",
+    declineTh: "ขออภัยค่ะ ฉันยังไม่มีรายการในพื้นที่ทำงานที่ใช้ตอบคำถามนี้ จึงจะไม่เดาเอาเอง — ให้ค้นหาข้อมูลจากภายนอก หรือปรับคำถามให้เฉพาะเจาะจงขึ้นได้ค่ะ",
+    declineEn: "I'm sorry, I don't have a collected record in this workspace that answers this, so I won't guess. Let me search external sources or make the question more specific.",
   },
   offers: [
     {

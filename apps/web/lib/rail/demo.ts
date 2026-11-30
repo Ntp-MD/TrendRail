@@ -118,6 +118,75 @@ export function demoReply(input: {
 }): DemoStep[] {
   const data = input.data ?? MOCK_RAIL_CHAT;
   const lang = detectMessageLanguage(input.message) ?? input.uiLang;
+  if (input.searchMode === "workspace") {
+    if (input.webDecision === "decline") {
+      return [
+        {
+          delayMs: 180,
+          event: {
+            type: "delta",
+            text: lang === "th" ? data.focus.declineTh : data.focus.declineEn,
+          },
+        },
+        { delayMs: 50, event: { type: "done" } },
+      ];
+    }
+    if (input.webDecision === "approve") {
+      return [
+        {
+          delayMs: 180,
+          event: {
+            type: "status",
+            phase: "searching_web",
+            textTh: "กำลังค้นหาเว็บ",
+            textEn: "Searching the web",
+          },
+        },
+        {
+          delayMs: 300,
+          event: {
+            type: "web_sources",
+            sources: data.webSample.sources.map((source) => ({
+              title: lang === "th" ? source.titleTh : source.titleEn,
+              url: source.url,
+              domain: source.domain,
+              published: source.publishedAt,
+              checkedAt: source.checkedAt,
+            })),
+          },
+        },
+        {
+          delayMs: 200,
+          event: {
+            type: "delta",
+            text: lang === "th" ? data.webSample.answerTh : data.webSample.answerEn,
+          },
+        },
+        { delayMs: 50, event: { type: "done" } },
+      ];
+    }
+    return [
+      {
+        delayMs: 180,
+        event: {
+          type: "status",
+          phase: "read_only_data",
+          textTh: "กำลังอ่านรายการที่เก็บไว้",
+          textEn: "Reading collected records",
+        },
+      },
+      {
+        delayMs: 220,
+        event: {
+          type: "permission_request",
+          question: input.message,
+          textTh: data.focus.permissionTh,
+          textEn: data.focus.permissionEn,
+        },
+      },
+      { delayMs: 50, event: { type: "done" } },
+    ];
+  }
   const records =
     input.workspace === "b"
       ? {

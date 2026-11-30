@@ -339,3 +339,39 @@ test("the focus toggle and permission chips are wired for members only", () => {
   const css = read("public/assets/css/rail-chat.css");
   assert.match(css, /\.rail-mode-row/);
 });
+
+test("focus mockup shows permission, approval, and refusal with no backend call", () => {
+  const data = preview.MOCK_RAIL_CHAT;
+  assert.ok(data.focus, "fixture must include focus copy");
+  const base = {
+    message: "What did we collect?",
+    mode: "member",
+    scenario: "normal",
+    workspace: "a",
+    pathname: "/live",
+    uiLang: "en",
+  };
+
+  const ask = demo.demoReply({ ...base, searchMode: "workspace" });
+  const request = ask.find((step) => step.event.type === "permission_request");
+  assert.ok(request && request.event.question.length > 0);
+  assert.equal(ask.some((step) => step.event.type === "web_sources"), false);
+
+  const approve = demo.demoReply({ ...base, searchMode: "workspace", webDecision: "approve" });
+  const sources = approve.find((step) => step.event.type === "web_sources");
+  assert.ok(sources);
+  assert.deepEqual(
+    sources.event.sources.map((source) => source.url),
+    data.webSample.sources.map((source) => source.url),
+  );
+
+  const decline = demo.demoReply({ ...base, searchMode: "workspace", webDecision: "decline" });
+  assert.ok(
+    decline.some(
+      (step) => step.event.type === "delta" && step.event.text === data.focus.declineEn,
+    ),
+  );
+
+  const demoSource = read("lib/rail/demo.ts");
+  assert.doesNotMatch(demoSource, /\bfetch\(|createClient|@supabase/);
+});
