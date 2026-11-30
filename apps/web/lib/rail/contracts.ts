@@ -124,6 +124,7 @@ export type RailChatEvent =
   | { type: "citations"; citations: RailClaimCitation[] }
   | { type: "verification"; status: "verified" | "abstained" }
   | { type: "memory_saved"; kind: "summary" | "preference" }
+  | { type: "permission_request"; question: string; textTh: string; textEn: string }
   | { type: "web_sources"; sources: RailWebSource[]; failed?: boolean }
   | { type: "delta"; text: string }
   | { type: "draft"; text: string; titleTh: string; titleEn: string }
@@ -138,13 +139,26 @@ export type RailChatEvent =
     }
   | { type: "done"; actions?: RailAction[] };
 
+export type RailSearchMode = "global" | "workspace";
+export type RailWebDecision = "approve" | "decline";
+
 export type RailChatRequest = {
   message: string;
   history: RailTurn[];
+  mode?: RailSearchMode;
+  webDecision?: RailWebDecision;
+  approvalFor?: string;
 };
 
 export type RailRequestCheck =
-  | { ok: true; message: string; history: RailTurn[] }
+  | {
+      ok: true;
+      message: string;
+      history: RailTurn[];
+      mode: RailSearchMode;
+      webDecision?: RailWebDecision;
+      approvalFor?: string;
+    }
   | { ok: false; error: string };
 
 /** Accept only http(s) URLs (and optionally mailto:) to prevent XSS schemes in UI links. */
@@ -167,7 +181,13 @@ export function sanitizeSafeUrl(raw: unknown, allowMailto = false): string | und
 /** Server-side validation; client-supplied system roles never reach the model. */
 export function validateChatRequest(value: unknown): RailRequestCheck {
   if (!value || typeof value !== "object") return { ok: false, error: "invalid_body" };
-  const record = value as { message?: unknown; history?: unknown };
+  const record = value as {
+    message?: unknown;
+    history?: unknown;
+    mode?: unknown;
+    webDecision?: unknown;
+    approvalFor?: unknown;
+  };
   if (typeof record.message !== "string") return { ok: false, error: "invalid_message" };
   const message = record.message.trim();
   if (!message) return { ok: false, error: "empty_message" };
@@ -190,10 +210,41 @@ export function validateChatRequest(value: unknown): RailRequestCheck {
       content: turn.content.slice(0, RAIL_MAX_HISTORY_CONTENT),
     });
   }
+  const mode: RailSearchMode =
+    record.mode === undefined
+      ? "global"
+      : record.mode === "global" || record.mode === "workspace"
+        ? record.mode
+        : "invalid";
+  if (mode === "invalid") return { ok: false, error: "invalid_mode" };
+
+  let webDecision: RailWebDecision | undefined;
+  if (record.webDecision !== undefined) {
+    if (record.webDecision !== "approve" && record.webDecision !== "decline") {
+      return { ok: false, error: "invalid_web_decision" };
+    }
+    webDecision = record.webDecision;
+  }
+
+  let approvalFor: string | undefined;
+  if (record.approvalFor !== undefined) {
+    if (typeof record.approvalFor !== "string") {
+      return { ok: false, error: "invalid_approval" };
+    }
+    approvalFor = record.approvalFor.trim();
+    if (!approvalFor || approvalFor.length > RAIL_MAX_MESSAGE) {
+      return { ok: false, error: "invalid_approval" };
+    }
+  }
+  if (webDecision && !approvalFor) return { ok: false, error: "missing_approval_question" };
+
   return {
     ok: true,
     message,
     history: history.slice(-RAIL_MAX_HISTORY_TURNS),
+    mode,
+    webDecision,
+    approvalFor,
   };
 }
 

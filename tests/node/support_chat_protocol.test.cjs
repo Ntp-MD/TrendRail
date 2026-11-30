@@ -55,6 +55,49 @@ test("chat request rejects empty, oversized, and system-role input", () => {
   assert.deepEqual(ok.history, [{ role: "assistant", content: "Hello" }]);
 });
 
+test("focus-mode request fields validate with a global default", () => {
+  assert.equal(protocol.validateChatRequest({ message: "hi" }).mode, "global");
+
+  const workspace = protocol.validateChatRequest({ message: "hi", mode: "workspace" });
+  assert.equal(workspace.ok, true);
+  assert.equal(workspace.mode, "workspace");
+
+  assert.equal(protocol.validateChatRequest({ message: "hi", mode: "bogus" }).ok, false);
+  assert.equal(protocol.validateChatRequest({ message: "hi", webDecision: "approve" }).ok, false);
+  assert.equal(
+    protocol.validateChatRequest({ message: "hi", webDecision: "maybe", approvalFor: "q" }).ok,
+    false,
+  );
+
+  const approved = protocol.validateChatRequest({
+    message: "Yes",
+    webDecision: "approve",
+    approvalFor: "  what is our plan  ",
+  });
+  assert.equal(approved.ok, true);
+  assert.equal(approved.approvalFor, "what is our plan");
+
+  assert.equal(
+    protocol.validateChatRequest({
+      message: "Yes",
+      webDecision: "approve",
+      approvalFor: "x".repeat(protocol.RAIL_MAX_MESSAGE + 1),
+    }).ok,
+    false,
+  );
+});
+
+test("permission request event round-trips through SSE", () => {
+  const event = {
+    type: "permission_request",
+    question: "What did we collect?",
+    textTh: "ต้องการให้ค้นหาข้อมูลจากภายนอกไหม",
+    textEn: "Search external sources?",
+  };
+  const parsed = protocol.parseSseChunk(protocol.encodeSseEvent(event));
+  assert.deepEqual(parsed.events[0], event);
+});
+
 test("history is bounded to the newest 12 turns with capped content", () => {
   const history = Array.from({ length: 14 }, (_, index) => ({
     role: index % 2 === 0 ? "user" : "assistant",

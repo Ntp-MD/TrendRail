@@ -68,7 +68,7 @@
   color: var(--brand-ink);
   font-weight: 800;
 }
-.rail-avatar-lg { width: 42px; height: 42px; font-size: var(--fs-lg); }
+.rail-avatar-lg { flex: 0 0 42px; width: 42px; height: 42px; font-size: var(--fs-lg); }
 .rail-head-title { display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; gap: 1px; }
 .rail-head-title h2 { font-size: var(--fs-md); line-height: var(--lh-tight); }
 .rail-head-title span { color: var(--muted); font-size: var(--fs-micro); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
