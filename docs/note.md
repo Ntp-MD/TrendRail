@@ -1,7 +1,5 @@
 # บันทึกทิศทางผลิตภัณฑ์
 
-Working note — ยังไม่ใช่ข้อสรุปที่อนุมัติแล้ว อัปเดต 27 พฤศจิกายน 2026
-
 ## แหล่งข้อมูล
 
 - DBD Data Warehouse — <https://datawarehouse.dbd.go.th/>
@@ -66,7 +64,6 @@ Working note — ยังไม่ใช่ข้อสรุปที่อน
 
 29. Google Meridian — 1.6K — Marketing Mix Modeling วิเคราะห์ผลกระทบของช่องทางการตลาดและการจัดสรรงบ
 30. Meta Robyn — 1.5K — ใช้ Statistical Modeling และ Machine Learning วิเคราะห์ประสิทธิภาพสื่อและงบการตลาด
-
 
 https://github.com/mankidev/antialgorithm
 https://github.com/coollabsio/coolify
