@@ -340,6 +340,24 @@ test("the focus toggle and permission chips are wired for members only", () => {
   assert.match(css, /\.rail-mode-row/);
 });
 
+test("new focus controls have English copy", () => {
+  const i18n = loadTs(path.join(web, "lib/i18n.ts"));
+  for (const key of [
+    "ขออนุญาตค้นหาข้อมูลจากภายนอก",
+    "ค้นหาเพิ่มจากเว็บ",
+    "ไม่ต้องค้นหาเพิ่ม",
+    "โฟกัสพื้นที่ทำงาน",
+  ]) {
+    assert.ok(i18n.EN[key], `missing EN mapping for ${key}`);
+  }
+});
+
+test("permission chips use the question from their own message", () => {
+  const panel = read("components/rail/rail-chat.tsx");
+  assert.doesNotMatch(panel, /pendingApprovalRef/);
+  assert.match(panel, /approvalFor: message\.permission\?\.question/);
+});
+
 test("focus mockup shows permission, approval, and refusal with no backend call", () => {
   const data = preview.MOCK_RAIL_CHAT;
   assert.ok(data.focus, "fixture must include focus copy");

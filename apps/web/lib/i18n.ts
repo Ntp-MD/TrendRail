@@ -11,6 +11,10 @@ export function normalizeLang(value: string | null | undefined): Lang {
 
 /** English copy keyed by the existing Thai source string (source stays the fallback). */
 export const EN: Record<string, string> = {
+  ขออนุญาตค้นหาข้อมูลจากภายนอก: "Allow external search",
+  ค้นหาเพิ่มจากเว็บ: "Search external sources",
+  ไม่ต้องค้นหาเพิ่ม: "No, thanks",
+  โฟกัสพื้นที่ทำงาน: "Focus workspace",
   คัดลอกดราฟต์: "Copy draft",
   "คัดลอกไม่ได้ เลือกข้อความแล้วคัดลอกด้วยตนเอง": "Copy was blocked. Select the text and copy it manually.",
   "ดูรายการที่มีคำว่า {word}": "View items containing {word}",

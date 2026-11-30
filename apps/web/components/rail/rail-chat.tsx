@@ -339,7 +339,6 @@ export function RailChat({ variant }: { variant: "prod" | "mockup" | "live" }) {
   const copiedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const undoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastQuestionRef = useRef("");
-  const pendingApprovalRef = useRef<string | null>(null);
   const langRef = useRef(lang);
   langRef.current = lang;
   openRef.current = open;
@@ -736,7 +735,6 @@ export function RailChat({ variant }: { variant: "prod" | "mockup" | "live" }) {
         return;
       }
       if (event.type === "permission_request") {
-        pendingApprovalRef.current = event.question;
         updateMessage(id, {
           permission: {
             question: event.question,
@@ -1487,7 +1485,7 @@ export function RailChat({ variant }: { variant: "prod" | "mockup" | "live" }) {
                             void submitPrompt(pick(lang, "ใช่ ค้นหาเพิ่มจากเว็บ", "Yes, search external sources"), {
                               mode: "workspace",
                               webDecision: "approve",
-                              approvalFor: pendingApprovalRef.current ?? message.permission?.question ?? "",
+                              approvalFor: message.permission?.question ?? "",
                             })
                           }
                         >
@@ -1500,7 +1498,7 @@ export function RailChat({ variant }: { variant: "prod" | "mockup" | "live" }) {
                             void submitPrompt(pick(lang, "ไม่ต้องค้นหาเพิ่ม", "No, thanks"), {
                               mode: "workspace",
                               webDecision: "decline",
-                              approvalFor: pendingApprovalRef.current ?? message.permission?.question ?? "",
+                              approvalFor: message.permission?.question ?? "",
                             })
                           }
                         >

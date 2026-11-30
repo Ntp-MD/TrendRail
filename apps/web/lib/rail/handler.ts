@@ -628,7 +628,10 @@ export function createSupportChatHandler(
 
           let searchQuery: string | null = null;
           let modelClarification: string | null = null;
-          if (!privateEvidence.length && !optOut && !writing && !arithmeticOnly) {
+          if (focusMode && checked.webDecision === "approve" && !privateEvidence.length) {
+            // The user explicitly approved external search, so never fall through to an unverified answer.
+            searchQuery = buildPublicSearchQuery(effectiveMessage) ?? effectiveMessage.slice(0, 200);
+          } else if (!privateEvidence.length && !optOut && !writing && !arithmeticOnly) {
             if (intent.wantsWeb) {
               searchQuery = buildPublicSearchQuery(activeMessage);
             } else if (intent.kind !== "general" || /\?/.test(activeMessage)) {
@@ -710,13 +713,15 @@ export function createSupportChatHandler(
             send({ type: "verification", status: "abstained" });
             send({
               type: "delta",
-              text: webSearchFailed
-                ? lang === "th"
-                  ? "ค้นเว็บไม่สำเร็จในรอบนี้ จึงยังยืนยันคำตอบไม่ได้ครับ"
-                  : "The web search failed, so I could not verify an answer."
-                : lang === "th"
-                  ? "ยังไม่พบหลักฐานเว็บที่ใช้ยืนยันคำตอบได้ครับ"
-                  : "I could not find usable web evidence to verify an answer.",
+              text: focusMode
+                ? focusRefusalText(lang)
+                : webSearchFailed
+                  ? lang === "th"
+                    ? "ค้นเว็บไม่สำเร็จในรอบนี้ จึงยังยืนยันคำตอบไม่ได้ครับ"
+                    : "The web search failed, so I could not verify an answer."
+                  : lang === "th"
+                    ? "ยังไม่พบหลักฐานเว็บที่ใช้ยืนยันคำตอบได้ครับ"
+                    : "I could not find usable web evidence to verify an answer.",
             });
             send({ type: "done" });
             return;

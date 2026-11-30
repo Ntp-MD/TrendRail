@@ -231,3 +231,64 @@ test("focus mode with knowledge disabled never reads private data", async () => 
   assert.equal(events.some((event) => event.type === "knowledge"), false);
   assert.equal(webCalls.length, 0);
 });
+
+test("focus approval always performs an external search", async () => {
+  const { handler, webCalls } = harness({
+    callModel: async (prompt) => {
+      if (prompt.includes("DRAFT ANSWER:")) {
+        return {
+          ok: true,
+          text: JSON.stringify({ ok: true, citations: [{ claim: "Public report", evidenceIds: ["W1"] }] }),
+          model: "mock",
+        };
+      }
+      return {
+        ok: true,
+        text: JSON.stringify({ needsWeb: false, publicQuery: null, clarification: null }),
+        model: "mock",
+      };
+    },
+  });
+  const events = await readEvents(
+    await handler(
+      makeRequest({
+        message: "Yes please",
+        history: [],
+        lang: "en",
+        mode: "workspace",
+        webDecision: "approve",
+        approvalFor: "what is the lunch trend",
+      }),
+    ),
+  );
+  assert.equal(webCalls.length, 1);
+  assert.equal(events.at(-1).type, "done");
+});
+
+test("approved search with no usable sources gives the focus refusal with next steps", async () => {
+  const { handler, webCalls } = harness({
+    searchWeb: async (query) => {
+      webCalls.push(query);
+      return { status: "ok", sources: [] };
+    },
+  });
+  const events = await readEvents(
+    await handler(
+      makeRequest({
+        message: "Yes please",
+        history: [],
+        lang: "en",
+        mode: "workspace",
+        webDecision: "approve",
+        approvalFor: "latest lunch promo",
+      }),
+    ),
+  );
+  const text = events
+    .filter((event) => event.type === "delta")
+    .map((event) => event.text)
+    .join(" ");
+  assert.equal(webCalls.length, 1);
+  assert.match(text, /won't guess/);
+  assert.match(text, /more specific|external sources/);
+});
