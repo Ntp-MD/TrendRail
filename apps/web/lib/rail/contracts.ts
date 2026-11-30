@@ -6,6 +6,7 @@ export const RAIL_MAX_MESSAGE = 2000;
 export const RAIL_MAX_HISTORY_TURNS = 12;
 export const RAIL_MAX_HISTORY_CONTENT = 4000;
 export const RAIL_SCOPE_TTL_MS = 2 * 60 * 60 * 1000;
+const RAIL_MAX_APPROVAL_TICKET = 2048;
 
 export type RailRole = "user" | "assistant";
 
@@ -124,7 +125,14 @@ export type RailChatEvent =
   | { type: "citations"; citations: RailClaimCitation[] }
   | { type: "verification"; status: "verified" | "abstained" }
   | { type: "memory_saved"; kind: "summary" | "preference" }
-  | { type: "permission_request"; question: string; textTh: string; textEn: string }
+  | {
+      type: "permission_request";
+      question: string;
+      publicTerms: string;
+      approvalTicket: string;
+      textTh: string;
+      textEn: string;
+    }
   | { type: "web_sources"; sources: RailWebSource[]; failed?: boolean }
   | { type: "delta"; text: string }
   | { type: "draft"; text: string; titleTh: string; titleEn: string }
@@ -148,6 +156,7 @@ export type RailChatRequest = {
   mode?: RailSearchMode;
   webDecision?: RailWebDecision;
   approvalFor?: string;
+  approvalTicket?: string;
 };
 
 export type RailRequestCheck =
@@ -158,6 +167,7 @@ export type RailRequestCheck =
       mode: RailSearchMode;
       webDecision?: RailWebDecision;
       approvalFor?: string;
+      approvalTicket?: string;
     }
   | { ok: false; error: string };
 
@@ -187,6 +197,7 @@ export function validateChatRequest(value: unknown): RailRequestCheck {
     mode?: unknown;
     webDecision?: unknown;
     approvalFor?: unknown;
+    approvalTicket?: unknown;
   };
   if (typeof record.message !== "string") return { ok: false, error: "invalid_message" };
   const message = record.message.trim();
@@ -238,6 +249,16 @@ export function validateChatRequest(value: unknown): RailRequestCheck {
   }
   if (webDecision && !approvalFor) return { ok: false, error: "missing_approval_question" };
 
+  const approvalTicket = record.approvalTicket;
+  if (
+    approvalTicket !== undefined &&
+    (typeof approvalTicket !== "string" ||
+      approvalTicket.length > RAIL_MAX_APPROVAL_TICKET ||
+      !/^[\w-]+\.[\w-]+$/.test(approvalTicket))
+  ) {
+    return { ok: false, error: "invalid_approval_ticket" };
+  }
+
   return {
     ok: true,
     message,
@@ -245,6 +266,7 @@ export function validateChatRequest(value: unknown): RailRequestCheck {
     mode,
     webDecision,
     approvalFor,
+    approvalTicket,
   };
 }
 

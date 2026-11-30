@@ -180,6 +180,8 @@ export function demoReply(input: {
         event: {
           type: "permission_request",
           question: input.message,
+          publicTerms: data.focus.publicTerms,
+          approvalTicket: data.focus.approvalTicket,
           textTh: data.focus.permissionTh,
           textEn: data.focus.permissionEn,
         },

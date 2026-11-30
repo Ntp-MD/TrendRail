@@ -81,7 +81,7 @@ test("knowledge runtime merges retrieval, approved tools, and deduplicates evide
   ]);
 });
 
-test("viewer scope executes no private tools and retrieval failure fails open", async () => {
+test("viewer scope executes no private tools or reads and reports a denied scope", async () => {
   const { calls, createRailKnowledgeRuntime } = runtime({
     plan: () => ({ subqueries: ["records"], tools: ["search_workspace_records"], risk: "low" }),
     retrieve: async () => ({ ok: false, code: "unavailable" }),
@@ -94,7 +94,8 @@ test("viewer scope executes no private tools and retrieval failure fails open", 
   });
   assert.deepEqual(calls, []);
   assert.deepEqual(result.evidence, []);
-  assert.equal(result.retrievalUnavailable, true);
+  assert.equal(result.scopeDenied, true);
+  assert.equal(result.retrievalUnavailable, false);
 });
 
 test("memory is written only for explicit remember requests", async () => {
@@ -157,7 +158,7 @@ test("prod handler wires scoped private knowledge while config and UI stay wired
   assert.match(handler, /createRailKnowledgeRuntime/);
   assert.match(handler, /session\.role !== "viewer"/);
   assert.match(handler, /privateEvidence\.length/);
-  assert.match(handler, /!privateEvidence\.length && !optOut/);
+  assert.match(handler, /!privateEvidence\.length\s*&&\s*!privateOnly/);
   assert.doesNotMatch(handler, /memoryEvidence/);
   assert.match(handler, /operation: "model"/);
   assert.match(handler, /operation: "web"/);

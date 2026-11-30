@@ -62,7 +62,13 @@ type RailMessage = {
   citations?: RailClaimCitation[];
   tools?: Array<Omit<RailToolEvent, "type">>;
   verification?: "verified" | "abstained";
-  permission?: { question: string; textTh: string; textEn: string };
+  permission?: {
+    question: string;
+    publicTerms: string;
+    approvalTicket: string;
+    textTh: string;
+    textEn: string;
+  };
   memorySaved?: "summary" | "preference";
   draft?: { text: string; titleTh: string; titleEn: string };
   actions?: RailAction[];
@@ -738,6 +744,8 @@ export function RailChat({ variant }: { variant: "prod" | "mockup" | "live" }) {
         updateMessage(id, {
           permission: {
             question: event.question,
+            publicTerms: event.publicTerms,
+            approvalTicket: event.approvalTicket,
             textTh: event.textTh,
             textEn: event.textEn,
           },
@@ -816,7 +824,11 @@ export function RailChat({ variant }: { variant: "prod" | "mockup" | "live" }) {
       assistantId: string,
       history: RailTurn[],
       mode: RailSearchMode,
-      decision?: { webDecision?: RailWebDecision; approvalFor?: string },
+      decision?: {
+        webDecision?: RailWebDecision;
+        approvalFor?: string;
+        approvalTicket?: string;
+      },
     ) => {
       const runId = ++runIdRef.current;
       const controller = new AbortController();
@@ -840,6 +852,7 @@ export function RailChat({ variant }: { variant: "prod" | "mockup" | "live" }) {
             mode,
             webDecision: decision?.webDecision,
             approvalFor: decision?.approvalFor,
+            approvalTicket: decision?.approvalTicket,
           }),
           signal: controller.signal,
         });
@@ -946,6 +959,7 @@ export function RailChat({ variant }: { variant: "prod" | "mockup" | "live" }) {
         mode?: RailSearchMode;
         webDecision?: RailWebDecision;
         approvalFor?: string;
+        approvalTicket?: string;
       },
     ) => {
       const trimmed = text.trim();
@@ -1039,6 +1053,7 @@ export function RailChat({ variant }: { variant: "prod" | "mockup" | "live" }) {
         await runProdTurn(trimmed, assistantId, history, searchMode, {
           webDecision: options?.webDecision,
           approvalFor: options?.approvalFor,
+          approvalTicket: options?.approvalTicket,
         });
       } finally {
         sendingRef.current = false;
@@ -1477,6 +1492,9 @@ export function RailChat({ variant }: { variant: "prod" | "mockup" | "live" }) {
                   {message.permission ? (
                     <div className="rail-permission" role="group" aria-label={t("ขออนุญาตค้นหาข้อมูลจากภายนอก")}>
                       <p>{pick(lang, message.permission.textTh, message.permission.textEn)}</p>
+                      <p>
+                        {pick(lang, "คำค้น", "Search terms")}: {message.permission.publicTerms}
+                      </p>
                       <div className="rail-chips">
                         <button
                           type="button"
@@ -1486,6 +1504,7 @@ export function RailChat({ variant }: { variant: "prod" | "mockup" | "live" }) {
                               mode: "workspace",
                               webDecision: "approve",
                               approvalFor: message.permission?.question ?? "",
+                              approvalTicket: message.permission?.approvalTicket,
                             })
                           }
                         >
@@ -1499,6 +1518,7 @@ export function RailChat({ variant }: { variant: "prod" | "mockup" | "live" }) {
                               mode: "workspace",
                               webDecision: "decline",
                               approvalFor: message.permission?.question ?? "",
+                              approvalTicket: message.permission?.approvalTicket,
                             })
                           }
                         >

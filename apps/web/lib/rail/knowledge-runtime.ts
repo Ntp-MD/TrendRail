@@ -69,16 +69,21 @@ export function createRailKnowledgeRuntime(deps: RuntimeDeps = railKnowledgeRunt
       signal?: AbortSignal;
     }) {
       const plan = deps.plan({ message: input.message, scope: input.scope });
-      if (input.scope.mode !== "member" || !input.scope.workspaceId) {
+      if (
+        input.scope.mode !== "member" ||
+        !input.scope.workspaceId ||
+        !input.scope.accountId ||
+        input.scope.role === "viewer"
+      ) {
         return {
           evidence: [],
           toolEvents: [],
           memoryEvidence: [],
           risk: plan.risk,
           retrievalUnavailable: false,
+          scopeDenied: true,
         };
       }
-      const privateAllowed = input.scope.role !== "viewer";
       const [retrieval, memory] = await Promise.all([
         deps.retrieve({
           scope: input.scope,
@@ -96,11 +101,12 @@ export function createRailKnowledgeRuntime(deps: RuntimeDeps = railKnowledgeRunt
       ]);
       const toolEvents: RailToolEvent[] = [];
       const toolEvidence: RailEvidence[] = [];
-      const tools = privateAllowed
-        ? plan.tools.filter(
-            (name) => !["search_public_web", "get_product_knowledge"].includes(name),
-          )
-        : [];
+      const tools = plan.tools.filter(
+        (name) =>
+          name !== "search_public_web" &&
+          name !== "get_product_knowledge" &&
+          (name !== "get_workspace_context" || input.topics.length === 0),
+      );
       await Promise.all(
         tools.map(async (name) => {
           const args = toolInput(name, input.message, input.topics);
@@ -130,12 +136,14 @@ export function createRailKnowledgeRuntime(deps: RuntimeDeps = railKnowledgeRunt
         toolEvents,
         memoryEvidence: memory.ok ? memory.evidence : [],
         risk: plan.risk,
-        retrievalUnavailable: !retrieval.ok,
+        retrievalUnavailable: !retrieval.ok && retrieval.code === "unavailable",
+        scopeDenied: !retrieval.ok && retrieval.code === "scope_denied",
       };
     },
     async remember(input: { message: string; scope: RailRetrievalScope }) {
       if (
         input.scope.mode !== "member" ||
+        input.scope.role === "viewer" ||
         !input.scope.workspaceId ||
         !input.scope.accountId ||
         !/\b(remember|save|keep in mind)\b|จดจำ|บันทึกว่า|จำไว้/i.test(input.message)

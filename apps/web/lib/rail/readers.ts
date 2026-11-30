@@ -15,6 +15,11 @@ import { listRecentJobs } from "@/lib/data/jobs";
 import { readWorkspaceUsage } from "@/lib/data/usage";
 import { formatBytes } from "@/lib/data/usage-format";
 import type { RailWorkspaceCard } from "@/lib/rail/contracts";
+import {
+  type RailEvidence,
+  type RailRetrievalScope,
+  railEvidenceId,
+} from "@/lib/rail/knowledge-types";
 import { settingsSectionHref } from "@/lib/settings-section";
 import { getWorkspaceContext } from "@/lib/workspaces/context";
 
@@ -22,6 +27,7 @@ export type { TypedRead };
 
 export type RailWorkspaceFacts = {
   workspaceName: string | null;
+  denied?: RailTopic[];
   profile?: TypedRead<BusinessProfile>;
   competitors?: TypedRead<CompetitorRecord[]>;
   usage?: TypedRead<{
@@ -50,16 +56,21 @@ export const USAGE_HREF = settingsSectionHref("brain");
 
 async function readPlan(): Promise<TypedRead<{ summary: string | null; href: string }>> {
   try {
-    const result = await getPlanWithMeta(planScopeKey(PLAN_DEFAULT_ID, "calendar"));
-    if (result.failed) return { status: "error" };
-    if (!result.stored || !result.plan) return { status: "empty" };
-    return {
-      status: "ok",
-      value: {
-        summary: result.plan.strategy?.summary?.trim() || null,
-        href: "/live/plan",
-      },
-    };
+    const [strategy, calendar] = await Promise.all([
+      getPlanWithMeta(planScopeKey(PLAN_DEFAULT_ID, "strategy")),
+      getPlanWithMeta(planScopeKey(PLAN_DEFAULT_ID, "calendar")),
+    ]);
+    for (const result of [strategy, calendar]) {
+      const summary = result.stored && result.plan?.strategy?.summary?.trim();
+      if (summary) {
+        return {
+          status: "ok",
+          value: { summary, href: "/live/plan" },
+          updatedAt: result.meta?.generatedAt,
+        };
+      }
+    }
+    return strategy.failed || calendar.failed ? { status: "error" } : { status: "empty" };
   } catch {
     return { status: "error" };
   }
@@ -125,14 +136,39 @@ async function readUsage(): Promise<
  * Authorized, read-only facts for the requested topics. Each reader keeps its own
  * ok/empty/error result; one failing reader never hides another topic's evidence.
  */
-export async function readWorkspaceFacts(topics: RailTopic[]): Promise<RailWorkspaceFacts> {
+export async function readWorkspaceFacts(
+  topics: RailTopic[],
+  scope?: RailRetrievalScope,
+  signal?: AbortSignal,
+): Promise<RailWorkspaceFacts> {
   const context = await getWorkspaceContext();
   const facts: RailWorkspaceFacts = {
     workspaceName: context.workspace?.name ?? null,
   };
-  if (!context.workspace) return facts;
+  if (
+    !context.workspace ||
+    (scope &&
+      (scope.mode !== "member" ||
+        scope.role === "viewer" ||
+        scope.workspaceId !== context.workspace.workspaceId ||
+        scope.accountId !== context.accountId))
+  ) {
+    return { ...facts, denied: topics };
+  }
 
   const wanted = new Set(topics);
+  if (scope && wanted.size) {
+    const { assertRailSourceAccess } = await import("@/lib/rail/tool-data");
+    const workspaceId = context.workspace.workspaceId;
+    const checks = await Promise.all(
+      [...wanted].map(async (topic) => ({
+        topic,
+        allowed: await assertRailSourceAccess({ workspaceId, source: topic, signal }),
+      })),
+    );
+    facts.denied = checks.filter(({ allowed }) => !allowed).map(({ topic }) => topic);
+    for (const topic of facts.denied) wanted.delete(topic);
+  }
   const profile = wanted.has("profile") ? await readBusinessProfileResult() : undefined;
   if (profile) facts.profile = profile;
 
@@ -181,6 +217,47 @@ export async function readWorkspaceFacts(topics: RailTopic[]): Promise<RailWorks
   }
   await Promise.all(tasks);
   return facts;
+}
+
+export function workspaceFactsEvidence(
+  facts: RailWorkspaceFacts,
+  workspaceId: string,
+  checkedAt = new Date().toISOString(),
+): RailEvidence[] {
+  const usable: RailWorkspaceFacts = {
+    workspaceName: null,
+    profile: facts.profile?.status === "ok" ? facts.profile : undefined,
+    competitors: facts.competitors?.status === "ok" ? facts.competitors : undefined,
+    usage: facts.usage?.status === "ok" ? facts.usage : undefined,
+    plan: facts.plan?.status === "ok" ? facts.plan : undefined,
+    jobs: facts.jobs?.status === "ok" ? facts.jobs : undefined,
+    counts: facts.counts?.status === "ok" ? facts.counts : undefined,
+  };
+  const evidence: RailEvidence[] = buildWorkspaceCards(usable).map((card) => ({
+    id: railEvidenceId("workspace", "context:" + card.kind),
+    kind: "workspace",
+    sourceId: card.kind,
+    title: card.titleEn,
+    url: card.href,
+    content: card.bodyEn,
+    checkedAt,
+    workspaceId,
+  }));
+  if (facts.analyses?.status === "ok" && facts.analyses.value.length) {
+    evidence.push({
+      id: railEvidenceId("workspace", "context:analysis"),
+      kind: "workspace",
+      sourceId: "analysis",
+      title: "Saved analyses",
+      url: "/live/analysis",
+      content: facts.analyses.value
+        .map(({ id, updatedAt }) => id + " (updated " + updatedAt + ")")
+        .join(", "),
+      checkedAt,
+      workspaceId,
+    });
+  }
+  return evidence;
 }
 
 /** Render each available fact as a source-labelled card; missing evidence stays explicit. */

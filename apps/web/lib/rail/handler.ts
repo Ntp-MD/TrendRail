@@ -3,14 +3,6 @@ import "server-only";
 import { NextResponse } from "next/server";
 
 import { callServerLlm, callServerLlmStream } from "@/lib/ai/adapters/server";
-import { railKnowledgeEnabled } from "@/lib/rail/knowledge-config";
-import { createRailKnowledgeRuntime } from "@/lib/rail/knowledge-runtime";
-import type {
-  RailEvidence,
-  RailRetrievalScope,
-  RailToolName,
-} from "@/lib/rail/knowledge-types";
-import { readWorkspaceFacts, type RailTopic } from "@/lib/rail/readers";
 import { resolveStaticInquiry, StaticInquiryCache, type StaticInquiryHit } from "@/lib/rail/cache";
 import {
   detectMessageLanguage,
@@ -29,6 +21,9 @@ import {
   buildHandoffPayload,
   buildThreeLineSummary,
 } from "@/lib/rail/escalation";
+import { railKnowledgeEnabled } from "@/lib/rail/knowledge-config";
+import { createRailKnowledgeRuntime } from "@/lib/rail/knowledge-runtime";
+import type { RailEvidence, RailRetrievalScope, RailToolName } from "@/lib/rail/knowledge-types";
 import { productKnowledgeReply } from "@/lib/rail/product-knowledge";
 import { buildRailMessages, type RailChatMessage } from "@/lib/rail/prompt";
 import {
@@ -37,7 +32,10 @@ import {
   RAIL_RATE_LIMITS,
   SlidingWindowLimiter,
 } from "@/lib/rail/rate-limit";
+import { readWorkspaceFacts, workspaceFactsEvidence } from "@/lib/rail/readers";
 import {
+  asksForAccountSubscription,
+  asksForPracticalGuidance,
   buildPublicSearchQuery,
   classifyRailIntent,
   decidePublicSearchWithModel,
@@ -45,7 +43,9 @@ import {
   isGoalOrPredictionQuestion,
   isNavigationIntent,
   isPrivateAccountOrWorkspaceQuestion,
+  isPublicOfferComparison,
   navigationFastPathReply,
+  needsCurrentPublicFacts,
   RAIL_WEB_TIMEOUT_MS,
   reasoningEffortForMessage,
   searchPublicWeb,
@@ -57,6 +57,7 @@ import {
   screenOutgoingReply,
   screenWebSources,
 } from "@/lib/rail/safety";
+import { createRailSearchApproval } from "@/lib/rail/search-approval";
 import { resolveRailSession } from "@/lib/rail/session";
 import { recordRailUsage } from "@/lib/rail/usage";
 import { createRailVerifier } from "@/lib/rail/verifier";
@@ -91,6 +92,8 @@ export type SupportChatDeps = {
     signal?: AbortSignal;
   }) => Promise<RailPrivatePreparation>;
   readFacts: typeof readWorkspaceFacts;
+  approvalSigningKey?: () => string | undefined;
+  approvalNow?: () => number;
 };
 
 function jsonError(
@@ -186,17 +189,58 @@ function privateBoundaryText(
     : `Chat cannot read saved workspace records or sales in this phase — you can inspect them at ${href}`;
 }
 
-function focusPermissionText(lang: "th" | "en"): { textTh: string; textEn: string } {
-  return {
-    textTh: "ในพื้นที่ทำงานยังไม่มีหลักฐานพอให้ตอบคำถามนี้ ต้องการให้ฉันค้นหาข้อมูลจากภายนอกไหมครับ",
-    textEn: "I could not find enough workspace evidence to answer this. Would you like me to search external sources?",
+const PUBLIC_TERMS_CLARIFICATION = {
+  th: "ช่วยพิมพ์คำค้นสาธารณะที่ต้องการใช้ เช่น ชื่อร้านและย่าน แล้วฉันจะแสดงคำค้นให้ยืนยันค่ะ",
+  en: "Enter a public search phrase, such as the restaurant name and neighborhood. I’ll show the exact terms for you to confirm.",
+};
+
+const LOOKUP_RETRY = {
+  detailTh: "เตรียมการค้นข้อมูลปัจจุบันไม่สำเร็จ ลองใหม่อีกครั้งค่ะ",
+  detailEn: "I couldn’t prepare the lookup for current information. Please try again.",
+};
+
+const APPROVAL_RETRY = {
+  detailTh: "ยืนยันคำค้นนี้ไม่ได้ กรุณาส่งคำถามอีกครั้งเพื่อดูคำค้นและยืนยันใหม่ค่ะ",
+  detailEn:
+    "I couldn’t validate this search approval. Send the question again to review and confirm the terms.",
+};
+
+function workspaceGapText(
+  gap: "denied" | "unavailable" | "empty" | "insufficient",
+  lang: "th" | "en",
+): string {
+  const copy = {
+    denied: {
+      th: "แชตไม่มีสิทธิ์อ่านข้อมูลนี้ในพื้นที่ทำงานค่ะ",
+      en: "Chat does not have access to these workspace records.",
+    },
+    unavailable: {
+      th: "เปิดอ่านข้อมูลในพื้นที่ทำงานไม่สำเร็จ ลองใหม่อีกครั้งค่ะ",
+      en: "The workspace lookup failed. Please try again.",
+    },
+    empty: {
+      th: "ยังไม่พบรายการที่บันทึกไว้สำหรับคำถามนี้ค่ะ",
+      en: "No saved records were found for this question.",
+    },
+    insufficient: {
+      th: "ข้อมูลที่พบยังไม่พอยืนยันคำตอบค่ะ",
+      en: "The records I found do not contain enough evidence to verify an answer.",
+    },
   };
+  return copy[gap][lang];
 }
 
-function focusRefusalText(lang: "th" | "en"): string {
-  return lang === "th"
-    ? "ขออภัยค่ะ ฉันยังไม่มีข้อมูลเพียงพอในพื้นที่ทำงานนี้ จึงยังตอบคำถามนี้ไม่ได้และจะไม่เดาเอาเอง — คุณสามารถให้ค้นหาข้อมูลจากภายนอก หรือปรับคำถามให้เฉพาะเจาะจงขึ้นได้ค่ะ"
-    : "I'm sorry, I don't have enough information in this workspace to answer, and I won't guess. You can let me search external sources or make the question more specific.";
+function countDatedPriceSources(evidence: RailEvidence[]): number {
+  return new Set(
+    evidence
+      .filter(
+        (item) =>
+          item.kind === "workspace" &&
+          Number.isFinite(Date.parse(item.publishedAt ?? "")) &&
+          /\p{N}[\p{N}.,]*\s*(?:บาท|baht\b)|(?:\bTHB|\$|฿)\s*\p{N}/iu.test(item.content),
+      )
+      .map((item) => item.url ?? item.sourceId),
+  ).size;
 }
 
 function toEvidenceView(evidence: RailEvidence): RailEvidenceView {
@@ -214,6 +258,8 @@ function toEvidenceView(evidence: RailEvidence): RailEvidenceView {
 export type RailPrivatePreparation = {
   evidence: RailEvidence[];
   toolEvents: Array<{ tool: RailToolName; ok: boolean; evidenceIds: string[]; code?: string }>;
+  retrievalUnavailable?: boolean;
+  scopeDenied?: boolean;
 };
 
 export function createSupportChatHandler(
@@ -228,10 +274,7 @@ export function createSupportChatHandler(
     searchWeb: searchPublicWeb,
     recordUsage: recordRailUsage,
     knowledgeEnabled: railKnowledgeEnabled,
-    prepareKnowledge: async (input) => {
-      const prepared = await knowledgeRuntime.prepare(input);
-      return { evidence: prepared.evidence, toolEvents: prepared.toolEvents };
-    },
+    prepareKnowledge: (input) => knowledgeRuntime.prepare(input),
     readFacts: readWorkspaceFacts,
     ...overrides,
   };
@@ -240,6 +283,7 @@ export function createSupportChatHandler(
   const memberLimiter = new SlidingWindowLimiter(RAIL_RATE_LIMITS.member);
   const inFlight = new InFlightGuard();
   const staticInquiryCache = new StaticInquiryCache<Omit<StaticInquiryHit, "cached">>();
+  const searchApproval = createRailSearchApproval(deps.approvalSigningKey, deps.approvalNow);
 
   // biome-ignore lint/correctness/noComponentHookFactories: this factory returns an HTTP POST handler, not a React component.
   return async function POST(request: Request): Promise<Response> {
@@ -278,12 +322,6 @@ export function createSupportChatHandler(
       );
     }
     // An approved/declined turn carries the original question separately from its visible confirmation.
-    const effectiveMessage = checked.approvalFor ?? checked.message;
-    const focusMode = checked.mode === "workspace";
-    const requestedLang = (payload as { lang?: unknown }).lang === "th" ? "th" : "en";
-    // Legacy `web` boolean is accepted for rollout compatibility and ignored: search is passive.
-    const lang = detectMessageLanguage(effectiveMessage) ?? requestedLang;
-
     const session = await deps.resolveSession();
     const resolvedScope = scopeKey({
       variant: "prod",
@@ -299,7 +337,28 @@ export function createSupportChatHandler(
         "Your session or workspace changed during chat — start a new conversation and try again.",
       );
     }
-    const member = session.mode === "member" && session.workspaceId !== null;
+    const member =
+      session.mode === "member" &&
+      Boolean(session.accountId && session.workspaceId && session.role);
+    const focusMode = member && checked.mode === "workspace";
+    const approvalQuestion = checked.webDecision ? checked.approvalFor : undefined;
+    const previousReply = checked.history.at(-1);
+    const previousQuestion = checked.history.at(-2);
+    const publicPhrase =
+      focusMode &&
+      !checked.webDecision &&
+      !isRailPause(checked.message) &&
+      previousReply?.role === "assistant" &&
+      Object.values(PUBLIC_TERMS_CLARIFICATION).some((copy) =>
+        previousReply.content.endsWith(copy),
+      ) &&
+      previousQuestion?.role === "user"
+        ? checked.message
+        : null;
+    const effectiveMessage =
+      approvalQuestion ?? (publicPhrase ? previousQuestion?.content : undefined) ?? checked.message;
+    const requestedLang = (payload as { lang?: unknown }).lang === "th" ? "th" : "en";
+    const lang = detectMessageLanguage(effectiveMessage) ?? requestedLang;
     const ip = clientIpKey(request.headers);
     const limiter = member ? memberLimiter : guestLimiter;
     const burstKey = member ? `member:${session.accountId}` : `ip:${ip}`;
@@ -357,6 +416,33 @@ export function createSupportChatHandler(
         try {
           if (request.signal.aborted) return;
 
+          let approvedTerms: string | null = null;
+          if (checked.webDecision) {
+            if (!focusMode || !approvalQuestion) {
+              send({ type: "error", code: "invalid_request", ...APPROVAL_RETRY });
+              send({ type: "done" });
+              return;
+            }
+            if (checked.webDecision === "decline") {
+              send({
+                type: "delta",
+                text: lang === "th" ? "ยกเลิกการค้นเว็บแล้วค่ะ" : "I’ll end this search here.",
+              });
+              send({ type: "done" });
+              return;
+            }
+            approvedTerms = searchApproval.verify(
+              checked.approvalTicket,
+              approvalQuestion,
+              session,
+            );
+            if (!approvedTerms) {
+              send({ type: "error", code: "invalid_request", ...APPROVAL_RETRY });
+              send({ type: "done" });
+              return;
+            }
+          }
+
           if (isRailPause(effectiveMessage)) {
             send({ type: "delta", text: lang === "th" ? "ได้ค่ะ" : "Of course." });
             send({ type: "done" });
@@ -384,7 +470,7 @@ export function createSupportChatHandler(
               : "";
 
           // Stage 2: Escalation guard (phase one strips workspace names from handoff summary).
-          const escalation = analyzeEscalation(activeMessage, checked.history as RailTurn[]);
+          const escalation = analyzeEscalation(activeMessage, checked.history);
           if (escalation.shouldEscalate && escalation.reason) {
             send({ type: "status", phase: "escalating", ...STATUS_COPY.escalating });
             const summaryLines = buildThreeLineSummary({
@@ -409,6 +495,15 @@ export function createSupportChatHandler(
           const intent = classifyRailIntent(activeMessage);
           const navigation = navigationFastPathReply(activeMessage);
           const writing = looksLikeWriting(activeMessage);
+          const arithmeticOnly = isConversationArithmeticQuestion(activeMessage, checked.history);
+          const privateQuestion = isPrivateAccountOrWorkspaceQuestion(activeMessage);
+          const offerComparison = isPublicOfferComparison(activeMessage);
+          const guidance = asksForPracticalGuidance(activeMessage);
+          const optOut = wantsWebOptOut(activeMessage);
+          const currentFacts = needsCurrentPublicFacts(activeMessage);
+          const subscription = privateQuestion && asksForAccountSubscription(activeMessage);
+          const privateOnly =
+            !writing && !arithmeticOnly && !guidance && privateQuestion && !offerComparison;
 
           // Stage 3: Goal / prediction boundary.
           if (isGoalOrPredictionQuestion(activeMessage)) {
@@ -472,7 +567,7 @@ export function createSupportChatHandler(
           }
 
           // Stage 5: Static inquiry cache & product-knowledge fast-path (zero LLM latency).
-          if (!writing && !isPrivateAccountOrWorkspaceQuestion(activeMessage)) {
+          if (!approvedTerms && !publicPhrase && !writing && !privateQuestion && !guidance) {
             const staticHit = resolveStaticInquiry(activeMessage, lang, staticInquiryCache);
             if (staticHit) {
               send({ type: "cache_hit", key: staticHit.cacheKey, category: staticHit.category });
@@ -484,7 +579,14 @@ export function createSupportChatHandler(
           }
 
           const product = productKnowledgeReply(activeMessage, lang);
-          if (product && !writing && !isPrivateAccountOrWorkspaceQuestion(activeMessage)) {
+          if (
+            product &&
+            !approvedTerms &&
+            !publicPhrase &&
+            !writing &&
+            !privateQuestion &&
+            !guidance
+          ) {
             const cacheKey = `product:${lang}:${product.href}`;
             send({ type: "cache_hit", key: cacheKey, category: "product_knowledge" });
             send({ type: "delta", text: `${mixedPrefix}${product.text}` });
@@ -503,157 +605,229 @@ export function createSupportChatHandler(
             return;
           }
 
-          // Stage 6: workspace focus tries scoped evidence first; web needs explicit approval.
-          let privateEvidence: RailEvidence[] = [];
-          let privateFacts: Awaited<ReturnType<typeof readWorkspaceFacts>> | undefined;
-          let privateScope: RailRetrievalScope | null = null;
-          if (focusMode && checked.webDecision === "decline") {
-            send({ type: "delta", text: focusRefusalText(lang) });
+          const canProposePublicSearch = focusMode && !privateOnly && !optOut;
+          const scopeValues = [session.workspaceName, session.workspaceId, session.accountId];
+          const publicInput = buildPublicSearchQuery(publicPhrase ?? activeMessage, scopeValues);
+          const sendText = (value: string) => send({ type: "delta", text: mixedPrefix + value });
+          const proposeSearch = (terms: string | null, gap?: string) => {
+            if (gap) sendText(gap + "\n\n");
+            if (!terms) {
+              send({ type: "delta", text: PUBLIC_TERMS_CLARIFICATION[lang] });
+            } else {
+              const approvalTicket = searchApproval.issue(effectiveMessage, terms, session);
+              if (!approvalTicket) {
+                send({ type: "error", code: "search_failed", ...LOOKUP_RETRY });
+              } else {
+                send({
+                  type: "permission_request",
+                  question: effectiveMessage,
+                  publicTerms: terms,
+                  approvalTicket,
+                  textTh: "ต้องการค้นเว็บด้วยคำค้นนี้ไหมคะ",
+                  textEn: "Search the web using these terms?",
+                });
+              }
+            }
             send({ type: "done" });
-            return;
-          }
-          if (focusMode && !checked.webDecision) {
+          };
+
+          let privateEvidence: RailEvidence[] = [];
+          let privateScope: RailRetrievalScope | null = null;
+          let workspaceGap: Parameters<typeof workspaceGapText>[0] = "empty";
+          const quotaQuestion = privateOnly && /\bquota\b|โควตา/i.test(activeMessage);
+          const needsWorkspace =
+            privateOnly ||
+            (!writing &&
+              !arithmeticOnly &&
+              !guidance &&
+              ((focusMode &&
+                !approvedTerms &&
+                !publicPhrase &&
+                (intent.kind !== "general" || currentFacts)) ||
+                (offerComparison && (focusMode || privateQuestion))));
+
+          if (needsWorkspace) {
+            const topics = intent.topics;
             const eligible =
-              deps.appVariant() === "prod" &&
-              session.mode === "member" &&
-              session.workspaceId !== null &&
-              session.role !== null &&
+              member &&
+              session.workspaceId &&
+              session.role &&
               session.role !== "viewer" &&
               deps.knowledgeEnabled({ accountId: session.accountId, role: session.role });
-            if (eligible) {
+            if (
+              subscription ||
+              quotaQuestion ||
+              !eligible ||
+              !session.workspaceId ||
+              !session.role
+            ) {
+              workspaceGap = "denied";
+            } else {
               privateScope = {
                 mode: "member",
                 workspaceId: session.workspaceId,
                 accountId: session.accountId,
-                role: session.role as RailRetrievalScope["role"],
+                role: session.role,
               };
-              const prepared = await deps.prepareKnowledge({
-                message: effectiveMessage,
-                scope: privateScope,
-                lang,
-                topics: [],
-                signal: request.signal,
+              send({
+                type: "status",
+                phase: "reading_workspace",
+                textTh: "กำลังอ่านข้อมูลพื้นที่ทำงาน",
+                textEn: "Reading workspace records",
               });
-              for (const toolEvent of prepared.toolEvents) {
-                send({ type: "tool_result", ...toolEvent });
+              const [knowledge, factsResult] = await Promise.allSettled([
+                deps.prepareKnowledge({
+                  message: activeMessage,
+                  scope: privateScope,
+                  lang,
+                  topics,
+                  signal: request.signal,
+                }),
+                topics.length ? deps.readFacts(topics, privateScope, request.signal) : undefined,
+              ]);
+              const prepared = knowledge.status === "fulfilled" ? knowledge.value : null;
+              const facts = factsResult.status === "fulfilled" ? factsResult.value : undefined;
+              const denied =
+                prepared?.scopeDenied ||
+                prepared?.toolEvents.some((event) => event.code === "unauthorized") ||
+                Boolean(facts?.denied?.length);
+              const failed =
+                knowledge.status === "rejected" ||
+                factsResult.status === "rejected" ||
+                prepared?.retrievalUnavailable ||
+                prepared?.toolEvents.some((event) => event.code === "unavailable") ||
+                Object.values(facts ?? {}).some(
+                  (fact) =>
+                    typeof fact === "object" &&
+                    fact !== null &&
+                    "status" in fact &&
+                    fact.status === "error",
+                );
+              workspaceGap = denied ? "denied" : failed ? "unavailable" : "empty";
+
+              const workspaceId = privateScope.workspaceId as string;
+              const scopedEvidence = prepared?.scopeDenied
+                ? []
+                : (prepared?.evidence ?? []).filter(
+                    (item) => item.kind === "workspace" && item.workspaceId === workspaceId,
+                  );
+              const readerEvidence = facts ? workspaceFactsEvidence(facts, workspaceId) : [];
+              const candidates = [...scopedEvidence, ...readerEvidence];
+              privateEvidence = [...new Map(candidates.map((item) => [item.id, item])).values()];
+              if (privateEvidence.length) workspaceGap = "insufficient";
+              const evidenceIds = new Set(privateEvidence.map((item) => item.id));
+              for (const event of prepared?.toolEvents ?? []) {
+                send({
+                  type: "tool_result",
+                  ...event,
+                  evidenceIds: event.evidenceIds.filter((id) => evidenceIds.has(id)),
+                });
               }
-              privateEvidence = prepared.evidence.filter(
-                (item) => !item.workspaceId || item.workspaceId === privateScope?.workspaceId,
-              );
-              privateFacts = await deps.readFacts([]);
               if (privateEvidence.length) {
                 send({ type: "knowledge", evidence: privateEvidence.map(toEvidenceView) });
               }
             }
-            if (!privateEvidence.length) {
-              send({
-                type: "permission_request",
-                question: effectiveMessage,
-                ...focusPermissionText(lang),
-              });
-              send({ type: "done" });
-              return;
-            }
-          }
-          if (!focusMode && isPrivateAccountOrWorkspaceQuestion(activeMessage)) {
-            const eligible =
-              deps.appVariant() === "prod" &&
-              session.mode === "member" &&
-              session.workspaceId !== null &&
-              session.role !== null &&
-              session.role !== "viewer" &&
-              deps.knowledgeEnabled({ accountId: session.accountId, role: session.role });
-            if (!eligible) {
+
+            if (privateOnly && !privateEvidence.length) {
               const dest = privateBoundaryDestination(activeMessage);
-              send({
-                type: "delta",
-                text: `${mixedPrefix}${privateBoundaryText(dest.topic, dest.href, lang)}`,
-              });
+              sendText(
+                subscription || quotaQuestion
+                  ? privateBoundaryText(dest.topic, dest.href, lang)
+                  : workspaceGapText(workspaceGap, lang),
+              );
               send({
                 type: "actions",
                 actions: [
-                  {
-                    kind: "link",
-                    labelTh: dest.labelTh,
-                    labelEn: dest.labelEn,
-                    href: dest.href,
-                  },
+                  { kind: "link", labelTh: dest.labelTh, labelEn: dest.labelEn, href: dest.href },
                 ],
               });
               send({ type: "done" });
               return;
             }
-
-            privateScope = {
-              mode: "member",
-              workspaceId: session.workspaceId,
-              accountId: session.accountId,
-              role: session.role as RailRetrievalScope["role"],
-            };
-            const topics: RailTopic[] = [];
-            const prepared = await deps.prepareKnowledge({
-              message: activeMessage,
-              scope: privateScope,
-              lang,
-              topics,
-              signal: request.signal,
-            });
-            for (const toolEvent of prepared.toolEvents) {
-              send({ type: "tool_result", ...toolEvent });
-            }
-            privateEvidence = prepared.evidence.filter(
-              (item) => !item.workspaceId || item.workspaceId === privateScope?.workspaceId,
-            );
-            privateFacts = await deps.readFacts(topics);
-            if (!privateEvidence.length) {
-              send({
-                type: "delta",
-                text:
-                  lang === "th"
-                    ? "ยังไม่พบข้อมูลในพื้นที่ทำงานที่ใช้ยืนยันคำตอบนี้ได้ครับ"
-                    : "I could not find workspace evidence to support an answer.",
-              });
-              send({ type: "done" });
-              return;
-            }
-            send({ type: "knowledge", evidence: privateEvidence.map(toEvidenceView) });
           }
 
-          // Stage 7: Passive public web decision (0 private reads, 0 memory/doc reads, max 1 web call).
-          const optOut = wantsWebOptOut(activeMessage);
-          const arithmeticOnly = isConversationArithmeticQuestion(
-            activeMessage,
-            checked.history as RailTurn[],
-          );
-
-          let searchQuery: string | null = null;
-          let modelClarification: string | null = null;
-          if (focusMode && checked.webDecision === "approve" && !privateEvidence.length) {
-            // The user explicitly approved external search, so never fall through to an unverified answer.
-            searchQuery = buildPublicSearchQuery(effectiveMessage) ?? effectiveMessage.slice(0, 200);
-          } else if (!privateEvidence.length && !optOut && !writing && !arithmeticOnly) {
-            if (intent.wantsWeb) {
-              searchQuery = buildPublicSearchQuery(activeMessage);
-            } else if (intent.kind !== "general" || /\?/.test(activeMessage)) {
+          const partialWorkspaceEvidence =
+            offerComparison &&
+            privateEvidence.length > 0 &&
+            countDatedPriceSources(privateEvidence) < 2;
+          let searchQuery = approvedTerms;
+          let publicTerms = publicInput;
+          if (publicPhrase && !approvedTerms && canProposePublicSearch) {
+            proposeSearch(publicTerms);
+            return;
+          }
+          if (
+            !approvedTerms &&
+            !privateEvidence.length &&
+            !privateOnly &&
+            !optOut &&
+            !writing &&
+            !arithmeticOnly &&
+            !guidance
+          ) {
+            let needsWeb = intent.wantsWeb;
+            if (
+              !needsWeb &&
+              (currentFacts || (intent.kind === "general" && /\?/.test(activeMessage)))
+            ) {
               const decision = await decidePublicSearchWithModel(
-                {
-                  message: activeMessage,
-                  history: checked.history as RailTurn[],
-                  lang,
-                },
+                { message: activeMessage, history: checked.history, lang },
                 deps.callModel,
               );
-              if (decision.needsWeb && decision.publicQuery) {
-                searchQuery = decision.publicQuery;
+              if (request.signal.aborted) return;
+              if (decision.malformed && currentFacts) {
+                send({
+                  type: "error",
+                  code: decision.timeout ? "timeout" : "search_failed",
+                  ...LOOKUP_RETRY,
+                });
+                send({ type: "done" });
+                return;
               }
-              modelClarification = decision.clarification;
+              needsWeb = decision.needsWeb || currentFacts;
+              if (decision.publicQuery && publicInput) {
+                const proposed = buildPublicSearchQuery(decision.publicQuery, scopeValues);
+                const publicWords = new Set(publicInput.toLowerCase().split(" "));
+                if (
+                  proposed
+                    ?.toLowerCase()
+                    .split(" ")
+                    .every((word) => publicWords.has(word))
+                ) {
+                  publicTerms = proposed;
+                }
+              }
+              if (decision.clarification && !needsWeb) {
+                sendText(decision.clarification);
+                send({ type: "done" });
+                return;
+              }
+            }
+            if (needsWeb) {
+              if (canProposePublicSearch) {
+                proposeSearch(
+                  publicTerms,
+                  needsWorkspace ? workspaceGapText(workspaceGap, lang) : undefined,
+                );
+                return;
+              }
+              searchQuery = publicTerms;
+              if (!searchQuery) {
+                sendText(PUBLIC_TERMS_CLARIFICATION[lang]);
+                send({ type: "done" });
+                return;
+              }
             }
           }
 
           if (request.signal.aborted) return;
 
-          if (modelClarification && !searchQuery) {
-            send({ type: "delta", text: `${mixedPrefix}${modelClarification}` });
+          if (currentFacts && optOut && !privateEvidence.length && !writing && !arithmeticOnly) {
+            sendText(
+              lang === "th"
+                ? "ฉันยังยืนยันข้อมูลปัจจุบันไม่ได้จากหลักฐานที่มีค่ะ"
+                : "I can’t verify the current information from the available evidence.",
+            );
             send({ type: "done" });
             return;
           }
@@ -701,9 +875,9 @@ export function createSupportChatHandler(
               mode: member ? "member" : "guest",
               lang,
               workspaceName: null,
-              facts: privateFacts,
               evidence: privateEvidence.length ? privateEvidence : undefined,
               sources: screenedSources.length ? screenedSources : undefined,
+              partialWorkspaceEvidence: partialWorkspaceEvidence && !searchQuery,
             },
             checked.history as RailTurn[],
             activeMessage,
@@ -713,15 +887,13 @@ export function createSupportChatHandler(
             send({ type: "verification", status: "abstained" });
             send({
               type: "delta",
-              text: focusMode
-                ? focusRefusalText(lang)
-                : webSearchFailed
-                  ? lang === "th"
-                    ? "ค้นเว็บไม่สำเร็จในรอบนี้ จึงยังยืนยันคำตอบไม่ได้ครับ"
-                    : "The web search failed, so I could not verify an answer."
-                  : lang === "th"
-                    ? "ยังไม่พบหลักฐานเว็บที่ใช้ยืนยันคำตอบได้ครับ"
-                    : "I could not find usable web evidence to verify an answer.",
+              text: webSearchFailed
+                ? lang === "th"
+                  ? "ค้นเว็บไม่สำเร็จ จึงยังยืนยันข้อมูลไม่ได้ ลองใหม่อีกครั้งค่ะ"
+                  : "The web search failed, so I could not verify the answer. Please try again."
+                : lang === "th"
+                  ? "ยังไม่พบหลักฐานจากเว็บที่ใช้ยืนยันคำตอบได้ ลองระบุชื่อร้าน สถานที่ หรือวันที่ให้ชัดขึ้นค่ะ"
+                  : "I could not find usable web evidence to verify an answer. Try narrowing the business, location, or date.",
             });
             send({ type: "done" });
             return;
@@ -771,17 +943,18 @@ export function createSupportChatHandler(
           if (searchQuery || privateEvidence.length) {
             if (request.signal.aborted) return;
             const screened = screenOutgoingReply(result.text);
-            const evidence: RailEvidence[] = privateEvidence.length
-              ? privateEvidence
-              : screenedSources.map((source, index) => ({
-                  id: `W${index + 1}`,
-                  kind: "web" as const,
-                  sourceId: source.domain,
-                  title: source.title,
-                  content: source.excerpt ?? "",
-                  publishedAt: source.published,
-                  checkedAt: source.checkedAt,
-                }));
+            const evidence: RailEvidence[] = [
+              ...privateEvidence,
+              ...screenedSources.map((source, index) => ({
+                id: `W${index + 1}`,
+                kind: "web" as const,
+                sourceId: source.domain,
+                title: source.title,
+                content: source.excerpt ?? "",
+                publishedAt: source.published,
+                checkedAt: source.checkedAt,
+              })),
+            ];
             const verifyScope: RailRetrievalScope =
               privateEvidence.length && privateScope
                 ? privateScope
@@ -803,13 +976,16 @@ export function createSupportChatHandler(
             if (request.signal.aborted) return;
             if (!verified?.ok) {
               send({ type: "verification", status: "abstained" });
-              send({
-                type: "delta",
-                text:
-                  lang === "th"
-                    ? "หลักฐานที่พบยังยืนยันคำตอบนี้ไม่ได้ครับ"
-                    : "The available evidence did not support a verified answer.",
-              });
+              const gap = workspaceGapText("insufficient", lang);
+              if (
+                !searchQuery &&
+                (intent.wantsWeb || currentFacts || offerComparison) &&
+                canProposePublicSearch
+              ) {
+                proposeSearch(publicTerms, gap);
+                return;
+              }
+              sendText(gap);
               send({ type: "done" });
               return;
             }
@@ -854,6 +1030,11 @@ export function createSupportChatHandler(
                     : "I could not verify a safe answer from the available evidence right now.",
               });
             }
+          }
+
+          if (partialWorkspaceEvidence && !searchQuery && canProposePublicSearch) {
+            proposeSearch(publicTerms);
+            return;
           }
 
           // Phase one ends turns with the answer and cited sources (zero automatic follow-up chips).

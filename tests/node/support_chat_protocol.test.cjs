@@ -85,12 +85,34 @@ test("focus-mode request fields validate with a global default", () => {
     }).ok,
     false,
   );
+
+  const ticketed = protocol.validateChatRequest({
+    message: "Yes",
+    webDecision: "approve",
+    approvalFor: "what is our plan",
+    approvalTicket: "eyJleHBpcmVzIjoxfQ.signature",
+  });
+  assert.equal(ticketed.ok, true);
+  assert.equal(ticketed.approvalTicket, "eyJleHBpcmVzIjoxfQ.signature");
+  for (const approvalTicket of ["", "not-a-ticket", "a.b.c", "a/b.c", `${"a".repeat(2049)}.b`]) {
+    assert.equal(
+      protocol.validateChatRequest({
+        message: "Yes",
+        webDecision: "approve",
+        approvalFor: "what is our plan",
+        approvalTicket,
+      }).ok,
+      false,
+    );
+  }
 });
 
 test("permission request event round-trips through SSE", () => {
   const event = {
     type: "permission_request",
     question: "What did we collect?",
+    publicTerms: "Sakura House lunch promotion",
+    approvalTicket: "eyJleHBpcmVzIjoxfQ.signature",
     textTh: "ต้องการให้ค้นหาข้อมูลจากภายนอกไหม",
     textEn: "Search external sources?",
   };

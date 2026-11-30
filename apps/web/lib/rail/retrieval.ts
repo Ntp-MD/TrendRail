@@ -18,6 +18,8 @@ const PRIVATE_EN =
   /\b(my|our|we|us|i|me|saved|goal|goals|profile|workspace|account|competitors?|analysis|plan|subscription|quota|sales|unit cost|cost|margin|report)\b/gi;
 const PRIVATE_TH =
   /เป้าหมาย|ของเรา|ที่บันทึก|โปรไฟล์|พื้นที่ทำงาน|บัญชี|คู่แข่ง|แผนของเรา|แพ็กเกจ|โควตา|ยอดขาย|ต้นทุน|รายงานของเรา/g;
+const PRIVATE_CLAUSE =
+  /\b(?:my|our|ours|saved|workspace|account|subscription|quota|unit costs?|margins?|revenue|sales|internal|confidential|private)\b|ของ(?:ฉัน|เรา)|ที่บันทึก|พื้นที่ทำงาน|บัญชี|โควตา|ยอดขาย|ต้นทุน|กำไร|ข้อมูลภายใน|ข้อมูลส่วนตัว/i;
 const STOPWORDS = new Set([
   "what",
   "did",
@@ -44,8 +46,24 @@ const STOPWORDS = new Set([
  * Only public terms leave the server. Private possessives and workspace-record nouns are
  * removed; if nothing meaningful remains there is no search.
  */
-export function buildPublicSearchQuery(message: string): string | null {
-  const cleaned = message
+export function buildPublicSearchQuery(
+  message: string,
+  scopeValues: Array<string | null> = [],
+): string | null {
+  const publicClauses = message
+    .normalize("NFKC")
+    .split(/[;,\n]+|\s+(?:vs\.?|versus|with|than|and|but)\s+|เทียบกับ|เมื่อเทียบกับ/iu)
+    .filter((clause) => {
+      if (PRIVATE_CLAUSE.test(clause)) return false;
+      const normalized = clause.toLowerCase().replace(/\s+/g, " ").trim();
+      return !scopeValues.some(
+        (value) =>
+          value &&
+          normalized.includes(value.normalize("NFKC").toLowerCase().replace(/\s+/g, " ").trim()),
+      );
+    });
+  const cleaned = publicClauses
+    .join(" ")
     .replace(/\p{Cc}/gu, " ")
     .replace(/[\u200b-\u200d\ufeff]/g, " ")
     .replace(PRIVATE_EN, " ")
@@ -148,12 +166,13 @@ export type RailIntent = {
 };
 
 const WEB_WORDS =
-  /search|look up|find online|news|promotion|promo|deal|price|offer|competitor|current|today|this week|latest|review|compare|best|recommend|near me|nearby|weather|forecast|stock|exchange rate|regulation|law|travel|flight|hotel|restaurant|menu|opening hours|schedule|score|match|release|launch|who is|what happened|how much|20\\d{2}|search the web|เว็บ|ค้นหา|ข่าว|โปรโมชัน|โปร|ราคา|ลดราคา|สัปดาห์นี้|วันนี้|ล่าสุด|รีวิว|เปรียบเทียบ|แนะนำ|ใกล้ฉัน|สภาพอากาศ|ค่าเงิน|กฎหมาย|ตาราง|ผลบอล|เปิดตัว/i;
+  /search|look up|find online|news|promotion|promo|deal|price|offer|competitor|current|today|this week|latest|review|compare|best|recommend|near me|nearby|weather|forecast|stock|exchange rate|regulation|law|travel|flight|hotel|restaurant|menu|opening hours|schedule|score|match|release|launch|who is|what happened|how much|20\d{2}|search the web|เว็บ|ค้นหา|ข่าว|โปรโมชัน|โปร|ราคา|ลดราคา|สัปดาห์นี้|วันนี้|ล่าสุด|รีวิว|เปรียบเทียบ|แนะนำ|ใกล้ฉัน|สภาพอากาศ|ค่าเงิน|กฎหมาย|ตาราง|ผลบอล|เปิดตัว/i;
 const PROFILE_WORDS =
   /business profile|business information|our business|what do we sell|ข้อมูลธุรกิจ|ธุรกิจของเรา/i;
 const COMPETITOR_WORDS = /competitor|competitors|คู่แข่ง/i;
 const USAGE_WORDS = /usage|quota|limit|โควตา|การใช้งาน/i;
-const PLAN_WORDS = /content plan|weekly plan|calendar|แผนคอนเทนต์|แผนรายสัปดาห์/i;
+const PLAN_WORDS =
+  /\b(?:content plan|weekly plan|calendar|(?:my|our|saved|workspace) (?:current )?plan)\b|แผนคอนเทนต์|แผนรายสัปดาห์|แผนที่บันทึก/i;
 const JOB_WORDS = /job|jobs|queue|คิว|งานเก็บข้อมูล/i;
 const ITEMS_WORDS =
   /collected|records?|items?|sources?|changed|anything new|how many .*saved|รายการที่เก็บ|ข่าวที่เก็บ|เก็บไว้กี่|เปลี่ยน|อัปเดตใหม่|แหล่งข่าว/i;
@@ -201,6 +220,41 @@ export function wantsWebOptOut(message: string): boolean {
   );
 }
 
+export function asksForAccountSubscription(message: string): boolean {
+  return /\b(?:subscription|billing plan|account plan|paid tier)\b|\b(?:which|what) plan\b.*\b(?:this account|my account|our account)\b|แพ็กเกจ/i.test(
+    message,
+  );
+}
+
+export function isPublicOfferComparison(message: string): boolean {
+  const comparison =
+    /\b(compare|versus|vs|difference|cheaper|less than|costs? less|lower price)\b|เปรียบเทียบ|ถูกกว่า|ต่างกัน/i;
+  const offer = /\b(lunch|offer|promo(?:tion)?|deal|menu|price)\b|มื้อกลางวัน|โปรโม|ข้อเสนอ|ราคา/i;
+  const publicSide =
+    /\b(nearby|near me|competitors?|public|external|other restaurants?)\b|ใกล้|คู่แข่ง|สาธารณะ|จากภายนอก/i;
+  return (
+    comparison.test(message) &&
+    offer.test(message) &&
+    (publicSide.test(message) ||
+      Boolean(buildPublicSearchQuery(message) && PRIVATE_CLAUSE.test(message)))
+  );
+}
+
+export function needsCurrentPublicFacts(message: string): boolean {
+  return /\b(current|currently|today|this week|latest|now|still|yesterday|valid|open right now|available|in effect|right now|tomorrow)\b|วันนี้|ตอนนี้|ปัจจุบัน|สัปดาห์นี้|ล่าสุด|ยังเปิด|มีผล|พรุ่งนี้/i.test(
+    message,
+  );
+}
+
+export function asksForPracticalGuidance(message: string): boolean {
+  return (
+    !needsCurrentPublicFacts(message) &&
+    /\b(?:how can|how do|ways to|tips (?:for|to)|ideas (?:for|to)|strategy (?:for|to)|advice on)\b.{0,100}\b(?:reach|attract|engage|market to|promote|build awareness|retain|find new customers)\b|(?:ทำอย่างไร|ยังไง|วิธี|ไอเดีย|แนะนำ).{0,60}(?:เข้าถึงลูกค้า|หาลูกค้า|โปรโมตร้าน)/i.test(
+      message,
+    )
+  );
+}
+
 /** True when the turn asks about private account state, subscription, quota, or saved workspace records. */
 export function isPrivateAccountOrWorkspaceQuestion(message: string): boolean {
   const trimmed = message.trim();
@@ -239,6 +293,7 @@ export type ModelSearchDecision = {
   publicQuery: string | null;
   clarification: string | null;
   malformed?: boolean;
+  timeout?: boolean;
 };
 
 /**
@@ -267,8 +322,15 @@ Latest user message:
 ${input.message}`;
   try {
     const res = await callModel(prompt, { timeoutMs: 6_000, maxOutputTokens: 512 });
-    if (!res.ok)
-      return { needsWeb: false, publicQuery: null, clarification: null, malformed: true };
+    if (!res.ok) {
+      return {
+        needsWeb: false,
+        publicQuery: null,
+        clarification: null,
+        malformed: true,
+        timeout: res.code === "network_error" && /timeout|abort/i.test(res.message),
+      };
+    }
     const parsed = JSON.parse(res.text) as {
       needsWeb?: unknown;
       publicQuery?: unknown;
@@ -283,7 +345,7 @@ ${input.message}`;
       typeof parsed.clarification === "string" && parsed.clarification.trim()
         ? parsed.clarification.trim().slice(0, 240)
         : null;
-    return { needsWeb: Boolean(safeQuery), publicQuery: safeQuery, clarification };
+    return { needsWeb: parsed.needsWeb, publicQuery: safeQuery, clarification };
   } catch {
     return { needsWeb: false, publicQuery: null, clarification: null, malformed: true };
   }
@@ -297,7 +359,7 @@ export function isNavigationIntent(message: string): boolean {
 /** Rail reports collected raw data only; goals and forecasts get a fixed boundary reply. */
 export function isGoalOrPredictionQuestion(message: string): boolean {
   const english =
-    /\b(goals?|targets?|predict|prediction|forecast|forecasted|projected|will .{0,40}(grow|rise|fall|drop|increase|decrease)|met|achieve|reach)\b/i.test(
+    /\b(?:goals?|targets?|predict|prediction|forecast|forecasted|projected|will .{0,40}(?:grow|rise|fall|drop|increase|decrease))\b|\b(?:set|met|meet|hit|achieve|reach)\b.{0,32}\b(?:goals?|targets?)\b/i.test(
       message,
     );
   const thai = /เป้าหมาย|คาดการณ์|พยากรณ์|คาดว่า|จะ(ขึ้น|ลง|โต|เพิ่ม|ลด)|บรรลุ/i.test(message);
