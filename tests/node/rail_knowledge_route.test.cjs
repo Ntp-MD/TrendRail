@@ -148,12 +148,17 @@ test("knowledge flag defaults off and supports an owner/admin canary", () => {
   }
 });
 
-test("phase-one handler excludes private knowledge retrieval while config and UI stay wired", () => {
+test("prod handler wires scoped private knowledge while config and UI stay wired", () => {
   const handler = fs.readFileSync(path.join(WEB, "lib/rail/handler.ts"), "utf8");
   const config = fs.readFileSync(path.join(WEB, "lib/rail/knowledge-config.ts"), "utf8");
   const ui = fs.readFileSync(path.join(WEB, "components/rail/rail-chat.tsx"), "utf8");
   assert.match(config, /RAIL_KNOWLEDGE_ENABLED/);
-  assert.doesNotMatch(handler, /readWorkspaceFacts|createRailKnowledgeRuntime/);
+  assert.match(handler, /readWorkspaceFacts/);
+  assert.match(handler, /createRailKnowledgeRuntime/);
+  assert.match(handler, /session\.role !== "viewer"/);
+  assert.match(handler, /privateEvidence\.length/);
+  assert.match(handler, /!privateEvidence\.length && !optOut/);
+  assert.doesNotMatch(handler, /memoryEvidence/);
   assert.match(handler, /operation: "model"/);
   assert.match(handler, /operation: "web"/);
   assert.match(ui, /event\.type === "knowledge"/);

@@ -1,6 +1,6 @@
 import "server-only";
 
-import { callServerSenseNova } from "@/lib/ai/adapters/sensenova-server";
+import { callServerLlm } from "@/lib/ai/adapters/server";
 import type {
   RailClaimCitation,
   RailVerificationIssueCode,
@@ -8,7 +8,7 @@ import type {
 } from "./contracts";
 import type { RailEvidence, RailRetrievalScope } from "./knowledge-types";
 
-type VerifierCall = typeof callServerSenseNova;
+type VerifierCall = typeof callServerLlm;
 
 const ISSUE_CODES = new Set<RailVerificationIssueCode>([
   "unsupported_claim",
@@ -77,7 +77,7 @@ function parseResult(text: string, evidence: RailEvidence[]): RailVerificationRe
   return { ok: false, issues };
 }
 
-export function createRailVerifier(call: VerifierCall = callServerSenseNova) {
+export function createRailVerifier(call: VerifierCall = callServerLlm) {
   return {
     async verify(
       input: {

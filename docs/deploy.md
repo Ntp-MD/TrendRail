@@ -9,8 +9,8 @@ The cloud collector’s function configuration lives in `apps/web/vercel.json`.
   data. Supabase SSR login plus owner/workspace gate. The only writable variant.
 - **mockup** — `https://trendrail-mockup.vercel.app`, `APP_VARIANT=mockup`. Serves `/live/*` from
   committed fixtures. No login, no Supabase. Writes blocked by `assertWritable()`.
-- **live** — `https://trendrail-live.vercel.app`, `APP_VARIANT=live`. Retired notice at `/retired`.
-  No auth when retired, read-only otherwise, non-GET/HEAD gets 403 in rollback.
+
+The live variant is no longer deployed. Its code path remains retired by default.
 
 `apps/web/lib/variant.ts`: `isWritable()` is true only for prod. `assertWritable()` throws
 `Read-only deployment: writes are disabled`.
@@ -20,7 +20,7 @@ The cloud collector’s function configuration lives in `apps/web/vercel.json`.
 
 - **mockup**: every data function returns fixture data, so nothing reaches Supabase. `/api/*`,
   `/share*`, and `/join*` redirect to `/`. No login.
-- **live**: `LIVE_RETIRED=1` sends everything except `/retired` and `/api/health` to `/retired`.
+- **live** (no deployment): `LIVE_RETIRED=1` sends everything except `/retired` and `/api/health` to `/retired`.
   Keep `/api/health` green. Rollback (`LIVE_RETIRED!=1`) sends `/` to `/live`, blocks writes with
   403, gates `/live/settings*`, `/live/trash*`, edit and share routes, and uses live read views via
   `LIVE_READ_ANON`.
@@ -53,9 +53,9 @@ CI has no deploy step. Vercel deploys from git pushes directly.
 ## Git push deploys
 
 - GitHub remote: `https://github.com/Ntp-MD/TrendRail.git`; Vercel team `ntpsrms-projects`.
-- Three Vercel projects connect to that repository: `trendrail`, `trendrail-mockup`, and
-  `trendrail-live`. Each has production deployments with `githubCommitRef: main`.
-- A push to `main` starts a production deployment on all three projects. There is no preview gate.
+- Two Vercel projects connect to that repository: `trendrail` and `trendrail-mockup`. Each has
+  production deployments with `githubCommitRef: main`.
+- A push to `main` starts a production deployment on both projects. There is no preview gate.
   Push to a non-`main` branch first if you want preview deployments before production.
 - GitHub Actions workflows are disabled/removed; run checks locally before pushing to `main`.
 - The Vercel CLI is authenticated as `ntp-md` locally. `vercel whoami` and
@@ -66,10 +66,14 @@ Check the chain before and after a push:
 - `git status -sb` — uncommitted changes; nothing here reaches GitHub.
 - `git log origin/main..HEAD` — commits that exist locally but have not been pushed.
 - `git push origin main`
-- `vercel ls trendrail --format json` — repeat for `trendrail-mockup` and `trendrail-live`. The
+- `vercel ls trendrail --format json` — repeat for `trendrail-mockup`. The
   newest deployment should carry `githubCommitRef: main` and the pushed commit sha.
+- Before the push: show the diff and local check results to the owner and wait for explicit
+  approval. No CI or Vercel gate enforces this step.
+- After the push: `python scripts/check_health.py` and smoke-test the affected routes in prod
+  and mockup.
 
-Never force-push. Keep secrets out of commits. The three deployments share one UI but hold separate
+Never force-push. Keep secrets out of commits. The two deployments share one UI but hold separate
 environment settings in the Vercel dashboard.
 
 ## Local development
@@ -121,7 +125,7 @@ Supabase and auth:
 - `NEXT_PUBLIC_SUPABASE_ANON_KEY` — empty; public, anon/publishable only
 - `NEXT_PUBLIC_SITE_URL` — `http://localhost:3000`; prod uses `https://trendrail.vercel.app`
 - `GOOGLE_LOGIN_ENABLED` — `0`, button visible but disabled
-- `LIVE_RETIRED` — `1`, set on the live deployment only
+- `LIVE_RETIRED` — `1`, set on the retired live code path only
 - `LIVE_READ_ANON` — `0`, rollback only
 
 Supabase Auth must allow new users (needed by invite OTP), have SMTP configured, and allow
@@ -291,11 +295,11 @@ SmartScreen, upgrade and uninstall checks. See the
 `Cache-Control: public, s-maxage=30, stale-while-revalidate=60`.
 
 - `ok:true` with counts `{active, archived, trash}` from `countItems`, proving Supabase connectivity
-- `worker: {lastSeen, stale}` on prod and mockup; `worker: null` on live
+- `worker: {lastSeen, stale}` on prod and mockup; `worker: null` when the live variant is served
 - stale threshold: 5 minutes without a `worker_status.last_seen` heartbeat
 - `ok:false` with status 500 on any error, plus an `event:"health_failed"` log
 
-`scripts/check_health.py` checks prod and live (`HEALTH_URLS` overrides; mockup is not checked). A
+`scripts/check_health.py` checks prod (`HEALTH_URLS` overrides; mockup is not checked). A
 failed fetch or `ok:false` fails the check. Missing or stale worker status is only a warning, since
 the workers run on the owner's PC and may be offline.
 

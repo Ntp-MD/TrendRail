@@ -60,7 +60,7 @@
 
 - Only prod is writable. Mockup blocks writes and never opens Supabase. Live is retired except `/api/health`; rollback mode is read-only.
 - The mockup uses fixed fixtures generated from a read-only snapshot; do not hand-edit the generated section.
-- A push to `main` deploys all three Vercel projects; CI does not gate deployment.
+- A push to `main` deploys both Vercel projects; CI does not gate deployment.
 
 ## Data and security
 

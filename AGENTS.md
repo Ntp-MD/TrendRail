@@ -17,6 +17,15 @@ Run Mockup and Local Prod as separate processes on their own ports—both can ru
 - **Local Prod (`http://localhost:3001` / `http://127.0.0.1:3001`):** Run via `npm run dev:prod -- 3001`. Uses root `.env.local`, production authentication, and the same database as `https://trendrail.vercel.app/`. Use this for development and manual testing, with owner approval before any DB write.
 - **Supabase setup:** Supabase Auth redirect URLs must match the exact host—allow `http://localhost:3001/auth/callback` and, if accessed by IP, `http://127.0.0.1:3001/auth/callback`. Supabase CLI may be used to integrate SQL for features.
 
+**Feature sequence, in order:**
+
+1. Implement on `main` in one local change that includes the mockup fixture and page selector plus tests. Fixture updates belong to the feature change, not a later sync.
+2. Review in the mockup on port 3000; run `npm run audit:mockup` and check both languages.
+3. Verify in local prod on port 3001 with read-only checks first; get owner approval before any database write.
+4. Run the checks in section 7 for everything the change touches.
+5. Show the diff and check results to the owner and wait for explicit approval to push. No CI or Vercel gate enforces this; a push to `main` deploys prod and mockup immediately.
+6. After the push, run `python scripts/check_health.py` and smoke-test the affected routes in both deployed variants.
+
 ## 3. Product & UX Design Principles
 
 Design for busy SMB owners and small teams with little time to gather business information. Judge every feature by how much work it saves them on a specific question.

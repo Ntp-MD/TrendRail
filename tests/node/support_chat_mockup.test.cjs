@@ -274,7 +274,7 @@ test("the production stream boundary validates, limits, and stays guest-safe", (
   assert.match(handler, /encodeSseEvent/);
   assert.match(handler, /assessRailRequest/);
   assert.match(handler, /buildPublicSearchQuery/);
-  assert.match(handler, /callServerSenseNovaStream/);
+  assert.match(handler, /callServerLlmStream/);
   assert.match(handler, /appVariant\(\)/);
   assert.match(handler, /401/);
   assert.doesNotMatch(handler, /SUPABASE_SERVICE_ROLE_KEY|SENSENOVA_API_KEY/);

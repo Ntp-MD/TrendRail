@@ -29,7 +29,7 @@ The pieces:
 and mockup: overview, items, ads, archive, ideas, sources, terms, plan, settings, trash, and share.
 Auth routes, `/retired`, `/privacy`, read-only `share/[token]`, and health/job/export API routes sit
 alongside it. `app/page.tsx` is the public landing dashboard for the default prod build; in mockup
-and live it redirects to `/live`.
+and the retired live code path it redirects to `/live`.
 
 `apps/web/proxy.ts` is the request gate. It selects the variant from `APP_VARIANT`, adds a request
 id to every response, and applies the rules for each deployment:
@@ -38,8 +38,9 @@ id to every response, and applies the rules for each deployment:
   membership; failures close to 503, 401, or 403. `/api/health` and `/api/share*` are exempt.
 - mockup serves `/live/*` from fixtures with no login and no Supabase; write and export paths are
   blocked.
-- live is retired by default: `LIVE_RETIRED=1` redirects everything except `/retired` and
-  `/api/health`. Rollback mode is read-only and uses anon read views.
+- live is no longer deployed. The retained code path is retired by default: `LIVE_RETIRED=1`
+  redirects everything except `/retired` and `/api/health`. Rollback mode is read-only and
+  uses anon read views.
 
 `apps/web/lib/` holds the layers behind the routes. `data/` reads and writes items, counts, jobs,
 sources, usage, and analysis; `supabase/` provides the server-only admin client and the SSR auth

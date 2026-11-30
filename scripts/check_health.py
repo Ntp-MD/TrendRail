@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Fail when deployed health endpoints are down, unhealthy, or the worker is stale.
 
-Run manually to verify live deployments. Override targets with HEALTH_URLS
+Run manually to verify deployed health endpoints. Override targets with HEALTH_URLS
 (comma-separated) for local testing.
 """
 
@@ -12,9 +12,7 @@ import os
 import sys
 import urllib.request
 
-DEFAULT_URLS = (
-    "https://trendrail.vercel.app/api/health,https://trendrail-live.vercel.app/api/health"
-)
+DEFAULT_URLS = "https://trendrail.vercel.app/api/health"
 
 
 def check(url: str) -> None:

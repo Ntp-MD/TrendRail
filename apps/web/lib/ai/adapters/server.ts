@@ -8,8 +8,10 @@ import {
 } from "@/lib/ai/adapters/gemini-server";
 import {
   callServerSenseNova,
+  callServerSenseNovaStream,
   hasServerSenseNovaKey,
   type SenseNovaCallErrorCode,
+  type SenseNovaUsage,
   serverSenseNovaModel,
 } from "@/lib/ai/adapters/sensenova-server";
 
@@ -78,5 +80,51 @@ export async function callServerLlm(
     return { ...res, provider: "gemini" };
   }
   const res = await callServerSenseNova(prompt, options);
+  return { ...res, provider: "sensenova" };
+}
+
+export type ServerLlmChatMessage = {
+  role: "system" | "user" | "assistant";
+  content: string;
+};
+
+export type ServerLlmStreamResult =
+  | { ok: true; text: string; provider: ServerLlmProvider; model: string; usage?: SenseNovaUsage }
+  | {
+      ok: false;
+      code: ServerLlmErrorCode;
+      status?: number;
+      provider: ServerLlmProvider;
+      model: string;
+      message: string;
+    };
+
+function messagesToPrompt(messages: ServerLlmChatMessage[]): string {
+  return messages.map((message) => `${message.role.toUpperCase()}: ${message.content}`).join("\n\n");
+}
+
+/**
+ * Provider-agnostic streaming dispatch. SenseNova streams tokens. Gemini has no streaming
+ * adapter yet, so it is called once and the complete reply is delivered as one delta.
+ */
+export async function callServerLlmStream(
+  messages: ServerLlmChatMessage[],
+  options: {
+    temperature?: number;
+    maxOutputTokens?: number;
+    timeoutMs?: number;
+    model?: string;
+    signal?: AbortSignal;
+    reasoningEffort?: "low" | "medium" | "high";
+    onDelta?: (text: string) => void;
+  } = {},
+): Promise<ServerLlmStreamResult> {
+  const provider = activeServerLlmProvider();
+  if (provider === "gemini") {
+    const res = await callServerLlm(messagesToPrompt(messages), options);
+    if (res.ok) options.onDelta?.(res.text);
+    return { ...res, provider: "gemini" };
+  }
+  const res = await callServerSenseNovaStream(messages, options);
   return { ...res, provider: "sensenova" };
 }

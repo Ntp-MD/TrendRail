@@ -43,7 +43,7 @@ const evidence = [
 
 function verifierWith(call) {
   return loadTs("lib/rail/verifier.ts", {
-    "@/lib/ai/adapters/sensenova-server": { callServerSenseNova: call },
+    "@/lib/ai/adapters/server": { callServerLlm: call },
   });
 }
 

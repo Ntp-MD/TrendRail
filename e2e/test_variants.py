@@ -1,4 +1,4 @@
-"""E2E smoke tests for the three deployed Vercel variants.
+"""E2E smoke tests for the two deployed Vercel variants.
 
 Read-only tests run against the public URLs and are safe for CI. The prod write
 test creates one disposable item (unique keyword/title/URL) and deletes it from
@@ -13,7 +13,6 @@ from urllib.parse import quote, urlparse
 from playwright.sync_api import expect, sync_playwright
 
 MOCKUP_URL = os.environ.get("E2E_MOCKUP_URL", "https://trendrail-mockup.vercel.app").rstrip("/")
-LIVE_URL = os.environ.get("E2E_LIVE_URL", "https://trendrail-live.vercel.app").rstrip("/")
 PROD_URL = os.environ.get("E2E_PROD_URL", "https://trendrail.vercel.app").rstrip("/")
 PROD_EMAIL = os.environ.get("E2E_PROD_EMAIL")
 PROD_PASSWORD = os.environ.get("E2E_PROD_PASSWORD")
@@ -171,30 +170,6 @@ class ReadOnlyTests(BrowserCase):
                 for method, url in requests
                 if method == "POST" or "supabase.co" in url or "/api/" in url
             ]
-        )
-
-    def test_live_is_retired(self):
-        # Phase 5 retiral: the live project no longer serves workspace data or share links.
-        for path in ("/", "/live", "/live/settings", "/share/example", "/join/example"):
-            response = self.page.goto(f"{LIVE_URL}{path}", wait_until="domcontentloaded")
-            self.assertEqual(response.status, 200)
-            self.assertEqual(self.path(), "/retired", path)
-            expect(self.page.locator("body")).to_contain_text(
-                "หน้า public summary แบบเดิมปิดให้บริการแล้ว"
-            )
-
-    def test_live_health_stays_green(self):
-        response = self.context.request.get(f"{LIVE_URL}/api/health")
-        self.assertEqual(response.status, 200)
-
-    def test_live_post_redirects_to_retired(self):
-        response = self.context.request.post(
-            f"{LIVE_URL}/live/items",
-            form={"keyword": "e2e-read-only"},
-        )
-        self.assertTrue(
-            response.url.endswith("/retired") or response.status in (200, 307),
-            f"unexpected live POST result: {response.status} {response.url}",
         )
 
     def test_prod_public_routes(self):

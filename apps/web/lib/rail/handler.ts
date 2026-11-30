@@ -2,7 +2,15 @@ import "server-only";
 
 import { NextResponse } from "next/server";
 
-import { callServerSenseNova, callServerSenseNovaStream } from "@/lib/ai/adapters/sensenova-server";
+import { callServerLlm, callServerLlmStream } from "@/lib/ai/adapters/server";
+import { railKnowledgeEnabled } from "@/lib/rail/knowledge-config";
+import { createRailKnowledgeRuntime } from "@/lib/rail/knowledge-runtime";
+import type {
+  RailEvidence,
+  RailRetrievalScope,
+  RailToolName,
+} from "@/lib/rail/knowledge-types";
+import { readWorkspaceFacts, type RailTopic } from "@/lib/rail/readers";
 import { resolveStaticInquiry, StaticInquiryCache, type StaticInquiryHit } from "@/lib/rail/cache";
 import {
   detectMessageLanguage,
@@ -10,6 +18,7 @@ import {
   isRailPause,
   type RailAction,
   type RailChatEvent,
+  type RailEvidenceView,
   type RailTurn,
   scopeKey,
   validateChatRequest,
@@ -68,11 +77,20 @@ const STATUS_COPY = {
 export type SupportChatDeps = {
   appVariant: typeof appVariant;
   resolveSession: typeof resolveRailSession;
-  callModel: typeof callServerSenseNova;
-  callModelStream: typeof callServerSenseNovaStream;
+  callModel: typeof callServerLlm;
+  callModelStream: typeof callServerLlmStream;
   searchWeb: typeof searchPublicWeb;
   recordUsage: typeof recordRailUsage;
   screenRequest?: RailSafetyScreener;
+  knowledgeEnabled: typeof railKnowledgeEnabled;
+  prepareKnowledge: (input: {
+    message: string;
+    scope: RailRetrievalScope;
+    lang: "th" | "en";
+    topics: string[];
+    signal?: AbortSignal;
+  }) => Promise<RailPrivatePreparation>;
+  readFacts: typeof readWorkspaceFacts;
 };
 
 function jsonError(
@@ -168,16 +186,40 @@ function privateBoundaryText(
     : `Chat cannot read saved workspace records or sales in this phase — you can inspect them at ${href}`;
 }
 
+function toEvidenceView(evidence: RailEvidence): RailEvidenceView {
+  return {
+    id: evidence.id,
+    sourceId: evidence.sourceId,
+    kind: evidence.kind,
+    title: evidence.title,
+    url: evidence.url,
+    checkedAt: evidence.checkedAt,
+    excerpt: evidence.content.slice(0, 240),
+  };
+}
+
+export type RailPrivatePreparation = {
+  evidence: RailEvidence[];
+  toolEvents: Array<{ tool: RailToolName; ok: boolean; evidenceIds: string[]; code?: string }>;
+};
+
 export function createSupportChatHandler(
   overrides: Partial<SupportChatDeps> = {},
 ): (request: Request) => Promise<Response> {
+  const knowledgeRuntime = createRailKnowledgeRuntime();
   const deps: SupportChatDeps = {
     appVariant,
     resolveSession: resolveRailSession,
-    callModel: callServerSenseNova,
-    callModelStream: callServerSenseNovaStream,
+    callModel: callServerLlm,
+    callModelStream: callServerLlmStream,
     searchWeb: searchPublicWeb,
     recordUsage: recordRailUsage,
+    knowledgeEnabled: railKnowledgeEnabled,
+    prepareKnowledge: async (input) => {
+      const prepared = await knowledgeRuntime.prepare(input);
+      return { evidence: prepared.evidence, toolEvents: prepared.toolEvents };
+    },
+    readFacts: readWorkspaceFacts,
     ...overrides,
   };
 
@@ -445,26 +487,72 @@ export function createSupportChatHandler(
             return;
           }
 
-          // Stage 6: Phase-one boundary for private account / subscription / workspace records (0 web calls).
+          // Stage 6: private answers only for a verified, non-viewer member in prod.
+          let privateEvidence: RailEvidence[] = [];
+          let privateFacts: Awaited<ReturnType<typeof readWorkspaceFacts>> | undefined;
+          let privateScope: RailRetrievalScope | null = null;
           if (isPrivateAccountOrWorkspaceQuestion(activeMessage)) {
-            const dest = privateBoundaryDestination(activeMessage);
-            send({
-              type: "delta",
-              text: `${mixedPrefix}${privateBoundaryText(dest.topic, dest.href, lang)}`,
+            const eligible =
+              deps.appVariant() === "prod" &&
+              session.mode === "member" &&
+              session.workspaceId !== null &&
+              session.role !== null &&
+              session.role !== "viewer" &&
+              deps.knowledgeEnabled({ accountId: session.accountId, role: session.role });
+            if (!eligible) {
+              const dest = privateBoundaryDestination(activeMessage);
+              send({
+                type: "delta",
+                text: `${mixedPrefix}${privateBoundaryText(dest.topic, dest.href, lang)}`,
+              });
+              send({
+                type: "actions",
+                actions: [
+                  {
+                    kind: "link",
+                    labelTh: dest.labelTh,
+                    labelEn: dest.labelEn,
+                    href: dest.href,
+                  },
+                ],
+              });
+              send({ type: "done" });
+              return;
+            }
+
+            privateScope = {
+              mode: "member",
+              workspaceId: session.workspaceId,
+              accountId: session.accountId,
+              role: session.role as RailRetrievalScope["role"],
+            };
+            const topics: RailTopic[] = [];
+            const prepared = await deps.prepareKnowledge({
+              message: activeMessage,
+              scope: privateScope,
+              lang,
+              topics,
+              signal: request.signal,
             });
-            send({
-              type: "actions",
-              actions: [
-                {
-                  kind: "link",
-                  labelTh: dest.labelTh,
-                  labelEn: dest.labelEn,
-                  href: dest.href,
-                },
-              ],
-            });
-            send({ type: "done" });
-            return;
+            for (const toolEvent of prepared.toolEvents) {
+              send({ type: "tool_result", ...toolEvent });
+            }
+            privateEvidence = prepared.evidence.filter(
+              (item) => !item.workspaceId || item.workspaceId === privateScope?.workspaceId,
+            );
+            privateFacts = await deps.readFacts(topics);
+            if (!privateEvidence.length) {
+              send({
+                type: "delta",
+                text:
+                  lang === "th"
+                    ? "ยังไม่พบข้อมูลในพื้นที่ทำงานที่ใช้ยืนยันคำตอบนี้ได้ครับ"
+                    : "I could not find workspace evidence to support an answer.",
+              });
+              send({ type: "done" });
+              return;
+            }
+            send({ type: "knowledge", evidence: privateEvidence.map(toEvidenceView) });
           }
 
           // Stage 7: Passive public web decision (0 private reads, 0 memory/doc reads, max 1 web call).
@@ -476,7 +564,7 @@ export function createSupportChatHandler(
 
           let searchQuery: string | null = null;
           let modelClarification: string | null = null;
-          if (!optOut && !writing && !arithmeticOnly) {
+          if (!privateEvidence.length && !optOut && !writing && !arithmeticOnly) {
             if (intent.wantsWeb) {
               searchQuery = buildPublicSearchQuery(activeMessage);
             } else if (intent.kind !== "general" || /\?/.test(activeMessage)) {
@@ -546,6 +634,8 @@ export function createSupportChatHandler(
               mode: member ? "member" : "guest",
               lang,
               workspaceName: null,
+              facts: privateFacts,
+              evidence: privateEvidence.length ? privateEvidence : undefined,
               sources: screenedSources.length ? screenedSources : undefined,
             },
             checked.history as RailTurn[],
@@ -568,7 +658,8 @@ export function createSupportChatHandler(
             return;
           }
 
-          const bufferForSafety = writing || Boolean(searchQuery) || mixedPrefix.length > 0;
+          const bufferForSafety =
+            writing || Boolean(searchQuery) || mixedPrefix.length > 0 || privateEvidence.length > 0;
           const modelStartedAt = Date.now();
           const result = await deps.callModelStream(messages, {
             temperature: 0.45,
@@ -608,25 +699,32 @@ export function createSupportChatHandler(
             }),
           ]);
 
-          if (searchQuery) {
+          if (searchQuery || privateEvidence.length) {
             if (request.signal.aborted) return;
             const screened = screenOutgoingReply(result.text);
+            const evidence: RailEvidence[] = privateEvidence.length
+              ? privateEvidence
+              : screenedSources.map((source, index) => ({
+                  id: `W${index + 1}`,
+                  kind: "web" as const,
+                  sourceId: source.domain,
+                  title: source.title,
+                  content: source.excerpt ?? "",
+                  publishedAt: source.published,
+                  checkedAt: source.checkedAt,
+                }));
+            const verifyScope: RailRetrievalScope =
+              privateEvidence.length && privateScope
+                ? privateScope
+                : { mode: "guest", workspaceId: null, accountId: null, role: "viewer" };
             const verified =
               screened.ok && screened.text.length <= 12_000
                 ? await createRailVerifier(deps.callModel)
                     .verify({
                       answer: screened.text,
                       question: activeMessage,
-                      evidence: screenedSources.map((source, index) => ({
-                        id: `W${index + 1}`,
-                        kind: "web",
-                        sourceId: source.domain,
-                        title: source.title,
-                        content: source.excerpt ?? "",
-                        publishedAt: source.published,
-                        checkedAt: source.checkedAt,
-                      })),
-                      scope: { mode: "guest", workspaceId: null, accountId: null, role: "viewer" },
+                      evidence,
+                      scope: verifyScope,
                       lang,
                       signal: request.signal,
                       timeoutMs: 8_000,
@@ -640,13 +738,14 @@ export function createSupportChatHandler(
                 type: "delta",
                 text:
                   lang === "th"
-                    ? "หลักฐานเว็บที่พบยังยืนยันคำตอบนี้ไม่ได้ครับ"
-                    : "The available web evidence did not support a verified answer.",
+                    ? "หลักฐานที่พบยังยืนยันคำตอบนี้ไม่ได้ครับ"
+                    : "The available evidence did not support a verified answer.",
               });
               send({ type: "done" });
               return;
             }
             send({ type: "verification", status: "verified" });
+            send({ type: "citations", citations: verified.citations });
           }
 
           if (writing) {

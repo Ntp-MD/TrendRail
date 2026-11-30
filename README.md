@@ -29,7 +29,6 @@ Ask the owner for environment values. Do not commit `.env.local`.
 
 - prod — `https://trendrail.vercel.app` — data and writes, login required.
 - mockup — `https://trendrail-mockup.vercel.app` — fixtures only, no login.
-- live — `https://trendrail-live.vercel.app` — retired; redirects to `/retired` while `/api/health` stays available.
 
 Details: [docs/deploy.md](docs/deploy.md).
 

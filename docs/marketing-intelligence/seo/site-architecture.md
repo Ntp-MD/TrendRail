@@ -7,7 +7,6 @@
 - `trendrail.vercel.app/` → app login (rewrite to `/live`, auth redirect).
 - `/login`, `/join/*`, `/privacy`, `/share/[token]`, `/retired`, `/api/*`.
 - `trendrail-mockup.vercel.app` → fixture dashboard, no login.
-- `trendrail-live.vercel.app` → retired.
 - No marketing pages, blog, pricing, docs, or sitemap.
 
 ## Recommended architecture (minimum viable)

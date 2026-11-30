@@ -1,6 +1,6 @@
 import "server-only";
 
-import { callServerSenseNova } from "@/lib/ai/adapters/sensenova-server";
+import { callServerLlm } from "@/lib/ai/adapters/server";
 import type { RailTurn, RailWebSource } from "@/lib/rail/contracts";
 import {
   isRailNavigationQuestion,
@@ -248,7 +248,7 @@ export type ModelSearchDecision = {
  */
 export async function decidePublicSearchWithModel(
   input: { message: string; history: RailTurn[]; lang: "th" | "en" },
-  callModel: typeof callServerSenseNova = callServerSenseNova,
+  callModel: typeof callServerLlm = callServerLlm,
 ): Promise<ModelSearchDecision> {
   const recent = input.history
     .slice(-4)

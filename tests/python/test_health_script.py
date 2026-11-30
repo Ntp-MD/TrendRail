@@ -15,7 +15,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "backend"))
 from scripts import check_health  # noqa: E402
 
 PROD = "https://trendrail.vercel.app/api/health"
-LIVE = "https://trendrail-live.vercel.app/api/health"
+OTHER = "https://example.com/api/health"
 
 
 def payload(ok=True, worker=None):
@@ -43,8 +43,8 @@ class HealthScriptTests(unittest.TestCase):
         out = self.run_check(PROD, payload(worker=None))
         self.assertIn("warning", out)
 
-    def test_live_without_worker_is_fine(self):
-        out = self.run_check(LIVE, payload(worker=None))
+    def test_non_prod_without_worker_is_fine(self):
+        out = self.run_check(OTHER, payload(worker=None))
         self.assertNotIn("warning", out)
 
     def test_ok_false_still_fails(self):
