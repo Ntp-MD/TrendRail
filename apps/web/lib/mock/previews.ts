@@ -19,7 +19,11 @@ import {
 } from "@/lib/ai/contracts";
 import type { AnalysisDocument } from "@/lib/analysis/document";
 import type { MarketBriefResult } from "@/lib/data/market-brief-runs";
-import type { MonitorPreviewFixture } from "@/lib/monitor/preview-model";
+import type {
+  BilingualText,
+  MonitorObservation,
+  MonitorPreviewFixture,
+} from "@/lib/monitor/preview-model";
 
 /* ------------------------------------------------------------------ */
 /* AI fixtures (Phase 1) — hand-maintained. NOT part of the generated  */
@@ -803,6 +807,163 @@ export const MOCK_PRICE_MONITOR: MonitorPreviewFixture = {
     menuId: "siam-bento",
     queuedAt: "2026-11-27T15:40:00Z",
     requestedBy: { th: "เจ้าของพื้นที่ทำงาน", en: "Workspace owner" },
+  },
+};
+
+/* ------------------------------------------------------------------ */
+/* Overview known-URL pilot walkthrough fixture (mockup only).        */
+/* Distinct from MOCK_PRICE_MONITOR (THB 99 -> THB 89 stays intact).  */
+/* ------------------------------------------------------------------ */
+
+export type OverviewWalkthroughFixture = {
+  sampleLink: string;
+  sampleDescription: BilingualText;
+  unsureAnswer: BilingualText;
+  marketPosition: BilingualText;
+  inScopeSources: ("web" | "gnews" | "youtube")[];
+  excludedScopeNote: BilingualText;
+  competitor: {
+    id: string;
+    name: BilingualText;
+    menuUrl: string;
+    offerName: BilingualText;
+    portion: BilingualText;
+    reason: BilingualText;
+    discoveryTitle: BilingualText;
+    discoveryExcerpt: BilingualText;
+    discoveryObservedAt: string;
+    discoveryEvidenceId: string;
+  };
+  suggestedNextAction: BilingualText;
+  observations: {
+    baseline: MonitorObservation;
+    changed: MonitorObservation;
+    unchanged: MonitorObservation;
+    failed: MonitorObservation;
+  };
+};
+
+/** Fixed offline walkthrough fixture for Overview: unsure owner -> known URL THB 99 -> THB 119. */
+export const MOCK_OVERVIEW_WALKTHROUGH: OverviewWalkthroughFixture = {
+  sampleLink: "https://sakurahouse.example/lunch",
+  sampleDescription: {
+    th: "ข้าวกล่องและเซตอาหารกลางวันวันธรรมดาสำหรับพนักงานออฟฟิศย่านสีลม–สาทร",
+    en: "Weekday bento boxes and lunch sets for office workers in Silom–Sathorn",
+  },
+  unsureAnswer: {
+    th: "ยังไม่แน่ใจ — ช่วยระบุตำแหน่งตลาดและแนะนำคู่แข่งที่เกี่ยวข้อง",
+    en: "I'm unsure — suggest a scoped market position and relevant competitor",
+  },
+  marketPosition: {
+    th: "ตำแหน่งตลาดที่จัดขอบเขต: เซตอาหารกลางวันวันธรรมดาสำหรับพนักงานออฟฟิศย่านสีลม–สาทร ช่วงราคาเปรียบเทียบหลัก THB 99–149 (ค้นหาจากเว็บสาธารณะและ Google News เท่านั้น)",
+    en: "Scoped market position: Weekday office lunch sets in Silom–Sathorn centered in the THB 99–149 band (checked from public web search and Google News only).",
+  },
+  inScopeSources: ["web", "gnews"],
+  excludedScopeNote: {
+    th: "ขอบเขตอัตโนมัติรวมเฉพาะเว็บสาธารณะ Google News และ YouTube สาธารณะ — ไม่ตรวจโพสต์เพจ Facebook และวิดีโอ TikTok",
+    en: "Automatic scope covers public web search, Google News, and public YouTube only — Facebook Page posts and TikTok videos are excluded and not checked.",
+  },
+  competitor: {
+    id: "silom-bento",
+    name: { th: "ครัวเบนโตะสีลม (Silom Bento Kitchen)", en: "Silom Bento Kitchen" },
+    menuUrl: "https://silombento.example/lunch-menu",
+    offerName: {
+      th: "เซตข้าวไก่เทอริยากิมื้อกลางวัน",
+      en: "Weekday Teriyaki Chicken Lunch Set",
+    },
+    portion: { th: "1 กล่อง + ชาเขียว", en: "1 rice box + green tea" },
+    reason: {
+      th: "เหตุผลที่เกี่ยวข้อง: เสิร์ฟเซตอาหารกลางวันวันธรรมดาให้พนักงานออฟฟิศย่านสีลม–สาทรกลุ่มเดียวกัน และมีราคาชุดมาตรฐานทับซ้อนกัน",
+      en: "Why relevant: Serves the same Silom–Sathorn weekday office lunch audience with an overlapping standard lunch-set price band.",
+    },
+    discoveryTitle: {
+      th: "พบหน้าเมนูมื้อกลางวันของ Silom Bento Kitchen ในผลค้นหาสาธารณะ",
+      en: "Public weekday menu page found for Silom Bento Kitchen",
+    },
+    discoveryExcerpt: {
+      th: "ครัวเบนโตะสีลม: เซตข้าวไก่เทอริยากิมื้อกลางวัน (1 กล่อง + ชาเขียว) ราคา THB 99 วันจันทร์–ศุกร์ 11:00–14:00 น.",
+      en: "Silom Bento Kitchen: Weekday Teriyaki Chicken Lunch Set (1 rice box + green tea) — THB 99, Mon–Fri 11:00–14:00.",
+    },
+    discoveryObservedAt: "2026-11-24T04:30:00Z",
+    discoveryEvidenceId: "disc-sbk-20261124",
+  },
+  suggestedNextAction: {
+    th: "ข้อเสนอแนะ: ลองตรวจว่าชุด THB 119 ของคู่แข่งเพิ่มปริมาณหรือเปลี่ยนเครื่องดื่มหรือไม่ แล้วพิจารณาคงราคาชุดหลักของร้านไว้ที่ THB 99 ช่วง 11:00–13:00 น. เพื่อรักษาฐานลูกค้าที่เทียบราคา",
+    en: "Suggested next step: Check whether their THB 119 set added items or upgraded the drink, and consider holding your standard weekday set at THB 99 during 11:00–13:00 to appeal to price-sensitive office buyers.",
+  },
+  observations: {
+    baseline: {
+      checkId: "chk-sbk-01",
+      evidenceId: "snap-sbk-20261124",
+      observedAt: "2026-11-24T04:30:00Z",
+      outcome: "observed",
+      amount: 99,
+      currency: "THB",
+      portion: { th: "1 กล่อง + ชาเขียว", en: "1 rice box + green tea" },
+      sourceUrl: "https://silombento.example/lunch-menu",
+      quote: {
+        th: "เซตข้าวไก่เทอริยากิมื้อกลางวัน (1 กล่อง + ชาเขียว) ราคา THB 99 เฉพาะวันจันทร์–ศุกร์ 11:00–14:00 น.",
+        en: "Weekday Teriyaki Chicken Lunch Set (1 rice box + green tea) — THB 99, Monday–Friday 11:00–14:00.",
+      },
+      note: {
+        th: "บันทึกค่าฐานเริ่มต้น THB 99 สำเร็จเมื่อยืนยัน URL เมนูของคู่แข่ง",
+        en: "Initial THB 99 baseline established when saving the confirmed competitor menu URL.",
+      },
+    },
+    changed: {
+      checkId: "chk-sbk-02",
+      evidenceId: "snap-sbk-20261127",
+      observedAt: "2026-11-27T04:45:00Z",
+      outcome: "observed",
+      amount: 119,
+      currency: "THB",
+      portion: { th: "1 กล่อง + ชาเขียว", en: "1 rice box + green tea" },
+      sourceUrl: "https://silombento.example/lunch-menu",
+      quote: {
+        th: "อัปเดตเมนูมื้อกลางวัน: เซตข้าวไก่เทอริยากิมื้อกลางวัน (1 กล่อง + ชาเขียว) ปรับราคาจาก THB 99 เป็น THB 119 มีผลจันทร์–ศุกร์ 11:00–14:00 น.",
+        en: "Updated lunch menu: Weekday Teriyaki Chicken Lunch Set (1 rice box + green tea) is now THB 119 (up from THB 99), Mon–Fri 11:00–14:00.",
+      },
+      note: {
+        th: "เทียบเมนูเดิมบนหน้าเดียวกัน (THB 99 → THB 119) และข้ามข้อความประกาศวันหยุดที่ส่วนท้ายหน้าเว็บ",
+        en: "Compared the same offer on the saved page (THB 99 → THB 119); unrelated footer holiday notice was ignored.",
+      },
+    },
+    unchanged: {
+      checkId: "chk-sbk-03",
+      evidenceId: "snap-sbk-20261128",
+      observedAt: "2026-11-28T04:45:00Z",
+      outcome: "observed",
+      amount: 119,
+      currency: "THB",
+      portion: { th: "1 กล่อง + ชาเขียว", en: "1 rice box + green tea" },
+      sourceUrl: "https://silombento.example/lunch-menu",
+      quote: {
+        th: "เซตข้าวไก่เทอริยากิมื้อกลางวัน (1 กล่อง + ชาเขียว) ยังคงราคา THB 119",
+        en: "Weekday Teriyaki Chicken Lunch Set (1 rice box + green tea) remains THB 119.",
+      },
+      note: {
+        th: "การตรวจเสร็จสมบูรณ์ — ราคาคงเดิมที่ THB 119 ไม่พบการเปลี่ยนแปลงสำคัญ",
+        en: "Complete check — price stayed at THB 119 with no material change; no new finding raised.",
+      },
+    },
+    failed: {
+      checkId: "chk-sbk-04",
+      evidenceId: "snap-sbk-20261129-err",
+      observedAt: "2026-11-29T04:45:00Z",
+      outcome: "read_failed",
+      amount: null,
+      currency: "THB",
+      portion: { th: "1 กล่อง + ชาเขียว", en: "1 rice box + green tea" },
+      sourceUrl: "https://silombento.example/lunch-menu",
+      quote: {
+        th: "หน้าเมนูแสดงข้อความ 'กำลังปรับปรุงรายการ — สอบถามราคาหน้าร้าน' และไม่พบตัวเลขราคา THB",
+        en: "Menu page displayed 'Menu updating — ask staff in store' with no numeric THB price in the tracked offer.",
+      },
+      note: {
+        th: "เช็กไม่สมบูรณ์ — อ่านราคาใหม่ไม่ได้ จึงคงค่าที่ตรวจสำเร็จล่าสุดไว้ที่ THB 119",
+        en: "Incomplete check — could not read a new price, so the last successful THB 119 value stays visible.",
+      },
+    },
   },
 };
 

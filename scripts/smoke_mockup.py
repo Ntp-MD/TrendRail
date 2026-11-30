@@ -99,6 +99,41 @@ def run(base: str, out: Path) -> list[str]:
         except Exception as exc:  # noqa: BLE001
             errors.append(f"rail: {exc}")
 
+        try:
+            page.goto(base + "/live", wait_until="domcontentloaded")
+            wt = page.locator("#overview-walkthrough")
+            wt.wait_for(state="visible", timeout=10_000)
+            wt.locator('[data-walkthrough="mode-description"]').click()
+            wt.locator('[data-walkthrough="mode-link"]').click()
+            wt.locator('[data-walkthrough="start-continue"]').click()
+            wt.locator('[data-walkthrough="discovery-evidence"] summary').click()
+            if "Silom Bento Kitchen" not in wt.inner_text():
+                errors.append("walkthrough: suggested competitor missing")
+            wt.locator('[data-walkthrough="confirm-url"]').click()
+            if "THB 99" not in wt.locator('[data-walkthrough="last-known-price"]').inner_text():
+                errors.append("walkthrough: THB 99 baseline missing")
+            wt.locator('[data-walkthrough="check-now"]').click()
+            if "THB 119" not in wt.locator('[data-walkthrough="last-known-price"]').inner_text():
+                errors.append("walkthrough: THB 119 finding missing")
+            wt.locator('[data-walkthrough="evidence-disclosure"] summary').click()
+            ev_text = wt.locator('[data-walkthrough="evidence-disclosure"]').inner_text()
+            if "24 Nov 2026" not in ev_text or "27 Nov 2026" not in ev_text:
+                errors.append("walkthrough: dated observations missing from disclosure")
+            wt.locator('[data-walkthrough="check-now"]').click()
+            if "No new finding" not in wt.locator('[data-walkthrough="check-status"]').inner_text():
+                errors.append("walkthrough: unchanged check status missing")
+            wt.locator('[data-walkthrough="simulate-failure"]').click()
+            if (
+                "Incomplete check"
+                not in wt.locator('[data-walkthrough="check-status"]').inner_text()
+            ):
+                errors.append("walkthrough: incomplete check label missing")
+            if "THB 119" not in wt.locator('[data-walkthrough="last-known-price"]').inner_text():
+                errors.append("walkthrough: THB 119 not preserved on failed check")
+            print("ok overview walkthrough")
+        except Exception as exc:  # noqa: BLE001
+            errors.append(f"walkthrough: {exc}")
+
         ctx.close()
         browser.close()
 
