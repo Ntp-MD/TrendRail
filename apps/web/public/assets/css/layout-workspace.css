@@ -476,6 +476,25 @@ body:has(.cookie-notice) .plan-pillars-form .plan-actions { bottom: 72px; }
 @media (max-width: 900px) {
   .term-rank-grid, .plan-steps, .plan-field-grid, .monitor-layout, .brain-mode-grid { grid-template-columns: 1fr; }
   .plan-day { grid-template-columns: 1fr; gap: 2px; }
+  .src-note a,
+  #page-terms .btn,
+  #page-archive .btn,
+  #page-overview .context-bar .btn,
+  #page-terms .term-rank,
+  #page-analysis .selected-evidence-open,
+  #page-settings .mini-btn,
+  #page-settings .queue-results {
+    min-height: 44px;
+  }
+  .src-note a,
+  #page-settings .queue-results {
+    display: inline-flex;
+    align-items: center;
+  }
+  #page-items .chip.qd {
+    min-width: 44px;
+    justify-content: center;
+  }
 }
 @media (max-width: 600px) {
   .metric-grid { grid-template-columns: 1fr; }
