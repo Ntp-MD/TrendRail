@@ -186,6 +186,19 @@ function privateBoundaryText(
     : `Chat cannot read saved workspace records or sales in this phase — you can inspect them at ${href}`;
 }
 
+function focusPermissionText(lang: "th" | "en"): { textTh: string; textEn: string } {
+  return {
+    textTh: "ในพื้นที่ทำงานยังไม่มีหลักฐานพอให้ตอบคำถามนี้ ต้องการให้ฉันค้นหาข้อมูลจากภายนอกไหมครับ",
+    textEn: "I could not find enough workspace evidence to answer this. Would you like me to search external sources?",
+  };
+}
+
+function focusRefusalText(lang: "th" | "en"): string {
+  return lang === "th"
+    ? "ขออภัยค่ะ ฉันยังไม่มีข้อมูลเพียงพอในพื้นที่ทำงานนี้ จึงยังตอบคำถามนี้ไม่ได้และจะไม่เดาเอาเอง — คุณสามารถให้ค้นหาข้อมูลจากภายนอก หรือปรับคำถามให้เฉพาะเจาะจงขึ้นได้ค่ะ"
+    : "I'm sorry, I don't have enough information in this workspace to answer, and I won't guess. You can let me search external sources or make the question more specific.";
+}
+
 function toEvidenceView(evidence: RailEvidence): RailEvidenceView {
   return {
     id: evidence.id,
@@ -264,9 +277,12 @@ export function createSupportChatHandler(
         "Keep the question under 2,000 characters and try again.",
       );
     }
+    // An approved/declined turn carries the original question separately from its visible confirmation.
+    const effectiveMessage = checked.approvalFor ?? checked.message;
+    const focusMode = checked.mode === "workspace";
     const requestedLang = (payload as { lang?: unknown }).lang === "th" ? "th" : "en";
     // Legacy `web` boolean is accepted for rollout compatibility and ignored: search is passive.
-    const lang = detectMessageLanguage(checked.message) ?? requestedLang;
+    const lang = detectMessageLanguage(effectiveMessage) ?? requestedLang;
 
     const session = await deps.resolveSession();
     const resolvedScope = scopeKey({
@@ -341,7 +357,7 @@ export function createSupportChatHandler(
         try {
           if (request.signal.aborted) return;
 
-          if (isRailPause(checked.message)) {
+          if (isRailPause(effectiveMessage)) {
             send({ type: "delta", text: lang === "th" ? "ได้ค่ะ" : "Of course." });
             send({ type: "done" });
             return;
@@ -350,7 +366,7 @@ export function createSupportChatHandler(
           // Stage 1: Safety screening before shortcuts, retrieval, or generation.
           const safety = await assessRailRequest(
             {
-              message: checked.message,
+              message: effectiveMessage,
               history: checked.history as RailTurn[],
               lang,
             },
@@ -361,7 +377,7 @@ export function createSupportChatHandler(
             send({ type: "done" });
             return;
           }
-          const activeMessage = safety.kind === "mixed" ? safety.safePrompt : checked.message;
+          const activeMessage = safety.kind === "mixed" ? safety.safePrompt : effectiveMessage;
           const mixedPrefix =
             safety.kind === "mixed"
               ? `${lang === "th" ? safety.boundaryTh : safety.boundaryEn}\n\n`
@@ -487,11 +503,59 @@ export function createSupportChatHandler(
             return;
           }
 
-          // Stage 6: private answers only for a verified, non-viewer member in prod.
+          // Stage 6: workspace focus tries scoped evidence first; web needs explicit approval.
           let privateEvidence: RailEvidence[] = [];
           let privateFacts: Awaited<ReturnType<typeof readWorkspaceFacts>> | undefined;
           let privateScope: RailRetrievalScope | null = null;
-          if (isPrivateAccountOrWorkspaceQuestion(activeMessage)) {
+          if (focusMode && checked.webDecision === "decline") {
+            send({ type: "delta", text: focusRefusalText(lang) });
+            send({ type: "done" });
+            return;
+          }
+          if (focusMode && !checked.webDecision) {
+            const eligible =
+              deps.appVariant() === "prod" &&
+              session.mode === "member" &&
+              session.workspaceId !== null &&
+              session.role !== null &&
+              session.role !== "viewer" &&
+              deps.knowledgeEnabled({ accountId: session.accountId, role: session.role });
+            if (eligible) {
+              privateScope = {
+                mode: "member",
+                workspaceId: session.workspaceId,
+                accountId: session.accountId,
+                role: session.role as RailRetrievalScope["role"],
+              };
+              const prepared = await deps.prepareKnowledge({
+                message: effectiveMessage,
+                scope: privateScope,
+                lang,
+                topics: [],
+                signal: request.signal,
+              });
+              for (const toolEvent of prepared.toolEvents) {
+                send({ type: "tool_result", ...toolEvent });
+              }
+              privateEvidence = prepared.evidence.filter(
+                (item) => !item.workspaceId || item.workspaceId === privateScope?.workspaceId,
+              );
+              privateFacts = await deps.readFacts([]);
+              if (privateEvidence.length) {
+                send({ type: "knowledge", evidence: privateEvidence.map(toEvidenceView) });
+              }
+            }
+            if (!privateEvidence.length) {
+              send({
+                type: "permission_request",
+                question: effectiveMessage,
+                ...focusPermissionText(lang),
+              });
+              send({ type: "done" });
+              return;
+            }
+          }
+          if (!focusMode && isPrivateAccountOrWorkspaceQuestion(activeMessage)) {
             const eligible =
               deps.appVariant() === "prod" &&
               session.mode === "member" &&
