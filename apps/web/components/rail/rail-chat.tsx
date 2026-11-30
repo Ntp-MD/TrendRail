@@ -14,8 +14,10 @@ import {
   type RailClaimCitation,
   type RailEvidenceView,
   type RailHandoffPayload,
+  type RailSearchMode,
   type RailToolEvent,
   type RailTurn,
+  type RailWebDecision,
   type RailWebSource,
   type RailWorkspaceCard,
   type StaticFaqCategory,
@@ -60,6 +62,7 @@ type RailMessage = {
   citations?: RailClaimCitation[];
   tools?: Array<Omit<RailToolEvent, "type">>;
   verification?: "verified" | "abstained";
+  permission?: { question: string; textTh: string; textEn: string };
   memorySaved?: "summary" | "preference";
   draft?: { text: string; titleTh: string; titleEn: string };
   actions?: RailAction[];
@@ -310,6 +313,7 @@ export function RailChat({ variant }: { variant: "prod" | "mockup" | "live" }) {
   const [demoMode, setDemoMode] = useState<DemoMode>("member");
   const [demoScenario, setDemoScenario] = useState<DemoScenario>("normal");
   const [demoWorkspace, setDemoWorkspace] = useState<DemoWorkspace>("a");
+  const [focusMode, setFocusMode] = useState(false);
   const [session, setSession] = useState<SessionInfo>(() => ({
     mode: "guest",
     signedIn: false,
@@ -335,6 +339,7 @@ export function RailChat({ variant }: { variant: "prod" | "mockup" | "live" }) {
   const copiedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const undoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastQuestionRef = useRef("");
+  const pendingApprovalRef = useRef<string | null>(null);
   const langRef = useRef(lang);
   langRef.current = lang;
   openRef.current = open;
@@ -730,6 +735,17 @@ export function RailChat({ variant }: { variant: "prod" | "mockup" | "live" }) {
         updateMessage(id, { memorySaved: event.kind });
         return;
       }
+      if (event.type === "permission_request") {
+        pendingApprovalRef.current = event.question;
+        updateMessage(id, {
+          permission: {
+            question: event.question,
+            textTh: event.textTh,
+            textEn: event.textEn,
+          },
+        });
+        return;
+      }
       if (event.type === "draft") {
         updateMessage(id, {
           draft: { text: event.text, titleTh: event.titleTh, titleEn: event.titleEn },
@@ -764,7 +780,12 @@ export function RailChat({ variant }: { variant: "prod" | "mockup" | "live" }) {
   );
 
   const runDemoTurn = useCallback(
-    async (text: string, assistantId: string, modeOverride?: DemoMode) => {
+    async (
+      text: string,
+      assistantId: string,
+      modeOverride?: DemoMode,
+      decision?: { searchMode?: RailSearchMode; webDecision?: RailWebDecision },
+    ) => {
       const runId = ++runIdRef.current;
       lastQuestionRef.current = text;
       setBusy(true);
@@ -776,6 +797,8 @@ export function RailChat({ variant }: { variant: "prod" | "mockup" | "live" }) {
         workspace: demoWorkspace,
         pathname,
         uiLang: langRef.current,
+        searchMode: decision?.searchMode,
+        webDecision: decision?.webDecision,
       });
       for (const step of steps) {
         await new Promise((resolve) => setTimeout(resolve, step.delayMs));
@@ -790,7 +813,13 @@ export function RailChat({ variant }: { variant: "prod" | "mockup" | "live" }) {
   );
 
   const runProdTurn = useCallback(
-    async (text: string, assistantId: string, history: RailTurn[]) => {
+    async (
+      text: string,
+      assistantId: string,
+      history: RailTurn[],
+      mode: RailSearchMode,
+      decision?: { webDecision?: RailWebDecision; approvalFor?: string },
+    ) => {
       const runId = ++runIdRef.current;
       const controller = new AbortController();
       abortRef.current = controller;
@@ -810,6 +839,9 @@ export function RailChat({ variant }: { variant: "prod" | "mockup" | "live" }) {
             message: text,
             history,
             lang: langRef.current,
+            mode,
+            webDecision: decision?.webDecision,
+            approvalFor: decision?.approvalFor,
           }),
           signal: controller.signal,
         });
@@ -909,7 +941,14 @@ export function RailChat({ variant }: { variant: "prod" | "mockup" | "live" }) {
   const submitPrompt = useCallback(
     async (
       text: string,
-      options?: { assistantId?: string; modeOverride?: DemoMode; question?: string },
+      options?: {
+        assistantId?: string;
+        modeOverride?: DemoMode;
+        question?: string;
+        mode?: RailSearchMode;
+        webDecision?: RailWebDecision;
+        approvalFor?: string;
+      },
     ) => {
       const trimmed = text.trim();
       if (!trimmed || busy || sendingRef.current || retryIn > 0) return;
@@ -961,6 +1000,7 @@ export function RailChat({ variant }: { variant: "prod" | "mockup" | "live" }) {
           sources: [],
           sourcesFailed: false,
           draft: undefined,
+          permission: undefined,
           actions: [],
           error: undefined,
           stopped: false,
@@ -985,16 +1025,23 @@ export function RailChat({ variant }: { variant: "prod" | "mockup" | "live" }) {
       }
       setUnread(false);
 
+      const searchMode = options?.mode ?? (focusMode ? "workspace" : "global");
       if (demo) {
         try {
-          await runDemoTurn(trimmed, assistantId, options?.modeOverride ?? demoMode);
+          await runDemoTurn(trimmed, assistantId, options?.modeOverride ?? demoMode, {
+            searchMode,
+            webDecision: options?.webDecision,
+          });
         } finally {
           sendingRef.current = false;
         }
         return;
       }
       try {
-        await runProdTurn(trimmed, assistantId, history);
+        await runProdTurn(trimmed, assistantId, history, searchMode, {
+          webDecision: options?.webDecision,
+          approvalFor: options?.approvalFor,
+        });
       } finally {
         sendingRef.current = false;
       }
@@ -1004,6 +1051,7 @@ export function RailChat({ variant }: { variant: "prod" | "mockup" | "live" }) {
       demo,
       demoMode,
       effectiveScope,
+      focusMode,
       messages,
       online,
       session.mode,
@@ -1428,6 +1476,39 @@ export function RailChat({ variant }: { variant: "prod" | "mockup" | "live" }) {
                       ) : null}
                     </p>
                   ) : null}
+                  {message.permission ? (
+                    <div className="rail-permission" role="group" aria-label={t("ขออนุญาตค้นหาข้อมูลจากภายนอก")}>
+                      <p>{pick(lang, message.permission.textTh, message.permission.textEn)}</p>
+                      <div className="rail-chips">
+                        <button
+                          type="button"
+                          className="rail-chip rail-chip-primary"
+                          onClick={() =>
+                            void submitPrompt(pick(lang, "ใช่ ค้นหาเพิ่มจากเว็บ", "Yes, search external sources"), {
+                              mode: "workspace",
+                              webDecision: "approve",
+                              approvalFor: pendingApprovalRef.current ?? message.permission?.question ?? "",
+                            })
+                          }
+                        >
+                          {t("ค้นหาเพิ่มจากเว็บ")}
+                        </button>
+                        <button
+                          type="button"
+                          className="rail-chip"
+                          onClick={() =>
+                            void submitPrompt(pick(lang, "ไม่ต้องค้นหาเพิ่ม", "No, thanks"), {
+                              mode: "workspace",
+                              webDecision: "decline",
+                              approvalFor: pendingApprovalRef.current ?? message.permission?.question ?? "",
+                            })
+                          }
+                        >
+                          {t("ไม่ต้องค้นหาเพิ่ม")}
+                        </button>
+                      </div>
+                    </div>
+                  ) : null}
                   {message.evidence?.length ? (
                     <details className="rail-evidence">
                       <summary>
@@ -1784,6 +1865,19 @@ export function RailChat({ variant }: { variant: "prod" | "mockup" | "live" }) {
             <span>{t("ล้างบทสนทนาแล้ว")}</span>
             <button type="button" className="rail-inline-btn" onClick={handleUndo}>
               {t("เลิกทำ")}
+            </button>
+          </div>
+        ) : null}
+
+        {(demo ? demoMode === "member" : session.mode === "member") ? (
+          <div className="rail-mode-row">
+            <button
+              type="button"
+              className={focusMode ? "rail-chip rail-chip-active" : "rail-chip"}
+              aria-pressed={focusMode}
+              onClick={() => setFocusMode((value) => !value)}
+            >
+              {t("โฟกัสพื้นที่ทำงาน")}
             </button>
           </div>
         ) : null}

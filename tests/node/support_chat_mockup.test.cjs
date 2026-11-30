@@ -325,3 +325,17 @@ test("the mockup smoke audit opens the Rail panel", () => {
   assert.match(smoke, /rail-launcher/);
   assert.match(smoke, /rail-panel/);
 });
+
+test("the focus toggle and permission chips are wired for members only", () => {
+  const panel = read("components/rail/rail-chat.tsx");
+  assert.match(panel, /const \[focusMode, setFocusMode\] = useState\(false\)/);
+  assert.match(panel, /focusMode \? "workspace" : "global"/);
+  assert.match(panel, /event\.type === "permission_request"/);
+  assert.match(panel, /webDecision: "approve"/);
+  assert.match(panel, /webDecision: "decline"/);
+  assert.match(panel, /aria-pressed=\{focusMode\}/);
+  assert.match(panel, /session\.mode === "member"/);
+
+  const css = read("public/assets/css/rail-chat.css");
+  assert.match(css, /\.rail-mode-row/);
+});

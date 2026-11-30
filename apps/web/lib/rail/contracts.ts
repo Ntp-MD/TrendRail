@@ -210,7 +210,7 @@ export function validateChatRequest(value: unknown): RailRequestCheck {
       content: turn.content.slice(0, RAIL_MAX_HISTORY_CONTENT),
     });
   }
-  const mode: RailSearchMode =
+  const mode: RailSearchMode | "invalid" =
     record.mode === undefined
       ? "global"
       : record.mode === "global" || record.mode === "workspace"

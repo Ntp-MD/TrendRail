@@ -112,6 +112,8 @@ export function demoReply(input: {
   workspace: DemoWorkspace;
   pathname: string;
   uiLang: "th" | "en";
+  searchMode?: "global" | "workspace";
+  webDecision?: "approve" | "decline";
   data?: RailPreviewFixture;
 }): DemoStep[] {
   const data = input.data ?? MOCK_RAIL_CHAT;
