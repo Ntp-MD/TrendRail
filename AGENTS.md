@@ -132,6 +132,7 @@ Section 7 remains authoritative for what to run. The team gate uses these exact 
 - Node fixture tests: `node --test tests/node/*.test.cjs`
 - Build: `npm run build -w apps/web`, `npm run build -w apps/worker`, or `npm run build` for both
 - Mockup audit: `npm run audit:mockup`
+- Paths in commands: write them with forward slashes and quote any path containing parentheses, e.g. `npx biome check "apps/web/app/live/(shell)/items/refresh-action.ts"`. A Windows backslash path carried through a JSON or agent layer can lose the character after `\c` or `\r`, and cmd then runs `ollect` or `efresh-action.ts` as a command.
 
 Run only the checks the change touches and report each command with its result. Never claim a check passed without the output.
 
