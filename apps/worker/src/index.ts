@@ -58,7 +58,7 @@ async function heartbeat(): Promise<void> {
 async function claim(): Promise<Job | null> {
   const now = new Date().toISOString();
   const recovered = await fetch(
-    `${SUPABASE_URL}/rest/v1/jobs?status=eq.running&lease_until=lt.${encodeURIComponent(now)}&user_id=eq.${USER_ID}&execution_target=eq.server`,
+    `${SUPABASE_URL}/rest/v1/jobs?status=eq.running&kind=neq.collect&lease_until=lt.${encodeURIComponent(now)}&user_id=eq.${USER_ID}&execution_target=eq.server`,
     {
       method: "PATCH",
       headers: headers(),
@@ -80,18 +80,21 @@ async function claim(): Promise<Job | null> {
   const job = rows[0];
   if (!job) return null;
 
-  const claimed = await fetch(`${SUPABASE_URL}/rest/v1/jobs?id=eq.${job.id}&status=eq.queued`, {
-    method: "PATCH",
-    headers: headers({ Prefer: "return=representation" }),
-    body: JSON.stringify({
-      status: "running",
-      started_at: now,
-      user_id: USER_ID,
-      lease_owner: WORKER_ID,
-      lease_until: new Date(Date.now() + LEASE_MS).toISOString(),
-      attempts: (job.attempts ?? 0) + 1,
-    }),
-  });
+  const claimed = await fetch(
+    `${SUPABASE_URL}/rest/v1/jobs?id=eq.${job.id}&status=eq.queued&kind=neq.collect&user_id=eq.${USER_ID}&execution_target=eq.server`,
+    {
+      method: "PATCH",
+      headers: headers({ Prefer: "return=representation" }),
+      body: JSON.stringify({
+        status: "running",
+        started_at: now,
+        user_id: USER_ID,
+        lease_owner: WORKER_ID,
+        lease_until: new Date(Date.now() + LEASE_MS).toISOString(),
+        attempts: (job.attempts ?? 0) + 1,
+      }),
+    },
+  );
   await ensureOk(claimed);
   const updated = (await claimed.json()) as Job[];
   return updated[0] ?? null;

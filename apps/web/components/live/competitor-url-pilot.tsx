@@ -22,12 +22,14 @@ export function CompetitorUrlPilot({
   competitors,
   targets,
   canRun,
+  scheduleAvailable,
   th,
 }: {
   workspaceId: string;
   competitors: { id: string; name: string }[];
   targets: PilotTarget[];
   canRun: boolean;
+  scheduleAvailable: boolean;
   th: boolean;
 }) {
   return (
@@ -35,6 +37,7 @@ export function CompetitorUrlPilot({
       competitors={competitors}
       initialTargets={targets}
       th={th}
+      scheduleAvailable={scheduleAvailable}
       save={
         canRun
           ? (input: SaveInput) =>

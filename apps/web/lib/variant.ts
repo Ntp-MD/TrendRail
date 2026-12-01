@@ -12,3 +12,12 @@ export function isWritable(): boolean {
 export function assertWritable(): void {
   if (!isWritable()) throw new Error("Read-only deployment: writes are disabled");
 }
+
+export function dailyCompetitorChecksAvailable(): boolean {
+  return (
+    isWritable() &&
+    process.env.VERCEL_ENV === "production" &&
+    Boolean(process.env.CRON_SECRET) &&
+    process.env.COMPETITOR_DAILY_CHECKS_ENABLED !== "0"
+  );
+}

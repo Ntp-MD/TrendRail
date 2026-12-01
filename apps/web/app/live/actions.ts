@@ -6,7 +6,11 @@ import { after } from "next/server";
 import { isDeviceAgentEnabled } from "@/lib/agent/config";
 import { assertDeviceForSession } from "@/lib/agent/devices";
 import { validateDeviceScope } from "@/lib/agent/scope";
-import { canRunHostedFetch, runInlineFetch } from "@/lib/collect/run-fetch";
+import {
+  canRunHostedFetch,
+  HOSTED_FETCH_STEP_LIMIT,
+  runInlineFetch,
+} from "@/lib/collect/run-fetch";
 import { createFetchJob, type FetchPayload } from "@/lib/data/jobs";
 import { listProfiles } from "@/lib/data/live";
 import { getSearchSources } from "@/lib/data/search-sources";
@@ -143,6 +147,15 @@ export async function enqueueFetch(
     if (!canSearchSources(selectedSources, pickerList)) {
       revalidatePath("/live");
       return { field: "sources", message: "แหล่งข่าวที่เลือกไม่พร้อมค้นหา กรุณาเลือกใหม่" };
+    }
+    if (
+      executionTarget === "hosted" &&
+      keywords.length * selectedSources.length > HOSTED_FETCH_STEP_LIMIT
+    ) {
+      return {
+        field: "sources",
+        message: "ลดจำนวนคีย์เวิร์ดหรือแหล่งค้นหาในโปรไฟล์ แล้วลองอีกครั้ง",
+      };
     }
     if (executionTarget === "hosted" && !canRunHostedFetch(keywords, selectedSources)) {
       return { field: "sources", message: "เลือกแหล่งที่ค้นหาบนเว็บได้ หรือตรวจคีย์เวิร์ดในโปรไฟล์แล้วลองใหม่" };

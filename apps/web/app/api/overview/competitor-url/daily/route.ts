@@ -1,14 +1,14 @@
 import { timingSafeEqual } from "node:crypto";
 import { checkCompetitorUrl } from "@/lib/data/competitor-url-pilot";
 import { supabaseAdmin } from "@/lib/supabase/server";
-import { appVariant } from "@/lib/variant";
+import { dailyCompetitorChecksAvailable } from "@/lib/variant";
 
 export const runtime = "nodejs";
 export const maxDuration = 25;
 
 export async function GET(request: Request): Promise<Response> {
   const secret = process.env.CRON_SECRET;
-  if (appVariant() !== "prod" || process.env.VERCEL_ENV !== "production" || !secret)
+  if (!secret || !dailyCompetitorChecksAvailable())
     return Response.json({ error: "disabled" }, { status: 404 });
 
   const supplied = Buffer.from(request.headers.get("authorization") ?? "");
@@ -23,16 +23,32 @@ export async function GET(request: Request): Promise<Response> {
     check_day: string;
     selected_targets: { id: string; workspace_id: string }[];
   };
+  const retry = new URL(request.url).pathname.endsWith("/retry");
   const result = await Promise.allSettled(
-    targets.map(({ id, workspace_id }) =>
-      checkCompetitorUrl(workspace_id, id, `daily:${day}:${id}`, true),
-    ),
+    targets.map(async ({ id, workspace_id }) => {
+      const key = `daily:${day}:${id}`;
+      const primary = await checkCompetitorUrl(workspace_id, id, key, true);
+      if (retry && primary?.interrupted) {
+        return checkCompetitorUrl(workspace_id, id, `${key}:retry`, true);
+      }
+      return primary;
+    }),
   );
   const outcomes = result.map((entry) =>
-    entry.status === "fulfilled" ? (entry.value?.status ?? "skipped") : "unavailable",
+    entry.status === "fulfilled"
+      ? entry.value?.interrupted
+        ? "interrupted"
+        : (entry.value?.status ?? "skipped")
+      : "unavailable",
   );
   return Response.json(
     { selected: targets.length, outcomes },
-    { status: outcomes.includes("unavailable") ? 503 : 200 },
+    {
+      status: outcomes.some((outcome) =>
+        ["unavailable", "running", "interrupted"].includes(outcome),
+      )
+        ? 503
+        : 200,
+    },
   );
 }

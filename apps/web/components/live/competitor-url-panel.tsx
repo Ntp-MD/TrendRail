@@ -86,6 +86,7 @@ export function CompetitorUrlPanel({
   check,
   readResult,
   setDailyCheck,
+  scheduleAvailable = true,
 }: {
   competitors: { id: string; name: string }[];
   initialTargets: PilotTarget[];
@@ -96,6 +97,7 @@ export function CompetitorUrlPanel({
   check?: (id: string, idempotencyKey: string) => Promise<CheckResult>;
   readResult?: (id: string, runId: string) => Promise<CheckResult>;
   setDailyCheck?: (id: string, enabled: boolean) => Promise<{ enabled: boolean }>;
+  scheduleAvailable?: boolean;
 }) {
   const id = useId();
   const label = (thai: string, english: string) => (th ? thai : english);
@@ -297,7 +299,7 @@ export function CompetitorUrlPanel({
                 ? label("ดูผลตรวจ", "Get check result")
                 : label("เช็กตอนนี้", "Check now")}
           </button>
-          {setDailyCheck && (target.dailyCheckEnabled || successful) && (
+          {setDailyCheck && (target.dailyCheckEnabled || (scheduleAvailable && successful)) && (
             <button
               type="button"
               className="btn btn-ghost"
@@ -315,11 +317,14 @@ export function CompetitorUrlPanel({
         <p role="status">
           {target.dailyCheckEnabled
             ? label(
-                "เปิดตรวจอัตโนมัติ ระบบทยอยตรวจตามคิวทุกวันช่วง 09:00–10:00 น. เวลาไทย",
-                "Automatic checks on. The queue runs daily between 09:00 and 10:00 Bangkok time.",
+                "เปิดตรวจอัตโนมัติ คิวเริ่ม 09:00–10:00 น. เวลาไทย ตรวจได้รวม 4 รายการต่อวันทุก workspace",
+                "Automatic checks on. The queue starts 09:00–10:00 Bangkok time and covers four offers per day across all workspaces.",
               )
             : label("ปิดตรวจอัตโนมัติ", "Automatic checks off")}
         </p>
+      )}
+      {target && !scheduleAvailable && (
+        <p>{label("ระบบพักการตรวจอัตโนมัติอยู่", "Automatic checks are currently paused.")}</p>
       )}
       <p role="status" className={error ? "notice" : undefined}>
         {error ||

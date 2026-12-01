@@ -143,7 +143,8 @@ def claim() -> dict | None:
     claimed = (
         db._request(
             "PATCH",
-            f"jobs?id=eq.{int(job['id'])}&status=eq.queued",
+            f"jobs?id=eq.{int(job['id'])}&status=eq.queued&kind=eq.collect"
+            f"&user_id=eq.{_user()}&execution_target=eq.server",
             {
                 "status": "running",
                 "started_at": _now(),

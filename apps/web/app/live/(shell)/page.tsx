@@ -42,13 +42,14 @@ import { tr, trTemplate } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n-server";
 import { getIntegrationSettings } from "@/lib/integrations/settings";
 import type { Profile } from "@/lib/types";
-import { appVariant, isWritable } from "@/lib/variant";
+import { appVariant, dailyCompetitorChecksAvailable, isWritable } from "@/lib/variant";
 import { workspaceCapabilities } from "@/lib/workspaces/capabilities";
 import { getWorkspaceContext } from "@/lib/workspaces/context";
 import { can } from "@/lib/workspaces/permissions";
 import { activeWorkspaceId } from "@/lib/workspaces/scoped";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 300;
 
 function formatAiMeta(meta: AiOutputMeta | null, lang: "th" | "en"): string | null {
   if (!meta) return null;
@@ -386,6 +387,7 @@ export default async function OverviewPage({
             confirmedMarketCompetitors.some((competitor) => competitor.id === target.competitorId),
           )}
           canRun={canCollect}
+          scheduleAvailable={dailyCompetitorChecksAvailable()}
           th={lang === "th"}
         />
       )}

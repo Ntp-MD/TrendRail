@@ -25,7 +25,7 @@ test("daily checks require production and a valid secret before reading the batc
   const { GET } = load("app/api/overview/competitor-url/daily/route.ts", {
     "@/lib/data/competitor-url-pilot": { checkCompetitorUrl: prohibited },
     "@/lib/supabase/server": { supabaseAdmin: prohibited },
-    "@/lib/variant": { appVariant: () => variant },
+    "@/lib/variant": { dailyCompetitorChecksAvailable: () => variant === "prod" && process.env.VERCEL_ENV === "production" },
   });
   const url = "https://app.fixture.com/api/overview/competitor-url/daily";
   const request = (token) => new Request(url, { headers: { authorization: `Bearer ${token}` } });
@@ -66,7 +66,7 @@ test("daily retries reuse each workspace-target key and isolate source failures"
         },
       }),
     },
-    "@/lib/variant": { appVariant: () => "prod" },
+    "@/lib/variant": { dailyCompetitorChecksAvailable: () => true },
   });
   try {
     process.env.CRON_SECRET = "test-secret";
@@ -169,16 +169,18 @@ test("manual checks keep the last successful price and replay completed requests
   const workspaceId = "workspace-a";
   const targetId = "target-a";
   const url = "https://menu.fixture.com/lunch";
+  let archived = false;
   const query = (table) => {
     let rows = table === "competitor_url_targets"
-      ? [{ id: targetId, workspace_id: workspaceId, canonical_url: url, offer_label: "Lunch Set", "competitors.confirmed": true }]
+      ? [{ id: targetId, workspace_id: workspaceId, canonical_url: url, offer_label: "Lunch Set", "competitors.confirmed": true, daily_check_enabled: true, "workspaces.deleted_at": archived ? "2026-12-01" : null }]
       : [...records].reverse();
     let mutation;
     const builder = {
       select: () => builder,
       eq(key, value) { rows = rows.filter((row) => row[key] === value); return builder; },
       in(key, values) { rows = rows.filter((row) => values.includes(row[key])); return builder; },
-      lt() { rows = []; return builder; },
+      is(key, value) { return builder.eq(key, value); },
+      lt(key, value) { rows = rows.filter((row) => row[key] < value); return builder; },
       order: () => builder,
       limit(count) { rows = rows.slice(0, count); return builder; },
       insert(value) {
@@ -198,7 +200,10 @@ test("manual checks keep the last successful price and replay completed requests
         return { data: Object.assign(rows[0], mutation ?? {}), error: null };
       },
       maybeSingle: () => ({ data: rows[0] ?? null, error: null }),
-      then(resolve) { resolve({ data: rows, error: null }); },
+      then(resolve) {
+        if (mutation) for (const row of rows) Object.assign(row, mutation);
+        resolve({ data: rows, error: null });
+      },
     };
     return builder;
   };
@@ -236,4 +241,39 @@ test("manual checks keep the last successful price and replay completed requests
   assert.equal((await readCompetitorUrlResult(workspaceId, targetId, conflict.runId)).status, "failed");
   assert.equal(await readCompetitorUrlResult("workspace-b", targetId, conflict.runId), null);
   assert.equal(records.length, 5);
+
+  const key = `daily:2026-12-02:${targetId}`;
+  records.push({ id: "expired-run", workspace_id: workspaceId, target_id: targetId,
+    status: "running", idempotency_key: key, created_at: "2026-12-01T00:00:00.000Z" });
+  const { GET } = load("app/api/overview/competitor-url/daily/route.ts", {
+    "@/lib/data/competitor-url-pilot": { checkCompetitorUrl },
+    "@/lib/supabase/server": { supabaseAdmin: () => ({ rpc: () => ({
+      single: async () => ({ data: { check_day: "2026-12-02", selected_targets: [{ id: targetId, workspace_id: workspaceId }] } }),
+    }) }) },
+    "@/lib/variant": { dailyCompetitorChecksAvailable: () => true },
+  });
+  const priorSecret = process.env.CRON_SECRET;
+  process.env.CRON_SECRET = "test-secret";
+  const request = (tail) => new Request(`https://app.fixture.com/api/overview/competitor-url/daily${tail}`, {
+    headers: { authorization: "Bearer test-secret" },
+  });
+  try {
+    const interrupted = await GET(request(""));
+    assert.equal(interrupted.status, 503);
+    assert.deepEqual((await interrupted.json()).outcomes, ["interrupted"]);
+    fetches.push(145);
+    for (let i = 0; i < 2; i++) {
+      const recovered = await GET(request("/retry"));
+      assert.equal(recovered.status, 200);
+      assert.deepEqual((await recovered.json()).outcomes, ["changed"]);
+    }
+    assert.equal(records.filter((row) => row.idempotency_key === `${key}:retry`).length, 1);
+    assert.equal(fetches.length, 0);
+    archived = true;
+    const skipped = await GET(request("/retry"));
+    assert.deepEqual((await skipped.json()).outcomes, ["skipped"]);
+  } finally {
+    if (priorSecret === undefined) delete process.env.CRON_SECRET;
+    else process.env.CRON_SECRET = priorSecret;
+  }
 });

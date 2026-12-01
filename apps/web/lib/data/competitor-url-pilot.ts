@@ -28,12 +28,14 @@ export type CheckResult = {
   status: Status;
   runId: string;
   scheduled?: boolean;
+  interrupted?: boolean;
   observation?: Observation;
   previous?: Observation;
 };
 type Row = {
   id: string;
   idempotency_key: string;
+  fetch_outcome: string;
   target_id: string;
   status: Status;
   previous_observation_id: string | null;
@@ -67,6 +69,7 @@ function result(row: Row, previous?: Row | null): CheckResult {
     status: expired ? "failed" : row.status,
     runId: row.id,
     ...(row.idempotency_key?.startsWith("daily:") ? { scheduled: true } : {}),
+    ...(expired || row.fetch_outcome === "expired" ? { interrupted: true } : {}),
     observation: observation(row),
     previous: observation(previous),
   };
@@ -227,14 +230,19 @@ export async function checkCompetitorUrl(
   scheduled = false,
 ): Promise<CheckResult | null> {
   const db = supabaseAdmin();
-  const targetQuery = db
-    .from(targets)
-    .select("id,canonical_url,offer_label,competitors!inner(confirmed)")
-    .eq("workspace_id", workspaceId)
-    .eq("id", targetId)
-    .eq("competitors.confirmed", true);
-  if (scheduled) targetQuery.eq("daily_check_enabled", true);
-  const target = await targetQuery.maybeSingle();
+  const eligibleTarget = () => {
+    const query = db
+      .from(targets)
+      .select(
+        "id,canonical_url,offer_label,competitors!inner(confirmed),workspaces!inner(deleted_at)",
+      )
+      .eq("workspace_id", workspaceId)
+      .eq("id", targetId)
+      .eq("competitors.confirmed", true);
+    if (scheduled) query.eq("daily_check_enabled", true).is("workspaces.deleted_at", null);
+    return query.maybeSingle();
+  };
+  const target = await eligibleTarget();
   if (target.error) throw target.error;
   if (!target.data) return null;
 
@@ -303,9 +311,22 @@ export async function checkCompetitorUrl(
     .limit(1)
     .maybeSingle();
   if (prior.error) throw prior.error;
-  const fetched = await fetchPilotPage(target.data.canonical_url);
+  const current = scheduled ? await eligibleTarget() : target;
+  if (current.error) throw current.error;
+  if (!current.data) {
+    const skipped = await db
+      .from(observations)
+      .update({ status: "failed", fetch_outcome: "no_longer_eligible" })
+      .eq("workspace_id", workspaceId)
+      .eq("target_id", targetId)
+      .eq("id", claim.data.id)
+      .eq("status", "running");
+    if (skipped.error) throw skipped.error;
+    return null;
+  }
+  const fetched = await fetchPilotPage(current.data.canonical_url);
   const price =
-    fetched.status === "ok" ? extractPilotPrice(fetched.body, target.data.offer_label) : fetched;
+    fetched.status === "ok" ? extractPilotPrice(fetched.body, current.data.offer_label) : fetched;
   const status =
     price.status === "ok"
       ? !prior.data
@@ -321,7 +342,7 @@ export async function checkCompetitorUrl(
       previous_observation_id: prior.data?.id ?? null,
       comparable_value: price.status === "ok" ? price.value : null,
       excerpt: price.status === "ok" ? price.excerpt : "",
-      canonical_url: target.data.canonical_url,
+      canonical_url: current.data.canonical_url,
       http_status: fetched.httpStatus,
       fetch_outcome: price.status,
       checked_at: new Date().toISOString(),

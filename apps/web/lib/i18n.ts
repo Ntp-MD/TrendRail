@@ -65,6 +65,7 @@ export const EN: Record<string, string> = {
   "ใช้อุปกรณ์นี้ไม่ได้ในขณะนี้ เลือกอุปกรณ์อื่นหรือรันบนเซิร์ฟเวอร์":
     "This device is unavailable. Choose another device or run on the server.",
   "เพิ่มงานเข้าคิวไม่สำเร็จ กรุณาลองอีกครั้ง": "Could not add this search to the queue. Try again.",
+  "ลดจำนวนคีย์เวิร์ดหรือแหล่งค้นหาในโปรไฟล์ แล้วลองอีกครั้ง": "Reduce the number of keywords or sources in the profile and try again.",
   ใช้แหล่งข่าวของโปรไฟล์: "Sources from this profile",
   เซิร์ฟเวอร์เริ่มงานนี้ได้โดยอัตโนมัติ: "The server can start this search automatically.",
   การเก็บผ่านอุปกรณ์ถูกปิดไว้ชั่วคราว: "Device-based collection is disabled.",

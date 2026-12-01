@@ -167,7 +167,11 @@ async function handleRequest(request: NextRequest, requestId: string) {
 
   if (!needsAuth(pathname)) return NextResponse.next();
   // The daily runner authenticates with the production-only Vercel Cron secret.
-  if (pathname === "/api/overview/competitor-url/daily" && request.method === "GET")
+  if (
+    request.method === "GET" &&
+    (pathname === "/api/overview/competitor-url/daily" ||
+      pathname === "/api/overview/competitor-url/daily/retry")
+  )
     return NextResponse.next();
   // The Python function verifies a short-lived signature from the profile server action.
   if (app === "prod" && pathname === "/api/reach_youtube" && request.method === "POST")

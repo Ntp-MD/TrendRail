@@ -48,11 +48,13 @@ export type InlineFetchScope = {
 };
 
 const RANKED_INLINE_SOURCES = new Set(["google_trends", "wikipedia"]);
+export const HOSTED_FETCH_STEP_LIMIT = 6;
 
 export function canRunHostedFetch(keywords: string[], sources: string[]): boolean {
   return (
     keywords.length > 0 &&
     sources.length > 0 &&
+    keywords.length * sources.length <= HOSTED_FETCH_STEP_LIMIT &&
     sources.every(isInlineSource) &&
     keywords.every((keyword) =>
       keyword === "*"

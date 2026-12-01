@@ -5,7 +5,7 @@ import {
   saveCompetitorUrlTarget,
   setCompetitorUrlDailyCheck,
 } from "@/lib/data/competitor-url-pilot";
-import { assertWritable } from "@/lib/variant";
+import { assertWritable, dailyCompetitorChecksAvailable } from "@/lib/variant";
 import {
   activeWorkspaceId,
   requireActorId,
@@ -66,6 +66,8 @@ export async function POST(request: Request): Promise<Response> {
       typeof input.enabled !== "boolean"
     )
       return invalid();
+    if (input.enabled && !dailyCompetitorChecksAvailable())
+      return Response.json({ error: "schedule_unavailable" }, { status: 503 });
     run = () => setCompetitorUrlDailyCheck(workspaceId, input.targetId, input.enabled);
   } else if (input.kind === "check") {
     if (
