@@ -33,6 +33,7 @@ import {
  * recovery sweep and the Discard rule key off `lease_until`).
  */
 const INLINE_LEASE_MS = 60 * 60_000;
+const HOSTED_LEASE_MS = 6 * 60_000;
 
 export type InlineFetchScope = {
   jobId: number;
@@ -43,10 +44,23 @@ export type InlineFetchScope = {
   maxAgeDays: number;
   workspaceId: string | null;
   ownerId: string;
-  executionTarget?: "server" | "device";
+  executionTarget?: "server" | "device" | "hosted";
 };
 
 const RANKED_INLINE_SOURCES = new Set(["google_trends", "wikipedia"]);
+
+export function canRunHostedFetch(keywords: string[], sources: string[]): boolean {
+  return (
+    keywords.length > 0 &&
+    sources.length > 0 &&
+    sources.every(isInlineSource) &&
+    keywords.every((keyword) =>
+      keyword === "*"
+        ? sources.every((source) => RANKED_INLINE_SOURCES.has(source))
+        : Boolean(keyword),
+    )
+  );
+}
 
 function nowIso(): string {
   return new Date().toISOString();
@@ -60,7 +74,11 @@ function leaseOwner(jobId: number): string {
  * Take the job only if it is still queued, and stamp a lease. The local worker polls the same
  * rows; without this conditional claim both runners could collect and race completion.
  */
-async function claimJob(jobId: number, owner: string): Promise<boolean> {
+async function claimJob(
+  jobId: number,
+  owner: string,
+  target: "server" | "hosted",
+): Promise<boolean> {
   const { data, error } = await supabaseAdmin()
     .from("jobs")
     .update({
@@ -69,9 +87,12 @@ async function claimJob(jobId: number, owner: string): Promise<boolean> {
       progress: 0,
       error: null,
       lease_owner: owner,
-      lease_until: new Date(Date.now() + INLINE_LEASE_MS).toISOString(),
+      lease_until: new Date(
+        Date.now() + (target === "hosted" ? HOSTED_LEASE_MS : INLINE_LEASE_MS),
+      ).toISOString(),
     })
     .eq("id", jobId)
+    .eq("execution_target", target)
     .eq("status", "queued")
     .select("id");
   if (error) throw new Error(`claim job: ${error.message}`);
@@ -101,6 +122,26 @@ async function patchProgress(jobId: number, owner: string, body: Record<string, 
   }
 }
 
+async function stopHostedJob(jobId: number, owner: string): Promise<boolean> {
+  const { data, error } = await supabaseAdmin()
+    .from("jobs")
+    .select("cancel_requested")
+    .eq("id", jobId)
+    .eq("lease_owner", owner)
+    .eq("execution_target", "hosted")
+    .maybeSingle();
+  if (error) throw new Error(`read job cancellation: ${error.message}`);
+  if (!data) return true;
+  if (!data.cancel_requested) return false;
+  await patchOwnedJob(jobId, owner, {
+    status: "cancelled",
+    finished_at: nowIso(),
+    lease_owner: null,
+    lease_until: null,
+  });
+  return true;
+}
+
 /**
  * Run the inline portion of a fetch job. Never throws: any failure is recorded on the
  * job so the polling UI shows it rather than hanging.
@@ -128,11 +169,15 @@ export async function runInlineFetch(scope: InlineFetchScope): Promise<void> {
   const totalSteps = work.reduce((count, entry) => count + entry.sources.length, 0);
 
   // Pure-Playwright selection or wildcard with no ranked web source: worker owns this job.
-  if (!totalSteps) return;
+  if (
+    !totalSteps ||
+    (scope.executionTarget === "hosted" && !canRunHostedFetch(keywordList, selected))
+  )
+    return;
 
   const owner = leaseOwner(jobId);
   try {
-    if (!(await claimJob(jobId, owner))) return;
+    if (!(await claimJob(jobId, owner, scope.executionTarget ?? "server"))) return;
   } catch (error) {
     // The row stays queued; the worker can claim it, so do not overwrite its status.
     logEvent("collect_inline_claim_failed", {
@@ -151,6 +196,7 @@ export async function runInlineFetch(scope: InlineFetchScope): Promise<void> {
     for (const entry of work) {
       const items: CollectedItem[] = [];
       for (const source of entry.sources) {
+        if (scope.executionTarget === "hosted" && (await stopHostedJob(jobId, owner))) return;
         try {
           const result =
             source === "gnews"
@@ -171,6 +217,7 @@ export async function runInlineFetch(scope: InlineFetchScope): Promise<void> {
         await patchProgress(jobId, owner, { progress: done });
       }
 
+      if (scope.executionTarget === "hosted" && (await stopHostedJob(jobId, owner))) return;
       const merged = await mergeItems(items, entry.keyword, workspaceId, ownerId);
       totalAdded += merged.added;
       errors.push(...merged.errors);
@@ -178,7 +225,7 @@ export async function runInlineFetch(scope: InlineFetchScope): Promise<void> {
 
     // Hand any Playwright sources back to the external worker: shrink the payload to just
     // those and return the job to `queued` so the Node worker claims it as before.
-    if (workerSources.length) {
+    if (workerSources.length && scope.executionTarget !== "hosted") {
       await patchOwnedJob(jobId, owner, {
         status: "queued",
         payload: scope.profileId

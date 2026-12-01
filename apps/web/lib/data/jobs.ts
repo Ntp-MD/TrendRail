@@ -11,7 +11,7 @@ import {
 } from "@/lib/mock/fixtures";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { appVariant } from "@/lib/variant";
-import { activeWorkspaceId } from "@/lib/workspaces/scoped";
+import { activeWorkspaceId, requireActorId, writeScope } from "@/lib/workspaces/scoped";
 
 export type FetchPayload = {
   q?: string;
@@ -19,7 +19,7 @@ export type FetchPayload = {
   sources?: string[];
   mode?: string;
   max_age_days?: number;
-  execution_target?: "server" | "device";
+  execution_target?: "server" | "device" | "hosted";
   device_id?: string | null;
 };
 
@@ -47,6 +47,41 @@ async function createJob(
   kind: "fetch" | "refresh_views" | "collect",
   payload: Record<string, unknown>,
 ): Promise<number> {
+  if (payload.execution_target === "hosted") {
+    const [{ workspaceId, ownerId }, actorId] = await Promise.all([writeScope(), requireActorId()]);
+    if (!workspaceId) throw new Error("Hosted collection needs a workspace");
+    const client = supabaseAdmin();
+    const now = new Date();
+    const { error: recoveryError } = await client
+      .from("jobs")
+      .update({
+        status: "error",
+        error: "Hosted collection timed out; run the search again.",
+        finished_at: now.toISOString(),
+        lease_owner: null,
+        lease_until: null,
+      })
+      .eq("workspace_id", workspaceId)
+      .eq("execution_target", "hosted")
+      .or(
+        `and(status.eq.queued,created_at.lt.${new Date(now.getTime() - 60_000).toISOString()}),and(status.eq.running,lease_until.lt.${now.toISOString()})`,
+      );
+    if (recoveryError) throw new Error(recoveryError.message);
+    const { data, error } = await client
+      .from("jobs")
+      .insert({
+        user_id: ownerId,
+        requested_by: actorId,
+        workspace_id: workspaceId,
+        execution_target: "hosted",
+        kind,
+        payload,
+      })
+      .select("id")
+      .single();
+    if (error) throw new Error(error.message);
+    return Number(data.id);
+  }
   const userId = process.env.SUPABASE_USER_ID;
   if (!userId) throw new Error("SUPABASE_USER_ID missing");
 
@@ -84,7 +119,7 @@ async function createJob(
 
 export type JobSummary = {
   id: number;
-  execution_target?: "server" | "device";
+  execution_target?: "server" | "device" | "hosted";
   kind: string;
   status: string;
   progress: number;
@@ -289,8 +324,7 @@ export type RecentJob = {
   created_at: string;
   cancel_requested: boolean;
   lease_until: string | null;
-  /** "server" for every existing job row; "device" for customer-computer work. */
-  execution_target?: "server" | "device";
+  execution_target?: "server" | "device" | "hosted";
   device_id?: string | null;
   /** Machine-readable interruption reason written by the server (never raw provider text). */
   error_reason?: string | null;

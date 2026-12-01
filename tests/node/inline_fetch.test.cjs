@@ -244,6 +244,7 @@ function dispatchHarness() {
       },
     },
     "@/lib/collect/run-fetch": {
+      canRunHostedFetch: (keywords, sources) => keywords.length > 0 && sources.every((source) => source === "youtube"),
       runInlineFetch: async (scopeIn) => {
         calls.inline.push(scopeIn);
       },
@@ -291,17 +292,16 @@ test("keyword plus profile dispatches the keyword scope consistently", async () 
   assert.equal(calls.inline[0].q, "SEO");
 });
 
-test("a profile without a keyword queues the profile scope for the worker", async () => {
+test("a profile without a keyword cannot queue a hosted fallback job", async () => {
   const { actions, calls, afterCallbacks, form } = dispatchHarness();
   form.set("profile", "profile-1");
   form.set("mode", "public");
   form.set("fresh", "30");
   form.append("src", "youtube");
 
-  await assert.rejects(actions.enqueueFetch(null, form), /REDIRECT:\/live\?job=41/);
-  assert.equal(calls.jobs[0].profile_id, "profile-1");
-  assert.equal(calls.jobs[0].q, undefined);
-  assert.equal(afterCallbacks.length, 0, "profile collection stays with the worker");
+  assert.equal((await actions.enqueueFetch(null, form)).field, "sources");
+  assert.equal(calls.jobs.length, 0);
+  assert.equal(afterCallbacks.length, 0);
 });
 
 test("the animated form receives a receipt only after a valid job is created", async () => {
@@ -313,6 +313,7 @@ test("the animated form receives a receipt only after a valid job is created", a
   form.append("src", "youtube");
   assert.deepEqual(await actions.enqueueFetch(null, form), { jobId: 41 });
   assert.equal(calls.jobs.length, 1);
+  assert.equal(calls.jobs[0].execution_target, "hosted");
 });
 
 test("a source disabled since opening the dropdown cannot queue a keyword job", async () => {
@@ -354,6 +355,7 @@ test("a profile with keywords and inline sources dispatches inline via after()",
       },
     },
     "@/lib/collect/run-fetch": {
+      canRunHostedFetch: () => true,
       runInlineFetch: async (scopeIn) => {
         calls.inline.push(scopeIn);
       },

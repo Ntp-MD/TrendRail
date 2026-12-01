@@ -60,6 +60,7 @@ export function FetchStrip({
   const formRef = useRef<HTMLFormElement>(null);
   const [keyword, setKeyword] = useState("");
   const [profileId, setProfileId] = useState("");
+  const [target, setTarget] = useState("server");
   const [mode, setMode] = useState("public");
   const [fresh, setFresh] = useState("30");
   const activeProfile =
@@ -88,14 +89,15 @@ export function FetchStrip({
     ) : null;
   }
   const [sourceChoices, setSourceChoices] = useState<Record<string, boolean>>({});
-  const selectedCount = sources.filter(
+  const availableSources =
+    target === "device" ? sources : sources.filter((source) => source.runMode === "inline");
+  const selectedCount = availableSources.filter(
     (source) => sourceChoices[source.key] ?? source.defaultChecked,
   ).length;
   const [recents, setRecents] = useState<RecentSearch[]>([]);
   useEffect(() => {
     if (!preview) setRecents(readRecentSearches());
   }, [preview]);
-  const [target, setTarget] = useState("server");
   const [deviceId, setDeviceId] = useState(devices[0]?.id ?? "");
   const detailsRef = useRef<HTMLDetailsElement>(null);
   const keywordRef = useRef<HTMLInputElement>(null);
@@ -284,7 +286,7 @@ export function FetchStrip({
               </summary>
               {/* biome-ignore lint/a11y/useSemanticElements: styled grouping div; fieldset would change layout */}
               <div className="src-picker" role="group" aria-label={t("เลือกช่องทาง")}>
-                {sources.map((source) => (
+                {availableSources.map((source) => (
                   <label className="src-option" key={source.key}>
                     <input
                       type="checkbox"
@@ -304,7 +306,9 @@ export function FetchStrip({
                   </label>
                 ))}
                 <p className="src-note">
-                  <T th={sources.length ? SOURCE_PIPELINE_NOTE : "ยังไม่มีแหล่งข่าวที่พร้อมค้นหา"} />{" "}
+                  <T
+                    th={availableSources.length ? SOURCE_PIPELINE_NOTE : "ยังไม่มีแหล่งข่าวที่พร้อมค้นหา"}
+                  />{" "}
                   <Link href="/live/sources">
                     <T th="จัดการแหล่งข่าว" />
                   </Link>
@@ -318,13 +322,20 @@ export function FetchStrip({
           <label htmlFor="fetchMode">
             <T th="โหมด" />
           </label>
-          <select id="fetchMode" name="mode" value={mode} onChange={(e) => setMode(e.target.value)}>
+          <select
+            id="fetchMode"
+            name="mode"
+            value={target === "device" ? mode : "public"}
+            onChange={(e) => setMode(e.target.value)}
+          >
             <option value="public">
               <T th="เว็บสาธารณะ" />
             </option>
-            <option value="session">
-              <T th="บัญชีที่ล็อกอิน" />
-            </option>
+            {target === "device" && (
+              <option value="session">
+                <T th="บัญชีที่ล็อกอิน" />
+              </option>
+            )}
           </select>
         </div>
         {deviceAgentEnabled ? (
@@ -425,7 +436,7 @@ export function FetchStrip({
           {...fieldProps("submit")}
           className="btn btn-ghost fetch-btn"
           type="submit"
-          disabled={!enabled || pending || (!activeProfile && sources.length === 0)}
+          disabled={!enabled || pending || (!activeProfile && availableSources.length === 0)}
         >
           <T th="ค้นหาตอนนี้" />
         </button>

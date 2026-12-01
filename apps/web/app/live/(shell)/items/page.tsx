@@ -10,6 +10,7 @@ import { ItemSelectionBar } from "@/components/live/item-selection-bar";
 import { FreshBadge, ItemsFreshness } from "@/components/live/items-freshness";
 import { ProcessForm } from "@/components/live/process-form";
 import { SubmitButton } from "@/components/submit-button";
+import { REFRESH_VIEW_LIMIT } from "@/lib/collect/refresh-views";
 import { ANALYSIS_PROMPT } from "@/lib/data/analysis-export";
 import { queryItems, type SortKey } from "@/lib/data/items-query";
 import { getSampleMetadata, sourceLabel } from "@/lib/data/live";
@@ -20,9 +21,10 @@ import { appVariant, isWritable } from "@/lib/variant";
 import { workspaceCapabilities } from "@/lib/workspaces/capabilities";
 import { getWorkspaceContext } from "@/lib/workspaces/context";
 import { archiveItem, bulkArchive, bulkDelete, bulkMove, createItem, deleteItem } from "./actions";
-import { enqueueRefresh } from "./refresh-action";
+import { refreshViews } from "./refresh-action";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 25;
 
 const SORTS: { key: SortKey; label: string }[] = [
   { key: "score", label: "Reach" },
@@ -161,6 +163,13 @@ export default async function ItemsPage({
   );
   const canCollect = caps.collect || (writable && !workspaceContext.enabled);
   const canExport = caps.exportData || (writable && !workspaceContext.enabled);
+  const refreshIds = data.items.flatMap((item) =>
+    item.source === "youtube" && item.id ? [item.id] : [],
+  );
+  const refreshBatches: string[][] = [];
+  for (let start = 0; start < refreshIds.length; start += REFRESH_VIEW_LIMIT) {
+    refreshBatches.push(refreshIds.slice(start, start + REFRESH_VIEW_LIMIT));
+  }
   const offset = (page - 1) * pageSize;
   const exportParams = new URLSearchParams();
   for (const [key, value] of Object.entries({
@@ -283,54 +292,83 @@ export default async function ItemsPage({
               <div className="items-tools-panel">
                 {canCollect || preview ? (
                   <ProcessForm
-                    action={preview ? undefined : enqueueRefresh}
-                    title="กำลังเพิ่มงานรีเฟรชยอดวิวเข้าคิว…"
-                    subtitle="กำลังสร้างงานอัปเดตยอดวิวสำหรับรายการที่เลือก"
+                    action={preview || !refreshIds.length ? undefined : refreshViews}
+                    className="stack"
+                    title={lang === "th" ? "กำลังเช็กยอดวิว YouTube…" : "Checking YouTube views…"}
                   >
-                    <input type="hidden" name="q" value={q} />
-                    <SubmitButton
-                      className="btn btn-ghost btn-sm"
-                      pendingTh="กำลังรีเฟรช…"
-                      disabled={preview}
-                      title={tr(
-                        lang,
-                        "Refresh YouTube view counts for this keyword; with no keyword, refresh all active items",
-                      )}
-                    >
-                      <T th="รีเฟรชยอดวิว" />
+                    <input
+                      type="hidden"
+                      name="workspaceId"
+                      value={workspaceContext.workspace?.workspaceId ?? ""}
+                    />
+                    <input type="hidden" name="view" value={listView} />
+                    {refreshBatches.length > 1 ? (
+                      <label className="field-stack">
+                        <span className="field-label">
+                          {lang === "th" ? "รายการ YouTube ในหน้านี้" : "YouTube items on this page"}
+                        </span>
+                        <select name="itemIds">
+                          {refreshBatches.map((batch, index) => {
+                            const first = index * REFRESH_VIEW_LIMIT + 1;
+                            return (
+                              <option key={batch[0]} value={preview ? index : batch.join(",")}>
+                                {first}–{first + batch.length - 1}
+                              </option>
+                            );
+                          })}
+                        </select>
+                      </label>
+                    ) : (
+                      !preview && (
+                        <input
+                          type="hidden"
+                          name="itemIds"
+                          value={refreshBatches[0]?.join(",") ?? ""}
+                        />
+                      )
+                    )}
+                    <SubmitButton className="btn btn-ghost btn-sm" pendingTh="กำลังรีเฟรช…">
+                      {lang === "th" ? "อัปเดตยอดวิว YouTube" : "Refresh YouTube views"}
                     </SubmitButton>
+                    <small>
+                      {refreshIds.length
+                        ? lang === "th"
+                          ? `เช็ก YouTube ครั้งละสูงสุด ${REFRESH_VIEW_LIMIT} รายการ หากอ่านไม่ได้จะคงยอดเดิม`
+                          : `Checks up to ${REFRESH_VIEW_LIMIT} YouTube items on this page per batch. Keeps saved counts if unavailable.`
+                        : lang === "th"
+                          ? "หน้านี้ไม่มีรายการ YouTube ให้อัปเดต"
+                          : "No YouTube items to refresh on this page."}
+                    </small>
+                    <small>
+                      {lang === "th"
+                        ? "ยอดจาก TikTok และโฆษณายังคงใช้ค่าที่บันทึกไว้"
+                        : "TikTok and ad metrics keep their saved values."}
+                    </small>
+                    {preview && (
+                      <small>
+                        {lang === "th"
+                          ? "ตัวอย่างเท่านั้น · ไม่ส่งคำขอ"
+                          : "Preview only · no requests sent"}
+                      </small>
+                    )}
                   </ProcessForm>
                 ) : null}
                 {canExport || preview ? (
                   preview ? (
                     <>
-                      <button
-                        className="btn btn-ghost btn-sm"
-                        type="button"
-                        disabled
-                      >
+                      <button className="btn btn-ghost btn-sm" type="button" disabled>
                         <T th="ส่งออก CSV" />
                       </button>
-                      <button
-                        className="btn btn-ghost btn-sm"
-                        type="button"
-                        disabled
-                      >
+                      <button className="btn btn-ghost btn-sm" type="button" disabled>
                         <T th="ส่งออกสำหรับ AI" />
                       </button>
                     </>
                   ) : (
                     <>
-                      <a
-                        className="btn btn-ghost btn-sm"
-                        href={exportHref}
-                      >
+                      <a className="btn btn-ghost btn-sm" href={exportHref}>
                         <T th="ส่งออก CSV" />
                       </a>
-                      <a
-                        className="btn btn-ghost btn-sm"
-                        href={analysisHref}
-                      >
+                      <a className="btn btn-ghost btn-sm" href={analysisHref}>
                         <T th="ส่งออกสำหรับ AI" />
                       </a>
                     </>

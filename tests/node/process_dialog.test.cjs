@@ -271,7 +271,7 @@ test("Phase 2 platform process flows use ProcessDialog, ProcessForm, and inline 
   assert.match(workbench, /<Spinner\s*\/>/);
   assert.match(workbench, /notice-error/);
   assert.match(analysisCss, /\.notice-error\s*\{/);
-  assert.match(itemsPage, /<ProcessForm[\s\S]*?enqueueRefresh/);
+  assert.match(itemsPage, /<ProcessForm[\s\S]*?refreshViews/);
   assert.match(loginPage, /action=\{signOut\}[\s\S]*?<SubmitButton/);
   assert.match(joinDevicePage, /<ProcessForm[\s\S]*?approvePairingAction/);
   assert.match(completeInvitePage, /<ProcessForm[\s\S]*?completeAccountInvite/);

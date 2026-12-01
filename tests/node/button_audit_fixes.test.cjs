@@ -50,8 +50,8 @@ test("overview and items pages gate exports on canExport and Refresh views on ca
 
   assert.match(items, /const canExport = caps\.exportData \|\| \(writable && !workspaceContext\.enabled\)/);
   assert.match(items, /\{canCollect \|\| canExport \|\| preview \? \(/);
-  assert.match(items, /\{canCollect \|\| preview \? \(\s*<ProcessForm[\s\S]*?enqueueRefresh/);
-  assert.doesNotMatch(items, /caps\.manageItems\s*\|\|\s*preview\s*\?\s*\(\s*<ProcessForm[\s\S]*?enqueueRefresh/);
+  assert.match(items, /\{canCollect \|\| preview \? \(\s*<ProcessForm[\s\S]*?refreshViews/);
+  assert.doesNotMatch(items, /caps\.manageItems\s*\|\|\s*preview\s*\?\s*\(\s*<ProcessForm[\s\S]*?refreshViews/);
 });
 
 test("workbench checks saved analysisId state instead of initialId for Preview in Ideas", () => {

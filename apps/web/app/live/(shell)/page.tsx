@@ -36,7 +36,7 @@ import { readMarketCandidateDecisions } from "@/lib/data/market-decisions";
 import { researchItemsHref } from "@/lib/data/research-links";
 import { resolveScope } from "@/lib/data/scope";
 import { getSearchSources } from "@/lib/data/search-sources";
-import { canSearchSources } from "@/lib/data/sources";
+import { canSearchSources, isInlineSource } from "@/lib/data/sources";
 import { getStartProgress } from "@/lib/get-started";
 import { tr, trTemplate } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n-server";
@@ -91,7 +91,10 @@ export default async function OverviewPage({
   const deviceAgentEnabled = isDeviceAgentEnabled();
   // Mockup reads fixed fixtures; prod reads workspace-scoped rows written by the worker.
   const workspaceId = preview ? null : await activeWorkspaceId();
-  const { pickerList } = await getSearchSources(workspaceId);
+  const searchSources = await getSearchSources(workspaceId);
+  const pickerList = deviceAgentEnabled
+    ? searchSources.pickerList
+    : searchSources.pickerList.filter((source) => isInlineSource(source.key));
   const platform = sp.platform ?? "all";
   const scope = await resolveScope({
     keyword: sp.keyword ?? sp.q,

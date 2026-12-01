@@ -10,7 +10,7 @@ export type FeedbackJob = {
   progress: number;
   total: number;
   error: string | null;
-  execution_target?: "server" | "device";
+  execution_target?: "server" | "device" | "hosted";
   payload?: { q?: string; keyword?: string; profile_id?: string; sources?: string[] } | null;
   lease_until?: string | null;
   created_at?: string;
@@ -79,10 +79,9 @@ export function isTerminal(status: string): boolean {
   return TERMINAL.has(status);
 }
 
-/** Mixed fetches can start inline. The runner replaces sources with the remaining
- * worker-only sources when it puts the job back on the queue. */
 export function jobRunner(job: Pick<FeedbackJob, "execution_target" | "kind" | "payload">) {
   if (job.execution_target === "device") return "device";
+  if (job.execution_target === "hosted") return "inline-capable";
   if (job.kind === "collect" || job.kind === "refresh_views") return "worker";
   if (job.kind !== "fetch") return "unknown";
   if (job.payload?.profile_id) return "worker";
@@ -100,10 +99,16 @@ export function canCancel(job: Pick<FeedbackJob, "kind" | "status">): boolean {
 
 /** A queued job with no worker to claim it, or a running job whose lease has lapsed. */
 export function canDiscard(
-  job: Pick<FeedbackJob, "status" | "lease_until" | "kind" | "execution_target" | "payload">,
+  job: Pick<
+    FeedbackJob,
+    "status" | "lease_until" | "kind" | "execution_target" | "payload" | "created_at"
+  >,
   workerOnline: boolean | null,
   now: number = Date.now(),
 ): boolean {
+  if (job.status === "queued" && job.execution_target === "hosted") {
+    return Date.parse(job.created_at ?? "") <= now - 60_000;
+  }
   if (job.status === "queued") return workerOnline === false && jobRunner(job) === "worker";
   if (job.status === "running") {
     const lease = job.lease_until ? Date.parse(job.lease_until) : NaN;
@@ -175,7 +180,9 @@ export function slimFeedbackJob(job: unknown): FeedbackJob | null {
     total: Number(raw.total ?? 0),
     error: typeof raw.error === "string" ? raw.error : null,
     execution_target:
-      raw.execution_target === "server" || raw.execution_target === "device"
+      raw.execution_target === "server" ||
+      raw.execution_target === "device" ||
+      raw.execution_target === "hosted"
         ? raw.execution_target
         : undefined,
     payload,

@@ -6,11 +6,11 @@ import { after } from "next/server";
 import { isDeviceAgentEnabled } from "@/lib/agent/config";
 import { assertDeviceForSession } from "@/lib/agent/devices";
 import { validateDeviceScope } from "@/lib/agent/scope";
-import { runInlineFetch } from "@/lib/collect/run-fetch";
-import { createFetchJob } from "@/lib/data/jobs";
+import { canRunHostedFetch, runInlineFetch } from "@/lib/collect/run-fetch";
+import { createFetchJob, type FetchPayload } from "@/lib/data/jobs";
 import { listProfiles } from "@/lib/data/live";
 import { getSearchSources } from "@/lib/data/search-sources";
-import { canSearchSources, isInlineSource } from "@/lib/data/sources";
+import { canSearchSources } from "@/lib/data/sources";
 import { logEvent } from "@/lib/log-event";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { flashToast } from "@/lib/toast";
@@ -47,8 +47,11 @@ export async function enqueueFetch(
   const byProfile = !q && Boolean(profile);
   if (!byProfile && !sources.length)
     return { field: "sources", message: "เลือกแหล่งข่าวอย่างน้อยหนึ่งช่องทาง" };
-  const executionTarget: "server" | "device" =
-    String(form.get("executionTarget") ?? "server") === "device" ? "device" : "server";
+  const executionTarget =
+    String(form.get("executionTarget") ?? "server") === "device" ? "device" : "hosted";
+  if (executionTarget === "hosted" && mode !== "public") {
+    return { field: "executionTarget", message: "เลือกเว็บสาธารณะสำหรับการค้นหาบนเซิร์ฟเวอร์" };
+  }
   const deviceId = String(form.get("deviceId") ?? "").trim();
   if (executionTarget === "device") {
     if (!isDeviceAgentEnabled())
@@ -103,7 +106,7 @@ export async function enqueueFetch(
       return { field: "deviceId", message: "ใช้อุปกรณ์นี้ไม่ได้ในขณะนี้ เลือกอุปกรณ์อื่นหรือรันบนเซิร์ฟเวอร์" };
     }
   }
-  const payload = byProfile
+  const payload: FetchPayload = byProfile
     ? {
         profile_id: profile,
         mode,
@@ -121,20 +124,28 @@ export async function enqueueFetch(
       };
 
   let id: number;
-  let matchedProfile: { keywords?: string[]; sources?: string[] } | undefined;
+  let selectedSources: string[];
+  let keywords: string[];
+  let scope: Awaited<ReturnType<typeof writeScope>>;
   try {
-    const { workspaceId } = await writeScope();
+    scope = await writeScope();
     const [{ pickerList }, profiles] = await Promise.all([
-      getSearchSources(workspaceId),
+      getSearchSources(scope.workspaceId),
       byProfile ? listProfiles() : [],
     ]);
-    matchedProfile = byProfile
+    const matchedProfile = byProfile
       ? profiles.find((row) => String(row.id ?? row.name) === profile)
       : undefined;
-    const selected = byProfile ? matchedProfile?.sources : sources;
-    if (!canSearchSources(selected, pickerList)) {
+    selectedSources = byProfile ? (matchedProfile?.sources ?? []) : sources;
+    keywords = byProfile
+      ? (matchedProfile?.keywords ?? []).map((entry) => entry.trim()).filter(Boolean)
+      : [q];
+    if (!canSearchSources(selectedSources, pickerList)) {
       revalidatePath("/live");
       return { field: "sources", message: "แหล่งข่าวที่เลือกไม่พร้อมค้นหา กรุณาเลือกใหม่" };
+    }
+    if (executionTarget === "hosted" && !canRunHostedFetch(keywords, selectedSources)) {
+      return { field: "sources", message: "เลือกแหล่งที่ค้นหาบนเว็บได้ หรือตรวจคีย์เวิร์ดในโปรไฟล์แล้วลองใหม่" };
     }
     id = await createFetchJob(payload);
   } catch {
@@ -146,44 +157,17 @@ export async function enqueueFetch(
     hasProfile: Boolean(profile),
   });
 
-  // Keyword-based and keyword-bearing profile fetches with stdlib/web sources run inline on Vercel:
-  // after the redirect response is flushed, `after()` collects web channels, writes items and flips
-  // the job to done — handing any remaining Playwright sources back to the external worker.
-  const profileKeywords = (matchedProfile?.keywords ?? [])
-    .map((entry) => entry.trim())
-    .filter(Boolean);
-  const profileSources = matchedProfile?.sources ?? [];
-  if (executionTarget !== "device" && !byProfile && q && sources.some(isInlineSource)) {
-    // Capture the write scope in request context: after() runs outside it. The inline
-    // collector needs both ids to stamp items.user_id (NOT NULL) and items.workspace_id.
-    const scope = await writeScope();
+  if (executionTarget === "hosted") {
     after(async () => {
       await runInlineFetch({
         jobId: id,
-        q,
-        sources,
+        q: keywords[0],
+        ...(byProfile ? { keywords, profileId: profile } : {}),
+        sources: selectedSources,
         maxAgeDays: max_age_days,
         workspaceId: scope.workspaceId,
         ownerId: scope.ownerId,
-      });
-    });
-  } else if (
-    executionTarget !== "device" &&
-    byProfile &&
-    profileKeywords.length > 0 &&
-    profileSources.some(isInlineSource)
-  ) {
-    const scope = await writeScope();
-    after(async () => {
-      await runInlineFetch({
-        jobId: id,
-        q: profileKeywords[0],
-        keywords: profileKeywords,
-        profileId: profile,
-        sources: profileSources,
-        maxAgeDays: max_age_days,
-        workspaceId: scope.workspaceId,
-        ownerId: scope.ownerId,
+        executionTarget,
       });
     });
   }
