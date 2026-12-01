@@ -5,12 +5,9 @@ The system and operations sections describe the current implementation. The
 
 ## System shape
 
-TrendRail is one dashboard UI served by three deployment variants on Vercel, backed by Supabase,
-plus a local Python collector stack and two local workers. Collection is manual-only. There is no
-scheduler.
-
-Workers execute jobs after a user starts them; they do not initiate monitoring. Source adapters in
-the repository are implementation paths, not guarantees of provider access or useful results.
+TrendRail serves the production and fixture dashboard on Vercel and stores workspace data in
+Supabase. Production supports user-started collection and scheduled checks for individual opted-in
+competitor prices. Source availability depends on provider access and evidence quality.
 
 The pieces:
 
@@ -59,19 +56,14 @@ generated section, and do not publish prod workspace data into it without approv
 
 ## Collection pipeline
 
-Manual server collection runs through the web app and the owner's workers.
-
-- **Inline on Vercel** — Search Now calls `lib/collect/run-fetch.ts` through Next `after()`.
-  Standard-library sources such as `youtube` and `gnews` run in-process, write items, and patch job
-  status. Playwright-based sources cannot run there and are re-queued for the local Node worker.
-- **Local Python collector** — `backend/collectors/` is a target-driven framework. `registry.py` is
-  the allowlist; only `gdelt_doc` and `gnews_search` are enabled, both dry-run by default.
-  `quality.py` gates records, `store.py` performs workspace-aware upserts when
-  `COLLECTOR_WRITE_ENABLED=1`, and `worker.py` claims `collect` jobs with lease, retry, and cancel.
-
-The Node worker (`apps/worker/src/index.ts`) handles the remaining job kinds. It polls Supabase
-`jobs`, heartbeats `worker_status`, claims the oldest `queued` job where `kind != collect`, and
-drives the local Python API at `LOCAL_API`. It never creates jobs or fetches on a timer.
+- **Search Now on Vercel.** Next `after()` starts `lib/collect/run-fetch.ts`. The runner claims its
+  own `execution_target=hosted` job, writes scoped items, and records completion in Supabase.
+- **View refresh on Vercel.** The Items action reads public YouTube watch pages for eligible items
+  in the active workspace and preserves saved counts when the source is unavailable.
+- **Daily price checks.** Vercel invokes the Overview checker once per Bangkok day. Supabase
+  persists the batch and idempotency keys. See [daily competitor price checks](deploy.md#daily-competitor-price-checks).
+- **Historical collection.** The Node and Python workers remain in the repo for historical jobs.
+  They claim `execution_target=server` work only and are retired from normal production operation.
 
 The Python API (`backend/server.py` over `backend/api/server.py`) is the local collector endpoint
 and also serves the legacy UI. It requires a workspace scope from `SUPABASE_WORKSPACE_ID` or the
@@ -110,17 +102,15 @@ membership, then reads through the service-role admin client. Writes go through 
 re-check permission and workspace scope. Mockup resolves the same components with fixture data and
 never opens a database client.
 
-A job starts in the UI or Settings. The worker claims it, sets a lease, heartbeats, and reports
-progress. The web poller tracks that id, updates the overlay, and shows a completion toast when the
-job reaches a terminal state. Cancellation is a request flag checked by the worker; it is limited to
-collect jobs that are still active.
+A hosted search starts in the UI. Vercel claims the job, sets a lease, and reports progress. The web
+poller tracks the job and displays a completion toast. The hosted runner checks cancellation before
+source reads and before merging results.
 
 ## Deployment topology
 
-Three Vercel projects share the repository and the same UI: prod carries data and writes, mockup
-carries fixtures, and live is retired with a health endpoint kept green. There is no `vercel.json`;
-Vercel settings live in the dashboard. CI runs lint, format, tests, typechecks, and build but has no
-deploy step.
+The production and Mockup Vercel projects share a repository. Production is workspace-backed and
+Mockup uses fixtures. The retired live variant remains in the code. Function and Cron configuration
+lives in `apps/web/vercel.json`. Git pushes trigger deployment.
 
 Local development runs two Next processes at the same time: `npm run dev:mockup` serves the
 fixture-only dashboard on port 3000, and `npm run dev:prod -- 3001` serves the prod-backed app on

@@ -1,5 +1,17 @@
 # บันทึกทิศทางผลิตภัณฑ์
 
+## คุยต่อเรื่องติดตามคู่แข่งบน Vercel + Supabase
+
+**ทิศทางที่ตกลงแล้ว** — เจ้าของร้านปิดเครื่องได้ งานของ TrendRail ต้องรันและเก็บสถานะบน Vercel + Supabase ตาม [กติกาโครงการ](../../AGENTS.md) เครื่องมือด้านล่างใช้ศึกษาแนวทางได้ เช่น ศึกษาวิธีเทียบราคาจาก ChangeDetection.io โดยไม่ต้องตั้งเซิร์ฟเวอร์เพิ่ม
+
+The Overview pilot is live. Owners can check a named offer on a competitor's public page and see
+the price, time, and evidence. An unreadable price preserves the last successful observation.
+After a successful manual check, owners can opt that offer into the daily queue. See the
+[operating guide](../deploy.md#daily-competitor-price-checks).
+
+An open research question is which offer an owner wants to track first and which decision would
+change if its price moves. This is a research prompt for future interviews.
+
 ## แหล่งข้อมูล
 
 - DBD Data Warehouse — <https://datawarehouse.dbd.go.th/>

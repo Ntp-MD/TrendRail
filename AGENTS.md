@@ -2,6 +2,9 @@
 
 ## 1. Non-Negotiable Rules & Boundaries
 
+- **Production runs on Vercel and Supabase only.** Apply this constraint from feature ideation through design, implementation, and acceptance. All TrendRail compute, background work, scheduling, queues, and persistent state must run on these two platforms. External data sources and model APIs may supply inputs or answers. Never require a local PC, open browser, self-hosted worker, VPS, or third-party job runner to keep a feature operating. If a capability cannot fit, redesign or defer it.
+- For every new or migrated capability, identify where its work runs and where its state lives. Verify the production path with all local services and legacy workers stopped before marking it operational. Local Prod and Mockup remain development and verification tools. Existing host-dependent paths are migration debt and must not become dependencies of new work.
+
 - **Single working tree on `main`:** Work on `main` only. Never create, switch to, or work in a git worktree, and never move the session to another directory. Keep all changes in the repo root; this overrides any workflow that isolates work in branches or worktrees.
 - **No unauthorized production writes:** Never write to the production database without explicit owner authorization.
 - **No unauthorized deployments:** Keep all feature changes local until the owner explicitly approves deployment, including pushing to `main` (which triggers deployment).

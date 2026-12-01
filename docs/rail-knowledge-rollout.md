@@ -18,6 +18,11 @@ Do not enable the flag, apply the migration, backfill rows, add a cron job, or d
 - Raily model, search-planning, and verifier calls use the shared server LLM router. Providers without streaming support are called once and their complete reply is emitted as one delta.
 - Re-open this scope if the default mode, private-read eligibility, approval binding, or external-query contents change. The [approval implementation](../apps/web/lib/rail/search-approval.ts), [chat handler](../apps/web/lib/rail/handler.ts), [panel](../apps/web/components/rail/rail-chat.tsx), and [focused tests](../tests/node/rail_focus_mode.test.cjs) are the code and verification sources.
 
+Raily hardening screened workspace evidence before prompts and checked buffered replies before
+release. The desktop dock allows Tab and Shift+Tab to reach the report. The compact panel retains
+its focus trap, Escape close behavior, and focus return. Re-run the focused QA when these boundaries
+or the panel focus behavior change.
+
 ## Evaluation gate
 
 Run the deterministic golden-set evaluation:

@@ -168,14 +168,26 @@ Variant, AI, collector, worker:
   device job creation on prod only. Production is set to `0` while the Device Agent method is
   paused.
 - `NEXT_PUBLIC_MOCKUP_URL` — mockup origin, demo link on the login page
+- `CRON_SECRET` — production-only Vercel secret for the daily competitor price check endpoint.
 
 Internal vars set by tooling or platform: `NODE_ENV`, `TRENDRAIL_DEV_MODE`, `HOST`, `PORT`,
 `COMPUTERNAME` (worker id), `VERCEL_URL`, `VERCEL_PROJECT_PRODUCTION_URL`, `HEALTH_URLS`, `E2E_*`.
 
-## Workers
+## Hosted collection and legacy workers
 
-Both run locally on the owner's machine. Neither is deployed to Vercel. Neither is scheduled by CI.
-Collection is manual-only; no cron creates jobs.
+Search Now uses Vercel and Supabase with the `hosted` execution target. Existing `server` and
+`device` receipts remain separate. A new hosted search marks its workspace's abandoned queued jobs
+and expired hosted leases as failed. Run the search again if a hosted job times out.
+
+The Items page can attempt to refresh up to 12 public YouTube items in scope. If YouTube does not
+provide a trustworthy count to the Vercel function, the action keeps the saved value. Production
+verification observed that unavailable-source path. TikTok, Facebook, and other non-YouTube counts
+are outside the hosted refresh.
+
+Both local workers are retired from normal production operation. Keep their historical jobs and
+configuration for investigation. An application rollback can restore the previous dispatch
+behavior through the prior Vercel deployment. Leave the additive migrations applied, and check
+queued or running jobs before resuming any legacy runner.
 
 Node worker, legacy `fetch` and `refresh_views` jobs:
 
@@ -203,8 +215,26 @@ It claims `kind=collect` jobs, scopes `db.workspace_id()` to the job's workspace
 dry-run, and writes collector records when `COLLECTOR_WRITE_ENABLED=1`. Lease, retry, and cancel
 mirror the Node worker.
 
-Both write their own `worker_status` row (`id=1` node, `id=2` python); `/api/health` reports both
-and treats either stale heartbeat as a warning.
+Both write their own `worker_status` row (`id=1` node, `id=2` python). `/api/health` reports both
+for historical visibility. Stale worker heartbeats are expected during hosted operation.
+
+## Daily competitor price checks
+
+In Overview, run a successful manual check on a confirmed competitor's public offer, then enable
+automatic checks for that offer. Members with collection permission can enable or pause checks.
+Existing targets start paused. Pages that require browser sessions, logins, or JavaScript rendering
+are outside the supported coverage. Unreadable or ambiguous prices preserve the last good value.
+
+Vercel Cron runs at 02:00 UTC (09:00 Bangkok time, within the hour on Hobby). The production runner
+processes at most four opted-in offers per day across all workspaces, selecting the least recently
+selected offers first. When demand exceeds that limit, an individual offer can wait more than a day.
+Supabase persists the daily batch and one key per offer and day so repeated invocations reuse the
+same budget. Offer results on Overview identify automatic checks. Notifications are out of scope.
+
+Pause an offer from Overview, or pause the entire job in Vercel Project Settings under Cron Jobs.
+An already started check can finish after pausing. Vercel does not retry missed runs automatically.
+The next daily run selects a new batch, and the existing check path expires abandoned attempts.
+Use Check now for an immediate retry. Keep `CRON_SECRET` in the production project only.
 
 ## Customer device agent
 
