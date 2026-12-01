@@ -27,11 +27,13 @@ type Observation = { value: number; excerpt: string; checkedAt: string; url: str
 export type CheckResult = {
   status: Status;
   runId: string;
+  scheduled?: boolean;
   observation?: Observation;
   previous?: Observation;
 };
 type Row = {
   id: string;
+  idempotency_key: string;
   target_id: string;
   status: Status;
   previous_observation_id: string | null;
@@ -41,7 +43,13 @@ type Row = {
   created_at: string;
   canonical_url: string;
 };
-type TargetRow = { id: string; competitor_id: string; canonical_url: string; offer_label: string };
+type TargetRow = {
+  id: string;
+  competitor_id: string;
+  canonical_url: string;
+  offer_label: string;
+  daily_check_enabled: boolean;
+};
 
 function observation(row?: Row | null): Observation | undefined {
   if (row?.comparable_value == null) return undefined;
@@ -58,6 +66,7 @@ function result(row: Row, previous?: Row | null): CheckResult {
   return {
     status: expired ? "failed" : row.status,
     runId: row.id,
+    ...(row.idempotency_key?.startsWith("daily:") ? { scheduled: true } : {}),
     observation: observation(row),
     previous: observation(previous),
   };
@@ -99,7 +108,9 @@ export async function readCompetitorUrlTargets(workspaceId: string) {
   const db = supabaseAdmin();
   const { data, error } = await db
     .from(targets)
-    .select("id,competitor_id,canonical_url,offer_label,competitor_url_observations(*)")
+    .select(
+      "id,competitor_id,canonical_url,offer_label,daily_check_enabled,competitor_url_observations(*)",
+    )
     .eq("workspace_id", workspaceId)
     .order("updated_at", { ascending: false })
     .order("created_at", { referencedTable: observations, ascending: false })
@@ -123,6 +134,7 @@ export async function readCompetitorUrlTargets(workspaceId: string) {
       competitorId: row.competitor_id,
       url: row.canonical_url,
       offerLabel: row.offer_label,
+      dailyCheckEnabled: row.daily_check_enabled,
       latest: latest ? result(latest, prior?.target_id === row.id ? prior : undefined) : null,
     };
   });
@@ -168,19 +180,61 @@ export async function saveCompetitorUrlTarget(
   return { targetId: String(data.id) };
 }
 
+export async function setCompetitorUrlDailyCheck(
+  workspaceId: string,
+  targetId: string,
+  enabled: boolean,
+) {
+  const db = supabaseAdmin();
+  if (enabled) {
+    const target = await db
+      .from(targets)
+      .select("id,competitors!inner(confirmed)")
+      .eq("workspace_id", workspaceId)
+      .eq("id", targetId)
+      .eq("competitors.confirmed", true)
+      .maybeSingle();
+    if (target.error) throw target.error;
+    if (!target.data) return null;
+
+    const baseline = await db
+      .from(observations)
+      .select("id")
+      .eq("workspace_id", workspaceId)
+      .eq("target_id", targetId)
+      .in("status", successful)
+      .limit(1)
+      .maybeSingle();
+    if (baseline.error) throw baseline.error;
+    if (!baseline.data) return null;
+  }
+
+  const { data, error } = await db
+    .from(targets)
+    .update({ daily_check_enabled: enabled })
+    .eq("workspace_id", workspaceId)
+    .eq("id", targetId)
+    .select("daily_check_enabled")
+    .maybeSingle();
+  if (error) throw error;
+  return data ? { enabled: data.daily_check_enabled } : null;
+}
+
 export async function checkCompetitorUrl(
   workspaceId: string,
   targetId: string,
   idempotencyKey: string,
+  scheduled = false,
 ): Promise<CheckResult | null> {
   const db = supabaseAdmin();
-  const target = await db
+  const targetQuery = db
     .from(targets)
     .select("id,canonical_url,offer_label,competitors!inner(confirmed)")
     .eq("workspace_id", workspaceId)
     .eq("id", targetId)
-    .eq("competitors.confirmed", true)
-    .maybeSingle();
+    .eq("competitors.confirmed", true);
+  if (scheduled) targetQuery.eq("daily_check_enabled", true);
+  const target = await targetQuery.maybeSingle();
   if (target.error) throw target.error;
   if (!target.data) return null;
 

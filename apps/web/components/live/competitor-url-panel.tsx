@@ -34,6 +34,7 @@ type Observation = { value: number; excerpt: string; checkedAt: string; url: str
 export type CheckResult = {
   status: keyof typeof STATUS_LABELS;
   runId?: string;
+  scheduled?: boolean;
   observation?: Observation | null;
   previous?: Observation | null;
 };
@@ -42,6 +43,7 @@ export type PilotTarget = {
   competitorId: string;
   url: string;
   offerLabel: string;
+  dailyCheckEnabled?: boolean;
   latest?: CheckResult | null;
 };
 export type SaveInput = Pick<PilotTarget, "competitorId" | "url" | "offerLabel">;
@@ -83,6 +85,7 @@ export function CompetitorUrlPanel({
   save,
   check,
   readResult,
+  setDailyCheck,
 }: {
   competitors: { id: string; name: string }[];
   initialTargets: PilotTarget[];
@@ -92,12 +95,13 @@ export function CompetitorUrlPanel({
   save?: (input: SaveInput) => Promise<{ targetId: string }>;
   check?: (id: string, idempotencyKey: string) => Promise<CheckResult>;
   readResult?: (id: string, runId: string) => Promise<CheckResult>;
+  setDailyCheck?: (id: string, enabled: boolean) => Promise<{ enabled: boolean }>;
 }) {
   const id = useId();
   const label = (thai: string, english: string) => (th ? thai : english);
   const [targets, setTargets] = useState(initialTargets);
   const [selectedId, setSelectedId] = useState(initialTargets[0]?.id ?? "");
-  const [pending, setPending] = useState<"save" | "check" | null>(null);
+  const [pending, setPending] = useState<"save" | "check" | "schedule" | null>(null);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
   const inFlight = useRef(false);
@@ -179,6 +183,26 @@ export function CompetitorUrlPanel({
           "Could not get the result. Retry to recover the same check.",
         ),
       );
+    } finally {
+      inFlight.current = false;
+      setPending(null);
+    }
+  }
+
+  async function toggleDailyCheck() {
+    if (!target || !setDailyCheck || inFlight.current) return;
+    inFlight.current = true;
+    setPending("schedule");
+    setError("");
+    try {
+      const { enabled } = await setDailyCheck(target.id, !target.dailyCheckEnabled);
+      setTargets((entries) =>
+        entries.map((entry) =>
+          entry.id === target.id ? { ...entry, dailyCheckEnabled: enabled } : entry,
+        ),
+      );
+    } catch {
+      setError(label("บันทึกการตรวจอัตโนมัติไม่สำเร็จ", "Could not save automatic check settings."));
     } finally {
       inFlight.current = false;
       setPending(null);
@@ -273,7 +297,29 @@ export function CompetitorUrlPanel({
                 ? label("ดูผลตรวจ", "Get check result")
                 : label("เช็กตอนนี้", "Check now")}
           </button>
+          {setDailyCheck && (target.dailyCheckEnabled || successful) && (
+            <button
+              type="button"
+              className="btn btn-ghost"
+              disabled={Boolean(pending)}
+              onClick={toggleDailyCheck}
+            >
+              {target.dailyCheckEnabled
+                ? label("พักตรวจอัตโนมัติ", "Pause automatic checks")
+                : label("เปิดตรวจอัตโนมัติ", "Enable automatic checks")}
+            </button>
+          )}
         </div>
+      )}
+      {target && target.dailyCheckEnabled !== undefined && (
+        <p role="status">
+          {target.dailyCheckEnabled
+            ? label(
+                "เปิดตรวจอัตโนมัติ ระบบทยอยตรวจตามคิวทุกวันช่วง 09:00–10:00 น. เวลาไทย",
+                "Automatic checks on. The queue runs daily between 09:00 and 10:00 Bangkok time.",
+              )
+            : label("ปิดตรวจอัตโนมัติ", "Automatic checks off")}
+        </p>
       )}
       <p role="status" className={error ? "notice" : undefined}>
         {error ||
@@ -284,6 +330,7 @@ export function CompetitorUrlPanel({
           (!editable && label("ยังไม่มีรายการที่ติดตาม", "No tracked offers yet")) ||
           null}
       </p>
+      {result?.scheduled && <p>{label("ตรวจอัตโนมัติ", "Automatic check")}</p>}
       {result?.status === "changed" && result.previous && (
         <div className="stack">
           <h4>{label("ราคาก่อนหน้า", "Previous price")}</h4>

@@ -52,6 +52,12 @@ export function CompetitorUrlPilot({
           ? (targetId, runId) => post<CheckResult>(workspaceId, { kind: "result", targetId, runId })
           : undefined
       }
+      setDailyCheck={
+        canRun
+          ? (targetId, enabled) =>
+              post<{ enabled: boolean }>(workspaceId, { kind: "schedule", targetId, enabled })
+          : undefined
+      }
     />
   );
 }

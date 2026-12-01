@@ -3,6 +3,7 @@ import {
   checkCompetitorUrl,
   readCompetitorUrlResult,
   saveCompetitorUrlTarget,
+  setCompetitorUrlDailyCheck,
 } from "@/lib/data/competitor-url-pilot";
 import { assertWritable } from "@/lib/variant";
 import {
@@ -58,11 +59,20 @@ export async function POST(request: Request): Promise<Response> {
       return invalid();
     }
     run = () => saveCompetitorUrlTarget(workspaceId, actorId, input);
+  } else if (input.kind === "schedule") {
+    if (
+      typeof input.targetId !== "string" ||
+      !uuid.test(input.targetId) ||
+      typeof input.enabled !== "boolean"
+    )
+      return invalid();
+    run = () => setCompetitorUrlDailyCheck(workspaceId, input.targetId, input.enabled);
   } else if (input.kind === "check") {
     if (
       typeof input.targetId !== "string" ||
       !uuid.test(input.targetId) ||
       typeof input.idempotencyKey !== "string" ||
+      input.idempotencyKey.startsWith("daily:") ||
       !/^[\w:-]{16,128}$/.test(input.idempotencyKey)
     )
       return invalid();

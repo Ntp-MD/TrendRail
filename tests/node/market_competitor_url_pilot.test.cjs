@@ -18,6 +18,82 @@ function load(relative, mocks = {}) {
 const sourcePath = "lib/analysis/competitor-url-source.ts";
 const source = load(sourcePath);
 
+test("daily checks require production and a valid secret before reading the batch", async () => {
+  const previous = { secret: process.env.CRON_SECRET, platform: process.env.VERCEL_ENV };
+  let variant = "mockup";
+  const prohibited = () => assert.fail("unauthorized cron request reached storage");
+  const { GET } = load("app/api/overview/competitor-url/daily/route.ts", {
+    "@/lib/data/competitor-url-pilot": { checkCompetitorUrl: prohibited },
+    "@/lib/supabase/server": { supabaseAdmin: prohibited },
+    "@/lib/variant": { appVariant: () => variant },
+  });
+  const url = "https://app.fixture.com/api/overview/competitor-url/daily";
+  const request = (token) => new Request(url, { headers: { authorization: `Bearer ${token}` } });
+  try {
+    process.env.CRON_SECRET = "test-secret";
+    process.env.VERCEL_ENV = "production";
+    assert.equal((await GET(request("test-secret"))).status, 404);
+    variant = "prod";
+    assert.equal((await GET(request("incorrect!!"))).status, 401);
+    assert.equal((await GET(new Request(url))).status, 401);
+    process.env.VERCEL_ENV = "preview";
+    assert.equal((await GET(request("test-secret"))).status, 404);
+  } finally {
+    if (previous.secret === undefined) delete process.env.CRON_SECRET;
+    else process.env.CRON_SECRET = previous.secret;
+    if (previous.platform === undefined) delete process.env.VERCEL_ENV;
+    else process.env.VERCEL_ENV = previous.platform;
+  }
+});
+
+test("daily retries reuse each workspace-target key and isolate source failures", async () => {
+  const previous = { secret: process.env.CRON_SECRET, platform: process.env.VERCEL_ENV };
+  const targets = [{ id: "first", workspace_id: "one" }, { id: "second", workspace_id: "two" }];
+  const requests = [];
+  const { GET } = load("app/api/overview/competitor-url/daily/route.ts", {
+    "@/lib/data/competitor-url-pilot": {
+      async checkCompetitorUrl(...args) {
+        requests.push(args);
+        if (args[1] === "first" && requests.length <= 2) throw new Error("temporary outage");
+        return args[1] === "first" ? { status: "unchanged" } : null;
+      },
+    },
+    "@/lib/supabase/server": {
+      supabaseAdmin: () => ({
+        rpc(name) {
+          assert.equal(name, "prepare_competitor_url_daily_batch");
+          return { single: async () => ({ data: { check_day: "2026-12-02", selected_targets: targets } }) };
+        },
+      }),
+    },
+    "@/lib/variant": { appVariant: () => "prod" },
+  });
+  try {
+    process.env.CRON_SECRET = "test-secret";
+    process.env.VERCEL_ENV = "production";
+    const request = new Request("https://app.fixture.com/api/overview/competitor-url/daily", {
+      headers: { authorization: "Bearer test-secret" },
+    });
+    const first = await GET(request);
+    assert.equal(first.status, 503);
+    assert.deepEqual(await first.json(), { selected: 2, outcomes: ["unavailable", "skipped"] });
+    const retry = await GET(request);
+    assert.equal(retry.status, 200);
+    assert.deepEqual(await retry.json(), { selected: 2, outcomes: ["unchanged", "skipped"] });
+    assert.deepEqual(requests, [
+      ["one", "first", "daily:2026-12-02:first", true],
+      ["two", "second", "daily:2026-12-02:second", true],
+      ["one", "first", "daily:2026-12-02:first", true],
+      ["two", "second", "daily:2026-12-02:second", true],
+    ]);
+  } finally {
+    if (previous.secret === undefined) delete process.env.CRON_SECRET;
+    else process.env.CRON_SECRET = previous.secret;
+    if (previous.platform === undefined) delete process.env.VERCEL_ENV;
+    else process.env.VERCEL_ENV = previous.platform;
+  }
+});
+
 test("price extraction uses the named THB offer and fails closed on ambiguity", () => {
   const metadata = '<script type="application/ld+json">{"@type":"MenuItem","name":"Lunch Set","offers":{"@type":"Offer","price":"119","priceCurrency":"THB"}}</script>';
   assert.equal(source.extractPilotPrice(metadata, "Lunch Set").value, 119);

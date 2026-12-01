@@ -1,4 +1,10 @@
 {
+  "crons": [
+    {
+      "path": "/api/overview/competitor-url/daily",
+      "schedule": "0 2 * * *"
+    }
+  ],
   "functions": {
     "api/reach_youtube.py": {
       "includeFiles": "**/api/reach_youtube.py",

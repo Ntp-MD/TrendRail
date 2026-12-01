@@ -1,7 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { type NextRequest, NextResponse } from "next/server";
-import { isWorkspaceInvitePath, loginPath } from "@/lib/auth/next";
 import { canAppAccess } from "@/lib/auth/app-access";
+import { isWorkspaceInvitePath, loginPath } from "@/lib/auth/next";
 import { isStaleSessionError } from "@/lib/auth/session-error";
 import { appVariant } from "@/lib/variant-core";
 
@@ -43,7 +43,6 @@ function needsAuth(pathname: string): boolean {
     pathname.startsWith("/api/")
   );
 }
-
 
 /** Clear the Supabase SSR auth cookie and any chunked variants after a stale session. */
 function clearAuthCookies(request: NextRequest, response: NextResponse): void {
@@ -167,6 +166,9 @@ async function handleRequest(request: NextRequest, requestId: string) {
   }
 
   if (!needsAuth(pathname)) return NextResponse.next();
+  // The daily runner authenticates with the production-only Vercel Cron secret.
+  if (pathname === "/api/overview/competitor-url/daily" && request.method === "GET")
+    return NextResponse.next();
   // The Python function verifies a short-lived signature from the profile server action.
   if (app === "prod" && pathname === "/api/reach_youtube" && request.method === "POST")
     return NextResponse.next();

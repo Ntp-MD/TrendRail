@@ -680,7 +680,11 @@ function CompetitorPilotPreview({ th }: { th: boolean }) {
       observation: evidence(observations.changed),
       previous: evidence(observations.baseline),
     },
-    unchanged: { status: "unchanged", observation: evidence(observations.unchanged) },
+    unchanged: {
+      status: "unchanged",
+      scheduled: true,
+      observation: evidence(observations.unchanged),
+    },
     read_failed: { status: "read_failed", previous: evidence(observations.unchanged) },
     unsupported: { status: "unsupported", previous: evidence(observations.unchanged) },
     running: {
@@ -695,6 +699,7 @@ function CompetitorPilotPreview({ th }: { th: boolean }) {
     competitorId: competitor.id,
     url: competitor.menuUrl,
     offerLabel: pickBilingual(competitor.offerName, lang),
+    dailyCheckEnabled: scenario === "unchanged",
   };
   const latest =
     scenario === "start" ? null : results[scenario === "viewer" ? "changed" : scenario];
@@ -749,6 +754,7 @@ function CompetitorPilotPreview({ th }: { th: boolean }) {
               }
         }
         readResult={viewer ? undefined : async () => results.unchanged}
+        setDailyCheck={viewer ? undefined : async (_id, enabled) => ({ enabled })}
       />
     </section>
   );
