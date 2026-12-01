@@ -1,6 +1,0 @@
-﻿segment_id,name,size_hypothesis,pain,trigger,budget_owner,fit_1_5,priority
-SEG-A,Agency/freelance team,2-20 people; 3-15 SMB clients,Repeated research per client; client asks for sources,New retainer; monthly report,Agency founder,5,1
-SEG-B,In-house marketing lead,10-50 staff consumer brand,Scattered sources; no analyst; justify content,Monthly planning; competitor launch,Marketing lead/owner,4,2
-SEG-C,Owner-operator,1-10 staff; owner does marketing,No time; tools feel enterprise,Promotion; seasonal peak,Owner,2,3
-SEG-D,Enterprise PR/crisis,Large brand/agency,"Always-on monitoring, alerts, coverage",Crisis/PR need,PR/insights lead,1,4
-SEG-E,Data/research team,Insights/analytics team,"API, history, custom dashboards",Research program,Insights lead,1,5

@@ -355,7 +355,9 @@ export function RailChat({ variant }: { variant: "prod" | "mockup" | "live" }) {
   const followTailRef = useRef(false);
   const activeAssistantIdRef = useRef<string | null>(null);
   const lastScrollTopRef = useRef(0);
-  const undoRef = useRef<{ messages: RailMessage[]; draft: string; focusMode: boolean } | null>(null);
+  const undoRef = useRef<{ messages: RailMessage[]; draft: string; focusMode: boolean } | null>(
+    null,
+  );
   const copiedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const undoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastQuestionRef = useRef("");
@@ -1076,7 +1078,9 @@ export function RailChat({ variant }: { variant: "prod" | "mockup" | "live" }) {
       ) {
         if (options.assistantId) {
           updateMessage(options.assistantId, (message) => ({
-            permission: message.permission ? { ...message.permission, status: "expired" } : undefined,
+            permission: message.permission
+              ? { ...message.permission, status: "expired" }
+              : undefined,
           }));
         }
         setFocusMode(false);
@@ -1108,7 +1112,8 @@ export function RailChat({ variant }: { variant: "prod" | "mockup" | "live" }) {
           setBanner({
             kind: "info",
             textTh: "บัญชีหรือพื้นที่ทำงานเปลี่ยน — คำขออนุมัติเดิมใช้ไม่ได้แล้ว",
-            textEn: "Account or workspace changed — the previous search approval is no longer valid.",
+            textEn:
+              "Account or workspace changed — the previous search approval is no longer valid.",
           });
           sendingRef.current = false;
           return;
@@ -1131,7 +1136,11 @@ export function RailChat({ variant }: { variant: "prod" | "mockup" | "live" }) {
       if (options?.assistantId && !scopeChanged) {
         const index = messages.findIndex((message) => message.id === options.assistantId);
         const existing = index >= 0 ? messages[index] : undefined;
-        if (existing?.permission && options.preservePermission && existing.permission.status !== "pending") {
+        if (
+          existing?.permission &&
+          options.preservePermission &&
+          existing.permission.status !== "pending"
+        ) {
           sendingRef.current = false;
           return;
         }
@@ -1380,6 +1389,9 @@ export function RailChat({ variant }: { variant: "prod" | "mockup" | "live" }) {
         return;
       }
       if (event.key !== "Tab" || !panelRef.current) return;
+      // Docked on desktop: let Tab/Shift+Tab traverse between Raily and the
+      // report instead of trapping. The compact panel keeps its focus trap.
+      if (docked && canDock) return;
       const focusable = panelRef.current.querySelectorAll<HTMLElement>(
         'a[href],button:not([disabled]),summary,textarea:not([disabled]),select:not([disabled]),input:not([disabled]),[tabindex]:not([tabindex="-1"])',
       );
@@ -1394,7 +1406,7 @@ export function RailChat({ variant }: { variant: "prod" | "mockup" | "live" }) {
         first.focus();
       }
     },
-    [closePanel],
+    [closePanel, docked, canDock],
   );
 
   const onSubmit = useCallback(
@@ -1651,7 +1663,10 @@ export function RailChat({ variant }: { variant: "prod" | "mockup" | "live" }) {
                     </p>
                   ) : null}
                   {message.permission ? (
-                    <div className="rail-permission" role="group" aria-label={t("ขออนุญาตค้นหาข้อมูลจากภายนอก")}>
+                    <fieldset
+                      className="rail-permission"
+                      aria-label={t("ขออนุญาตค้นหาข้อมูลจากภายนอก")}
+                    >
                       <p>{pick(lang, message.permission.textTh, message.permission.textEn)}</p>
                       <p className="rail-permission-terms">
                         {pick(lang, "คำค้น", "Search terms")}:{" "}
@@ -1730,7 +1745,7 @@ export function RailChat({ variant }: { variant: "prod" | "mockup" | "live" }) {
                           </button>
                         </div>
                       )}
-                    </div>
+                    </fieldset>
                   ) : null}
                   {message.evidence?.length ? (
                     <details className="rail-evidence">

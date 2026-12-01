@@ -71,7 +71,7 @@ function navAction(dest: RailDestination): RailChatEvent {
 const PRIVATE_RECORDS =
   /(\b(my|our|we|i|me)\b[\s\S]*\b(records?|data|items?|sources?|profile|competitors?)\b)|(\b(saved|collected)\b)|ของเรา|ที่บันทึก|ข้อมูลดิบ|รายการที่เก็บ|โปรไฟล์|คู่แข่ง/i;
 const GOAL_PREDICTION =
-  /\b(goals?|targets?|predict|prediction|forecast|projected|will .{0,40}(grow|rise|fall|drop|increase|decrease)|met|achieve|reach)\b|เป้าหมาย|คาดการณ์|พยากรณ์|คาดว่า|จะ(ขึ้น|ลง|โต|เพิ่ม|ลด)|บรรลุ/i;
+  /\b(goals?|targets?|predict|prediction|forecast|projected|will .{0,40}(grow|rise|fall|drop|increase|decrease)|will\s+(?:our|my|the)\s+(?:sales|revenue|profit|income)|met|achieve|reach)\b|เป้าหมาย|คาดการณ์|พยากรณ์|คาดว่า|จะ(ขึ้น|ลง|โต|เพิ่ม|ลด)|ยอดขาย(?:ของเรา|เรา)?\s*จะ|บรรลุ/i;
 const DATA = /data|records?|collected|items?|sources?|ข้อมูลดิบ|รายการที่เก็บ|เก็บอะไร|แหล่งข่าว/i;
 const UNKNOWN = /unknown|missing|evidence|ไม่ทราบ|ขาด|หลักฐาน/i;
 const SIGN_IN = /sign in|log in|login|เข้าสู่ระบบ/i;
@@ -123,7 +123,10 @@ export function demoReply(input: {
     id: data.knowledge.partialEvidence.id,
     sourceId: data.knowledge.partialEvidence.sourceId,
     kind: "workspace" as const,
-    title: lang === "th" ? data.knowledge.partialEvidence.titleTh : data.knowledge.partialEvidence.titleEn,
+    title:
+      lang === "th"
+        ? data.knowledge.partialEvidence.titleTh
+        : data.knowledge.partialEvidence.titleEn,
     url: data.knowledge.partialEvidence.url,
     checkedAt: `${data.knowledge.partialEvidence.collectedAt}T12:00:00Z`,
     excerpt: `${data.workspace.name} · ${data.knowledge.partialEvidence.url}`,
@@ -256,7 +259,9 @@ export function demoReply(input: {
               },
             },
           ]
-        : [{ delayMs: 80, event: { type: "verification" as const, status: "abstained" as const } }]),
+        : [
+            { delayMs: 80, event: { type: "verification" as const, status: "abstained" as const } },
+          ]),
       { delayMs: 50, event: { type: "done" } },
     ];
   }
@@ -524,7 +529,8 @@ export function demoReply(input: {
     (input.message === data.knowledge.promptTh || input.message === data.knowledge.promptEn);
   if (
     input.mode === "member" &&
-    (isDefaultKnowledgePrompt || ["knowledge", "lexical", "verifier_failure"].includes(input.scenario))
+    (isDefaultKnowledgePrompt ||
+      ["knowledge", "lexical", "verifier_failure"].includes(input.scenario))
   ) {
     const lexical = input.scenario === "lexical";
     const evidence = data.records.latest.slice(0, lexical ? 1 : 2).map((record, index) => ({

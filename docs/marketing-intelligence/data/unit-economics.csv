@@ -1,5 +1,0 @@
-﻿scenario,arpu_thb,gross_margin,monthly_churn,ltv_thb,cac_thb,ltv_cac,payback_months
-Conservative 990/5%/CAC5000,990,0.75,0.05,14850,5000,2.97,6.7
-Base 1990/5%/CAC5000,1990,0.8,0.05,31840,5000,6.37,3.1
-High CAC 1990/5%/CAC15000,1990,0.8,0.05,31840,15000,2.12,9.4
-Agency 4990/4%/CAC10000,4990,0.8,0.04,99800,10000,9.98,2.5

@@ -261,6 +261,27 @@ test("panel implements accessible, mobile-aware, IME-safe chat UX", () => {
   assert.doesNotMatch(panel, /style=\{\{/);
 });
 
+test("docked panel lets Tab reach the report while compact keeps the focus trap", () => {
+  const panel = read("components/rail/rail-chat.tsx");
+  // The keyboard handler is bound to the panel and is dock-aware.
+  assert.match(panel, /const onPanelKeyDown = useCallback/);
+  assert.match(panel, /onKeyDown=\{onPanelKeyDown\}/);
+  // Docked on desktop: Tab/Shift+Tab is not trapped, so it can traverse
+  // between Raily and the report.
+  assert.match(panel, /if \(docked && canDock\) return;/);
+  // Compact panel keeps the focus trap (wrap from last back to first).
+  assert.match(panel, /document\.activeElement === first/);
+  assert.match(panel, /document\.activeElement === last/);
+  // Escape closes the panel and returns focus to its launcher.
+  assert.match(panel, /event\.key === "Escape"/);
+  assert.match(panel, /launcherRef\.current\?\.focus\(\)/);
+  // Dock/collapse is a pure state flip on a persistent transcript node, so the
+  // draft (state + sessionStorage) and the reading position are retained.
+  assert.match(panel, /setDocked\(\(value\) => !value\)/);
+  assert.match(panel, /ref=\{scrollRef\}/);
+  assert.doesNotMatch(panel, /setDocked\([^)]*\)[^;}]{0,80}scrollTop\s*=/);
+});
+
 test("the production stream boundary validates, limits, and stays guest-safe", () => {
   const route = read("app/api/support-chat/route.ts");
   assert.match(route, /export const maxDuration = 60/);
@@ -465,4 +486,21 @@ test("panel resets Focus on new chat/scope change, keeps decision in turn, prese
   assert.match(panel, /rail-mode-label/);
   assert.match(panel, /rail-permission-outcome/);
   assert.match(panel, /summary,textarea/);
+});
+
+test("sales forecast mockup keeps the goal and prediction boundary", () => {
+  const steps = demo.demoReply({
+    message: "What will our sales be next month?",
+    mode: "member",
+    scenario: "normal",
+    workspace: "a",
+    pathname: "/live",
+    uiLang: "en",
+  });
+  const text = steps
+    .filter((step) => step.event.type === "delta")
+    .map((step) => step.event.text)
+    .join(" ");
+  assert.match(text, /trend predictions/i);
+  assert.equal(steps.some((step) => step.event.type === "permission_request"), false);
 });

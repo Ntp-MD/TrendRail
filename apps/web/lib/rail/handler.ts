@@ -54,6 +54,7 @@ import {
 import {
   assessRailRequest,
   type RailSafetyScreener,
+  screenEvidence,
   screenOutgoingReply,
   screenWebSources,
 } from "@/lib/rail/safety";
@@ -713,8 +714,9 @@ export function createSupportChatHandler(
                   );
               const readerEvidence = facts ? workspaceFactsEvidence(facts, workspaceId) : [];
               const candidates = [...scopedEvidence, ...readerEvidence];
-              privateEvidence = [...new Map(candidates.map((item) => [item.id, item])).values()];
-              if (privateEvidence.length) workspaceGap = "insufficient";
+              const deduped = [...new Map(candidates.map((item) => [item.id, item])).values()];
+              privateEvidence = screenEvidence(deduped);
+              if (deduped.length) workspaceGap = "insufficient";
               const evidenceIds = new Set(privateEvidence.map((item) => item.id));
               for (const event of prepared?.toolEvents ?? []) {
                 send({

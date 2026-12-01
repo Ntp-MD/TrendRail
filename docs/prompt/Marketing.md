@@ -190,11 +190,11 @@ Ensure each diagram accurately represents available evidence.
 
 ## 6. PHASE C — SHARED PRODUCT MARKETING CONTEXT
 
-Invoke the official `product-marketing` skill before downstream marketing analysis.
+Read `.agents/product-marketing.md` before downstream marketing analysis. Treat its positioning
+notes as hypotheses unless the owner approved them.
 
-Create or update the canonical context file:
-
-`.agents/product-marketing.md`
+Maintain the canonical TrendRail marketing context in `.agents/product-marketing.md` within the
+project repository. Update it when approved context changes.
 
 Follow the current upstream template and versioning conventions.
 
@@ -228,11 +228,11 @@ Do not invent customer quotes, testimonials, performance results, or market dema
 
 Mark unvalidated positioning, customer segments, and value propositions as hypotheses.
 
-If a context file already exists, preserve approved decisions and previous changelog entries.
+If context already exists, preserve approved decisions and previous changelog entries.
 
 Do not silently replace established business positioning.
 
-Use this file as the canonical shared context for all downstream marketing skills.
+Use this skill as the canonical shared context for all downstream marketing skills.
 
 ## 7. PHASE D — SKILL COVERAGE AND ROUTING
 
@@ -644,159 +644,9 @@ Prioritize recommendations based on evidence, impact, readiness, and effort.
 
 Where the upstream skill requires interactive review, generate a complete preliminary strategy and clearly mark it as DRAFT — PENDING STAKEHOLDER APPROVAL.
 
-## 10. REQUIRED OUTPUT STRUCTURE
+## 10. PROJECT OUTPUTS
 
-Generate all project-specific deliverables in the following structure:
-
-```text
-.agents/
-└── product-marketing.md
-
-docs/marketing-intelligence/
-├── README.md
-├── 00-executive-summary.md
-├── 01-marketing-readiness.md
-├── 02-marketing-master-plan.md
-├── 03-decision-brief.md
-│
-├── product/
-│   ├── product-profile.md
-│   ├── as-is-tor.md
-│   ├── functional-scope.md
-│   ├── modular-feature-catalog.md
-│   ├── feature-benefit-matrix.md
-│   ├── business-rules.md
-│   ├── user-roles.md
-│   ├── use-cases.md
-│   ├── product-limitations.md
-│   └── implementation-gaps.md
-│
-├── diagrams/
-│   ├── system-context.mmd
-│   ├── system-architecture.mmd
-│   ├── modular-features.mmd
-│   ├── data-flow-level-0.mmd
-│   ├── data-flow-level-1.mmd
-│   ├── entity-relationship.mmd
-│   ├── feature-dependencies.mmd
-│   ├── customer-journey.mmd
-│   ├── business-workflow.mmd
-│   ├── customer-lifecycle.mmd
-│   └── marketing-funnel.mmd
-│
-├── market/
-│   ├── customer-segmentation.md
-│   ├── ideal-customer-profiles.md
-│   ├── competitor-analysis.md
-│   ├── competitive-positioning.md
-│   ├── value-proposition.md
-│   ├── swot-analysis.md
-│   ├── market-sizing.md
-│   └── customer-research-plan.md
-│
-├── brand-content/
-│   ├── brand-voice.md
-│   ├── messaging-framework.md
-│   ├── marketing-claims.md
-│   ├── website-copy-drafts.md
-│   ├── content-strategy.md
-│   ├── content-calendar.md
-│   ├── social-media-strategy.md
-│   └── creative-direction.md
-│
-├── seo/
-│   ├── seo-audit.md
-│   ├── ai-search-readiness.md
-│   ├── keyword-opportunities.md
-│   ├── site-architecture.md
-│   └── seo-roadmap.md
-│
-├── growth/
-│   ├── acquisition-strategy.md
-│   ├── channel-opportunities.md
-│   ├── growth-experiments.md
-│   ├── lead-magnet-strategy.md
-│   └── advertising-strategy.md
-│
-├── conversion/
-│   ├── conversion-audit.md
-│   ├── signup-analysis.md
-│   ├── onboarding-analysis.md
-│   ├── customer-friction.md
-│   └── experiment-backlog.md
-│
-├── retention/
-│   ├── retention-strategy.md
-│   ├── lifecycle-communications.md
-│   ├── churn-prevention.md
-│   ├── referral-strategy.md
-│   └── community-strategy.md
-│
-├── commercial/
-│   ├── feature-value-matrix.md
-│   ├── cost-to-serve.md
-│   ├── unit-economics.md
-│   ├── subscription-readiness.md
-│   └── pricing-and-packaging.md
-│
-├── sales/
-│   ├── sales-readiness.md
-│   ├── product-one-pager.md
-│   ├── sales-battlecards.md
-│   ├── objection-handling.md
-│   └── demo-script.md
-│
-├── launch/
-│   ├── go-to-market.md
-│   ├── launch-strategy.md
-│   ├── public-relations.md
-│   └── distribution-strategy.md
-│
-├── analytics/
-│   ├── analytics-audit.md
-│   ├── event-taxonomy.md
-│   ├── kpi-dictionary.md
-│   ├── attribution-readiness.md
-│   └── measurement-plan.md
-│
-├── roadmap/
-│   ├── 30-day-action-plan.md
-│   ├── 90-day-roadmap.md
-│   ├── 12-month-strategy.md
-│   └── prioritized-backlog.md
-│
-├── data/
-│   ├── feature-inventory.csv
-│   ├── feature-value-matrix.csv
-│   ├── competitor-matrix.csv
-│   ├── marketing-claims.csv
-│   ├── customer-segments.csv
-│   ├── channel-opportunities.csv
-│   ├── cost-drivers.csv
-│   ├── unit-economics.csv
-│   ├── kpi-registry.csv
-│   └── marketing-backlog.csv
-│
-└── verification/
-    ├── skill-installation-report.md
-    ├── skill-coverage-matrix.md
-    ├── evidence-registry.csv
-    ├── traceability-matrix.md
-    ├── assumptions-and-unknowns.md
-    ├── stakeholder-review.md
-    ├── progress.md
-    └── final-verification-report.md
-```
-
-This structure represents the target output categories.
-
-Consolidate overlapping outputs where appropriate. For irrelevant or blocked categories, create a brief applicability record instead of empty or misleading reports.
-
-Use Thai for stakeholder-facing documents and English for technical identifiers, file names, code references, and standardized terminology.
-
-Create a navigable README linking every relevant deliverable.
-
-Make CSV files UTF-8 encoded and suitable for spreadsheet import.
+Keep the canonical product marketing context in `.agents/product-marketing.md`. Create other project-specific deliverables only when requested. Do not recreate the retired marketing-intelligence package or Project Discovery page unless the owner asks.
 
 ## 11. EVIDENCE AND RESEARCH STANDARDS
 
@@ -928,7 +778,7 @@ The task is complete when:
 - Every discovered module and commercially relevant feature has a stable identifier.
 - Existing product behavior is documented with traceable evidence.
 - Required diagrams exist and are validated where possible.
-- The canonical `.agents/product-marketing.md` exists.
+- The project context `.agents/product-marketing.md` exists and is current.
 - Every installed Marketing Skill has an applicability and execution status.
 - Every applicable marketing dimension has a report or documented blocker.
 - Marketing recommendations are traceable to product and market evidence.

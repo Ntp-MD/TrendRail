@@ -359,10 +359,13 @@ export function isNavigationIntent(message: string): boolean {
 /** Rail reports collected raw data only; goals and forecasts get a fixed boundary reply. */
 export function isGoalOrPredictionQuestion(message: string): boolean {
   const english =
-    /\b(?:goals?|targets?|predict|prediction|forecast|forecasted|projected|will .{0,40}(?:grow|rise|fall|drop|increase|decrease))\b|\b(?:set|met|meet|hit|achieve|reach)\b.{0,32}\b(?:goals?|targets?)\b/i.test(
+    /\b(?:goals?|targets?|predict|prediction|forecast|forecasted|projected|will .{0,40}(?:grow|rise|fall|drop|increase|decrease)|will\s+(?:our|my|the)\s+(?:sales|revenue|profit|income))\b|\b(?:set|met|meet|hit|achieve|reach)\b.{0,32}\b(?:goals?|targets?)\b/i.test(
       message,
     );
-  const thai = /เป้าหมาย|คาดการณ์|พยากรณ์|คาดว่า|จะ(ขึ้น|ลง|โต|เพิ่ม|ลด)|บรรลุ/i.test(message);
+  const thai =
+    /เป้าหมาย|คาดการณ์|พยากรณ์|คาดว่า|จะ(ขึ้น|ลง|โต|เพิ่ม|ลด)|ยอดขาย(?:ของเรา|เรา)?\s*จะ|บรรลุ/i.test(
+      message,
+    );
   return english || thai;
 }
 

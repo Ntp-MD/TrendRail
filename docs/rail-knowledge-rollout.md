@@ -10,6 +10,14 @@ Relevant code: [feature flag](../apps/web/lib/rail/knowledge-config.ts), [chat r
 
 Do not enable the flag, apply the migration, backfill rows, add a cron job, or deploy without explicit owner approval. Production database writes are not part of local verification.
 
+## Chat mode and external search approval
+
+- Global is the default. Verified members can opt into Focus Workspace; guests cannot. Private evidence remains scoped to the verified account, workspace, and role, and `RAIL_KNOWLEDGE_ENABLED` remains off by default.
+- In Focus, Raily reads allowed workspace evidence first. If public search can fill a real evidence gap, show the derived public terms and require a short-lived server-signed approval ticket bound to those exact terms, the question, and the resolved account/workspace/role. After approval, search once with the ticket's verified terms. Missing, changed, expired, or declined approvals must not trigger a search.
+- Never include workspace names, private prices, record IDs, or other workspace-only details in an external query. Mockup uses fixtures only and makes no product API or Supabase calls.
+- Raily model, search-planning, and verifier calls use the shared server LLM router. Providers without streaming support are called once and their complete reply is emitted as one delta.
+- Re-open this scope if the default mode, private-read eligibility, approval binding, or external-query contents change. The [approval implementation](../apps/web/lib/rail/search-approval.ts), [chat handler](../apps/web/lib/rail/handler.ts), [panel](../apps/web/components/rail/rail-chat.tsx), and [focused tests](../tests/node/rail_focus_mode.test.cjs) are the code and verification sources.
+
 ## Evaluation gate
 
 Run the deterministic golden-set evaluation:

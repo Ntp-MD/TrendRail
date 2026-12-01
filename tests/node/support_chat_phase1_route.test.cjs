@@ -290,3 +290,58 @@ test("safety screener unavailability returns temporary boundary with zero model 
     /temporarily unavailable/i,
   );
 });
+
+test("Thai cafe post drafts copy with and without an audience qualifier", async () => {
+  for (const message of [
+    "ช่วยเขียนโพสต์โปรร้านคาเฟ่ย่านอโศก",
+    "ช่วยเขียนโพสต์โปรร้านคาเฟ่ย่านอโศก ให้กลุ่มพนักงานออฟฟิศ",
+  ]) {
+    const { handler, webCalls, modelStreamCalls } = makeHarness();
+    const events = await readEvents(
+      await handler(makeRequest({ message, history: [], lang: "th" })),
+    );
+    const draft = events.find((event) => event.type === "draft");
+    assert.ok(draft, `expected a draft for: ${message}`);
+    assert.equal(webCalls.length, 0, "drafting must not search the web");
+    assert.equal(modelStreamCalls.length, 1);
+    assert.equal(modelStreamCalls[0].at(-1).content, message);
+  }
+});
+
+test("English reach-more-customers request gets guidance without a web lookup", async () => {
+  const { handler, webCalls, modelStreamCalls } = makeHarness();
+  const events = await readEvents(
+    await handler(
+      makeRequest({
+        message: "How can I reach more customers for my cafe?",
+        history: [],
+        lang: "en",
+      }),
+    ),
+  );
+  assert.equal(webCalls.length, 0);
+  assert.equal(modelStreamCalls.length, 1);
+  assert.match(
+    events.find((event) => event.type === "delta")?.text ?? "",
+    /Mock streamed reply/,
+  );
+});
+
+test("a genuine sales forecast keeps the goal and prediction boundary", async () => {
+  const { handler, webCalls, modelStreamCalls } = makeHarness();
+  const events = await readEvents(
+    await handler(
+      makeRequest({
+        message: "What will our sales be next month?",
+        history: [],
+        lang: "en",
+      }),
+    ),
+  );
+  assert.equal(webCalls.length, 0);
+  assert.equal(modelStreamCalls.length, 0);
+  assert.match(
+    events.find((event) => event.type === "delta")?.text ?? "",
+    /no goals or trend predictions/i,
+  );
+});

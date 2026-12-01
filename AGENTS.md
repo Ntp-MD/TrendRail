@@ -12,16 +12,16 @@
 
 Run Mockup and Local Prod as separate processes on their own ports—both can run at once. An internal rewrite maps `/` to `/live`, while in-app links still point to `/live/*`. There is no `/mock` proxy and no path-based variant.
 
-- **Mockup (`http://localhost:3000` / `http://127.0.0.1:3000`):** Run via `npm run dev:mockup`. Required for presenting the full product, previewing UX/UI, and conducting UX/UI audits. Uses fixed showcase data with no Supabase or backend calls. Controls may switch between predefined states; disable controls that would trigger real operations.
+- **Local Prod (`http://localhost:3001` / `http://127.0.0.1:3001`):** Run via `npm run dev:prod -- 3001`. Always verify here first. Uses root `.env.local`, production authentication, and the same database as `https://trendrail.vercel.app/`. Use for development and verification with read-only checks first, and get owner approval before any DB write.
+- **Mockup (`http://localhost:3000` / `http://127.0.0.1:3000`):** Run via `npm run dev:mockup`. Uses fixed showcase data with no Supabase or backend calls to illustrate concepts and preview states or data that do not exist in the real DB yet, plus UX/UI audits. Controls may switch between predefined states; disable controls that would trigger real operations.
 - **Mockup update rule:** Every new feature requires a mockup update. Describe the fixture data and interactions when proposing a feature, and include them during implementation. If deferred, explicitly state what is still missing in the handoff.
-- **Local Prod (`http://localhost:3001` / `http://127.0.0.1:3001`):** Run via `npm run dev:prod -- 3001`. Uses root `.env.local`, production authentication, and the same database as `https://trendrail.vercel.app/`. Use this for development and manual testing, with owner approval before any DB write.
 - **Supabase setup:** Supabase Auth redirect URLs must match the exact host—allow `http://localhost:3001/auth/callback` and, if accessed by IP, `http://127.0.0.1:3001/auth/callback`. Supabase CLI may be used to integrate SQL for features.
 
 **Feature sequence, in order:**
 
 1. Implement on `main` in one local change that includes the mockup fixture and page selector plus tests. Fixture updates belong to the feature change, not a later sync.
-2. Review in the mockup on port 3000; run `npm run audit:mockup` and check both languages.
-3. Verify in local prod on port 3001 with read-only checks first; get owner approval before any database write.
+2. Verify in local prod on port 3001 first, using read-only checks first; get owner approval before any database write.
+3. Review in the mockup on port 3000 to verify states/data not yet in the real DB and UX/UI behavior; run `npm run audit:mockup` and check both languages.
 4. Run the checks in section 7 for everything the change touches.
 5. Show the diff and check results to the owner and wait for explicit approval to push. No CI or Vercel gate enforces this; a push to `main` deploys prod and mockup immediately.
 6. After the push, run `python scripts/check_health.py` and smoke-test the affected routes in both deployed variants.
@@ -68,6 +68,7 @@ Use `obscura` (on PATH at `%LOCALAPPDATA%\Programs\obscura`) for headless browsi
   - Scraping: `obscura scrape ... --format json`.
   - CDP / MCP: `obscura serve --port 9222` and `obscura mcp`.
 - **Screenshot hygiene:** Clear old PNGs from `screenshots/` before each audit and cite only current-run captures.
+- **OpenBot agents:** When driving this repo from an OpenBot agent, use `openbot_browser` for interactive pages and the Mockup walkthrough (it holds sign-ins and tabs across turns). Reserve `obscura` for headless fetch, scrape, CDP, and MCP where a throwaway process is what you want. Never substitute another desktop browser plugin for either.
 
 ## 7. Verification & Handoff
 
@@ -106,13 +107,46 @@ This section applies to the autonomous team working in this repository. Applicat
 
 ### Roles and routing
 
-- `tech_lead` (Codex `gpt-6.2-sol`, high): architect and orchestrator. Writes the spec, dispatches work, accepts or rejects the result, and owns the final report to the owner.
-- `core_dev` (Codex `gpt-6.1-terra`, high): backend, logic, data paths, and tests.
-- `ui_dev` (Antigravity `gemini-4-hydrogen`, high): frontend, CSS, mockup fixtures, and visual QA.
-- `qa_reviewer` (OpenCode `opencode-go/deepseek-v4.1-flash`, high): gatekeeper. Reviews the diff against the spec and runs the verification commands. Does not edit application source.
-- `scout` (Antigravity `gemini-3.8-flash`, medium): optional read-only codebase search and documentation lookup.
+Route bot assignments with `openbot.send_message` using the registered IDs below. Route `tech_lead` and `human` to the human owner in the task chat. The OpenBot agent named **Tech Lead** is the office SaaS PM.
 
-`qa_reviewer` uses a different vendor from both implementers by design. Do not collapse the reviewer role into an implementer.
+- `tech_lead` (the owner): architect and orchestrator. Writes the spec, dispatches work, accepts or rejects the result, and owns the final report.
+- `core_dev` (OpenBot **Developer**, `agent-6d37bcc8-26bc-43c3-bd4b-adee5170c6fd`): backend, logic, data paths, and tests.
+- `ui_dev` (OpenBot **UI / UX Audit & Fix**, `agent-fe2f2250-e2b2-4b0b-9bbf-c2f8f2895afe`): frontend, CSS, mockup fixtures, and visual QA.
+- `qa_reviewer` (OpenBot **Tester**, `agent-c1d90a4b-4aaf-4e89-a88e-944bef0d8bd4`): gatekeeper. Reviews the diff against the spec and runs the verification commands. Does not edit application source.
+- `scout` (OpenBot **Marketing & Content & Audit**, `agent-b1cbaa6f-dcac-4698-ae46-5358bbca8a4b`): optional read-only market and documentation lookup.
+
+`qa_reviewer` is a different agent from both implementers by design. Do not collapse the reviewer role into an implementer.
+
+### Role permissions
+
+Assistant and Assistant 2 have equal cross-team authority. Either may coordinate, edit, administer role assignments or take over any task. Section 1 and owner-reserved approvals still apply. Anyone who implemented a change hands it to an independent reviewer.
+
+### Super User as idea intake, decision room and shared memory
+
+The owner monitors only the two Super Users (Assistant and Assistant 2). All owner-facing coordination therefore runs through them.
+
+- **Idea intake:** the owner gives a raw idea to a Super User. The Super User dispatches it to Tech Lead (office SaaS PM) to refine into a feasible plan.
+- **Decision room:** every take-it-or-leave-it decision happens in a Super User chat: accept or drop an idea, approve or reject a refined plan, accept or rework a review verdict, approve a `main` push or production DB write, and decide a FAIL rework or escalation. A Super User presents each decision to the owner with a one-paragraph summary and the path to the backing `.team/` file. No other bot closes or accepts work.
+- **Return path:** Tech Lead sends the finished `.team/01_spec.md` back to the dispatching Super User, not only to the owner. `qa_reviewer` sends its `.team/03_review.md` verdict to the Super User too. Every specialist routes its result back to the Super User that dispatched it.
+- **Shared memory:** the two Super Users share one memory through the OpenBot shared database, not their per-agent memory. Each Super User records every owner decision (idea, approved plan, review verdict, push/DB approval, task state) in the shared table and reads the latest rows before acting, so either one can pick up where the other left off. Per-agent memory holds only that agent's own working style.
+- **Unchanged limits:** a Super User may close a dev task for the owner, but a `main` push, a production DB write and a product-scope change still need the owner's own approval. Section 1 boundaries and Section 2 environment order (`3001` before `3000`) still apply.
+
+- Marketing reads assigned briefs and researches markets, copy and economics. Write reports in the Marketing workspace and send the path to the coordinator for filing. Report blockers factually. Team governance proposals, access changes, source, central boards and team state are outside this role. A request to clear marketing analysis applies only to the named marketing data.
+- Tech Lead (office SaaS PM) owns TR briefs, acceptance criteria and PM handoffs. Tech Lead.Assist (Chief of Staff) maintains office IDs, boards and gate queues from recorded decisions. Neither role grants owner approval.
+- Developer writes scoped backend, logic and tests; UI / UX Audit & Fix writes frontend, mockup fixtures and UI tests. Each records its own build evidence. Boundary changes require the applicable owner approval.
+- Tester reads the spec, diff and build evidence, runs checks and writes the verdict. Tester cannot change implementation, tests or acceptance criteria to pass a review.
+
+Permissions belong to the assigned bot role and persist across provider, model and fallback changes. Verify runtime enforcement separately for each specialist at a handoff: the assigned output must be writable and a disposable file outside the permitted area must be denied. Check connector permissions separately from filesystem permissions. A role description alone is insufficient evidence of enforcement.
+
+### Recovery and single-writer handoff
+
+For new tasks, record `assignee` in status as an object with `agent_id` (registered OpenBot ID, or `human`) and `host` (the authoritative server or machine). Keep `current_owner` as the role. Add this field to an existing task at its next handoff. Save usable evidence in the existing stage file when a change or check finishes.
+
+Silence prompts inspection. A reader with access may compare the spec, diff and evidence while a build is running. If checks match the current diff, hand the evidence to QA. If work stopped, preserve the diff and resume at the first unverified criterion. Route pending owner decisions to the human.
+
+The dispatcher coordinates a transfer; either super user may act if the dispatcher is unavailable. Confirm the old writer and background writes have stopped, record the incoming assignee and next action together, then notify that recipient. On resume, re-read the assignee before writing or dispatching. A takeover preserves the retry count.
+
+Keep one authoritative host per task. While it is unreachable a second host may inspect evidence or prepare an isolated branch. Reconcile the original writer and diff before merging or taking external action. Qualify cross-host takeover with a disposable task before using it on live work.
 
 ### Detected stack
 
@@ -143,7 +177,7 @@ Run only the checks the change touches and report each command with its result. 
 - `tech_lead` writes `.team/01_spec.md` with scope, non-goals, acceptance checks, and the files expected to change before dispatching.
 - Each implementer writes `.team/02_build.md` with changed files, decisions, commands run, and results.
 - `qa_reviewer` writes `.team/03_review.md` with a PASS or FAIL verdict, findings, and required fixes.
-- `tech_lead` accepts the result and reports to the owner, or sends the same implementer a fix task.
+- After PASS, the owner accepts the result and closes the task as `DONE`. After FAIL, the owner routes the review findings using the loop guard below.
 
 ### File-based handoff
 
@@ -159,9 +193,9 @@ A handoff message carries only the file path and one sentence of action.
 
 ### Loop guard
 
-- `max_retries` is 2 and lives in `.team/status.json`.
-- On a FAIL verdict, increment `retry_count`, set `stage` to `FIX`, and send the same implementer the fix task named in `.team/03_review.md`.
-- If `retry_count >= 2`, STOP immediately. Set `stage` to `ESCALATED`, set `current_owner` to `human`, write `.team/04_escalation.md` with the blocker and evidence, and hand off to the human. Do not attempt a third fix.
+- `retry_count` counts fix rounds assigned for this task. Start at 0. Each fix returns to independent QA.
+- On FAIL with `retry_count < max_retries` (limit 2), assign the findings in `.team/03_review.md` to the responsible implementer. Increment the count once when recording the new `FIX` round. Resending that assignment uses the recorded count.
+- On FAIL after both fix rounds, record the remaining blocker and evidence in `.team/04_escalation.md`, set `stage` to `ESCALATED` and `current_owner` to `human`, and report to the owner in chat.
 
 ### Strict scope
 
@@ -169,14 +203,14 @@ Keep the smallest diff that satisfies `.team/01_spec.md`. No unrelated refactors
 
 ### Every agent turn
 
-1. Read `.team/status.json` and the file named by `NEXT_ACTION`.
+1. Read `.team/status.json`. Its `next_action` is the instruction for `current_owner`; `next_owner` is the expected recipient after that step. Earlier instructions in build reports are history.
 2. Do only the assigned step.
-3. Update `.team/status.json`: `task_id`, `stage`, `current_owner`, `next_owner`, `retry_count`, `blockers`.
-4. End with exactly these two lines:
+3. At handoff, save the evidence first. Update `stage`, `current_owner` (the recipient), `next_owner`, and `next_action` together for the same `task_id`; keep `retry_count` and `blockers` current. Name the exact handoff file in the instruction.
+4. Send the recorded instruction to the new current owner. End the handoff with these two lines:
 
 ```text
-HANDOFF_TO: <agent_id | human>
-NEXT_ACTION: <1-sentence instruction referencing exact .team/ file>
+HANDOFF_TO: <current_owner role from updated status>
+NEXT_ACTION: <next_action from updated status>
 ```
 
 Agent ids: `tech_lead`, `core_dev`, `ui_dev`, `qa_reviewer`, `scout`, `human`.
@@ -184,8 +218,14 @@ Stages: `IDLE`, `SPEC`, `BUILD`, `REVIEW`, `FIX`, `DONE`, `ESCALATED`.
 
 ### Driver
 
-OpenBot does not watch files. The current owner starts the next stage by messaging `next_owner` with the exact file path. If no turn is running, the human or a routine resumes from `.team/status.json`.
+OpenBot does not watch files. On resume, use the saved current owner and action. If delivery failed, retry that handoff without advancing the stage again.
 
 ### Progress board
 
 Run `.team/board/start-board.cmd` once, then open `http://127.0.0.1:8787`. The board is local and read-only: it reads `.team/status.json` and the handoff files every 5 seconds and never writes to the repository or to OpenBot. Model changes stay in the OpenBot agent settings; the board only shows the model recorded at bootstrap in `.team/board/agents.json`.
+## Shared Board Sync
+See `.board/PROTOCOL.md` in COMPANY_ROOT (`C:/Users/ITOP/Desktop/MOD@ITOPPLUS/Mod-Space/company-office`) for the office protocol.
+Product codes using this repo: TR (TrendRail).
+Every log entry starts with `Project:` using the code from the task's pre-flight line.
+Log `[IMPACT: OFFICE]` for any change to UI labels, prices, limits, or user-visible behavior.
+Log `[IMPACT: DEV]` for any request that needs a code change.

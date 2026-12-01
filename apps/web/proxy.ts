@@ -25,7 +25,6 @@ const AGENT_MACHINE_PATHS = new Set([
  * The panel's session hint returns only mode and workspace name.
  */
 const RAIL_PUBLIC_PATHS = new Set(["/api/support-chat", "/api/rail/session"]);
-const PUBLIC_DOCS_PATH = "/api/project-discovery/docs";
 
 function agentMachineResponse(status: number, code: string): Response {
   return new Response(JSON.stringify({ error: code }), {
@@ -36,7 +35,6 @@ function agentMachineResponse(status: number, code: string): Response {
 
 function needsAuth(pathname: string): boolean {
   if (pathname === "/api/health") return false;
-  if (pathname === PUBLIC_DOCS_PATH) return false;
   if (pathname === "/api/share" || pathname.startsWith("/api/share/")) return false;
   return (
     pathname === "/" ||
@@ -112,7 +110,7 @@ async function handleRequest(request: NextRequest, requestId: string) {
     // function returns fixture data when APP_VARIANT=mockup, so nothing reaches the
     // database. API/share/join still need the backend and redirect home.
     if (
-      (pathname.startsWith("/api/") && pathname !== PUBLIC_DOCS_PATH) ||
+      pathname.startsWith("/api/") ||
       pathname.startsWith("/live/join/") ||
       pathname === "/share" ||
       pathname.startsWith("/share/") ||
