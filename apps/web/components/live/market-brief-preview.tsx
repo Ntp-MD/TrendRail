@@ -1,15 +1,20 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { sourceLabel } from "@/lib/data/sources";
 import type { Lang } from "@/lib/i18n";
-import { MOCK_MARKET_BRIEF_RESULT, MOCK_OVERVIEW_WALKTHROUGH } from "@/lib/mock/previews";
+import {
+  MOCK_COMPETITOR_PILOT_SCENARIOS,
+  MOCK_MARKET_BRIEF_RESULT,
+  MOCK_OVERVIEW_WALKTHROUGH,
+} from "@/lib/mock/previews";
 import {
   formatBangkokTimestamp,
   formatThb,
   type MonitorObservation,
   pickBilingual,
 } from "@/lib/monitor/preview-model";
+import { type CheckResult, CompetitorUrlPanel } from "./competitor-url-panel";
 import { MarketBriefPanel } from "./market-brief-panel";
 
 type WalkthroughStage =
@@ -207,7 +212,7 @@ export function MarketBriefPreview({ th }: { th: boolean }) {
 
         {stage === "interview" ? (
           <div className="stack">
-            <div className="cluster" role="group" aria-label={label("วิธีเริ่มต้น", "Starting input")}>
+            <fieldset className="cluster" aria-label={label("วิธีเริ่มต้น", "Starting input")}>
               <button
                 type="button"
                 className={startMode === "link" ? "btn btn-primary btn-sm" : "btn btn-ghost btn-sm"}
@@ -228,7 +233,7 @@ export function MarketBriefPreview({ th }: { th: boolean }) {
               >
                 {label("เริ่มจากคำอธิบายสั้นๆ", "Start with short description")}
               </button>
-            </div>
+            </fieldset>
 
             <label className="field-stack">
               <span className="field-label">
@@ -246,7 +251,10 @@ export function MarketBriefPreview({ th }: { th: boolean }) {
 
             <div className="field-stack">
               <span className="field-label">
-                {label("ตอนนี้รู้หรือยังว่าควรจับตาคู่แข่งรายไหน?", "Do you know which competitor to watch first?")}
+                {label(
+                  "ตอนนี้รู้หรือยังว่าควรจับตาคู่แข่งรายไหน?",
+                  "Do you know which competitor to watch first?",
+                )}
               </span>
               <div className="action-row">
                 <button
@@ -305,11 +313,8 @@ export function MarketBriefPreview({ th }: { th: boolean }) {
                 data-walkthrough="discovery-evidence"
               >
                 <summary>
-                  {label(
-                    "เปิดหลักฐานจำลอง (ไม่เชื่อมต่อภายนอก)",
-                    "View fixture evidence (offline)",
-                  )}{" "}
-                  · {formatBangkokTimestamp(fixture.competitor.discoveryObservedAt, lang)}
+                  {label("เปิดหลักฐานจำลอง (ไม่เชื่อมต่อภายนอก)", "View fixture evidence (offline)")} ·{" "}
+                  {formatBangkokTimestamp(fixture.competitor.discoveryObservedAt, lang)}
                 </summary>
                 <blockquote className="monitor-quote">
                   {pickBilingual(fixture.competitor.discoveryExcerpt, lang)}
@@ -389,9 +394,7 @@ export function MarketBriefPreview({ th }: { th: boolean }) {
                     <span className="monitor-price-new">
                       {formatThb(fixture.observations.changed.amount ?? 119)}
                     </span>
-                    <span className="pill pill-red">
-                      {label("เพิ่มขึ้น THB 20", "Up THB 20")}
-                    </span>
+                    <span className="pill pill-red">{label("เพิ่มขึ้น THB 20", "Up THB 20")}</span>
                   </>
                 ) : (
                   <>
@@ -434,7 +437,7 @@ export function MarketBriefPreview({ th }: { th: boolean }) {
               {stage === "baseline" ? (
                 <p className="notice" role="status">
                   {label(
-                    "บันทึกค่าฐานเริ่มต้นที่ THB 99 เรียบร้อยแล้ว กด \"เช็กตอนนี้\" เพื่อจำลองการตรวจรอบแรกบน URL ที่บันทึกไว้",
+                    'บันทึกค่าฐานเริ่มต้นที่ THB 99 เรียบร้อยแล้ว กด "เช็กตอนนี้" เพื่อจำลองการตรวจรอบแรกบน URL ที่บันทึกไว้',
                     "Baseline established at THB 99. Select Check now to run the first simulated check on this saved URL.",
                   )}
                 </p>
@@ -448,7 +451,9 @@ export function MarketBriefPreview({ th }: { th: boolean }) {
                       "1 new finding: the same lunch offer changed from THB 99 to THB 119 (+THB 20) on the saved menu URL (unrelated footer edit ignored).",
                     )}
                   </p>
-                  <p className="notice notice-ok">{pickBilingual(fixture.suggestedNextAction, lang)}</p>
+                  <p className="notice notice-ok">
+                    {pickBilingual(fixture.suggestedNextAction, lang)}
+                  </p>
                 </div>
               ) : null}
 
@@ -515,8 +520,7 @@ export function MarketBriefPreview({ th }: { th: boolean }) {
                             {label("วันที่ตรวจ", "Checked at")}: {whenText}
                           </span>
                           <span>
-                            {label("ขนาดที่เปรียบเทียบ", "Portion")}:{" "}
-                            {pickBilingual(obs.portion, lang)}
+                            {label("ขนาดที่เปรียบเทียบ", "Portion")}: {pickBilingual(obs.portion, lang)}
                           </span>
                         </div>
                       </article>
@@ -646,6 +650,106 @@ export function MarketBriefPreview({ th }: { th: boolean }) {
           </p>
         </details>
       </div>
+      <CompetitorPilotPreview key={lang} th={th} />
+    </section>
+  );
+}
+
+function CompetitorPilotPreview({ th }: { th: boolean }) {
+  const [scenario, setScenario] =
+    useState<(typeof MOCK_COMPETITOR_PILOT_SCENARIOS)[number][0]>("start");
+  const checkStep = useRef(0);
+  const lang = th ? "th" : "en";
+  const fixture = MOCK_OVERVIEW_WALKTHROUGH;
+  const { competitor, observations } = fixture;
+
+  function evidence(observation: MonitorObservation) {
+    if (observation.amount === null) throw new Error("Pilot fixture requires a price");
+    return {
+      value: observation.amount,
+      excerpt: pickBilingual(observation.quote, lang),
+      checkedAt: observation.observedAt,
+      url: observation.sourceUrl,
+    };
+  }
+
+  const results = {
+    baseline: { status: "baseline", observation: evidence(observations.baseline) },
+    changed: {
+      status: "changed",
+      observation: evidence(observations.changed),
+      previous: evidence(observations.baseline),
+    },
+    unchanged: { status: "unchanged", observation: evidence(observations.unchanged) },
+    read_failed: { status: "read_failed", previous: evidence(observations.unchanged) },
+    unsupported: { status: "unsupported", previous: evidence(observations.unchanged) },
+    running: {
+      status: "running",
+      runId: "mock-running",
+      previous: evidence(observations.unchanged),
+    },
+  } satisfies Record<string, CheckResult>;
+  const targetId = "mock-overview-target";
+  const target = {
+    id: targetId,
+    competitorId: competitor.id,
+    url: competitor.menuUrl,
+    offerLabel: pickBilingual(competitor.offerName, lang),
+  };
+  const latest =
+    scenario === "start" ? null : results[scenario === "viewer" ? "changed" : scenario];
+  const viewer = scenario === "viewer";
+
+  return (
+    <section
+      className="stack"
+      aria-label={th ? "ตัวอย่างเช็กราคาคู่แข่ง" : "Competitor price check preview"}
+    >
+      <label className="field-stack">
+        <span className="field-label">
+          {th ? "สถานะตัวอย่างการเช็กราคา" : "Price check preview state"}
+        </span>
+        <select
+          value={scenario}
+          onChange={(event) => {
+            const next = MOCK_COMPETITOR_PILOT_SCENARIOS.find(
+              ([value]) => value === event.currentTarget.value,
+            );
+            if (next) {
+              checkStep.current = 0;
+              setScenario(next[0]);
+            }
+          }}
+        >
+          {MOCK_COMPETITOR_PILOT_SCENARIOS.map(([value, thai, english]) => (
+            <option key={value} value={value}>
+              {th ? thai : english}
+            </option>
+          ))}
+        </select>
+      </label>
+      <CompetitorUrlPanel
+        key={scenario}
+        competitors={[{ id: competitor.id, name: pickBilingual(competitor.name, lang) }]}
+        initialTargets={latest ? [{ ...target, latest }] : []}
+        th={th}
+        sourceLinks={false}
+        example={target}
+        save={viewer ? undefined : async () => ({ targetId })}
+        check={
+          viewer
+            ? undefined
+            : async () => {
+                const sequence =
+                  scenario === "start"
+                    ? [results.baseline, results.changed, results.unchanged, results.read_failed]
+                    : [results[scenario], results.unchanged];
+                const step = Math.min(checkStep.current++, sequence.length - 1);
+                return sequence[step] ?? results.unchanged;
+              }
+        }
+        readResult={viewer ? undefined : async () => results.unchanged}
+      />
     </section>
   );
 }

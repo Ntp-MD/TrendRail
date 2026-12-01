@@ -88,3 +88,53 @@ test("MarketBriefPreview stays completely offline with zero Supabase or fetch ca
   const src = fs.readFileSync(path.join(WEB, "components/live/market-brief-preview.tsx"), "utf8");
   assert.doesNotMatch(src, /supabase|fetch\(/i);
 });
+
+const { CompetitorUrlPanel } = loadTsx(path.join(WEB, "components/live/competitor-url-panel.tsx"));
+
+test("manual URL check exposes every approved preview state and keeps the workspace viewer read-only", () => {
+  const html = renderToStaticMarkup(React.createElement(MarketBriefPreview, { th: false }));
+  for (const state of ["start", "baseline", "changed", "unchanged", "read_failed", "unsupported", "running", "viewer"]) {
+    assert.match(html, new RegExp(`<option value="${state}"`));
+  }
+
+  const previous = {
+    value: 119,
+    checkedAt: "2026-11-28T04:45:00Z",
+    url: "https://silombento.example/lunch-menu",
+    excerpt: "<script>fixture evidence</script>",
+  };
+  const props = {
+    competitors: [{ id: "silom-bento", name: "Silom Bento Kitchen" }],
+    initialTargets: [{
+      id: "offer", competitorId: "silom-bento", url: previous.url,
+      offerLabel: "Lunch set", latest: { status: "unsupported", previous },
+    }],
+    sourceLinks: false,
+    th: false,
+  };
+  const viewer = renderToStaticMarkup(React.createElement(CompetitorUrlPanel, props));
+  assert.match(viewer, /Your role cannot save URLs or start checks/);
+  assert.match(viewer, /This page requires JavaScript or restricts access/);
+  assert.match(viewer, /Last successfully read price/);
+  assert.match(viewer, /THB 119/);
+  assert.match(viewer, /&lt;script&gt;fixture evidence/);
+  assert.doesNotMatch(viewer, /<button|<form|href=/);
+
+  const member = renderToStaticMarkup(React.createElement(CompetitorUrlPanel, {
+    ...props, save: async () => ({ targetId: "offer" }),
+    check: async () => ({ status: "running" }),
+  }));
+  assert.match(member, /Check now/);
+  assert.match(member, /Add an offer/);
+  const running = renderToStaticMarkup(React.createElement(CompetitorUrlPanel, {
+    ...props,
+    initialTargets: props.initialTargets.map((target) => ({
+      ...target, latest: { status: "running", runId: "existing-check", previous },
+    })),
+    save: async () => ({ targetId: "offer" }),
+    check: async () => { throw Error("must not start a new check"); },
+    readResult: async () => ({ status: "unchanged", observation: previous }),
+  }));
+  assert.match(running, /<button[^>]+>Get check result<\/button>/);
+  assert.doesNotMatch(running, /disabled=""|>Check now<\/button>/);
+});

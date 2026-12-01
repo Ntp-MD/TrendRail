@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { T } from "@/components/i18n/language-provider";
 import { LineChart } from "@/components/live/charts";
+import { CompetitorUrlPilot } from "@/components/live/competitor-url-pilot";
 import { ContextBar } from "@/components/live/context-bar";
 import { FetchStrip } from "@/components/live/fetch-strip";
 import { GetStartedCard } from "@/components/live/get-started";
@@ -26,6 +27,7 @@ import {
 } from "@/lib/ai/store";
 import { discoverMarketCandidates } from "@/lib/analysis/market-candidates";
 import { buildMarketPlan } from "@/lib/analysis/market-plan";
+import { readCompetitorUrlTargets } from "@/lib/data/competitor-url-pilot";
 import { readCompetitorsResult } from "@/lib/data/competitors";
 import { isDeviceOnline } from "@/lib/data/jobs";
 import { getSummary, listProfiles, sourceLabel } from "@/lib/data/live";
@@ -209,8 +211,10 @@ export default async function OverviewPage({
           getIntegrationSettings(workspaceId).catch(() => []),
           readCompetitorsResult(),
           readLatestMarketBriefRun(workspaceId),
+          readCompetitorUrlTargets(workspaceId).catch(() => null),
         ])
       : null;
+  const pilotTargets = marketContext?.[3] ?? null;
   const integrationSettings = marketContext?.[0] ?? [];
   const competitorRecords = marketContext?.[1] ?? { status: "empty" as const };
   const latestMarketBrief = marketContext?.[2] ?? null;
@@ -367,6 +371,18 @@ export default async function OverviewPage({
           canRun={canCollect}
           canDecide={canDecideMarket}
           scopeChanged={marketScopeChanged}
+          th={lang === "th"}
+        />
+      )}
+      {workspaceId && pilotTargets && confirmedMarketCompetitors.length > 0 && (
+        <CompetitorUrlPilot
+          key={workspaceId}
+          workspaceId={workspaceId}
+          competitors={confirmedMarketCompetitors.map(({ id, name }) => ({ id, name }))}
+          targets={pilotTargets.filter((target) =>
+            confirmedMarketCompetitors.some((competitor) => competitor.id === target.competitorId),
+          )}
+          canRun={canCollect}
           th={lang === "th"}
         />
       )}

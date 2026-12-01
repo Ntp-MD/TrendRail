@@ -815,6 +815,17 @@ export const MOCK_PRICE_MONITOR: MonitorPreviewFixture = {
 /* Distinct from MOCK_PRICE_MONITOR (THB 99 -> THB 89 stays intact).  */
 /* ------------------------------------------------------------------ */
 
+export const MOCK_COMPETITOR_PILOT_SCENARIOS = [
+  ["start", "เริ่มจากบันทึกรายการ", "Start by saving an offer"],
+  ["baseline", "ราคาเริ่มต้น", "Initial price"],
+  ["changed", "ราคาเปลี่ยน", "Price changed"],
+  ["unchanged", "ราคาคงเดิม", "Price unchanged"],
+  ["read_failed", "อ่านหน้าไม่ได้", "Page unreadable"],
+  ["unsupported", "หน้าไม่รองรับ", "Unsupported page"],
+  ["running", "กำลังตรวจอยู่", "Check already running"],
+  ["viewer", "สิทธิ์ดูอย่างเดียว", "Viewer access"],
+] as const;
+
 export type OverviewWalkthroughFixture = {
   sampleLink: string;
   sampleDescription: BilingualText;
