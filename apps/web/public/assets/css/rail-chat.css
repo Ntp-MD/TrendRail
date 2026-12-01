@@ -133,6 +133,7 @@
 .rail-chip {
   display: inline-flex;
   align-items: center;
+  max-width: 100%;
   min-height: 34px;
   padding: 6px 12px;
   border-radius: var(--radius-pill);
@@ -141,6 +142,7 @@
   font: inherit;
   font-size: var(--fs-meta);
   line-height: 1.35;
+  overflow-wrap: anywhere;
   text-align: left;
   text-decoration: none;
   cursor: pointer;
@@ -235,7 +237,7 @@
 .rail-new-reply {
   position: absolute;
   left: 50%;
-  bottom: 118px;
+  bottom: 172px;
   transform: translateX(-50%);
   padding: 7px 14px;
   border-radius: var(--radius-pill);
@@ -259,7 +261,15 @@
   color: var(--muted);
   font-size: var(--fs-meta);
 }
-.rail-mode-row { display: flex; align-items: center; padding: 8px 12px 0; }
+.rail-mode-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1h);
+  padding: 8px 12px;
+}
+.rail-mode-label { color: var(--muted); font-size: var(--fs-micro); }
 .rail-permission {
   display: flex;
   flex-direction: column;
@@ -268,7 +278,15 @@
   border-radius: var(--radius-btn);
   background: var(--panel-2);
 }
-.rail-permission p { margin: 0; color: var(--muted); font-size: var(--fs-meta); line-height: var(--lh-body); }
+.rail-permission p { margin: 0; color: var(--muted); font-size: var(--fs-meta); line-height: var(--lh-body); overflow-wrap: anywhere; }
+.rail-permission-terms code {
+  padding: 1px 6px;
+  border-radius: var(--radius-xs);
+  background: var(--panel);
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.rail-permission .rail-permission-outcome { color: var(--text); font-weight: 700; }
 .rail-composer {
   display: flex;
   flex-direction: column;
@@ -414,7 +432,7 @@ body:has(.cookie-notice) .rail-panel { bottom: 96px; max-height: calc(var(--rail
   .rail-icon-btn, .rail-chip, .rail-inline-btn, .rail-evidence summary, .rail-citations summary { min-height: 44px; }
   .rail-icon-btn { min-width: 44px; }
   .rail-composer textarea { min-height: 44px; }
-  .rail-new-reply { bottom: 128px; min-height: 44px; }
+  .rail-new-reply { bottom: 214px; min-height: 44px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .rail-panel, .rail-launcher, .rail-typing i, .rail-streaming-dot { animation: none; }

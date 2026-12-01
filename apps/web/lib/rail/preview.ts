@@ -72,6 +72,22 @@ export type RailPreviewFixture = {
     abstainEn: string;
     fallbackTh: string;
     fallbackEn: string;
+    partialPromptTh: string;
+    partialPromptEn: string;
+    partialAnswerTh: string;
+    partialAnswerEn: string;
+    partialApprovedTh: string;
+    partialApprovedEn: string;
+    partialDeclinedTh: string;
+    partialDeclinedEn: string;
+    partialEvidence: {
+      id: string;
+      sourceId: string;
+      titleTh: string;
+      titleEn: string;
+      collectedAt: string;
+      url: string;
+    };
   };
   focus: {
     permissionTh: string;
@@ -160,6 +176,28 @@ export const MOCK_RAIL_CHAT: RailPreviewFixture = {
     fallbackTh: "ระบบค้นหาสมาร์ตไม่พร้อมใช้งานชั่วคราว ฉันยังตอบข้อมูลพื้นฐานและนำทางได้ตามปกติ",
     fallbackEn:
       "Smart retrieval is temporarily unavailable. Basic product help and navigation still work.",
+    partialPromptTh: "ร้านไหนขายมื้อกลางวันถูกกว่าของเรา?",
+    partialPromptEn: "Which nearby lunch offer costs less than ours?",
+    partialAnswerTh:
+      "ในพื้นที่ทำงานมีเฉพาะข้อมูลชุดมื้อกลางวันของ Sakura House ราคา 199 บาท [W:item:sakura-lunch-set] แต่ยังไม่มีราคาของคู่แข่ง — ยืนยันคำค้นเพื่อค้นหาข้อเสนอสาธารณะหรือเพิ่มรายการคู่แข่ง",
+    partialAnswerEn:
+      "Only Sakura House's weekday lunch set at THB 199 is recorded in this workspace [W:item:sakura-lunch-set]; no competitor price is saved yet. Approve public search terms or add a competitor record.",
+    partialApprovedTh:
+      "เทียบกับข้อมูลสาธารณะล่าสุด: Siam Kitchen เสนอเซตมื้อกลางวัน 179 บาท (ถูกกว่าชุด 199 บาทของ Sakura House อยู่ 20 บาท) ใช้ได้จันทร์–ศุกร์ ก่อน 13:00 น. ตามประกาศเมื่อ 2026-11-19",
+    partialApprovedEn:
+      "Compared with public listings: Siam Kitchen lists a THB 179 weekday lunch set (THB 20 less than Sakura House's THB 199 set), valid Monday–Friday before 13:00 as published on 2026-11-19.",
+    partialDeclinedTh:
+      "คงเฉพาะข้อมูลของ Sakura House ราคา 199 บาทไว้ตามเดิม โดยยังไม่ค้นหาหรือเดาราคาของคู่แข่งเพิ่ม",
+    partialDeclinedEn:
+      "Keeping only Sakura House's recorded THB 199 set without searching or guessing competitor prices.",
+    partialEvidence: {
+      id: "W:item:sakura-lunch-set",
+      sourceId: "sakura-lunch-set",
+      titleTh: "Sakura House ชุดมื้อกลางวัน 199 บาท",
+      titleEn: "Sakura House weekday lunch set THB 199",
+      collectedAt: "2026-11-27",
+      url: "/live/items",
+    },
   },
   focus: {
     permissionTh: "ในพื้นที่ทำงานยังไม่มีรายการที่ใช้ยืนยันคำตอบนี้ ต้องการให้ค้นหาข้อมูลจากภายนอกไหมครับ",

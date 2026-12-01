@@ -23,6 +23,7 @@ export type DemoScenario =
   | "expired"
   | "escalation"
   | "knowledge"
+  | "partial"
   | "lexical"
   | "memory"
   | "verifier_failure"
@@ -118,7 +119,154 @@ export function demoReply(input: {
 }): DemoStep[] {
   const data = input.data ?? MOCK_RAIL_CHAT;
   const lang = detectMessageLanguage(input.message) ?? input.uiLang;
-  if (input.searchMode === "workspace") {
+  const partialEvidenceItem = {
+    id: data.knowledge.partialEvidence.id,
+    sourceId: data.knowledge.partialEvidence.sourceId,
+    kind: "workspace" as const,
+    title: lang === "th" ? data.knowledge.partialEvidence.titleTh : data.knowledge.partialEvidence.titleEn,
+    url: data.knowledge.partialEvidence.url,
+    checkedAt: `${data.knowledge.partialEvidence.collectedAt}T12:00:00Z`,
+    excerpt: `${data.workspace.name} · ${data.knowledge.partialEvidence.url}`,
+  };
+  const guestActions = (): RailChatEvent => ({
+    type: "actions",
+    actions: [
+      {
+        kind: "sign_in",
+        labelTh: "เข้าสู่ระบบเพื่อดูรายการที่เก็บไว้",
+        labelEn: "Sign in to inspect collected records",
+        href: data.workspace.itemsHref,
+      },
+    ],
+  });
+  if (input.scenario === "partial") {
+    if (input.mode === "guest") {
+      return [
+        {
+          delayMs: 180,
+          event: {
+            type: "delta",
+            text: pick(
+              lang,
+              `เข้าสู่ระบบเพื่อดูข้อมูลในพื้นที่ทำงาน — หลังเข้าสู่ระบบ ฉันจะตรวจสอบรายการที่เก็บไว้ที่ ${data.workspace.itemsHref}`,
+              `Sign in to inspect workspace records. After sign-in I can check your records at ${data.workspace.itemsHref}.`,
+            ),
+          },
+        },
+        { delayMs: 80, event: guestActions() },
+        { delayMs: 50, event: { type: "done" } },
+      ];
+    }
+    if (input.searchMode === "workspace" && input.webDecision === "decline") {
+      return [
+        {
+          delayMs: 160,
+          event: {
+            type: "delta",
+            text: pick(lang, data.knowledge.partialDeclinedTh, data.knowledge.partialDeclinedEn),
+          },
+        },
+        { delayMs: 50, event: { type: "done" } },
+      ];
+    }
+    if (input.searchMode === "workspace" && input.webDecision === "approve") {
+      return [
+        {
+          delayMs: 180,
+          event: {
+            type: "status",
+            phase: "searching_web",
+            textTh: "กำลังค้นหาเว็บ",
+            textEn: "Searching the web",
+          },
+        },
+        {
+          delayMs: 280,
+          event: {
+            type: "web_sources",
+            sources: data.webSample.sources.map((source) => ({
+              title: lang === "th" ? source.titleTh : source.titleEn,
+              url: source.url,
+              domain: source.domain,
+              published: source.publishedAt,
+              checkedAt: source.checkedAt,
+            })),
+          },
+        },
+        {
+          delayMs: 180,
+          event: {
+            type: "delta",
+            text: pick(lang, data.knowledge.partialApprovedTh, data.knowledge.partialApprovedEn),
+          },
+        },
+        { delayMs: 50, event: { type: "done" } },
+      ];
+    }
+    return [
+      {
+        delayMs: 180,
+        event: {
+          type: "status",
+          phase: "read_only_data",
+          textTh: "กำลังอ่านหลักฐานแบบไม่แก้ไขข้อมูล",
+          textEn: "Reading read-only evidence",
+        },
+      },
+      {
+        delayMs: 200,
+        event: {
+          type: "tool_result",
+          tool: "search_workspace_records",
+          ok: true,
+          evidenceIds: [partialEvidenceItem.id],
+        },
+      },
+      { delayMs: 120, event: { type: "knowledge", evidence: [partialEvidenceItem] } },
+      {
+        delayMs: 160,
+        event: {
+          type: "delta",
+          text: pick(lang, data.knowledge.partialAnswerTh, data.knowledge.partialAnswerEn),
+        },
+      },
+      {
+        delayMs: 80,
+        event: {
+          type: "citations",
+          citations: [
+            {
+              claim: pick(lang, "ชุดมื้อกลางวันของร้านที่บันทึกไว้", "Recorded own-shop lunch set"),
+              evidenceIds: [partialEvidenceItem.id],
+            },
+          ],
+        },
+      },
+      ...(input.searchMode === "workspace"
+        ? [
+            {
+              delayMs: 140,
+              event: {
+                type: "permission_request" as const,
+                question: input.message,
+                publicTerms: data.focus.publicTerms,
+                approvalTicket: data.focus.approvalTicket,
+                textTh: data.focus.permissionTh,
+                textEn: data.focus.permissionEn,
+              },
+            },
+          ]
+        : [{ delayMs: 80, event: { type: "verification" as const, status: "abstained" as const } }]),
+      { delayMs: 50, event: { type: "done" } },
+    ];
+  }
+  const shouldKeepWorkspaceRoute =
+    ["knowledge", "lexical", "verifier_failure", "fallback", "memory"].includes(input.scenario) ||
+    WRITING.test(input.message) ||
+    GOAL_PREDICTION.test(input.message) ||
+    isRailPause(input.message) ||
+    /which plan|what plan|\bquota\b|แพ็กเกจ|โควตา/i.test(input.message);
+  if (input.searchMode === "workspace" && (input.webDecision || !shouldKeepWorkspaceRoute)) {
     if (input.webDecision === "decline") {
       return [
         {
@@ -132,6 +280,64 @@ export function demoReply(input: {
       ];
     }
     if (input.webDecision === "approve") {
+      if (input.scenario === "outage") {
+        return [
+          {
+            delayMs: 180,
+            event: {
+              type: "status",
+              phase: "searching_web",
+              textTh: "กำลังค้นหาเว็บ",
+              textEn: "Searching the web",
+            },
+          },
+          {
+            delayMs: 400,
+            event: {
+              type: "error",
+              code: "provider_outage",
+              detailTh: data.outage.detailTh,
+              detailEn: data.outage.detailEn,
+            },
+          },
+          { delayMs: 50, event: { type: "done" } },
+        ];
+      }
+      if (input.scenario === "search_error") {
+        return [
+          {
+            delayMs: 180,
+            event: {
+              type: "status",
+              phase: "searching_web",
+              textTh: "กำลังค้นหาเว็บ",
+              textEn: "Searching the web",
+            },
+          },
+          { delayMs: 320, event: { type: "web_sources", sources: [], failed: true } },
+          {
+            delayMs: 180,
+            event: {
+              type: "delta",
+              text: pick(
+                lang,
+                "ค้นเว็บไม่สำเร็จในรอบนี้ — คงบทสนทนาเดิมไว้และลองใหม่ได้โดยไม่ต้องพิมพ์คำถามซ้ำ",
+                "The web search failed this time — your conversation is preserved and you can retry without retyping.",
+              ),
+            },
+          },
+          {
+            delayMs: 80,
+            event: {
+              type: "error",
+              code: "search_failed",
+              detailTh: data.searchFailure.detailTh,
+              detailEn: data.searchFailure.detailEn,
+            },
+          },
+          { delayMs: 50, event: { type: "done" } },
+        ];
+      }
       return [
         {
           delayMs: 180,
@@ -160,6 +366,22 @@ export function demoReply(input: {
           event: {
             type: "delta",
             text: lang === "th" ? data.webSample.answerTh : data.webSample.answerEn,
+          },
+        },
+        { delayMs: 50, event: { type: "done" } },
+      ];
+    }
+    if (/internal cost|margin|ต้นทุนภายใน|กำไรของเรา/i.test(input.message)) {
+      return [
+        {
+          delayMs: 180,
+          event: {
+            type: "delta",
+            text: pick(
+              lang,
+              "คำถามนี้มีข้อมูลภายในที่ไม่ควรส่งค้นหา — กรุณาพิมพ์คำค้นสาธารณะที่ต้องการให้ค้น (เช่น ชื่อเมนูหรือย่าน)",
+              "This question contains private figures. Please enter a public search phrase (such as a dish name or neighborhood) to confirm before searching.",
+            ),
           },
         },
         { delayMs: 50, event: { type: "done" } },
@@ -240,17 +462,6 @@ export function demoReply(input: {
       },
     ],
   });
-  const guestActions = (): RailChatEvent => ({
-    type: "actions",
-    actions: [
-      {
-        kind: "sign_in",
-        labelTh: "เข้าสู่ระบบเพื่อดูรายการที่เก็บไว้",
-        labelEn: "Sign in to inspect collected records",
-        href: data.workspace.itemsHref,
-      },
-    ],
-  });
   if (input.scenario === "memory" && input.mode === "member") {
     return [
       {
@@ -308,9 +519,12 @@ export function demoReply(input: {
       { delayMs: 50, event: { type: "done" } },
     ];
   }
+  const isDefaultKnowledgePrompt =
+    input.scenario === "normal" &&
+    (input.message === data.knowledge.promptTh || input.message === data.knowledge.promptEn);
   if (
     input.mode === "member" &&
-    ["knowledge", "lexical", "verifier_failure"].includes(input.scenario)
+    (isDefaultKnowledgePrompt || ["knowledge", "lexical", "verifier_failure"].includes(input.scenario))
   ) {
     const lexical = input.scenario === "lexical";
     const evidence = data.records.latest.slice(0, lexical ? 1 : 2).map((record, index) => ({
@@ -877,7 +1091,7 @@ export function demoReply(input: {
     ];
   }
 
-  if (/which plan|what plan|แพ็กเกจ(ของฉัน|อะไร)/i.test(input.message)) {
+  if (/which plan|what plan|\bquota\b|แพ็กเกจ(ของฉัน|อะไร)|โควตา/i.test(input.message)) {
     return [
       {
         delayMs: 120,

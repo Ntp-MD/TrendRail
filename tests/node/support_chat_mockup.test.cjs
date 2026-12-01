@@ -393,3 +393,76 @@ test("focus mockup shows permission, approval, and refusal with no backend call"
   const demoSource = read("lib/rail/demo.ts");
   assert.doesNotMatch(demoSource, /\bfetch\(|createClient|@supabase/);
 });
+
+test("focus mockup handles search failure, partial evidence, drafting, and private facts offline", () => {
+  const data = preview.MOCK_RAIL_CHAT;
+  const searchFailApprove = demo.demoReply({
+    message: "Yes, search external sources",
+    mode: "member",
+    scenario: "search_error",
+    workspace: "a",
+    pathname: "/live",
+    uiLang: "en",
+    searchMode: "workspace",
+    webDecision: "approve",
+  });
+  assert.ok(searchFailApprove.some((step) => step.event.type === "web_sources" && step.event.failed));
+  assert.equal(
+    searchFailApprove.some(
+      (step) => step.event.type === "web_sources" && step.event.sources.length > 0,
+    ),
+    false,
+    "search_error approval must not return sample web sources",
+  );
+  assert.ok(
+    searchFailApprove.some(
+      (step) => step.event.type === "error" && step.event.code === "search_failed",
+    ),
+  );
+
+  const partialFocus = demo.demoReply({
+    message: data.knowledge.partialPromptEn,
+    mode: "member",
+    scenario: "partial",
+    workspace: "a",
+    pathname: "/live",
+    uiLang: "en",
+    searchMode: "workspace",
+  });
+  assert.ok(partialFocus.some((step) => step.event.type === "knowledge" && step.event.evidence.length === 1));
+  assert.ok(partialFocus.some((step) => step.event.type === "permission_request"));
+
+  const partialGuest = demo.demoReply({
+    message: data.knowledge.partialPromptEn,
+    mode: "guest",
+    scenario: "partial",
+    workspace: "a",
+    pathname: "/live",
+    uiLang: "en",
+  });
+  assert.equal(partialGuest.some((step) => step.event.type === "knowledge"), false);
+
+  const focusDraft = demo.demoReply({
+    message: "Draft a lunch promotion caption",
+    mode: "member",
+    scenario: "normal",
+    workspace: "a",
+    pathname: "/live",
+    uiLang: "en",
+    searchMode: "workspace",
+  });
+  assert.ok(focusDraft.some((step) => step.event.type === "draft"));
+  assert.equal(focusDraft.some((step) => step.event.type === "permission_request"), false);
+});
+
+test("panel resets Focus on new chat/scope change, keeps decision in turn, preserves draft, and announces once", () => {
+  const panel = read("components/rail/rail-chat.tsx");
+  assert.match(panel, /preservePermission:\s*true/);
+  assert.match(panel, /permissionScopeEpoch/);
+  assert.match(panel, /scopeEpochRef/);
+  assert.match(panel, /announcedTurnRef/);
+  assert.match(panel, /restoreDraftRef/);
+  assert.match(panel, /rail-mode-label/);
+  assert.match(panel, /rail-permission-outcome/);
+  assert.match(panel, /summary,textarea/);
+});
