@@ -121,36 +121,40 @@ export default async function TermsPage({
       <h2 className="visually-hidden">
         <T th="คำยอดนิยม" />
       </h2>
-      <ContextBar
-        action="/live/terms"
-        scope={scope}
-        keywordOptions={keywordOptions}
-        total={data.total}
-        hidden={term ? { term } : {}}
-      />
-      {/* next/form: term filter submits as a client navigation after hydration; native GET
-          without JS. Query names, hidden scope and clear behavior are unchanged. */}
-      <Form className="items-filters" action="/live/terms">
-        {Object.entries(scopeHidden).map(([name, value]) => (
-          <input key={name} type="hidden" name={name} value={value} />
-        ))}
-        <label>
-          <T th="ค้นหาในคำ" />
-          <input
-            type="search"
-            name="term"
-            defaultValue={term}
-            placeholder={tr(lang, "กรองคำ/คีย์เวิร์ด…")}
-          />
-        </label>
-        <button className="btn btn-primary" type="submit">
-          <T th="กรอง" />
-        </button>
-        <Link className="btn btn-ghost" href={`/live/terms${scopeQuery ? `?${scopeQuery}` : ""}`}>
-          <T th="ล้าง" />
-        </Link>
-      </Form>
+      <div className="term-controls">
+        <ContextBar
+          action="/live/terms"
+          scope={scope}
+          keywordOptions={keywordOptions}
+          total={data.total}
+          hidden={term ? { term } : {}}
+        />
+        {/* next/form: term filter submits as a client navigation after hydration; native GET
+            without JS. Query names, hidden scope and clear behavior are unchanged. */}
+        <Form className="items-filters" action="/live/terms">
+          {Object.entries(scopeHidden).map(([name, value]) => (
+            <input key={name} type="hidden" name={name} value={value} />
+          ))}
+          <label>
+            <T th="ค้นหาในคำ" />
+            <input
+              type="search"
+              name="term"
+              defaultValue={term}
+              placeholder={tr(lang, "กรองคำ/คีย์เวิร์ด…")}
+            />
+          </label>
+          <button className="btn btn-primary" type="submit">
+            <T th="กรอง" />
+          </button>
+          <Link className="btn btn-ghost" href={`/live/terms${scopeQuery ? `?${scopeQuery}` : ""}`}>
+            <T th="ล้าง" />
+          </Link>
+        </Form>
+      </div>
       <div className="card">
+        <div className="term-ledger">
+        <section className="stack">
         <div className="card-head">
           <h3>
             {tr(lang, "อันดับคำที่ถูกกล่าวถึง")}{" "}
@@ -204,7 +208,8 @@ export default async function TermsPage({
             {tr(lang, "ไม่พบคำที่ตรงกับ")} “{term}”
           </div>
         )}
-        <section className="card-section" aria-labelledby="tracked-keywords-title">
+        </section>
+        <section className="stack" aria-labelledby="tracked-keywords-title">
           <div className="card-head">
             <h3 id="tracked-keywords-title">
               <T th="คีย์เวิร์ด" />
@@ -233,6 +238,7 @@ export default async function TermsPage({
             )}
           </div>
         </section>
+        </div>
       </div>
     </section>
   );

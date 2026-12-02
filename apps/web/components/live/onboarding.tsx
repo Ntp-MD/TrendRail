@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useT } from "@/components/i18n/language-provider";
+import { FIRST_MARKET_CHECK_ID } from "@/lib/get-started-core";
 
 const VERSION = "v1";
 
@@ -11,8 +12,7 @@ function storageKey(accountId: string): string {
   return `trendrail-onboarding:${VERSION}:${accountId}`;
 }
 
-/** First-login explainer for the two core workspace actions. */
-export function Onboarding({ accountId }: { accountId: string | null }) {
+export function Onboarding({ accountId, canRun }: { accountId: string | null; canRun: boolean }) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const dialog = useRef<HTMLElement>(null);
@@ -26,19 +26,7 @@ export function Onboarding({ accountId }: { accountId: string | null }) {
     }
   }, [accountId]);
 
-  useEffect(() => {
-    if (!open) return;
-    // Focus the dialog itself so assistive tech announces the heading and the box does not
-    // scroll down to the primary button (which clipped the title).
-    dialog.current?.focus({ preventScroll: true });
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") dismiss();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  });
-
-  function dismiss() {
+  const dismiss = useCallback(() => {
     if (accountId) {
       try {
         window.localStorage.setItem(storageKey(accountId), "1");
@@ -47,12 +35,53 @@ export function Onboarding({ accountId }: { accountId: string | null }) {
       }
     }
     setOpen(false);
-  }
+  }, [accountId]);
+
+  useEffect(() => {
+    const modal = dialog.current;
+    if (!open || !modal) return;
+    const previous = document.activeElement;
+    modal.focus({ preventScroll: true });
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") dismiss();
+      if (event.key !== "Tab") return;
+      const controls = Array.from(modal.querySelectorAll<HTMLElement>("a[href], button"));
+      const first = controls[0];
+      const last = controls.at(-1);
+      if (
+        event.shiftKey &&
+        (document.activeElement === first || document.activeElement === modal)
+      ) {
+        event.preventDefault();
+        last?.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first?.focus();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      if (document.activeElement === document.body && previous instanceof HTMLElement)
+        previous.focus({ preventScroll: true });
+    };
+  }, [dismiss, open]);
 
   if (!open) return null;
 
   return (
-    <div className="onboarding-backdrop">
+    // biome-ignore lint/a11y/noStaticElementInteractions: decorative overlay backdrop; Escape on the dialog already dismisses
+    <div
+      className="onboarding-backdrop"
+      role="presentation"
+      onClick={(event) => {
+        if (event.target === event.currentTarget) dismiss();
+      }}
+      onKeyDown={(event) => {
+        if (event.target !== event.currentTarget) return;
+        if (event.key === "Escape" || event.key === "Enter") dismiss();
+      }}
+    >
       <section
         ref={dialog}
         tabIndex={-1}
@@ -62,7 +91,7 @@ export function Onboarding({ accountId }: { accountId: string | null }) {
         aria-labelledby="onboarding-title"
       >
         <div className="onboarding-head">
-          <span className="onboarding-eyebrow">TrendRail</span>
+          <h2 id="onboarding-title">{t("ยินดีต้อนรับสู่ TrendRail")}</h2>
           <button
             className="btn btn-ghost notes-close"
             type="button"
@@ -80,39 +109,25 @@ export function Onboarding({ accountId }: { accountId: string | null }) {
             </svg>
           </button>
         </div>
-        <h2 id="onboarding-title">{t("ยินดีต้อนรับสู่ TrendRail")}</h2>
-        <p className="onboarding-copy">{t("เริ่มต้นใช้งานใน 2 ขั้นตอน")}</p>
-
-        <ol className="onboarding-steps">
-          <li>
-            <span className="onboarding-num">1</span>
-            <div>
-              <b>{t("สร้าง workspace")}</b>
-              <p>{t("ใช้เมนู workspace ด้านบนเพื่อสลับ หรือสร้าง workspace ใหม่")}</p>
-            </div>
-          </li>
-          <li>
-            <span className="onboarding-num">2</span>
-            <div>
-              <b>{t("เชิญสมาชิก")}</b>
-              <p>{t("ไปที่ Settings → Workspace members เพื่อสร้างลิงก์เชิญ (ต้องมี account อยู่แล้ว)")}</p>
-            </div>
-          </li>
-        </ol>
-
-        <p className="onboarding-note">{t("สร้าง workspace และแชร์ข้อมูลกับทีม/ลูกค้าได้จากที่เดียว")}</p>
+        <div className="onboarding-choice">
+          <p className="onboarding-copy">
+          {canRun
+            ? t("เริ่มจากสิ่งที่คุณขาย ลูกค้าที่ต้องการ และพื้นที่ที่ขาย แล้วดูข้อมูลตลาดและคู่แข่งพร้อมหลักฐาน")
+            : t("ดูข้อมูลตลาดและคู่แข่งที่ทีมของคุณติดตามจากหน้าภาพรวม")}
+        </p>
 
         <div className="action-row cluster-end">
+          <button className="btn btn-ghost" type="button" onClick={dismiss}>
+            {t("ไว้ทีหลัง")}
+          </button>
           <Link
-            className="btn btn-ghost"
-            href="/live/settings?section=workspace#workspace-manager"
+            className="btn btn-primary"
+            href={canRun ? `/live#${FIRST_MARKET_CHECK_ID}` : "/live"}
             onClick={dismiss}
           >
-            {t("ไปที่ Settings")}
+            {canRun ? t("ตรวจตลาดครั้งแรก") : t("ดูภาพรวม")}
           </Link>
-          <button className="btn btn-primary" type="button" onClick={dismiss}>
-            {t("เริ่มใช้งาน")}
-          </button>
+        </div>
         </div>
       </section>
     </div>

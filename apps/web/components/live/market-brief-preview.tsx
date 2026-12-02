@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { sourceLabel } from "@/lib/data/sources";
+import { FIRST_MARKET_CHECK_ID } from "@/lib/get-started-core";
 import type { Lang } from "@/lib/i18n";
 import {
   MOCK_COMPETITOR_PILOT_SCENARIOS,
@@ -20,6 +21,7 @@ import { MarketBriefPanel } from "./market-brief-panel";
 type WalkthroughStage =
   | "interview"
   | "positioned"
+  | "no-match"
   | "baseline"
   | "changed"
   | "unchanged"
@@ -138,7 +140,7 @@ export function MarketBriefPreview({ th }: { th: boolean }) {
   })();
 
   return (
-    <section className="stack">
+    <section className="stack" id={FIRST_MARKET_CHECK_ID} tabIndex={-1}>
       <article
         className="card stack"
         id="overview-walkthrough"
@@ -172,11 +174,19 @@ export function MarketBriefPreview({ th }: { th: boolean }) {
           <button
             type="button"
             className={
-              stage === "interview" || stage === "positioned" || stage === "baseline"
+              stage === "interview" ||
+              stage === "positioned" ||
+              stage === "no-match" ||
+              stage === "baseline"
                 ? "btn btn-primary btn-sm"
                 : "btn btn-ghost btn-sm"
             }
-            aria-pressed={stage === "interview" || stage === "positioned" || stage === "baseline"}
+            aria-pressed={
+              stage === "interview" ||
+              stage === "positioned" ||
+              stage === "no-match" ||
+              stage === "baseline"
+            }
             onClick={() => jumpToStage("interview")}
           >
             {label("เริ่มใช้งานครั้งแรก", "First-time start")}
@@ -278,6 +288,32 @@ export function MarketBriefPreview({ th }: { th: boolean }) {
               >
                 {label("ดูตำแหน่งตลาดและคู่แข่งแนะนำ", "See market position & suggested competitor")}
               </button>
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={() => jumpToStage("no-match")}
+              >
+                {label("ลองกรณีหลักฐานไม่พอ", "Try the limited-evidence case")}
+              </button>
+            </div>
+          </div>
+        ) : null}
+
+        {stage === "no-match" ? (
+          <div className="stack" aria-live="polite">
+            <h3>{label("ยังไม่มีคู่แข่งให้ยืนยัน", "No competitors to confirm yet")}</h3>
+            <p>
+              <strong>{pickBilingual(fixture.weakEvidence.title, lang)}</strong>
+            </p>
+            <p>{pickBilingual(fixture.weakEvidence.reason, lang)}</p>
+            <div className="action-row">
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={() => jumpToStage("interview")}
+              >
+                {label("กลับไปแก้ข้อมูลค้นหา", "Edit search details")}
+              </button>
             </div>
           </div>
         ) : null}
@@ -302,7 +338,7 @@ export function MarketBriefPreview({ th }: { th: boolean }) {
             <div className="monitor-reading">
               <div className="cluster cluster-between">
                 <h3>{pickBilingual(fixture.competitor.name, lang)}</h3>
-                <span className="pill pill-blue">{label("คู่แข่งแนะนำ", "Suggested competitor")}</span>
+                <span className="pill pill-blue">{label("รอยืนยัน", "Needs confirmation")}</span>
               </div>
               <p>{pickBilingual(fixture.competitor.reason, lang)}</p>
               <p>
@@ -330,6 +366,17 @@ export function MarketBriefPreview({ th }: { th: boolean }) {
                     {label("รหัสหลักฐาน", "Evidence ID")}:{" "}
                     <code>{fixture.competitor.discoveryEvidenceId}</code>
                   </span>
+                </div>
+                <div className="stack" data-walkthrough="coverage-evidence">
+                  <p>
+                    {label("หลักฐานพื้นที่จากอีกหน้าของร้าน", "Coverage evidence from the same business")}
+                  </p>
+                  <blockquote className="monitor-quote">
+                    {pickBilingual(fixture.competitor.coverageExcerpt, lang)}
+                  </blockquote>
+                  <p>
+                    <code>{fixture.competitor.coverageUrl}</code>
+                  </p>
                 </div>
               </details>
             </div>

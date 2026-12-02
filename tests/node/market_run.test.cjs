@@ -101,6 +101,31 @@ test("fresh matching evidence produces zero provider calls", async () => {
   assert.equal(run.findings.length, 1);
 });
 
+test("structured discovery requires the offer in fresh and cached evidence", async () => {
+  const query = "ผู้ขายหรือผู้ให้บริการ Google Ads สำหรับ SME ในประเทศไทย";
+  const unrelated = [
+    evidence({ title: "สำหรับสมาชิก", body: "กิจกรรมในชุมชน" }),
+    evidence({ title: "Google Workspace", body: "บริการสำหรับ SME ในประเทศไทย" }),
+    evidence({ title: "Google", body: "Ads for a different service" }),
+    evidence({ title: "Google AdSense", body: "บริการโฆษณา" }),
+  ];
+  const relevant = evidence({ url: "https://agency.example/ads", title: "บริการ Google Ads", body: "" });
+  const input = {
+    plan: { gaps: [], questions: [question({ query })] },
+    discoveryOffer: "Google Ads",
+    recentEvidence: unrelated.map((row) => ({ ...row, query, observedAt: NOW().toISOString() })),
+    authorize: async () => {},
+    now: NOW,
+  };
+  const mixed = await runner.runMarketPlan({ ...input, search: async () => [...unrelated, relevant] });
+  assert.deepEqual(mixed.findings.map((row) => row.url), [relevant.url]);
+  assert.equal(mixed.questions[0].calls, 1);
+  const empty = await runner.runMarketPlan({ ...input, search: async () => unrelated });
+  assert.deepEqual(empty.findings, []);
+  assert.equal(empty.attempts[0].outcome, "empty");
+  assert.equal(empty.questions[0].status, "empty");
+});
+
 test("recent evidence for a different query does not suppress the call", async () => {
   let calls = 0;
   const plan = { scopeKey: "abc12345", gaps: [], questions: [question()] };

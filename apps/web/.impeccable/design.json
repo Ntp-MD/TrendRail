@@ -1,0 +1,490 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-02T04:10:18Z",
+  "title": "Design System: TrendRail",
+  "extensions": {
+    "colorMeta": {
+      "brand": {
+        "role": "primary",
+        "displayName": "Signal Green",
+        "canonical": "#22c55e",
+        "tonalRamp": ["oklch(15% 0.035 145)", "oklch(26% 0.065 145)", "oklch(38% 0.095 145)", "oklch(50% 0.125 145)", "oklch(62% 0.155 145)", "oklch(72% 0.177 145)", "oklch(84% 0.12 145)", "oklch(95% 0.035 145)"]
+      },
+      "action": {
+        "role": "primary",
+        "displayName": "Deep Action Green",
+        "canonical": "#15803d",
+        "tonalRamp": ["oklch(15% 0.03 145)", "oklch(25% 0.05 145)", "oklch(35% 0.075 145)", "oklch(45% 0.105 145)", "oklch(52% 0.12 145)", "oklch(65% 0.14 145)", "oklch(80% 0.09 145)", "oklch(95% 0.025 145)"]
+      },
+      "action-hover": {
+        "role": "primary",
+        "displayName": "Action Hover Green",
+        "canonical": "#116232",
+        "tonalRamp": ["oklch(15% 0.025 145)", "oklch(24% 0.04 145)", "oklch(33% 0.06 145)", "oklch(43% 0.09 145)", "oklch(52% 0.105 145)", "oklch(65% 0.12 145)", "oklch(80% 0.075 145)", "oklch(95% 0.02 145)"]
+      },
+      "on-action": {
+        "role": "neutral",
+        "displayName": "Action White",
+        "canonical": "#ffffff",
+        "tonalRamp": ["oklch(15% 0 0)", "oklch(26% 0 0)", "oklch(38% 0 0)", "oklch(50% 0 0)", "oklch(62% 0 0)", "oklch(74% 0 0)", "oklch(85% 0 0)", "oklch(100% 0 0)"]
+      },
+      "accent": {
+        "role": "secondary",
+        "displayName": "Signal Cyan",
+        "canonical": "#0891b2",
+        "tonalRamp": ["oklch(15% 0.025 220)", "oklch(26% 0.045 220)", "oklch(38% 0.065 220)", "oklch(50% 0.085 220)", "oklch(60% 0.105 220)", "oklch(72% 0.125 220)", "oklch(84% 0.08 220)", "oklch(95% 0.025 220)"]
+      },
+      "danger": {
+        "role": "tertiary",
+        "displayName": "Operational Red",
+        "canonical": "#dc2626",
+        "tonalRamp": ["oklch(15% 0.035 28)", "oklch(26% 0.065 28)", "oklch(38% 0.1 28)", "oklch(48% 0.15 28)", "oklch(58% 0.21 28)", "oklch(68% 0.19 28)", "oklch(82% 0.11 28)", "oklch(95% 0.03 28)"]
+      },
+      "warning": {
+        "role": "tertiary",
+        "displayName": "Amber Warning",
+        "canonical": "#ffb800",
+        "tonalRamp": ["oklch(15% 0.025 80)", "oklch(26% 0.05 80)", "oklch(38% 0.075 80)", "oklch(50% 0.105 80)", "oklch(62% 0.135 80)", "oklch(76% 0.16 80)", "oklch(86% 0.13 80)", "oklch(95% 0.05 80)"]
+      },
+      "brand-soft-light": {
+        "role": "primary",
+        "displayName": "Light Soft Green",
+        "canonical": "#d9f2e5",
+        "tonalRamp": ["oklch(15% 0.02 145)", "oklch(26% 0.035 145)", "oklch(38% 0.05 145)", "oklch(50% 0.065 145)", "oklch(62% 0.08 145)", "oklch(74% 0.075 145)", "oklch(85% 0.055 145)", "oklch(93% 0.035 145)"]
+      },
+      "brand-ink-light": {
+        "role": "primary",
+        "displayName": "Light Green Ink",
+        "canonical": "#166534",
+        "tonalRamp": ["oklch(15% 0.025 145)", "oklch(25% 0.04 145)", "oklch(35% 0.06 145)", "oklch(45% 0.09 145)", "oklch(55% 0.105 145)", "oklch(67% 0.12 145)", "oklch(81% 0.075 145)", "oklch(95% 0.02 145)"]
+      },
+      "brand-soft-dark": {
+        "role": "primary",
+        "displayName": "Dark Soft Green",
+        "canonical": "rgba(34,197,94,.16)",
+        "tonalRamp": ["oklch(15% 0.035 145 / 16%)", "oklch(26% 0.065 145 / 16%)", "oklch(38% 0.095 145 / 16%)", "oklch(50% 0.125 145 / 16%)", "oklch(62% 0.155 145 / 16%)", "oklch(72% 0.177 145 / 16%)", "oklch(84% 0.12 145 / 16%)", "oklch(95% 0.035 145 / 16%)"]
+      },
+      "brand-ink-dark": {
+        "role": "primary",
+        "displayName": "Dark Green Ink",
+        "canonical": "#86efac",
+        "tonalRamp": ["oklch(15% 0.025 145)", "oklch(26% 0.045 145)", "oklch(38% 0.07 145)", "oklch(50% 0.095 145)", "oklch(62% 0.12 145)", "oklch(74% 0.14 145)", "oklch(86% 0.1 145)", "oklch(95% 0.03 145)"]
+      },
+      "light-bg": {
+        "role": "neutral",
+        "displayName": "Light Cool Field",
+        "canonical": "#edf3f7",
+        "tonalRamp": ["oklch(15% 0.008 250)", "oklch(26% 0.01 250)", "oklch(38% 0.012 250)", "oklch(50% 0.014 250)", "oklch(62% 0.016 250)", "oklch(74% 0.014 250)", "oklch(85% 0.012 250)", "oklch(95% 0.008 250)"]
+      },
+      "light-panel": {
+        "role": "neutral",
+        "displayName": "Light Neutral Glass",
+        "canonical": "rgba(255,255,255,.62)",
+        "tonalRamp": ["oklch(15% 0 0 / 62%)", "oklch(26% 0 0 / 62%)", "oklch(38% 0 0 / 62%)", "oklch(50% 0 0 / 62%)", "oklch(62% 0 0 / 62%)", "oklch(74% 0 0 / 62%)", "oklch(85% 0 0 / 62%)", "oklch(100% 0 0 / 62%)"]
+      },
+      "light-panel-inset": {
+        "role": "neutral",
+        "displayName": "Light Inset Glass",
+        "canonical": "rgba(248,250,252,.48)",
+        "tonalRamp": ["oklch(15% 0.005 250 / 48%)", "oklch(26% 0.005 250 / 48%)", "oklch(38% 0.005 250 / 48%)", "oklch(50% 0.005 250 / 48%)", "oklch(62% 0.005 250 / 48%)", "oklch(74% 0.005 250 / 48%)", "oklch(85% 0.005 250 / 48%)", "oklch(98% 0.005 250 / 48%)"]
+      },
+      "light-line": {
+        "role": "neutral",
+        "displayName": "Light Structural Line",
+        "canonical": "rgba(100,116,139,.22)",
+        "tonalRamp": ["oklch(15% 0.015 255 / 22%)", "oklch(26% 0.02 255 / 22%)", "oklch(38% 0.025 255 / 22%)", "oklch(50% 0.03 255 / 22%)", "oklch(58% 0.03 255 / 22%)", "oklch(70% 0.025 255 / 22%)", "oklch(83% 0.018 255 / 22%)", "oklch(95% 0.008 255 / 22%)"]
+      },
+      "light-text": {
+        "role": "neutral",
+        "displayName": "Light Slate Text",
+        "canonical": "#0f172a",
+        "tonalRamp": ["oklch(15% 0.025 265)", "oklch(20% 0.035 265)", "oklch(30% 0.04 265)", "oklch(42% 0.04 265)", "oklch(55% 0.035 265)", "oklch(68% 0.03 265)", "oklch(82% 0.02 265)", "oklch(95% 0.008 265)"]
+      },
+      "light-muted": {
+        "role": "neutral",
+        "displayName": "Light Muted Slate",
+        "canonical": "#4b5d73",
+        "tonalRamp": ["oklch(15% 0.015 255)", "oklch(26% 0.02 255)", "oklch(38% 0.025 255)", "oklch(48% 0.035 255)", "oklch(58% 0.035 255)", "oklch(70% 0.025 255)", "oklch(83% 0.018 255)", "oklch(95% 0.008 255)"]
+      },
+      "light-input": {
+        "role": "neutral",
+        "displayName": "Light Input Glass",
+        "canonical": "rgba(255,255,255,.5)",
+        "tonalRamp": ["oklch(15% 0 0 / 50%)", "oklch(26% 0 0 / 50%)", "oklch(38% 0 0 / 50%)", "oklch(50% 0 0 / 50%)", "oklch(62% 0 0 / 50%)", "oklch(74% 0 0 / 50%)", "oklch(85% 0 0 / 50%)", "oklch(100% 0 0 / 50%)"]
+      },
+      "dark-bg": {
+        "role": "neutral",
+        "displayName": "Dark Navy Field",
+        "canonical": "#0b1220",
+        "tonalRamp": ["oklch(12% 0.02 260)", "oklch(18% 0.03 260)", "oklch(28% 0.035 260)", "oklch(40% 0.035 260)", "oklch(53% 0.03 260)", "oklch(67% 0.025 260)", "oklch(81% 0.018 260)", "oklch(95% 0.008 260)"]
+      },
+      "dark-panel": {
+        "role": "neutral",
+        "displayName": "Dark Slate Glass",
+        "canonical": "rgba(25,33,49,.66)",
+        "tonalRamp": ["oklch(15% 0.02 260 / 66%)", "oklch(24% 0.03 260 / 66%)", "oklch(34% 0.035 260 / 66%)", "oklch(45% 0.035 260 / 66%)", "oklch(57% 0.03 260 / 66%)", "oklch(70% 0.025 260 / 66%)", "oklch(83% 0.018 260 / 66%)", "oklch(95% 0.008 260 / 66%)"]
+      },
+      "dark-panel-inset": {
+        "role": "neutral",
+        "displayName": "Dark Inset Glass",
+        "canonical": "rgba(15,23,42,.48)",
+        "tonalRamp": ["oklch(15% 0.025 265 / 48%)", "oklch(20% 0.035 265 / 48%)", "oklch(30% 0.04 265 / 48%)", "oklch(42% 0.04 265 / 48%)", "oklch(55% 0.035 265 / 48%)", "oklch(68% 0.03 265 / 48%)", "oklch(82% 0.02 265 / 48%)", "oklch(95% 0.008 265 / 48%)"]
+      },
+      "dark-line": {
+        "role": "neutral",
+        "displayName": "Dark Structural Line",
+        "canonical": "rgba(148,163,184,.2)",
+        "tonalRamp": ["oklch(15% 0.012 255 / 20%)", "oklch(26% 0.016 255 / 20%)", "oklch(38% 0.02 255 / 20%)", "oklch(50% 0.025 255 / 20%)", "oklch(62% 0.025 255 / 20%)", "oklch(72% 0.022 255 / 20%)", "oklch(84% 0.015 255 / 20%)", "oklch(95% 0.006 255 / 20%)"]
+      },
+      "dark-text": {
+        "role": "neutral",
+        "displayName": "Dark Slate Text",
+        "canonical": "#f1f5f9",
+        "tonalRamp": ["oklch(15% 0.008 250)", "oklch(26% 0.01 250)", "oklch(38% 0.012 250)", "oklch(50% 0.014 250)", "oklch(62% 0.016 250)", "oklch(74% 0.014 250)", "oklch(85% 0.012 250)", "oklch(96% 0.008 250)"]
+      },
+      "dark-muted": {
+        "role": "neutral",
+        "displayName": "Dark Muted Slate",
+        "canonical": "#b1bdd0",
+        "tonalRamp": ["oklch(15% 0.012 255)", "oklch(26% 0.016 255)", "oklch(38% 0.02 255)", "oklch(50% 0.025 255)", "oklch(62% 0.025 255)", "oklch(74% 0.022 255)", "oklch(84% 0.015 255)", "oklch(95% 0.006 255)"]
+      },
+      "dark-input": {
+        "role": "neutral",
+        "displayName": "Dark Input Glass",
+        "canonical": "rgba(15,23,42,.42)",
+        "tonalRamp": ["oklch(15% 0.025 265 / 42%)", "oklch(20% 0.035 265 / 42%)", "oklch(30% 0.04 265 / 42%)", "oklch(42% 0.04 265 / 42%)", "oklch(55% 0.035 265 / 42%)", "oklch(68% 0.03 265 / 42%)", "oklch(82% 0.02 265 / 42%)", "oklch(95% 0.008 265 / 42%)"]
+      },
+      "dark-link": {
+        "role": "primary",
+        "displayName": "Dark Link Green",
+        "canonical": "#4ade80",
+        "tonalRamp": ["oklch(15% 0.03 145)", "oklch(26% 0.055 145)", "oklch(38% 0.085 145)", "oklch(50% 0.115 145)", "oklch(62% 0.145 145)", "oklch(74% 0.17 145)", "oklch(84% 0.12 145)", "oklch(95% 0.035 145)"]
+      },
+      "dark-accent": {
+        "role": "secondary",
+        "displayName": "Dark Signal Cyan",
+        "canonical": "#22d3ee",
+        "tonalRamp": ["oklch(15% 0.025 220)", "oklch(26% 0.045 220)", "oklch(38% 0.065 220)", "oklch(50% 0.085 220)", "oklch(62% 0.105 220)", "oklch(76% 0.13 220)", "oklch(86% 0.09 220)", "oklch(95% 0.025 220)"]
+      },
+      "dark-danger": {
+        "role": "tertiary",
+        "displayName": "Dark Operational Red",
+        "canonical": "#f87171",
+        "tonalRamp": ["oklch(15% 0.025 25)", "oklch(26% 0.05 25)", "oklch(38% 0.08 25)", "oklch(50% 0.12 25)", "oklch(60% 0.16 25)", "oklch(70% 0.18 25)", "oklch(82% 0.11 25)", "oklch(95% 0.03 25)"]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Authentication brand statements only; fluid 38–56px with tight tracking."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "The market brief's evidence-led story heading; fluid 24–36px."
+      },
+      "page-title": {
+        "displayName": "Page Title",
+        "purpose": "Compact topbar route identity, stepping down to 18px on phones."
+      },
+      "section-title": {
+        "displayName": "Section Title",
+        "purpose": "Card, table, and workspace section headings."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Default interface copy; legal reading uses 1.75 line height and up to 70ch."
+      },
+      "body-small": {
+        "displayName": "Body Small",
+        "purpose": "Dense evidence, record copy, and support messages."
+      },
+      "control": {
+        "displayName": "Control",
+        "purpose": "Buttons, navigation, table content, links, and supporting details at 12px."
+      },
+      "metadata": {
+        "displayName": "Metadata",
+        "purpose": "Regular-weight input, evidence, record, and supporting copy at 12px."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Field labels and compact categorization; uppercase only where established."
+      },
+      "metric": {
+        "displayName": "Metric",
+        "purpose": "Overview KPIs and numerical evidence with tabular figures."
+      }
+    },
+    "shadows": [
+      {
+        "name": "ambient-light",
+        "value": "0 10px 30px rgba(15,23,42,.1)",
+        "purpose": "Default light-theme floating separation."
+      },
+      {
+        "name": "ambient-dark",
+        "value": "0 6px 24px rgba(0,0,0,.35)",
+        "purpose": "Default dark-theme floating separation."
+      },
+      {
+        "name": "large-light",
+        "value": "0 24px 64px rgba(15,23,42,.16)",
+        "purpose": "Large light-theme overlays and floating glass."
+      },
+      {
+        "name": "large-dark",
+        "value": "0 12px 40px rgba(0,0,0,.45)",
+        "purpose": "Large dark-theme overlays and floating glass."
+      },
+      {
+        "name": "hover-light",
+        "value": "0 16px 36px rgba(15,23,42,.14)",
+        "purpose": "Light-theme hover elevation."
+      },
+      {
+        "name": "hover-dark",
+        "value": "0 10px 28px rgba(0,0,0,.5)",
+        "purpose": "Dark-theme hover elevation."
+      },
+      {
+        "name": "card-light",
+        "value": "inset 0 0 0 1px var(--glass-edge),inset 0 1px 0 var(--glass-highlight),0 12px 30px rgba(50,64,85,.09)",
+        "purpose": "Standard operational card in light theme."
+      },
+      {
+        "name": "card-dark",
+        "value": "inset 0 0 0 1px var(--glass-edge),inset 0 1px 0 var(--glass-highlight),0 14px 34px rgba(0,0,0,.3)",
+        "purpose": "Standard operational card in dark theme."
+      },
+      {
+        "name": "card-large-light",
+        "value": "inset 0 0 0 1px var(--glass-edge),0 28px 70px rgba(50,64,85,.14)",
+        "purpose": "Authentication and other large light-theme glass cards."
+      },
+      {
+        "name": "card-large-dark",
+        "value": "inset 0 0 0 1px var(--glass-edge),0 28px 70px rgba(0,0,0,.4)",
+        "purpose": "Authentication and other large dark-theme glass cards."
+      },
+      {
+        "name": "glass-light",
+        "value": "inset 0 0 0 1px var(--glass-edge),0 24px 64px rgba(50,64,85,.16)",
+        "purpose": "Light-theme popovers, dialogs, toasts, and drawers."
+      },
+      {
+        "name": "glass-dark",
+        "value": "inset 0 0 0 1px var(--glass-edge),0 24px 64px rgba(0,0,0,.42)",
+        "purpose": "Dark-theme popovers, dialogs, toasts, and drawers."
+      },
+      {
+        "name": "button-inset",
+        "value": "inset 0 1px 0 rgba(255,255,255,.2)",
+        "purpose": "Fine highlight on primary and ghost buttons."
+      },
+      {
+        "name": "button-hover",
+        "value": "0 8px 20px rgba(2,6,23,.16)",
+        "purpose": "Restrained fine-pointer button lift."
+      },
+      {
+        "name": "focus-ring-light",
+        "value": "0 0 0 3px rgba(21,128,61,.24)",
+        "purpose": "Visible light-theme keyboard focus."
+      },
+      {
+        "name": "focus-ring-dark",
+        "value": "0 0 0 3px rgba(74,222,128,.28)",
+        "purpose": "Visible dark-theme keyboard focus."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-out",
+        "value": "cubic-bezier(0.22,1,0.36,1)",
+        "purpose": "Primary decelerating ease for controls, entries, and overlays."
+      },
+      {
+        "name": "duration-layout",
+        "value": "500ms",
+        "purpose": "Layout transitions."
+      },
+      {
+        "name": "duration-color",
+        "value": "300ms",
+        "purpose": "Color and background transitions."
+      },
+      {
+        "name": "duration-control",
+        "value": "200ms",
+        "purpose": "Interactive glass edge-light, shadow, and lift response."
+      },
+      {
+        "name": "duration-fast",
+        "value": "150ms",
+        "purpose": "Fast hover, disclosure, and icon feedback."
+      },
+      {
+        "name": "entry",
+        "value": "600ms cubic-bezier(0.22,1,0.36,1)",
+        "purpose": "Optional 12px entry rise for marked regions."
+      },
+      {
+        "name": "loading-pop",
+        "value": "280ms cubic-bezier(0.22,1,0.36,1)",
+        "purpose": "Loading card arrival with a 10px rise and 0.97 scale."
+      },
+      {
+        "name": "backdrop-fade",
+        "value": "180ms cubic-bezier(0.22,1,0.36,1)",
+        "purpose": "Loading and process backdrop fade."
+      },
+      {
+        "name": "rail-entry",
+        "value": "160ms cubic-bezier(0.22,1,0.36,1)",
+        "purpose": "Support drawer arrival."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "0.01ms",
+        "purpose": "Global reduced-motion animation duration; transforms and nonessential animation are removed."
+      }
+    ],
+    "breakpoints": [
+      { "name": "desktop-1440", "value": "1440px", "condition": "max-width", "purpose": "Tighten main shell padding." },
+      { "name": "workspace-1280", "value": "1280px", "condition": "max-width", "purpose": "Convert source tables to labeled records." },
+      { "name": "overview-1200", "value": "1200px", "condition": "max-width", "purpose": "Move KPI and overview grids to fewer columns." },
+      { "name": "analysis-1180", "value": "1180px", "condition": "max-width", "purpose": "Move analysis from three columns to two." },
+      { "name": "rail-dock-1120", "value": "1120px", "condition": "min-width", "purpose": "Allow the 380px docked support drawer." },
+      { "name": "shell-1100", "value": "1100px", "condition": "max-width", "purpose": "Wrap compact topbar and item controls." },
+      { "name": "navigation-920", "value": "920px", "condition": "max-width", "purpose": "Replace the sidebar with mobile navigation." },
+      { "name": "authentication-900", "value": "900px", "condition": "max-width", "purpose": "Stack authentication and simplify workspace grids." },
+      { "name": "analysis-820", "value": "820px", "condition": "max-width", "purpose": "Move analysis to one column." },
+      { "name": "touch-760", "value": "760px", "condition": "max-width", "purpose": "Full-width support sheet and compact topbar behavior." },
+      { "name": "share-720", "value": "720px", "condition": "max-width", "purpose": "Stack shared-summary columns." },
+      { "name": "queue-700", "value": "700px", "condition": "max-width", "purpose": "Convert queue tables to labeled cards." },
+      { "name": "topbar-640", "value": "640px", "condition": "max-width", "purpose": "Use fixed viewport menus; the topbar remains free of backdrop-filter at every width." },
+      { "name": "phone-600", "value": "600px", "condition": "max-width", "purpose": "Disable generic-card backdrop-filter, tighten cards, and raise targets to 44px." },
+      { "name": "forms-520", "value": "520px", "condition": "max-width", "purpose": "Stack compact analysis and filter forms." },
+      { "name": "small-phone-480", "value": "480px", "condition": "max-width", "purpose": "Wrap brief metrics and preserve 44px actions." },
+      { "name": "narrow-380", "value": "380px", "condition": "max-width", "purpose": "Use the narrowest control and cookie layout." }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Deep green high-intent action with inset light, concise type, and restrained lift.",
+      "html": "<button type=\"button\" class=\"ds-btn-primary\">Search now</button>",
+      "css": ".ds-btn-primary{display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2);min-height:42px;padding:9px 16px;border-radius:var(--radius-btn);background:var(--action);color:var(--on-action);box-shadow:var(--shadow-btn-inset);font-family:var(--font);font-size:var(--fs-meta);font-weight:600;cursor:pointer;transition:background-color var(--dur-color) var(--ease-out),transform var(--dur-control) var(--ease-out),box-shadow var(--dur-control) var(--ease-out)}.ds-btn-primary:hover{background:var(--action-hover);transform:translateY(-1px);box-shadow:var(--shadow-btn-hover)}.ds-btn-primary:focus-visible{outline:none;box-shadow:var(--ring)}.ds-btn-primary:active{transform:translateY(1px) scale(.985);box-shadow:none}.ds-btn-primary:disabled{opacity:.55;cursor:not-allowed}@media(prefers-reduced-motion:reduce){.ds-btn-primary{transition:none}.ds-btn-primary:hover,.ds-btn-primary:active{transform:none}}"
+    },
+    {
+      "name": "Ghost Button",
+      "kind": "button",
+      "refersTo": "button-ghost-light",
+      "description": "Quiet translucent action for secondary tasks inside operational glass.",
+      "html": "<button type=\"button\" class=\"ds-btn-ghost\">View evidence</button>",
+      "css": ".ds-btn-ghost{display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2);min-height:42px;padding:9px 16px;border-radius:var(--radius-btn);background:var(--panel-2);color:var(--text);box-shadow:inset 0 0 0 1px var(--glass-edge),var(--shadow-btn-inset);font-family:var(--font);font-size:var(--fs-meta);font-weight:600;cursor:pointer;transition:color var(--dur-color) var(--ease-out),background-color var(--dur-color) var(--ease-out),transform var(--dur-control) var(--ease-out),box-shadow var(--dur-control) var(--ease-out)}.ds-btn-ghost:hover{background:var(--brand-soft);color:var(--brand-ink);transform:translateY(-1px);box-shadow:var(--shadow-btn-hover)}.ds-btn-ghost:focus-visible{outline:none;box-shadow:var(--ring)}.ds-btn-ghost:active{transform:translateY(1px) scale(.985);box-shadow:none}@media(prefers-reduced-motion:reduce){.ds-btn-ghost{transition:none}.ds-btn-ghost:hover,.ds-btn-ghost:active{transform:none}}"
+    },
+    {
+      "name": "Text Field",
+      "kind": "input",
+      "refersTo": "input-light",
+      "description": "Compact labeled input with translucent fill, inset edge, and green keyboard focus.",
+      "html": "<label class=\"ds-field-label\" for=\"ds-market-question\">OWNER QUESTION<input class=\"ds-field-input\" id=\"ds-market-question\" type=\"text\" placeholder=\"Which nearby lunch offers cost less than ours?\"></label>",
+      "css": ".ds-field-label{display:flex;flex-direction:column;gap:var(--space-1);color:var(--muted);font-family:var(--font);font-size:var(--fs-micro);font-weight:700;letter-spacing:.03em}.ds-field-input{width:100%;min-height:40px;max-width:100%;padding:8px 12px;border-radius:var(--radius-btn);background:var(--input-bg);color:var(--text);box-shadow:inset 0 0 0 1px var(--line);font-family:var(--font);font-size:var(--fs-meta);font-weight:400;letter-spacing:normal;caret-color:var(--link);transition:background-color .15s ease,box-shadow .15s ease}.ds-field-input::placeholder{color:var(--muted-2)}.ds-field-input:hover{background:color-mix(in srgb,var(--text) 4%,var(--input-bg))}.ds-field-input:focus{outline:none;box-shadow:var(--ring)}"
+    },
+    {
+      "name": "Navigation",
+      "kind": "nav",
+      "description": "Quiet route list with one soft-green current destination and explicit keyboard focus.",
+      "html": "<nav class=\"ds-nav\" aria-label=\"Workspace\"><a class=\"ds-nav-link ds-nav-link-active\" href=\"#overview\" aria-current=\"page\"><svg viewBox=\"0 0 24 24\" width=\"17\" height=\"17\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" aria-hidden=\"true\"><path d=\"M4 13h6V4H4zM14 20h6v-9h-6zM4 20h6v-3H4zM14 7h6V4h-6z\"/></svg>Overview</a><a class=\"ds-nav-link\" href=\"#items\"><svg viewBox=\"0 0 24 24\" width=\"17\" height=\"17\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" aria-hidden=\"true\"><path d=\"M5 4h14v16H5zM8 8h8M8 12h8M8 16h5\"/></svg>Items</a></nav>",
+      "css": ".ds-nav{display:flex;flex-direction:column;gap:3px;width:228px;padding:8px;background:var(--panel);box-shadow:inset -1px 0 0 var(--glass-edge);backdrop-filter:blur(var(--glass-blur-strong)) saturate(150%);font-family:var(--font)}.ds-nav-link{display:flex;align-items:center;gap:var(--space-2h);padding:9px 11px;border-radius:var(--radius-md);color:var(--muted);font-size:var(--fs-meta);font-weight:500;text-decoration:none;transition:color .15s ease,background-color .15s ease}.ds-nav-link svg{flex:0 0 17px}.ds-nav-link:hover{background:var(--panel-2);color:var(--text)}.ds-nav-link:focus-visible{outline:none;box-shadow:var(--ring)}.ds-nav-link-active,.ds-nav-link-active:hover{background:var(--side-active-bg);color:var(--side-active-text);font-weight:600;box-shadow:inset 0 0 0 1px var(--brand-border-soft)}"
+    },
+    {
+      "name": "Status Pill",
+      "kind": "chip",
+      "description": "Compact semantic status with pill geometry and theme-aware soft color.",
+      "html": "<span class=\"ds-status-pill\"><svg viewBox=\"0 0 24 24\" width=\"12\" height=\"12\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" aria-hidden=\"true\"><path d=\"M4 17l5-5 4 3 7-8M16 7h4v4\"/></svg>Rising</span>",
+      "css": ".ds-status-pill{display:inline-flex;align-items:center;justify-content:center;gap:var(--space-1);min-height:22px;padding:0 8px;border-radius:var(--radius-pill);background:var(--brand-soft-strong);color:var(--brand-fg);font-family:var(--font);font-size:var(--fs-micro);font-weight:600;line-height:1;white-space:nowrap}"
+    },
+    {
+      "name": "Glass Card",
+      "kind": "card",
+      "refersTo": "card-light",
+      "description": "Standard 16px operational pane with neutral glass, luminous edges, and a 12px content rhythm.",
+      "html": "<article class=\"ds-glass-card\"><div class=\"ds-card-head\"><h3>Market brief</h3><span class=\"ds-card-badge\">12 sources</span></div><p>Evidence and the next action stay readable above the ambient signal field.</p><a class=\"ds-card-link\" href=\"#evidence\">Check the sources</a></article>",
+      "css": ".ds-glass-card{display:flex;flex-direction:column;gap:var(--gap-card);width:min(420px,100%);padding:16px;border-radius:var(--radius);background:var(--panel);color:var(--text);box-shadow:var(--shadow-card);backdrop-filter:blur(var(--glass-blur)) saturate(145%);font-family:var(--font);font-size:var(--fs-body);line-height:var(--lh-body)}.ds-card-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:var(--space-2);padding-block:10px}.ds-card-head h3{font-size:var(--fs-section);font-weight:700;letter-spacing:-.1px}.ds-card-head h3,.ds-glass-card p{margin:0}.ds-card-badge{padding:1px 8px;border-radius:var(--radius-pill);background:var(--brand-soft-strong);color:var(--brand-fg);font-size:var(--fs-meta);font-weight:700}.ds-card-link{align-self:flex-start;color:var(--link);font-size:var(--fs-meta);font-weight:600;text-decoration:none;text-underline-offset:3px}.ds-card-link:hover{text-decoration:underline}.ds-card-link:focus-visible{outline:none;box-shadow:var(--ring)}@media(max-width:600px){.ds-glass-card{padding:14px;backdrop-filter:none}}"
+    },
+    {
+      "name": "KPI Card",
+      "kind": "custom",
+      "description": "Compact operational measure with a large tabular value and quiet supporting delta.",
+      "html": "<article class=\"ds-kpi\"><span class=\"ds-kpi-label\">Items collected</span><strong class=\"ds-kpi-value\">1,248</strong><span class=\"ds-kpi-delta\">126 new in this view</span></article>",
+      "css": ".ds-kpi{display:flex;flex-direction:column;width:220px;padding:16px;border-radius:var(--radius);background:var(--panel);color:var(--text);box-shadow:var(--shadow-card);backdrop-filter:blur(var(--glass-blur)) saturate(145%);font-family:var(--font)}.ds-kpi-label{color:var(--muted);font-size:var(--fs-meta);font-weight:700;letter-spacing:.02em}.ds-kpi-value{margin-top:12px;font-size:30px;font-weight:700;line-height:1.1;letter-spacing:-.5px;font-variant-numeric:tabular-nums}.ds-kpi-delta{margin-top:12px;color:var(--muted);font-size:var(--fs-meta)}@media(max-width:600px){.ds-kpi{padding:14px;backdrop-filter:none}.ds-kpi-value{font-size:var(--fs-xl)}}"
+    },
+    {
+      "name": "Process Dialog",
+      "kind": "custom",
+      "description": "Strong-glass modal for focused process feedback with explicit primary and secondary actions.",
+      "html": "<section class=\"ds-dialog\" role=\"dialog\" aria-modal=\"true\" aria-labelledby=\"ds-dialog-title\"><div class=\"ds-dialog-head\"><span class=\"ds-dialog-icon\"><svg viewBox=\"0 0 24 24\" width=\"20\" height=\"20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" aria-hidden=\"true\"><path d=\"M5 12l4 4L19 6\"/></svg></span><div class=\"ds-dialog-copy\"><h2 id=\"ds-dialog-title\">Check competitor prices</h2><p>The existing workflow and its real outcome remain explicit.</p></div></div><div class=\"ds-dialog-actions\"><button type=\"button\" class=\"ds-dialog-secondary\">Cancel</button><button type=\"button\" class=\"ds-dialog-primary\">Continue</button></div></section>",
+      "css": ".ds-dialog{display:flex;flex-direction:column;gap:var(--gap-page);width:min(420px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow:auto;padding:22px 24px;border-radius:var(--radius);background:var(--panel);color:var(--text);box-shadow:var(--shadow-glass,var(--shadow-lg));backdrop-filter:blur(var(--glass-blur-strong)) saturate(150%);font-family:var(--font)}.ds-dialog-head{display:flex;align-items:center;gap:var(--space-3)}.ds-dialog-icon{display:grid;place-items:center;flex:none;width:38px;height:38px;border-radius:var(--radius-md);background:var(--brand-soft);color:var(--brand-ink)}.ds-dialog-copy{min-width:0;flex:1}.ds-dialog-copy h2{margin:0;font-size:var(--fs-md);line-height:var(--lh-tight)}.ds-dialog-copy p{margin:4px 0 0;color:var(--muted);font-size:var(--fs-meta);line-height:var(--lh-body)}.ds-dialog-actions{display:flex;justify-content:flex-end;gap:var(--space-2)}.ds-dialog-primary,.ds-dialog-secondary{min-height:42px;padding:9px 16px;border-radius:var(--radius-btn);font-family:var(--font);font-size:var(--fs-meta);font-weight:600;cursor:pointer}.ds-dialog-primary{background:var(--action);color:var(--on-action);box-shadow:var(--shadow-btn-inset)}.ds-dialog-primary:hover{background:var(--action-hover)}.ds-dialog-secondary{background:var(--panel-2);color:var(--text);box-shadow:inset 0 0 0 1px var(--glass-edge)}.ds-dialog-secondary:hover{background:var(--brand-soft);color:var(--brand-ink)}.ds-dialog-primary:focus-visible,.ds-dialog-secondary:focus-visible{outline:none;box-shadow:var(--ring)}"
+    },
+    {
+      "name": "Toast Notification",
+      "kind": "custom",
+      "description": "Concise floating confirmation with semantic icon, strong glass, and an available undo action.",
+      "html": "<div class=\"ds-toast\" role=\"status\"><span class=\"ds-toast-icon\"><svg viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.5\" aria-hidden=\"true\"><path d=\"M5 12l4 4L19 6\"/></svg></span><span class=\"ds-toast-message\">Competitor check complete.</span><button type=\"button\" class=\"ds-toast-action\">Undo</button><button type=\"button\" class=\"ds-toast-close\" aria-label=\"Dismiss\"><svg viewBox=\"0 0 24 24\" width=\"16\" height=\"16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" aria-hidden=\"true\"><path d=\"M6 6l12 12M18 6L6 18\"/></svg></button></div>",
+      "css": ".ds-toast{display:flex;align-items:center;gap:var(--space-2h);width:min(420px,100%);padding:12px 14px;border-radius:var(--radius-toast);background:var(--panel);color:var(--text);box-shadow:var(--shadow-glass,var(--shadow-lg));backdrop-filter:blur(var(--glass-blur-strong)) saturate(150%);font-family:var(--font);font-size:var(--fs-meta);transition:opacity var(--dur-control) var(--ease-out),transform var(--dur-control) var(--ease-out)}.ds-toast-icon{display:grid;place-items:center;flex:none;width:22px;height:22px;border-radius:50%;background:var(--brand-soft);color:var(--brand)}.ds-toast-message{flex:1;min-width:0;line-height:1.4}.ds-toast-action{padding:6px 10px;border-radius:var(--radius-btn);background:transparent;color:var(--link);font-family:var(--font);font-size:var(--fs-meta);font-weight:600;cursor:pointer}.ds-toast-action:hover{background:var(--brand-soft)}.ds-toast-close{display:grid;place-items:center;padding:2px 4px;background:transparent;color:var(--muted);cursor:pointer}.ds-toast-action:focus-visible,.ds-toast-close:focus-visible{outline:none;box-shadow:var(--ring)}@media(prefers-reduced-motion:reduce){.ds-toast{transition-property:opacity}}"
+    }
+  ],
+  "narrative": {
+    "northStar": "Operational glass over a living signal field",
+    "overview": "TrendRail is a focused operations console suspended over a living signal field, not a stack of opaque SaaS cards. Cool mint, cyan, and violet atmosphere sits behind neutral translucent panes; fine luminous inset edges, controlled blur, and deep soft shadows reveal hierarchy while evidence and controls stay visually solid.\n\nThe system serves dense, repeatable work in Thai and English. It preserves the existing sidebar, compact topbar, content structure, and action placement across dashboard, mockup, public/legal/share, authentication, pairing, dialogs, and notifications. Light and dark themes are equal expressions of the same system; motion is brief and functional, and reduced motion removes nonessential movement.",
+    "keyCharacteristics": [
+      "Neutral operational glass over a static mint, cyan, and violet CSS signal field.",
+      "Signal green reserved for actions, current routes, progress, and positive states.",
+      "Compact Inter and LINE Seed Sans TH typography with tabular evidence metrics.",
+      "Stable rows and grids, luminous inset edges, and deep but diffuse elevation.",
+      "Responsive layouts and explicit states that remain legible in both themes."
+    ],
+    "rules": [
+      {
+        "name": "The Signal Green Rule",
+        "body": "Brand green marks actions, current navigation, live progress, and positive evidence; cyan and violet belong to the ambient field or informational accents, not competing primary actions. Source-channel colors remain source identities only.",
+        "section": "colors"
+      },
+      {
+        "name": "The One Family Rule",
+        "body": "Inter and LINE Seed Sans TH remain the product voice on every surface. Create emphasis through the existing 10–56px ramp, weights 400–800, line height, and tracking—not a new font family or decorative headline treatment.",
+        "section": "typography"
+      },
+      {
+        "name": "The Clear Containing Block Rule",
+        "body": "At 600px and below, generic cards disable backdrop-filter; the topbar does not use it at any width because it owns fixed queue and workspace overlays. Fixed popovers must not use a filtered ancestor as their positioning context. These surfaces retain their translucent backgrounds, inset edges, and shadows—only the blur is removed.",
+        "section": "layout"
+      },
+      {
+        "name": "The Layered Glass Rule",
+        "body": "Use translucency, a fine inset edge, and a diffuse shadow together; stronger blur belongs to floating layers, not every nested region. Never use glass as a reason to lower foreground contrast or hide evidence and state.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do keep the existing information architecture, control placement, Thai and English copy, and light/dark theme parity when extending a surface.",
+      "Do place neutral translucent panes over the established mint, cyan, and violet field, with readable foreground text above the atmosphere.",
+      "Do use the 4px-based spacing rhythm, 16px card padding, 12px card gaps, and stable tabular row metrics.",
+      "Do preserve the 3px visible focus ring, explicit state colors, 44px phone targets, and reduced-motion behavior.",
+      "Do disable card blur at 600px and below and keep the topbar free of backdrop-filter at every width while retaining translucent material and shadows.",
+      "Do use stronger 28px glass for floating popovers, dialogs, notifications, and drawers that must separate from the workspace."
+    ],
+    "donts": [
+      "Don't introduce a new display face, decorative type treatment, or replacement for Inter + LINE Seed Sans TH.",
+      "Don't turn the ambient field into a competing animated background or require raster artwork to establish the theme.",
+      "Don't use cyan, violet, or source-channel colors as substitutes for the primary action green.",
+      "Don't stack strong blur and heavy shadows on every nested region; use quieter inset glass for internal grouping.",
+      "Don't restore backdrop-filter to phone cards or the topbar without solving fixed-popover containment.",
+      "Don't sacrifice evidence contrast, responsive behavior, keyboard access, or explicit loading, empty, error, selected, and disabled states for visual effect."
+    ]
+  }
+}

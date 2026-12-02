@@ -5,8 +5,9 @@ import { useActionState, useEffect, useState } from "react";
 import type { BusinessProfile } from "@/lib/ai/contracts";
 import { checkMarketSources } from "@/lib/analysis/check-market";
 import type { MarketCandidate } from "@/lib/analysis/market-candidates";
-import type { MarketQuestion } from "@/lib/analysis/market-plan";
+import { type MarketQuestion, marketTopicParts } from "@/lib/analysis/market-plan";
 import type { MarketBriefResult } from "@/lib/data/market-brief-runs";
+import { FIRST_MARKET_CHECK_ID } from "@/lib/get-started-core";
 import { MarketBriefPanel } from "./market-brief-panel";
 import { MarketCandidates } from "./market-candidates";
 
@@ -43,19 +44,35 @@ export function MarketCheck({
   canRun,
   canDecide,
   scopeChanged,
+  targetComplete,
+  webEnabled,
   th,
 }: {
   workspace: string;
   profile: BusinessProfile | null;
-  latest: MarketBriefResult | null;
+  latest: (MarketBriefResult & { publicTopic?: string }) | null;
   plannedQuestions: MarketQuestion[];
   candidates: MarketCandidate[];
   canRun: boolean;
   canDecide: boolean;
   scopeChanged: boolean;
+  targetComplete: boolean;
+  webEnabled: boolean;
   th: boolean;
 }) {
   const label = (thai: string, english: string) => (th ? thai : english);
+  const hasProfile = Boolean(profile?.products && profile?.audience && profile?.market);
+  const [fields, setFields] = useState(() => {
+    const [offer, buyers, market, website] = latest?.publicTopic
+      ? marketTopicParts(latest.publicTopic)
+      : [];
+    return {
+      topic: hasProfile ? (latest?.publicTopic ?? "") : (offer ?? profile?.products ?? ""),
+      buyers: buyers ?? profile?.audience ?? "",
+      market: market ?? profile?.market ?? "",
+      website: website ?? "",
+    };
+  });
   const [requestKey, setRequestKey] = useState("");
   useEffect(() => {
     setRequestKey(newRequestKey());
@@ -63,9 +80,17 @@ export function MarketCheck({
   const [result, run, pending] = useActionState<MarketBriefResult | null, FormData>(
     async (_previous, form) => {
       try {
+        const topic = String(form.get("topic") ?? "").trim();
+        const buyers = String(form.get("buyers") ?? "").trim();
+        const market = String(form.get("market") ?? "").trim();
+        const website = String(form.get("website") ?? "").trim();
         return await checkMarketSources(
           workspace,
-          String(form.get("topic") ?? ""),
+          website
+            ? [topic, buyers, market, website].join(" | ")
+            : buyers || market
+              ? [topic, buyers, market].join(" | ")
+              : topic,
           String(form.get("request_key") ?? ""),
         );
       } catch {
@@ -79,7 +104,6 @@ export function MarketCheck({
       setRequestKey(newRequestKey());
     }
   }, [pending, result]);
-  const hasProfile = Boolean(profile?.products || profile?.audience || profile?.market);
   const running = result?.status === "running";
   const summary = profile ? (
     <div className="stack">
@@ -107,7 +131,7 @@ export function MarketCheck({
   ) : null;
 
   const actionCard = canRun ? (
-    <section className="card stack">
+    <section className="card stack" id={FIRST_MARKET_CHECK_ID} tabIndex={-1}>
       <h3>{label("ตรวจตลาด", "Check the market")}</h3>
       {summary}
       <form action={run} className="stack">
@@ -115,34 +139,70 @@ export function MarketCheck({
         <label className="field-stack">
           {hasProfile
             ? label("หัวข้อโฟกัส (ไม่บังคับ)", "Focus (optional)")
-            : label("เล่าสั้นๆ ว่าคุณขายอะไรให้ใคร", "What do you sell, and to whom?")}
+            : label("คุณขายอะไร", "What do you sell?")}
           <input
             name="topic"
-            maxLength={256}
+            value={fields.topic}
+            onChange={(event) => setFields({ ...fields, topic: event.target.value })}
+            maxLength={hasProfile ? 256 : 64}
+            required={!hasProfile}
             placeholder={
               hasProfile
                 ? label(
                     "เว้นว่างเพื่อใช้ข้อมูลธุรกิจที่บันทึกไว้",
                     "Leave blank to use your saved business profile",
                   )
-                : label(
-                    "เช่น ฉันขายบรรจุภัณฑ์เติมให้โรงแรม",
-                    "e.g. I supply refillable packaging to hotels",
-                  )
+                : label("เช่น บรรจุภัณฑ์แบบเติม", "e.g. refillable packaging")
             }
           />
         </label>
         {!hasProfile ? (
-          <p>
-            <a href="/live/settings?section=business">
+          <>
+            <label className="field-stack">
+              {label("ลูกค้าเป้าหมาย", "Target customers")}
+              <input
+                name="buyers"
+                value={fields.buyers}
+                maxLength={64}
+                onChange={(event) => setFields({ ...fields, buyers: event.target.value })}
+                placeholder={label("เช่น โรงแรม", "e.g. hotels")}
+              />
+            </label>
+            <label className="field-stack">
+              {label("พื้นที่ที่ขาย", "Sales area")}
+              <input
+                name="market"
+                value={fields.market}
+                maxLength={64}
+                onChange={(event) => setFields({ ...fields, market: event.target.value })}
+                placeholder={label("เช่น สีลม", "e.g. Silom")}
+              />
+            </label>
+            <label className="field-stack">
+              {label("เว็บของคุณ (ถ้ามี)", "Your website (optional)")}
+              <input
+                name="website"
+                value={fields.website}
+                maxLength={54}
+                onChange={(event) => setFields({ ...fields, website: event.target.value })}
+                placeholder="example.com"
+              />
+            </label>
+            <p className="chart-note">
               {label(
-                "บันทึกข้อมูลธุรกิจเพื่อใช้ครั้งต่อไป",
-                "Save these details in the business profile for next time",
+                "ระบุทั้งสามช่องถ้าต้องการให้ช่วยหาคู่แข่ง",
+                "Fill in all three fields to look for possible competitors.",
               )}
-            </a>
-          </p>
+            </p>
+          </>
         ) : null}
-        <button className="btn" type="submit" disabled={pending || !requestKey || running}>
+        <p className="chart-note">
+          {label(
+            "ใช้เฉพาะข้อมูลที่ส่งไปค้นบนเว็บสาธารณะได้",
+            "Use details you are comfortable sending to public search sources.",
+          )}
+        </p>
+        <button className="btn btn-primary" type="submit" disabled={pending || !requestKey || running}>
           {pending
             ? label("กำลังตรวจสอบ", "Checking…")
             : running
@@ -154,6 +214,11 @@ export function MarketCheck({
                   : label("สร้างรายงานตลาด", "Create market brief")}
         </button>
       </form>
+      {result?.status === "disabled" ? (
+        <p>
+          <a href="/live/sources">{label("ดูแหล่งค้นที่เปิดใช้ได้", "View available search sources")}</a>
+        </p>
+      ) : null}
     </section>
   ) : null;
 
@@ -179,8 +244,30 @@ export function MarketCheck({
           {panel}
         </>
       )}
-      {canDecide ? (
-        <MarketCandidates workspace={workspace} candidates={candidates} th={th} />
+      {canDecide &&
+      !scopeChanged &&
+      latest?.checkedAt === result?.checkedAt &&
+      (result?.status === "found" || result?.status === "empty") ? (
+        candidates.length ? (
+          <MarketCandidates workspace={workspace} candidates={candidates} th={th} />
+        ) : (
+          <p className="chart-note">
+            {!webEnabled
+              ? label(
+                  "เปิดแหล่งค้นเว็บเพื่อหาคู่แข่ง",
+                  "Enable a web search source to look for competitors.",
+                )
+              : !targetComplete
+                ? label(
+                    "ระบุสิ่งที่ขาย ลูกค้า และพื้นที่เพื่อให้ช่วยหาคู่แข่ง",
+                    "Specify what you sell, your buyers, and your sales area to look for competitors.",
+                  )
+                : label(
+                    "ยังไม่มีคู่แข่งให้ยืนยันจากหลักฐานรอบนี้",
+                    "There are no competitors to confirm from this check.",
+                  )}
+          </p>
+        )
       ) : null}
     </>
   );

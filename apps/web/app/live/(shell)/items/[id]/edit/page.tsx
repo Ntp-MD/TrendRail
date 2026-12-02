@@ -33,7 +33,7 @@ export default async function EditItemPage({
 
   return (
     <section className="page active">
-      <div className="card item-edit-card">
+      <div className="card item-edit-card item-detail-editor">
         <div className="card-head">
           <div className="item-edit-title">
             <h3>

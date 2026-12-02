@@ -29,15 +29,47 @@ function CandidateForm({
   }, null);
   return (
     <article className="stack">
-      <h4>
-        <a href={candidate.url}>{candidate.name}</a>
-      </h4>
+      <h4>{candidate.name}</h4>
       <small>
-        {label("เหตุผลที่ตรง", "Overlap")}: {candidate.reason || label("ไม่ระบุ", "Not stated")}
+        {label("สินค้า", "Offer")} · {candidate.target.offer}
+        {" · "}
+        {label("ลูกค้า", "Buyers")} · {candidate.target.buyers}
+        {" · "}
+        {label("พื้นที่ที่หลักฐานระบุ", "Area shown in evidence")} ·{" "}
+        {candidate.localArea
+          ? th
+            ? candidate.localArea.th
+            : candidate.localArea.en
+          : candidate.target.market}
       </small>
+      {candidate.excerpt || candidate.corroboration ? (
+        <details className="compact-disclosure">
+          <summary>{label("อ่านข้อความจากต้นทาง", "Read the source excerpt")}</summary>
+          {candidate.excerpt ? <blockquote>{candidate.excerpt}</blockquote> : null}
+          {candidate.corroboration ? (
+            <div className="stack">
+              <p>
+                <a href={candidate.corroboration.url}>{candidate.corroboration.title}</a>
+                {" · "}
+                {label("ตรวจเมื่อ", "Checked")} {candidate.corroboration.observedAt.slice(0, 10)}
+              </p>
+              <blockquote>{candidate.corroboration.body}</blockquote>
+            </div>
+          ) : null}
+        </details>
+      ) : null}
+      <p>
+        <a href={candidate.url}>{candidate.title}</a>
+        {candidate.checkedAt ? (
+          <small>
+            {" "}
+            · {label("ตรวจเมื่อ", "Checked")} {candidate.checkedAt.slice(0, 10)}
+          </small>
+        ) : null}
+      </p>
       <form action={run} className="action-row">
         <input type="hidden" name="finding_id" value={candidate.findingId} />
-        <button className="btn" type="submit" name="decision" value="confirmed" disabled={pending}>
+        <button className="btn btn-primary" type="submit" name="decision" value="confirmed" disabled={pending}>
           {label("ยืนยันคู่แข่ง", "Confirm competitor")}
         </button>
         <button
@@ -71,6 +103,11 @@ export function MarketCandidates({
   return (
     <section className="card stack">
       <h3>{th ? "คู่แข่งที่อาจเกี่ยวข้อง" : "Possible competitors"}</h3>
+      <p>
+        {th
+          ? "ตรวจหลักฐานก่อนกดยืนยันเพื่อติดตาม"
+          : "Review the evidence before confirming a competitor to track."}
+      </p>
       <ul className="stack">
         {candidates.map((candidate) => (
           <li key={candidate.key}>

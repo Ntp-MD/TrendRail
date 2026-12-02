@@ -61,18 +61,6 @@ Enforced by `tests/node/css_loading.test.cjs` and `tests/node/html_css_architect
 - `supabase/migrations/`: Append-only schema history.
 - `data/` and `sessions/`: Local, ignored runtime data. Never commit them or edit generated build output.
 
-## 6. Browser Automation (`obscura`)
-
-Use `obscura` (on PATH at `%LOCALAPPDATA%\Programs\obscura`) for headless browsing, screenshots, scraping, CDP, and MCP.
-
-- **Isolation:** Always run in a fresh headless process; never attach to the owner's browser or profile.
-- **Common commands:**
-  - Fetch/inspect: `obscura fetch <url> --allow-private-network --screenshot <file>` (supports `--eval` and `--dump`; `--allow-private-network` is required for local dev servers).
-  - Scraping: `obscura scrape ... --format json`.
-  - CDP / MCP: `obscura serve --port 9222` and `obscura mcp`.
-- **Screenshot hygiene:** Clear old PNGs from `screenshots/` before each audit and cite only current-run captures.
-- **OpenBot agents:** When driving this repo from an OpenBot agent, use `openbot_browser` for interactive pages and the Mockup walkthrough (it holds sign-ins and tabs across turns). Reserve `obscura` for headless fetch, scrape, CDP, and MCP where a throwaway process is what you want. Never substitute another desktop browser plugin for either.
-
 ## 7. Verification & Handoff
 
 Run only the checks touched by your change and report any failures or skips. Automated tests must use fixtures and local adapters only (keep the forced local adapter in `tests/python/test_core.py`). Keep the Python Playwright e2e suite as-is (`python -m unittest discover -s e2e -v`).
@@ -226,7 +214,9 @@ OpenBot does not watch files. On resume, use the saved current owner and action.
 ### Progress board
 
 Run `.team/board/start-board.cmd` once, then open `http://127.0.0.1:8787`. The board is local and read-only: it reads `.team/status.json` and the handoff files every 5 seconds and never writes to the repository or to OpenBot. Model changes stay in the OpenBot agent settings; the board only shows the model recorded at bootstrap in `.team/board/agents.json`.
+
 ## Shared Board Sync
+
 See `.board/PROTOCOL.md` in COMPANY_ROOT (`C:/Users/ITOP/Desktop/MOD@ITOPPLUS/Mod-Space/company-office`) for the office protocol.
 Product codes using this repo: TR (TrendRail).
 Every log entry starts with `Project:` using the code from the task's pre-flight line.

@@ -3,6 +3,10 @@ const assert = require("node:assert/strict");
 const path = require("node:path");
 const test = require("node:test");
 const { loadTsModule } = require("./load-ts.cjs");
+const { marketScopeKey } = loadTsModule(path.resolve("apps/web/lib/analysis/market-plan.ts"));
+
+const topic = "Refill packaging | hotels | Thailand";
+const scopeKey = marketScopeKey({ profile: null, enabled: new Set(["web"]), publicTopic: topic });
 
 const DATA = path.resolve("apps/web/lib/data/market-decisions.ts");
 const ACTION = path.resolve("apps/web/lib/analysis/market-decision.ts");
@@ -11,7 +15,8 @@ const latest = {
   version: 2,
   status: "found",
   name: "Refill Supply",
-  scopeKey: "abc12345",
+  scopeKey,
+  publicTopic: topic,
   checkedAt: "2026-11-29T12:00:00Z",
   plan: {
     questions: [
@@ -34,7 +39,7 @@ const latest = {
       questionId: "discovery-1",
       kind: "discovery",
       title: "Supplier page",
-      body: "Refill packaging",
+      body: "We offer refill packaging for hotels in Thailand.",
       why: "same-customers",
       url: "https://supplier-a.example/products",
       source: "web",
@@ -187,6 +192,8 @@ function loadAction({ latestRun = latest, deny = false, workspaceId = "own" } = 
   const calls = { confirm: [], decision: [], revalidate: [] };
   const action = loadTsModule(ACTION, {
     "next/cache": { revalidatePath: (...args) => calls.revalidate.push(args) },
+    "@/lib/ai/store": { readBusinessProfileResult: async () => ({ status: "empty" }) },
+    "@/lib/integrations/settings": { getIntegrationSettings: async () => [{ sourceId: "web", enabled: true }] },
     "@/lib/data/market-brief-runs": { readLatestMarketBriefRun: async () => latestRun },
     "@/lib/data/competitors": { readCompetitorsResult: async () => ({ status: "ok", value: [] }) },
     "@/lib/data/market-decisions": {
@@ -234,10 +241,50 @@ test("a foreign finding, denied permission or wrong workspace writes nothing", a
     () => loadAction(),
     () => loadAction({ deny: true }),
     () => loadAction({ workspaceId: "other" }),
+    () => loadAction({ latestRun: { ...latest, scopeKey: "stale" } }),
   ]) {
     const { action, calls } = setup();
     await assert.rejects(action.decideMarketCandidate("own", "missing", "confirmed"));
     assert.deepEqual(calls.confirm, []);
     assert.deepEqual(calls.decision, []);
   }
+});
+
+test("server confirmation refuses a stored finding with contradictory service coverage", async () => {
+  const [finding] = latest.findings;
+  const latestRun = {
+    ...latest,
+    findings: [{ ...finding, body: `${finding.body} We do not deliver to Thailand.` }],
+  };
+  const { action, calls } = loadAction({ latestRun });
+  await assert.rejects(
+    action.decideMarketCandidate("own", finding.id, "confirmed"),
+    /Candidate unavailable/,
+  );
+  assert.deepEqual(calls.confirm, []);
+  assert.deepEqual(calls.decision, []);
+});
+
+test("server confirmation revalidates both stored same-host pages before writing", async () => {
+  const [finding] = latest.findings;
+  const primary = { ...finding, body: "We offer refill packaging for hotels." };
+  const corroboration = {
+    title: "Delivery",
+    body: "We deliver refill packaging for hotels in Thailand.",
+    url: "https://supplier-a.example/delivery",
+    observedAt: finding.observedAt,
+  };
+  const withPage = (page) => ({
+    ...latest,
+    findings: [{ ...primary, corroboration: page }],
+  });
+  const good = loadAction({ latestRun: withPage(corroboration) });
+  await good.action.decideMarketCandidate("own", primary.id, "confirmed");
+  assert.equal(good.calls.confirm.length, 1);
+  const wrong = loadAction({ latestRun: withPage({ ...corroboration, url: "https://other.example/" }) });
+  await assert.rejects(
+    wrong.action.decideMarketCandidate("own", primary.id, "confirmed"),
+    /Candidate unavailable/,
+  );
+  assert.deepEqual(wrong.calls.confirm, []);
 });

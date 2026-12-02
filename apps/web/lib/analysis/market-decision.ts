@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { readBusinessProfileResult } from "@/lib/ai/store";
 import { readCompetitorsResult } from "@/lib/data/competitors";
 import { readLatestMarketBriefRun } from "@/lib/data/market-brief-runs";
 import {
@@ -8,9 +9,11 @@ import {
   confirmMarketCandidate,
   setMarketCandidateDecision,
 } from "@/lib/data/market-decisions";
+import { getIntegrationSettings } from "@/lib/integrations/settings";
 import { assertWritable } from "@/lib/variant";
 import { activeWorkspaceId, requireWorkspacePermission } from "@/lib/workspaces/scoped";
 import { discoverMarketCandidates } from "./market-candidates";
+import { marketScopeKey } from "./market-plan";
 
 export async function decideMarketCandidate(
   workspace: string,
@@ -25,9 +28,18 @@ export async function decideMarketCandidate(
     throw new Error("Invalid candidate");
   if (decision !== "confirmed" && decision !== "dismissed") throw new Error("Invalid decision");
 
-  const latest = await readLatestMarketBriefRun(workspace);
-  if (!latest) throw new Error("Market brief unavailable");
-  const competitors = await readCompetitorsResult();
+  const [latest, competitors, business, settings] = await Promise.all([
+    readLatestMarketBriefRun(workspace),
+    readCompetitorsResult(),
+    readBusinessProfileResult(),
+    getIntegrationSettings(workspace),
+  ]);
+  if (!latest || business.status === "error" || competitors.status === "error")
+    throw new Error("Market brief unavailable");
+  const profile = business.status === "ok" ? business.value : null;
+  const enabled = new Set(settings.filter((row) => row.enabled).map((row) => row.sourceId));
+  if (marketScopeKey({ profile, enabled, publicTopic: latest.publicTopic }) !== latest.scopeKey)
+    throw new Error("Market brief scope changed");
   const knownUrls =
     competitors.status === "ok"
       ? competitors.value
@@ -47,6 +59,8 @@ export async function decideMarketCandidate(
       gaps: latest.gaps,
     },
     knownUrls,
+    profile,
+    topic: latest.publicTopic,
   }).find((entry) => entry.findingId === findingId);
   if (!candidate) throw new Error("Candidate unavailable");
 

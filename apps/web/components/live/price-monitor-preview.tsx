@@ -125,56 +125,6 @@ export function PriceMonitorPreview({ data }: { data: MonitorPreviewFixture }) {
       </article>
 
       <div className="monitor-layout">
-        <div className="card">
-          <div className="card-head">
-            <h3>{t("เมนูที่ติดตาม")}</h3>
-            <span className="chart-note">
-              {visibleMenus.length} {t("เมนู")}
-            </span>
-            <button type="button" className="btn btn-ghost btn-sm" disabled>
-              {t("เพิ่มเมนู")}
-            </button>
-          </div>
-          <div className="monitor-menu-list">
-            {visibleMenus.map((menu) => {
-              const isSelected = menu.id === selectedMenu.id;
-              const menuWatch = watchStateByMenu[menu.id] ?? menu.initialWatchStatus;
-              const menuPaused = menuWatch === "paused";
-              const change = derivePriceChange(menu.observations);
-              const badge = changePill(change, lang, t);
-              return (
-                <button
-                  key={menu.id}
-                  type="button"
-                  className="monitor-menu-btn"
-                  aria-pressed={isSelected}
-                  onClick={() => setSelectedMenuId(menu.id)}
-                >
-                  <span className="cluster cluster-between">
-                    <strong>{pickBilingual(menu.shopName, lang)}</strong>
-                    <span className={`pill ${menuPaused ? "pill-yellow" : "pill-green"}`}>
-                      {t(menuPaused ? "หยุดชั่วคราว" : "กำลังติดตาม")}
-                    </span>
-                  </span>
-                  <span>{pickBilingual(menu.menuName, lang)}</span>
-                  <span className="cluster cluster-between">
-                    {change.latest ? (
-                      <strong>{formatThb(change.latest.amount)}</strong>
-                    ) : (
-                      <span>—</span>
-                    )}
-                    <span className={`pill ${badge.tone}`}>{badge.label}</span>
-                  </span>
-                  <span className="chart-note chart-note-wrap">
-                    {t("การอ่านราคาล่าสุดที่สำเร็จของเมนูนี้")}:{" "}
-                    {formatBangkokTimestamp(menu.lastSuccessfulReadingAt, lang)}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
         <div className="stack">
           <article className="card">
             <div className="card-head">
@@ -408,6 +358,55 @@ export function PriceMonitorPreview({ data }: { data: MonitorPreviewFixture }) {
               </p>
             )}
           </article>
+        </div>
+        <div className="card">
+          <div className="card-head">
+            <h3>{t("เมนูที่ติดตาม")}</h3>
+            <span className="chart-note">
+              {visibleMenus.length} {t("เมนู")}
+            </span>
+            <button type="button" className="btn btn-ghost btn-sm" disabled>
+              {t("เพิ่มเมนู")}
+            </button>
+          </div>
+          <div className="monitor-menu-list">
+            {visibleMenus.map((menu) => {
+              const isSelected = menu.id === selectedMenu.id;
+              const menuWatch = watchStateByMenu[menu.id] ?? menu.initialWatchStatus;
+              const menuPaused = menuWatch === "paused";
+              const change = derivePriceChange(menu.observations);
+              const badge = changePill(change, lang, t);
+              return (
+                <button
+                  key={menu.id}
+                  type="button"
+                  className="monitor-menu-btn"
+                  aria-pressed={isSelected}
+                  onClick={() => setSelectedMenuId(menu.id)}
+                >
+                  <span className="cluster cluster-between">
+                    <strong>{pickBilingual(menu.shopName, lang)}</strong>
+                    <span className={`pill ${menuPaused ? "pill-yellow" : "pill-green"}`}>
+                      {t(menuPaused ? "หยุดชั่วคราว" : "กำลังติดตาม")}
+                    </span>
+                  </span>
+                  <span>{pickBilingual(menu.menuName, lang)}</span>
+                  <span className="cluster cluster-between">
+                    {change.latest ? (
+                      <strong>{formatThb(change.latest.amount)}</strong>
+                    ) : (
+                      <span>—</span>
+                    )}
+                    <span className={`pill ${badge.tone}`}>{badge.label}</span>
+                  </span>
+                  <span className="chart-note chart-note-wrap">
+                    {t("การอ่านราคาล่าสุดที่สำเร็จของเมนูนี้")}:{" "}
+                    {formatBangkokTimestamp(menu.lastSuccessfulReadingAt, lang)}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
         </div>
       </div>
     </div>

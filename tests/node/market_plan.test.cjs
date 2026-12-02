@@ -51,6 +51,18 @@ test("goals never enter an outbound query but change the scope key", () => {
   assert.notEqual(plan.scopeKey, changed.scopeKey);
 });
 
+test("first-run discovery sends offer, buyer and market but keeps the owner's site out of the query", () => {
+  const plan = planner.buildMarketPlan({
+    profile: null,
+    competitors: [],
+    enabled: new Set(["web", "gnews"]),
+    publicTopic: "Google Ads | SME | ประเทศไทย | itopplus.com",
+  });
+  assert.equal(plan.questions[0].query, "ผู้ขายหรือผู้ให้บริการ google ads สำหรับ sme ในประเทศไทย");
+  assert.ok(plan.questions.every(({ query }) => !query.includes("itopplus.com")));
+  assert.ok(!plan.gaps.includes("market-not-thai"));
+});
+
 test("a local service produces a different public discovery query", () => {
   const service = planner.buildMarketPlan({
     profile: {

@@ -35,6 +35,10 @@ function clean(value: unknown, max = 256): string {
   return value.replace(/\s+/g, " ").trim().slice(0, max);
 }
 
+export function marketTopicParts(topic: string): string[] {
+  return topic.split("|").map((part) => clean(part));
+}
+
 function hash(value: string): string {
   let result = 0x811c9dc5;
   for (let index = 0; index < value.length; index += 1) {
@@ -76,7 +80,11 @@ export function buildMarketPlan(input: {
   const products = clean(profile?.products, 500);
   const audience = clean(profile?.audience, 500);
   const market = clean(profile?.market, 200);
-  const thaiMarket = THAI_MARKET.test(market);
+  const topicParts = marketTopicParts(publicTopic);
+  const scopedTopic = topicParts.length === 3 || topicParts.length === 4;
+  const [offer, buyers, area] = topicParts;
+  const searchMarket = (scopedTopic ? area : "") || market;
+  const thaiMarket = THAI_MARKET.test(searchMarket);
   const hasWeb = input.enabled.has("web");
   const hasGnews = input.enabled.has("gnews");
   const gaps: string[] = [];
@@ -114,8 +122,8 @@ export function buildMarketPlan(input: {
     gaps.push("profile-incomplete");
   }
   if (!hasWeb && !hasGnews) gaps.push("no-source");
-  if (hasGnews && !market) gaps.push("market-unknown");
-  if (hasGnews && market && !thaiMarket) gaps.push("market-not-thai");
+  if (hasGnews && !searchMarket) gaps.push("market-unknown");
+  if (hasGnews && searchMarket && !thaiMarket) gaps.push("market-not-thai");
 
   const confirmed = input.competitors.filter((competitor) => competitor.confirmed);
   if (!confirmed.length) gaps.push("no-competitors");
@@ -129,7 +137,14 @@ export function buildMarketPlan(input: {
     };
   }
 
-  const discovery = publicTopic || [products, audience, market].filter(Boolean).join(" ");
+  let discovery =
+    (scopedTopic ? topicParts.slice(0, 3) : topicParts).filter(Boolean).join(" ") ||
+    [products, audience, market].filter(Boolean).join(" ");
+  if (scopedTopic && offer && buyers && area) {
+    discovery = /[\u0e00-\u0e7f]/u.test(discovery)
+      ? `ผู้ขายหรือผู้ให้บริการ ${offer} สำหรับ ${buyers} ใน${area}`
+      : `Businesses offering ${offer} to ${buyers} in ${area}`;
+  }
   add(
     "discovery",
     discovery,

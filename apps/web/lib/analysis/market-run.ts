@@ -16,6 +16,7 @@ export type MarketEvidence = {
   author?: string;
   observedAt: string;
   query?: string;
+  corroboration?: MarketSourcePage;
 };
 
 export type MarketAttempt = {
@@ -48,7 +49,10 @@ export type MarketFinding = {
   matches: string[];
   goalMatch: boolean;
   limitation: string;
+  corroboration?: MarketSourcePage;
 };
+
+export type MarketSourcePage = Pick<MarketFinding, "url" | "title" | "body" | "observedAt">;
 
 export type MarketRun = {
   questions: MarketQuestionRun[];
@@ -100,6 +104,13 @@ function matchedTerms(questionTerms: string[], item: MarketEvidence): string[] {
   return questionTerms.filter((term) => text.includes(term));
 }
 
+function wordPhrase(text: string): string {
+  return Array.from(segmenter.segment(text.normalize("NFKC").toLowerCase()))
+    .filter((part) => part.isWordLike)
+    .map((part) => part.segment)
+    .join(" ");
+}
+
 function isRecent(item: MarketEvidence, now: Date): boolean {
   const observed = Date.parse(item.observedAt);
   if (!Number.isFinite(observed)) return false;
@@ -124,11 +135,15 @@ function finding(
       questionId: question.id,
       kind: question.kind,
       title: item.title,
-      body: item.body.slice(0, BODY_LIMIT),
+      body: item.body.slice(
+        0,
+        question.kind === "discovery" && item.source === "web" ? 1500 : BODY_LIMIT,
+      ),
       why: question.decision,
       url,
       source: item.source,
       ...(item.author ? { author: item.author } : {}),
+      ...(item.corroboration ? { corroboration: item.corroboration } : {}),
       published: item.published,
       observedAt: item.observedAt || fallbackObservedAt,
       matches,
@@ -141,6 +156,7 @@ function finding(
 
 export async function runMarketPlan(input: {
   plan: MarketPlan;
+  discoveryOffer?: string;
   goals?: string[];
   recentEvidence: MarketEvidence[];
   authorize: () => Promise<void>;
@@ -150,6 +166,7 @@ export async function runMarketPlan(input: {
   const now = input.now?.() ?? new Date();
   const nowIso = now.toISOString();
   const goalTerms = terms((input.goals ?? []).join(" "));
+  const offer = wordPhrase(input.discoveryOffer ?? "");
   const gaps = [...input.plan.gaps];
   const questions: MarketQuestionRun[] = [];
   const attempts: MarketAttempt[] = [];
@@ -167,6 +184,12 @@ export async function runMarketPlan(input: {
     const added: MarketFinding[] = [];
     const evidenceIds: string[] = [];
     for (const row of rows) {
+      if (
+        question.kind === "discovery" &&
+        offer &&
+        ![row.title, row.body].some((text) => ` ${wordPhrase(text)} `.includes(` ${offer} `))
+      )
+        continue;
       const result = finding(question, row, questionTerms, goalTerms, nowIso);
       if (!result) continue;
       const { finding: current, identity } = result;
@@ -185,18 +208,15 @@ export async function runMarketPlan(input: {
       continue;
     }
     const fresh = input.recentEvidence.filter(
-      (item) =>
-        isRecent(item, now) &&
-        item.query?.toLowerCase() === question.query.toLowerCase() &&
-        matchedTerms(terms(question.query), item).length > 0,
+      (item) => isRecent(item, now) && item.query?.toLowerCase() === question.query.toLowerCase(),
     );
-    if (fresh.length) {
-      const added = addFindings(question, fresh);
+    const freshIds = fresh.length ? addFindings(question, fresh).evidenceIds : [];
+    if (freshIds.length) {
       questions.push({
         questionId: question.id,
         status: "found",
         calls: 0,
-        evidenceIds: added.evidenceIds,
+        evidenceIds: freshIds,
       });
       continue;
     }
@@ -251,14 +271,14 @@ export async function runMarketPlan(input: {
       }
       succeeded = true;
       cache.set(key, rows);
+      const added = addFindings(question, rows);
       attempts.push({
         questionId: question.id,
         source,
         query: question.query,
-        outcome: rows.length ? "found" : "empty",
+        outcome: added.evidenceIds.length ? "found" : "empty",
         at: nowIso,
       });
-      const added = addFindings(question, rows);
       evidenceIds.push(...added.evidenceIds);
       if (added.evidenceIds.length) {
         found = true;

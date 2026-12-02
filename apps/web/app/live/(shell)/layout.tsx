@@ -1,3 +1,4 @@
+import Form from "next/form";
 import { type ReactNode, Suspense } from "react";
 import { T } from "@/components/i18n/language-provider";
 import { LanguageToggle } from "@/components/i18n/language-toggle";
@@ -113,23 +114,13 @@ export default async function LiveLayout({ children }: { children: ReactNode }) 
         />
         <main className="main" id="top">
           <header className="topbar">
-            <div className="topbar-heading">
-              <Suspense fallback={<h1>TrendRail</h1>}>
-                <PageTitle />
-              </Suspense>
-              {variant === "mockup" ? (
-                <JobStatusMenu
-                  job={MOCK_RUNNING_JOB}
-                  workerOnline={null}
-                  allowCancel={false}
-                  preview
-                />
-              ) : writable ? (
-                <Suspense fallback={null}>
-                  <JobIndicator key={jobKey} allowCancel={allowCancel} />
-                </Suspense>
-              ) : null}
-            </div>
+            <Form className="workspace-search" action="/live/items" role="search">
+              <label htmlFor="workspace-search" className="visually-hidden"><T th="ค้นหา" /></label>
+              <button type="submit" aria-label={lang === "th" ? "ค้นหา" : "Search"}>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 5 5" /></svg>
+              </button>
+              <input id="workspace-search" type="search" name="q" placeholder={lang === "th" ? "ค้นหารายการในพื้นที่ทำงาน" : "Search workspace items"} />
+            </Form>
             <div className="topbar-status">
               <UsageBar usage={usage} lang={lang} />
               <Freshness at={latestAt} />
@@ -165,13 +156,33 @@ export default async function LiveLayout({ children }: { children: ReactNode }) 
               )}
             </div>
           </header>
+            <div className="topbar-heading">
+              <Suspense fallback={<h1>TrendRail</h1>}>
+                <PageTitle />
+              </Suspense>
+              {variant === "mockup" ? (
+                <JobStatusMenu
+                  job={MOCK_RUNNING_JOB}
+                  workerOnline={null}
+                  allowCancel={false}
+                  preview
+                />
+              ) : writable ? (
+                <Suspense fallback={null}>
+                  <JobIndicator key={jobKey} allowCancel={allowCancel} />
+                </Suspense>
+              ) : null}
+            </div>
           <MobileNav
             writable={showManagementLinks}
             collectionEntry={collectionEntry}
             lockAnalysis={variant !== "mockup"}
           />
           <ToastHost toast={toast} />
-          <Onboarding accountId={accountId ?? workspaceContext.accountId} />
+          <Onboarding
+            accountId={accountId ?? workspaceContext.accountId}
+            canRun={writable && allowCancel}
+          />
           <div id="live-content" tabIndex={-1}>
             {children}
           </div>

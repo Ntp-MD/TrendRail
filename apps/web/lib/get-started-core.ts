@@ -2,6 +2,8 @@
 
 export type StartStepKey = "items" | "profile" | "conclusion" | "content" | "plan";
 
+export const FIRST_MARKET_CHECK_ID = "first-market-check";
+
 export const START_STEPS: readonly StartStepKey[] = [
   "items",
   "profile",

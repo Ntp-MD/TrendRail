@@ -44,9 +44,10 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
+  viewportFit: "cover",
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f4f6fb" },
-    { media: "(prefers-color-scheme: dark)", color: "#171a26" },
+    { media: "(prefers-color-scheme: light)", color: "#dceaf6" },
+    { media: "(prefers-color-scheme: dark)", color: "#070d1b" },
   ],
 };
 
@@ -118,8 +119,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         {/* biome-ignore lint/security/noDangerouslySetInnerHtml: static theme bootstrap; must run before paint so a saved dark theme never flashes light, and applies on routes without the toggle */}
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
         <I18nProvider lang={lang}>
-          {children}
           <CookieNotice initialVisible={noticeVisible} />
+          {children}
           <RailChat variant={variant} />
         </I18nProvider>
       </body>

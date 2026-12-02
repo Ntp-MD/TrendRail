@@ -833,6 +833,7 @@ export type OverviewWalkthroughFixture = {
   marketPosition: BilingualText;
   inScopeSources: ("web" | "gnews" | "youtube")[];
   excludedScopeNote: BilingualText;
+  weakEvidence: { title: BilingualText; reason: BilingualText };
   competitor: {
     id: string;
     name: BilingualText;
@@ -844,6 +845,8 @@ export type OverviewWalkthroughFixture = {
     discoveryExcerpt: BilingualText;
     discoveryObservedAt: string;
     discoveryEvidenceId: string;
+    coverageUrl: string;
+    coverageExcerpt: BilingualText;
   };
   suggestedNextAction: BilingualText;
   observations: {
@@ -874,6 +877,13 @@ export const MOCK_OVERVIEW_WALKTHROUGH: OverviewWalkthroughFixture = {
     th: "ขอบเขตอัตโนมัติรวมเฉพาะเว็บสาธารณะ Google News และ YouTube สาธารณะ — ไม่ตรวจโพสต์เพจ Facebook และวิดีโอ TikTok",
     en: "Automatic scope covers public web search, Google News, and public YouTube only — Facebook Page posts and TikTok videos are excluded and not checked.",
   },
+  weakEvidence: {
+    title: { th: "คู่มือร้านอาหารกลางวันในสีลม", en: "Silom lunch restaurant guide" },
+    reason: {
+      th: "พบอาหารกลางวันในพื้นที่ แต่หลักฐานยังไม่บอกว่าร้านไหนขายให้พนักงานออฟฟิศกลุ่มเดียวกัน",
+      en: "The guide covers lunch in the area, but it does not show which restaurant serves the same office customers.",
+    },
+  },
   competitor: {
     id: "silom-bento",
     name: { th: "ครัวเบนโตะสีลม (Silom Bento Kitchen)", en: "Silom Bento Kitchen" },
@@ -892,11 +902,16 @@ export const MOCK_OVERVIEW_WALKTHROUGH: OverviewWalkthroughFixture = {
       en: "Public weekday menu page found for Silom Bento Kitchen",
     },
     discoveryExcerpt: {
-      th: "ครัวเบนโตะสีลม: เซตข้าวไก่เทอริยากิมื้อกลางวัน (1 กล่อง + ชาเขียว) ราคา THB 99 วันจันทร์–ศุกร์ 11:00–14:00 น.",
-      en: "Silom Bento Kitchen: Weekday Teriyaki Chicken Lunch Set (1 rice box + green tea) — THB 99, Mon–Fri 11:00–14:00.",
+      th: "เซตอาหารกลางวันสำหรับพนักงานออฟฟิศ ข้าวไก่เทอริยากิและชาเขียว 99 บาท วันจันทร์–ศุกร์ 11:00–14:00 น.",
+      en: "Lunch sets for office workers. Teriyaki chicken and green tea, THB 99, Mon–Fri 11:00–14:00.",
     },
     discoveryObservedAt: "2026-11-24T04:30:00Z",
     discoveryEvidenceId: "disc-sbk-20261124",
+    coverageUrl: "https://silombento.example/lunch-delivery",
+    coverageExcerpt: {
+      th: "ให้บริการส่งเซตอาหารกลางวันสำหรับพนักงานออฟฟิศในย่านสีลมและสาทรในวันทำการ",
+      en: "We deliver weekday lunch sets to office workers in Silom and Sathorn.",
+    },
   },
   suggestedNextAction: {
     th: "ข้อเสนอแนะ: ลองตรวจว่าชุด THB 119 ของคู่แข่งเพิ่มปริมาณหรือเปลี่ยนเครื่องดื่มหรือไม่ แล้วพิจารณาคงราคาชุดหลักของร้านไว้ที่ THB 99 ช่วง 11:00–13:00 น. เพื่อรักษาฐานลูกค้าที่เทียบราคา",

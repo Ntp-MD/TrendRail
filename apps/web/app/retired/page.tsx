@@ -20,22 +20,24 @@ export default async function RetiredPage() {
         <BrandLogo />
       </Link>
       <section className="card notice-card">
-        <span className="notice-icon" aria-hidden="true">
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            aria-hidden="true"
-            focusable="false"
-          >
-            <path d="M3 5h18v4H3z" />
-            <path d="M5 9v10h14V9" />
-            <path d="M9 13h6" />
-          </svg>
-        </span>
-        <span className="notice-eyebrow">TrendRail live</span>
-        <h1 className="notice-title">{tr(lang, "หน้า public summary แบบเดิมปิดให้บริการแล้ว")}</h1>
+        <header className="notice-heading">
+          <span className="notice-icon" aria-hidden="true">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <path d="M3 5h18v4H3z" />
+              <path d="M5 9v10h14V9" />
+              <path d="M9 13h6" />
+            </svg>
+          </span>
+          <span className="notice-eyebrow">TrendRail live</span>
+          <h1 className="notice-title">{tr(lang, "หน้า public summary แบบเดิมปิดให้บริการแล้ว")}</h1>
+        </header>
         <p className="notice-copy">
           {tr(
             lang,

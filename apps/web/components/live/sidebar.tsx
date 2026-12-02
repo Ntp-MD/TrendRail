@@ -194,11 +194,11 @@ export function Sidebar({
     active(path, SETTINGS.href) && resolvedSection !== "profiles" && resolvedSection !== "jobs";
 
   return (
-    <aside className="sidebar" aria-label="Primary">
+    <aside className="sidebar">
       <div className="logo">
         <BrandLogo />
       </div>
-      <nav className="nav">
+      <nav className="nav" aria-label={lang === "th" ? "เมนูหลัก" : "Main navigation"}>
         <NavLink item={OVERVIEW} current={active(path, OVERVIEW.href)} query={scopeQuery} />
         <div className="stack stack-xs">
           <span className="nav-label">{t("ค้นคว้า")}</span>
@@ -251,20 +251,21 @@ export function Sidebar({
             />
           ))}
         </div>
-        <hr className="divider" />
-        {writable ? <NavLink item={SETTINGS} current={settingsCurrent} /> : null}
       </nav>
-      <div className="help-card ver-card">
-        <div className="ver-top">
-          <span className="ver-label">{t("เวอร์ชัน")}</span>
-          <span className="ver-num">{RELEASE_VERSION}</span>
+      <footer className="sidebar-footer">
+        {writable && (
+          <nav className="nav" aria-label={t("ตั้งค่า")}>
+            <NavLink item={SETTINGS} current={settingsCurrent} />
+          </nav>
+        )}
+        <div className="sidebar-release">
+          <span title={RELEASE_DATE} aria-label={`${t("เวอร์ชัน")} ${RELEASE_VERSION}`}>v{RELEASE_VERSION}</span>
+          <PatchNotes />
         </div>
-        <div className="ver-date">{RELEASE_DATE}</div>
-        <PatchNotes />
         <Link className="ver-legal" href="/privacy">
-          Privacy &amp; cookies
+          {lang === "th" ? "ความเป็นส่วนตัวและคุกกี้" : "Privacy & cookies"}
         </Link>
-      </div>
+      </footer>
     </aside>
   );
 }

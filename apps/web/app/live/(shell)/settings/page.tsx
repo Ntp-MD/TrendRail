@@ -294,694 +294,698 @@ export default async function SettingsPage({
       <h2 className="visually-hidden">
         <T th="ตั้งค่า" />
       </h2>
-      <SettingsNav
-        activeSection={section}
-        showDevices={deviceAgentEnabled || (!preview && devices.length > 0)}
-        lang={lang}
-      />
-      {showsAccount ? (
-        <>
-          <div className="card account-card" id="account">
-            <div className="card-head">
-              <h3>
-                <T th="บัญชี" />
-              </h3>
-              <span className="chart-note">
-                <T th="อ่านอย่างเดียว" />
-              </span>
-            </div>
-            <div className="account-grid">
-              <div>
-                <span className="account-label">
-                  <T th="ชื่อผู้ใช้" />
-                </span>
-                <div className="account-value">{accountName}</div>
-              </div>
-              <div>
-                <span className="account-label">
-                  <T th="อีเมล" />
-                </span>
-                <div className="account-value">{accountEmail}</div>
-              </div>
-              <div>
-                <span className="account-label">
-                  <T th="สิทธิ์เข้าถึง" />
-                </span>
-                <div className="account-value">{ownerLabel}</div>
-              </div>
-            </div>
-            <p className="account-note">
-              {systemOwner ? (
-                <T th="คุณเป็นเจ้าของพื้นที่ทำงานและข้อมูลทั้งหมด" />
-              ) : (
-                <T th="สมาชิกที่ได้รับเชิญจะใช้พื้นที่ทำงานและข้อมูลนี้ร่วมกัน" />
-              )}
-            </p>
-          </div>
-
-          <div className="card" id="password">
-            <div className="card-head">
-              <h3>
-                <T th="รหัสผ่านเข้าสู่ระบบ" />
-              </h3>
-              <span className="chart-note">
-                <T th="ปิดการเข้าสู่ระบบด้วย magic-link ชั่วคราว" />
-              </span>
-            </div>
-            {sp.passwordSet ? (
-              <p className="chart-note">
-                <T th="อัปเดตรหัสผ่านแล้ว" />
-              </p>
-            ) : null}
-            {sp.passwordError ? (
-              <p className="chart-note">
-                {sp.passwordError === "confirm" ? (
-                  <T th="รหัสผ่านทั้งสองช่องไม่ตรงกัน" />
-                ) : sp.passwordError === "length" ? (
-                  <T th="รหัสผ่านต้องยาวอย่างน้อย 8 ตัวอักษร" />
-                ) : (
-                  <T th="ไม่สามารถอัปเดตรหัสผ่านได้ กรุณาลองใหม่" />
-                )}
-              </p>
-            ) : null}
-            {!writable ? (
-              <p className="account-note">
-                <T th="ไม่สามารถเปลี่ยนรหัสผ่านในโหมดตัวอย่าง" />
-              </p>
-            ) : null}
-            <form action={updateOwnPassword} className="workspace-form">
-              <label>
-                <T th="รหัสผ่านใหม่" />
-                <input
-                  name="password"
-                  type="password"
-                  required
-                  minLength={8}
-                  autoComplete="new-password"
-                  disabled={!writable}
-                />
-              </label>
-              <label>
-                <T th="ยืนยันรหัสผ่าน" />
-                <input
-                  name="confirm"
-                  type="password"
-                  required
-                  minLength={8}
-                  autoComplete="new-password"
-                  disabled={!writable}
-                />
-              </label>
-              <SubmitButton pendingTh="กำลังบันทึก…" disabled={!writable}>
-                <T th="บันทึกรหัสผ่าน" />
-              </SubmitButton>
-            </form>
-          </div>
-        </>
-      ) : null}
-
-      {section === "share" && !caps.manageShares && !preview ? (
-        <div className="card">
-          <div className="empty">
-            <T th="คุณไม่มีสิทธิ์จัดการลิงก์แชร์ในพื้นที่ทำงานนี้" />
-          </div>
-        </div>
-      ) : null}
-
-      {showsWorkspace && displayedWorkspace && (preview || workspaceContext?.enabled) ? (
-        <WorkspaceAdmin
-          focus={section === "share" ? "share" : section === "workspace" ? "workspace" : undefined}
-          workspace={displayedWorkspace}
-          memberships={preview ? [SAMPLE_WORKSPACE] : (workspaceContext?.memberships ?? [])}
-          accountId={workspaceContext?.accountId ?? null}
-          platformOwner={preview || systemOwner}
-          generatedWorkspaceInvite={sp.workspaceInvite}
-          generatedAccountInvite={sp.accountInvite}
-          shareLink={sp.shareLink}
-          workspaceError={sp.workspaceError}
-          workspaceArchived={sp.workspaceArchived}
-          workspaceRestored={sp.workspaceRestored}
-          workspaceRenamed={sp.workspaceRenamed}
-          workspaceDeleted={sp.workspaceDeleted}
-        />
-      ) : null}
-
-      {showsProfiles ? (
-        <div className="card">
-          <div className="card-head">
-            <h3>
-              <T th="โปรไฟล์คำค้น" />
-            </h3>
-            <span className="chart-note">
-              {trTemplate(lang, "บันทึกไว้ {count} โปรไฟล์", { count: String(profiles.length) })}
-            </span>
-          </div>
-          {profiles.length ? (
-            <div className="tbl-scroll">
-              <table>
-                <thead>
-                  <tr>
-                    <th scope="col">
-                      <T th="โปรไฟล์" />
-                    </th>
-                    <th scope="col">
-                      <T th="คีย์เวิร์ดหลัก" />
-                    </th>
-                    <th scope="col">
-                      <T th="แหล่งข่าว" />
-                    </th>
-                    <th scope="col">
-                      <T th="การจัดการ" />
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {profiles.map((profile) => (
-                    <tr key={profile.id ?? profile.name}>
-                      <td>{profile.name}</td>
-                      <td>{(profile.keywords ?? []).join(", ") || "—"}</td>
-                      <td>{(profile.sources ?? []).map(sourceLabel).join(", ") || "—"}</td>
-                      <td>
-                        <div className="row-actions">
-                          {caps.collect || preview ? (
-                            <ProfileCollect
-                              profileId={String(profile.id ?? profile.name)}
-                              keywords={profile.keywords ?? []}
-                              lang={lang}
-                              sample={preview ? MOCK_PROFILE_COLLECTION : undefined}
-                            />
-                          ) : null}
-                          {preview ? (
-                            <button className="mini-btn danger" type="button" disabled>
-                              <T th="ลบ" />
-                            </button>
-                          ) : (
-                            <ConfirmForm
-                              action={deleteProfile.bind(null, profile.id!)}
-                              hidden={!caps.manageSources}
-                              title={tr(lang, "ลบโปรไฟล์")}
-                              message={tr(
-                                lang,
-                                "การลบโปรไฟล์นี้จะลบคีย์เวิร์ดที่บันทึกไว้ทั้งหมดอย่างถาวรและกู้คืนไม่ได้",
-                              )}
-                              confirmLabel={tr(lang, "ลบ")}
-                            >
-                              <button className="mini-btn danger" type="submit">
-                                <T th="ลบ" />
-                              </button>
-                            </ConfirmForm>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          ) : (
-            <div className="empty">
-              <T th="ยังไม่มีโปรไฟล์คำค้น" />
-            </div>
-          )}
-
-          <form
-            action={preview ? undefined : createProfile}
-            className="item-form"
-            hidden={!caps.manageSources && !preview}
-          >
-            <label>
-              <T th="ชื่อโปรไฟล์" />
-              <input
-                name="name"
-                placeholder={tr(lang, "เช่น ITOPPLUS")}
-                required
-                disabled={preview}
-              />
-            </label>
-            <label>
-              <T th="คีย์เวิร์ดหลัก" />
-              <input
-                name="keywords"
-                placeholder={tr(lang, "คั่นด้วยเครื่องหมายจุลภาค (,)")}
-                disabled={preview}
-              />
-            </label>
-            <label>
-              <T th="แหล่งข่าว" />
-              <input
-                name="sources"
-                placeholder="youtube, gnews, web, google_trends, wikipedia"
-                disabled={preview}
-              />
-            </label>
-            <SubmitButton pendingTh="กำลังบันทึก…" disabled={preview}>
-              <T th="บันทึกโปรไฟล์" />
-            </SubmitButton>
-          </form>
-          <p className="src-detail src-note settings-prose">
-            {lang === "th"
-              ? "ปุ่มเก็บข้อมูลค้น YouTube, Google News, Google Trends TH และ Wikipedia TH โดยตรงบนเว็บ รวมถึงเว็บ (Exa) ผ่าน Agent Reach ใช้ * กับ Google Trends TH และ Wikipedia TH เพื่อดึงอันดับทั้งหมด เปิดแหล่งที่ต้องการในหน้าแหล่งข้อมูล หรือเว้นช่อง Sources ว่างเพื่อใช้ทุกแหล่งที่เปิดไว้"
-              : "Collect searches YouTube, Google News, Google Trends TH, and Wikipedia TH directly on the web, plus Web search (Exa) via Agent Reach. Use * to collect full rankings from Google Trends TH and Wikipedia TH. Enable sources on the Sources page, or leave Sources blank to use all enabled web sources."}
-          </p>
-        </div>
-      ) : null}
-
-      {showsBusiness ? (
-        <div className="card" id="business-profile">
-          <div className="card-head">
-            <h3>
-              <T th="ข้อมูลธุรกิจ" />
-            </h3>
-            <span className="chart-note">
-              {preview ? (
-                <T th="ข้อมูลตัวอย่าง" />
-              ) : businessProfile ? (
-                businessUpdatedLabel ? (
-                  `${tr(lang, "อัปเดตล่าสุด")} ${businessUpdatedLabel}`
-                ) : (
-                  <T th="บันทึกแล้ว" />
-                )
-              ) : (
-                <T th="ยังไม่บันทึก" />
-              )}
-            </span>
-          </div>
-          {!businessProfile ? (
-            <p className="account-note">
-              <T th="AI จะเก่งขึ้นมากถ้าบอกมันว่าคุณขายอะไร — กรอกข้อมูลธุรกิจไว้ตรงนี้ สักข้อก็พอ" />
-            </p>
-          ) : null}
-          {!caps.manageItems && !preview ? (
-            businessProfile ? (
-              <div className="account-grid">
-                <div>
-                  <span className="account-label">
-                    <T th="ชื่อธุรกิจ" />
-                  </span>
-                  <div className="account-value">{businessProfile.business_name || "—"}</div>
-                </div>
-                <div>
-                  <span className="account-label">
-                    <T th="สินค้า/บริการ" />
-                  </span>
-                  <div className="account-value">{businessProfile.products || "—"}</div>
-                </div>
-                <div>
-                  <span className="account-label">
-                    <T th="กลุ่มเป้าหมาย" />
-                  </span>
-                  <div className="account-value">{businessProfile.audience || "—"}</div>
-                </div>
-                <div>
-                  <span className="account-label">
-                    <T th="ตลาด/พื้นที่ให้บริการ" />
-                  </span>
-                  <div className="account-value">{businessProfile.market || "—"}</div>
-                </div>
-                <div>
-                  <span className="account-label">
-                    <T th="เป้าหมาย" />
-                  </span>
-                  <div className="account-value">{businessProfile.goals || "—"}</div>
-                </div>
-              </div>
-            ) : (
-              <p className="account-note">
-                <T th="สิทธิ์ไม่พอ — ต้องเป็น Editor ขึ้นไปจึงจะแก้ไขข้อมูลธุรกิจได้" />
-              </p>
-            )
-          ) : null}
-          <form
-            action={preview ? undefined : saveBusinessProfileAction}
-            className="workspace-form"
-            hidden={!caps.manageItems && !preview}
-          >
-            <label>
-              <T th="ชื่อธุรกิจ" />
-              <input
-                name="business_name"
-                maxLength={200}
-                placeholder={tr(lang, "เช่น ร้านกาแฟสเปเชียลตี้")}
-                defaultValue={businessProfile?.business_name ?? ""}
-                disabled={preview}
-              />
-            </label>
-            <label>
-              <T th="สินค้า/บริการ" />
-              <textarea
-                name="products"
-                rows={2}
-                maxLength={500}
-                placeholder={tr(lang, "เช่น ร้านกาแฟสเปเชียลตี้ใจกลางเมือง")}
-                defaultValue={businessProfile?.products ?? ""}
-                disabled={preview}
-              />
-            </label>
-            <label>
-              <T th="กลุ่มเป้าหมาย" />
-              <textarea
-                name="audience"
-                rows={2}
-                maxLength={500}
-                placeholder={tr(lang, "เช่น ผู้หญิงวัยทำงาน อายุ 25-35 ปี ที่อาศัยในกรุงเทพฯ")}
-                defaultValue={businessProfile?.audience ?? ""}
-                disabled={preview}
-              />
-            </label>
-            <label>
-              <T th="ตลาด/พื้นที่ให้บริการ" />
-              <input
-                name="market"
-                maxLength={200}
-                placeholder={tr(lang, "เช่น ประเทศไทย หรือ กรุงเทพฯ และปริมณฑล")}
-                defaultValue={businessProfile?.market ?? ""}
-                disabled={preview}
-              />
-            </label>
-            <label>
-              <T th="เป้าหมาย" />
-              <textarea
-                name="goals"
-                rows={2}
-                maxLength={500}
-                placeholder={tr(lang, "เช่น เพิ่มลูกค้าประจำและยอดขายช่วงเช้า")}
-                defaultValue={businessProfile?.goals ?? ""}
-                disabled={preview}
-              />
-            </label>
-            <label>
-              <T th="คู่แข่ง (ไม่บังคับ)" />
-              <textarea
-                name="competitors"
-                rows={2}
-                maxLength={500}
-                placeholder={tr(lang, "เช่น ร้านกาแฟเจ้าดังในย่าน")}
-                defaultValue={businessProfile?.competitors ?? ""}
-                disabled={preview}
-              />
-            </label>
-            <label>
-              <T th="โทนเสียง" />
-              <select
-                name="tone"
-                defaultValue={businessProfile?.tone ?? "casual"}
-                disabled={preview}
-              >
-                <option value="formal">{tr(lang, "ทางการ (Formal)")}</option>
-                <option value="casual">{tr(lang, "กันเอง (Casual)")}</option>
-                <option value="sales">{tr(lang, "ชวนซื้อ (Sales)")}</option>
-                <option value="storytelling">{tr(lang, "เล่าเรื่อง (Storytelling)")}</option>
-              </select>
-            </label>
-            <SubmitButton pendingTh="กำลังบันทึก…" disabled={preview}>
-              <T th="บันทึกข้อมูลธุรกิจ" />
-            </SubmitButton>
-          </form>
-          <p className="src-detail src-note settings-prose">
-            <T th="ข้อมูลนี้ใช้ประกอบการตอบของ AI และจะถูกส่งไปประมวลผลกับผู้ให้บริการ AI ภายนอก (SenseNova / Google Gemini) เมื่อสร้างสรุป คอนเทนต์ แผน หรือ SWOT" />{" "}
-            <T th="กรอกสินค้า/บริการ กลุ่มเป้าหมาย หรือเป้าหมายอย่างน้อยหนึ่งข้อ" />
-          </p>
-        </div>
-      ) : null}
-
-      {showsBrain ? (
-        <BrainSettings
-          preview={preview}
+      <div className="workspace-index-layout">
+        <SettingsNav
+          activeSection={section}
+          showDevices={deviceAgentEnabled || (!preview && devices.length > 0)}
           lang={lang}
-          canManage={caps.manageItems || (writable && !workspaceContext?.enabled)}
-          quota={brainQuota}
-          competitors={competitors}
-          serverBrain={
-            preview
-              ? { provider: "sensenova", model: "sensenova-6.8-flash", configured: true }
-              : describeServerLlm()
-          }
-          addCompetitorAction={addCompetitorAction}
-          toggleCompetitorConfirmAction={toggleCompetitorConfirmAction}
-          deleteCompetitorAction={deleteCompetitorAction}
-          memoryEnabled={memoryEnabled}
-          memories={memories}
-          canManageMemory={caps.manageMembers}
-          setMemoryEnabled={setRailMemoryEnabled}
-          clearMemory={clearRailMemoryAction}
         />
-      ) : null}
+        <div className="workspace-body">
+          {showsAccount ? (
+            <>
+              <div className="card account-card" id="account">
+                <div className="card-head">
+                  <h3>
+                    <T th="บัญชี" />
+                  </h3>
+                  <span className="chart-note">
+                    <T th="อ่านอย่างเดียว" />
+                  </span>
+                </div>
+                <div className="account-grid">
+                  <div>
+                    <span className="account-label">
+                      <T th="ชื่อผู้ใช้" />
+                    </span>
+                    <div className="account-value">{accountName}</div>
+                  </div>
+                  <div>
+                    <span className="account-label">
+                      <T th="อีเมล" />
+                    </span>
+                    <div className="account-value">{accountEmail}</div>
+                  </div>
+                  <div>
+                    <span className="account-label">
+                      <T th="สิทธิ์เข้าถึง" />
+                    </span>
+                    <div className="account-value">{ownerLabel}</div>
+                  </div>
+                </div>
+                <p className="account-note">
+                  {systemOwner ? (
+                    <T th="คุณเป็นเจ้าของพื้นที่ทำงานและข้อมูลทั้งหมด" />
+                  ) : (
+                    <T th="สมาชิกที่ได้รับเชิญจะใช้พื้นที่ทำงานและข้อมูลนี้ร่วมกัน" />
+                  )}
+                </p>
+              </div>
 
-      {showsJobs ? (
-        <div className="card">
-          <div className="card-head">
-            <h3>
-              <T th="งานล่าสุด" />
-            </h3>
-            {jobs.length > 0 && (
-              <span className="chart-note queue-counts">
-                {trTemplate(lang, "{total} งานล่าสุด · รอคิว {queued} · กำลังทำงาน {running}", {
-                  total: String(jobs.length),
-                  queued: String(jobs.filter((job) => job.status === "queued").length),
-                  running: String(jobs.filter((job) => job.status === "running").length),
-                })}
-              </span>
-            )}
-          </div>
-          <QueueRefresh checkedAt={jobsCheckedAt} />
-          {heartbeatUnavailable ? (
-            <p className="chart-note">
-              <T th="ไม่สามารถตรวจสถานะ worker ได้" />
-            </p>
-          ) : (
-            <WorkerStatus
-              workers={queueHealth.workers}
-              online={queueHealth.online}
-              progress={queueHealth.progress}
-            />
-          )}
-          {sp.cancel ? (
-            <p className="account-note">
-              Cancellation requested for job #{sp.cancel}. The worker stops at its next checkpoint.
-            </p>
+              <div className="card" id="password">
+                <div className="card-head">
+                  <h3>
+                    <T th="รหัสผ่านเข้าสู่ระบบ" />
+                  </h3>
+                  <span className="chart-note">
+                    <T th="ปิดการเข้าสู่ระบบด้วย magic-link ชั่วคราว" />
+                  </span>
+                </div>
+                {sp.passwordSet ? (
+                  <p className="chart-note">
+                    <T th="อัปเดตรหัสผ่านแล้ว" />
+                  </p>
+                ) : null}
+                {sp.passwordError ? (
+                  <p className="chart-note">
+                    {sp.passwordError === "confirm" ? (
+                      <T th="รหัสผ่านทั้งสองช่องไม่ตรงกัน" />
+                    ) : sp.passwordError === "length" ? (
+                      <T th="รหัสผ่านต้องยาวอย่างน้อย 8 ตัวอักษร" />
+                    ) : (
+                      <T th="ไม่สามารถอัปเดตรหัสผ่านได้ กรุณาลองใหม่" />
+                    )}
+                  </p>
+                ) : null}
+                {!writable ? (
+                  <p className="account-note">
+                    <T th="ไม่สามารถเปลี่ยนรหัสผ่านในโหมดตัวอย่าง" />
+                  </p>
+                ) : null}
+                <form action={updateOwnPassword} className="workspace-form">
+                  <label>
+                    <T th="รหัสผ่านใหม่" />
+                    <input
+                      name="password"
+                      type="password"
+                      required
+                      minLength={8}
+                      autoComplete="new-password"
+                      disabled={!writable}
+                    />
+                  </label>
+                  <label>
+                    <T th="ยืนยันรหัสผ่าน" />
+                    <input
+                      name="confirm"
+                      type="password"
+                      required
+                      minLength={8}
+                      autoComplete="new-password"
+                      disabled={!writable}
+                    />
+                  </label>
+                  <SubmitButton pendingTh="กำลังบันทึก…" disabled={!writable}>
+                    <T th="บันทึกรหัสผ่าน" />
+                  </SubmitButton>
+                </form>
+              </div>
+            </>
           ) : null}
-          {sp.error === "job" ? <p className="status err">Invalid job id.</p> : null}
-          {jobsUnavailable ? (
-            <p className="status err">
-              Job history is unavailable right now. Check the jobs migration and Supabase
-              connection.
-            </p>
-          ) : jobs.length ? (
-            <div className="tbl-scroll">
-              <QueueJobs
-                jobs={jobs}
-                lang={lang}
-                preview={preview}
-                canManage={caps.collect}
-                workerOnline={heartbeatUnavailable ? null : queueHealth.online}
-                cancelAction={cancelJob}
-                discardAction={discardJob}
-              />
-            </div>
-          ) : (
-            <div className="empty">
-              <T th="ยังไม่มีงาน" />
-            </div>
-          )}
-        </div>
-      ) : null}
 
-      {showsData ? (
-        <>
-          <div className="card">
-            <div className="card-head">
-              <h3>
-                <T th="ข้อมูล" />
-              </h3>
-              <span className="chart-note">
-                {preview ? <T th="ข้อมูลตัวอย่าง" /> : <T th="ฐานข้อมูลพื้นที่ทำงาน" />}
-              </span>
-            </div>
-            <div className="metric-grid">
-              <div className="m">
-                <b>{(counts?.items ?? 0).toLocaleString("en-US")}</b>
-                <span>
-                  <T th="รายการที่ใช้งานอยู่" />
-                </span>
-              </div>
-              <div className="m">
-                <b>{(counts?.archive ?? 0).toLocaleString("en-US")}</b>
-                <span>
-                  <T th="คลังเก็บ" />
-                </span>
-              </div>
-              <div className="m">
-                <b>{(counts?.ads ?? 0).toLocaleString("en-US")}</b>
-                <span>
-                  <T th="โฆษณา" />
-                </span>
-              </div>
-              <div className="m">
-                <b>{counts?.sources ?? 0}</b>
-                <span>
-                  <T th="แหล่งข่าว" />
-                </span>
+          {section === "share" && !caps.manageShares && !preview ? (
+            <div className="card">
+              <div className="empty">
+                <T th="คุณไม่มีสิทธิ์จัดการลิงก์แชร์ในพื้นที่ทำงานนี้" />
               </div>
             </div>
-          </div>
+          ) : null}
 
-          <div className="card" hidden={!caps.exportData && !caps.manageItems && !preview}>
-            <div className="card-head">
-              <h3>
-                <T th="ส่งออกและนำเข้าข้อมูล" />
-              </h3>
-              <span className="chart-note">
-                <T th="เฉพาะรายการที่ใช้งานอยู่" />
-              </span>
-            </div>
-            <div className="row-actions">
-              {preview ? (
-                <>
-                  <button className="btn btn-ghost" type="button" disabled>
-                    <T th="ส่งออกรายการเป็น JSON" />
-                  </button>
-                  <button className="btn btn-ghost" type="button" disabled>
-                    <T th="ส่งออกรายการ CSV" />
-                  </button>
-                </>
+          {showsWorkspace && displayedWorkspace && (preview || workspaceContext?.enabled) ? (
+            <WorkspaceAdmin
+              focus={section === "share" ? "share" : section === "workspace" ? "workspace" : undefined}
+              workspace={displayedWorkspace}
+              memberships={preview ? [SAMPLE_WORKSPACE] : (workspaceContext?.memberships ?? [])}
+              accountId={workspaceContext?.accountId ?? null}
+              platformOwner={preview || systemOwner}
+              generatedWorkspaceInvite={sp.workspaceInvite}
+              generatedAccountInvite={sp.accountInvite}
+              shareLink={sp.shareLink}
+              workspaceError={sp.workspaceError}
+              workspaceArchived={sp.workspaceArchived}
+              workspaceRestored={sp.workspaceRestored}
+              workspaceRenamed={sp.workspaceRenamed}
+              workspaceDeleted={sp.workspaceDeleted}
+            />
+          ) : null}
+
+          {showsProfiles ? (
+            <div className="card">
+              <div className="card-head">
+                <h3>
+                  <T th="โปรไฟล์คำค้น" />
+                </h3>
+                <span className="chart-note">
+                  {trTemplate(lang, "บันทึกไว้ {count} โปรไฟล์", { count: String(profiles.length) })}
+                </span>
+              </div>
+              {profiles.length ? (
+                <div className="tbl-scroll">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th scope="col">
+                          <T th="โปรไฟล์" />
+                        </th>
+                        <th scope="col">
+                          <T th="คีย์เวิร์ดหลัก" />
+                        </th>
+                        <th scope="col">
+                          <T th="แหล่งข่าว" />
+                        </th>
+                        <th scope="col">
+                          <T th="การจัดการ" />
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {profiles.map((profile) => (
+                        <tr key={profile.id ?? profile.name}>
+                          <td>{profile.name}</td>
+                          <td>{(profile.keywords ?? []).join(", ") || "—"}</td>
+                          <td>{(profile.sources ?? []).map(sourceLabel).join(", ") || "—"}</td>
+                          <td>
+                            <div className="row-actions">
+                              {caps.collect || preview ? (
+                                <ProfileCollect
+                                  profileId={String(profile.id ?? profile.name)}
+                                  keywords={profile.keywords ?? []}
+                                  lang={lang}
+                                  sample={preview ? MOCK_PROFILE_COLLECTION : undefined}
+                                />
+                              ) : null}
+                              {preview ? (
+                                <button className="mini-btn danger" type="button" disabled>
+                                  <T th="ลบ" />
+                                </button>
+                              ) : (
+                                <ConfirmForm
+                                  action={deleteProfile.bind(null, profile.id!)}
+                                  hidden={!caps.manageSources}
+                                  title={tr(lang, "ลบโปรไฟล์")}
+                                  message={tr(
+                                    lang,
+                                    "การลบโปรไฟล์นี้จะลบคีย์เวิร์ดที่บันทึกไว้ทั้งหมดอย่างถาวรและกู้คืนไม่ได้",
+                                  )}
+                                  confirmLabel={tr(lang, "ลบ")}
+                                >
+                                  <button className="mini-btn danger" type="submit">
+                                    <T th="ลบ" />
+                                  </button>
+                                </ConfirmForm>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               ) : (
-                <>
-                  <a className="btn btn-ghost" href="/api/export">
-                    <T th="ส่งออกรายการเป็น JSON" />
-                  </a>
-                  <a className="btn btn-ghost" href="/api/export/items">
-                    <T th="ส่งออกรายการ CSV" />
-                  </a>
-                </>
+                <div className="empty">
+                  <T th="ยังไม่มีโปรไฟล์คำค้น" />
+                </div>
               )}
-            </div>
-            <ProcessForm
-              action={preview ? undefined : importItems}
-              className="item-form"
-              hidden={!caps.manageItems && !preview}
-              title="กำลังนำเข้าข้อมูล…"
-              subtitle="กำลังตรวจสอบและบันทึกรายการจากไฟล์ JSON"
-            >
-              <label>
-                <T th="ไฟล์รายการ JSON" />
-                <input
-                  type="file"
-                  name="file"
-                  accept="application/json,.json"
-                  required
-                  disabled={preview}
-                />
-              </label>
-              <SubmitButton pendingTh="กำลังนำเข้า…" disabled={preview}>
-                <T th="นำเข้าไฟล์ JSON" />
-              </SubmitButton>
-            </ProcessForm>
-          </div>
 
-          <div className="card">
-            <div className="card-head">
-              <h3>
-                <T th="เซสชันเก็บข้อมูลบนเครื่อง" />
-              </h3>
-              <span className="chart-note">
-                <T th="เฉพาะบนเครื่องเจ้าของระบบ" />
-              </span>
-            </div>
-            <p className="src-detail src-note settings-prose">
-              <T th="แหล่งข่าวที่ต้องล็อกอิน (TikTok / FB Ads / TikTok Ads) ใช้เซสชันบนเครื่องของเจ้าของระบบและตัวรันเบื้องหลัง ส่วนช่องทางเว็บทั้งหมดทำงานได้ทันทีบนคลาวด์" />
-            </p>
-            <details className="compact-disclosure">
-              <summary>
-                <T th="คำสั่งสำหรับผู้ดูแลระบบ" />
-              </summary>
-              <p className="src-detail src-note settings-prose">
-                <code>python backend/playwright_login.py</code>
-              </p>
-            </details>
-          </div>
-
-          <div className="card" hidden={!caps.manageItems && !preview}>
-            <div className="card-head">
-              <h3>
-                <T th="ล้างรายการเก่า" />
-              </h3>
-              <span className="chart-note">
-                <T th="เฉพาะข่าวและโพสต์ (ไม่ลบโฆษณา)" />
-              </span>
-            </div>
-            {preview ? (
-              <form className="item-form">
-                <label>
-                  <T th="เก่ากว่า (วัน)" />
-                  <input
-                    name="days"
-                    type="number"
-                    min="1"
-                    step="1"
-                    placeholder={tr(lang, "เช่น 30")}
-                    disabled
-                  />
-                </label>
-                <button className="btn btn-ghost" type="button" disabled>
-                  <T th="ลบข้อมูลเก่า" />
-                </button>
-              </form>
-            ) : (
-              <ConfirmForm
-                action={pruneOld}
-                hidden={!caps.manageItems}
+              <form
+                action={preview ? undefined : createProfile}
                 className="item-form"
-                title={tr(lang, "ลบรายการเก่า")}
-                message={tr(
-                  lang,
-                  "ลบรายการ youtube / gnews / tiktok ที่เก่ากว่าจำนวนวันที่ระบุอย่างถาวร โฆษณาจะไม่ถูกลบ และกู้คืนไม่ได้",
-                )}
-                confirmLabel={tr(lang, "ลบถาวร")}
+                hidden={!caps.manageSources && !preview}
               >
                 <label>
-                  <T th="เก่ากว่า (วัน)" />
+                  <T th="ชื่อโปรไฟล์" />
                   <input
-                    name="days"
-                    type="number"
-                    min="1"
-                    step="1"
-                    placeholder={tr(lang, "เช่น 30")}
+                    name="name"
+                    placeholder={tr(lang, "เช่น ITOPPLUS")}
                     required
+                    disabled={preview}
                   />
                 </label>
-                <button className="btn btn-ghost" type="submit">
-                  <T th="ลบข้อมูลเก่า" />
-                </button>
-              </ConfirmForm>
-            )}
-            <p className="src-detail src-note settings-prose">
-              <T th="ลบถาวรเฉพาะ youtube / gnews / tiktok ที่เก่ากว่า N วัน; ads ไม่ถูกลบ" />
-            </p>
-          </div>
+                <label>
+                  <T th="คีย์เวิร์ดหลัก" />
+                  <input
+                    name="keywords"
+                    placeholder={tr(lang, "คั่นด้วยเครื่องหมายจุลภาค (,)")}
+                    disabled={preview}
+                  />
+                </label>
+                <label>
+                  <T th="แหล่งข่าว" />
+                  <input
+                    name="sources"
+                    placeholder="youtube, gnews, web, google_trends, wikipedia"
+                    disabled={preview}
+                  />
+                </label>
+                <SubmitButton pendingTh="กำลังบันทึก…" disabled={preview}>
+                  <T th="บันทึกโปรไฟล์" />
+                </SubmitButton>
+              </form>
+              <p className="src-detail src-note settings-prose">
+                {lang === "th"
+                  ? "ปุ่มเก็บข้อมูลค้น YouTube, Google News, Google Trends TH และ Wikipedia TH โดยตรงบนเว็บ รวมถึงเว็บ (Exa) ผ่าน Agent Reach ใช้ * กับ Google Trends TH และ Wikipedia TH เพื่อดึงอันดับทั้งหมด เปิดแหล่งที่ต้องการในหน้าแหล่งข้อมูล หรือเว้นช่อง Sources ว่างเพื่อใช้ทุกแหล่งที่เปิดไว้"
+                  : "Collect searches YouTube, Google News, Google Trends TH, and Wikipedia TH directly on the web, plus Web search (Exa) via Agent Reach. Use * to collect full rankings from Google Trends TH and Wikipedia TH. Enable sources on the Sources page, or leave Sources blank to use all enabled web sources."}
+              </p>
+            </div>
+          ) : null}
 
-          <div className="card">
-            <div className="card-head">
-              <h3>
-                <T th="แหล่งข่าว" />
-              </h3>
-              <span className="chart-note">
-                <T th="สรุปตามแหล่งที่เก็บมา" />
-              </span>
-            </div>
-            <div className="terms">
-              {Object.entries(metadata?.bySource ?? {}).map(([source, count]) => (
-                <span className="term" key={source}>
-                  {sourceLabel(source)}
-                  <b>{count}</b>
+          {showsBusiness ? (
+            <div className="card" id="business-profile">
+              <div className="card-head">
+                <h3>
+                  <T th="ข้อมูลธุรกิจ" />
+                </h3>
+                <span className="chart-note">
+                  {preview ? (
+                    <T th="ข้อมูลตัวอย่าง" />
+                  ) : businessProfile ? (
+                    businessUpdatedLabel ? (
+                      `${tr(lang, "อัปเดตล่าสุด")} ${businessUpdatedLabel}`
+                    ) : (
+                      <T th="บันทึกแล้ว" />
+                    )
+                  ) : (
+                    <T th="ยังไม่บันทึก" />
+                  )}
                 </span>
-              ))}
+              </div>
+              {!businessProfile ? (
+                <p className="account-note">
+                  <T th="AI จะเก่งขึ้นมากถ้าบอกมันว่าคุณขายอะไร — กรอกข้อมูลธุรกิจไว้ตรงนี้ สักข้อก็พอ" />
+                </p>
+              ) : null}
+              {!caps.manageItems && !preview ? (
+                businessProfile ? (
+                  <div className="account-grid">
+                    <div>
+                      <span className="account-label">
+                        <T th="ชื่อธุรกิจ" />
+                      </span>
+                      <div className="account-value">{businessProfile.business_name || "—"}</div>
+                    </div>
+                    <div>
+                      <span className="account-label">
+                        <T th="สินค้า/บริการ" />
+                      </span>
+                      <div className="account-value">{businessProfile.products || "—"}</div>
+                    </div>
+                    <div>
+                      <span className="account-label">
+                        <T th="กลุ่มเป้าหมาย" />
+                      </span>
+                      <div className="account-value">{businessProfile.audience || "—"}</div>
+                    </div>
+                    <div>
+                      <span className="account-label">
+                        <T th="ตลาด/พื้นที่ให้บริการ" />
+                      </span>
+                      <div className="account-value">{businessProfile.market || "—"}</div>
+                    </div>
+                    <div>
+                      <span className="account-label">
+                        <T th="เป้าหมาย" />
+                      </span>
+                      <div className="account-value">{businessProfile.goals || "—"}</div>
+                    </div>
+                  </div>
+                ) : (
+                  <p className="account-note">
+                    <T th="สิทธิ์ไม่พอ — ต้องเป็น Editor ขึ้นไปจึงจะแก้ไขข้อมูลธุรกิจได้" />
+                  </p>
+                )
+              ) : null}
+              <form
+                action={preview ? undefined : saveBusinessProfileAction}
+                className="workspace-form"
+                hidden={!caps.manageItems && !preview}
+              >
+                <label>
+                  <T th="ชื่อธุรกิจ" />
+                  <input
+                    name="business_name"
+                    maxLength={200}
+                    placeholder={tr(lang, "เช่น ร้านกาแฟสเปเชียลตี้")}
+                    defaultValue={businessProfile?.business_name ?? ""}
+                    disabled={preview}
+                  />
+                </label>
+                <label>
+                  <T th="สินค้า/บริการ" />
+                  <textarea
+                    name="products"
+                    rows={2}
+                    maxLength={500}
+                    placeholder={tr(lang, "เช่น ร้านกาแฟสเปเชียลตี้ใจกลางเมือง")}
+                    defaultValue={businessProfile?.products ?? ""}
+                    disabled={preview}
+                  />
+                </label>
+                <label>
+                  <T th="กลุ่มเป้าหมาย" />
+                  <textarea
+                    name="audience"
+                    rows={2}
+                    maxLength={500}
+                    placeholder={tr(lang, "เช่น ผู้หญิงวัยทำงาน อายุ 25-35 ปี ที่อาศัยในกรุงเทพฯ")}
+                    defaultValue={businessProfile?.audience ?? ""}
+                    disabled={preview}
+                  />
+                </label>
+                <label>
+                  <T th="ตลาด/พื้นที่ให้บริการ" />
+                  <input
+                    name="market"
+                    maxLength={200}
+                    placeholder={tr(lang, "เช่น ประเทศไทย หรือ กรุงเทพฯ และปริมณฑล")}
+                    defaultValue={businessProfile?.market ?? ""}
+                    disabled={preview}
+                  />
+                </label>
+                <label>
+                  <T th="เป้าหมาย" />
+                  <textarea
+                    name="goals"
+                    rows={2}
+                    maxLength={500}
+                    placeholder={tr(lang, "เช่น เพิ่มลูกค้าประจำและยอดขายช่วงเช้า")}
+                    defaultValue={businessProfile?.goals ?? ""}
+                    disabled={preview}
+                  />
+                </label>
+                <label>
+                  <T th="คู่แข่ง (ไม่บังคับ)" />
+                  <textarea
+                    name="competitors"
+                    rows={2}
+                    maxLength={500}
+                    placeholder={tr(lang, "เช่น ร้านกาแฟเจ้าดังในย่าน")}
+                    defaultValue={businessProfile?.competitors ?? ""}
+                    disabled={preview}
+                  />
+                </label>
+                <label>
+                  <T th="โทนเสียง" />
+                  <select
+                    name="tone"
+                    defaultValue={businessProfile?.tone ?? "casual"}
+                    disabled={preview}
+                  >
+                    <option value="formal">{tr(lang, "ทางการ (Formal)")}</option>
+                    <option value="casual">{tr(lang, "กันเอง (Casual)")}</option>
+                    <option value="sales">{tr(lang, "ชวนซื้อ (Sales)")}</option>
+                    <option value="storytelling">{tr(lang, "เล่าเรื่อง (Storytelling)")}</option>
+                  </select>
+                </label>
+                <SubmitButton pendingTh="กำลังบันทึก…" disabled={preview}>
+                  <T th="บันทึกข้อมูลธุรกิจ" />
+                </SubmitButton>
+              </form>
+              <p className="src-detail src-note settings-prose">
+                <T th="ข้อมูลนี้ใช้ประกอบการตอบของ AI และจะถูกส่งไปประมวลผลกับผู้ให้บริการ AI ภายนอก (SenseNova / Google Gemini) เมื่อสร้างสรุป คอนเทนต์ แผน หรือ SWOT" />{" "}
+                <T th="กรอกสินค้า/บริการ กลุ่มเป้าหมาย หรือเป้าหมายอย่างน้อยหนึ่งข้อ" />
+              </p>
             </div>
-          </div>
-        </>
-      ) : null}
-      {showsDevices && (deviceAgentEnabled || (!preview && devices.length > 0)) ? (
-        <AgentDevices devices={devices} lang={lang} enabled={deviceAgentEnabled} />
-      ) : null}
+          ) : null}
+
+          {showsBrain ? (
+            <BrainSettings
+              preview={preview}
+              lang={lang}
+              canManage={caps.manageItems || (writable && !workspaceContext?.enabled)}
+              quota={brainQuota}
+              competitors={competitors}
+              serverBrain={
+                preview
+                  ? { provider: "sensenova", model: "sensenova-6.8-flash", configured: true }
+                  : describeServerLlm()
+              }
+              addCompetitorAction={addCompetitorAction}
+              toggleCompetitorConfirmAction={toggleCompetitorConfirmAction}
+              deleteCompetitorAction={deleteCompetitorAction}
+              memoryEnabled={memoryEnabled}
+              memories={memories}
+              canManageMemory={caps.manageMembers}
+              setMemoryEnabled={setRailMemoryEnabled}
+              clearMemory={clearRailMemoryAction}
+            />
+          ) : null}
+
+          {showsJobs ? (
+            <div className="card">
+              <div className="card-head">
+                <h3>
+                  <T th="งานล่าสุด" />
+                </h3>
+                {jobs.length > 0 && (
+                  <span className="chart-note queue-counts">
+                    {trTemplate(lang, "{total} งานล่าสุด · รอคิว {queued} · กำลังทำงาน {running}", {
+                      total: String(jobs.length),
+                      queued: String(jobs.filter((job) => job.status === "queued").length),
+                      running: String(jobs.filter((job) => job.status === "running").length),
+                    })}
+                  </span>
+                )}
+              </div>
+              <QueueRefresh checkedAt={jobsCheckedAt} />
+              {heartbeatUnavailable ? (
+                <p className="chart-note">
+                  <T th="ไม่สามารถตรวจสถานะ worker ได้" />
+                </p>
+              ) : (
+                <WorkerStatus
+                  workers={queueHealth.workers}
+                  online={queueHealth.online}
+                  progress={queueHealth.progress}
+                />
+              )}
+              {sp.cancel ? (
+                <p className="account-note">
+                  Cancellation requested for job #{sp.cancel}. The worker stops at its next checkpoint.
+                </p>
+              ) : null}
+              {sp.error === "job" ? <p className="status err">Invalid job id.</p> : null}
+              {jobsUnavailable ? (
+                <p className="status err">
+                  Job history is unavailable right now. Check the jobs migration and Supabase
+                  connection.
+                </p>
+              ) : jobs.length ? (
+                <div className="tbl-scroll">
+                  <QueueJobs
+                    jobs={jobs}
+                    lang={lang}
+                    preview={preview}
+                    canManage={caps.collect}
+                    workerOnline={heartbeatUnavailable ? null : queueHealth.online}
+                    cancelAction={cancelJob}
+                    discardAction={discardJob}
+                  />
+                </div>
+              ) : (
+                <div className="empty">
+                  <T th="ยังไม่มีงาน" />
+                </div>
+              )}
+            </div>
+          ) : null}
+
+          {showsData ? (
+            <>
+              <div className="card">
+                <div className="card-head">
+                  <h3>
+                    <T th="ข้อมูล" />
+                  </h3>
+                  <span className="chart-note">
+                    {preview ? <T th="ข้อมูลตัวอย่าง" /> : <T th="ฐานข้อมูลพื้นที่ทำงาน" />}
+                  </span>
+                </div>
+                <div className="metric-grid">
+                  <div className="m">
+                    <b>{(counts?.items ?? 0).toLocaleString("en-US")}</b>
+                    <span>
+                      <T th="รายการที่ใช้งานอยู่" />
+                    </span>
+                  </div>
+                  <div className="m">
+                    <b>{(counts?.archive ?? 0).toLocaleString("en-US")}</b>
+                    <span>
+                      <T th="คลังเก็บ" />
+                    </span>
+                  </div>
+                  <div className="m">
+                    <b>{(counts?.ads ?? 0).toLocaleString("en-US")}</b>
+                    <span>
+                      <T th="โฆษณา" />
+                    </span>
+                  </div>
+                  <div className="m">
+                    <b>{counts?.sources ?? 0}</b>
+                    <span>
+                      <T th="แหล่งข่าว" />
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="card" hidden={!caps.exportData && !caps.manageItems && !preview}>
+                <div className="card-head">
+                  <h3>
+                    <T th="ส่งออกและนำเข้าข้อมูล" />
+                  </h3>
+                  <span className="chart-note">
+                    <T th="เฉพาะรายการที่ใช้งานอยู่" />
+                  </span>
+                </div>
+                <div className="row-actions">
+                  {preview ? (
+                    <>
+                      <button className="btn btn-ghost" type="button" disabled>
+                        <T th="ส่งออกรายการเป็น JSON" />
+                      </button>
+                      <button className="btn btn-ghost" type="button" disabled>
+                        <T th="ส่งออกรายการ CSV" />
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <a className="btn btn-ghost" href="/api/export">
+                        <T th="ส่งออกรายการเป็น JSON" />
+                      </a>
+                      <a className="btn btn-ghost" href="/api/export/items">
+                        <T th="ส่งออกรายการ CSV" />
+                      </a>
+                    </>
+                  )}
+                </div>
+                <ProcessForm
+                  action={preview ? undefined : importItems}
+                  className="item-form"
+                  hidden={!caps.manageItems && !preview}
+                  title="กำลังนำเข้าข้อมูล…"
+                  subtitle="กำลังตรวจสอบและบันทึกรายการจากไฟล์ JSON"
+                >
+                  <label>
+                    <T th="ไฟล์รายการ JSON" />
+                    <input
+                      type="file"
+                      name="file"
+                      accept="application/json,.json"
+                      required
+                      disabled={preview}
+                    />
+                  </label>
+                  <SubmitButton pendingTh="กำลังนำเข้า…" disabled={preview}>
+                    <T th="นำเข้าไฟล์ JSON" />
+                  </SubmitButton>
+                </ProcessForm>
+              </div>
+
+              <div className="card">
+                <div className="card-head">
+                  <h3>
+                    <T th="เซสชันเก็บข้อมูลบนเครื่อง" />
+                  </h3>
+                  <span className="chart-note">
+                    <T th="เฉพาะบนเครื่องเจ้าของระบบ" />
+                  </span>
+                </div>
+                <p className="src-detail src-note settings-prose">
+                  <T th="แหล่งข่าวที่ต้องล็อกอิน (TikTok / FB Ads / TikTok Ads) ใช้เซสชันบนเครื่องของเจ้าของระบบและตัวรันเบื้องหลัง ส่วนช่องทางเว็บทั้งหมดทำงานได้ทันทีบนคลาวด์" />
+                </p>
+                <details className="compact-disclosure">
+                  <summary>
+                    <T th="คำสั่งสำหรับผู้ดูแลระบบ" />
+                  </summary>
+                  <p className="src-detail src-note settings-prose">
+                    <code>python backend/playwright_login.py</code>
+                  </p>
+                </details>
+              </div>
+
+              <div className="card" hidden={!caps.manageItems && !preview}>
+                <div className="card-head">
+                  <h3>
+                    <T th="ล้างรายการเก่า" />
+                  </h3>
+                  <span className="chart-note">
+                    <T th="เฉพาะข่าวและโพสต์ (ไม่ลบโฆษณา)" />
+                  </span>
+                </div>
+                {preview ? (
+                  <form className="item-form">
+                    <label>
+                      <T th="เก่ากว่า (วัน)" />
+                      <input
+                        name="days"
+                        type="number"
+                        min="1"
+                        step="1"
+                        placeholder={tr(lang, "เช่น 30")}
+                        disabled
+                      />
+                    </label>
+                    <button className="btn btn-ghost" type="button" disabled>
+                      <T th="ลบข้อมูลเก่า" />
+                    </button>
+                  </form>
+                ) : (
+                  <ConfirmForm
+                    action={pruneOld}
+                    hidden={!caps.manageItems}
+                    className="item-form"
+                    title={tr(lang, "ลบรายการเก่า")}
+                    message={tr(
+                      lang,
+                      "ลบรายการ youtube / gnews / tiktok ที่เก่ากว่าจำนวนวันที่ระบุอย่างถาวร โฆษณาจะไม่ถูกลบ และกู้คืนไม่ได้",
+                    )}
+                    confirmLabel={tr(lang, "ลบถาวร")}
+                  >
+                    <label>
+                      <T th="เก่ากว่า (วัน)" />
+                      <input
+                        name="days"
+                        type="number"
+                        min="1"
+                        step="1"
+                        placeholder={tr(lang, "เช่น 30")}
+                        required
+                      />
+                    </label>
+                    <button className="btn btn-ghost" type="submit">
+                      <T th="ลบข้อมูลเก่า" />
+                    </button>
+                  </ConfirmForm>
+                )}
+                <p className="src-detail src-note settings-prose">
+                  <T th="ลบถาวรเฉพาะ youtube / gnews / tiktok ที่เก่ากว่า N วัน; ads ไม่ถูกลบ" />
+                </p>
+              </div>
+
+              <div className="card">
+                <div className="card-head">
+                  <h3>
+                    <T th="แหล่งข่าว" />
+                  </h3>
+                  <span className="chart-note">
+                    <T th="สรุปตามแหล่งที่เก็บมา" />
+                  </span>
+                </div>
+                <div className="terms">
+                  {Object.entries(metadata?.bySource ?? {}).map(([source, count]) => (
+                    <span className="term" key={source}>
+                      {sourceLabel(source)}
+                      <b>{count}</b>
+                    </span>
+                  ))}
+                </div>
+              </div>
+            </>
+          ) : null}
+          {showsDevices && (deviceAgentEnabled || (!preview && devices.length > 0)) ? (
+            <AgentDevices devices={devices} lang={lang} enabled={deviceAgentEnabled} />
+          ) : null}
+        </div>
+      </div>
     </section>
   );
 }

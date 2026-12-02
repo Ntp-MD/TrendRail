@@ -102,7 +102,7 @@ export const SOURCE_ROADMAP: RoadmapSource[] = [
     req: "none",
     runMode: "inline",
     setup: "none",
-    detail: "youtube.com/results · stdlib scrape",
+    detail: "ค้นหาวิดีโอด้วยคำค้น",
     defaultChecked: true,
   },
   {
@@ -114,7 +114,7 @@ export const SOURCE_ROADMAP: RoadmapSource[] = [
     req: "none",
     runMode: "inline",
     setup: "none",
-    detail: "news.google.com/rss · RSS",
+    detail: "ค้นหาข่าวด้วยคำค้น",
   },
   {
     id: "web",
@@ -125,7 +125,7 @@ export const SOURCE_ROADMAP: RoadmapSource[] = [
     req: "none",
     runMode: "inline",
     setup: "none",
-    detail: "Agent Reach · Exa web search",
+    detail: "ค้นหาหน้าเว็บที่เกี่ยวข้อง",
   },
   {
     id: "tiktok",
@@ -136,7 +136,7 @@ export const SOURCE_ROADMAP: RoadmapSource[] = [
     req: "none",
     runMode: "playwright",
     setup: "session",
-    detail: "tiktok.com/search · Playwright",
+    detail: "ค้นหาคลิปด้วยคำค้น",
   },
   {
     id: "fbads",
@@ -147,7 +147,7 @@ export const SOURCE_ROADMAP: RoadmapSource[] = [
     req: "none",
     runMode: "playwright",
     setup: "session",
-    detail: "facebook.com/ads/library · Playwright",
+    detail: "ค้นหาโฆษณาในคลังโฆษณา Facebook",
   },
   {
     id: "ttads",
@@ -158,7 +158,7 @@ export const SOURCE_ROADMAP: RoadmapSource[] = [
     req: "none",
     runMode: "playwright",
     setup: "none",
-    detail: "ads.tiktok.com/creativecenter · Playwright",
+    detail: "ค้นหาโฆษณาบน TikTok",
   },
   {
     id: "gdelt",
@@ -199,7 +199,7 @@ export const SOURCE_ROADMAP: RoadmapSource[] = [
     req: "none",
     runMode: "inline",
     setup: "none",
-    detail: "trends.google.com/trending/rss · TH RSS",
+    detail: "ดูคำค้นที่กำลังมาแรงในไทย",
   },
   {
     id: "S04",
@@ -240,7 +240,7 @@ export const SOURCE_ROADMAP: RoadmapSource[] = [
     req: "none",
     runMode: "inline",
     setup: "none",
-    detail: "wikimedia.org · TH top pageviews",
+    detail: "ดูบทความยอดนิยมบนวิกิพีเดียภาษาไทย",
   },
   {
     id: "S08",

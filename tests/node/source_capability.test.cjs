@@ -132,14 +132,14 @@ test("FETCH_SOURCES keeps its existing picker fields", () => {
   assert.deepEqual(
     sources.FETCH_SOURCES.map((source) => [source.label, source.detail]),
     [
-      ["YouTube", "youtube.com/results · stdlib scrape"],
-      ["Google News", "news.google.com/rss · RSS"],
-      ["Web search", "Agent Reach · Exa web search"],
-      ["TikTok", "tiktok.com/search · Playwright"],
-      ["FB Ads", "facebook.com/ads/library · Playwright"],
-      ["TikTok Ads", "ads.tiktok.com/creativecenter · Playwright"],
-      ["Google Trends TH", "trends.google.com/trending/rss · TH RSS"],
-      ["Wikipedia TH", "wikimedia.org · TH top pageviews"],
+      ["YouTube", "ค้นหาวิดีโอด้วยคำค้น"],
+      ["Google News", "ค้นหาข่าวด้วยคำค้น"],
+      ["Web search", "ค้นหาหน้าเว็บที่เกี่ยวข้อง"],
+      ["TikTok", "ค้นหาคลิปด้วยคำค้น"],
+      ["FB Ads", "ค้นหาโฆษณาในคลังโฆษณา Facebook"],
+      ["TikTok Ads", "ค้นหาโฆษณาบน TikTok"],
+      ["Google Trends TH", "ดูคำค้นที่กำลังมาแรงในไทย"],
+      ["Wikipedia TH", "ดูบทความยอดนิยมบนวิกิพีเดียภาษาไทย"],
     ],
   );
   assert.equal(sources.FETCH_SOURCES[0].defaultChecked, true);

@@ -61,71 +61,6 @@ export default async function LoginPage({
       <link rel="stylesheet" href="/assets/css/login.css" />
       <link rel="stylesheet" href="/assets/css/demo.css" />
       <main className="login-shell">
-        <section className="login-brand" data-enter aria-labelledby="login-brand-title">
-          <div className="login-wordmark">
-            <BrandLogo />
-          </div>
-          <div className="login-brand-body">
-            <div className="login-brand-copy">
-              <h1 id="login-brand-title">
-                <T th="ทุกสัญญาณ." />
-                <br />
-                <T th="หนึ่งเส้นทาง" />
-              </h1>
-              <p>
-                <T th="เทรนด์ คอนเทนต์ โฆษณา และลีดสำหรับแบรนด์ไทย — รวมอยู่ในคอนโซลเดียว พร้อมสำหรับก้าวต่อไป" />
-              </p>
-            </div>
-            <ul className="login-points">
-              <li>
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  aria-hidden="true"
-                >
-                  <path d="M20 6 9 17l-5-5" />
-                </svg>
-                YouTube, Google News, TikTok, Facebook Ads, TikTok Ads
-              </li>
-              <li>
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  aria-hidden="true"
-                >
-                  <path d="M20 6 9 17l-5-5" />
-                </svg>
-                <T th="แชร์แบบอ่านอย่างเดียวให้ลูกค้า" />
-              </li>
-              <li>
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  aria-hidden="true"
-                >
-                  <path d="M20 6 9 17l-5-5" />
-                </svg>
-                <T th="บัญชีแบบรับเชิญเท่านั้น · เข้าสู่ระบบด้วยรหัสผ่าน" />
-              </li>
-            </ul>
-          </div>
-          <div className="login-brand-bottom">
-            <div className="login-brand-foot">
-              <span>TrendRail {RELEASE_VERSION}</span>
-              <span>
-                <T th="คอนโซลเจ้าของ" />
-              </span>
-            </div>
-            <CookieNotice variant="brand" initialVisible={noticeVisible} />
-          </div>
-        </section>
-
         <section className="login-main" aria-labelledby="login-title">
           <div className="login-topbar">
             <div className="login-topbar-control">
@@ -143,9 +78,9 @@ export default async function LoginPage({
           </div>
           <div className="card login-card">
             <div className="login-card-head">
-              <h2 id="login-title">
+              <h1 id="login-title">
                 <T th="เข้าสู่ระบบสู่ TrendRail" />
-              </h2>
+              </h1>
               <p>
                 <T th="เข้าสู่ระบบด้วยรหัสผ่านที่เจ้าของให้" />
               </p>
@@ -265,6 +200,71 @@ export default async function LoginPage({
                 <T th="ความเป็นส่วนตัวและคุกกี้" />
               </Link>
             </div>
+          </div>
+        </section>
+
+        <section className="login-brand" data-enter aria-labelledby="login-brand-title">
+          <div className="login-wordmark">
+            <BrandLogo />
+          </div>
+          <div className="login-brand-body">
+            <div className="login-brand-copy">
+              <h2 id="login-brand-title">
+                <T th="ทุกสัญญาณ." />
+                <br />
+                <T th="หนึ่งเส้นทาง" />
+              </h2>
+              <p>
+                <T th="เทรนด์ คอนเทนต์ โฆษณา และลีดสำหรับแบรนด์ไทย — รวมอยู่ในคอนโซลเดียว พร้อมสำหรับก้าวต่อไป" />
+              </p>
+            </div>
+            <ul className="login-points">
+              <li>
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  aria-hidden="true"
+                >
+                  <path d="M20 6 9 17l-5-5" />
+                </svg>
+                YouTube, Google News, TikTok, Facebook Ads, TikTok Ads
+              </li>
+              <li>
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  aria-hidden="true"
+                >
+                  <path d="M20 6 9 17l-5-5" />
+                </svg>
+                <T th="แชร์แบบอ่านอย่างเดียวให้ลูกค้า" />
+              </li>
+              <li>
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  aria-hidden="true"
+                >
+                  <path d="M20 6 9 17l-5-5" />
+                </svg>
+                <T th="บัญชีแบบรับเชิญเท่านั้น · เข้าสู่ระบบด้วยรหัสผ่าน" />
+              </li>
+            </ul>
+          </div>
+          <div className="login-brand-bottom">
+            <div className="login-brand-foot">
+              <span>TrendRail {RELEASE_VERSION}</span>
+              <span>
+                <T th="คอนโซลเจ้าของ" />
+              </span>
+            </div>
+            <CookieNotice variant="brand" initialVisible={noticeVisible} />
           </div>
         </section>
       </main>

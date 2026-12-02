@@ -11,6 +11,14 @@ export function normalizeLang(value: string | null | undefined): Lang {
 
 /** English copy keyed by the existing Thai source string (source stays the fallback). */
 export const EN: Record<string, string> = {
+  "ค้นหาวิดีโอด้วยคำค้น": "Find videos matching your keywords",
+  "ค้นหาข่าวด้วยคำค้น": "Find news articles matching your keywords",
+  "ค้นหาหน้าเว็บที่เกี่ยวข้อง": "Find relevant public web pages",
+  "ค้นหาคลิปด้วยคำค้น": "Find short videos matching your keywords",
+  "ค้นหาโฆษณาในคลังโฆษณา Facebook": "Find ads in the Facebook Ad Library",
+  "ค้นหาโฆษณาบน TikTok": "Find ads on TikTok",
+  "ดูคำค้นที่กำลังมาแรงในไทย": "See trending searches in Thailand",
+  "ดูบทความยอดนิยมบนวิกิพีเดียภาษาไทย": "See the most viewed articles on Thai Wikipedia",
   ขออนุญาตค้นหาข้อมูลจากภายนอก: "Allow external search",
   ค้นหาเพิ่มจากเว็บ: "Search external sources",
   ไม่ต้องค้นหาเพิ่ม: "No, thanks",
@@ -65,7 +73,8 @@ export const EN: Record<string, string> = {
   "ใช้อุปกรณ์นี้ไม่ได้ในขณะนี้ เลือกอุปกรณ์อื่นหรือรันบนเซิร์ฟเวอร์":
     "This device is unavailable. Choose another device or run on the server.",
   "เพิ่มงานเข้าคิวไม่สำเร็จ กรุณาลองอีกครั้ง": "Could not add this search to the queue. Try again.",
-  "ลดจำนวนคีย์เวิร์ดหรือแหล่งค้นหาในโปรไฟล์ แล้วลองอีกครั้ง": "Reduce the number of keywords or sources in the profile and try again.",
+  "ลดจำนวนคีย์เวิร์ดหรือแหล่งค้นหาในโปรไฟล์ แล้วลองอีกครั้ง":
+    "Reduce the number of keywords or sources in the profile and try again.",
   ใช้แหล่งข่าวของโปรไฟล์: "Sources from this profile",
   เซิร์ฟเวอร์เริ่มงานนี้ได้โดยอัตโนมัติ: "The server can start this search automatically.",
   การเก็บผ่านอุปกรณ์ถูกปิดไว้ชั่วคราว: "Device-based collection is disabled.",
@@ -305,6 +314,13 @@ export const EN: Record<string, string> = {
     "Create workspaces and share research with your team or clients from one place.",
   "ไปที่ Settings": "Open Settings",
   เริ่มใช้งาน: "Get started",
+  "เริ่มจากสิ่งที่คุณขาย ลูกค้าที่ต้องการ และพื้นที่ที่ขาย แล้วดูข้อมูลตลาดและคู่แข่งพร้อมหลักฐาน":
+    "Start with what you sell, who buys it, and where you sell. Then explore market evidence and possible competitors.",
+  ดูข้อมูลตลาดและคู่แข่งที่ทีมของคุณติดตามจากหน้าภาพรวม:
+    "See market evidence and the competitors your team tracks on Overview.",
+  ไว้ทีหลัง: "Maybe later",
+  ตรวจตลาดครั้งแรก: "Run your first market check",
+  ดูภาพรวม: "Open Overview",
   ดูขั้นตอน: "See steps",
   เวอร์ชัน: "Version",
   ออกจากระบบ: "Sign out",

@@ -34,14 +34,15 @@ export default async function AdsPage() {
         <T th="โฆษณา" />
       </h2>
       <div className="card table-panel">
-        <div className="card-head">
+        <header className="library-toolbar card-head">
           <h3>
             <T th="โฆษณาที่เก็บไว้" /> ({total.toLocaleString("en-US")})
           </h3>
-          <span className="chart-note">
-            FB Ads {fb.total} · TikTok Ads {tt.total}
-          </span>
-        </div>
+          <dl className="source-counts">
+            <div><dt>FB Ads</dt><dd>{fb.total}</dd></div>
+            <div><dt>TikTok Ads</dt><dd>{tt.total}</dd></div>
+          </dl>
+        </header>
         {total ? (
           <p className={`ad-note${stale ? " stale" : ""}`}>
             <b>

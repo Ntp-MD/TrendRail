@@ -209,18 +209,22 @@ export async function readPreviousMarketBriefRun(
 /** Latest successful brief for the Overview; malformed or missing rows read as null. */
 export async function readLatestMarketBriefRun(
   workspaceId: string,
-): Promise<MarketBriefResult | null> {
+): Promise<(MarketBriefResult & { publicTopic?: string }) | null> {
   try {
     const { data, error } = await supabaseAdmin()
       .from("market_brief_runs")
-      .select("result")
+      .select("result,request")
       .eq("workspace_id", workspaceId)
       .eq("status", "done")
       .order("created_at", { ascending: false })
       .limit(1)
       .maybeSingle();
-    if (error || !data || !isMarketBriefResult((data as { result?: unknown }).result)) return null;
-    return (data as { result: MarketBriefResult }).result;
+    if (error || !data) return null;
+    const { result, request } = data as { result?: unknown; request?: unknown };
+    if (!isMarketBriefResult(result)) return null;
+    return isRecord(request) && typeof request.topic === "string"
+      ? { ...result, publicTopic: request.topic }
+      : result;
   } catch {
     return null;
   }

@@ -326,147 +326,149 @@ export default async function IdeasPage({
           </ProcessForm>
         </div>
       ) : null}
-      {groups.length ? (
-        groups.map(([keyword, items], index) => (
-          <div className="card idea-card" key={keyword}>
-            <div className="card-head idea-card-head">
-              <h3>{keyword}</h3>
-              <span className="chart-note">
-                {scope.days ? `${tr(lang, "ช่วง")} ${scope.days} ${tr(lang, "วัน")} · ` : ""}
-                {trTemplate(lang, "{count} รายการ · เลือกใช้ {top} อันดับแรก", {
-                  count: String(data.items.filter((item) => item.keyword === keyword).length),
-                  top: String(items.length),
-                })}
-              </span>
-              <Link
-                className="btn btn-ghost btn-sm idea-open"
-                href={researchItemsHref(scope.params, { keyword })}
-              >
-                {tr(lang, "เปิดในรายการทั้งหมด →")}
-              </Link>
-            </div>
-            {aiSuggestions.length ? (
-              <p className="idea-insight">
-                <span className="idea-insight-label">{tr(lang, "AI แนะนำ")}</span>
-                <span>{aiSuggestions[index % aiSuggestions.length]}</span>
-                {aiProvenance && index === 0 ? (
-                  <span className="pill pill-blue">{aiProvenance}</span>
-                ) : null}
-              </p>
-            ) : null}
-            <ul className="latest-list idea-list">
-              {[
-                ...new Map(
-                  items.map((item) => [item.id ?? item.url ?? item.title, item] as const),
-                ).values(),
-              ].map((item, index) => (
-                <li className="record idea-record" key={`${item.id ?? item.url ?? item.title}`}>
-                  <div className="record-main">
-                    <a
-                      className="idea-link"
-                      href={appVariant() === "mockup" ? undefined : item.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      {item.title}
-                    </a>
-                    <span className="idea-meta">
-                      <b className="idea-format">{tr(lang, FORMATS[index % FORMATS.length])}</b>
-                      {" · "}
-                      {sourceLabel(item.source)}
-                      {Number(item.score)
-                        ? ` · ${Number(item.score).toLocaleString("en-US")} reach`
-                        : ""}
-                    </span>
-                  </div>
-                  {canGenerate || preview ? (
-                    <details className="compact-disclosure idea-generate">
-                      <summary>{tr(lang, "สร้างคอนเทนต์จากรายการนี้")}</summary>
-                      <ProcessForm
-                        className="record-actions idea-actions"
-                        action={preview ? undefined : generateContentAction}
-                        title="กำลังสร้างคอนเทนต์…"
-                        subtitle="กำลังร่างคอนเทนต์ตามสไตล์และรูปแบบที่เลือก"
+      <div className="idea-collection">
+        {groups.length ? (
+          groups.map(([keyword, items], index) => (
+            <div className="card idea-card" key={keyword}>
+              <div className="card-head idea-card-head">
+                <h3>{keyword}</h3>
+                <span className="chart-note">
+                  {scope.days ? `${tr(lang, "ช่วง")} ${scope.days} ${tr(lang, "วัน")} · ` : ""}
+                  {trTemplate(lang, "{count} รายการ · เลือกใช้ {top} อันดับแรก", {
+                    count: String(data.items.filter((item) => item.keyword === keyword).length),
+                    top: String(items.length),
+                  })}
+                </span>
+                <Link
+                  className="btn btn-ghost btn-sm idea-open"
+                  href={researchItemsHref(scope.params, { keyword })}
+                >
+                  {tr(lang, "เปิดในรายการทั้งหมด →")}
+                </Link>
+              </div>
+              {aiSuggestions.length ? (
+                <p className="idea-insight">
+                  <span className="idea-insight-label">{tr(lang, "AI แนะนำ")}</span>
+                  <span>{aiSuggestions[index % aiSuggestions.length]}</span>
+                  {aiProvenance && index === 0 ? (
+                    <span className="pill pill-blue">{aiProvenance}</span>
+                  ) : null}
+                </p>
+              ) : null}
+              <ul className="latest-list idea-list">
+                {[
+                  ...new Map(
+                    items.map((item) => [item.id ?? item.url ?? item.title, item] as const),
+                  ).values(),
+                ].map((item, index) => (
+                  <li className="record idea-record" key={`${item.id ?? item.url ?? item.title}`}>
+                    <div className="record-main">
+                      <a
+                        className="idea-link"
+                        href={appVariant() === "mockup" ? undefined : item.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
                       >
-                        {!preview && <small>{lang === "th" ? "ใช้โควตา AI ของเซิร์ฟเวอร์ 1 ครั้ง" : "Uses one server AI credit."}</small>}
-                        {" "}
-                        <input
-                          type="hidden"
-                          name="itemId"
-                          value={item.id ?? item.url ?? item.title}
-                        />
-                        <input type="hidden" name="title" value={item.title ?? ""} />
-                        <input type="hidden" name="url" value={item.url ?? ""} />
-                        <input type="hidden" name="source" value={item.source ?? ""} />
-                        <input type="hidden" name="score" value={String(item.score ?? 0)} />
-                        <input type="hidden" name="keyword" value={item.keyword ?? ""} />
-                        <input type="hidden" name="scopeKeyword" value={scope.keyword} />
-                        {scope.profile ? (
+                        {item.title}
+                      </a>
+                      <span className="idea-meta">
+                        <b className="idea-format">{tr(lang, FORMATS[index % FORMATS.length])}</b>
+                        {" · "}
+                        {sourceLabel(item.source)}
+                        {Number(item.score)
+                          ? ` · ${Number(item.score).toLocaleString("en-US")} reach`
+                          : ""}
+                      </span>
+                    </div>
+                    {canGenerate || preview ? (
+                      <details className="compact-disclosure idea-generate">
+                        <summary>{tr(lang, "สร้างคอนเทนต์จากรายการนี้")}</summary>
+                        <ProcessForm
+                          className="record-actions idea-actions"
+                          action={preview ? undefined : generateContentAction}
+                          title="กำลังสร้างคอนเทนต์…"
+                          subtitle="กำลังร่างคอนเทนต์ตามสไตล์และรูปแบบที่เลือก"
+                        >
+                          {!preview && <small>{lang === "th" ? "ใช้โควตา AI ของเซิร์ฟเวอร์ 1 ครั้ง" : "Uses one server AI credit."}</small>}
+                          {" "}
                           <input
                             type="hidden"
-                            name="scopeProfile"
-                            value={String(scope.profile.id ?? scope.profile.name)}
+                            name="itemId"
+                            value={item.id ?? item.url ?? item.title}
                           />
-                        ) : null}
-                        <input type="hidden" name="scopeDays" value={String(scope.days)} />
-                        <select
-                          name="style"
-                          aria-label={tr(lang, "สไตล์")}
-                          disabled={preview}
-                          defaultValue={
-                            selected?.itemId === (item.id ?? item.url ?? item.title)
-                              ? selected.style
-                              : "casual"
-                          }
-                        >
-                          {CONTENT_STYLES.map((style) => (
-                            <option key={style} value={style}>
-                              {tr(lang, STYLE_LABEL[style])}
-                            </option>
-                          ))}
-                        </select>
-                        <select
-                          name="format"
-                          aria-label={tr(lang, "รูปแบบ")}
-                          disabled={preview}
-                          defaultValue={
-                            selected?.itemId === (item.id ?? item.url ?? item.title)
-                              ? selected.format
-                              : CONTENT_FORMATS[0]
-                          }
-                        >
-                          {CONTENT_FORMATS.map((format) => (
-                            <option key={format} value={format}>
-                              {tr(lang, format)}
-                            </option>
-                          ))}
-                        </select>
-                        <SubmitButton
-                          disabled={preview}
-                          className="btn btn-ghost btn-sm"
-                          pendingTh="กำลังสร้าง…"
-                        >
-                          <T th="สร้างคอนเทนต์" />
-                        </SubmitButton>
-                      </ProcessForm>
-                    </details>
-                  ) : (
-                    <span className="chart-note">
-                      <T th="ต้องเป็น Editor ขึ้นไปจึงจะสร้างคอนเทนต์ AI ได้" />
-                    </span>
-                  )}
-                </li>
-              ))}
-            </ul>
+                          <input type="hidden" name="title" value={item.title ?? ""} />
+                          <input type="hidden" name="url" value={item.url ?? ""} />
+                          <input type="hidden" name="source" value={item.source ?? ""} />
+                          <input type="hidden" name="score" value={String(item.score ?? 0)} />
+                          <input type="hidden" name="keyword" value={item.keyword ?? ""} />
+                          <input type="hidden" name="scopeKeyword" value={scope.keyword} />
+                          {scope.profile ? (
+                            <input
+                              type="hidden"
+                              name="scopeProfile"
+                              value={String(scope.profile.id ?? scope.profile.name)}
+                            />
+                          ) : null}
+                          <input type="hidden" name="scopeDays" value={String(scope.days)} />
+                          <select
+                            name="style"
+                            aria-label={tr(lang, "สไตล์")}
+                            disabled={preview}
+                            defaultValue={
+                              selected?.itemId === (item.id ?? item.url ?? item.title)
+                                ? selected.style
+                                : "casual"
+                            }
+                          >
+                            {CONTENT_STYLES.map((style) => (
+                              <option key={style} value={style}>
+                                {tr(lang, STYLE_LABEL[style])}
+                              </option>
+                            ))}
+                          </select>
+                          <select
+                            name="format"
+                            aria-label={tr(lang, "รูปแบบ")}
+                            disabled={preview}
+                            defaultValue={
+                              selected?.itemId === (item.id ?? item.url ?? item.title)
+                                ? selected.format
+                                : CONTENT_FORMATS[0]
+                            }
+                          >
+                            {CONTENT_FORMATS.map((format) => (
+                              <option key={format} value={format}>
+                                {tr(lang, format)}
+                              </option>
+                            ))}
+                          </select>
+                          <SubmitButton
+                            disabled={preview}
+                            className="btn btn-ghost btn-sm"
+                            pendingTh="กำลังสร้าง…"
+                          >
+                            <T th="สร้างคอนเทนต์" />
+                          </SubmitButton>
+                        </ProcessForm>
+                      </details>
+                    ) : (
+                      <span className="chart-note">
+                        <T th="ต้องเป็น Editor ขึ้นไปจึงจะสร้างคอนเทนต์ AI ได้" />
+                      </span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))
+        ) : (
+          <div className="card">
+            <div className="empty">
+              <T th="ยังไม่มีไอเดียในขอบเขตนี้ — เก็บข้อมูลหรือเปลี่ยนช่วงเวลา" />
+            </div>
           </div>
-        ))
-      ) : (
-        <div className="card">
-          <div className="empty">
-            <T th="ยังไม่มีไอเดียในขอบเขตนี้ — เก็บข้อมูลหรือเปลี่ยนช่วงเวลา" />
-          </div>
-        </div>
-      )}
+        )}
+      </div>
     </section>
   );
 }

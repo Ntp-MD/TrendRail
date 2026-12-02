@@ -241,6 +241,10 @@ test("latest read is workspace-scoped, newest first and treats malformed rows as
   );
   assert.ok(calls.limits.includes(1));
 
+  const savedTopic = "Google Ads | SME | Thailand | itopplus.com";
+  const stored = loadStore({ latest: { result: payload, request: { topic: savedTopic } } });
+  assert.deepEqual(await stored.store.readLatestMarketBriefRun("ws-1"), { ...payload, publicTopic: savedTopic });
+
   const malformed = loadStore({ latest: { result: { status: "found", name: "Old" } } });
   assert.equal(await malformed.store.readLatestMarketBriefRun("ws-1"), null);
 

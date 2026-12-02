@@ -1,5 +1,6 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { readBusinessProfileResult } from "@/lib/ai/store";
 import { collectReachWeb } from "@/lib/collect/agent-reach";
 import { collectGnews } from "@/lib/collect/sources";
@@ -13,8 +14,9 @@ import {
 import { getIntegrationSettings } from "@/lib/integrations/settings";
 import { assertWritable } from "@/lib/variant";
 import { activeWorkspaceId, requireWorkspacePermission } from "@/lib/workspaces/scoped";
+import { corroborateMarketDiscovery } from "./market-candidates";
 import { compareMarketRuns } from "./market-compare";
-import { buildMarketPlan } from "./market-plan";
+import { buildMarketPlan, marketTopicParts } from "./market-plan";
 import { type MarketEvidence, runMarketPlan } from "./market-run";
 
 const REQUEST_KEY = /^[A-Za-z0-9:_-]{16,128}$/;
@@ -121,32 +123,58 @@ export async function checkMarketSources(
           author: finding.author,
           observedAt: finding.observedAt,
           query: previousQuestions.get(finding.questionId),
+          corroboration: finding.corroboration,
         }))
       : [];
-    const run = await runMarketPlan({
+    const search = async (source: "web" | "gnews", query: string): Promise<MarketEvidence[]> => {
+      const batch =
+        source === "gnews" ? await collectGnews(query, 30) : await collectReachWeb(query);
+      if (batch.errors.length) throw new Error(batch.errors.join(", "));
+      const observedAt = new Date().toISOString();
+      return batch.items.map(({ url, title, body, published, source, author }) => ({
+        url,
+        title,
+        body,
+        published,
+        source,
+        author,
+        observedAt,
+      }));
+    };
+    const topicParts = marketTopicParts(publicTopic);
+    let discoveryOffer = profile?.products;
+    if (publicTopic.trim()) {
+      const firstRun = !profile?.products || !profile.audience || !profile.market;
+      const structured = topicParts.length === 3 || topicParts.length === 4;
+      discoveryOffer =
+        structured || (firstRun && topicParts.length === 1) ? topicParts[0] : undefined;
+    }
+    const baseRun = await runMarketPlan({
       plan,
+      discoveryOffer,
       goals: profile?.goals ? [profile.goals] : [],
       recentEvidence,
       authorize,
-      search: async (source, query) => {
-        const batch =
-          source === "gnews" ? await collectGnews(query, 30) : await collectReachWeb(query);
-        if (batch.errors.length) throw new Error(batch.errors.join(", "));
-        const observedAt = new Date().toISOString();
-        return batch.items.map(
-          (item): MarketEvidence => ({
-            url: item.url,
-            title: item.title,
-            body: item.body,
-            published: item.published,
-            source: item.source,
-            author: item.author,
-            observedAt,
-          }),
-        );
-      },
+      search,
     });
-    const hadFailure = run.attempts.some((attempt) => attempt.outcome === "failed");
+    const hadFailure = baseRun.attempts.some((attempt) => attempt.outcome === "failed");
+    const run =
+      enabled.has("web") && competitorRecords.status !== "error"
+        ? await corroborateMarketDiscovery({
+            plan,
+            run: baseRun,
+            profile,
+            topic: publicTopic,
+            knownUrls:
+              competitorRecords.status === "ok"
+                ? competitorRecords.value
+                    .filter((record) => record.workspaceId === workspace)
+                    .flatMap((record) => record.urls)
+                : [],
+            authorize,
+            search: (query) => search("web", query),
+          })
+        : baseRun;
     const status = hadFailure
       ? "failed"
       : run.findings.length
@@ -174,6 +202,7 @@ export async function checkMarketSources(
         gaps: [...new Set([...result.gaps, "save-failed"])],
       };
     }
+    revalidatePath("/live");
     return result;
   } catch (error) {
     const failed: MarketBriefResult = {

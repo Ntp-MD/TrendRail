@@ -55,60 +55,62 @@ export default async function ArchivePage({
         <T th="คลังเก็บ" />
       </h2>
       <div className="card table-panel">
-        <div className="card-head">
-          <h3>
-            <T th="รายการในคลัง" /> ({data.total.toLocaleString("en-US")})
-          </h3>
-          <span className="chart-note">
-            {source ? sourceLabel(source) : tr(lang, "เก็บไว้ดูภายหลัง")}
-            {q ? ` · ${trTemplate(lang, "ค้นหา “{q}”", { q })}` : ""}
-          </span>
-        </div>
-        {/* next/form: archive filter submits as a client navigation after hydration; native
-            GET without JS. Query names, hidden source and reset behavior are unchanged. */}
-        <Form className="items-filters" action="/live/archive">
-          <label>
-            <T th="ค้นหา" />
-            <input
-              type="search"
-              name="q"
-              defaultValue={q}
-              placeholder={tr(lang, "กรองหัวข้อ/แหล่งข่าว…")}
-            />
-          </label>
-          {source ? <input type="hidden" name="source" value={source} /> : null}
-          <button className="btn btn-primary" type="submit">
-            <T th="กรอง" />
-          </button>
-          <Link className="btn btn-ghost" href={href({ q: "", page: 1 })}>
-            <T th="รีเซ็ต" />
-          </Link>
-        </Form>
-        <div
-          className="tbl-tabs"
-          role="tablist"
-          aria-label={tr(lang, "คลังเก็บตามแหล่งข่าว")}
-        >
-          <Link
-            href={href({ source: "", page: 1 })}
-            className={source ? "" : "active"}
-            role="tab"
-            aria-selected={!source}
-          >
-            {trTemplate(lang, "ทั้งหมด {count}", { count: String(counts.total) })}
-          </Link>
-          {tabs.map(([item, count]) => (
-            <Link
-              key={item}
-              href={href({ source: item, page: 1 })}
-              className={source === item ? "active" : ""}
-              role="tab"
-              aria-selected={source === item}
-            >
-              {sourceLabel(item)} {count}
+        <header className="library-toolbar">
+          <div className="card-head">
+            <h3>
+              <T th="รายการในคลัง" /> ({data.total.toLocaleString("en-US")})
+            </h3>
+            <span className="chart-note">
+              {source ? sourceLabel(source) : tr(lang, "เก็บไว้ดูภายหลัง")}
+              {q ? ` · ${trTemplate(lang, "ค้นหา “{q}”", { q })}` : ""}
+            </span>
+          </div>
+          {/* next/form: archive filter submits as a client navigation after hydration; native
+              GET without JS. Query names, hidden source and reset behavior are unchanged. */}
+          <Form className="items-filters" action="/live/archive">
+            <label>
+              <T th="ค้นหา" />
+              <input
+                type="search"
+                name="q"
+                defaultValue={q}
+                placeholder={tr(lang, "กรองหัวข้อ/แหล่งข่าว…")}
+              />
+            </label>
+            {source ? <input type="hidden" name="source" value={source} /> : null}
+            <button className="btn btn-primary" type="submit">
+              <T th="กรอง" />
+            </button>
+            <Link className="btn btn-ghost" href={href({ q: "", page: 1 })}>
+              <T th="รีเซ็ต" />
             </Link>
-          ))}
-        </div>
+          </Form>
+          <div
+            className="tbl-tabs"
+            role="tablist"
+            aria-label={tr(lang, "คลังเก็บตามแหล่งข่าว")}
+          >
+            <Link
+              href={href({ source: "", page: 1 })}
+              className={source ? "" : "active"}
+              role="tab"
+              aria-selected={!source}
+            >
+              {trTemplate(lang, "ทั้งหมด {count}", { count: String(counts.total) })}
+            </Link>
+            {tabs.map(([item, count]) => (
+              <Link
+                key={item}
+                href={href({ source: item, page: 1 })}
+                className={source === item ? "active" : ""}
+                role="tab"
+                aria-selected={source === item}
+              >
+                {sourceLabel(item)} {count}
+              </Link>
+            ))}
+          </div>
+        </header>
         <div className="tbl-scroll">
           {data.items.length ? (
             <ItemRows

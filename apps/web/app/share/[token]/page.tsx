@@ -54,21 +54,23 @@ function Unavailable({ lang, expired }: { lang: Lang; expired: boolean }) {
           <BrandLogo />
         </Link>
         <section className="card notice-card">
-          <span className="notice-icon" aria-hidden="true">
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              aria-hidden="true"
-              focusable="false"
-            >
-              <path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.5 1.5" />
-              <path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7L12 19" />
-            </svg>
-          </span>
-          <span className="notice-eyebrow">Client share</span>
-          <h1 className="notice-title">{tr(lang, "ลิงก์นี้ใช้งานไม่ได้")}</h1>
+          <header className="notice-heading">
+            <span className="notice-icon" aria-hidden="true">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                aria-hidden="true"
+                focusable="false"
+              >
+                <path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.5 1.5" />
+                <path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7L12 19" />
+              </svg>
+            </span>
+            <span className="notice-eyebrow">Client share</span>
+            <h1 className="notice-title">{tr(lang, "ลิงก์นี้ใช้งานไม่ได้")}</h1>
+          </header>
           <p className="notice-copy">
             {tr(
               lang,
@@ -153,83 +155,85 @@ export default async function WorkspaceSharePage({
           </div>
         </section>
 
-        <section className="client-card">
-          <div className="client-card-head">
-            <h2>{tr(lang, "ไฮไลต์ที่ควรรู้")}</h2>
-            <span>
-              {featured.length} / {data.total.toLocaleString("en-US")}
-            </span>
-          </div>
-          {featured.length ? (
-            <ol className="client-list">
-              {featured.map((item) => (
-                <li key={item.id ?? item.url}>
-                  <a href={item.url} target="_blank" rel="noopener noreferrer">
-                    {item.title}
-                  </a>
-                  <span>
-                    {sourceLabel(item.source)}
-                    {item.author ? ` · ${item.author}` : ""} · {reach(item)}
-                    {item.published ? ` · ${thaiDate(item.published, lang)}` : ""}
-                  </span>
-                </li>
-              ))}
-            </ol>
-          ) : (
-            <p className="client-empty">{tr(lang, "ยังไม่มีรายการในช่วงนี้")}</p>
-          )}
-        </section>
-
-        <div className="client-columns">
+        <div className="client-report">
           <section className="client-card">
             <div className="client-card-head">
-              <h2>{tr(lang, "คำที่พูดถึง")}</h2>
+              <h2>{tr(lang, "ไฮไลต์ที่ควรรู้")}</h2>
+              <span>
+                {featured.length} / {data.total.toLocaleString("en-US")}
+              </span>
             </div>
-            <div className="client-terms">
-              {data.topTerms.length ? (
-                data.topTerms.map(([word, count]) => (
-                  <span className="client-term" key={word}>
-                    {word} <b>{count}</b>
-                  </span>
-                ))
-              ) : (
-                <p className="client-empty">{tr(lang, "ยังไม่มีคำที่พบบ่อย")}</p>
-              )}
-            </div>
-          </section>
-          <section className="client-card">
-            <div className="client-card-head">
-              <h2>{tr(lang, "ไอเดียที่ต่อยอดได้")}</h2>
-            </div>
-            <ul className="client-list client-list-compact">
-              {ideas.length ? (
-                ideas.map((item, index) => (
+            {featured.length ? (
+              <ol className="client-list">
+                {featured.map((item) => (
                   <li key={item.id ?? item.url}>
                     <a href={item.url} target="_blank" rel="noopener noreferrer">
                       {item.title}
                     </a>
                     <span>
-                      {tr(lang, FORMATS[index % FORMATS.length])} · {sourceLabel(item.source)}
+                      {sourceLabel(item.source)}
+                      {item.author ? ` · ${item.author}` : ""} · {reach(item)}
+                      {item.published ? ` · ${thaiDate(item.published, lang)}` : ""}
                     </span>
                   </li>
-                ))
-              ) : (
-                <li className="client-empty">{tr(lang, "ยังไม่มีไอเดียในช่วงนี้")}</li>
-              )}
-            </ul>
+                ))}
+              </ol>
+            ) : (
+              <p className="client-empty">{tr(lang, "ยังไม่มีรายการในช่วงนี้")}</p>
+            )}
           </section>
+
+          <div className="client-columns">
+            <section className="client-card">
+              <div className="client-card-head">
+                <h2>{tr(lang, "คำที่พูดถึง")}</h2>
+              </div>
+              <div className="client-terms">
+                {data.topTerms.length ? (
+                  data.topTerms.map(([word, count]) => (
+                    <span className="client-term" key={word}>
+                      {word} <b>{count}</b>
+                    </span>
+                  ))
+                ) : (
+                  <p className="client-empty">{tr(lang, "ยังไม่มีคำที่พบบ่อย")}</p>
+                )}
+              </div>
+            </section>
+            <section className="client-card">
+              <div className="client-card-head">
+                <h2>{tr(lang, "ไอเดียที่ต่อยอดได้")}</h2>
+              </div>
+              <ul className="client-list client-list-compact">
+                {ideas.length ? (
+                  ideas.map((item, index) => (
+                    <li key={item.id ?? item.url}>
+                      <a href={item.url} target="_blank" rel="noopener noreferrer">
+                        {item.title}
+                      </a>
+                      <span>
+                        {tr(lang, FORMATS[index % FORMATS.length])} · {sourceLabel(item.source)}
+                      </span>
+                    </li>
+                  ))
+                ) : (
+                  <li className="client-empty">{tr(lang, "ยังไม่มีไอเดียในช่วงนี้")}</li>
+                )}
+              </ul>
+            </section>
+          </div>
+
+          {share.allowDownloads ? (
+            <p className="client-empty">
+              <a href={`/api/share/${token}/export`}>{tr(lang, "ดาวน์โหลด CSV")}</a>
+            </p>
+          ) : null}
+
+          <footer className="client-footer">
+            <span>{tr(lang, "ข้อมูลจากการเก็บแบบ manual · read-only share link")}</span>
+            <a href="/privacy">{tr(lang, "ความเป็นส่วนตัวและคุกกี้")}</a>
+          </footer>
         </div>
-
-        {share.allowDownloads ? (
-          <p className="client-empty">
-            <a href={`/api/share/${token}/export`}>{tr(lang, "ดาวน์โหลด CSV")}</a>
-          </p>
-        ) : null}
-
-        <footer className="client-footer">
-          <span>{tr(lang, "ข้อมูลจากการเก็บแบบ manual · read-only share link")}</span>
-          <a href="/privacy">{tr(lang, "ความเป็นส่วนตัวและคุกกี้")}</a>
-        </footer>
       </main>
     </>
   );

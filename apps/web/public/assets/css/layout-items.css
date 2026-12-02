@@ -1,14 +1,25 @@
 /* Scoped styles for item list, filters, tools menu, and archive/ads/trash tables. */
 @layer scoped {
+.library-toolbar { display: grid; gap: var(--gap-group); padding: var(--space-3); background: var(--panel-2); border-radius: var(--radius-md); }
+.library-toolbar > * { min-width: 0; }
+.source-counts { display: flex; flex-wrap: wrap; gap: var(--space-4); }
+.source-counts div { display: grid; gap: var(--space-1); }
+.source-counts dt { color: var(--muted); font-size: var(--fs-meta); }
+.source-counts dd { margin: 0; font-size: var(--fs-lg); font-weight: 700; font-variant-numeric: tabular-nums; }
+@media (min-width: 1181px) {
+  .item-detail-editor { display: grid; grid-template-columns: minmax(180px,.7fr) minmax(0,2fr); align-items: start; }
+  .item-detail-editor .card-head { display: grid; }
+}
+
 #page-items .tbl-scroll table { table-layout: fixed; width: 100%; min-width: 940px; }
 #page-items .tbl-scroll .sel-cell { width: 34px; }
-#page-items .tbl-scroll .col-source { width: 136px; }
+#page-items .tbl-scroll .col-source { width: 124px; }
 #page-items .tbl-scroll .col-metric { width: 126px; }
 #page-items .tbl-scroll .col-signal { width: 92px; }
-#page-items .tbl-scroll .col-link { width: 84px; }
-#page-items .tbl-scroll .col-actions { width: 196px; }
-#page-items .tbl-scroll .col-title { overflow: hidden; }
-#page-items .tbl-scroll .row-title { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#page-items .tbl-scroll .col-link { width: 74px; }
+#page-items .tbl-scroll .col-actions { width: 218px; }
+#page-items .tbl-scroll .col-title { overflow: hidden; min-width: 0; }
+#page-items .tbl-scroll .row-title { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; text-overflow: ellipsis; white-space: normal; overflow-wrap: anywhere; line-height: 1.5; }
 #page-items .row-metric-inline { display: none; }
 #page-items .row-title:target { scroll-margin-block: 5rem; }
 #page-items .row-title:target:focus { box-shadow: inset 0 0 0 2px var(--link); }
@@ -23,13 +34,16 @@
   grid-template-columns: max-content minmax(0, 1fr);
   gap: var(--space-1) var(--space-3);
   padding: var(--space-2);
+  border-radius: var(--radius-btn);
   background: var(--panel-2);
+  box-shadow: var(--glass-inset-shadow);
   white-space: normal;
 }
 #page-items .item-details dt { color: var(--muted); }
 #page-items .item-details dd { overflow-wrap: anywhere; }
 #page-items .col-title:has(.item-details[open]) .row-title { display: block; white-space: normal; overflow-wrap: anywhere; }
-#page-items .items-filters { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--space-2) var(--space-3); }
+#page-items .items-filters { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--space-2) var(--space-3); }
+#page-items .items-filters > label:first-child { max-width: none; }
 #page-items .items-filters .filter-actions {
   grid-column: 1 / -1;
   display: flex;
@@ -55,7 +69,7 @@
 #page-items .items-add > summary::-webkit-details-marker, #page-items .items-tools > summary::-webkit-details-marker { display: none; }
 #page-items .items-add[open] { flex-basis: 100%; display: flex; flex-direction: column; gap: var(--gap-card); }
 #page-items .items-tools { position: relative; }
-#page-items .items-tools[open] > summary { background: var(--panel-2); }
+#page-items .items-tools[open] > summary { background: var(--panel-2); box-shadow: var(--glass-inset-shadow); }
 #page-items .items-tools[open] > summary > [aria-hidden] { transform: rotate(180deg); }
 #page-items .items-add > summary::after, #page-items .analysis-panel > summary::after { content: "▾"; }
 #page-items .items-add[open] > summary::after, #page-items .analysis-panel[open] > summary::after { transform: rotate(180deg); }
@@ -73,8 +87,10 @@
   overflow: auto;
   padding: var(--space-3);
   border-radius: var(--radius-toast);
-  background: var(--panel);
-  box-shadow: var(--shadow-lg);
+  background: color-mix(in srgb, var(--panel) 88%, var(--bg));
+  box-shadow: var(--shadow-glass,var(--shadow-lg));
+  -webkit-backdrop-filter: blur(var(--glass-blur-strong)) saturate(175%);
+  backdrop-filter: blur(var(--glass-blur-strong)) saturate(175%);
 }
 #page-items .items-tools-panel .btn { width: 100%; justify-content: flex-start; }
 #page-items .items-tools-panel .analysis-panel { margin: 0; padding-top: var(--space-2); }

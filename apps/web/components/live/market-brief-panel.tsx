@@ -118,6 +118,14 @@ function gapInfo(gap: string, th: boolean): { text: string; href?: string } {
           "This brief could not be saved; reloading may lose these findings.",
         ),
       };
+    case "competitor-evidence-unavailable":
+      return {
+        text: label(
+          th,
+          "ตรวจหลักฐานคู่แข่งเพิ่มเติมไม่ได้",
+          "Additional competitor evidence could not be checked.",
+        ),
+      };
     default:
       if (gap.startsWith("source-failed:")) {
         const source = sourceLabel(gap.slice("source-failed:".length));
@@ -270,7 +278,11 @@ export function MarketBriefPanel({
                     <span className="pill pill-blue">{label(th, "อัปเดต", "Updated")}</span>
                   </p>
                 ) : null}
-                {finding.body ? <p>{finding.body}</p> : null}
+                {finding.body ? (
+                  <p>
+                    {finding.body.length > 320 ? `${finding.body.slice(0, 320)}…` : finding.body}
+                  </p>
+                ) : null}
                 <p>
                   <strong>{label(th, "ทำไมต้องสนใจ", "Why it matters")}:</strong>{" "}
                   {whyLabel(finding.why, th)}

@@ -10,7 +10,8 @@ import { MarketBrief } from "@/components/live/market-brief";
 import { MarketBriefPreview } from "@/components/live/market-brief-preview";
 import { MarketCheck } from "@/components/live/market-check";
 import { NewSinceVisit } from "@/components/live/new-since";
-import { OverviewBrief } from "@/components/live/overview-brief";
+import { Onboarding } from "@/components/live/onboarding";
+import { OverviewBrief, OverviewSources, OverviewStory } from "@/components/live/overview-brief";
 import { ProcessForm } from "@/components/live/process-form";
 import { SubmitButton } from "@/components/submit-button";
 import { isDeviceAgentEnabled } from "@/lib/agent/config";
@@ -25,8 +26,8 @@ import {
   getConclusion,
   getSwotWithMeta,
 } from "@/lib/ai/store";
-import { discoverMarketCandidates } from "@/lib/analysis/market-candidates";
-import { buildMarketPlan } from "@/lib/analysis/market-plan";
+import { competitorTarget, discoverMarketCandidates } from "@/lib/analysis/market-candidates";
+import { buildMarketPlan, marketScopeKey } from "@/lib/analysis/market-plan";
 import { readCompetitorUrlTargets } from "@/lib/data/competitor-url-pilot";
 import { readCompetitorsResult } from "@/lib/data/competitors";
 import { isDeviceOnline } from "@/lib/data/jobs";
@@ -83,6 +84,7 @@ export default async function OverviewPage({
     days?: string;
     platform?: string;
     error?: string;
+    "get-started"?: string;
   }>;
 }) {
   const sp = await searchParams;
@@ -237,7 +239,13 @@ export default async function OverviewPage({
     enabled: enabledMarketSources,
   });
   const marketScopeChanged = Boolean(
-    latestMarketBrief && latestMarketBrief.scopeKey !== marketPlan.scopeKey,
+    latestMarketBrief &&
+      latestMarketBrief.scopeKey !==
+        marketScopeKey({
+          profile: businessProfile,
+          enabled: enabledMarketSources,
+          publicTopic: latestMarketBrief.publicTopic,
+        }),
   );
   const marketDecisions =
     workspaceId && !preview ? await readMarketCandidateDecisions(workspaceId) : new Map();
@@ -247,22 +255,25 @@ export default async function OverviewPage({
           .filter((record) => record.workspaceId === workspaceId)
           .flatMap((record) => record.urls)
       : [];
-  const marketCandidates = latestMarketBrief
-    ? discoverMarketCandidates({
-        plan: {
-          scopeKey: latestMarketBrief.scopeKey,
-          questions: latestMarketBrief.plan.questions,
-          gaps: latestMarketBrief.plan.gaps,
-        },
-        run: {
-          questions: latestMarketBrief.questions,
-          attempts: latestMarketBrief.attempts,
-          findings: latestMarketBrief.findings,
-          gaps: latestMarketBrief.gaps,
-        },
-        knownUrls: knownMarketUrls,
-      }).filter((candidate) => !marketDecisions.has(candidate.key))
-    : [];
+  const marketCandidates =
+    latestMarketBrief && !marketScopeChanged && competitorRecords.status !== "error"
+      ? discoverMarketCandidates({
+          plan: {
+            scopeKey: latestMarketBrief.scopeKey,
+            questions: latestMarketBrief.plan.questions,
+            gaps: latestMarketBrief.plan.gaps,
+          },
+          run: {
+            questions: latestMarketBrief.questions,
+            attempts: latestMarketBrief.attempts,
+            findings: latestMarketBrief.findings,
+            gaps: latestMarketBrief.gaps,
+          },
+          knownUrls: knownMarketUrls,
+          profile: businessProfile,
+          topic: latestMarketBrief.publicTopic,
+        }).filter((candidate) => !marketDecisions.has(candidate.key))
+      : [];
   const canDecideMarket =
     writable &&
     (!workspaceContext.enabled ||
@@ -363,104 +374,118 @@ export default async function OverviewPage({
       <h2 className="visually-hidden">
         <T th="ภาพรวม" />
       </h2>
-      {preview && <MarketBriefPreview th={lang === "th"} />}
-      {workspaceId && (
-        <MarketCheck
-          key={workspaceId}
-          workspace={workspaceId}
-          profile={businessProfile}
-          latest={latestMarketBrief}
-          plannedQuestions={canCollect ? marketPlan.questions : []}
-          candidates={canDecideMarket && !marketScopeChanged ? marketCandidates : []}
-          canRun={canCollect}
-          canDecide={canDecideMarket}
-          scopeChanged={marketScopeChanged}
-          th={lang === "th"}
+      {preview && sp["get-started"] === "1" && <Onboarding accountId="mockup-get-started" canRun />}
+      <div className="overview-lead">
+        <OverviewStory
+          latest={latest[0]}
+          sampled={Boolean(data.sampled)}
+          scoped={Boolean(q || scope.profile || days)}
+          collect={canCollect || preview}
+          lang={lang}
         />
-      )}
-      {workspaceId && pilotTargets && confirmedMarketCompetitors.length > 0 && (
-        <CompetitorUrlPilot
-          key={workspaceId}
-          workspaceId={workspaceId}
-          competitors={confirmedMarketCompetitors.map(({ id, name }) => ({ id, name }))}
-          targets={pilotTargets.filter((target) =>
-            confirmedMarketCompetitors.some((competitor) => competitor.id === target.competitorId),
-          )}
-          canRun={canCollect}
-          scheduleAvailable={dailyCompetitorChecksAvailable()}
-          th={lang === "th"}
+        <OverviewBrief
+          data={data}
+          sources={sources}
+          itemsHref={itemsHref}
+          filters={`${scope.keyword || scope.profile?.name || tr(lang, "ทุกคีย์เวิร์ด")} · ${days ? trTemplate(lang, "{count} วัน", { count: String(days) }) : tr(lang, "ทุกช่วงเวลา")}`}
+          collect={canCollect || preview}
+          businessProfile={businessProfile}
+          preview={preview}
+          lang={lang}
         />
-      )}
-      {(preview || workspaceId) && businessProfile && (
-        <MarketBrief
-          products={businessProfile.products}
-          audience={businessProfile.audience}
-          items={data.items}
-          th={lang === "th"}
-        />
-      )}
-      <OverviewBrief
-        data={data}
-        latest={latest[0]}
-        sources={sources}
-        itemsHref={itemsHref}
-        filters={`${scope.keyword || scope.profile?.name || tr(lang, "ทุกคีย์เวิร์ด")} · ${days ? trTemplate(lang, "{count} วัน", { count: String(days) }) : tr(lang, "ทุกช่วงเวลา")}`}
-        scoped={Boolean(q || scope.profile || days)}
-        collect={canCollect || preview}
-        businessProfile={businessProfile}
-        preview={preview}
-        lang={lang}
-      />
-      {!data.total && controls}
-
+      </div>
       <div className="bottom overview-content">
-        <div className="card table-panel overview-featured" id="overview-featured">
-          <div className="tbl-head">
-            <h3>
-              {tr(lang, "รายการเด่น")} ({top.length} / {data.total.toLocaleString("en-US")}
-              {data.sampled ? ` · ${tr(lang, "ตัวอย่าง")}` : ""})
-            </h3>
-            <nav className="tbl-tabs" aria-label={tr(lang, "รายการเด่น")}>
-              <Link
-                href={platformHref("all")}
-                className={platform === "all" ? "active" : ""}
-                aria-current={platform === "all" ? "page" : undefined}
-              >
-                <T th="ทั้งหมด" />
-              </Link>
-              {sources.map(([source]) => (
+        <div className="overview-desk">
+          {!data.total && controls}
+          <div className="card table-panel overview-featured" id="overview-featured">
+            <div className="tbl-head">
+              <h3>
+                {tr(lang, "รายการเด่น")} ({top.length} / {data.total.toLocaleString("en-US")}
+                {data.sampled ? ` · ${tr(lang, "ตัวอย่าง")}` : ""})
+              </h3>
+              <nav className="tbl-tabs" aria-label={tr(lang, "รายการเด่น")}>
                 <Link
-                  key={source}
-                  href={platformHref(source)}
-                  className={platform === source ? "active" : ""}
-                  aria-current={platform === source ? "page" : undefined}
+                  href={platformHref("all")}
+                  className={platform === "all" ? "active" : ""}
+                  aria-current={platform === "all" ? "page" : undefined}
                 >
-                  {sourceLabel(source)}
+                  <T th="ทั้งหมด" />
                 </Link>
-              ))}
-            </nav>
-            <Link
-              href={researchItemsHref(scope.params, {
-                source: platform === "all" ? "" : platform,
-                sort: "score",
-                dir: "desc",
-              })}
-              className="btn btn-ghost btn-sm"
-            >
-              <T th="ดูทั้งหมด →" />
-            </Link>
+                {sources.map(([source]) => (
+                  <Link
+                    key={source}
+                    href={platformHref(source)}
+                    className={platform === source ? "active" : ""}
+                    aria-current={platform === source ? "page" : undefined}
+                  >
+                    {sourceLabel(source)}
+                  </Link>
+                ))}
+              </nav>
+              <Link
+                href={researchItemsHref(scope.params, {
+                  source: platform === "all" ? "" : platform,
+                  sort: "score",
+                  dir: "desc",
+                })}
+                className="btn btn-ghost btn-sm"
+              >
+                <T th="ดูทั้งหมด →" />
+              </Link>
+            </div>
+            <div className="tbl-scroll">
+              {top.length ? (
+                <ItemRows items={top} withSignal={false} lang={lang} />
+              ) : (
+                <div className="empty">
+                  <T th="ยังไม่มีข้อมูลในขอบเขตนี้ — ลองขยายช่วงเวลาหรือล้างตัวกรอง" />
+                </div>
+              )}
+            </div>
           </div>
-          <div className="tbl-scroll">
-            {top.length ? (
-              <ItemRows items={top} withSignal={false} lang={lang} />
-            ) : (
-              <div className="empty">
-                <T th="ยังไม่มีข้อมูลในขอบเขตนี้ — ลองขยายช่วงเวลาหรือล้างตัวกรอง" />
-              </div>
-            )}
-          </div>
+          {preview && <MarketBriefPreview th={lang === "th"} />}
+          {workspaceId && (
+            <MarketCheck
+              key={workspaceId}
+              workspace={workspaceId}
+              profile={businessProfile}
+              latest={latestMarketBrief}
+              plannedQuestions={canCollect ? marketPlan.questions : []}
+              candidates={canDecideMarket && !marketScopeChanged ? marketCandidates : []}
+              canRun={canCollect}
+              canDecide={canDecideMarket}
+              scopeChanged={marketScopeChanged}
+              targetComplete={Boolean(
+                competitorTarget(businessProfile, latestMarketBrief?.publicTopic),
+              )}
+              webEnabled={enabledMarketSources.has("web")}
+              th={lang === "th"}
+            />
+          )}
+          {workspaceId && pilotTargets && confirmedMarketCompetitors.length > 0 && (
+            <CompetitorUrlPilot
+              key={workspaceId}
+              workspaceId={workspaceId}
+              competitors={confirmedMarketCompetitors.map(({ id, name }) => ({ id, name }))}
+              targets={pilotTargets.filter((target) =>
+                confirmedMarketCompetitors.some((competitor) => competitor.id === target.competitorId),
+              )}
+              canRun={canCollect}
+              scheduleAvailable={dailyCompetitorChecksAvailable()}
+              th={lang === "th"}
+            />
+          )}
+          {(preview || workspaceId) && businessProfile && (
+            <MarketBrief
+              products={businessProfile.products}
+              audience={businessProfile.audience}
+              items={data.items}
+              th={lang === "th"}
+            />
+          )}
         </div>
-        <div className="side-stack">
+        <aside className="side-stack">
+          <OverviewSources data={data} sources={sources} lang={lang} />
           <div className="card">
             <div className="card-head">
               <h3>
@@ -523,7 +548,7 @@ export default async function OverviewPage({
               )}
             </ul>
           </div>
-        </div>
+        </aside>
       </div>
 
       <NewSinceVisit preview={preview} items={slimItems} scopeKey={scopeKey} />

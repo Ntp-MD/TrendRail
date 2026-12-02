@@ -1,5 +1,6 @@
 # dev screenshots, not part of the site
 screenshots/
+apps/web/.impeccable/review/
 
 # runtime caches created by server.py
 /data/

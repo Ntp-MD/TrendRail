@@ -36,14 +36,14 @@ export default async function TrashPage({
     <section className="page active" id="page-trash">
       <h2 className="visually-hidden">Trash</h2>
       <div className="card table-panel">
-        <div className="card-head">
+        <header className="library-toolbar card-head">
           <h3>
             {trTemplate(lang, "{count} รายการ", {
               count: data.total.toLocaleString("en-US"),
             })}
           </h3>
           <span className="chart-note">Restore or delete permanently</span>
-        </div>
+        </header>
         <div className="tbl-scroll tbl-tall">
           {data.items.length ? (
             <ItemRows

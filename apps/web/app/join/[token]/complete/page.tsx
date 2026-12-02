@@ -37,12 +37,14 @@ export default async function CompleteInvitePage({
     return (
       <main className="client-shell">
         <link rel="stylesheet" href="/assets/css/summary.css" />
-        <div className="client-card">
-          <h1>ลิงก์เชิญนี้ใช้ไม่ได้แล้ว</h1>
+        <div className="client-card invite-sheet">
+          <header><h1>ลิงก์เชิญนี้ใช้ไม่ได้แล้ว</h1></header>
+        <div className="invite-body">
           <p className="client-empty">ลิงก์อาจถูกใช้ไปแล้ว หมดอายุ หรือถูกยกเลิก</p>
           <p className="client-empty">
             <Link href="/login">ไปหน้า login</Link>
           </p>
+        </div>
         </div>
       </main>
     );
@@ -53,8 +55,9 @@ export default async function CompleteInvitePage({
   return (
     <main className="client-shell">
       <link rel="stylesheet" href="/assets/css/summary.css" />
-      <div className="client-card">
-        <h1>ยืนยันอีเมลสำเร็จ</h1>
+      <div className="client-card invite-sheet">
+        <header><h1>ยืนยันอีเมลสำเร็จ</h1></header>
+        <div className="invite-body">
         {emailMismatch ? (
           <p className="client-empty">
             ลิงก์นี้ผูกกับ {invite.email} แต่คุณ login ด้วย {user.email}
@@ -100,6 +103,7 @@ export default async function CompleteInvitePage({
         <p className="client-empty">
           <Link href="/login">ไปหน้า login</Link>
         </p>
+        </div>
       </div>
     </main>
   );

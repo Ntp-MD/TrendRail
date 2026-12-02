@@ -1,24 +1,17 @@
-// The sticky sidebar owns an internal scroll container. Live counts, queue badges and
-// async data can change its content while the page is scrolling; opt that scroller out of
-// scroll anchoring and reserve its gutter so the nav icons do not jump vertically.
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
 
-const CSS = path.resolve(__dirname, "..", "..", "apps", "web", "public", "assets", "css", "layout.css");
-const css = fs.readFileSync(CSS, "utf8");
+const css = fs.readFileSync(path.join(__dirname, "../../apps/web/public/assets/css/layout.css"), "utf8");
 
-function rule(selector) {
-  const match = css.match(new RegExp(`${selector}\\s*\\{([^}]*)\\}`));
-  assert.ok(match, `${selector} rule is missing`);
-  return match[1];
-}
-
-test("sidebar opts out of scroll anchoring for its internal scroller", () => {
-  assert.match(rule("\\.sidebar"), /overflow-anchor:\s*none;/);
+test("desktop navigation does not introduce a nested scrolling region", () => {
+  for (const match of css.matchAll(/(?:^|\n)\s*[^{}\n]*\.sidebar(?:\s+\.nav)?\s*\{([^}]*)\}/g)) {
+    assert.doesNotMatch(match[1], /overflow(?:-y)?:\s*(?:auto|scroll)\b/);
+  }
+  assert.match(css, /(?:^|\n)\.sidebar\s*\{[^}]*position:\s*sticky/);
 });
 
-test("sidebar reserves its scrollbar gutter", () => {
-  assert.match(rule("\\.sidebar"), /scrollbar-gutter:\s*stable;/);
+test("short viewports expose the compact navigation", () => {
+  assert.match(css, /@media [^{]*max-height: 719px[^{}]*\{\s*\.sidebar\s*\{\s*display:\s*none;\s*\}\s*\.mobile-nav\s*\{[^}]*display:\s*grid;/);
 });

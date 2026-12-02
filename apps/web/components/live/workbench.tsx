@@ -990,195 +990,6 @@ export function Workbench({
       ) : null}
 
       <div className="analysis-layout">
-        <aside className="analysis-library" id="analysis-library" aria-labelledby="library-title">
-          <div className="analysis-panel-head">
-            <h3 id="library-title">{t("คลังหลักฐาน", "Evidence library")}</h3>
-            <span>{visibleCandidates.length}</span>
-          </div>
-          <div className="analysis-library-tools">
-            <input
-              className="analysis-search"
-              type="search"
-              value={candidateQuery}
-              onChange={(event) => {
-                setCandidateQuery(event.target.value);
-                setCandidateLimit(12);
-              }}
-              placeholder={t("ค้นหาหัวข้อหรือแหล่งข่าว…", "Search titles or sources…")}
-              aria-label={t("ค้นหาคลังข้อมูล", "Search the item library")}
-            />
-            <label>
-              <span className="visually-hidden">{t("กรองตามแหล่งข่าว", "Filter by source")}</span>
-              <select
-                value={candidateSource}
-                onChange={(event) => {
-                  setCandidateSource(event.target.value);
-                  setCandidateLimit(12);
-                }}
-              >
-                <option value="all">{t("ทุกแหล่งข่าว", "All sources")}</option>
-                {candidateSources.map((source) => (
-                  <option key={source} value={source}>
-                    {sourceLabel(source)}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
-          <details className="compact-disclosure analysis-quick-add">
-            <summary>{t("เพิ่มหลักฐานด้วยตนเอง (URL / ข้อความ)", "Add note or URL")}</summary>
-            <div className="analysis-quick-fields">
-              <label>
-                {t("ช่องทาง", "Channel")}
-                <select
-                  value={quickChannel}
-                  onChange={(e) => setQuickChannel(e.target.value)}
-                  disabled={!editable}
-                >
-                  {QUICK_CHANNELS.map((ch) => (
-                    <option key={ch} value={ch}>
-                      {sourceLabel(ch)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                {t("ลิงก์ต้นทาง (ไม่บังคับ)", "Source URL (optional)")}
-                <input
-                  type="url"
-                  value={quickUrl}
-                  onChange={(e) => setQuickUrl(e.target.value)}
-                  disabled={!editable}
-                  placeholder="https://…"
-                />
-              </label>
-              <label>
-                {t("ข้อความ/โปรที่พบ", "Quoted copy or promo")}
-                <textarea
-                  rows={2}
-                  maxLength={500}
-                  value={quickExcerpt}
-                  onChange={(e) => setQuickExcerpt(e.target.value)}
-                  disabled={!editable}
-                  placeholder={t("เช่น ชุดกลางวัน 199 บาท จันทร์-ศุกร์", "e.g. Weekday set 199 baht Mon–Fri")}
-                />
-              </label>
-              <div className="analysis-quick-row">
-                <label>
-                  {t("ราคา/โปร (ไม่บังคับ)", "Offer (optional)")}
-                  <input
-                    type="text"
-                    value={quickOffer}
-                    onChange={(e) => setQuickOffer(e.target.value)}
-                    disabled={!editable}
-                    placeholder={t("199 บาท", "199 baht")}
-                  />
-                </label>
-                <label>
-                  {t("วันที่เผยแพร่", "Published date")}
-                  <input
-                    type="date"
-                    value={quickPublished}
-                    onChange={(e) => setQuickPublished(e.target.value)}
-                    disabled={!editable}
-                  />
-                </label>
-              </div>
-              <button
-                type="button"
-                className="btn btn-ghost btn-sm"
-                disabled={!editable}
-                onClick={onQuickAdd}
-              >
-                {t("เพิ่มเป็นหลักฐาน", "Add to evidence")}
-              </button>
-            </div>
-          </details>
-          <div className="analysis-library-list">
-            {shownCandidates.map((candidate) => (
-              <label key={candidate.id} className="record analysis-pick">
-                <input
-                  type="checkbox"
-                  checked={rows.some((row) => row.snapshotId === candidate.id)}
-                  onChange={() => toggle(candidate)}
-                  disabled={!editable}
-                />
-                <span className="record-main">
-                  <span className="analysis-pick-title">{candidate.title}</span>
-                  <small className="record-meta">
-                    {sourceLabel(candidate.channel)} ·{" "}
-                    {formatEvidenceDate(candidate.publishedAt, candidate.observedAt, lang)}
-                    {candidate.metric && candidate.metric !== "none"
-                      ? ` · ${candidate.score.toLocaleString("en-US")} ${candidate.metric}`
-                      : ""}
-                  </small>
-                </span>
-              </label>
-            ))}
-            {!shownCandidates.length ? (
-              <p className="empty">{t("ไม่พบรายการที่ตรงกับการค้นหา", "No matching items")}</p>
-            ) : null}
-            {visibleCandidates.length > shownCandidates.length ? (
-              <button
-                type="button"
-                className="btn btn-ghost analysis-show-more"
-                onClick={() => setCandidateLimit((limit) => limit + 12)}
-              >
-                {t(
-                  `แสดงเพิ่มอีก ${visibleCandidates.length - shownCandidates.length} รายการ`,
-                  `Show ${visibleCandidates.length - shownCandidates.length} more`,
-                )}
-              </button>
-            ) : null}
-          </div>
-          <div className="selected-evidence-tray">
-            <div className="selected-evidence-head">
-              <h4>{t("หลักฐานที่เลือก", "Selected evidence")}</h4>
-              <span>{rows.length}</span>
-            </div>
-            {rows.length ? (
-              <div className="selected-evidence-list">
-                {rows.map((row) => (
-                  <div className="selected-evidence-item" key={row.snapshotId}>
-                    <button
-                      type="button"
-                      className="selected-evidence-open"
-                      onClick={() => openCompare(row.snapshotId)}
-                    >
-                      <span>{evidenceLabel(row)}</span>
-                      <small>
-                        {sourceLabel(row.channel)} ·{" "}
-                        {formatEvidenceDate(row.publishedAt, row.observedAt, lang)}
-                      </small>
-                    </button>
-                    <button
-                      type="button"
-                      className="selected-evidence-remove"
-                      onClick={() => removeSnapshot(row.snapshotId)}
-                      disabled={!editable}
-                      aria-label={t(`นำออก ${evidenceLabel(row)}`, `Remove ${evidenceLabel(row)}`)}
-                    >
-                      <svg
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                        aria-hidden="true"
-                      >
-                        <path d="m6 6 12 12M18 6 6 18" />
-                      </svg>
-                    </button>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <p className="empty">
-                {t("เลือกรายการจากคลังเพื่อเริ่มเปรียบเทียบ", "Choose library records to begin comparing.")}
-              </p>
-            )}
-          </div>
-        </aside>
-
         <section className="analysis-canvas" id="analysis-canvas" aria-labelledby="canvas-title">
           <div className="analysis-panel-head">
             <h3 id="canvas-title">{t("พื้นที่ทำงาน", "Canvas")}</h3>
@@ -1547,6 +1358,195 @@ export function Workbench({
             </div>
           )}
         </section>
+
+        <aside className="analysis-library" id="analysis-library" aria-labelledby="library-title">
+          <div className="analysis-panel-head">
+            <h3 id="library-title">{t("คลังหลักฐาน", "Evidence library")}</h3>
+            <span>{visibleCandidates.length}</span>
+          </div>
+          <div className="analysis-library-tools">
+            <input
+              className="analysis-search"
+              type="search"
+              value={candidateQuery}
+              onChange={(event) => {
+                setCandidateQuery(event.target.value);
+                setCandidateLimit(12);
+              }}
+              placeholder={t("ค้นหาหัวข้อหรือแหล่งข่าว…", "Search titles or sources…")}
+              aria-label={t("ค้นหาคลังข้อมูล", "Search the item library")}
+            />
+            <label>
+              <span className="visually-hidden">{t("กรองตามแหล่งข่าว", "Filter by source")}</span>
+              <select
+                value={candidateSource}
+                onChange={(event) => {
+                  setCandidateSource(event.target.value);
+                  setCandidateLimit(12);
+                }}
+              >
+                <option value="all">{t("ทุกแหล่งข่าว", "All sources")}</option>
+                {candidateSources.map((source) => (
+                  <option key={source} value={source}>
+                    {sourceLabel(source)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <details className="compact-disclosure analysis-quick-add">
+            <summary>{t("เพิ่มหลักฐานด้วยตนเอง (URL / ข้อความ)", "Add note or URL")}</summary>
+            <div className="analysis-quick-fields">
+              <label>
+                {t("ช่องทาง", "Channel")}
+                <select
+                  value={quickChannel}
+                  onChange={(e) => setQuickChannel(e.target.value)}
+                  disabled={!editable}
+                >
+                  {QUICK_CHANNELS.map((ch) => (
+                    <option key={ch} value={ch}>
+                      {sourceLabel(ch)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                {t("ลิงก์ต้นทาง (ไม่บังคับ)", "Source URL (optional)")}
+                <input
+                  type="url"
+                  value={quickUrl}
+                  onChange={(e) => setQuickUrl(e.target.value)}
+                  disabled={!editable}
+                  placeholder="https://…"
+                />
+              </label>
+              <label>
+                {t("ข้อความ/โปรที่พบ", "Quoted copy or promo")}
+                <textarea
+                  rows={2}
+                  maxLength={500}
+                  value={quickExcerpt}
+                  onChange={(e) => setQuickExcerpt(e.target.value)}
+                  disabled={!editable}
+                  placeholder={t("เช่น ชุดกลางวัน 199 บาท จันทร์-ศุกร์", "e.g. Weekday set 199 baht Mon–Fri")}
+                />
+              </label>
+              <div className="analysis-quick-row">
+                <label>
+                  {t("ราคา/โปร (ไม่บังคับ)", "Offer (optional)")}
+                  <input
+                    type="text"
+                    value={quickOffer}
+                    onChange={(e) => setQuickOffer(e.target.value)}
+                    disabled={!editable}
+                    placeholder={t("199 บาท", "199 baht")}
+                  />
+                </label>
+                <label>
+                  {t("วันที่เผยแพร่", "Published date")}
+                  <input
+                    type="date"
+                    value={quickPublished}
+                    onChange={(e) => setQuickPublished(e.target.value)}
+                    disabled={!editable}
+                  />
+                </label>
+              </div>
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                disabled={!editable}
+                onClick={onQuickAdd}
+              >
+                {t("เพิ่มเป็นหลักฐาน", "Add to evidence")}
+              </button>
+            </div>
+          </details>
+          <div className="analysis-library-list">
+            {shownCandidates.map((candidate) => (
+              <label key={candidate.id} className="record analysis-pick">
+                <input
+                  type="checkbox"
+                  checked={rows.some((row) => row.snapshotId === candidate.id)}
+                  onChange={() => toggle(candidate)}
+                  disabled={!editable}
+                />
+                <span className="record-main">
+                  <span className="analysis-pick-title">{candidate.title}</span>
+                  <small className="record-meta">
+                    {sourceLabel(candidate.channel)} ·{" "}
+                    {formatEvidenceDate(candidate.publishedAt, candidate.observedAt, lang)}
+                    {candidate.metric && candidate.metric !== "none"
+                      ? ` · ${candidate.score.toLocaleString("en-US")} ${candidate.metric}`
+                      : ""}
+                  </small>
+                </span>
+              </label>
+            ))}
+            {!shownCandidates.length ? (
+              <p className="empty">{t("ไม่พบรายการที่ตรงกับการค้นหา", "No matching items")}</p>
+            ) : null}
+            {visibleCandidates.length > shownCandidates.length ? (
+              <button
+                type="button"
+                className="btn btn-ghost analysis-show-more"
+                onClick={() => setCandidateLimit((limit) => limit + 12)}
+              >
+                {t(
+                  `แสดงเพิ่มอีก ${visibleCandidates.length - shownCandidates.length} รายการ`,
+                  `Show ${visibleCandidates.length - shownCandidates.length} more`,
+                )}
+              </button>
+            ) : null}
+          </div>
+          <div className="selected-evidence-tray">
+            <div className="selected-evidence-head">
+              <h4>{t("หลักฐานที่เลือก", "Selected evidence")}</h4>
+              <span>{rows.length}</span>
+            </div>
+            {rows.length ? (
+              <div className="selected-evidence-list">
+                {rows.map((row) => (
+                  <div className="selected-evidence-item" key={row.snapshotId}>
+                    <button
+                      type="button"
+                      className="selected-evidence-open"
+                      onClick={() => openCompare(row.snapshotId)}
+                    >
+                      <span>{evidenceLabel(row)}</span>
+                      <small>
+                        {sourceLabel(row.channel)} ·{" "}
+                        {formatEvidenceDate(row.publishedAt, row.observedAt, lang)}
+                      </small>
+                    </button>
+                    <button
+                      type="button"
+                      className="selected-evidence-remove"
+                      onClick={() => removeSnapshot(row.snapshotId)}
+                      disabled={!editable}
+                      aria-label={t(`นำออก ${evidenceLabel(row)}`, `Remove ${evidenceLabel(row)}`)}
+                    >
+                      <svg
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        aria-hidden="true"
+                      >
+                        <path d="m6 6 12 12M18 6 6 18" />
+                      </svg>
+                    </button>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="empty">
+                {t("เลือกรายการจากคลังเพื่อเริ่มเปรียบเทียบ", "Choose library records to begin comparing.")}
+              </p>
+            )}
+          </div>
+        </aside>
 
         <aside className="analysis-output" id="analysis-output" aria-labelledby="output-title">
           <div className="analysis-panel-head">

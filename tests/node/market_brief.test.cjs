@@ -69,6 +69,7 @@ test("the Overview action builds a public plan, persists it, and replays one run
     },
   };
   const action = loadTsModule(path.resolve("apps/web/lib/analysis/check-market.ts"), {
+    "next/cache": { revalidatePath() {} },
     "@/lib/ai/store": {
       readBusinessProfileResult: async () =>
         profileStatus === "error"
@@ -222,6 +223,17 @@ test("the Overview action builds a public plan, persists it, and replays one run
   assert.equal(finishCalls, beforeSaveCalls + 2);
   assert.equal(queries.length, beforeSaveQueries + 3);
   finishError = false;
+
+  currentProfile = null;
+  item.title = "Google Workspace";
+  item.body = "สำหรับ SME ในประเทศไทย";
+  for (const [index, topic] of ["Google Ads | SME | ประเทศไทย", "Google Ads"].entries()) {
+    const brief = await action.checkMarketSources("own", topic, `discovery-offer-key-${index}`);
+    assert.equal(brief.status, "empty");
+    assert.deepEqual(brief.findings, []);
+    const discovery = brief.plan.questions.find((question) => question.kind === "discovery");
+    assert.equal(brief.attempts.filter((attempt) => attempt.questionId === discovery.id).length, 1);
+  }
 });
 const { marketEvidence, checkMarketQuestion } = loadTsModule(path.resolve("apps/web/lib/analysis/market-brief.ts"));
 

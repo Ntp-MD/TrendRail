@@ -301,7 +301,7 @@ export function FetchStrip({
                     <SourceIcon source={source.key} />
                     <span className="src-main">
                       <span className="src-name">{source.label}</span>
-                      <span className="src-detail">{source.detail}</span>
+                      <span className="src-detail">{t(source.detail)}</span>
                     </span>
                   </label>
                 ))}

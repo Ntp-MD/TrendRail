@@ -32,8 +32,9 @@ export default async function JoinWorkspacePage({
   return (
     <main className="client-shell">
       <link rel="stylesheet" href="/assets/css/summary.css" />
-      <div className="client-card">
-        <h1>เข้าร่วม workspace</h1>
+      <div className="client-card invite-sheet">
+        <header><h1>เข้าร่วม workspace</h1></header>
+        <div className="invite-body">
         {invalid ? (
           <p className="client-empty">ลิงก์เชิญนี้ไม่ถูกต้อง หมดอายุ หรือถูกใช้ไปแล้ว</p>
         ) : (
@@ -56,6 +57,7 @@ export default async function JoinWorkspacePage({
         <p className="client-empty">
           <Link href="/live">← กลับหน้าแอป</Link>
         </p>
+        </div>
       </div>
     </main>
   );

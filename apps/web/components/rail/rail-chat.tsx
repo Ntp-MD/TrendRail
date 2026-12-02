@@ -1593,17 +1593,20 @@ export function RailChat({ variant }: { variant: "prod" | "mockup" | "live" }) {
         <div className="rail-scroll" ref={scrollRef} onScroll={onScroll}>
           {showGreeting ? (
             <div className="rail-greeting">
-              <span className="rail-avatar rail-avatar-lg" aria-hidden="true">
-                R
-              </span>
-              <p>
-                {pick(
-                  lang,
-                  "สวัสดีค่ะ ฉันคือ Raily ผู้ช่วย AI ของ TrendRail — จะถามเรื่องธุรกิจหรือให้ช่วยร่างข้อความก็ได้ค่ะ",
-                  "Hi, I'm Raily, TrendRail's AI assistant. Ask about your business or ask me to draft something.",
-                )}
-              </p>
+              <div className="rail-intro">
+                <span className="rail-avatar rail-avatar-lg" aria-hidden="true">
+                  R
+                </span>
+                <p>
+                  {pick(
+                    lang,
+                    "สวัสดีค่ะ ฉันคือ Raily ผู้ช่วย AI ของ TrendRail — จะถามเรื่องธุรกิจหรือให้ช่วยร่างข้อความก็ได้ค่ะ",
+                    "Hi, I'm Raily, TrendRail's AI assistant. Ask about your business or ask me to draft something.",
+                  )}
+                </p>
+              </div>
               <fieldset className="rail-chips" aria-label={t("คำถามเริ่มต้น")}>
+                <legend>{t("คำถามเริ่มต้น")}</legend>
                 {starters.map((chip) => (
                   <button
                     key={chip.id}
@@ -1616,6 +1619,7 @@ export function RailChat({ variant }: { variant: "prod" | "mockup" | "live" }) {
                 ))}
               </fieldset>
               <fieldset className="rail-chips" aria-label={t("เมนูเริ่มต้น")}>
+                <legend>{t("เมนูเริ่มต้น")}</legend>
                 {RAIL_WELCOME_INTENTS.map((item) => (
                   <button
                     key={item.id}

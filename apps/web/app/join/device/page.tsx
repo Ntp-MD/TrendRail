@@ -80,67 +80,69 @@ export default async function JoinDevicePage({
             <T th="เมื่ออนุญาตแล้ว คุณจะเลือกคอมพิวเตอร์เครื่องนี้ให้เก็บข้อมูลในพื้นที่ทำงานได้" />
           </p>
         </div>
-        {error ? (
-          <div className="login-alert login-alert-err" role="alert">
-            <T th={pairingErrorCopy(error)} />
-          </div>
-        ) : null}
-        {preview && !preview.ok ? (
-          <div className="login-alert login-alert-err" role="alert">
-            <T th={pairingErrorCopy(preview.reason)} />
-          </div>
-        ) : null}
-        {preview?.ok ? (
-          <div className="pairing-preview">
-            <p>
-              <T th="อุปกรณ์" />: {preview.label}
-            </p>
-            <p>
-              <T th="พื้นที่ทำงาน" />: {context.workspace?.name}
-            </p>
-            <p>
-              <T th="สิทธิ์" />: collect.run
-            </p>
-            <p className="chart-note">
-              <T th="ตรวจสอบชื่อเครื่องและพื้นที่ทำงานก่อนกดอนุมัติ — หลังจับคู่แล้วจะเลือกเครื่องนี้ได้ใน Search Now" />
-            </p>
-          </div>
-        ) : (
-          <ol className="pairing-steps chart-note">
-            <li>
-              <T th="เปิดแอป TrendRail Agent บนเครื่องที่ต้องการจับคู่" />
-            </li>
-            <li>
-              <T th="กด “Pair” ในแอป แล้วคัดลอกรหัส 8 หลักที่แสดง" />
-            </li>
-          </ol>
-        )}
-        {preview?.ok ? (
-          <ProcessForm
-            className="login-form"
-            action={approvePairingAction}
-            title="กำลังจับคู่อุปกรณ์…"
-            subtitle="กำลังยืนยันสิทธิ์และเชื่อมคอมพิวเตอร์กับพื้นที่ทำงานนี้"
-          >
-            <input type="hidden" name="workspaceId" value={preview.workspaceId} />
-            {codeField}
-            <SubmitButton pendingTh="กำลังดำเนินการ…">
-              <T th="อนุญาตให้ใช้เครื่องนี้เก็บข้อมูล" />
-            </SubmitButton>
-          </ProcessForm>
-        ) : (
-          <form className="login-form" action="/join/device">
-            {codeField}
-            <SubmitButton pendingTh="กำลังตรวจสอบ…">
-              <T th="ตรวจสอบอุปกรณ์" />
-            </SubmitButton>
-          </form>
-        )}
-        <p className="chart-note">
-          <a href="/live/settings?section=devices">
-            <T th="จัดการอุปกรณ์ที่จับคู่แล้วใน Settings" />
-          </a>
-        </p>
+        <div className="pairing-body">
+          {error ? (
+            <div className="login-alert login-alert-err" role="alert">
+              <T th={pairingErrorCopy(error)} />
+            </div>
+          ) : null}
+          {preview && !preview.ok ? (
+            <div className="login-alert login-alert-err" role="alert">
+              <T th={pairingErrorCopy(preview.reason)} />
+            </div>
+          ) : null}
+          {preview?.ok ? (
+            <div className="pairing-preview">
+              <p>
+                <T th="อุปกรณ์" />: {preview.label}
+              </p>
+              <p>
+                <T th="พื้นที่ทำงาน" />: {context.workspace?.name}
+              </p>
+              <p>
+                <T th="สิทธิ์" />: collect.run
+              </p>
+              <p className="chart-note">
+                <T th="ตรวจสอบชื่อเครื่องและพื้นที่ทำงานก่อนกดอนุมัติ — หลังจับคู่แล้วจะเลือกเครื่องนี้ได้ใน Search Now" />
+              </p>
+            </div>
+          ) : (
+            <ol className="pairing-steps chart-note">
+              <li>
+                <T th="เปิดแอป TrendRail Agent บนเครื่องที่ต้องการจับคู่" />
+              </li>
+              <li>
+                <T th="กด “Pair” ในแอป แล้วคัดลอกรหัส 8 หลักที่แสดง" />
+              </li>
+            </ol>
+          )}
+          {preview?.ok ? (
+            <ProcessForm
+              className="login-form"
+              action={approvePairingAction}
+              title="กำลังจับคู่อุปกรณ์…"
+              subtitle="กำลังยืนยันสิทธิ์และเชื่อมคอมพิวเตอร์กับพื้นที่ทำงานนี้"
+            >
+              <input type="hidden" name="workspaceId" value={preview.workspaceId} />
+              {codeField}
+              <SubmitButton pendingTh="กำลังดำเนินการ…">
+                <T th="อนุญาตให้ใช้เครื่องนี้เก็บข้อมูล" />
+              </SubmitButton>
+            </ProcessForm>
+          ) : (
+            <form className="login-form" action="/join/device">
+              {codeField}
+              <SubmitButton pendingTh="กำลังตรวจสอบ…">
+                <T th="ตรวจสอบอุปกรณ์" />
+              </SubmitButton>
+            </form>
+          )}
+          <p className="chart-note">
+            <a href="/live/settings?section=devices">
+              <T th="จัดการอุปกรณ์ที่จับคู่แล้วใน Settings" />
+            </a>
+          </p>
+        </div>
       </section>
       </main>
     </>
