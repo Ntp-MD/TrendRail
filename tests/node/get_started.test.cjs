@@ -21,20 +21,20 @@ function load(relativePath) {
 
 const core = load("apps/web/lib/get-started-core.ts");
 
-test("five steps, in a fixed order", () => {
-  assert.deepEqual([...core.START_STEPS], ["items", "profile", "conclusion", "content", "plan"]);
-  assert.equal(core.START_STEPS.length, 5);
+test("three steps, in a fixed order", () => {
+  assert.deepEqual([...core.START_STEPS], ["items", "profile", "conclusion"]);
+  assert.equal(core.START_STEPS.length, 3);
 });
 
 test("nothing done when there are no items and no AI outputs", () => {
   const progress = core.progressFrom(false, []);
   assert.equal(progress.completed, 0);
-  assert.equal(progress.total, 5);
+  assert.equal(progress.total, 3);
   assert.equal(core.showsChecklist(progress), true);
 });
 
 test("each AI kind marks exactly its own step", () => {
-  for (const kind of ["profile", "conclusion", "content", "plan"]) {
+  for (const kind of ["profile", "conclusion"]) {
     const progress = core.progressFrom(false, [kind]);
     assert.equal(progress.done[kind], true, `${kind} should be done`);
     assert.equal(progress.completed, 1);
@@ -48,8 +48,8 @@ test("items step comes from collected rows, not an AI kind", () => {
 });
 
 test("all steps done hides the checklist", () => {
-  const progress = core.progressFrom(true, ["profile", "conclusion", "content", "plan"]);
-  assert.equal(progress.completed, 5);
+  const progress = core.progressFrom(true, ["profile", "conclusion"]);
+  assert.equal(progress.completed, 3);
   assert.equal(core.showsChecklist(progress), false);
 });
 
@@ -59,7 +59,7 @@ test("duplicate kinds do not double count", () => {
 });
 
 test("unknown kinds are ignored", () => {
-  const progress = core.progressFrom(false, ["usage", "swot", "bogus"]);
+  const progress = core.progressFrom(false, ["usage", "swot", "bogus", "content", "plan"]);
   assert.equal(progress.completed, 0);
 });
 
@@ -75,8 +75,8 @@ test("every step has its own action label", () => {
   for (const label of labels) assert.ok(label.length > 0);
 });
 
-test("AI kinds list matches the four non-item steps", () => {
-  assert.deepEqual([...core.AI_OUTPUT_KINDS], ["profile", "conclusion", "content", "plan"]);
+test("AI kinds list matches the two non-item steps", () => {
+  assert.deepEqual([...core.AI_OUTPUT_KINDS], ["profile", "conclusion"]);
 });
 
 test("dialog button forwards progress into its step list", () => {
@@ -104,7 +104,7 @@ test("layout resolves computed progress before paint and passes it to the dialog
   assert.match(src, /<GetStartedButton progress=\{startProgress\} \/>/);
   assert.match(
       src,
-      /<Sidebar\s+counts=\{counts\}\s+writable=\{showManagementLinks\}\s+lockAnalysis=\{variant !== "mockup"\}\s+\/>/,
+      /<Sidebar\s+counts=\{counts\}\s+writable=\{showManagementLinks\}\s+\/>/,
     );
   assert.doesNotMatch(src, /ShellGetStarted/);
 });

@@ -70,6 +70,29 @@ export type CompetitorInput = {
   confirmed?: boolean;
 };
 
+export const PERSONA_AUTH_CHANNEL_KINDS = [
+  "meta_ads",
+  "tiktok_ads",
+  "tiktok_account",
+  "facebook_page",
+  "instagram",
+  "line_oa",
+  "analytics",
+  "marketplace",
+  "other",
+] as const;
+export type PersonaAuthChannelKind = (typeof PERSONA_AUTH_CHANNEL_KINDS)[number];
+
+export type PersonaAuthChannel = {
+  kind: PersonaAuthChannelKind;
+  label: string;
+  url?: string | null;
+  note?: string | null;
+};
+
+export const PERSONA_STATUSES = ["legacy_incomplete", "draft", "confirmed"] as const;
+export type PersonaStatus = (typeof PERSONA_STATUSES)[number];
+
 /** One business profile per workspace; empty fields mean "unknown". */
 export type BusinessProfile = {
   business_name: string;
@@ -79,6 +102,14 @@ export type BusinessProfile = {
   market?: string | null;
   competitors?: string | null;
   tone?: string | null;
+  website_url?: string | null;
+  value_proposition?: string | null;
+  watch_topics?: string[];
+  auth_channels?: PersonaAuthChannel[];
+  /** Private workspace-only note; NEVER sent to public web search. */
+  internal_notes?: string | null;
+  persona_status?: PersonaStatus;
+  onboarding_completed_at?: string | null;
 };
 
 /** AI summary for a scope: what's happening, what to watch, what to do next. */
@@ -330,6 +361,50 @@ export function isBusinessProfile(value: unknown): value is BusinessProfile {
     return false;
   }
   if (record.tone !== undefined && record.tone !== null && typeof record.tone !== "string") {
+    return false;
+  }
+  for (const field of [
+    "website_url",
+    "value_proposition",
+    "internal_notes",
+    "onboarding_completed_at",
+  ] as const) {
+    if (record[field] !== undefined && record[field] !== null && typeof record[field] !== "string") {
+      return false;
+    }
+  }
+  if (
+    record.watch_topics !== undefined &&
+    (!Array.isArray(record.watch_topics) ||
+      !record.watch_topics.every((entry) => typeof entry === "string"))
+  ) {
+    return false;
+  }
+  if (record.auth_channels !== undefined) {
+    if (!Array.isArray(record.auth_channels)) return false;
+    for (const ch of record.auth_channels) {
+      if (!ch || typeof ch !== "object") return false;
+      const entry = ch as Record<string, unknown>;
+      if (
+        typeof entry.kind !== "string" ||
+        !(PERSONA_AUTH_CHANNEL_KINDS as readonly string[]).includes(entry.kind)
+      ) {
+        return false;
+      }
+      if (!nonEmptyString(entry.label)) return false;
+      if (entry.url !== undefined && entry.url !== null && typeof entry.url !== "string") {
+        return false;
+      }
+      if (entry.note !== undefined && entry.note !== null && typeof entry.note !== "string") {
+        return false;
+      }
+    }
+  }
+  if (
+    record.persona_status !== undefined &&
+    (typeof record.persona_status !== "string" ||
+      !(PERSONA_STATUSES as readonly string[]).includes(record.persona_status))
+  ) {
     return false;
   }
   return true;

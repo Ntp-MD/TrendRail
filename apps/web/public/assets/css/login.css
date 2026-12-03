@@ -274,7 +274,7 @@
   cursor: pointer;
   transform: translateY(-50%);
 }
-.password-toggle:hover { background: var(--panel-2); color: var(--text); }
+.password-toggle:hover { background: var(--brand-soft); color: var(--brand-ink); }
 .password-toggle:focus-visible { box-shadow: var(--ring); }
 .password-toggle svg { width: 18px; height: 18px; }
 .login-topbar {

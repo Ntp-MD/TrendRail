@@ -372,7 +372,7 @@ test("a plan question selects the plan reader and answers with a citation", asyn
         workspaceName: "Secret Sakura Workspace",
         plan: {
           status: "ok",
-          value: { summary: "Focus on weekday lunch sets", href: "/live/plan" },
+          value: { summary: "Focus on weekday lunch sets", href: "/live#raily" },
           updatedAt: "2026-11-29T00:00:00Z",
         },
       };

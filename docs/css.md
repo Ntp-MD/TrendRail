@@ -11,9 +11,8 @@ Stylesheets load in cascade order `reset, components, layout, scoped`, declared 
 Scoped files and the routes that own them:
 
 - `layout-items.css`: item list, archive, ads, and trash tables.
-- `layout-analysis.css`: Analysis workbench.
 - `layout-overview.css`: overview brief, charts, KPIs, and Search Now.
-- `layout-workspace.css`: Sources, Plan, Ideas, Terms, Ads, and Settings panels.
+- `layout-workspace.css`: Sources, Terms, Ads, and Settings panels.
 - `login.css`: login, device pairing, and invite sign-up.
 - `legal.css`, `demo.css`, `summary.css`, `user-menu.css`: single-surface styles.
 

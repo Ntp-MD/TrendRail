@@ -24,7 +24,7 @@ The customer-facing product is a Next.js web dashboard shared by production and 
 
 ## Capabilities and Constraints
 
-- Overview, item and ad libraries, archive, ideas, sources, terms, plans, settings, trash, monitoring, and an analysis workbench are existing dashboard workflows.
+- Overview, item and ad libraries, archive, sources, terms, settings, trash, and monitoring are dashboard workflows. Raily chat handles business analysis, content ideas, and weekly content plans.
 - Public landing, privacy, login, invitations, device pairing, read-only shares, and retired-variant notices are existing adjacent surfaces.
 - Collection starts from user actions; scheduled checks apply only to opted-in competitor prices.
 - Production alone is writable. The mockup uses fixed fixtures and never calls Supabase or application APIs. The legacy live variant remains retired except for its health endpoint.
@@ -34,7 +34,7 @@ The customer-facing product is a Next.js web dashboard shared by production and 
 
 ## Brand Commitments
 
-The product name is TrendRail. The interface retains its existing Thai source copy with English localization, recognizable brand green, and self-hosted Inter and LINE Seed Sans TH fonts. The owner explicitly requested a cohesive glassmorphism visual treatment across the dashboard and theme.
+The product name is TrendRail. The interface retains its existing Thai source copy with English localization, and self-hosted Kanit (Latin + Thai) as the single product voice. The brand palette is signal purple (`#AE85EE`) with orange (`#FE754C`) as the evidence/accent hue, teal (`#83BBBB`) for information, and deep indigo (`#261E4C`) as the dark base; brand green is retired. The owner explicitly requested a cohesive glassmorphism visual treatment across the dashboard and theme.
 
 ## Evidence on Hand
 

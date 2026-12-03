@@ -18,7 +18,7 @@ export function Onboarding({ accountId, canRun }: { accountId: string | null; ca
   const dialog = useRef<HTMLElement>(null);
 
   useEffect(() => {
-    if (!accountId) return;
+    if (accountId !== "mockup-get-started") return;
     try {
       if (!window.localStorage.getItem(storageKey(accountId))) setOpen(true);
     } catch {

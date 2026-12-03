@@ -81,7 +81,6 @@ export const EN: Record<string, string> = {
   // shell / navigation
   ภาพรวม: "Overview",
   รายการทั้งหมด: "All items",
-  พื้นที่ทำงานวิเคราะห์: "Analysis workbench",
   รายการ: "Items",
   ไอเดีย: "Ideas",
   คำยอดนิยม: "Top terms",
@@ -105,7 +104,6 @@ export const EN: Record<string, string> = {
   "กรอกข้อมูลธุรกิจในขั้นตอนที่ 1 แล้วสร้างกลยุทธ์ก่อน": "Fill in step 1 and generate a strategy first.",
   "อนุมัติแล้ว — ไปต่อขั้นตอนที่ 3 ได้เลย": "Approved — ready for step 3.",
   "อนุมัติเสาหลักในขั้นตอนที่ 2 ก่อนสร้างปฏิทิน": "Approve pillars in step 2 before generating the calendar.",
-  วางแผนคอนเทนต์รายสัปดาห์: "Build a weekly content plan",
   "เปลี่ยนข้อค้นพบเป็นโพสต์ด้วย AI": "Turn this finding into an AI post",
   สร้างคอนเทนต์: "Generate content",
   สไตล์: "Style",
@@ -190,8 +188,6 @@ export const EN: Record<string, string> = {
   กรุณาอนุมัติเสาหลักก่อนสร้างปฏิทิน: "Approve the content pillars before generating the calendar.",
   "ขั้นตอนนี้แก้ไขไม่ได้ — แก้ไขได้เฉพาะเสาหลัก": "This step cannot be edited — only pillars are editable.",
   "อนุมัติเสาหลักแล้ว — ไปสร้างปฏิทินได้เลย": "Pillars approved — ready to build your calendar.",
-  ไอเดียคอนเทนต์: "Content ideas",
-  แผนคอนเทนต์: "Content plan",
   เก็บข้อมูล: "Collect content",
   เพิ่มเข้าคิวแล้ว: "Added to queue",
   "งานในคิว {count} งาน": "{count} in queue",
@@ -624,7 +620,6 @@ export const EN: Record<string, string> = {
   "กรอก Business profile": "Fill in your business profile",
   "สร้างสรุป AI": "Generate an AI summary",
   "สร้างคอนเทนต์ 1 ชิ้น": "Draft one piece of content",
-  "วางแผนคอนเทนต์ F1–F3": "Build a content plan (F1–F3)",
   "ทำครบทุกข้อแล้ว AI จะรู้จักธุรกิจคุณและให้ผลลัพธ์ที่ตรงจุดขึ้น":
     "Finish these steps so the AI knows your business and answers sharper.",
   ไปทำ: "Do it",

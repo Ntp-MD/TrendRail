@@ -1,8 +1,5 @@
 # Architecture
 
-The system and operations sections describe the current implementation. The
-[analysis workbench](#analysis-workbench) describes the implemented manual workflow.
-
 ## System shape
 
 TrendRail serves the production and fixture dashboard on Vercel and stores workspace data in
@@ -132,113 +129,12 @@ owner's machine; health monitoring treats an offline worker as a warning, not a 
 - Browser checks run as a separate headless Playwright process in a temporary location; never attach
   to the owner's browser.
 
-## Analysis workbench
+## Raily chat
 
-The current manual workflow. A workspace holds a team's analyses. An **analysis** holds one
-question, the material selected to answer it, and what the team concluded. Users can do a first
-comparison with items they already have, even while the collection workers are offline.
-
-```mermaid
-flowchart LR
-    Library["Items and Ads"] -->|Select records| Workbench["Analysis in the workspace"]
-    Request["User starts Search Now"] --> Library
-    Workbench -->|Save revision| DB[("Workspace Postgres")]
-    DB -->|Reopen| Workbench
-    Workbench -->|Cited finding| Output["Brief, content idea or keyword"]
-    Workbench -->|Download analysis| File["Versioned JSON file"]
-    File -->|Preview and import a copy| Workbench
-    Workbench -->|Export selected table| CSV["CSV for Sheets or Excel"]
-```
-
-### What the user works on
-
-1. From Items or Ads, select records and open them together in an analysis. Enter the question once.
-   A topic can stand alone. For a comparison, add the relevant businesses and confirm identities
-   using details such as branch, account or official URL when available.
-2. For ads, start with channel, original copy, main message, offer, observed terms and source link.
-   Put the exact supporting passage, dates and native metrics in the source details. The marketer
-   can group rows, edit interpretations and add notes. A blank metric stays unknown. A like keeps
-   its channel and unit.
-3. Save a finding against selected passages. For example, if two selected ads mention “weekday
-   lunch”, the finding can describe those two ads and list their channels. A proposed keyword such
-   as “office lunch set” carries the marketer's rationale and links back to the finding. The
-   marketer can send it to Ideas or save it for a later manual search.
-
-### Storage and ownership
-
-Use the existing Next.js app and workspace Postgres. Keep the library as the current view of
-collected items. When a user selects an item, capture the particular passage and source details they
-saw. A later source refresh can then be compared with the saved passage. Saving, opening and
-exporting an analysis are ordinary workspace operations. A new source search uses the existing
-manual job path.
-
-The append-only migration `20261121000000_analysis_workbench.sql` adds two workspace-scoped tables:
-
-- `analyses` identifies the work by workspace and analysis ID. It holds the creator, current
-  revision and update time for listing and editing.
-- `analysis_revisions` stores a bounded document for each explicit save, keyed by workspace,
-  analysis ID and revision. The document contains the question, confirmed context used, selected
-  rows and notes, evidence snapshots, findings, derived ideas or keywords, and any coverage gaps.
-  Store each snapshot once per document and refer to it by a document-local ID. A snapshot records
-  the channel, original URL, excerpt, published time if known, observation time if known, and
-  metrics with units when present. Internal item references can provide navigation to the library.
-
-The server reads membership and the active workspace on each operation. Apply workspace RLS and the
-existing permissions for viewing, editing, exporting and starting a search. Prod handles writes,
-mockup uses offline fixtures, and live stays retired. The service-role function
-`save_analysis_revision` validates the request ID replay, locks the analysis row, checks the
-editor's expected revision, appends the revision and advances the current revision in one
-transaction. A stale editor gets a conflict and keeps their draft. Each revision snapshots the
-confirmed business profile and the cited passages, and findings carried into Ideas cite the
-analysis, revision and finding so a later profile edit preserves what the team acted on today.
-
-**Analysis assistance.** A user can annotate and save the comparison manually. When they request
-suggestions, pass the selected passages, channel labels and confirmed business context to the
-existing AI layer. Treat source text as quoted data. Validate the result against the current
-selection. An observed keyword must occur in its cited passage. A suggested keyword carries a
-rationale and references the finding that prompted it. Missing or foreign references block the
-suggestion from being saved. Count mentions within the selected sample and show its size. An unknown
-like or view count stays unknown when comparing channels.
-
-### File and spreadsheet contracts
-
-- **Download or open an analysis.** Export one selected revision as UTF-8 JSON with
-  `format: "trendrail.analysis"`, `version: 1`, an export timestamp and the portable document.
-  Include the quoted material and references needed to reopen it. Omit account identities,
-  permissions, credentials and internal storage paths. On import, preview the question, row and
-  finding counts, destination workspace and any errors. Validate the format, supported version, file
-  and row limits, field types and all local references before writing. Create a new analysis in the
-  active workspace with fresh server IDs. Record file import as its origin and preserve the supplied
-  attribution separately. A retry of the same confirmed import reuses its request ID. An invalid
-  file leaves the workspace untouched. `GET /api/analysis/download` and the `importAnalysis` action
-  implement this contract; the pure validation lives in `apps/web/lib/analysis/document.ts`.
-- **Export this table.** Write the selected rows and visible columns in their displayed order as a
-  UTF-8 CSV. Include a source-link column by default and let the user preview which notes will be
-  shared. Reuse the existing CSV escaping and Thai encoding handling. The existing Settings JSON
-  contract `social-tracker.items` continues to import and export library items. Its importer
-  currently assigns YouTube when the source is missing. Resolve an unknown channel during preview or
-  retain it as unknown in the analysis.
-  [Existing item import](../apps/web/app/live/%28shell%29/settings/actions.ts) and
-  [CSV writer](../apps/web/app/api/export/items/route.ts). `POST /api/analysis/export` implements
-  workbench CSV export by reusing that writer.
-- **Bring in a team's spreadsheet.** Accept a CSV saved from Sheets or Excel. Map the team's column
-  headings to source URL, channel, quoted text and analyst notes. Preview duplicate rows and
-  unmapped fields before applying the selection. Rows with insufficient provenance are kept as team
-  notes and cannot serve as evidence for a factual finding. The pure importer is
-  `apps/web/lib/analysis/csv-import.ts`; the workbench previews before applying.
-- **Connect Google Sheets directly.** Start with file exchange. If teams repeatedly export the same
-  analysis to Sheets, the next step is a user-triggered export to a new tab in a file the user
-  selects. Reuse the table projection and write text as literal values. Check TrendRail export
-  permission as well as the user's Google authorization. Google scopes apply at spreadsheet-file
-  level. The selected tab is an application choice. Revisit inbound updates or two-way editing when
-  pilot users demonstrate a need to reconcile changes in both places.
-  [Google authorization scopes](https://developers.google.com/workspace/sheets/api/scopes) and
-  [value input options](https://developers.google.com/workspace/sheets/api/reference/rest/v4/ValueInputOption).
-
-The first release provides a file users can keep on their computer and import when connected. A
-local database becomes useful if customers need to open, edit and save inside TrendRail throughout a
-disconnected session. That decision would add device storage, recovery and reconciliation after
-reconnecting.
+Business analysis, content ideas and weekly content plans are available through Raily on Overview.
+Raily uses the verified Business Persona to tailor drafts and the Live Brief to cite available
+evidence. Existing analysis records and their authorized download endpoints are described under
+[legacy analysis records](db.md#legacy-analysis-records).
 
 ## Market intelligence
 
@@ -282,12 +178,13 @@ row per workspace and candidate key.
 
 The first release does not use model-assisted planning, extract entity names beyond hostnames, claim
 opportunities beyond a goal-match marker, or run on a schedule. Those remain separate product and
-owner decisions. The manual Search Now path and the existing Analysis workbench are unchanged.
+owner decisions. The manual Search Now path remains available for collecting evidence.
 
 ## Related documents
 
 - `docs/db.md` — schema, RLS, and workspace scope.
 - `docs/deploy.md` — variants, environment variables, workers, health, and CI.
-- `docs/design.md` — visual tokens and design reference.
+- `docs/design.legacy.md` — previous visual tokens (archived, do not extend).
+- `docs/design.md` — Raily-first direction (current).
 - `docs/css.md` — cascade layers, stylesheet ownership, and mounting rules.
 - `packaging/README.md` — device-agent build, installer, signing, and verification status.

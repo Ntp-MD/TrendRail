@@ -1,0 +1,559 @@
+// Phases 2-4 contracts: Write Tools, Monitor, Cron routes, Retrieval, and LeadStudio SSR.
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const Module = require("node:module");
+const path = require("node:path");
+const test = require("node:test");
+const ts = require("typescript");
+
+const ROOT = path.resolve(__dirname, "..", "..");
+const WEB = path.join(ROOT, "apps/web");
+const CRON_MIGRATION = path.join(ROOT, "supabase/migrations/20261203010000_daily_monitor_cron.sql");
+
+function loadTsx(filename, mocks = {}) {
+  const source = fs.readFileSync(filename, "utf8");
+  const compiled = ts.transpileModule(source, {
+    compilerOptions: {
+      module: ts.ModuleKind.CommonJS,
+      target: ts.ScriptTarget.ES2022,
+      jsx: ts.JsxEmit.ReactJSX,
+    },
+  }).outputText;
+  const loaded = new Module(filename, module);
+  loaded.filename = filename;
+  loaded.paths = module.paths;
+  loaded.require = (id) => {
+    if (id === "server-only") return {};
+    if (Object.hasOwn(mocks, id)) return mocks[id];
+    if (id.startsWith("@/")) {
+      const base = path.join(WEB, id.slice(2));
+      const target = fs.existsSync(`${base}.tsx`) ? `${base}.tsx` : `${base}.ts`;
+      return loadTsx(target, mocks);
+    }
+    if (id.startsWith(".")) {
+      const base = path.resolve(path.dirname(filename), id);
+      const target = fs.existsSync(`${base}.tsx`) ? `${base}.tsx` : `${base}.ts`;
+      return loadTsx(target, mocks);
+    }
+    return require(id);
+  };
+  loaded._compile(compiled, filename);
+  return loaded.exports;
+}
+
+test("Phase 4 SQL migration enforces cascade delete, service-role-only daily_monitor_runs, and atomic batch RPC", () => {
+  const sql = fs.readFileSync(CRON_MIGRATION, "utf8");
+  assert.match(sql, /create table if not exists public\.daily_monitor_runs/);
+  assert.match(sql, /workspace_id\s+uuid not null references public\.workspaces \(id\) on delete cascade/);
+  assert.match(sql, /alter table public\.daily_monitor_runs enable row level security/);
+  assert.match(sql, /revoke all on public\.daily_monitor_runs from public, anon, authenticated/);
+  assert.match(sql, /grant select, insert, update, delete on public\.daily_monitor_runs to service_role/);
+
+  assert.match(sql, /create or replace function public\.claim_daily_monitor_batch/);
+  assert.match(sql, /Asia\/Bangkok/);
+  assert.match(sql, /least\(greatest\(coalesce\(p_limit, 4\), 1\), 5\)/);
+  assert.match(sql, /least\(greatest\(coalesce\(p_active_days, 14\), 7\), 30\)/);
+  assert.match(sql, /on conflict \(run_day, stage, workspace_id\) do nothing/);
+  assert.match(sql, /set search_path = public, pg_temp/);
+  assert.match(sql, /revoke all on function public\.claim_daily_monitor_batch[^;]*from public, anon, authenticated/);
+  assert.match(sql, /grant execute on function public\.claim_daily_monitor_batch[^;]*to service_role/);
+});
+
+test("executeRailWriteAction enforces viewer block, secret block, idempotency replay, and all write actions", async () => {
+  const savedProfiles = [];
+  const savedCompetitors = [];
+  const savedTodos = [];
+  const updatedTodos = [];
+  const savedBriefs = [];
+  const idempotency = new Map();
+
+  const { executeRailWriteAction } = loadTsx(path.join(WEB, "lib/lead/actions.ts"), {
+    "@/lib/ai/store": {
+      getBusinessProfile: async () => savedProfiles[0] ?? null,
+      saveBusinessProfile: async (p) => {
+        savedProfiles[0] = p;
+      },
+    },
+    "@/lib/data/competitors": {
+      addCompetitor: async (input) => {
+        const rec = { id: `comp-${savedCompetitors.length + 1}`, name: input.name };
+        savedCompetitors.push(rec);
+        return rec;
+      },
+    },
+    "@/lib/lead/monitor": {
+      collectPublicSignalsForPersona: async () => ({
+        signals: [
+          {
+            title: "Competitor X launched promo",
+            summary: "Short promo",
+            url: "https://news.example/1",
+            sourceLabel: "Google News",
+            category: "competitor",
+            publishedAt: "2026-12-03",
+          },
+        ],
+        errors: [],
+      }),
+      synthesizeBriefSnapshot: async () => ({
+        snapshot: {
+          briefDate: "2026-12-03",
+          origin: "onboarding",
+          heroHighlight: {
+            headline: "Promo detected",
+            summary: "Summary",
+            signalKind: "competitor",
+            followUpPrompt: "Check promo",
+          },
+          trendSeries: [{ label: "12-03", marketSignals: 0, competitorSignals: 1 }],
+          newsHighlights: [],
+          suggestions: [],
+          generatedAt: "2026-12-03T00:00:00Z",
+        },
+        suggestedTodos: [{ title: "Review promo", rationale: "Why", priority: "high", evidenceUrls: [] }],
+        usedLlm: false,
+      }),
+    },
+    "@/lib/lead/store": {
+      checkAndRecordWriteIdempotency: async (ws, key, _act, _acc, run) => {
+        const k = `${ws}:${key}`;
+        if (idempotency.has(k)) return { replayed: true, result: idempotency.get(k) };
+        const res = await run();
+        idempotency.set(k, res);
+        return { replayed: false, result: res };
+      },
+      createWorkspaceTodo: async (input) => {
+        const t = { id: `todo-${savedTodos.length + 1}`, ...input };
+        savedTodos.push(t);
+        return t;
+      },
+      updateWorkspaceTodoStatus: async (todoId, status, feedbackNote) => {
+        const u = { id: todoId, status, feedbackNote: feedbackNote ?? "" };
+        updatedTodos.push(u);
+        return u;
+      },
+      upsertBriefSnapshot: async (snap) => {
+        savedBriefs.push(snap);
+        return "brief-1";
+      },
+    },
+    "@/lib/rail/memory": {
+      writeRailMemory: async () => ({ ok: true, id: "mem-1" }),
+    },
+  });
+
+  const viewerRes = await executeRailWriteAction(
+    {
+      version: "raily-write-v1",
+      idempotencyKey: "k-view",
+      action: "create_todo",
+      payload: { title: "No" },
+    },
+    { workspaceId: "ws-1", accountId: "u-1", role: "viewer", lang: "th" },
+  );
+  assert.equal(viewerRes.ok, false);
+  assert.equal(viewerRes.code, "unauthorized");
+
+  const secretRes = await executeRailWriteAction(
+    {
+      version: "raily-write-v1",
+      idempotencyKey: "k-sec",
+      action: "save_brief_note",
+      payload: { note: "ok", apiKey: "AIzaSySecretKey123456789012345" },
+    },
+    { workspaceId: "ws-1", accountId: "u-1", role: "owner", lang: "th" },
+  );
+  assert.equal(secretRes.ok, false);
+  assert.equal(secretRes.code, "secret_rejected");
+
+  const pRes = await executeRailWriteAction(
+    {
+      version: "raily-write-v1",
+      idempotencyKey: "k-p1",
+      action: "upsert_business_persona",
+      payload: {
+        business_name: "Coffee Lab",
+        products: "Specialty Coffee",
+        audience: "Office Workers",
+        competitors: "Cafe Z",
+      },
+    },
+    { workspaceId: "ws-1", accountId: "u-1", role: "owner", lang: "th" },
+  );
+  assert.equal(pRes.ok, true);
+  assert.equal(savedProfiles.length, 1);
+  assert.equal(savedProfiles[0].persona_status, "confirmed");
+  assert.equal(savedCompetitors[0].name, "Cafe Z");
+
+  const pReplay = await executeRailWriteAction(
+    {
+      version: "raily-write-v1",
+      idempotencyKey: "k-p1",
+      action: "upsert_business_persona",
+      payload: { business_name: "Different" },
+    },
+    { workspaceId: "ws-1", accountId: "u-1", role: "owner", lang: "th" },
+  );
+  assert.equal(pReplay.replayed, true);
+  assert.equal(savedProfiles[0].business_name, "Coffee Lab");
+
+  await executeRailWriteAction(
+    {
+      version: "raily-write-v1",
+      idempotencyKey: "k-c1",
+      action: "add_competitor",
+      payload: { name: "Cafe Y" },
+    },
+    { workspaceId: "ws-1", accountId: "u-1", role: "editor", lang: "en" },
+  );
+  await executeRailWriteAction(
+    {
+      version: "raily-write-v1",
+      idempotencyKey: "k-t1",
+      action: "create_todo",
+      payload: { title: "Check Cafe Y ads", priority: "high" },
+    },
+    { workspaceId: "ws-1", accountId: "u-1", role: "editor", lang: "en" },
+  );
+  await executeRailWriteAction(
+    {
+      version: "raily-write-v1",
+      idempotencyKey: "k-t2",
+      action: "update_todo_status",
+      payload: { todoId: "todo-1", status: "done" },
+    },
+    { workspaceId: "ws-1", accountId: "u-1", role: "editor", lang: "en" },
+  );
+  const monRes = await executeRailWriteAction(
+    {
+      version: "raily-write-v1",
+      idempotencyKey: "k-m1",
+      action: "trigger_initial_monitor",
+      payload: { topics: ["Coffee"] },
+    },
+    { workspaceId: "ws-1", accountId: "u-1", role: "owner", lang: "th" },
+  );
+  assert.equal(monRes.ok, true);
+  assert.equal(savedBriefs.length, 1);
+  assert.ok(savedTodos.length >= 2);
+  assert.equal(updatedTodos[0].status, "done");
+});
+
+test("monitor service classifies signals, respects cron quota & refunds on LLM fail, and builds Quick Links", async () => {
+  let quotaAllowed = true;
+  let refunds = 0;
+  const mod = loadTsx(path.join(WEB, "lib/lead/monitor.ts"), {
+    "@/lib/collect/sources": {
+      collectGnews: async (q) => ({
+        items: [
+          {
+            url: "https://news.example/comp",
+            title: `${q} launches new SME package`,
+            body: "Cafe Z announced a promo",
+            source: "gnews",
+            keyword: q,
+            published: "2026-12-03",
+            created_at: "2026-12-03",
+          },
+        ],
+        errors: [],
+      }),
+      collectYoutube: async () => ({ items: [], errors: ["yt skipped"] }),
+    },
+    "@/lib/ai/quota": {
+      reserveBucketQuota: async () =>
+        quotaAllowed
+          ? { allowed: true, bucket: "cron", used: 1, limit: 60, remaining: 59, period: "2026-12", scope: "workspace_monthly", workspaceId: "ws-1" }
+          : { allowed: false, bucket: "cron", used: 60, limit: 60, remaining: 0, period: "2026-12", scope: "workspace_monthly", workspaceId: "ws-1" },
+      refundBucketQuota: async () => {
+        refunds += 1;
+        return { bucket: "cron", used: 0, limit: 60, remaining: 60, period: "2026-12", scope: "workspace_monthly", workspaceId: "ws-1" };
+      },
+    },
+    "@/lib/ai/adapters/server": {
+      callServerLlm: async () => ({ ok: false, code: "provider_error", provider: "gemini", model: "x", message: "timeout" }),
+    },
+  });
+
+  const persona = {
+    businessName: "Acme",
+    products: "Coffee",
+    audience: "SME",
+    market: "TH",
+    valueProposition: "",
+    competitors: ["Cafe Z"],
+    watchTopics: ["Specialty Coffee"],
+    websiteUrl: null,
+  };
+  const { signals } = await mod.collectPublicSignalsForPersona(persona, { maxTopics: 1 });
+  assert.equal(signals.length, 1);
+  assert.equal(signals[0].category, "competitor");
+
+  const llmFail = await mod.synthesizeBriefSnapshot({
+    publicPersona: persona,
+    signals,
+    origin: "cron",
+    briefDate: "2026-12-03",
+    useLlm: true,
+    workspaceId: "ws-1",
+    quotaBucket: "cron",
+  });
+  assert.equal(llmFail.usedLlm, false);
+  assert.equal(refunds, 1);
+  assert.ok(llmFail.snapshot.heroHighlight.headline.length > 0);
+
+  quotaAllowed = false;
+  const skipped = await mod.synthesizeBriefSnapshot({
+    publicPersona: persona,
+    signals,
+    origin: "cron",
+    briefDate: "2026-12-03",
+    useLlm: true,
+    workspaceId: "ws-1",
+    quotaBucket: "cron",
+  });
+  assert.equal(skipped.quotaSkipped, true);
+
+  const links = mod.suggestAuthQuickLinksForContext({
+    message: "เช็กโฆษณา Facebook Ads กับ LINE OA คู่แข่งหน่อย",
+    publicPersona: persona,
+    uncertain: true,
+  });
+  assert.ok(links.some((l) => l.channelKind === "meta_ads"));
+  assert.ok(links.some((l) => l.channelKind === "line_oa"));
+});
+
+test("buildPersonaPublicSearchQuery enriches queries safely without leaking private fields", () => {
+  const { buildPersonaPublicSearchQuery } = loadTsx(path.join(WEB, "lib/rail/retrieval.ts"), {
+    "@/lib/ai/adapters/server": { callServerLlm: async () => ({ ok: false }) },
+    "@/lib/rail/product-map": {
+      isRailNavigationQuestion: () => false,
+      railBreadcrumb: () => "",
+      railHref: () => "/live",
+      railMatchDestination: () => null,
+      railStarterChips: () => [],
+    },
+  });
+  const q = buildPersonaPublicSearchQuery("ช่วงนี้คู่แข่งขยับอะไรบ้าง", {
+    businessName: "Acme",
+    products: "AI SEO",
+    audience: "SME",
+    market: "TH",
+    valueProposition: "",
+    competitors: ["BrandX"],
+    watchTopics: ["AI SEO"],
+    websiteUrl: null,
+  });
+  assert.ok(q && q.includes("BrandX"));
+});
+
+test("Cron collect & brief routes enforce CRON_SECRET and run batched without touching chat quota", async () => {
+  const prevSecret = process.env.CRON_SECRET;
+  process.env.CRON_SECRET = "test-cron-secret";
+  try {
+    const dbUpdates = [];
+    const mockDb = {
+      rpc: async () => ({ data: [{ run_day: "2026-12-03", workspace_id: "ws-1" }], error: null }),
+      from: (table) => ({
+        select: () => ({
+          eq: () => ({
+            maybeSingle: async () => ({
+              data:
+                table === "workspaces"
+                  ? { last_active_at: new Date().toISOString() }
+                  : { news_highlights: [] },
+              error: null,
+            }),
+            eq: () => ({
+              maybeSingle: async () => ({ data: null, error: null }),
+              eq: () => ({
+                maybeSingle: async () => ({ data: null, error: null }),
+              }),
+            }),
+          }),
+        }),
+        update: (vals) => ({
+          eq: () => ({
+            eq: () => ({
+              eq: async () => {
+                dbUpdates.push({ table, vals });
+                return { error: null };
+              },
+            }),
+          }),
+        }),
+      }),
+    };
+
+    const collectRoute = loadTsx(path.join(WEB, "app/api/cron/daily-monitor/collect/route.ts"), {
+      "@/lib/variant": { appVariant: () => "prod" },
+      "@/lib/supabase/server": { supabaseAdmin: () => mockDb },
+      "@/lib/lead/monitor": {
+        collectPublicSignalsForPersona: async () => ({ signals: [], errors: [] }),
+        synthesizeBriefSnapshot: async () => ({ snapshot: {}, suggestedTodos: [], usedLlm: false }),
+      },
+      "@/lib/lead/store": { upsertBriefSnapshot: async () => "b1" },
+    });
+
+    const unauth = await collectRoute.GET(new Request("https://x.example/api/cron/daily-monitor/collect"));
+    assert.equal(unauth.status, 401);
+
+    const authOk = await collectRoute.GET(
+      new Request("https://x.example/api/cron/daily-monitor/collect", {
+        headers: { authorization: "Bearer test-cron-secret" },
+      }),
+    );
+    assert.equal(authOk.status, 200);
+    const body = await authOk.json();
+    assert.equal(body.stage, "collect");
+    assert.equal(body.claimed, 1);
+
+    const briefRoute = loadTsx(path.join(WEB, "app/api/cron/daily-monitor/brief/route.ts"), {
+      "@/lib/variant": { appVariant: () => "prod" },
+      "@/lib/supabase/server": { supabaseAdmin: () => mockDb },
+      "@/lib/lead/monitor": {
+        synthesizeBriefSnapshot: async () => ({
+          snapshot: { briefDate: "2026-12-03", origin: "cron" },
+          suggestedTodos: [],
+          usedLlm: false,
+          quotaSkipped: true,
+        }),
+      },
+      "@/lib/lead/store": { upsertBriefSnapshot: async () => "b1" },
+    });
+    const briefUnauth = await briefRoute.GET(new Request("https://x.example/api/cron/daily-monitor/brief"));
+    assert.equal(briefUnauth.status, 401);
+
+    const briefOk = await briefRoute.GET(
+      new Request("https://x.example/api/cron/daily-monitor/brief", {
+        headers: { authorization: "Bearer test-cron-secret" },
+      }),
+    );
+    assert.equal(briefOk.status, 200);
+    assert.ok(dbUpdates.length >= 1);
+  } finally {
+    if (prevSecret === undefined) delete process.env.CRON_SECRET;
+    else process.env.CRON_SECRET = prevSecret;
+  }
+});
+
+test("LeadStudio renders TH/EN onboarding & ready states cleanly with zero inline styles", () => {
+  const React = require("react");
+  const { renderToStaticMarkup } = require("react-dom/server");
+  const { LeadStudio } = loadTsx(path.join(WEB, "components/live/lead-studio.tsx"));
+  const {
+    MOCK_AUTH_QUICK_LINKS,
+    MOCK_BRIEF_SNAPSHOT,
+    MOCK_RAIL_CONVERSATION,
+    MOCK_WORKSPACE_TODOS,
+  } = loadTsx(path.join(WEB, "lib/mock/previews.ts"));
+
+  for (const lang of ["th", "en"]) {
+    for (const personaReadiness of ["missing", "ready"]) {
+      const html = renderToStaticMarkup(
+        React.createElement(LeadStudio, {
+          lang,
+          preview: true,
+          workspaceName: "ITOPPLUS",
+          profile: {
+            business_name: "ITOPPLUS",
+            products: "SEO & Ads",
+            audience: "Thai SME",
+            goals: "Grow leads",
+          },
+          personaReadiness,
+          initialBrief: MOCK_BRIEF_SNAPSHOT,
+          initialTodos: MOCK_WORKSPACE_TODOS,
+          initialHistory: {
+            conversationId: "mock-conv",
+            mode: personaReadiness === "ready" ? "lead" : "onboarding",
+            messages: MOCK_RAIL_CONVERSATION,
+            quickLinks: MOCK_AUTH_QUICK_LINKS,
+          },
+          canWrite: true,
+          chatQuotaLabel: "Chat 3/150",
+          cronQuotaLabel: "Monitor 4/60",
+        }),
+      );
+      assert.match(html, /class="lead-studio"/);
+      assert.doesNotMatch(html, /\sstyle="/);
+      assert.match(html, /lead-hero/);
+      assert.match(html, /lead-todo-list/);
+      assert.match(html, /lead-qlink-card/);
+      if (personaReadiness === "missing") {
+        assert.match(html, /lead-onboard-box/);
+      }
+    }
+  }
+});
+
+test("proxy exempts exact daily-monitor cron GET routes in prod and LeadStudio stays offline in mockup", async () => {
+  const envKeys = [
+    "APP_VARIANT",
+    "SUPABASE_USER_ID",
+    "NEXT_PUBLIC_SUPABASE_URL",
+    "NEXT_PUBLIC_SUPABASE_ANON_KEY",
+  ];
+  const saved = Object.fromEntries(envKeys.map((k) => [k, process.env[k]]));
+
+  class MockNextResponse {
+    constructor(body = "", options = {}) {
+      this.body = body;
+      this.status = options.status ?? 200;
+      this.headers = new Headers();
+      this.cookies = { set() {} };
+    }
+    static next() {
+      return new MockNextResponse();
+    }
+    static redirect(url) {
+      const r = new MockNextResponse("", { status: 307 });
+      r.location = String(url);
+      return r;
+    }
+  }
+
+  const req = (url, method = "GET") => ({
+    nextUrl: new URL(url),
+    url,
+    method,
+    headers: new Headers(),
+    cookies: { getAll: () => [], set() {} },
+  });
+
+  try {
+    process.env.APP_VARIANT = "prod";
+    process.env.SUPABASE_USER_ID = "owner-id";
+    process.env.NEXT_PUBLIC_SUPABASE_URL = "https://example.invalid";
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = "test-key";
+
+    const { proxy } = loadTsx(path.join(WEB, "proxy.ts"), {
+      "next/server": { NextResponse: MockNextResponse },
+      "@supabase/ssr": {
+        createServerClient: () => ({
+          auth: { getUser: async () => ({ data: { user: null }, error: null }) },
+        }),
+      },
+      "@/lib/auth/session-error": { isStaleSessionError: () => false },
+    });
+
+    assert.equal((await proxy(req("https://x.test/api/cron/daily-monitor/collect"))).status, 200);
+    assert.equal((await proxy(req("https://x.test/api/cron/daily-monitor/brief"))).status, 200);
+    assert.equal((await proxy(req("https://x.test/api/cron/daily-monitor/collect", "POST"))).status, 401);
+    assert.equal((await proxy(req("https://x.test/api/lead/chat"))).status, 307);
+    assert.equal((await proxy(req("https://x.test/api/lead/chat", "POST"))).status, 401);
+
+    process.env.APP_VARIANT = "mockup";
+    assert.equal((await proxy(req("https://x.test/api/cron/daily-monitor/collect"))).status, 307);
+    assert.equal((await proxy(req("https://x.test/api/lead/chat", "POST"))).status, 403);
+  } finally {
+    for (const k of envKeys) {
+      if (saved[k] === undefined) delete process.env[k];
+      else process.env[k] = saved[k];
+    }
+  }
+
+  const leadStudioSrc = fs.readFileSync(path.join(WEB, "components/live/lead-studio.tsx"), "utf8");
+  assert.match(leadStudioSrc, /if \(preview\)[\s\S]{0,1600}fetch\("\/api\/lead\/chat"/);
+  assert.match(leadStudioSrc, /if \(preview \|\| !canWrite\) return;[\s\S]{0,120}fetch\("\/api\/lead\/todos"/);
+});

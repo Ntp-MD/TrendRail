@@ -1,0 +1,1145 @@
+"use client";
+
+import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
+
+import type { BusinessProfile } from "@/lib/ai/contracts";
+import type { Lang } from "@/lib/i18n";
+import {
+  type BriefSnapshot,
+  buildAuthQuickLink,
+  type PersonaReadiness,
+  type RailQuickLinkCard,
+  type TodoPriority,
+  type TodoStatus,
+  type WorkspaceTodo,
+} from "@/lib/lead/contracts";
+import type { RailConversationHistory } from "@/lib/lead/store";
+
+type ChatMsg = {
+  id: string;
+  role: "user" | "assistant";
+  content: string;
+  quickLinks?: RailQuickLinkCard[];
+  actionNote?: string;
+};
+
+export type LeadStudioProps = {
+  lang: Lang;
+  preview: boolean;
+  workspaceName: string | null;
+  profile: BusinessProfile | null;
+  personaReadiness: PersonaReadiness;
+  initialBrief: BriefSnapshot | null;
+  initialTodos: WorkspaceTodo[];
+  initialHistory: RailConversationHistory;
+  canWrite: boolean;
+  chatQuotaLabel: string;
+  cronQuotaLabel: string;
+};
+
+type Point = { x: number; y: number };
+
+const SVG_W = 720;
+const SVG_H = 156;
+const QUICK_LINK_TRIGGER_RE =
+  /(ad|แอด|meta|tiktok|quick\s*link|ลิงก์|คู่แข่ง|competitor|เพจ|facebook|ig|line)/i;
+
+const QUICK_PROMPTS = {
+  th: ["สรุปความเคลื่อนไหวคู่แข่งสัปดาห์นี้", "ช่วงนี้ควรทำอะไรก่อนดี", "ขอ Quick Link เช็กแอดคู่แข่ง"],
+  en: [
+    "Summarize competitor moves this week",
+    "What should we focus on next?",
+    "Show Quick Links for ad channels",
+  ],
+} as const;
+
+const CHAT_EXAMPLES = {
+  th: [
+    {
+      prompt: "วิเคราะห์หลักฐานใน Live Brief",
+      reply:
+        "หลักฐานตัวอย่างชี้ว่าคู่แข่งเริ่มโปรช่วงกลางสัปดาห์ แต่ยังบอกไม่ได้ว่าโปรได้ผลแค่ไหน เปิดแหล่งข้อมูลใน Live Brief เพื่อเช็กเงื่อนไขก่อนตัดสินใจ",
+    },
+    {
+      prompt: "เสนอไอเดียคอนเทนต์จาก Live Brief",
+      reply:
+        "ไอเดียตัวอย่างจากโปรใน Live Brief: ทำโพสต์อธิบายว่าข้อเสนอของร้านเหมาะกับใคร พร้อมระบุเงื่อนไขจริงของร้าน แล้วทดลองถามลูกค้าว่าช่วงเวลาไหนสะดวก",
+    },
+    {
+      prompt: "ร่างแผนคอนเทนต์สัปดาห์หน้า",
+      reply:
+        "แผนตัวอย่าง: วันจันทร์โพสต์แนะนำข้อเสนอ วันพุธตอบคำถามที่พบบ่อย วันศุกร์ทบทวนคำถามที่ลูกค้าส่งมา แล้วใช้เลือกหัวข้อสัปดาห์ถัดไป",
+    },
+  ],
+  en: [
+    {
+      prompt: "Analyze the evidence in my Live Brief",
+      reply:
+        "The sample evidence shows a competitor promotion starting midweek. It does not show how well the offer performed. Open the source in Live Brief to check the terms before acting.",
+    },
+    {
+      prompt: "Suggest content ideas from my Live Brief",
+      reply:
+        "Sample idea from the promotion in Live Brief: post who your offer is for, confirm your terms, then ask customers which time works best for them.",
+    },
+    {
+      prompt: "Draft next week’s content plan",
+      reply:
+        "Sample plan: introduce the offer on Monday, answer a common question on Wednesday, and review customer questions on Friday to pick next week’s topic.",
+    },
+  ],
+} as const;
+
+const HORIZON_COPY: Record<
+  "now" | "this_week" | "watch",
+  { th: string; en: string; pill: string }
+> = {
+  now: { th: "ทำตอนนี้", en: "Now", pill: "pill pill-green lead-sug-badge" },
+  this_week: { th: "สัปดาห์นี้", en: "This week", pill: "pill pill-yellow lead-sug-badge" },
+  watch: { th: "จับตาต่อ", en: "Watch", pill: "pill pill-gray lead-sug-badge" },
+};
+
+const PRIORITY_COPY: Record<TodoPriority, { th: string; en: string; pill: string }> = {
+  high: { th: "สูง", en: "High", pill: "pill pill-red" },
+  medium: { th: "กลาง", en: "Medium", pill: "pill pill-yellow" },
+  low: { th: "ต่ำ", en: "Low", pill: "pill pill-gray" },
+};
+
+function computeSeriesPoints(
+  values: number[],
+  width: number,
+  height: number,
+  sharedMax: number,
+): Point[] {
+  if (values.length === 0) return [];
+  const max = Math.max(1, sharedMax);
+  const padX = 18;
+  const padY = 16;
+  const usableW = width - padX * 2;
+  const usableH = height - padY * 2;
+  return values.map((val, idx) => ({
+    x: Number(
+      (values.length === 1 ? width / 2 : padX + (idx / (values.length - 1)) * usableW).toFixed(1),
+    ),
+    y: Number((padY + usableH - (Math.max(0, val) / max) * usableH).toFixed(1)),
+  }));
+}
+
+function formatPolyline(points: Point[]): string {
+  return points.map((p) => `${p.x},${p.y}`).join(" ");
+}
+
+function formatAreaPolygon(points: Point[], baselineY: number): string {
+  if (points.length === 0) return "";
+  const first = points[0]!;
+  const last = points[points.length - 1]!;
+  return `${first.x},${baselineY} ${formatPolyline(points)} ${last.x},${baselineY}`;
+}
+
+export function LeadStudio({
+  lang,
+  preview,
+  workspaceName,
+  profile,
+  personaReadiness,
+  initialBrief,
+  initialTodos,
+  initialHistory,
+  canWrite,
+  chatQuotaLabel,
+  cronQuotaLabel,
+}: LeadStudioProps) {
+  const th = lang === "th";
+  const [mobileTab, setMobileTab] = useState<"chat" | "brief">(
+    personaReadiness === "ready" ? "brief" : "chat",
+  );
+  const [readiness, setReadiness] = useState<PersonaReadiness>(personaReadiness);
+  const [activeMode, setActiveMode] = useState<"onboarding" | "lead">(
+    personaReadiness === "ready" ? "lead" : "onboarding",
+  );
+  const [brief, setBrief] = useState<BriefSnapshot | null>(initialBrief);
+  const [todos, setTodos] = useState<WorkspaceTodo[]>(initialTodos);
+  const [messages, setMessages] = useState<ChatMsg[]>(() => {
+    if (initialHistory.messages.length > 0) {
+      return initialHistory.messages.map((m) => ({
+        id: m.id,
+        role: m.role,
+        content: m.content,
+        quickLinks: Array.isArray(m.payload?.quickLinks) ? m.payload.quickLinks : undefined,
+      }));
+    }
+    return [
+      {
+        id: "raily-welcome",
+        role: "assistant",
+        content: th
+          ? personaReadiness === "ready"
+            ? `สวัสดีครับ ทีมมาร์เก็ตติ้งของ ${profile?.business_name || workspaceName || "คุณ"} พร้อมสรุปความเคลื่อนไหววันนี้แล้ว อยากให้เจาะข่าวไหนหรือปรับ To-do ถามในแชตนี้ได้เลย`
+            : "สวัสดีครับ ผม Raily ผู้ช่วยนำทางธุรกิจของคุณ กรอกข้อมูลสั้น ๆ 3 ข้อด้านบนเพื่อสร้าง Business Persona แล้วผมจะไปจับข่าวคู่แข่งและโอกาสตลาดมาขึ้นบอร์ดให้ทันทีครับ"
+          : personaReadiness === "ready"
+            ? `Hi! Your marketing lead brief for ${profile?.business_name || workspaceName || "your business"} is ready. Ask anything below or follow up on today's highlights.`
+            : "Hi! I am Raily, your AI Business Lead. Answer the 3 quick Persona steps above so I can build your Business Persona and run your first competitor and market scan.",
+        quickLinks: initialHistory.quickLinks.length ? initialHistory.quickLinks : undefined,
+      },
+    ];
+  });
+
+  // Onboarding Persona form state inside Raily chat
+  const [bizName, setBizName] = useState(profile?.business_name || workspaceName || "");
+  const [products, setProducts] = useState(profile?.products || "");
+  const [audience, setAudience] = useState(profile?.audience || "");
+  const [competitors, setCompetitors] = useState(profile?.competitors || "");
+  const [goals, setGoals] = useState(profile?.goals || "");
+  const [websiteUrl, setWebsiteUrl] = useState(profile?.website_url || "");
+  const [input, setInput] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [setupError, setSetupError] = useState<string | null>(null);
+
+  const msgListRef = useRef<HTMLDivElement | null>(null);
+  const didMountMsgs = useRef(false);
+
+  useEffect(() => {
+    if (!didMountMsgs.current) {
+      didMountMsgs.current = true;
+      return;
+    }
+    const el = msgListRef.current;
+    if (el && (messages.length > 0 || busy)) el.scrollTop = el.scrollHeight;
+  }, [messages.length, busy]);
+
+  useEffect(() => {
+    const showChat = () => {
+      if (window.location.hash === "#raily") setMobileTab("chat");
+    };
+    showChat();
+    const openChat = () => setMobileTab("chat");
+    window.addEventListener("hashchange", showChat);
+    window.addEventListener("raily:open", openChat);
+    return () => {
+      window.removeEventListener("hashchange", showChat);
+      window.removeEventListener("raily:open", openChat);
+    };
+  }, []);
+
+  async function sendChat(text: string) {
+    const trimmed = text.trim();
+    if (!trimmed || busy) return;
+    setBusy(true);
+    setMobileTab("chat");
+    const userMsg: ChatMsg = { id: `u-${Date.now()}`, role: "user", content: trimmed };
+    setMessages((prev) => [...prev, userMsg]);
+    setInput("");
+
+    try {
+      if (preview) {
+        const primaryTarget =
+          (competitors || bizName || products || "SME").split(",")[0]?.trim() || "SME";
+        const needsLinks = QUICK_LINK_TRIGGER_RE.test(trimmed);
+        const quickLinks = needsLinks
+          ? [
+              buildAuthQuickLink({ channelKind: "meta_ads", query: primaryTarget }),
+              buildAuthQuickLink({
+                channelKind: "tiktok_ads",
+                query: products || bizName || "trend",
+              }),
+            ].filter((x): x is RailQuickLinkCard => Boolean(x))
+          : [];
+        const headline = brief?.heroHighlight.headline;
+        const firstSug = brief?.suggestions[0]?.title;
+        const exampleReply = CHAT_EXAMPLES[lang].find(
+          (example) => example.prompt === trimmed,
+        )?.reply;
+        const replyText =
+          exampleReply ??
+          (needsLinks
+            ? th
+              ? `ผมแนบ Quick Link ที่เกี่ยวข้องกับ "${primaryTarget}" ให้กดเปิดดูโฆษณาและช่องทางจริงได้เลยครับ (โหมดตัวอย่างออฟไลน์)`
+              : `I attached Quick Links for "${primaryTarget}" so you can inspect live ad channels directly (offline preview).`
+            : th
+              ? headline
+                ? `สรุปจาก Live Brief สำหรับ "${trimmed}": โฟกัสหลักตอนนี้คือ "${headline}"${firstSug ? ` และแนะนำเริ่มที่ "${firstSug}" ครับ` : " ครับ"}`
+                : `รับทราบครับ "${trimmed}" (โหมดตัวอย่างออฟไลน์ — พร้อมสรุปบน Live Brief ฝั่งขวา)`
+              : headline
+                ? `Based on your Live Brief for "${trimmed}": top priority is "${headline}"${firstSug ? `, starting with "${firstSug}"` : ""}.`
+                : `Got it for "${trimmed}" (offline preview — see your Live Brief on the right).`);
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: `a-preview-${Date.now()}`,
+            role: "assistant",
+            content: replyText,
+            quickLinks: quickLinks.length > 0 ? quickLinks : undefined,
+          },
+        ]);
+        return;
+      }
+
+      const res = await fetch("/api/lead/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message: trimmed, lang }),
+      });
+      const json = (await res.json()) as {
+        ok?: boolean;
+        reply?: string;
+        detailTh?: string;
+        detailEn?: string;
+        quickLinks?: RailQuickLinkCard[];
+        brief?: BriefSnapshot | null;
+        todos?: WorkspaceTodo[];
+        personaReadiness?: PersonaReadiness;
+      };
+      const replyText =
+        json.reply ||
+        (th ? json.detailTh : json.detailEn) ||
+        (th
+          ? "รับทราบครับ ลองดูรายละเอียดบนบอร์ดฝั่งขวาหรือกด Quick Link ได้เลย"
+          : "Got it — check the Live Brief or Quick Links below.");
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `a-${Date.now()}`,
+          role: "assistant",
+          content: replyText,
+          quickLinks: json.quickLinks,
+        },
+      ]);
+      if (json.brief) setBrief(json.brief);
+      if (Array.isArray(json.todos)) setTodos(json.todos);
+      if (json.personaReadiness) {
+        setReadiness(json.personaReadiness);
+        if (json.personaReadiness === "ready") setActiveMode("lead");
+      }
+    } catch {
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `err-${Date.now()}`,
+          role: "assistant",
+          content: th
+            ? "เชื่อมต่อแชตไม่สำเร็จ กรุณาลองใหม่อีกครั้ง"
+            : "Could not reach Raily right now. Check your connection and try again.",
+        },
+      ]);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function submitPersonaSetup() {
+    if (busy) return;
+    const cleanProducts = products.trim();
+    const cleanAudience = audience.trim();
+    if (!cleanProducts || !cleanAudience) return;
+    setSetupError(null);
+    setBusy(true);
+    try {
+      if (preview) {
+        setReadiness("ready");
+        setActiveMode("lead");
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: `onb-ok-${Date.now()}`,
+            role: "assistant",
+            content: th
+              ? `บันทึก Business Persona ของ ${bizName || cleanProducts} และสร้าง Live Brief ชุดแรกให้เรียบร้อยแล้วครับ`
+              : `Saved Business Persona for ${bizName || cleanProducts} and generated your first Live Brief.`,
+            actionNote: th
+              ? "ยืนยัน Persona + รัน Monitor ชุดแรกแล้ว"
+              : "Persona confirmed + initial scan complete",
+          },
+        ]);
+        return;
+      }
+
+      const keyBase = `onb-${Date.now()}`;
+      const upsertRes = await fetch("/api/lead/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          lang,
+          writeAction: {
+            version: "raily-write-v1",
+            idempotencyKey: `${keyBase}-persona`,
+            action: "upsert_business_persona",
+            payload: {
+              business_name: bizName.trim(),
+              products: cleanProducts,
+              audience: cleanAudience,
+              competitors: competitors.trim(),
+              goals:
+                goals.trim() || (th ? "จับโอกาสตลาดและคู่แข่ง" : "Track market & competitor moves"),
+              website_url: websiteUrl.trim() || null,
+              persona_status: "confirmed",
+            },
+          },
+        }),
+      });
+      if (!upsertRes.ok) {
+        setSetupError(
+          th
+            ? "บันทึก Business Persona ไม่สำเร็จ — ตรวจสอบข้อมูลแล้วลองกดยืนยันอีกครั้ง"
+            : "Could not save your Business Persona. Review the fields and try again.",
+        );
+        return;
+      }
+      const monRes = await fetch("/api/lead/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          lang,
+          writeAction: {
+            version: "raily-write-v1",
+            idempotencyKey: `${keyBase}-monitor`,
+            action: "trigger_initial_monitor",
+            payload: { topics: [cleanProducts, competitors.trim()].filter(Boolean) },
+          },
+        }),
+      });
+      const monJson = (await monRes.json()) as {
+        brief?: BriefSnapshot | null;
+        todos?: WorkspaceTodo[];
+      };
+      setReadiness("ready");
+      setActiveMode("lead");
+      if (monJson.brief) setBrief(monJson.brief);
+      if (Array.isArray(monJson.todos)) setTodos(monJson.todos);
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `onb-done-${Date.now()}`,
+          role: "assistant",
+          content: th
+            ? "ตั้งค่า Business Persona และดึงสัญญาณชุดแรกขึ้น Live Brief เรียบร้อยครับ!"
+            : "Business Persona saved and your first Live Brief is ready!",
+          actionNote: th ? "ยืนยัน Persona แล้ว" : "Persona confirmed",
+        },
+      ]);
+    } catch {
+      setSetupError(
+        th
+          ? "ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้ กรุณาลองใหม่อีกครั้ง"
+          : "Network error while saving Persona. Please try again.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function toggleTodo(todoId: string, nextStatus: TodoStatus) {
+    setTodos((prev) =>
+      prev.map((item) => (item.id === todoId ? { ...item, status: nextStatus } : item)),
+    );
+    if (preview || !canWrite) return;
+    await fetch("/api/lead/todos", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ todoId, status: nextStatus }),
+    }).catch(() => null);
+  }
+
+  function handleFormSubmit(e: FormEvent) {
+    e.preventDefault();
+    void sendChat(input);
+  }
+
+  const trend = brief?.trendSeries ?? [];
+  const chart = useMemo(() => {
+    const sharedMax = Math.max(
+      1,
+      ...trend.map((p) => Math.max(p.marketSignals, p.competitorSignals)),
+    );
+    const mPts = computeSeriesPoints(
+      trend.map((p) => p.marketSignals),
+      SVG_W,
+      SVG_H,
+      sharedMax,
+    );
+    const cPts = computeSeriesPoints(
+      trend.map((p) => p.competitorSignals),
+      SVG_W,
+      SVG_H,
+      sharedMax,
+    );
+    return {
+      marketPoints: formatPolyline(mPts),
+      marketArea: formatAreaPolygon(mPts, SVG_H - 14),
+      compPoints: formatPolyline(cPts),
+      lastMarket: mPts[mPts.length - 1] ?? null,
+      lastComp: cPts[cPts.length - 1] ?? null,
+    };
+  }, [trend]);
+
+  const prompts = [...QUICK_PROMPTS[lang], ...CHAT_EXAMPLES[lang].map((example) => example.prompt)];
+  const canSubmitSetup = products.trim().length > 0 && audience.trim().length > 0;
+
+  return (
+    <section
+      id="raily"
+      className="lead-studio"
+      data-mobile-tab={mobileTab}
+      data-mode={activeMode}
+      aria-label={th ? "Raily และ Live Brief" : "Raily & Live Brief"}
+    >
+      <div
+        className="lead-mobile-tabs"
+        role="tablist"
+        aria-label={th ? "สลับมุมมอง" : "Switch view"}
+        onKeyDown={(event) => {
+          const key = event.key;
+          if (key !== "ArrowLeft" && key !== "ArrowRight" && key !== "Home" && key !== "End")
+            return;
+          event.preventDefault();
+          const next =
+            key === "Home"
+              ? "brief"
+              : key === "End"
+                ? "chat"
+                : mobileTab === "chat"
+                  ? "brief"
+                  : "chat";
+          setMobileTab(next);
+          event.currentTarget.querySelector<HTMLElement>(`#lead-tab-${next}`)?.focus();
+        }}
+      >
+        <button
+          type="button"
+          id="lead-tab-brief"
+          role="tab"
+          aria-selected={mobileTab === "brief"}
+          tabIndex={mobileTab === "brief" ? 0 : -1}
+          aria-controls="lead-brief-pane"
+          className={mobileTab === "brief" ? "btn btn-primary btn-sm" : "btn btn-ghost btn-sm"}
+          onClick={() => setMobileTab("brief")}
+        >
+          Live Brief
+        </button>
+        <button
+          type="button"
+          id="lead-tab-chat"
+          role="tab"
+          aria-selected={mobileTab === "chat"}
+          tabIndex={mobileTab === "chat" ? 0 : -1}
+          aria-controls="lead-chat-pane"
+          className={mobileTab === "chat" ? "btn btn-primary btn-sm" : "btn btn-ghost btn-sm"}
+          onClick={() => setMobileTab("chat")}
+        >
+          {th ? "แชท Raily" : "Raily Chat"}
+        </button>
+      </div>
+
+      {/* Left / Primary Pane: Raily Chat & Post-Login Persona Setup */}
+      <div
+        className="card lead-chat-pane"
+        id="lead-chat-pane"
+        role="tabpanel"
+        aria-labelledby="lead-tab-chat"
+      >
+        <div className="card-head">
+          <div className="cluster cluster-sm">
+            <h3>{th ? "Raily · ผู้ช่วยธุรกิจ AI" : "Raily · Business Lead"}</h3>
+            <span className={activeMode === "onboarding" ? "pill pill-yellow" : "pill pill-green"}>
+              {activeMode === "onboarding"
+                ? th
+                  ? "ตั้งค่า Persona"
+                  : "Persona Setup"
+                : th
+                  ? "พร้อมทำงาน"
+                  : "Active Lead"}
+            </span>
+          </div>
+          {preview ? (
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={() => setActiveMode((m) => (m === "onboarding" ? "lead" : "onboarding"))}
+            >
+              {activeMode === "onboarding"
+                ? th
+                  ? "ดูมุมมองลูกค้าประจำ"
+                  : "Returning view"
+                : th
+                  ? "จำลองหลัง Login ใหม่"
+                  : "Simulate first login"}
+            </button>
+          ) : null}
+        </div>
+
+        {activeMode === "onboarding" ? (
+          <div className="lead-onboard-box">
+            <h4>
+              {th
+                ? "ปั้น Business Persona ให้ Raily รู้จักธุรกิจคุณ"
+                : "Set up your Business Persona with Raily"}
+            </h4>
+            <div className="field-stack">
+              <fieldset className="lead-step-group">
+                <legend className="lead-step-legend">
+                  {th ? "1. ชื่อร้าน / แบรนด์ และสินค้าหลัก" : "1. Brand & core products"}
+                </legend>
+                <div className="lead-input-grid">
+                  <div className="field-stack">
+                    <label htmlFor="lead-biz-name" className="lead-input-label">
+                      {th ? "ชื่อแบรนด์" : "Brand name"}
+                    </label>
+                    <input
+                      id="lead-biz-name"
+                      name="business_name"
+                      type="text"
+                      autoComplete="off"
+                      value={bizName}
+                      onChange={(e) => setBizName(e.target.value)}
+                      placeholder={th ? "เช่น ITOPPLUS…" : "e.g. ITOPPLUS…"}
+                    />
+                  </div>
+                  <div className="field-stack">
+                    <label htmlFor="lead-website-url" className="lead-input-label">
+                      {th ? "เว็บไซต์ (ถ้ามี)" : "Website URL (optional)"}
+                    </label>
+                    <input
+                      id="lead-website-url"
+                      name="website_url"
+                      type="url"
+                      autoComplete="off"
+                      spellCheck={false}
+                      value={websiteUrl}
+                      onChange={(e) => setWebsiteUrl(e.target.value)}
+                      placeholder="https://example.com…"
+                    />
+                  </div>
+                </div>
+                <div className="field-stack">
+                  <label htmlFor="lead-products" className="lead-input-label">
+                    {th ? "สินค้า / บริการหลัก *" : "Core products or services *"}
+                  </label>
+                  <input
+                    id="lead-products"
+                    name="products"
+                    type="text"
+                    required
+                    autoComplete="off"
+                    value={products}
+                    onChange={(e) => setProducts(e.target.value)}
+                    placeholder={th ? "ขายอะไรหรือให้บริการอะไร…" : "What do you sell…"}
+                  />
+                </div>
+              </fieldset>
+
+              <fieldset className="lead-step-group">
+                <legend className="lead-step-legend">
+                  {th ? "2. กลุ่มลูกค้า และคู่แข่งที่อยากจับตา" : "2. Target audience & competitors"}
+                </legend>
+                <div className="lead-input-grid">
+                  <div className="field-stack">
+                    <label htmlFor="lead-audience" className="lead-input-label">
+                      {th ? "กลุ่มลูกค้าเป้าหมาย *" : "Target customers *"}
+                    </label>
+                    <input
+                      id="lead-audience"
+                      name="audience"
+                      type="text"
+                      required
+                      autoComplete="off"
+                      value={audience}
+                      onChange={(e) => setAudience(e.target.value)}
+                      placeholder={th ? "เช่น เจ้าของธุรกิจ SME…" : "e.g. Thai SME owners…"}
+                    />
+                  </div>
+                  <div className="field-stack">
+                    <label htmlFor="lead-competitors" className="lead-input-label">
+                      {th ? "ชื่อคู่แข่ง (คั่นด้วย ,)" : "Competitors (comma separated)"}
+                    </label>
+                    <input
+                      id="lead-competitors"
+                      name="competitors"
+                      type="text"
+                      autoComplete="off"
+                      value={competitors}
+                      onChange={(e) => setCompetitors(e.target.value)}
+                      placeholder={th ? "เช่น แบรนด์ A, แบรนด์ B…" : "e.g. Brand A, Brand B…"}
+                    />
+                  </div>
+                </div>
+              </fieldset>
+
+              <fieldset className="lead-step-group">
+                <legend className="lead-step-legend">
+                  {th ? "3. โจทย์ธุรกิจเร่งด่วนช่วงนี้" : "3. Top business question right now"}
+                </legend>
+                <div className="field-stack">
+                  <label htmlFor="lead-goals" className="lead-input-label">
+                    {th ? "สิ่งที่อยากรู้หรือวัดผลก่อน" : "Primary goal or priority"}
+                  </label>
+                  <input
+                    id="lead-goals"
+                    name="goals"
+                    type="text"
+                    autoComplete="off"
+                    value={goals}
+                    onChange={(e) => setGoals(e.target.value)}
+                    placeholder={
+                      th ? "เช่น เทียบโปรคู่แข่ง / หาลูกค้าใหม่…" : "e.g. Compare competitor promos…"
+                    }
+                  />
+                </div>
+              </fieldset>
+            </div>
+
+            {setupError ? (
+              <p className="notice notice-error" role="alert">
+                {setupError}
+              </p>
+            ) : null}
+
+            <div className="action-row">
+              {preview && !canSubmitSetup ? (
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  onClick={() => {
+                    setBizName("ITOPPLUS");
+                    setProducts("บริการทำเว็บและโฆษณาออนไลน์สำหรับ SME");
+                    setAudience("เจ้าของธุรกิจ SME ไทย");
+                    setCompetitors("เอเจนซี A, เอเจนซี B");
+                    setGoals("เทียบโปรปลายปีของคู่แข่งและจับเทรนด์ AI SEO");
+                  }}
+                >
+                  {th ? "เติมตัวอย่าง" : "Fill sample"}
+                </button>
+              ) : null}
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                aria-busy={busy}
+                disabled={busy || !canSubmitSetup || (!canWrite && !preview)}
+                onClick={() => void submitPersonaSetup()}
+              >
+                {busy
+                  ? th
+                    ? "กำลังสร้าง Brief แรก…"
+                    : "Building brief…"
+                  : th
+                    ? "ยืนยัน Business Persona & เริ่ม Monitor"
+                    : "Confirm Persona & Start Monitor"}
+              </button>
+              {!canSubmitSetup ? (
+                <span className="chart-note chart-note-wrap">
+                  {th
+                    ? "กรอกสินค้า/บริการ และกลุ่มลูกค้าเพื่อเปิดใช้งาน"
+                    : "Enter products and target customers to continue."}
+                </span>
+              ) : null}
+            </div>
+          </div>
+        ) : null}
+
+        <div ref={msgListRef} className="lead-msg-list" aria-live="polite">
+          {messages.map((msg) => (
+            <div
+              key={msg.id}
+              className={msg.role === "user" ? "lead-msg lead-msg-user" : "lead-msg lead-msg-ai"}
+            >
+              <p>{msg.content}</p>
+              {msg.actionNote ? <span className="pill pill-green">{msg.actionNote}</span> : null}
+              {msg.quickLinks?.length ? (
+                <div className="lead-qlink-list">
+                  {msg.quickLinks.map((ql) => (
+                    <a
+                      key={ql.id}
+                      href={ql.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="lead-qlink-card"
+                    >
+                      <span className="lead-qlink-copy">
+                        <strong>{th ? ql.labelTh : ql.labelEn}</strong>
+                        <span className="lead-qlink-reason">{th ? ql.reasonTh : ql.reasonEn}</span>
+                      </span>
+                      <span className="lead-qlink-cta">
+                        <span className="pill pill-gray">
+                          {ql.requiresAuth
+                            ? th
+                              ? "เปิดดู (ต้องล็อกอิน)"
+                              : "Open (Auth)"
+                            : th
+                              ? "เปิดลิงก์"
+                              : "Open link"}
+                        </span>
+                        <svg
+                          viewBox="0 0 16 16"
+                          width="14"
+                          height="14"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="1.6"
+                          aria-hidden="true"
+                        >
+                          <path
+                            d="M6 3h7v7M13 3L6 10"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                          />
+                        </svg>
+                      </span>
+                    </a>
+                  ))}
+                </div>
+              ) : null}
+            </div>
+          ))}
+          {busy ? (
+            <div className="lead-msg lead-msg-ai lead-msg-pending" aria-live="polite">
+              <p>{th ? "Raily กำลังวิเคราะห์…" : "Raily is analyzing…"}</p>
+            </div>
+          ) : null}
+        </div>
+
+        <div className="lead-prompts">
+          {prompts.map((p) => (
+            <button
+              key={p}
+              type="button"
+              className="chip"
+              disabled={busy}
+              onClick={() => void sendChat(p)}
+            >
+              {p}
+            </button>
+          ))}
+        </div>
+
+        <form className="lead-chat-form" onSubmit={handleFormSubmit}>
+          <label htmlFor="lead-chat-input" className="visually-hidden">
+            {th ? "พิมพ์ถาม Raily" : "Ask Raily"}
+          </label>
+          <input
+            id="lead-chat-input"
+            name="prompt"
+            type="text"
+            autoComplete="off"
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            maxLength={2000}
+            placeholder={
+              th
+                ? "ถาม Report, ขอคำแนะนำ, เพิ่มคู่แข่ง หรือขอ Quick Link…"
+                : "Ask for a report, suggestion, competitor check, or Quick Link…"
+            }
+          />
+          <button
+            type="submit"
+            className="btn btn-primary btn-sm"
+            aria-busy={busy}
+            disabled={busy || !input.trim()}
+          >
+            {busy ? (th ? "กำลังคิด…" : "Thinking…") : th ? "ส่ง" : "Send"}
+          </button>
+        </form>
+      </div>
+
+      {/* Right Pane: First Impression Live Brief Board */}
+      <div
+        className="lead-brief-pane"
+        id="lead-brief-pane"
+        role="tabpanel"
+        aria-labelledby="lead-tab-brief"
+      >
+        <div className="card lead-persona-strip">
+          <div className="lead-persona-main">
+            <span className={readiness === "ready" ? "pill pill-green" : "pill pill-yellow"}>
+              {readiness === "ready"
+                ? th
+                  ? "Business Persona พร้อม"
+                  : "Persona active"
+                : th
+                  ? "รอตั้งค่า Persona"
+                  : "Persona pending"}
+            </span>
+            <strong>{bizName || profile?.business_name || workspaceName || "TrendRail"}</strong>
+            <span className="chart-note lead-persona-desc">
+              {products ||
+                profile?.products ||
+                (th ? "ยังไม่ได้ระบุสินค้า/บริการ" : "Products not set yet")}
+            </span>
+          </div>
+          <div className="cluster cluster-sm">
+            <span className="pill pill-gray lead-num">{chatQuotaLabel}</span>
+            <span className="pill pill-gray lead-num">{cronQuotaLabel}</span>
+          </div>
+        </div>
+
+        {activeMode === "onboarding" ? (
+          <div className="card lead-onboard-preview">
+            <div className="card-head">
+              <h3>
+                {th ? "กำลังเตรียม Live Brief ชุดแรกสำหรับธุรกิจคุณ" : "Preparing your first Live Brief"}
+              </h3>
+              <span className="pill pill-yellow">{th ? "รอข้อมูล 3 ข้อ" : "Awaiting setup"}</span>
+            </div>
+            <p className="chart-note chart-note-wrap">
+              {th
+                ? "ตอบคำถาม 3 ข้อในแชท Raily ด้านซ้าย แล้วระบบจะดึงข่าวคู่แข่ง กราฟตลาด และจัด Suggestion + To-do ชุดแรกมาแสดงตรงนี้ทันที"
+                : "Finish the 3 Persona steps with Raily on the left to populate your daily priority, trend chart, and To-do board here."}
+            </p>
+            <ul className="lead-preview-steps">
+              <li>
+                <span className="lead-step-dot" aria-hidden="true" />
+                <span>
+                  {th
+                    ? "สรุปประเด็นสำคัญประจำวัน (Today's Top Priority)"
+                    : "Today's Top Priority brief tailored to your Persona"}
+                </span>
+              </li>
+              <li>
+                <span className="lead-step-dot" aria-hidden="true" />
+                <span>
+                  {th
+                    ? "กราฟสัญญาณตลาด vs คู่แข่ง และข่าวคัดกรอง 7 วัน"
+                    : "7-day Market vs Competitor pulse & curated public news"}
+                </span>
+              </li>
+              <li>
+                <span className="lead-step-dot" aria-hidden="true" />
+                <span>
+                  {th
+                    ? "คำแนะนำเชิงกลยุทธ์ พร้อมรายการ To-do และ Quick Links"
+                    : "Executive Suggestions, interactive To-dos & auth Quick Links"}
+                </span>
+              </li>
+            </ul>
+          </div>
+        ) : null}
+
+        {brief ? (
+          <>
+            <article className="card lead-hero">
+              <h3>{brief.heroHighlight.headline}</h3>
+              <p>{brief.heroHighlight.summary}</p>
+              <time
+                className="chart-note lead-num"
+                dateTime={brief.heroHighlight.observedAt || brief.briefDate}
+              >
+                {brief.heroHighlight.observedAt || brief.briefDate}
+              </time>
+              <div className="action-row">
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  disabled={busy}
+                  onClick={() => void sendChat(brief.heroHighlight.followUpPrompt)}
+                >
+                  {th ? "ถาม Raily เจาะลึก →" : "Ask Raily to dig deeper →"}
+                </button>
+                {brief.heroHighlight.sourceUrl ? (
+                  <a
+                    href={brief.heroHighlight.sourceUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="btn btn-ghost btn-sm"
+                  >
+                    {brief.heroHighlight.sourceLabel || (th ? "ดูแหล่งข่าว" : "Source")}
+                  </a>
+                ) : null}
+              </div>
+            </article>
+
+            <div className="card lead-actions-card">
+              <div className="card-head">
+                <h3>{th ? "สิ่งที่ควรทำต่อ" : "What to do next"}</h3>
+              </div>
+              <h4 className="lead-subhead">{th ? "รายการงาน" : "To-dos"}</h4>
+              <ul className="lead-todo-list">
+                {todos.length === 0 ? (
+                  <li className="empty">
+                    {th
+                      ? "ยังไม่มีรายการงาน — สั่ง Raily เพิ่มให้ได้ทันที"
+                      : "No To-dos yet — ask Raily to add some."}
+                  </li>
+                ) : (
+                  todos.map((todo) => {
+                    const pBadge = PRIORITY_COPY[todo.priority];
+                    return (
+                      <li
+                        key={todo.id}
+                        className={
+                          todo.status === "done" ? "lead-todo-item is-done" : "lead-todo-item"
+                        }
+                      >
+                        <div className="lead-todo-body">
+                          <div className="cluster cluster-sm">
+                            <span className={pBadge.pill}>{th ? pBadge.th : pBadge.en}</span>
+                            <strong>{todo.title}</strong>
+                          </div>
+                          {todo.rationale ? (
+                            <p className="chart-note chart-note-wrap">{todo.rationale}</p>
+                          ) : null}
+                        </div>
+                        <div className="action-row">
+                          {todo.status !== "done" ? (
+                            <button
+                              type="button"
+                              className="btn btn-primary btn-sm"
+                              onClick={() => void toggleTodo(todo.id, "done")}
+                            >
+                              {th ? "เสร็จแล้ว" : "Done"}
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              className="btn btn-ghost btn-sm"
+                              onClick={() => void toggleTodo(todo.id, "pending")}
+                            >
+                              {th ? "ทำต่อ" : "Reopen"}
+                            </button>
+                          )}
+                          {todo.status !== "dismissed" ? (
+                            <button
+                              type="button"
+                              className="btn btn-ghost btn-sm"
+                              onClick={() => void toggleTodo(todo.id, "dismissed")}
+                            >
+                              {th ? "ข้าม" : "Skip"}
+                            </button>
+                          ) : null}
+                        </div>
+                      </li>
+                    );
+                  })
+                )}
+              </ul>
+              <h4 className="lead-subhead">{th ? "คำแนะนำจาก Raily" : "Raily suggestions"}</h4>
+              <ul className="lead-sug-list">
+                {brief.suggestions.slice(0, 3).map((sug) => {
+                  const badge = HORIZON_COPY[sug.horizon];
+                  return (
+                    <li key={sug.id} className="lead-sug-item">
+                      <span className={badge.pill}>{th ? badge.th : badge.en}</span>
+                      <div className="lead-sug-copy">
+                        <strong>{sug.title}</strong>
+                        <p className="chart-note chart-note-wrap">{sug.rationale}</p>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+
+            <details className="card compact-disclosure lead-pulse">
+              <summary>{th ? "ดูกราฟและข่าวที่เกี่ยวข้อง" : "View trend and related news"}</summary>
+              <div className="card-head">
+                <h3>{th ? "สัญญาณตลาดและคู่แข่ง" : "Market and competitor signals"}</h3>
+                <div className="cluster cluster-md">
+                  <span className="lead-legend-item">
+                    <span className="lead-swatch-market" aria-hidden="true" />
+                    <span>{th ? "ตลาด" : "Market"}</span>
+                  </span>
+                  <span className="lead-legend-item">
+                    <span className="lead-swatch-comp" aria-hidden="true" />
+                    <span>{th ? "คู่แข่ง" : "Competitor"}</span>
+                  </span>
+                </div>
+              </div>
+              {trend.length > 0 ? (
+                <div className="lead-pulse-wrap">
+                  <svg
+                    className="lead-pulse-svg"
+                    viewBox={`0 0 ${SVG_W} ${SVG_H}`}
+                    role="img"
+                    aria-label={
+                      th ? "กราฟความเคลื่อนไหวตลาดและคู่แข่ง" : "Market and competitor trend chart"
+                    }
+                  >
+                    <line className="lead-grid-line" x1="18" y1="28" x2={SVG_W - 18} y2="28" />
+                    <line className="lead-grid-line" x1="18" y1="84" x2={SVG_W - 18} y2="84" />
+                    <line className="lead-grid-line" x1="18" y1="142" x2={SVG_W - 18} y2="142" />
+                    <polygon className="lead-area-market" points={chart.marketArea} />
+                    <polyline className="lead-line-market" points={chart.marketPoints} />
+                    <polyline className="lead-line-comp" points={chart.compPoints} />
+                    {chart.lastMarket ? (
+                      <circle
+                        className="lead-dot-market"
+                        cx={chart.lastMarket.x}
+                        cy={chart.lastMarket.y}
+                        r="3.5"
+                      />
+                    ) : null}
+                    {chart.lastComp ? (
+                      <circle
+                        className="lead-dot-comp"
+                        cx={chart.lastComp.x}
+                        cy={chart.lastComp.y}
+                        r="3.5"
+                      />
+                    ) : null}
+                  </svg>
+                  <div className="lead-pulse-axis">
+                    {trend.map((pt) => (
+                      <span key={pt.label}>{pt.label}</span>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
+              <h4 className="lead-subhead">
+                {th ? "ไฮไลต์ข่าวที่เกี่ยวกับธุรกิจ" : "Curated Business & Competitor News"}
+              </h4>
+              <ul className="lead-news-list">
+                {brief.newsHighlights.slice(0, 3).map((item) => (
+                  <li key={item.id} className="lead-news-item">
+                    <div className="lead-news-meta">
+                      <span
+                        className={
+                          item.category === "competitor"
+                            ? "pill lead-pill-accent"
+                            : "pill pill-gray"
+                        }
+                      >
+                        {item.category === "competitor"
+                          ? th
+                            ? "คู่แข่ง"
+                            : "Competitor"
+                          : th
+                            ? "ตลาด"
+                            : "Market"}
+                      </span>
+                      <span className="chart-note lead-num">
+                        {item.sourceLabel}
+                        {item.publishedAt ? ` · ${item.publishedAt}` : ""}
+                      </span>
+                    </div>
+                    <strong>{item.title}</strong>
+                    <p className="chart-note chart-note-wrap">{item.summary}</p>
+                    <div className="action-row">
+                      <a
+                        href={item.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="btn btn-ghost btn-sm"
+                      >
+                        {th ? "เปิดข่าว" : "Open"}
+                      </a>
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        disabled={busy}
+                        onClick={() =>
+                          void sendChat(
+                            th
+                              ? `ช่วยสรุปผลกระทบจากข่าว "${item.title}" ต่อธุรกิจของเราหน่อย`
+                              : `How does "${item.title}" affect our business?`,
+                          )
+                        }
+                      >
+                        {th ? "ถาม Raily" : "Ask Raily"}
+                      </button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          </>
+        ) : null}
+      </div>
+    </section>
+  );
+}

@@ -87,7 +87,7 @@
   color: var(--muted);
   cursor: pointer;
 }
-.rail-icon-btn:hover { background: var(--panel-2); color: var(--text); }
+.rail-icon-btn:hover { background: var(--brand-soft); color: var(--brand-ink); }
 .rail-icon-btn:focus-visible { box-shadow: var(--ring); }
 .rail-icon-btn svg { width: 18px; height: 18px; }
 .rail-banner {

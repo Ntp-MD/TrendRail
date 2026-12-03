@@ -264,11 +264,11 @@ conflict key, stores a digest receipt, and returns a replay without writing.
 - `swot` — conclusion-style fingerprint requiring `|days:` and a trailing date
 
 `AI_QUOTA_LIMIT` in `apps/web/lib/ai/quota.ts` is 20 LLM calls per workspace per day, shared across
-conclusion, content, and plan. The daily `usage` row counts them. `workspace_usage()` supplies the
+the remaining legacy AI outputs. The daily `usage` row counts them. `workspace_usage()` supplies the
 byte-footprint display with `maxBytes` from the `quota` row. Mockup reads fixtures and never touches
 this table.
 
-## Analysis workbench
+## Legacy analysis records
 
 `20261121000000_analysis_workbench.sql` adds `analyses` and `analysis_revisions`. Both are workspace
 scoped, have RLS enabled with member `select` policies, and are written only by the service role.
@@ -282,9 +282,9 @@ only write path for revisions. It returns the stored revision for a replayed req
 analysis row, returns a conflict when the expected revision is stale, and otherwise appends the
 revision and advances the current revision in one transaction. It is `security definer`, uses
 `search_path = public, pg_temp`, is revoked from `public`, `anon` and `authenticated`, and is
-executable only by `service_role`. The workbench reads and writes through
-`apps/web/lib/data/analysis-store.ts`, which resolves the active workspace on every operation and
-returns fixture data in mockup.
+executable only by `service_role`. Authorized downloads read saved revisions through `apps/web/lib/data/analysis-store.ts`. Raily
+workspace context can list saved analyses and their update times. Those reads resolve the active
+workspace and use fixtures in mockup.
 
 ## Operational rules
 

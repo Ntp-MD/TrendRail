@@ -1,39 +1,30 @@
-// Analysis stays reachable in the mockup, but prod/live lock the menu row.
-// Both navigation surfaces must keep the real /live/analysis destination.
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
+const ts = require("typescript");
 
-const web = path.resolve(__dirname, "..", "..", "apps", "web");
-const sidebar = fs.readFileSync(path.join(web, "components", "live", "sidebar.tsx"), "utf8");
-const mobileNav = fs.readFileSync(path.join(web, "components", "live", "mobile-nav.tsx"), "utf8");
-const i18n = fs.readFileSync(path.join(web, "lib", "i18n.ts"), "utf8");
+const web = path.resolve(__dirname, "../../apps/web");
+const read = (relative) => fs.readFileSync(path.join(web, relative), "utf8");
 
-const ROUTE = "/live/analysis";
-const LABEL = "พื้นที่ทำงานวิเคราะห์";
-
-for (const [name, source] of [
-  ["sidebar", sidebar],
-  ["mobile nav", mobileNav],
-]) {
-  test(`${name} exposes a real Analysis link in the Research group`, () => {
-    assert.match(source, new RegExp(`href:\\s*"${ROUTE}"`));
-    assert.match(source, new RegExp(`label:\\s*"${LABEL}"`));
-    assert.match(source, /lockAnalysis && item\.href === "\/live\/analysis"/);
-    assert.match(source, /<LockedAnalysisLink/);
-    assert.match(source, /<NavLink|<Link/);
+test("retired pages resolve to Raily and are absent from both menus", async () => {
+  const { outputText } = ts.transpileModule(read("next.config.ts"), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS },
   });
-}
-
-test("the Analysis label has an English mapping", () => {
-  assert.match(i18n, new RegExp(`${LABEL}:\\s*"Analysis workbench"`));
-});
-
-test("the Analysis route still renders the workbench", () => {
-  const page = fs.readFileSync(
-    path.join(web, "app", "live", "(shell)", "analysis", "page.tsx"),
-    "utf8",
-  );
-  assert.match(page, /<Workbench/);
+  const exports = {};
+  new Function("exports", outputText)(exports);
+  const redirects = await exports.default.redirects();
+  for (const route of ["analysis", "ideas", "plan"]) {
+    const source = `/live/${route}`;
+    assert.deepEqual(redirects.find((rule) => rule.source === source), {
+      source,
+      destination: "/live#raily",
+      permanent: false,
+    });
+    assert.equal(fs.existsSync(path.join(web, "app/live/(shell)", route, "page.tsx")), false);
+    for (const menu of ["sidebar", "mobile-nav"]) {
+      assert.ok(!read(`components/live/${menu}.tsx`).includes(source));
+    }
+  }
+  assert.match(read("components/live/lead-studio.tsx"), /id="raily"/);
 });

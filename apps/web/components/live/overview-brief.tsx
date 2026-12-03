@@ -11,8 +11,6 @@ export function OverviewBrief({
   itemsHref,
   filters,
   collect,
-  businessProfile,
-  preview = false,
   lang,
 }: {
   data: Summary;
@@ -20,31 +18,16 @@ export function OverviewBrief({
   itemsHref: string;
   filters: string;
   collect: boolean;
-  businessProfile?: {
-    business_name?: string;
-    products?: string;
-    competitors?: string | null;
-  } | null;
-  preview?: boolean;
   lang: Lang;
 }) {
   const t = (copy: string) => tr(lang, copy);
   const number = new Intl.NumberFormat(lang);
   const compact = new Intl.NumberFormat(lang, { notation: "compact", maximumFractionDigits: 1 });
-  const askPlaceholder = businessProfile?.competitors?.trim()
-    ? trTemplate(lang, "เช่น ข้อเสนอของ {competitors} ต่างจากเราอย่างไร?", {
-        competitors: businessProfile.competitors.trim(),
-      })
-    : businessProfile?.products?.trim()
-      ? trTemplate(lang, "เช่น คู่แข่งตั้งราคาหรือโปรสำหรับ {products} อย่างไร?", {
-          products: businessProfile.products.trim(),
-        })
-      : t("เช่น คู่แข่งในย่านตั้งราคาโปรอย่างไร?");
   return (
     <div className="overview-brief">
       <div className="brief-toolbar">
         <span>{filters}</span>
-        <Link href="/live/analysis">{t("วิเคราะห์")}</Link>
+        <a href="#raily">{lang === "th" ? "ถาม Raily" : "Ask Raily"}</a>
         <a href="#overview-filters">{t("ตัวกรอง")}</a>
         {collect && (
           <a className="brief-collect" href="#overview-collect">
@@ -86,32 +69,17 @@ export function OverviewBrief({
           })}
         </p>
       )}
-      <div className="brief-ask">
-        <span className="brief-ask-label">{t("เริ่มจากคำถามธุรกิจของคุณ")}</span>
-        {preview ? (
-          <Link className="btn btn-primary btn-sm" href="/live/analysis">
-            {t("เปิดตัวอย่างการวิเคราะห์ →")}
-          </Link>
-        ) : (
-          <form action="/live/analysis" method="get" className="brief-ask-form">
-            <input
-              type="text"
-              name="question"
-              maxLength={500}
-              placeholder={askPlaceholder}
-              aria-label={t("คำถามที่ต้องการวิเคราะห์")}
-            />
-            <button type="submit" className="btn btn-primary btn-sm">
-              {t("เริ่มวิเคราะห์ →")}
-            </button>
-          </form>
-        )}
-      </div>
     </div>
   );
 }
 
-export function OverviewStory({ latest, sampled, scoped, collect, lang }: {
+export function OverviewStory({
+  latest,
+  sampled,
+  scoped,
+  collect,
+  lang,
+}: {
   latest?: Item;
   sampled: boolean;
   scoped: boolean;
@@ -124,9 +92,7 @@ export function OverviewStory({ latest, sampled, scoped, collect, lang }: {
     <article className="brief-story">
       {latest ? (
         <>
-          <p className="brief-kicker">
-            {t(sampled ? "บันทึกล่าสุดในชุดตัวอย่าง" : "รายการที่เก็บล่าสุด")}
-          </p>
+          <p className="brief-kicker">{t(sampled ? "บันทึกล่าสุดในชุดตัวอย่าง" : "รายการที่เก็บล่าสุด")}</p>
           <h2 id="brief-title">
             <a
               href={appVariant() === "mockup" ? undefined : latest.url}
@@ -149,12 +115,7 @@ export function OverviewStory({ latest, sampled, scoped, collect, lang }: {
             )}
           </p>
           {appVariant() !== "mockup" && latest.url && (
-            <a
-              className="brief-action"
-              href={latest.url}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
+            <a className="brief-action" href={latest.url} target="_blank" rel="noopener noreferrer">
               {t("เปิดต้นฉบับ")} <span aria-hidden="true">↗</span>
             </a>
           )}
@@ -179,7 +140,11 @@ export function OverviewStory({ latest, sampled, scoped, collect, lang }: {
   );
 }
 
-export function OverviewSources({ data, sources, lang }: {
+export function OverviewSources({
+  data,
+  sources,
+  lang,
+}: {
   data: Summary;
   sources: [string, number][];
   lang: Lang;
@@ -207,8 +172,8 @@ export function OverviewSources({ data, sources, lang }: {
       </ul>
       {data.metrics.likes > 0 || data.metrics.plays > 0 ? (
         <small>
-          {compact.format(data.metrics.plays)} {t("เพลย์")} ·{" "}
-          {compact.format(data.metrics.likes)} {t("ไลก์")}
+          {compact.format(data.metrics.plays)} {t("เพลย์")} · {compact.format(data.metrics.likes)}{" "}
+          {t("ไลก์")}
         </small>
       ) : null}
     </section>

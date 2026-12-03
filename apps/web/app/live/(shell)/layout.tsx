@@ -100,18 +100,13 @@ export default async function LiveLayout({ children }: { children: ReactNode }) 
           <link> was discovered only when that page streamed, so its rules repainted content
           after first paint (measured CLS on /live/items and Settings in the production build). */}
       <link rel="stylesheet" href="/assets/css/layout-items.css" />
-      <link rel="stylesheet" href="/assets/css/layout-analysis.css" />
       <link rel="stylesheet" href="/assets/css/layout-overview.css" />
       <link rel="stylesheet" href="/assets/css/layout-workspace.css" />
       <a className="skip-link" href="#live-content">
         Skip to content
       </a>
       <div className="app">
-        <Sidebar
-          counts={counts}
-          writable={showManagementLinks}
-          lockAnalysis={variant !== "mockup"}
-        />
+        <Sidebar counts={counts} writable={showManagementLinks} />
         <main className="main" id="top">
           <header className="topbar">
             <Form className="workspace-search" action="/live/items" role="search">
@@ -176,7 +171,6 @@ export default async function LiveLayout({ children }: { children: ReactNode }) 
           <MobileNav
             writable={showManagementLinks}
             collectionEntry={collectionEntry}
-            lockAnalysis={variant !== "mockup"}
           />
           <ToastHost toast={toast} />
           <Onboarding

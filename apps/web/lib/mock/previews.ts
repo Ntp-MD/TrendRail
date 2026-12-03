@@ -7,8 +7,6 @@ import {
   type AiConclusion,
   type AiDraft,
   type AiSwot,
-  type BrainMode,
-  type BrainProvider,
   type BusinessProfile,
   type CompetitorRecord,
   type PlanDay,
@@ -24,6 +22,13 @@ import type {
   MonitorObservation,
   MonitorPreviewFixture,
 } from "@/lib/monitor/preview-model";
+import {
+  type BriefSnapshot,
+  buildAuthQuickLink,
+  type PersistedRailMessage,
+  type RailQuickLinkCard,
+  type WorkspaceTodo,
+} from "@/lib/lead/contracts";
 
 /* ------------------------------------------------------------------ */
 /* AI fixtures (Phase 1) — hand-maintained. NOT part of the generated  */
@@ -417,7 +422,7 @@ export const MOCK_AI_SWOT: AiSwot = {
   ],
 };
 
-/** Saved analyses shown in the mockup workbench; offline preview only. */
+/** Saved analysis records for offline workspace context and download fixtures. */
 export const MOCK_ANALYSES = [
   {
     id: "mock-a",
@@ -1036,35 +1041,7 @@ export const MOCK_COMPETITORS: CompetitorRecord[] = [
   },
 ];
 
-export type BrainPreviewScenario = {
-  id: "owner" | "client_api_gemini" | "client_api_openrouter" | "client_mcp";
-  mode: BrainMode;
-  provider: BrainProvider;
-  model: string;
-  label: { th: string; en: string };
-  summary: { th: string; en: string };
-  quotaDelta: { th: string; en: string };
-};
-
-export type BrainPreviewOutcome = {
-  id: "success" | "invalid_key" | "quota_exhausted" | "malformed_json";
-  label: { th: string; en: string };
-  tone: "ok" | "error";
-  statusText: { th: string; en: string };
-  detailText: { th: string; en: string };
-};
-
-export const MOCK_BRAIN_PREVIEW: {
-  monthlyQuota: {
-    used: number;
-    limit: number;
-    remaining: number;
-    period: string;
-    scope: "user_monthly";
-  };
-  scenarios: BrainPreviewScenario[];
-  outcomes: BrainPreviewOutcome[];
-} = {
+export const MOCK_BRAIN_PREVIEW = {
   monthlyQuota: {
     used: 4,
     limit: 20,
@@ -1072,132 +1049,157 @@ export const MOCK_BRAIN_PREVIEW: {
     period: "2026-11",
     scope: "user_monthly",
   },
-  scenarios: [
+} as const;
+
+export const MOCK_BRIEF_SNAPSHOT: BriefSnapshot = {
+  id: "mock-brief-2026-12-03",
+  briefDate: "2026-12-03",
+  origin: "onboarding",
+  generatedAt: "2026-12-03T02:00:00.000Z",
+  heroHighlight: {
+    headline: "คู่แข่งหลักปรับโปรบริการ AI SEO ปลายปี — มีช่องว่างเรื่องราคาสำหรับ SME",
+    summary:
+      "พบความเคลื่อนไหวจากข่าวและวิดีโอในตลาด 7 วันที่ผ่านมาว่าแบรนด์คู่แข่งเน้นแพ็กเกจรายเดือนระยะยาว ขณะที่ลูกค้ากลุ่มร้านค้าปลีกกำลังค้นหาบริการทดลองระยะสั้นและวัดผลเร็ว",
+    signalKind: "opportunity",
+    sourceLabel: "Google News Thailand",
+    sourceUrl: "https://news.google.com/search?q=AI+SEO+Thailand&hl=th&gl=TH",
+    observedAt: "2026-12-03",
+    followUpPrompt: "ช่วยวิเคราะห์ช่องว่างแพ็กเกจระยะสั้นเทียบกับคู่แข่งให้หน่อย",
+  },
+  trendSeries: [
+    { label: "27 พ.ย.", marketSignals: 12, competitorSignals: 4 },
+    { label: "28 พ.ย.", marketSignals: 15, competitorSignals: 5 },
+    { label: "29 พ.ย.", marketSignals: 14, competitorSignals: 7 },
+    { label: "30 พ.ย.", marketSignals: 19, competitorSignals: 6 },
+    { label: "1 ธ.ค.", marketSignals: 22, competitorSignals: 9 },
+    { label: "2 ธ.ค.", marketSignals: 25, competitorSignals: 11 },
+    { label: "3 ธ.ค.", marketSignals: 29, competitorSignals: 12 },
+  ],
+  newsHighlights: [
     {
-      id: "owner",
-      mode: "owner",
-      provider: "sensenova",
-      model: "sensenova-6.8-flash",
-      label: {
-        th: "โหมด Owner (ทดลองใช้รายเดือน)",
-        en: "Owner mode (Monthly free trial)",
-      },
-      summary: {
-        th: "เรียก SenseNova 6.8 Flash ผ่านเซิร์ฟเวอร์ของ TrendRail พร้อมจองโควตา 1 ครั้ง/งาน และคืนสิทธิ์อัตโนมัติหากผู้ให้บริการล้มเหลว",
-        en: "Runs SenseNova 6.8 Flash via TrendRail server with 1 atomic monthly-trial credit per call and automatic refund if the provider fails.",
-      },
-      quotaDelta: {
-        th: "ใช้โควตาทดลองฟรีของบัญชีผู้ใช้ (20 ครั้ง/เดือน)",
-        en: "Consumes per-user monthly trial quota (20/month)",
-      },
+      id: "news-1",
+      title: "AI Search และ GEO ดันความต้องการคอนเทนต์เชิงลึกของ SME ไทยช่วงปลายปี",
+      summary: "บทความการตลาดชี้ว่าผู้ประกอบการเริ่มถามหาวิธีติดอันดับในคำตอบ AI ควบคู่ SEO ปกติ",
+      category: "market",
+      sourceLabel: "Google News",
+      url: "https://news.google.com/",
+      publishedAt: "2026-12-02",
     },
     {
-      id: "client_api_gemini",
-      mode: "client_api",
-      provider: "gemini",
-      model: "gemini-2.5-flash",
-      label: {
-        th: "Client API — Google Gemini (เบราว์เซอร์)",
-        en: "Client API — Google Gemini (Browser)",
-      },
-      summary: {
-        th: "ส่งพรอมป์ต์จากเบราว์เซอร์ไปยัง Gemini โดยตรง คีย์ API เก็บในเบราว์เซอร์เท่านั้น ไม่ผ่านเซิร์ฟเวอร์ TrendRail และไม่หักโควตารายเดือน",
-        en: "Calls Google Gemini directly from this browser. Your key stays in browser storage only, never touches TrendRail servers, and uses zero trial quota.",
-      },
-      quotaDelta: {
-        th: "ไม่ใช้โควตาทดลอง (0/20)",
-        en: "Zero owner quota consumed (0/20)",
-      },
+      id: "news-2",
+      title: "เอเจนซีคู่แข่งเปิดตัวเช็กลิสต์เตรียมร้านค้าสำหรับแคมเปญต้นปี",
+      summary: "มีคลิปแนะนำและโพสต์เปรียบเทียบแพ็กเกจดูแลเพจ + โฆษณาบน YouTube",
+      category: "competitor",
+      sourceLabel: "YouTube",
+      url: "https://www.youtube.com/",
+      publishedAt: "2026-12-01",
     },
     {
-      id: "client_api_openrouter",
-      mode: "client_api",
-      provider: "openrouter",
-      model: "google/gemini-2.5-flash",
-      label: {
-        th: "Client API — OpenRouter PKCE (เบราว์เซอร์)",
-        en: "Client API — OpenRouter PKCE (Browser)",
-      },
-      summary: {
-        th: "เชื่อมต่อคีย์ผ่าน OpenRouter OAuth PKCE ในเบราว์เซอร์โดยตรง รองรับหลายโมเดลและไม่เก็บคีย์บนฐานข้อมูลของ TrendRail",
-        en: "Connects via OpenRouter OAuth PKCE directly in your browser. Supports multiple models while keeping credentials off TrendRail servers.",
-      },
-      quotaDelta: {
-        th: "ไม่ใช้โควตาทดลอง (0/20)",
-        en: "Zero owner quota consumed (0/20)",
-      },
-    },
-    {
-      id: "client_mcp",
-      mode: "client_mcp",
-      provider: "external_mcp",
-      model: "copy-paste-json-v1",
-      label: {
-        th: "Client MCP — สะพานคัดลอก/วาง JSON",
-        en: "Client MCP — Copy/Paste JSON Bridge",
-      },
-      summary: {
-        th: "คัดลอกบรีฟหลักฐานไปรันใน Claude/ChatGPT/Codex ของคุณ แล้ววางผลลัพธ์ JSON กลับมาตรวจสอบและบันทึกในพื้นที่วิเคราะห์ (remote /api/mcp เลื่อนไปเฟสถัดไป)",
-        en: "Copy the bounded evidence brief to your own Claude/ChatGPT/Codex session and paste validated JSON back into Workbench (remote /api/mcp deferred).",
-      },
-      quotaDelta: {
-        th: "ไม่ใช้โควตาทดลอง (0/20)",
-        en: "Zero owner quota consumed (0/20)",
-      },
+      id: "news-3",
+      title: "เทรนด์วิดีโอสั้นอธิบายเคสจริงเริ่มชนะโพสต์โปรโมชันล้วน",
+      summary: "กลุ่มเจ้าของธุรกิจตอบรับคอนเทนต์สั้นที่ยกตัวเลขจริงหรือหน้างานชัดเจนมากขึ้น",
+      category: "market",
+      sourceLabel: "Web Search",
+      url: "https://www.google.com/",
+      publishedAt: "2026-11-30",
     },
   ],
-  outcomes: [
+  suggestions: [
     {
-      id: "success",
-      label: { th: "สำเร็จ + แสดงแหล่งที่มา", en: "Success + provenance" },
-      tone: "ok",
-      statusText: {
-        th: "ตรวจสอบรูปแบบข้อมูลแล้ว พร้อมบันทึกหลักฐานอ้างอิงและแหล่งที่มา (Provenance)",
-        en: "Output schema verified and ready to save with explicit brain provenance.",
-      },
-      detailText: {
-        th: "อ้างอิงเฉพาะหลักฐาน s1–s5 และแยกสิ่งที่ยังไม่ทราบไว้อย่างชัดเจน ไม่มีการส่งคีย์ API ไปยังเซิร์ฟเวอร์",
-        en: "Cites only snapshots s1–s5 with coverage gaps preserved; no browser API keys sent to TrendRail servers.",
-      },
+      id: "sug-1",
+      title: "ควรทำช่วงนี้: ออกข้อเสนอทดลองตรวจเว็บไซต์และคีย์เวิร์ด 14 วัน",
+      rationale: "สอดคล้องกับกลุ่มเป้าหมาย SME ที่ยังไม่อยากผูกสัญญารายปีทันที",
+      horizon: "now",
+      relatedUrls: ["https://news.google.com/"],
     },
     {
-      id: "invalid_key",
-      label: { th: "คีย์ API ไม่ถูกต้อง (401/403)", en: "Invalid API key (401/403)" },
-      tone: "error",
-      statusText: {
-        th: "รหัสข้อผิดพลาด: invalid_key — ผู้ให้บริการปฏิเสธคีย์ของคุณ (ไม่มีการสลับไปใช้โควตา Owner อัตโนมัติ)",
-        en: "Error invalid_key — provider rejected your browser API key (never silently falls back to Owner quota).",
-      },
-      detailText: {
-        th: "ตรวจสอบคีย์ในช่องตั้งค่าหรือกดเชื่อมต่อ OpenRouter (PKCE) ใหม่",
-        en: "Re-enter your key in this browser or reconnect OpenRouter (PKCE) to continue in Client API mode.",
-      },
+      id: "sug-2",
+      title: "ควรดูช่วงนี้: เทียบหน้าขายและโฆษณาใหม่ของคู่แข่งบน Meta Ad Library",
+      rationale: "เพื่อดูว่าคู่แข่งใช้จุดขายเรื่อง AI SEO หรือโปรลดราคาในแอดล่าสุด",
+      horizon: "this_week",
     },
     {
-      id: "quota_exhausted",
-      label: { th: "โควตาเดือนหมด (20/20)", en: "Monthly trial exhausted (20/20)" },
-      tone: "error",
-      statusText: {
-        th: "โควตา AI รายเดือนหมดแล้ว (20 ครั้ง/เดือน) — ลองใหม่เดือนหน้าหรือเปลี่ยนเป็นโหมด Client API / Copy-Paste JSON",
-        en: "Monthly AI trial quota reached (20/month) — try again next month or switch to Client API / Copy-Paste JSON.",
-      },
-      detailText: {
-        th: "ข้อมูลและการวิเคราะห์ที่บันทึกไว้ทั้งหมดยังเปิดดูและส่งออกได้ตามปกติ",
-        en: "All saved evidence and revisions remain readable and exportable.",
-      },
-    },
-    {
-      id: "malformed_json",
-      label: { th: "JSON ไม่ตรงรูปแบบ (คัดกรองก่อนบันทึก)", en: "Malformed JSON rejected" },
-      tone: "error",
-      statusText: {
-        th: "รูปแบบ JSON ไม่ถูกต้อง หรืออ้างอิง snapshotId ที่ไม่มีในรายการ — ปฏิเสธก่อนบันทึกและคืนโควตาอัตโนมัติ (โหมด Owner)",
-        en: "Invalid JSON structure or ungrounded snapshotId rejected before any write; Owner quota auto-refunded when reserved.",
-      },
-      detailText: {
-        th: "ใช้ปุ่ม 'คัดลอกบรีฟสำหรับ AI ภายนอก' เพื่อคัดลอก schema ที่ถูกต้องแล้ววางผลลัพธ์ JSON อีกครั้ง",
-        en: "Copy the schema brief from Analysis Workbench and paste the clean JSON block back.",
-      },
+      id: "sug-3",
+      title: "จับตาต่อ: คำค้นเกี่ยวกับการติดอันดับบน AI Assistant",
+      rationale: "สัญญาณความสนใจในตลาดเพิ่มขึ้นต่อเนื่องตลอด 7 วัน",
+      horizon: "watch",
     },
   ],
 };
+
+export const MOCK_WORKSPACE_TODOS: WorkspaceTodo[] = [
+  {
+    id: "mock-todo-1",
+    briefId: "mock-brief-2026-12-03",
+    title: "เช็กโฆษณาใหม่ของคู่แข่งบน Meta Ad Library และสรุปโปรปลายปี",
+    rationale: "ข้อมูลแอดต้องล็อกอินเปิดดูบนเว็บ Meta โดยตรงเพื่อเทียบข้อความขายล่าสุด",
+    priority: "high",
+    status: "pending",
+    sourceKind: "suggestion",
+    evidenceUrls: ["https://www.facebook.com/ads/library/?active_status=active&ad_type=all&country=TH"],
+    feedbackNote: "",
+    idempotencyKey: "mock-todo-1",
+    createdAt: "2026-12-03T02:05:00.000Z",
+    updatedAt: "2026-12-03T02:05:00.000Z",
+    completedAt: null,
+  },
+  {
+    id: "mock-todo-2",
+    briefId: "mock-brief-2026-12-03",
+    title: "ให้ Raily ร่างข้อความหน้าแรกเน้นข้อเสนอทดลอง 14 วันสำหรับ SME",
+    rationale: "ช่วยลดแรงต้านการตัดสินใจเทียบกับแพ็กเกจรายปีของคู่แข่ง",
+    priority: "medium",
+    status: "pending",
+    sourceKind: "raily",
+    evidenceUrls: [],
+    feedbackNote: "",
+    idempotencyKey: "mock-todo-2",
+    createdAt: "2026-12-03T02:06:00.000Z",
+    updatedAt: "2026-12-03T02:06:00.000Z",
+    completedAt: null,
+  },
+  {
+    id: "mock-todo-3",
+    briefId: "mock-brief-2026-12-03",
+    title: "ยืนยันรายชื่อคู่แข่งหลักใน Business Persona กับ Raily",
+    rationale: "ทำให้รอบ Monitor พรุ่งนี้จับข่าวคู่แข่งโดยตรงได้แม่นขึ้น",
+    priority: "low",
+    status: "done",
+    sourceKind: "user",
+    evidenceUrls: [],
+    feedbackNote: "ตั้งค่าเรียบร้อยแล้ว",
+    idempotencyKey: "mock-todo-3",
+    createdAt: "2026-12-02T09:00:00.000Z",
+    updatedAt: "2026-12-03T01:30:00.000Z",
+    completedAt: "2026-12-03T01:30:00.000Z",
+  },
+];
+
+export const MOCK_AUTH_QUICK_LINKS: RailQuickLinkCard[] = [
+  buildAuthQuickLink({
+    channelKind: "meta_ads",
+    query: "AI SEO",
+    reasonTh: "ดูแอดที่คู่แข่งกำลังยิงบน Facebook / Instagram (ช่องทางนี้ต้องเปิดดูในเว็บ Meta)",
+  })!,
+  buildAuthQuickLink({
+    channelKind: "tiktok_ads",
+    reasonTh: "เช็กเทรนด์วิดีโอโฆษณาที่กำลังขึ้นบน TikTok Creative Center",
+  })!,
+];
+
+export const MOCK_RAIL_CONVERSATION: PersistedRailMessage[] = [
+  {
+    id: "mock-msg-1",
+    role: "user",
+    content: "ช่วงนี้ตลาดและคู่แข่งมีอะไรขยับบ้าง เราควรโฟกัสอะไรดี?",
+    createdAt: "2026-12-03T02:10:00.000Z",
+  },
+  {
+    id: "mock-msg-2",
+    role: "assistant",
+    content:
+      "จากข้อมูลข่าว 7 วันล่าสุด ตลาดเริ่มสนใจแพ็กเกจทดลองระยะสั้นสำหรับ SME มากขึ้น ส่วนแอดที่ต้องล็อกอินดูบน Meta/TikTok ผมแนบ Quick Link ไว้ให้กดเช็กต่อด้านล่างครับ",
+    payload: { quickLinks: MOCK_AUTH_QUICK_LINKS },
+    createdAt: "2026-12-03T02:10:15.000Z",
+  },
+];

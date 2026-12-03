@@ -10,6 +10,11 @@ const nextConfig: NextConfig = {
   allowedDevOrigins: ["127.0.0.1"],
   async redirects() {
     return [
+      ...["analysis", "ideas", "plan"].map((page) => ({
+        source: `/live/${page}`,
+        destination: "/live#raily",
+        permanent: false,
+      })),
       { source: "/dashboard-live.html", destination: "/live", permanent: false },
       { source: "/dashboard.html", destination: "/live", permanent: false },
       { source: "/app/dashboard.html", destination: "/live", permanent: false },

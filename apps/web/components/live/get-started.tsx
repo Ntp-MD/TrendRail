@@ -20,8 +20,6 @@ const STEP_LABELS: Record<StartStepKey, string> = {
   items: "เก็บข้อมูลชุดแรก",
   profile: "กรอก Business profile",
   conclusion: "สร้างสรุป AI",
-  content: "สร้างคอนเทนต์ 1 ชิ้น",
-  plan: "วางแผนคอนเทนต์รายสัปดาห์",
 };
 
 /** Authored tick, same 24px stroke geometry as the sidebar/nav icons. */
@@ -97,11 +95,7 @@ export function GetStartedCard({ progress }: { progress: StartProgress }) {
             {progress.completed}/{progress.total}
           </span>
         </h3>
-        <button
-          className="btn btn-ghost btn-sm"
-          type="button"
-          onClick={dismiss}
-        >
+        <button className="btn btn-ghost btn-sm" type="button" onClick={dismiss}>
           {t("ซ่อน")}
         </button>
       </div>

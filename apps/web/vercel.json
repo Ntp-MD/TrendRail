@@ -7,6 +7,14 @@
     {
       "path": "/api/overview/competitor-url/daily/retry",
       "schedule": "0 4 * * *"
+    },
+    {
+      "path": "/api/cron/daily-monitor/collect",
+      "schedule": "30 22 * * *"
+    },
+    {
+      "path": "/api/cron/daily-monitor/brief",
+      "schedule": "0 23 * * *"
     }
   ],
   "functions": {

@@ -54,13 +54,6 @@ test("overview and items pages gate exports on canExport and Refresh views on ca
   assert.doesNotMatch(items, /caps\.manageItems\s*\|\|\s*preview\s*\?\s*\(\s*<ProcessForm[\s\S]*?refreshViews/);
 });
 
-test("workbench checks saved analysisId state instead of initialId for Preview in Ideas", () => {
-  const workbench = readWeb("components/live/workbench.tsx");
-  assert.match(workbench, /fixturePreview && analysisId && revision > 0 && saved \?/);
-  assert.match(workbench, /href=\{findingIdeasHref\(analysisId,\s*revision,\s*finding\.id\)\}/);
-  assert.doesNotMatch(workbench, /fixturePreview && initialId/);
-});
-
 test("items Tools popover uses DismissibleDetails with pointerdown, Escape, and link dismiss", () => {
   const items = readWeb("app/live/(shell)/items/page.tsx");
   const dismissible = readWeb("components/live/dismissible-details.tsx");

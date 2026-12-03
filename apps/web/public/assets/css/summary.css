@@ -162,7 +162,7 @@
     --text: #0f172a;
     --muted: #5b6b80;
     --muted-2: #64748b;
-    --link: #15803d;
+    --link: #6549b8;
   }
   .client-shell { max-width: none; padding: 0; }
   .client-card, .client-stat { break-inside: avoid; }

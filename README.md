@@ -34,14 +34,14 @@ Details: [docs/deploy.md](docs/deploy.md).
 
 ## Project map
 
-- `apps/web/` — Next.js App Router app. Three variants selected by `APP_VARIANT`; the real dashboard is `app/live/(shell)/`. The manual analysis workbench lives at `/live/analysis`, with pure document and CSV helpers in `lib/analysis/`.
+- `apps/web/` — Next.js App Router app. Three variants selected by `APP_VARIANT`; the real dashboard is `app/live/(shell)/`. Use Raily on Overview for evidence analysis, content ideas, and weekly content plans.
 - `apps/worker/` — Node worker for legacy `fetch` and `refresh_views` jobs.
 - `backend/` — Python API, storage adapter, collector framework, the Python worker for `collect` jobs, and the customer device agent runtime in `backend/device_agent/`.
 - `packaging/` — Windows packaging inputs for the customer device agent; build output is ignored.
 - `legacy/` — static UI still served by the Python API; it loads the same shared CSS as the web app through `/assets/css`.
 - `supabase/migrations/` — append-only schema history.
 
-Schema, RLS, and workspace scope: [docs/db.md](docs/db.md). Visual tokens: [docs/design.md](docs/design.md). System overview: [docs/architecture.md](docs/architecture.md).
+Schema, RLS, and workspace scope: [docs/db.md](docs/db.md). Visual tokens: [docs/design.md](docs/design.md) (current), previous: [docs/design.legacy.md](docs/design.legacy.md). System overview: [docs/architecture.md](docs/architecture.md).
 
 ## Checks
 

@@ -23,11 +23,9 @@ test("shared cards and pages use parent flex gap and flat panels", () => {
 
 test("card content keeps one rhythm and no trailing child margin", () => {
   const layout = read("layout.css");
-  const workspace = read("layout-workspace.css");
   const component = read("component.css");
   assert.match(component, /\.card\s*>\s*:last-child\s*\{\s*margin-bottom:\s*0;/);
   assert.doesNotMatch(layout, /#page-settings\s*>\s*\.card\s*\{\s*margin-bottom:/);
-  assert.match(workspace, /\.plan-pillars-form\s*\{[^}]*display:\s*flex;[^}]*flex-direction:\s*column;[^}]*gap:\s*var\(--gap-card\);/);
 });
 
 test("shared records and disclosures have compact responsive contracts", () => {
@@ -82,106 +80,6 @@ test("bulk menus use the shared table panel", () => {
   }
 });
 
-test("analysis inputs have explicit accessible names", () => {
-  const source = fs.readFileSync(
-    path.join(ROOT, "apps/web/components/live/workbench.tsx"),
-    "utf8",
-  );
-  assert.match(source, /aria-label=\{t\("เลือกไฟล์ CSV", "Choose a CSV file"\)\}/);
-  assert.match(source, /aria-label=\{t\("เลือกไฟล์การวิเคราะห์", "Choose an analysis file"\)\}/);
-  assert.match(source, /aria-label=\{t\("ช่องว่างของข้อมูล", "Coverage gaps"\)\}/);
-});
-
-test("analysis library uses compact records and source labels", () => {
-  const source = fs.readFileSync(
-    path.join(ROOT, "apps/web/components/live/workbench.tsx"),
-    "utf8",
-  );
-  assert.match(source, /className="record analysis-pick"/);
-  assert.match(source, /sourceLabel\(candidate\.channel\)/);
-  assert.match(source, /type="search"/);
-});
-
-test("analysis uses a three-column daily workspace", () => {
-  const source = fs.readFileSync(
-    path.join(ROOT, "apps/web/components/live/workbench.tsx"),
-    "utf8",
-  );
-  const css = read("layout-analysis.css");
-  assert.match(source, /className="analysis-workspace"/);
-  assert.match(source, /className="analysis-layout"/);
-  assert.match(source, /className="analysis-library"/);
-  assert.match(source, /className="analysis-canvas"/);
-  assert.match(source, /className="analysis-output"/);
-  assert.match(css, /\.analysis-layout\s*\{[^}]*grid-template-columns:/);
-});
-
-test("analysis canvas exposes Findings and Compare tabs", () => {
-  const source = fs.readFileSync(
-    path.join(ROOT, "apps/web/components/live/workbench.tsx"),
-    "utf8",
-  );
-  assert.match(source, /role="tablist"/);
-  assert.match(source, /role="tab"/);
-  assert.match(source, /aria-selected=\{activeTab === "findings"\}/);
-  assert.match(source, /aria-selected=\{activeTab === "compare"\}/);
-  assert.match(source, /className=\{`compare-record/);
-});
-
-test("analysis keeps selected evidence visible and labels it for people", () => {
-  const source = fs.readFileSync(
-    path.join(ROOT, "apps/web/components/live/workbench.tsx"),
-    "utf8",
-  );
-  assert.match(source, /className="selected-evidence-tray"/);
-  assert.match(source, /candidateLimit/);
-  assert.match(source, /evidenceLabel\(row\)/);
-  assert.doesNotMatch(source, />\s*\{row\.snapshotId\}\s*</);
-});
-
-test("mockup analysis displays fixed data with editing and exports disabled", () => {
-  const source = fs.readFileSync(path.join(ROOT, "apps/web/components/live/workbench.tsx"), "utf8");
-  assert.match(source, /const editable = writable && !fixturePreview/);
-  assert.match(source, /disabled=\{fixturePreview \|\| isBusy\}/);
-});
-
-test("mobile Analysis stages fit four equal columns", () => {
-  const css = read("layout-analysis.css");
-  assert.match(css, /@media\s*\(max-width:\s*520px\)[\s\S]*?\.analysis-stagebar\s*\{[^}]*grid-template-columns:\s*repeat\(4,\s*minmax\(0,\s*1fr\)\);/);
-  assert.match(css, /@media\s*\(max-width:\s*520px\)[\s\S]*?\.analysis-stagebar a\s*\{[^}]*flex-direction:\s*column;/);
-});
-
-test("Analysis workbench menu tracks current stage and keeps touch targets", () => {
-  const source = fs.readFileSync(
-    path.join(ROOT, "apps/web/components/live/workbench.tsx"),
-    "utf8",
-  );
-  const css = read("layout-analysis.css");
-  assert.match(source, /className="analysis-stagebar"/);
-  assert.match(source, /aria-current=\{activeStage === stage\.id \? "location" : undefined\}/);
-  assert.match(source, /new IntersectionObserver/);
-  assert.match(css, /\.analysis-stagebar a\s*\{[^}]*min-height:\s*44px;/);
-  assert.match(css, /\.analysis-stagebar a\[aria-current="location"\]/);
-  assert.match(css, /#analysis-question,\s*#analysis-library,\s*#analysis-canvas,\s*#analysis-output\s*\{[^}]*scroll-margin-top:\s*112px;/);
-});
-
-test("analysis grid columns narrow in order from desktop to tablet to mobile", () => {
-  const css = read("layout-analysis.css");
-  const columns = [...css.matchAll(/\.analysis-layout\s*\{[^}]*?grid-template-columns:\s*([^;]+);/g)];
-  assert.deepEqual(columns.map((match) => match[1].match(/minmax\(/g).length), [3, 2, 1]);
-  assert.match(css, /@media\s*\(max-width:\s*820px\)\s*\{[\s\S]*?\.analysis-layout\s*\{\s*grid-template-columns:\s*minmax\(0,\s*1fr\)/);
-});
-
-test("ideas use compact records and two-line titles", () => {
-  const source = fs.readFileSync(
-    path.join(ROOT, "apps/web/app/live/(shell)/ideas/page.tsx"),
-    "utf8",
-  );
-  assert.match(source, /className="record idea-record"/);
-  assert.match(source, /className="record-main"/);
-  assert.match(source, /className="record-actions idea-actions"/);
-});
-
 test("terms and keywords share one panel", () => {
   const source = fs.readFileSync(
     path.join(ROOT, "apps/web/app/live/(shell)/terms/page.tsx"),
@@ -189,16 +87,6 @@ test("terms and keywords share one panel", () => {
   );
   assert.equal((source.match(/<div className="card"/g) ?? []).length, 1);
   assert.match(source, /<T th="คีย์เวิร์ด" \/>/);
-});
-
-test("plan results do not nest full cards", () => {
-  const source = fs.readFileSync(
-    path.join(ROOT, "apps/web/app/live/(shell)/plan/page.tsx"),
-    "utf8",
-  );
-  assert.doesNotMatch(source, /<div className="card" style=\{\{ marginTop: 10 \}\}>/);
-  assert.match(source, /className="card-section plan-result"/);
-  assert.match(source, /<details/);
 });
 
 test("integration controls identify their source", () => {

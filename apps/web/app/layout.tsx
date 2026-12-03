@@ -66,46 +66,46 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         {/* Preload the faces used above the fold. With font-display:optional a face that
             becomes ready inside the block window is applied after the first paint, which
             reflows headings and pushed the page down (measured on mobile). Preloading starts
-            the fetch before layout so the first paint uses final metrics. Heavy (800) is
-            below-fold only and intentionally not preloaded. */}
+            the fetch before layout so the first paint uses final metrics. Kanit ships one
+            woff2 per weight per script (Latin + Thai). */}
         <link
           rel="preload"
-          href="/assets/fonts/inter-latin-400-normal.woff2"
+          href="/assets/fonts/kanit-latin-400.woff2"
           as="font"
           type="font/woff2"
           crossOrigin="anonymous"
         />
         <link
           rel="preload"
-          href="/assets/fonts/inter-latin-500-normal.woff2"
+          href="/assets/fonts/kanit-latin-500.woff2"
           as="font"
           type="font/woff2"
           crossOrigin="anonymous"
         />
         <link
           rel="preload"
-          href="/assets/fonts/inter-latin-600-normal.woff2"
+          href="/assets/fonts/kanit-latin-600.woff2"
           as="font"
           type="font/woff2"
           crossOrigin="anonymous"
         />
         <link
           rel="preload"
-          href="/assets/fonts/inter-latin-700-normal.woff2"
+          href="/assets/fonts/kanit-latin-700.woff2"
           as="font"
           type="font/woff2"
           crossOrigin="anonymous"
         />
         <link
           rel="preload"
-          href="/assets/fonts/LINESeedSansTH-Regular.woff2"
+          href="/assets/fonts/kanit-thai-400.woff2"
           as="font"
           type="font/woff2"
           crossOrigin="anonymous"
         />
         <link
           rel="preload"
-          href="/assets/fonts/LINESeedSansTH-Bold.woff2"
+          href="/assets/fonts/kanit-thai-700.woff2"
           as="font"
           type="font/woff2"
           crossOrigin="anonymous"

@@ -246,6 +246,12 @@ export function CompetitorUrlPanel({
       )}
       {editable && !target && (
         <form className="stack" onSubmit={saveTarget}>
+          <p>
+            {label(
+              "เริ่มจากหนึ่งรายการที่ต้องการติดตาม ใช้หน้าที่แสดงชื่อและราคา",
+              "Start with one offer you want to track. Use a page that shows its name and price.",
+            )}
+          </p>
           <fieldset className="fieldset-stack" disabled={Boolean(pending)}>
             <label className="field-stack">
               <span className="field-label">{label("คู่แข่งที่ยืนยันแล้ว", "Confirmed competitor")}</span>
@@ -284,6 +290,35 @@ export function CompetitorUrlPanel({
             </div>
           </fieldset>
         </form>
+      )}
+      <p role="status" className={error ? "notice" : undefined}>
+        {error ||
+          (pending === "check" && label("กำลังเปิดหน้าราคาเพื่อเช็กผล", "Reading the price page")) ||
+          (result && STATUS_LABELS[result.status][th ? 0 : 1]) ||
+          (saved && label("บันทึกรายการแล้ว", "Offer saved")) ||
+          (target &&
+            (editable
+              ? label("กดเช็กตอนนี้เพื่อบันทึกราคาแรก", "Choose Check now to record the first price.")
+              : label("ยังไม่มีผลตรวจ", "No check result yet"))) ||
+          (!editable && label("ยังไม่มีรายการที่ติดตาม", "No tracked offers yet")) ||
+          null}
+      </p>
+      {result?.scheduled && <p>{label("ตรวจอัตโนมัติ", "Automatic check")}</p>}
+      {successful && (
+        <div className="stack">
+          <h4>
+            {result?.observation
+              ? label("ราคาที่พบ", "Price found")
+              : label("ราคาล่าสุดที่อ่านได้", "Last successfully read price")}
+          </h4>
+          <Evidence observation={successful} th={th} sourceLinks={sourceLinks} />
+        </div>
+      )}
+      {result?.status === "changed" && result.previous && (
+        <div className="stack">
+          <h4>{label("ราคาก่อนหน้า", "Previous price")}</h4>
+          <Evidence observation={result.previous} th={th} sourceLinks={sourceLinks} />
+        </div>
       )}
       {target && editable && (
         <div className="action-row">
@@ -325,32 +360,6 @@ export function CompetitorUrlPanel({
       )}
       {target && !scheduleAvailable && (
         <p>{label("ระบบพักการตรวจอัตโนมัติอยู่", "Automatic checks are currently paused.")}</p>
-      )}
-      <p role="status" className={error ? "notice" : undefined}>
-        {error ||
-          (pending === "check" && label("กำลังเปิดหน้าราคาเพื่อเช็กผล", "Reading the price page")) ||
-          (result && STATUS_LABELS[result.status][th ? 0 : 1]) ||
-          (saved && label("บันทึกรายการแล้ว", "Offer saved")) ||
-          (target && label("ยังไม่มีผลตรวจ", "No check result yet")) ||
-          (!editable && label("ยังไม่มีรายการที่ติดตาม", "No tracked offers yet")) ||
-          null}
-      </p>
-      {result?.scheduled && <p>{label("ตรวจอัตโนมัติ", "Automatic check")}</p>}
-      {result?.status === "changed" && result.previous && (
-        <div className="stack">
-          <h4>{label("ราคาก่อนหน้า", "Previous price")}</h4>
-          <Evidence observation={result.previous} th={th} sourceLinks={sourceLinks} />
-        </div>
-      )}
-      {successful && (
-        <div className="stack">
-          <h4>
-            {result?.observation
-              ? label("ราคาที่พบ", "Price found")
-              : label("ราคาล่าสุดที่อ่านได้", "Last successfully read price")}
-          </h4>
-          <Evidence observation={successful} th={th} sourceLinks={sourceLinks} />
-        </div>
       )}
     </section>
   );

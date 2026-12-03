@@ -1,5 +1,5 @@
-// Desktop asset budget: the logo and Thai webfont must stay small enough that the
-// first paint does not fetch ~0.5 MB of branding.
+// Desktop asset budget: the logo must stay small enough that first paint does not
+// fetch ~0.5 MB of branding, and the Kanit webfaces stay in woff2 with no TTF fallback.
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -24,17 +24,20 @@ test("logo art stays under the per-file budget and keeps its 3:1 ratio", () => {
   }
 });
 
-test("Thai webfaces prefer woff2 and keep the ttf fallback", () => {
+test("Kanit webfaces ship as woff2 per weight and script, with no TTF fallback", () => {
   const css = fs.readFileSync(path.join(ASSETS, "css/variables.css"), "utf8");
-  for (const weight of ["Regular", "Bold", "Heavy"]) {
-    const ttf = `LINESeedSansTH-${weight}.ttf`;
-    const woff2 = `LINESeedSansTH-${weight}.woff2`;
-    assert.ok(fs.existsSync(path.join(ASSETS, "fonts", woff2)), `${woff2} exists`);
-    const face = css.slice(css.indexOf(woff2) - 120, css.indexOf(woff2) + 120);
-    assert.match(face, /format\("woff2"\)/, `${weight} declares woff2`);
-    assert.match(face, /format\("truetype"\)/, `${weight} keeps the ttf fallback`);
-    const woff2Bytes = fs.statSync(path.join(ASSETS, "fonts", woff2)).size;
-    const ttfBytes = fs.statSync(path.join(ASSETS, "fonts", ttf)).size;
-    assert.ok(woff2Bytes < ttfBytes * 0.6, `${weight} woff2 is much smaller than its ttf`);
+  for (const weight of ["400", "500", "600", "700"]) {
+    for (const script of ["latin", "thai"]) {
+      const file = `kanit-${script}-${weight}.woff2`;
+      const full = path.join(ASSETS, "fonts", file);
+      assert.ok(fs.existsSync(full), `${file} exists`);
+      const face = css.slice(css.indexOf(file) - 160, css.indexOf(file) + 200);
+      assert.match(face, /font-family:\s*"Kanit"/, `${file} declares Kanit`);
+      assert.match(face, new RegExp(`font-weight:\\s*${weight}`), `${file} declares weight ${weight}`);
+      assert.match(face, /format\("woff2"\)/, `${file} declares woff2`);
+      assert.doesNotMatch(face, /format\("truetype"\)/, `${file} keeps no TTF fallback`);
+      const bytes = fs.statSync(full).size;
+      assert.ok(bytes < 40 * 1024, `${file} is ${Math.round(bytes / 1024)}KB, budget is 40KB`);
+    }
   }
 });

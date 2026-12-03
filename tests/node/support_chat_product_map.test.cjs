@@ -115,10 +115,6 @@ test("breadcrumbs follow visible menu order", () => {
   const th = map.railBreadcrumb("competitors", "th");
   assert.equal(th[0], "ตั้งค่า");
   assert.equal(th.at(-1), "คู่แข่งของพื้นที่ทำงาน");
-  assert.deepEqual(map.railBreadcrumb("analysis", "en"), [
-    "Research",
-    "Analysis workbench",
-  ]);
 });
 
 test("starter chips are page-aware and never ask guests for private records", () => {
@@ -131,8 +127,6 @@ test("starter chips are page-aware and never ask guests for private records", ()
     overview.some((chip) => /data|collected|ข้อมูล|รายการ/i.test(`${chip.textEn} ${chip.textTh}`)),
   );
   assert.ok(overview.every((chip) => !/goal|เป้าหมาย/i.test(`${chip.textEn} ${chip.textTh}`)));
-  const analysis = map.railStarterChips("/live/analysis", "member");
-  assert.ok(analysis.some((chip) => /analysis|วิเคราะห์/i.test(`${chip.textEn} ${chip.textTh}`)));
   const guestOverview = map.railStarterChips("/live", "guest");
   assert.ok(guestOverview.every((chip) => !/goal did we set/i.test(chip.textEn)));
 });

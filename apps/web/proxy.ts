@@ -102,7 +102,12 @@ async function handleRequest(request: NextRequest, requestId: string) {
   }
 
   if (app === "mockup") {
-    if (request.method !== "GET" && request.method !== "HEAD") {
+    // The cookie-consent banner is a Server Action POST that only sets a cookie (no DB).
+    // Let it through so accepting cookies works in the offline preview; every other write
+    // stays blocked so the fixture preview remains read-only.
+    const isServerAction =
+      request.method === "POST" && request.headers.has("next-action");
+    if (!isServerAction && request.method !== "GET" && request.method !== "HEAD") {
       return new NextResponse("Fixture preview is read-only", { status: 403 });
     }
     // Mockup serves /live/* from fixtures with no login and no Supabase: every data
@@ -170,7 +175,9 @@ async function handleRequest(request: NextRequest, requestId: string) {
   if (
     request.method === "GET" &&
     (pathname === "/api/overview/competitor-url/daily" ||
-      pathname === "/api/overview/competitor-url/daily/retry")
+      pathname === "/api/overview/competitor-url/daily/retry" ||
+      pathname === "/api/cron/daily-monitor/collect" ||
+      pathname === "/api/cron/daily-monitor/brief")
   )
     return NextResponse.next();
   // The Python function verifies a short-lived signature from the profile server action.

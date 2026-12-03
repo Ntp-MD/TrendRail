@@ -61,7 +61,6 @@ test("route-specific stylesheets stay with their route or route group", () => {
     "live/(shell)/layout.tsx": [
       "user-menu.css",
       "layout-items.css",
-      "layout-analysis.css",
       "layout-overview.css",
       "layout-workspace.css",
     ],

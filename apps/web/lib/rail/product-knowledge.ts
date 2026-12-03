@@ -59,29 +59,27 @@ export const RAIL_PRODUCT_FACTS: readonly RailProductFact[] = [
     id: "ideas",
     labelTh: "ไอเดียคอนเทนต์",
     labelEn: "Content ideas",
-    textTh: "ไอเดียคอนเทนต์แปลงรายการที่เก็บไว้เป็นมุมโพสต์ พร้อมร่างจากหลักฐานต้นทาง",
-    textEn:
-      "Content ideas turns collected items into post angles and drafts grounded in the source records.",
-    href: "/live/ideas",
+    textTh: "ขอให้ Raily เสนอไอเดียโพสต์จากหลักฐานใน Live Brief ได้ในแชต",
+    textEn: "Ask Raily in chat for post ideas grounded in the Live Brief.",
+    href: "/live#raily",
     aliases: ["content ideas", "ideas", "ไอเดียคอนเทนต์", "ไอเดีย"],
   },
   {
     id: "analysis",
-    labelTh: "พื้นที่ทำงานวิเคราะห์",
-    labelEn: "Analysis workbench",
-    textTh: "พื้นที่ทำงานวิเคราะห์ตอบคำถามธุรกิจจากหลักฐานที่เลือก บันทึกเวอร์ชัน และส่งออกผลพร้อมแหล่งอ้างอิง",
-    textEn:
-      "Analysis workbench answers a business question from selected evidence, saves revisions, and exports a result with citations.",
-    href: "/live/analysis",
+    labelTh: "วิเคราะห์กับ Raily",
+    labelEn: "Analysis with Raily",
+    textTh: "ถาม Raily ในแชตเพื่อวิเคราะห์คำถามธุรกิจและดูหลักฐานที่ใช้",
+    textEn: "Ask Raily in chat to analyze a business question and cite the available evidence.",
+    href: "/live#raily",
     aliases: ["analysis workbench", "analysis", "workbench", "พื้นที่ทำงานวิเคราะห์", "วิเคราะห์"],
   },
   {
     id: "plan",
     labelTh: "แผนคอนเทนต์",
     labelEn: "Content plan",
-    textTh: "แผนคอนเทนต์สร้างกลยุทธ์ เสาหลักคอนเทนต์ และปฏิทินรายสัปดาห์แบบทีละขั้นตอน",
-    textEn: "Content plan builds a strategy, content pillars, and a weekly calendar step by step.",
-    href: "/live/plan",
+    textTh: "ขอให้ Raily ร่างแผนคอนเทนต์รายสัปดาห์จากบริบทธุรกิจในแชต",
+    textEn: "Ask Raily in chat for a weekly content plan based on your business context.",
+    href: "/live#raily",
     aliases: ["content plan", "weekly plan", "calendar", "แผนคอนเทนต์", "แผน", "ปฏิทิน"],
   },
   {
@@ -199,8 +197,8 @@ export function productKnowledgeReply(message: string, lang: "th" | "en"): RailP
     return {
       text:
         lang === "th"
-          ? `TrendRail รวม YouTube, Google News, TikTok, Facebook Ads และ TikTok Ads ไว้ในคอนโซลเดียว สำหรับดูข้อมูลที่เก็บไว้ คำยอดนิยม ไอเดียคอนเทนต์ วิเคราะห์หลักฐาน วางแผนรายสัปดาห์ และเก็บข้อมูลคู่แข่ง\n\nเริ่มจากภาพรวมที่ /live เพื่อดูข้อมูลที่เก็บไว้ แล้วเปิดรายการทั้งหมดที่ /live/items เพื่ออ่านต้นฉบับ`
-          : `TrendRail brings YouTube, Google News, TikTok, Facebook Ads, and TikTok Ads into one console for collected records, top terms, content ideas, evidence-based analysis, weekly planning, and competitor records.\n\nStart at /live for the overview, then open /live/items to read the collected sources.`,
+          ? `TrendRail รวม YouTube, Google News, TikTok, Facebook Ads และ TikTok Ads ไว้ในคอนโซลเดียว เพื่อดูข้อมูลที่เก็บไว้ คำยอดนิยม และข้อมูลคู่แข่ง ส่วนการวิเคราะห์หลักฐาน คิดไอเดีย และร่างแผนรายสัปดาห์ให้ถาม Raily ในแชต\n\nเริ่มจากภาพรวมที่ /live เพื่อดูข้อมูลที่เก็บไว้ แล้วเปิดรายการทั้งหมดที่ /live/items เพื่ออ่านต้นฉบับ`
+          : `TrendRail brings YouTube, Google News, TikTok, Facebook Ads, and TikTok Ads into one console for collected records, top terms, and competitor records. Ask Raily in chat to analyze evidence, suggest content ideas, or draft a weekly plan.\n\nStart at /live for the overview, then open /live/items to read the collected sources.`,
       href: "/live",
     };
   }

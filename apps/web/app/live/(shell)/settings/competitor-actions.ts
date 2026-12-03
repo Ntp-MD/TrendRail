@@ -37,7 +37,6 @@ export async function addCompetitorAction(form: FormData): Promise<void> {
   await addCompetitor(parsed.value);
   await flashToast("บันทึกข้อมูลคู่แข่งแล้ว");
   revalidatePath("/live/settings");
-  revalidatePath("/live/analysis");
 }
 
 /** Confirm or unconfirm an existing workspace competitor. */
@@ -58,7 +57,6 @@ export async function toggleCompetitorConfirmAction(form: FormData): Promise<voi
   await setCompetitorConfirmed(id, nextConfirmed);
   await flashToast(nextConfirmed ? "ยืนยันคู่แข่งแล้ว" : "เปลี่ยนเป็นรอตรวจสอบแล้ว");
   revalidatePath("/live/settings");
-  revalidatePath("/live/analysis");
 }
 
 /** Delete a workspace competitor from the current workspace. */
@@ -78,5 +76,4 @@ export async function deleteCompetitorAction(form: FormData): Promise<void> {
   await deleteCompetitor(id);
   await flashToast("ลบคู่แข่งแล้ว");
   revalidatePath("/live/settings");
-  revalidatePath("/live/analysis");
 }

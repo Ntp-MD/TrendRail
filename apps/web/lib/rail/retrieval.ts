@@ -1,6 +1,7 @@
 import "server-only";
 
 import { callServerLlm } from "@/lib/ai/adapters/server";
+import type { PublicPersonaContext } from "@/lib/lead/contracts";
 import type { RailTurn, RailWebSource } from "@/lib/rail/contracts";
 import {
   isRailNavigationQuestion,
@@ -458,4 +459,23 @@ export function reasoningEffortForMessage(text: string): "low" | "medium" | "hig
   if (REASONING_ANALYSIS_TRIGGERS.some((word) => message.includes(word))) return "high";
   if (REASONING_RAW_DATA_TRIGGERS.some((word) => message.includes(word))) return "low";
   return "medium";
+}
+
+/** Build a safe public search query enriched with non-secret Business Persona terms. */
+export function buildPersonaPublicSearchQuery(
+  message: string,
+  publicPersona: PublicPersonaContext | null,
+): string | null {
+  const base = buildPublicSearchQuery(message);
+  if (!publicPersona) return base;
+  const anchor =
+    publicPersona.competitors[0] ||
+    publicPersona.watchTopics[0] ||
+    publicPersona.products ||
+    publicPersona.businessName;
+  if (!anchor) return base;
+  if (!base) return anchor.slice(0, 200);
+  if (base.toLowerCase().includes(anchor.toLowerCase())) return base;
+  const combined = `${anchor} ${base}`.trim();
+  return combined.length > 200 ? combined.slice(0, 200).replace(/\s+\S*$/, "") : combined;
 }

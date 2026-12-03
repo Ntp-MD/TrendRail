@@ -65,7 +65,7 @@ async function readPlan(): Promise<TypedRead<{ summary: string | null; href: str
       if (summary) {
         return {
           status: "ok",
-          value: { summary, href: "/live/plan" },
+          value: { summary, href: "/live#raily" },
           updatedAt: result.meta?.generatedAt,
         };
       }
@@ -234,7 +234,7 @@ export function workspaceFactsEvidence(
     counts: facts.counts?.status === "ok" ? facts.counts : undefined,
   };
   const evidence: RailEvidence[] = buildWorkspaceCards(usable).map((card) => ({
-    id: railEvidenceId("workspace", "context:" + card.kind),
+    id: railEvidenceId("workspace", `context:${card.kind}`),
     kind: "workspace",
     sourceId: card.kind,
     title: card.titleEn,
@@ -249,9 +249,9 @@ export function workspaceFactsEvidence(
       kind: "workspace",
       sourceId: "analysis",
       title: "Saved analyses",
-      url: "/live/analysis",
+      url: "/live#raily",
       content: facts.analyses.value
-        .map(({ id, updatedAt }) => id + " (updated " + updatedAt + ")")
+        .map(({ id, updatedAt }) => `${id} (updated ${updatedAt})`)
         .join(", "),
       checkedAt,
       workspaceId,

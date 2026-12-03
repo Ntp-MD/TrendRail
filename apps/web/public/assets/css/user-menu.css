@@ -13,7 +13,7 @@
   cursor: pointer;
   transition: background-color var(--dur-fast) ease, box-shadow var(--dur-fast) ease;
 }
-.user-menu-trigger:hover { background: var(--panel-2); box-shadow: var(--glass-inset-shadow); }
+.user-menu-trigger:hover { background: var(--brand-soft); box-shadow: var(--glass-inset-shadow); }
 .user-menu-trigger:focus-visible { box-shadow: var(--ring); }
 .user-menu .avatar { background: var(--brand-fg); }
 .user-menu-trigger .uname { font-size: var(--fs-meta); font-weight: 600; white-space: nowrap; }
@@ -67,7 +67,8 @@
   text-decoration: none;
   cursor: pointer;
 }
-.user-menu-link:hover, .user-menu-signout:hover { background: var(--panel-2); }
+.user-menu-link:hover { background: var(--brand-soft); color: var(--brand-ink); }
+.user-menu-signout:hover { background: var(--danger-soft); }
 .user-menu-signout { color: var(--danger); }
 .user-menu-note { display: block; padding: 9px 10px; color: var(--muted-2); font-size: var(--fs-micro); }
 .public-view {

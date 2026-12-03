@@ -216,18 +216,12 @@ test("ConfirmForm, ConfirmButton, and ProcessForm share ProcessDialog without du
   );
 });
 
-test("Tier 3 slow flows wire ProcessForm across Overview, Ideas, Plan, and Settings", () => {
+test("Tier 3 slow flows wire ProcessForm across Overview and Settings", () => {
   const overview = readWeb("app/live/(shell)/page.tsx");
-  const ideas = readWeb("app/live/(shell)/ideas/page.tsx");
-  const plan = readWeb("app/live/(shell)/plan/page.tsx");
   const settings = readWeb("app/live/(shell)/settings/page.tsx");
 
   assert.match(overview, /<ProcessForm[\s\S]*?regenerateConclusion : generateConclusion/);
   assert.match(overview, /<ProcessForm[\s\S]*?action=\{preview \? undefined : generateSwotAction\}/);
-  assert.match(ideas, /<ProcessForm[\s\S]*?action=\{generateConclusion\}/);
-  assert.match(ideas, /<ProcessForm[\s\S]*?action=\{preview \? undefined : generateContentAction\}/);
-  assert.equal((plan.match(/action=\{preview \? undefined : generatePlanAction\}/g) ?? []).length, 3);
-  assert.equal((plan.match(/<ProcessForm\b/g) ?? []).length, 3);
   assert.match(settings, /<ProfileCollect\b/);
   assert.match(readWeb("components/live/profile-collect.tsx"), /<ProcessForm[\s\S]*?action=\{collect\}/);
   assert.match(settings, /<ProcessForm[\s\S]*?importItems/);
@@ -256,21 +250,15 @@ test("Tier 2 missing confirmations and Tier 1 SubmitButton upgrades are wired", 
 
 test("Phase 2 platform process flows use ProcessDialog, ProcessForm, and inline spinners", () => {
   const integrationSetup = readWeb("components/live/integration-setup.tsx");
-  const workbench = readWeb("components/live/workbench.tsx");
   const itemsPage = readWeb("app/live/(shell)/items/page.tsx");
   const loginPage = readWeb("app/login/page.tsx");
   const joinDevicePage = readWeb("app/join/device/page.tsx");
   const completeInvitePage = readWeb("app/join/[token]/complete/page.tsx");
   const queueRefresh = readWeb("components/live/queue-refresh.tsx");
   const toastHost = readWeb("components/live/toast-host.tsx");
-  const analysisCss = readWeb("public/assets/css/layout-analysis.css");
 
   assert.match(integrationSetup, /<ProcessDialog\b[\s\S]*?allowHideWhileWorking/);
   assert.match(integrationSetup, /<Spinner\s*\/>/);
-  assert.match(workbench, /<ProcessDialog\b/);
-  assert.match(workbench, /<Spinner\s*\/>/);
-  assert.match(workbench, /notice-error/);
-  assert.match(analysisCss, /\.notice-error\s*\{/);
   assert.match(itemsPage, /<ProcessForm[\s\S]*?refreshViews/);
   assert.match(loginPage, /action=\{signOut\}[\s\S]*?<SubmitButton/);
   assert.match(joinDevicePage, /<ProcessForm[\s\S]*?approvePairingAction/);

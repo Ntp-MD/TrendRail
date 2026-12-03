@@ -79,9 +79,18 @@ change if its price moves. This is a research prompt for future interviews.
 
 https://github.com/mankidev/antialgorithm
 https://github.com/coollabsio/coolify
-https://github.com/deadinternetstudios/100x-engineer-skill
-https://github.com/Shubhamsaboo/awesome-llm-apps
+
 https://github.com/xyc999-ai/go-bot
 https://github.com/cubiclesoft/ultimate-web-scraper
 https://github.com/mir-ashiq/canvix
 https://github.com/msitarzewski/agency-agents
+
+https://github.com/deadinternetstudios/100x-engineer-skill
+https://github.com/Shubhamsaboo/awesome-llm-apps
+https://github.com/cursor/plugins/tree/main/pstack
+
+## Raily chat
+
+Ask Raily on Overview to analyze business evidence, suggest content angles, or draft a weekly
+content plan. The chat uses the confirmed Business Persona and cites available sources from the
+Live Brief. Older bookmarks for Content Plan, Content Ideas, and Analysis Workbench open Raily.

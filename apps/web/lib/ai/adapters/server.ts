@@ -64,7 +64,7 @@ export function describeServerLlm(): {
   };
 }
 
-/** Unified server LLM dispatch for Overview, Ideas, Plan, SWOT, and Analysis Workbench. */
+/** Unified server LLM dispatch for Raily and shared AI operations. */
 export async function callServerLlm(
   prompt: string,
   options: {

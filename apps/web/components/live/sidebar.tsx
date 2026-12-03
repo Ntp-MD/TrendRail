@@ -2,13 +2,12 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Fragment, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { BrandLogo } from "@/components/brand-logo";
 import { useLang, useT } from "@/components/i18n/language-provider";
 import { PatchNotes } from "@/components/live/patch-notes";
 import { RELEASE_DATE, RELEASE_VERSION } from "@/lib/release";
 import { resolveSettingsSection } from "@/lib/settings-section";
-import { LockedAnalysisLink } from "./locked-analysis-link";
 import { QueueBadge, useShowMonitor } from "./queue-activity";
 import { useDashboardPath } from "./use-dashboard-path";
 
@@ -21,12 +20,14 @@ const OVERVIEW: NavItem = {
   icon: <path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z" />,
 };
 
+/** Raily-first entry. */
+const RAILY: NavItem = {
+  href: "/live#raily",
+  label: "Raily",
+  icon: <path d="M21 11.5a8.5 8.5 0 0 1-12.4 7.5L3 21l2-5.6A8.5 8.5 0 1 1 21 11.5z" />,
+};
+
 const RESEARCH: NavItem[] = [
-  {
-    href: "/live/analysis",
-    label: "พื้นที่ทำงานวิเคราะห์",
-    icon: <path d="M4 5h16M4 12h10M4 19h16M17 12h3" />,
-  },
   {
     href: "/live/items",
     label: "รายการทั้งหมด",
@@ -36,18 +37,6 @@ const RESEARCH: NavItem[] = [
     href: "/live/terms",
     label: "คำยอดนิยม",
     icon: <path d="M21 11.5a8.5 8.5 0 0 1-12.4 7.5L3 21l2-5.6A8.5 8.5 0 1 1 21 11.5z" />,
-  },
-  {
-    href: "/live/ideas",
-    label: "ไอเดียคอนเทนต์",
-    icon: <path d="M12 3a6 6 0 0 0-3 11v3h6v-3a6 6 0 0 0-3-11zM9 21h6" />,
-  },
-  {
-    href: "/live/plan",
-    label: "แผนคอนเทนต์",
-    icon: (
-      <path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2M9 5a2 2 0 0 0 2 2h2a2 2 0 0 0 2-2M9 5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2M9 13h6M9 17h4" />
-    ),
   },
 ];
 
@@ -127,11 +116,15 @@ function NavLink({
   query?: string;
 }) {
   const t = useT();
+  const [pathname, hash] = item.href.split("#", 2);
   return (
     <Link
-      href={query ? `${item.href}?${query}` : item.href}
+      href={query ? `${pathname}?${query}${hash ? `#${hash}` : ""}` : item.href}
       className={current ? "active" : ""}
       aria-current={current ? "page" : undefined}
+      onNavigate={
+        hash === "raily" ? () => window.dispatchEvent(new Event("raily:open")) : undefined
+      }
       data-queue-target={item.href === "/live/settings?section=jobs" || undefined}
     >
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
@@ -148,12 +141,10 @@ export function Sidebar({
   counts,
   writable = true,
   showMonitor: showMonitorProp = false,
-  lockAnalysis = false,
 }: {
   counts: { items: number; sources: number; archive: number; ads: number };
   writable?: boolean;
   showMonitor?: boolean;
-  lockAnalysis?: boolean;
 }) {
   const contextShowMonitor = useShowMonitor();
   const showMonitor = showMonitorProp || contextShowMonitor;
@@ -200,57 +191,47 @@ export function Sidebar({
       </div>
       <nav className="nav" aria-label={lang === "th" ? "เมนูหลัก" : "Main navigation"}>
         <NavLink item={OVERVIEW} current={active(path, OVERVIEW.href)} query={scopeQuery} />
-        <div className="stack stack-xs">
-          <span className="nav-label">{t("ค้นคว้า")}</span>
-          {RESEARCH.map((item) => (
-            <Fragment key={item.href}>
-              {lockAnalysis && item.href === "/live/analysis" ? (
-                <LockedAnalysisLink
-                  label={t(item.label)}
-                  title={
-                    lang === "th"
-                      ? `${t(item.label)} — ล็อกอยู่ อัปเกรดเพื่อปลดล็อก`
-                      : `${t(item.label)} — locked, upgrade to unlock`
-                  }
-                  icon={item.icon}
-                />
-              ) : (
+        <NavLink item={RAILY} current={false} query={scopeQuery} />
+        {writable && (
+          <>
+            <div className="stack stack-xs">
+              <span className="nav-label">{t("ค้นคว้า")}</span>
+              {RESEARCH.map((item) => (
                 <NavLink
+                  key={item.href}
                   item={item}
                   current={active(path, item.href)}
                   badge={item.href === "/live/items" ? counts.items : undefined}
                   query={scopeQuery}
                 />
-              )}
-              {showMonitor && item.href === "/live/analysis" ? (
-                <NavLink item={MONITOR} current={active(path, MONITOR.href)} />
-              ) : null}
-            </Fragment>
-          ))}
-        </div>
-        <div className="stack stack-xs">
-          <span className="nav-label">{t("คอลเลกชัน")}</span>
-          {COLLECTION.filter((item) => writable || item.href === "/live/sources").map((item) => (
-            <NavLink
-              key={item.href}
-              item={item}
-              current={collectionCurrent(item.href)}
-              badge={item.href === "/live/sources" ? counts.sources : undefined}
-            />
-          ))}
-        </div>
-        <NavLink item={ADS} current={active(path, ADS.href)} badge={counts.ads} />
-        <div className="stack stack-xs">
-          <span className="nav-label">{t("คลัง")}</span>
-          {LIBRARY.map((item) => (
-            <NavLink
-              key={item.href}
-              item={item}
-              current={active(path, item.href)}
-              badge={item.href === "/live/archive" ? counts.archive : undefined}
-            />
-          ))}
-        </div>
+              ))}
+              {showMonitor && <NavLink item={MONITOR} current={active(path, MONITOR.href)} />}
+            </div>
+            <div className="stack stack-xs">
+              <span className="nav-label">{t("คอลเลกชัน")}</span>
+              {COLLECTION.map((item) => (
+                <NavLink
+                  key={item.href}
+                  item={item}
+                  current={collectionCurrent(item.href)}
+                  badge={item.href === "/live/sources" ? counts.sources : undefined}
+                />
+              ))}
+            </div>
+            <NavLink item={ADS} current={active(path, ADS.href)} badge={counts.ads} />
+            <div className="stack stack-xs">
+              <span className="nav-label">{t("คลัง")}</span>
+              {LIBRARY.map((item) => (
+                <NavLink
+                  key={item.href}
+                  item={item}
+                  current={active(path, item.href)}
+                  badge={item.href === "/live/archive" ? counts.archive : undefined}
+                />
+              ))}
+            </div>
+          </>
+        )}
       </nav>
       <footer className="sidebar-footer">
         {writable && (
@@ -259,7 +240,9 @@ export function Sidebar({
           </nav>
         )}
         <div className="sidebar-release">
-          <span title={RELEASE_DATE} aria-label={`${t("เวอร์ชัน")} ${RELEASE_VERSION}`}>v{RELEASE_VERSION}</span>
+          <span title={RELEASE_DATE}>
+            <span className="visually-hidden">{t("เวอร์ชัน")} </span>v{RELEASE_VERSION}
+          </span>
           <PatchNotes />
         </div>
         <Link className="ver-legal" href="/privacy">

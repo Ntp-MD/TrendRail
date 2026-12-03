@@ -213,7 +213,7 @@ test("mockup starter and follow-up chips stay within product destinations", () =
   for (const chip of preview.MOCK_RAIL_CHAT.starterChips) {
     assert.ok(chip.promptTh && chip.promptEn);
   }
-  for (const route of ["/login", "/live", "/live/analysis", "/live/plan", "/live/settings"]) {
+  for (const route of ["/login", "/live", "/live/settings"]) {
     const mapper = productMap.railStarterChips(route, "member");
     assert.ok(mapper.length <= 2, `${route} offers at most two starters`);
   }

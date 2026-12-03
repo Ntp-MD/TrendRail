@@ -59,7 +59,6 @@ test("cascade layer order and per-stylesheet @layer wrappers are intact", () => 
 
   for (const scoped of [
     "layout-items.css",
-    "layout-analysis.css",
     "layout-overview.css",
     "layout-workspace.css",
     "login.css",
@@ -105,7 +104,6 @@ test("scoped stylesheets never redefine top-level shared semantic classes", () =
   ];
   for (const name of [
     "layout-items.css",
-    "layout-analysis.css",
     "layout-overview.css",
     "layout-workspace.css",
     "login.css",
@@ -165,24 +163,12 @@ test("HTML tag reset and flex/gap primitives eliminate per-page outer margin hac
     assert.doesNotMatch(layout, legacyMarginPattern);
   }
 
-  const analysis = readCss("layout-analysis.css");
-  assert.match(analysis, /\.analysis-tabs-wrap\s*\{/);
-  assert.match(
-    analysis,
-    /\.analysis-output\s+\.output-disclosure\s*\{[^}]*padding:\s*0\s+var\(--space-3\);/,
-  );
 });
 
 test("TSX uses semantic landmarks, unbroken heading levels, explicit button types, and zero static inline styles", () => {
   const shellLayout = readWeb("app/live/(shell)/layout.tsx");
   assert.match(shellLayout, /<header className="topbar">/);
   assert.doesNotMatch(shellLayout, /<div className="topbar">/);
-
-  const workbench = readWeb("components/live/workbench.tsx");
-  assert.match(workbench, /<h3 id="library-title">/);
-  assert.match(workbench, /<h3 id="canvas-title">/);
-  assert.match(workbench, /<h3 id="output-title">/);
-  assert.equal((workbench.match(/className="analysis-tab"/g) ?? []).length, 2);
 
   const files = [
     ...tsxFiles(path.join(WEB, "app")),

@@ -143,14 +143,10 @@ test("mockup picker uses a connection fixture and derives only ready sources", (
   );
 });
 
-test("mockup AI regenerate controls stay disabled and showcase analysis includes a valid business action", () => {
+test("mockup AI regenerate controls stay disabled and saved analysis fixture includes a valid business action", () => {
   const overview = fs.readFileSync(path.join(web, "app/live/(shell)/page.tsx"), "utf8");
-  const plan = fs.readFileSync(path.join(web, "app/live/(shell)/plan/page.tsx"), "utf8");
-  const ideas = fs.readFileSync(path.join(web, "app/live/(shell)/ideas/page.tsx"), "utf8");
 
   assert.match(overview, /generateSwotAction[\s\S]*?<SubmitButton[\s\S]{0,80}?disabled=\{preview\}/);
-  assert.equal((plan.match(/<SubmitButton[\s\S]{0,80}?disabled=\{preview\}/g) ?? []).length, 5);
-  assert.equal((ideas.match(/<SubmitButton[\s\S]{0,80}?disabled=\{preview\}/g) ?? []).length, 2);
 
   const previews = loadTs(path.join(web, "lib/mock/previews.ts"));
   const { validateDocument } = loadTs(path.join(web, "lib/analysis/document.ts"));

@@ -18,16 +18,13 @@ PAGES = [
     ("/live", "#page-overview", "153"),
     ("/live/items", "#page-items", None),
     ("/live/monitor", "#page-monitor", "THB 89"),
-    ("/live/analysis", "#page-analysis", None),
     ("/live/ads", "#page-ads", None),
-    ("/live/plan", "#page-plan", None),
     ("/live/sources", "#page-sources", "Google News"),
     ("/live/terms", "#page-terms", None),
-    ("/live/ideas", "#page-ideas", None),
     ("/live/archive", "#page-archive", None),
     ("/live/trash", "#page-trash", None),
     ("/live/settings", "#page-settings", None),
-    ("/live/settings?section=brain", "#page-settings", "OpenRouter"),
+    ("/live/settings?section=brain", "#brain-settings", "Raily"),
 ]
 
 
@@ -101,6 +98,34 @@ def run(base: str, out: Path) -> list[str]:
 
         try:
             page.goto(base + "/live", wait_until="domcontentloaded")
+            page.locator(".lead-studio").wait_for(state="visible", timeout=10_000)
+            page.locator(".lead-hero").wait_for(state="visible", timeout=10_000)
+            if page.locator(".lead-todo-list").count() == 0:
+                errors.append("lead-studio: todo list missing")
+            if page.locator(".lead-qlink-card").count() == 0:
+                errors.append("lead-studio: quick link cards missing")
+            before_ai = page.locator(".lead-msg-ai").count()
+            page.locator(".lead-prompts .chip").last.click()
+            page.wait_for_timeout(300)
+            if page.locator(".lead-msg-ai").count() <= before_ai:
+                errors.append("lead-studio: offline prompt did not append reply")
+            first_todo_btn = page.locator(".lead-todo-item button").first
+            if first_todo_btn.count():
+                first_todo_btn.click()
+                page.wait_for_timeout(200)
+            toggle_btn = page.locator(".lead-chat-pane .card-head button").first
+            toggle_btn.click()
+            page.locator(".lead-onboard-box").wait_for(state="visible", timeout=5_000)
+            toggle_btn.click()
+            print("ok lead studio")
+        except Exception as exc:  # noqa: BLE001
+            errors.append(f"lead-studio: {exc}")
+
+        try:
+            page.goto(base + "/live", wait_until="domcontentloaded")
+            drawer = page.locator(".overview-evidence-drawer")
+            if drawer.count() and not drawer.first.evaluate("el => el.open"):
+                drawer.locator("summary").first.click()
             wt = page.locator("#overview-walkthrough")
             wt.wait_for(state="visible", timeout=10_000)
             wt.locator('[data-walkthrough="mode-description"]').click()
@@ -133,6 +158,39 @@ def run(base: str, out: Path) -> list[str]:
             print("ok overview walkthrough")
         except Exception as exc:  # noqa: BLE001
             errors.append(f"walkthrough: {exc}")
+
+        try:
+            page.set_viewport_size({"width": 390, "height": 844})
+            for retired in ("analysis", "ideas", "plan"):
+                page.goto(base + "/live/" + retired, wait_until="domcontentloaded")
+                if urlsplit(page.url).path != "/live" or urlsplit(page.url).fragment != "raily":
+                    errors.append(f"{retired}: did not redirect to Raily")
+                page.locator('#raily[data-mobile-tab="chat"]').wait_for(state="visible", timeout=10_000)
+            page.goto(base + "/live?days=7", wait_until="domcontentloaded")
+            page.locator("#lead-tab-chat").click()
+            page.locator('#raily[data-mobile-tab="chat"]').wait_for(timeout=10_000)
+            page.locator("#lead-tab-chat").press("ArrowLeft")
+            page.locator('#lead-tab-brief:focus[aria-selected="true"]').wait_for(timeout=10_000)
+            page.locator('.mobile-nav a[href*="#raily"]').click()
+            page.wait_for_url(re.compile(r"/live\?days=7#raily$"), timeout=10_000)
+            page.locator('#raily[data-mobile-tab="chat"]').wait_for()
+            page.locator("#lead-tab-brief").click()
+            page.locator('.mobile-nav a[href*="#raily"]').click()
+            page.locator('#raily[data-mobile-tab="chat"]').wait_for()
+            for lang, prompts in (
+                ("en", ("Analyze the evidence", "Suggest content ideas", "Draft next week")),
+                ("th", ("วิเคราะห์หลักฐาน", "เสนอไอเดียคอนเทนต์", "ร่างแผนคอนเทนต์")),
+            ):
+                if page.locator("html").get_attribute("lang") != lang:
+                    page.locator(".lang-toggle:visible").first.click()
+                for prompt in prompts:
+                    chip = page.locator("#raily .lead-prompts .chip").filter(has_text=prompt)
+                    before = page.locator("#raily .lead-msg-ai").count()
+                    chip.click()
+                    page.locator("#raily .lead-msg-ai").nth(before).wait_for(state="visible")
+            print("ok Raily redirects and chat prompts in English and Thai")
+        except Exception as exc:  # noqa: BLE001
+            errors.append(f"raily chat capabilities: {exc}")
 
         ctx.close()
         browser.close()

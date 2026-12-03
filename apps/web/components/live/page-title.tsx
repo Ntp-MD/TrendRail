@@ -8,11 +8,8 @@ import { useDashboardPath } from "./use-dashboard-path";
 const TITLES: [string, string][] = [
   ["/live/sources", "การเชื่อมต่อข้อมูล"],
   ["/live/terms", "คำยอดนิยม"],
-  ["/live/ideas", "ไอเดียคอนเทนต์"],
-  ["/live/plan", "แผนคอนเทนต์"],
   ["/live/items", "รายการทั้งหมด"],
   ["/live/monitor", "ติดตามราคา"],
-  ["/live/analysis", "พื้นที่ทำงานวิเคราะห์"],
   ["/live/archive", "คลังเก็บ"],
   ["/live/ads", "โฆษณา"],
   ["/live/settings", "ตั้งค่า"],

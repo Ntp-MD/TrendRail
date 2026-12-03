@@ -5,6 +5,15 @@ import { CompetitorUrlPilot } from "@/components/live/competitor-url-pilot";
 import { ContextBar } from "@/components/live/context-bar";
 import { FetchStrip } from "@/components/live/fetch-strip";
 import { GetStartedCard } from "@/components/live/get-started";
+import { LeadStudio } from "@/components/live/lead-studio";
+import { readBucketQuota } from "@/lib/ai/quota";
+import { assessPersonaReadiness } from "@/lib/lead/contracts";
+import {
+  listWorkspaceTodos,
+  readLatestBriefSnapshot,
+  readRailConversationHistory,
+  touchWorkspaceActivity,
+} from "@/lib/lead/store";
 import { formatScore, ItemRows } from "@/components/live/item-rows";
 import { MarketBrief } from "@/components/live/market-brief";
 import { MarketBriefPreview } from "@/components/live/market-brief-preview";
@@ -124,7 +133,6 @@ export default async function OverviewPage({
   const scopeQuery = scopeParams.size ? `?${scopeParams}` : "";
   const itemsHref = researchItemsHref(scope.params);
   const termsHref = `/live/terms${scopeQuery}`;
-  const ideasHref = `/live/ideas${scopeQuery}`;
 
   const exportParams = new URLSearchParams(scopeParams);
   if (!scope.keyword && scope.keywords.length) {
@@ -165,14 +173,6 @@ export default async function OverviewPage({
     .filter((item) => platform === "all" || item.source === platform)
     .sort((a, b) => (Number(b.score) || 0) - (Number(a.score) || 0))
     .slice(0, 6);
-  const ideas = [
-    ...new Map(
-      [...data.items]
-        .sort((a, b) => (Number(b.score) || 0) - (Number(a.score) || 0))
-        .map((item) => [item.id ?? item.url ?? item.title, item] as const),
-    ).values(),
-  ].slice(0, 4);
-
   const scores = data.items
     .map((item) => Number(item.score) || 0)
     .filter((score) => score > 0)
@@ -207,10 +207,37 @@ export default async function OverviewPage({
           online: isDeviceOnline(device.lastSeenAt, Date.now()),
         }))
       : [];
-  const [{ swot, meta: swotMeta }, businessProfile] = await Promise.all([
+  const [
+    { swot, meta: swotMeta },
+    businessProfile,
+    leadBriefResult,
+    leadTodos,
+    leadHistory,
+    leadChatQuota,
+    leadCronQuota,
+  ] = await Promise.all([
     getSwotWithMeta(aiScopeKey),
     getBusinessProfile(),
+    readLatestBriefSnapshot(),
+    listWorkspaceTodos(),
+    readRailConversationHistory(30),
+    readBucketQuota("chat").catch(() => ({ used: 0, limit: 150, remaining: 150 })),
+    readBucketQuota("cron").catch(() => ({ used: 0, limit: 60, remaining: 60 })),
+    preview ? Promise.resolve() : touchWorkspaceActivity(),
   ]);
+  const leadReadiness = preview
+    ? sp["get-started"] === "1"
+      ? "missing"
+      : "ready"
+    : assessPersonaReadiness(businessProfile);
+  const canWriteLead =
+    writable &&
+    (!workspaceContext.enabled ||
+      can(
+        workspaceContext.workspace?.role ?? null,
+        "items.manage",
+        workspaceContext.workspace?.isOwner ?? false,
+      ));
   const marketContext =
     workspaceId && !preview
       ? await Promise.all([
@@ -375,7 +402,30 @@ export default async function OverviewPage({
         <T th="ภาพรวม" />
       </h2>
       {preview && sp["get-started"] === "1" && <Onboarding accountId="mockup-get-started" canRun />}
-      <div className="overview-lead">
+      <LeadStudio
+        lang={lang}
+        preview={preview}
+        workspaceName={workspaceContext.workspace?.name ?? null}
+        profile={businessProfile}
+        personaReadiness={leadReadiness}
+        initialBrief={leadBriefResult.status === "ok" ? leadBriefResult.value : null}
+        initialTodos={leadTodos}
+        initialHistory={leadHistory}
+        canWrite={canWriteLead}
+        chatQuotaLabel={
+          lang === "th"
+            ? `แชต ${leadChatQuota.used}/${leadChatQuota.limit}`
+            : `Chat ${leadChatQuota.used}/${leadChatQuota.limit}`
+        }
+        cronQuotaLabel={
+          lang === "th"
+            ? `Monitor ${leadCronQuota.used}/${leadCronQuota.limit}`
+            : `Monitor ${leadCronQuota.used}/${leadCronQuota.limit}`
+        }
+      />
+      <details className="compact-disclosure overview-evidence-drawer">
+        <summary>{lang === "th" ? "ดูหลักฐานดิบและข้อมูลย้อนหลังทั้งหมด" : "View raw evidence & legacy tables"}</summary>
+        <div className="overview-lead">
         <OverviewStory
           latest={latest[0]}
           sampled={Boolean(data.sampled)}
@@ -389,8 +439,6 @@ export default async function OverviewPage({
           itemsHref={itemsHref}
           filters={`${scope.keyword || scope.profile?.name || tr(lang, "ทุกคีย์เวิร์ด")} · ${days ? trTemplate(lang, "{count} วัน", { count: String(days) }) : tr(lang, "ทุกช่วงเวลา")}`}
           collect={canCollect || preview}
-          businessProfile={businessProfile}
-          preview={preview}
           lang={lang}
         />
       </div>
@@ -446,7 +494,7 @@ export default async function OverviewPage({
           {preview && <MarketBriefPreview th={lang === "th"} />}
           {workspaceId && (
             <MarketCheck
-              key={workspaceId}
+              key={`market-check:${workspaceId}`}
               workspace={workspaceId}
               profile={businessProfile}
               latest={latestMarketBrief}
@@ -464,7 +512,7 @@ export default async function OverviewPage({
           )}
           {workspaceId && pilotTargets && confirmedMarketCompetitors.length > 0 && (
             <CompetitorUrlPilot
-              key={workspaceId}
+              key={`competitor-url-pilot:${workspaceId}`}
               workspaceId={workspaceId}
               competitors={confirmedMarketCompetitors.map(({ id, name }) => ({ id, name }))}
               targets={pilotTargets.filter((target) =>
@@ -515,38 +563,6 @@ export default async function OverviewPage({
                 </div>
               )}
             </div>
-          </div>
-          <div className="card">
-            <div className="card-head">
-              <h3>
-                <T th="ไอเดียจากรายการจริง" />
-              </h3>
-              <Link href={ideasHref} className="btn btn-ghost btn-sm">
-                <T th="ดูทั้งหมด →" />
-              </Link>
-            </div>
-            <ul className="latest-list">
-              {ideas.length ? (
-                ideas.map((item) => (
-                  <li key={`${item.id ?? item.url ?? item.title}`}>
-                    <a
-                      href={preview ? undefined : item.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      {item.title}
-                    </a>
-                    <span>
-                      {sourceLabel(item.source)} · {formatScore(item)}
-                    </span>
-                  </li>
-                ))
-              ) : (
-                <li className="empty">
-                  <T th="ยังไม่มีรายการให้ต่อยอด" />
-                </li>
-              )}
-            </ul>
           </div>
         </aside>
       </div>
@@ -803,6 +819,7 @@ export default async function OverviewPage({
           ) : null}
         </div>
       </div>
+      </details>
     </section>
   );
 }

@@ -3,20 +3,16 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { useLang, useT } from "@/components/i18n/language-provider";
+import { useT } from "@/components/i18n/language-provider";
 import { resolveSettingsSection } from "@/lib/settings-section";
-import { LockedAnalysisLink } from "./locked-analysis-link";
 import { QueueBadge, useShowMonitor } from "./queue-activity";
 import { useDashboardPath } from "./use-dashboard-path";
 
 type NavItem = { href: string; label: string };
 
 const RESEARCH: NavItem[] = [
-  { href: "/live/analysis", label: "พื้นที่ทำงานวิเคราะห์" },
   { href: "/live/items", label: "รายการทั้งหมด" },
   { href: "/live/terms", label: "คำยอดนิยม" },
-  { href: "/live/ideas", label: "ไอเดียคอนเทนต์" },
-  { href: "/live/plan", label: "แผนคอนเทนต์" },
 ];
 
 const MONITOR: NavItem = { href: "/live/monitor", label: "ติดตามราคา" };
@@ -25,6 +21,7 @@ const ADS: NavItem = { href: "/live/ads", label: "โฆษณา" };
 const ARCHIVE: NavItem = { href: "/live/archive", label: "คลังเก็บ" };
 const TRASH: NavItem = { href: "/live/trash", label: "ถังขยะ" };
 const SETTINGS: NavItem = { href: "/live/settings", label: "ตั้งค่า" };
+const RAILY: NavItem = { href: "/live#raily", label: "Raily" };
 const PROFILES: NavItem = { href: "/live/settings?section=profiles", label: "โปรไฟล์คำค้น" };
 const SOURCES: NavItem = { href: "/live/sources", label: "การเชื่อมต่อข้อมูล" };
 const JOBS: NavItem = { href: "/live/settings?section=jobs", label: "คิวงาน" };
@@ -57,17 +54,14 @@ export function MobileNav({
   writable = true,
   collectionEntry = "sources",
   showMonitor: showMonitorProp = false,
-  lockAnalysis = false,
 }: {
   writable?: boolean;
   collectionEntry?: "profiles" | "sources";
   showMonitor?: boolean;
-  lockAnalysis?: boolean;
 }) {
   const contextShowMonitor = useShowMonitor();
   const showMonitor = showMonitorProp || contextShowMonitor;
   const t = useT();
-  const lang = useLang();
   const path = useDashboardPath();
   const search = useSearchParams();
   const [open, setOpen] = useState<"research" | "collection" | "more" | null>(null);
@@ -110,7 +104,7 @@ export function MobileNav({
     }
   }, [path]);
 
-  const researchItems = showMonitor ? [RESEARCH[0]!, MONITOR, ...RESEARCH.slice(1)] : RESEARCH;
+  const researchItems = showMonitor ? [...RESEARCH, MONITOR] : RESEARCH;
   const researchActive = researchItems.some((item) => active(path, item.href));
   // Section-only changes decide whether Collection or Settings owns the active state.
   const resolvedSection =
@@ -176,121 +170,120 @@ export function MobileNav({
       >
         {t("ภาพรวม")}
       </Link>
-      <button
-        type="button"
-        ref={researchRef}
-        className={researchActive ? "active" : undefined}
-        aria-expanded={open === "research"}
-        aria-controls={open === "research" ? RESEARCH_PANEL_ID : undefined}
-        onClick={() => setOpen(open === "research" ? null : "research")}
+      <Link
+        href={`${withScope("/live")}#raily`}
+        onNavigate={() => window.dispatchEvent(new Event("raily:open"))}
+        onClick={() => setOpen(null)}
       >
-        {t("ค้นคว้า")}
-        <Chevron />
-      </button>
-      {open === "research" ? (
-        <div className="mobile-nav-panel" id={RESEARCH_PANEL_ID}>
-          {researchItems.map((item) =>
-            lockAnalysis && item.href === "/live/analysis" ? (
-              <LockedAnalysisLink
-                key={item.href}
-                label={t(item.label)}
-                title={
-                  lang === "th"
-                    ? `${t(item.label)} — ล็อกอยู่ อัปเกรดเพื่อปลดล็อก`
-                    : `${t(item.label)} — locked, upgrade to unlock`
-                }
-              />
-            ) : (
-              <Link
-                key={item.href}
-                href={item.href === MONITOR.href ? item.href : withScope(item.href)}
-                className={active(path, item.href) ? "active" : undefined}
-                aria-current={active(path, item.href) ? "page" : undefined}
-                onClick={() => close(true)}
-              >
-                {t(item.label)}
-              </Link>
-            ),
-          )}
-        </div>
-      ) : null}
-      <button
-        type="button"
-        ref={collectionRef}
-        data-queue-target={writable || undefined}
-        className={collectionActive ? "active" : undefined}
-        aria-expanded={open === "collection"}
-        aria-controls={open === "collection" ? COLLECTION_PANEL_ID : undefined}
-        onClick={() => setOpen(open === "collection" ? null : "collection")}
-      >
-        {t("คอลเลกชัน")}
-        {writable && <QueueBadge />}
-        <Chevron />
-      </button>
-      {open === "collection" ? (
-        <div className="mobile-nav-panel" id={COLLECTION_PANEL_ID}>
-          {collectionItems.map((item) => (
-            <Link
-              key={item.href}
-              href={item.href}
-              className={collectionCurrent(item.href) ? "active" : undefined}
-              aria-current={collectionCurrent(item.href) ? "page" : undefined}
-              onClick={() => close(true)}
-            >
-              {t(item.label)}
-              {item === JOBS && <QueueBadge />}
-            </Link>
-          ))}
-        </div>
-      ) : null}
-      <button
-        type="button"
-        ref={moreRef}
-        className={moreActive ? "active" : undefined}
-        aria-expanded={open === "more"}
-        aria-controls={open === "more" ? MORE_PANEL_ID : undefined}
-        onClick={() => setOpen(open === "more" ? null : "more")}
-      >
-        {t("เพิ่มเติม")}
-        <Chevron />
-      </button>
-      {open === "more" ? (
-        <div className="mobile-nav-panel" id={MORE_PANEL_ID}>
-          <Link
-            href={ADS.href}
-            className={active(path, ADS.href) ? "active" : undefined}
-            aria-current={active(path, ADS.href) ? "page" : undefined}
-            onClick={() => close(true)}
+        {t(RAILY.label)}
+      </Link>
+      {writable && (
+        <>
+          <button
+            type="button"
+            ref={researchRef}
+            className={researchActive ? "active" : undefined}
+            aria-expanded={open === "research"}
+            aria-controls={open === "research" ? RESEARCH_PANEL_ID : undefined}
+            onClick={() => setOpen(open === "research" ? null : "research")}
           >
-            {t(ADS.label)}
-          </Link>
-          <span className="nav-label">{t("คลัง")}</span>
-          {[ARCHIVE, TRASH].map((item) => (
-            <Link
-              key={item.href}
-              href={item.href}
-              className={active(path, item.href) ? "active" : undefined}
-              aria-current={active(path, item.href) ? "page" : undefined}
-              onClick={() => close(true)}
-            >
-              {t(item.label)}
-            </Link>
-          ))}
-          {writable ? (
-            <>
-              <hr className="divider" />
+            {t("ค้นคว้า")}
+            <Chevron />
+          </button>
+          {open === "research" ? (
+            <div className="mobile-nav-panel" id={RESEARCH_PANEL_ID}>
+              {researchItems.map((item) => (
+                <Link
+                  key={item.href}
+                  href={item.href === MONITOR.href ? item.href : withScope(item.href)}
+                  className={active(path, item.href) ? "active" : undefined}
+                  aria-current={active(path, item.href) ? "page" : undefined}
+                  onClick={() => close(true)}
+                >
+                  {t(item.label)}
+                </Link>
+              ))}
+            </div>
+          ) : null}
+          <button
+            type="button"
+            ref={collectionRef}
+            data-queue-target={writable || undefined}
+            className={collectionActive ? "active" : undefined}
+            aria-expanded={open === "collection"}
+            aria-controls={open === "collection" ? COLLECTION_PANEL_ID : undefined}
+            onClick={() => setOpen(open === "collection" ? null : "collection")}
+          >
+            {t("คอลเลกชัน")}
+            {writable && <QueueBadge />}
+            <Chevron />
+          </button>
+          {open === "collection" ? (
+            <div className="mobile-nav-panel" id={COLLECTION_PANEL_ID}>
+              {collectionItems.map((item) => (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  className={collectionCurrent(item.href) ? "active" : undefined}
+                  aria-current={collectionCurrent(item.href) ? "page" : undefined}
+                  onClick={() => close(true)}
+                >
+                  {t(item.label)}
+                  {item === JOBS && <QueueBadge />}
+                </Link>
+              ))}
+            </div>
+          ) : null}
+          <button
+            type="button"
+            ref={moreRef}
+            className={moreActive ? "active" : undefined}
+            aria-expanded={open === "more"}
+            aria-controls={open === "more" ? MORE_PANEL_ID : undefined}
+            onClick={() => setOpen(open === "more" ? null : "more")}
+          >
+            {t("เพิ่มเติม")}
+            <Chevron />
+          </button>
+          {open === "more" ? (
+            <div className="mobile-nav-panel" id={MORE_PANEL_ID}>
               <Link
-                href={SETTINGS.href}
-                className={settingsActive ? "active" : undefined}
-                aria-current={settingsActive ? "page" : undefined}
+                href={ADS.href}
+                className={active(path, ADS.href) ? "active" : undefined}
+                aria-current={active(path, ADS.href) ? "page" : undefined}
                 onClick={() => close(true)}
               >
-                {t(SETTINGS.label)}
+                {t(ADS.label)}
               </Link>
-            </>
+              <span className="nav-label">{t("คลัง")}</span>
+              {[ARCHIVE, TRASH].map((item) => (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  className={active(path, item.href) ? "active" : undefined}
+                  aria-current={active(path, item.href) ? "page" : undefined}
+                  onClick={() => close(true)}
+                >
+                  {t(item.label)}
+                </Link>
+              ))}
+              {writable ? (
+                <>
+                  <hr className="divider" />
+                  <Link
+                    href={SETTINGS.href}
+                    className={settingsActive ? "active" : undefined}
+                    aria-current={settingsActive ? "page" : undefined}
+                    onClick={() => close(true)}
+                  >
+                    {t(SETTINGS.label)}
+                  </Link>
+                </>
+              ) : null}
+            </div>
           ) : null}
-        </div>
-      ) : null}
+        </>
+      )}
     </nav>
   );
 }
