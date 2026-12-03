@@ -17,8 +17,6 @@ and can opt individual competitor prices into the daily check queue.
 - [Raily rollout](rail-knowledge-rollout.md) — modes, permissions, feature flags, and search approval.
 
 ## Design and mockup
-- [Design system](design.md) — Raily-first direction (current).
-- [Design legacy](design.legacy.md) — previous visual tokens (archived).
 - [CSS architecture](css.md) — cascade layers, stylesheet ownership, and mounting rules.
 - [Mockup workflow](mockup.md) — fixture dashboard review and audit process.
 - [Brand assets](brand/) — logos and favicons.

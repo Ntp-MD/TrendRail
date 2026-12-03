@@ -182,9 +182,7 @@ owner decisions. The manual Search Now path remains available for collecting evi
 
 ## Related documents
 
-- `docs/db.md` — schema, RLS, and workspace scope.
-- `docs/deploy.md` — variants, environment variables, workers, health, and CI.
-- `docs/design.legacy.md` — previous visual tokens (archived, do not extend).
-- `docs/design.md` — Raily-first direction (current).
-- `docs/css.md` — cascade layers, stylesheet ownership, and mounting rules.
+- `docs/db.md` - schema, RLS, and workspace scope.
+- `docs/deploy.md` - variants, environment variables, workers, health, and CI.
+- `docs/css.md` - cascade layers, stylesheet ownership, and mounting rules.
 - `packaging/README.md` — device-agent build, installer, signing, and verification status.

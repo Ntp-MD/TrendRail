@@ -41,7 +41,7 @@ Details: [docs/deploy.md](docs/deploy.md).
 - `legacy/` — static UI still served by the Python API; it loads the same shared CSS as the web app through `/assets/css`.
 - `supabase/migrations/` — append-only schema history.
 
-Schema, RLS, and workspace scope: [docs/db.md](docs/db.md). Visual tokens: [docs/design.md](docs/design.md) (current), previous: [docs/design.legacy.md](docs/design.legacy.md). System overview: [docs/architecture.md](docs/architecture.md).
+Schema, RLS, and workspace scope: [docs/db.md](docs/db.md). System overview: [docs/architecture.md](docs/architecture.md).
 
 ## Checks
 
