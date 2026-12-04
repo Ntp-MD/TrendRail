@@ -408,6 +408,9 @@ export default async function OverviewPage({
         data={data}
         sources={sources}
         itemsHref={itemsHref}
+        termsHref={termsHref}
+        sourcesHref="/live/sources"
+        topReachHref={researchItemsHref(scope.params, { sort: "score", dir: "desc" })}
         filters={`${scope.keyword || scope.profile?.name || tr(lang, "ทุกคีย์เวิร์ด")} · ${days ? trTemplate(lang, "{count} วัน", { count: String(days) }) : tr(lang, "ทุกช่วงเวลา")}`}
         collect={canCollect || preview}
         lang={lang}

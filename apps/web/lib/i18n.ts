@@ -462,6 +462,13 @@ export const EN: Record<string, string> = {
   รายการเด่น: "Featured items",
   ตัวอย่าง: "sample",
   "ดูทั้งหมด →": "View all →",
+  คีย์เวิร์ดทั้งหมด: "All keywords",
+  "เปิดรายการ →": "Open items →",
+  "ดูอันดับคำ →": "View term ranking →",
+  "ดูแหล่งข่าว →": "View sources →",
+  "รายการ Reach สูงสุด →": "Top reach items →",
+  สูงสุด: "Top",
+  กรอกแล้ว: "Completed",
   "ยังไม่มีข้อมูลในขอบเขตนี้ — ลองขยายช่วงเวลาหรือล้างตัวกรอง":
     "No data in this scope — widen the range or clear filters",
   ยังไม่มีคำที่พบบ่อยในขอบเขตนี้: "No frequent terms in this scope",
@@ -1192,6 +1199,7 @@ export const EN: Record<string, string> = {
     "You can continue using manual search from Overview and inspecting the job queue.",
   กลับไปหน้าภาพรวม: "Back to Overview",
   ดูคิวงาน: "Open queue",
+  ยังไม่เปิดใช้งาน: "Not enabled yet",
   "สมอง AI": "AI Brain",
   "สิทธิ์ไม่พอ — ต้องเป็น Editor ขึ้นไปจึงจะจัดการคู่แข่งได้":
     "Permission denied — Editor role or higher is required to manage competitors.",

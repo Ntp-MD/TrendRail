@@ -30,6 +30,8 @@ export default async function EditItemPage({
   const caps = workspaceCapabilities(workspaceContext.workspace, writable);
   const editable = caps.manageItems || (writable && !workspaceContext.enabled);
   const backHref = itemReturnHref(id, view);
+  const reach = Number(item.score) || 0;
+  const savedOn = (item.created_at ?? "").slice(0, 10) || "—";
 
   return (
     <section className="page active">
@@ -56,6 +58,38 @@ export default async function EditItemPage({
             <Link className="btn btn-ghost btn-sm" href={backHref}>
               <T th="กลับไปรายการ" />
             </Link>
+          </div>
+        </div>
+        <div className="metric-grid">
+          <div className="m">
+            <span>Reach</span>
+            <b>{reach.toLocaleString("en-US")}</b>
+          </div>
+          <Link
+            className="m metric-link"
+            href={`/live/items?source=${encodeURIComponent(item.source)}`}
+          >
+            <span>
+              <T th="แหล่งข่าว" /> <i aria-hidden="true">↗</i>
+            </span>
+            <b>{sourceLabel(item.source)}</b>
+          </Link>
+          {item.keyword ? (
+            <Link
+              className="m metric-link"
+              href={`/live/items?keyword=${encodeURIComponent(item.keyword)}`}
+            >
+              <span>
+                <T th="คีย์เวิร์ด" /> <i aria-hidden="true">↗</i>
+              </span>
+              <b>{item.keyword}</b>
+            </Link>
+          ) : null}
+          <div className="m">
+            <span>
+              <T th="บันทึกเมื่อ" />
+            </span>
+            <b>{savedOn}</b>
           </div>
         </div>
         <form

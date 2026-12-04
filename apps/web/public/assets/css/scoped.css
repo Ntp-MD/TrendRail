@@ -647,4 +647,9 @@
   .profile-keywords { display: flex; flex-wrap: wrap; gap: var(--space-1); }
   .profile-keywords a { background: var(--inset); border-radius: var(--radius-pill); padding: var(--space-1) var(--space-2); }
   .profile-keywords a:hover { background: var(--brand-tint); }
+  .brief-metrics small { font-size: var(--fs-xs); color: var(--sub); }
+  .brief-metrics small a { color: var(--brand-ink); text-decoration: underline; text-underline-offset: .2em; }
+  .client-track { display: block; height: 6px; border-radius: var(--radius-pill); background: var(--line); overflow: hidden; }
+  .client-track i { display: block; height: 100%; border-radius: inherit; background: var(--brand); }
+  .metric-grid .m b { overflow-wrap: anywhere; }
 }

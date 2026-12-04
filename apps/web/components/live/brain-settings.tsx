@@ -68,15 +68,25 @@ export function BrainSettings({
       <div className="card stack">
         <div className="card-head">
           <h3>{t("สมอง AI และโควตาการใช้งาน", "AI Brain & usage policy")}</h3>
-          {effectiveQuota ? (
-            <span className="pill pill-blue">
-              {t(
-                `โควตาเดือน ${effectiveQuota.period}: ใช้ไป ${effectiveQuota.used}/${effectiveQuota.limit} · เหลือ ${effectiveQuota.remaining}`,
-                `${effectiveQuota.period} trial: ${effectiveQuota.used}/${effectiveQuota.limit} used · ${effectiveQuota.remaining} left`,
-              )}
-            </span>
-          ) : null}
+          {effectiveQuota ? <span className="pill pill-blue">{effectiveQuota.period}</span> : null}
         </div>
+
+        {effectiveQuota ? (
+          <div className="metric-grid">
+            <div className="m">
+              <span>{t("ใช้ไป", "Used")}</span>
+              <b>{effectiveQuota.used.toLocaleString(lang)}</b>
+            </div>
+            <div className="m">
+              <span>{t("เหลือ", "Left")}</span>
+              <b>{effectiveQuota.remaining.toLocaleString(lang)}</b>
+            </div>
+            <div className="m">
+              <span>{t("ลิมิต", "Limit")}</span>
+              <b>{effectiveQuota.limit.toLocaleString(lang)}</b>
+            </div>
+          </div>
+        ) : null}
 
         <p className="chart-note chart-note-wrap">
           {t(
@@ -125,6 +135,21 @@ export function BrainSettings({
             "Raily uses confirmed competitors as business context. Names backfilled from legacy Business Profile text start unconfirmed.",
           )}
         </p>
+
+        <div className="metric-grid">
+          <div className="m">
+            <span>{t("ทั้งหมด", "Total")}</span>
+            <b>{effectiveCompetitors.length.toLocaleString(lang)}</b>
+          </div>
+          <div className="m">
+            <span>{t("ยืนยันแล้ว", "Confirmed")}</span>
+            <b>{effectiveCompetitors.filter((c) => c.confirmed).length.toLocaleString(lang)}</b>
+          </div>
+          <div className="m">
+            <span>{t("รอยืนยัน", "Unconfirmed")}</span>
+            <b>{effectiveCompetitors.filter((c) => !c.confirmed).length.toLocaleString(lang)}</b>
+          </div>
+        </div>
 
         {effectiveCompetitors.length ? (
           <ul className="latest-list">

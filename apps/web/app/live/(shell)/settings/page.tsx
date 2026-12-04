@@ -292,6 +292,14 @@ export default async function SettingsPage({
       timeStyle: "short",
     });
   })();
+  const businessFilled = [
+    businessProfile?.business_name,
+    businessProfile?.products,
+    businessProfile?.audience,
+    businessProfile?.market,
+    businessProfile?.goals,
+    businessProfile?.competitors,
+  ].filter(Boolean).length;
 
   return (
     <section className="page active" id="page-settings">
@@ -335,6 +343,11 @@ export default async function SettingsPage({
                   <span className="pill pill-gray">
                     <T th="อ่านอย่างเดียว" />
                   </span>
+                  {workspaceContext?.memberships ? (
+                    <span className="pill pill-blue">
+                      {workspaceContext.memberships.length} <T th="พื้นที่ทำงาน" />
+                    </span>
+                  ) : null}
                 </div>
                 <div className="account-grid">
                   <div>
@@ -502,6 +515,24 @@ export default async function SettingsPage({
                   {trTemplate(lang, "บันทึกไว้ {count} โปรไฟล์", { count: String(profiles.length) })}
                 </span>
               </div>
+              <div className="metric-grid">
+                <div className="m">
+                  <span>
+                    <T th="โปรไฟล์" />
+                  </span>
+                  <b>{profiles.length.toLocaleString(lang)}</b>
+                </div>
+                <Link className="m metric-link" href="/live/terms">
+                  <span>
+                    <T th="คีย์เวิร์ดทั้งหมด" /> <i aria-hidden="true">↗</i>
+                  </span>
+                  <b>
+                    {profiles
+                      .reduce((sum, profile) => sum + (profile.keywords?.length ?? 0), 0)
+                      .toLocaleString(lang)}
+                  </b>
+                </Link>
+              </div>
               {profiles.length ? (
                 <div className="tbl-scroll">
                   <table>
@@ -650,6 +681,14 @@ export default async function SettingsPage({
                   ) : (
                     <T th="ยังไม่บันทึก" />
                   )}
+                </span>
+              </div>
+              <div className="cluster">
+                <span className="chart-note">
+                  <T th="กรอกแล้ว" /> {businessFilled}/6
+                </span>
+                <span className="brief-track" aria-hidden="true">
+                  <i style={{ width: `${Math.round((businessFilled / 6) * 100)}%` }} />
                 </span>
               </div>
               {!businessProfile ? (
@@ -1061,10 +1100,15 @@ export default async function SettingsPage({
                 </div>
                 <div className="terms">
                   {Object.entries(metadata?.bySource ?? {}).map(([source, count]) => (
-                    <span className="term" key={source}>
+                    <Link
+                      className="term"
+                      key={source}
+                      href={`/live/items?source=${encodeURIComponent(source)}`}
+                      aria-label={`${sourceLabel(source)} · ${count}`}
+                    >
                       {sourceLabel(source)}
                       <b>{count}</b>
-                    </span>
+                    </Link>
                   ))}
                 </div>
               </div>

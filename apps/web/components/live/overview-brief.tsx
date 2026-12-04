@@ -9,6 +9,9 @@ export function OverviewBrief({
   data,
   sources,
   itemsHref,
+  termsHref,
+  sourcesHref,
+  topReachHref,
   filters,
   collect,
   lang,
@@ -16,6 +19,9 @@ export function OverviewBrief({
   data: Summary;
   sources: [string, number][];
   itemsHref: string;
+  termsHref: string;
+  sourcesHref: string;
+  topReachHref: string;
   filters: string;
   collect: boolean;
   lang: Lang;
@@ -23,6 +29,7 @@ export function OverviewBrief({
   const t = (copy: string) => tr(lang, copy);
   const number = new Intl.NumberFormat(lang);
   const compact = new Intl.NumberFormat(lang, { notation: "compact", maximumFractionDigits: 1 });
+  const topSource = sources[0]?.[0] ? sourceLabel(sources[0][0]) : null;
   return (
     <div className="overview-brief">
       <div className="brief-toolbar">
@@ -49,18 +56,55 @@ export function OverviewBrief({
                 {number.format(data.total)}
               </Link>
             </dd>
+            <small>
+              <Link href={itemsHref}>{t("เปิดรายการ →")}</Link>
+            </small>
           </div>
           <div>
             <dt>{t("คีย์เวิร์ด")}</dt>
-            <dd>{number.format(data.keywords)}</dd>
+            <dd>
+              <Link
+                href={termsHref}
+                aria-label={`${t("คีย์เวิร์ด")} · ${number.format(data.keywords)}`}
+              >
+                {number.format(data.keywords)}
+              </Link>
+            </dd>
+            <small>
+              <Link href={termsHref}>{t("ดูอันดับคำ →")}</Link>
+            </small>
           </div>
           <div>
             <dt>{t("แหล่งข่าว")}</dt>
-            <dd>{number.format(sources.length)}</dd>
+            <dd>
+              <Link
+                href={sourcesHref}
+                aria-label={`${t("แหล่งข่าว")} · ${number.format(sources.length)}`}
+              >
+                {number.format(sources.length)}
+              </Link>
+            </dd>
+            <small>
+              {topSource ? (
+                `${t("สูงสุด")}: ${topSource}`
+              ) : (
+                <Link href={sourcesHref}>{t("ดูแหล่งข่าว →")}</Link>
+              )}
+            </small>
           </div>
           <div>
             <dt>{t("ยอดวิวรวม")}</dt>
-            <dd>{compact.format(data.metrics.views)}</dd>
+            <dd>
+              <Link
+                href={topReachHref}
+                aria-label={`${t("ยอดวิวรวม")} · ${compact.format(data.metrics.views)}`}
+              >
+                {compact.format(data.metrics.views)}
+              </Link>
+            </dd>
+            <small>
+              <Link href={topReachHref}>{t("รายการ Reach สูงสุด →")}</Link>
+            </small>
           </div>
         </dl>
       )}

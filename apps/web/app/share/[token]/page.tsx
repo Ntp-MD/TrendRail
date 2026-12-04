@@ -101,6 +101,8 @@ export default async function WorkspaceSharePage({
     .sort((a, b) => (Number(b.score) || 0) - (Number(a.score) || 0))
     .slice(0, 8);
   const ideas = featured.slice(0, 4);
+  const sourceCount = Object.keys(data.bySource).length;
+  const statMax = Math.max(1, data.total, data.keywords, sourceCount, data.metrics.views);
   const latestAt = data.items.reduce<string | null>((latest, item) => {
     const value = item.created_at ?? null;
     if (!value) return latest;
@@ -126,22 +128,20 @@ export default async function WorkspaceSharePage({
         </p>
 
         <section className="client-stats">
-          <div className="client-stat">
-            <b>{data.total.toLocaleString("en-US")}</b>
-            <span>{tr(lang, "รายการที่เก็บไว้")}</span>
-          </div>
-          <div className="client-stat">
-            <b>{data.keywords.toLocaleString("en-US")}</b>
-            <span>{tr(lang, "คีย์เวิร์ด")}</span>
-          </div>
-          <div className="client-stat">
-            <b>{Object.keys(data.bySource).length}</b>
-            <span>{tr(lang, "แหล่งข่าว")}</span>
-          </div>
-          <div className="client-stat">
-            <b>{data.metrics.views.toLocaleString("en-US")}</b>
-            <span>{tr(lang, "ยอดวิวรวม")}</span>
-          </div>
+          {[
+            { value: data.total, label: tr(lang, "รายการที่เก็บไว้") },
+            { value: data.keywords, label: tr(lang, "คีย์เวิร์ด") },
+            { value: sourceCount, label: tr(lang, "แหล่งข่าว") },
+            { value: data.metrics.views, label: tr(lang, "ยอดวิวรวม") },
+          ].map(({ value, label }) => (
+            <div className="client-stat" key={label}>
+              <b>{value.toLocaleString("en-US")}</b>
+              <span>{label}</span>
+              <span className="client-track" aria-hidden="true">
+                <i style={{ width: `${Math.round((value / statMax) * 100)}%` }} />
+              </span>
+            </div>
+          ))}
         </section>
 
         <div className="client-report">
