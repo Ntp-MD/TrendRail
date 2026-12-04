@@ -249,6 +249,7 @@ export async function saveBusinessProfileAction(form: FormData): Promise<void> {
     market: form.get("market"),
     competitors: form.get("competitors"),
     tone: form.get("tone"),
+    excluded_topics: form.get("excluded_topics"),
   });
   if (!validation.ok) {
     await flashToast(validation.error, "error");

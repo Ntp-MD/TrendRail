@@ -268,6 +268,28 @@ test("validated profiles satisfy the store guard and tones match the content sty
   });
   assert.equal(result.ok, true);
   assert.equal(provider.isBusinessProfile(result.profile), true);
+  assert.equal("excluded_topics" in result.profile, false);
+});
+
+test("excluded_topics parse from comma/newline input, cap at 20 terms, and store as list", () => {
+  const helper = loadHelper();
+  const provider = loadProvider();
+  const result = helper.validateBusinessProfile({
+    products: "กาแฟ",
+    excluded_topics: "casino, gambling\nenterprise software , , casino",
+  });
+  assert.equal(result.ok, true);
+  assert.deepEqual(result.profile.excluded_topics, ["casino", "gambling", "enterprise software"]);
+  assert.equal(provider.isBusinessProfile(result.profile), true);
+  const capped = helper.validateBusinessProfile({
+    products: "กาแฟ",
+    excluded_topics: Array.from({ length: 30 }, (_, i) => `topic-${i}`).join(","),
+  });
+  assert.equal(capped.ok, true);
+  assert.equal(capped.profile.excluded_topics.length, 20);
+  const empty = helper.validateBusinessProfile({ products: "กาแฟ", excluded_topics: " , , " });
+  assert.equal(empty.ok, true);
+  assert.equal("excluded_topics" in empty.profile, false);
 });
 
 /* ---------------- quota parsing: min/empty handling ---------------- */

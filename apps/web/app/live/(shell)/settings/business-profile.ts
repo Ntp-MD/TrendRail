@@ -33,6 +33,7 @@ export type BusinessProfileInput = {
   market?: unknown;
   competitors?: unknown;
   tone?: unknown;
+  excluded_topics?: unknown;
 };
 
 export type BusinessProfileValidation =
@@ -59,6 +60,13 @@ export function validateBusinessProfile(input: BusinessProfileInput): BusinessPr
   const market = text(input.market);
   const competitors = text(input.competitors);
   const toneRaw = text(input.tone);
+  const excludedTopicsRaw = text(input.excluded_topics);
+  const excludedTopics = excludedTopicsRaw
+    .split(/[,\n]/)
+    .map((term) => term.trim().slice(0, 60))
+    .filter(Boolean)
+    .filter((term, index, all) => all.indexOf(term) === index)
+    .slice(0, 20);
 
   if (business_name.length > BUSINESS_NAME_LIMIT) {
     return { ok: false, error: `ชื่อธุรกิจยาวเกินไป (ไม่เกิน ${BUSINESS_NAME_LIMIT} ตัวอักษร)` };
@@ -89,6 +97,9 @@ export function validateBusinessProfile(input: BusinessProfileInput): BusinessPr
   if (toneRaw && !isBusinessTone(toneRaw)) {
     return { ok: false, error: "โทนเสียงไม่ถูกต้อง — เลือกจาก 4 แบบที่กำหนด" };
   }
+  if (excludedTopicsRaw.length > BUSINESS_FIELD_LIMIT) {
+    return { ok: false, error: `หัวข้อที่ยกเว้นยาวเกินไป (ไม่เกิน ${BUSINESS_FIELD_LIMIT} ตัวอักษร)` };
+  }
   return {
     ok: true,
     profile: {
@@ -99,6 +110,7 @@ export function validateBusinessProfile(input: BusinessProfileInput): BusinessPr
       ...(market ? { market } : {}),
       competitors: competitors || null,
       tone: toneRaw || DEFAULT_BUSINESS_TONE,
+      ...(excludedTopics.length ? { excluded_topics: excludedTopics } : {}),
     },
   };
 }

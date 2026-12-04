@@ -758,6 +758,17 @@ export default async function SettingsPage({
                     <option value="storytelling">{tr(lang, "เล่าเรื่อง (Storytelling)")}</option>
                   </select>
                 </label>
+                <label>
+                  <T th="หัวข้อที่ยกเว้น (ไม่บังคับ)" />
+                  <textarea
+                    name="excluded_topics"
+                    rows={2}
+                    maxLength={500}
+                    placeholder={tr(lang, "คั่นด้วยเครื่องหมายจุลภาค เช่น casino, gambling, enterprise software — สัญญาณที่ตรงคำเหล่านี้จะไม่ขึ้น Live Brief")}
+                    defaultValue={(businessProfile?.excluded_topics ?? []).join(", ")}
+                    disabled={preview}
+                  />
+                </label>
                 <SubmitButton pendingTh="กำลังบันทึก…" disabled={preview}>
                   <T th="บันทึกข้อมูลธุรกิจ" />
                 </SubmitButton>

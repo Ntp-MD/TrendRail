@@ -248,6 +248,12 @@ export function LeadStudio({
     }
   }
 
+  function quoteFollowUp(text: string) {
+    const snippet = text.trim().replace(/\s+/g, " ").slice(0, 120);
+    if (!snippet) return;
+    setInput((prev) => (prev.trim() ? prev : `${th ? "เรื่องนี้" : "About this"}: "${snippet}" — `));
+  }
+
   const msgListRef = useRef<HTMLDivElement | null>(null);
   const didMountMsgs = useRef(false);
 
@@ -823,6 +829,14 @@ export function LeadStudio({
                         : th
                           ? "คัดลอกคำตอบ"
                           : "Copy reply"}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      aria-label={th ? "ถามต่อเรื่องนี้กับ Raily" : "Ask Raily a follow-up on this"}
+                      onClick={() => quoteFollowUp(msg.content)}
+                    >
+                      {th ? "ถามต่อ" : "Follow up"}
                     </button>
                   </div>
                 ) : null}

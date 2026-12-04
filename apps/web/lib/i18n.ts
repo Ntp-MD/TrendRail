@@ -185,6 +185,8 @@ export const EN: Record<string, string> = {
   ยังไม่บันทึก: "Not saved",
   ชื่อธุรกิจ: "Business name",
   "คู่แข่ง (ไม่บังคับ)": "Competitors (optional)",
+  "หัวข้อที่ยกเว้น (ไม่บังคับ)":
+    "Excluded topics (optional)",
   โทนเสียง: "Tone",
   "ทางการ (Formal)": "Formal",
   "กันเอง (Casual)": "Casual",
