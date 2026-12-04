@@ -422,7 +422,7 @@ export const EN: Record<string, string> = {
     "The jobs table is missing — run migration 20261111000000_jobs.sql",
   "ส่งออก CSV": "Export CSV",
   "ส่งออกสำหรับ AI": "Export for AI",
-  คีย์เวิร์ด: "keywords",
+  คีย์เวิร์ด: "Keywords",
   ยอดวิวรวม: "Total views",
   รายการเด่น: "Featured items",
   ตัวอย่าง: "sample",

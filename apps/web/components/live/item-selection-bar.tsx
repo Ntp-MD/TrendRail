@@ -38,9 +38,14 @@ export function ItemSelectionBar({
     form.querySelector<HTMLInputElement>("thead input")?.focus();
   }
   const vars = { count: count.toLocaleString(lang) };
+  const summaryText = count > 0 ? trTemplate(lang, "เลือก {count} รายการในหน้านี้", vars) : "";
   return (
-    <div className="bulk-bar bulk-bar-live" ref={ref}>
-      <strong aria-live="polite">{trTemplate(lang, "เลือก {count} รายการในหน้านี้", vars)}</strong>
+    <>
+      <span className="visually-hidden" aria-live="polite">
+        {summaryText}
+      </span>
+      <div className="bulk-bar bulk-bar-live" ref={ref} hidden={!count}>
+        <strong>{trTemplate(lang, "เลือก {count} รายการในหน้านี้", vars)}</strong>
       <button type="button" className="btn btn-ghost" onClick={clear}>
         {t("ล้างการเลือก")}
       </button>
@@ -76,6 +81,7 @@ export function ItemSelectionBar({
       >
         {t("ย้าย")}
       </SubmitButton>
-    </div>
+      </div>
+    </>
   );
 }

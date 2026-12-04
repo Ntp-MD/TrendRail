@@ -110,16 +110,17 @@ function computeSeriesPoints(
   width: number,
   height: number,
   sharedMax: number,
+  padLeft = 36,
 ): Point[] {
   if (values.length === 0) return [];
   const max = Math.max(1, sharedMax);
-  const padX = 18;
+  const padRight = 18;
   const padY = 16;
-  const usableW = width - padX * 2;
+  const usableW = width - padLeft - padRight;
   const usableH = height - padY * 2;
   return values.map((val, idx) => ({
     x: Number(
-      (values.length === 1 ? width / 2 : padX + (idx / (values.length - 1)) * usableW).toFixed(1),
+      (values.length === 1 ? padLeft + usableW / 2 : padLeft + (idx / (values.length - 1)) * usableW).toFixed(1),
     ),
     y: Number((padY + usableH - (Math.max(0, val) / max) * usableH).toFixed(1)),
   }));
@@ -463,8 +464,10 @@ export function LeadStudio({
       sharedMax,
     );
     return {
+      sharedMax,
+      midVal: Math.round(sharedMax / 2),
       marketPoints: formatPolyline(mPts),
-      marketArea: formatAreaPolygon(mPts, SVG_H - 14),
+      marketArea: formatAreaPolygon(mPts, SVG_H - 16),
       compPoints: formatPolyline(cPts),
       lastMarket: mPts[mPts.length - 1] ?? null,
       lastComp: cPts[cPts.length - 1] ?? null,
@@ -1050,9 +1053,18 @@ export function LeadStudio({
                       th ? "กราฟความเคลื่อนไหวตลาดและคู่แข่ง" : "Market and competitor trend chart"
                     }
                   >
-                    <line className="lead-grid-line" x1="18" y1="28" x2={SVG_W - 18} y2="28" />
-                    <line className="lead-grid-line" x1="18" y1="84" x2={SVG_W - 18} y2="84" />
-                    <line className="lead-grid-line" x1="18" y1="142" x2={SVG_W - 18} y2="142" />
+                    <line className="lead-grid-line" x1="36" y1="16" x2={SVG_W - 18} y2="16" />
+                    <line className="lead-grid-line" x1="36" y1="78" x2={SVG_W - 18} y2="78" />
+                    <line className="lead-grid-line" x1="36" y1="140" x2={SVG_W - 18} y2="140" />
+                    <text className="lead-axis-y" x="4" y="20">
+                      {chart.sharedMax}
+                    </text>
+                    <text className="lead-axis-y" x="4" y="82">
+                      {chart.midVal}
+                    </text>
+                    <text className="lead-axis-y" x="4" y="144">
+                      0
+                    </text>
                     <polygon className="lead-area-market" points={chart.marketArea} />
                     <polyline className="lead-line-market" points={chart.marketPoints} />
                     <polyline className="lead-line-comp" points={chart.compPoints} />

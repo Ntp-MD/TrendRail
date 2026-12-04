@@ -437,5 +437,11 @@ export const RAIL_WELCOME_INTENTS: readonly RailWelcomeIntent[] = [
 ];
 
 export function railIsHiddenPath(pathname: string): boolean {
-  return pathname === "/retired" || pathname === "/share" || pathname.startsWith("/share/");
+  return (
+    pathname === "/retired" ||
+    pathname === "/privacy" ||
+    pathname === "/share" ||
+    pathname.startsWith("/share/") ||
+    pathname.startsWith("/s/")
+  );
 }

@@ -34,7 +34,6 @@ export default function PrivacyPage() {
             <a href="#privacy-9">การเปลี่ยนแปลงประกาศ</a>
           </nav>
           <article className="card legal-card">
-            <span className="legal-eyebrow">PDPA · Privacy notice</span>
             <h1>ประกาศความเป็นส่วนตัวและการใช้คุกกี้</h1>
             <p className="legal-meta">มีผลตั้งแต่ 13 พฤศจิกายน 2026</p>
 

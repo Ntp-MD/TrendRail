@@ -55,7 +55,6 @@ export function CookieNotice({
           </svg>
         </span>
         <div>
-          <span className="cookie-eyebrow">{t("ประกาศคุกกี้")}</span>
           <h2 className="cookie-title">{t("คุกกี้ที่จำเป็น")}</h2>
         </div>
       </div>

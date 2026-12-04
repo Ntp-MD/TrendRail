@@ -241,7 +241,7 @@ export default async function SourcesPage() {
           if (!group.length) return null;
           const live = group.filter((source) => source.inPicker).length;
           return (
-            <div className="card src-group" key={platform.id}>
+            <section className="src-group" key={platform.id}>
               <div className="card-head">
                 <h3>{tr(lang, platform.label)}</h3>
                 <span className="chart-note">
@@ -369,7 +369,7 @@ export default async function SourcesPage() {
                   </tbody>
                 </table>
               </div>
-            </div>
+            </section>
           );
         })}
       </div>

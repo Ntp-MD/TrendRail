@@ -1,0 +1,370 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-04T06:00:00.000Z",
+  "title": "Design System: TrendRail",
+  "extensions": {
+    "colorMeta": {
+      "brand-flame": {
+        "role": "primary",
+        "displayName": "Brand Flame",
+        "canonical": "#F05A28",
+        "tonalRamp": ["#2E1108", "#631500", "#981D00", "#C83600", "#EF5C2C", "#FF8A63", "#FFBDA0", "#FFE7DA"]
+      },
+      "brand-ember": {
+        "role": "primary",
+        "displayName": "Brand Ember",
+        "canonical": "#B4340A",
+        "tonalRamp": ["#2C120B", "#5F1C09", "#912908", "#BF411E", "#E66543", "#FF9072", "#FFC0A9", "#FFE8DE"]
+      },
+      "brand-ember-deep": {
+        "role": "primary",
+        "displayName": "Brand Ember Deep",
+        "canonical": "#9C2B07",
+        "tonalRamp": ["#2A130D", "#5B2010", "#8C3017", "#B9492B", "#DF6B4D", "#FB9479", "#FFC2AE", "#FFE9E0"]
+      },
+      "warm-apricot-tint": {
+        "role": "primary",
+        "displayName": "Warm Apricot Tint",
+        "canonical": "#FFE9DE",
+        "tonalRamp": ["#1E1A18", "#3D332E", "#5E4F47", "#806D64", "#A18E84", "#C2B0A7", "#E1D4CE", "#F6F0EE"]
+      },
+      "roasted-sienna": {
+        "role": "primary",
+        "displayName": "Roasted Sienna",
+        "canonical": "#8C2B0B",
+        "tonalRamp": ["#29140F", "#572314", "#86361F", "#B25034", "#D77154", "#F4997F", "#FFC5B2", "#FFEAE1"]
+      },
+      "canvas-stone": {
+        "role": "neutral",
+        "displayName": "Canvas Stone",
+        "canonical": "#EAEAEA",
+        "tonalRamp": ["#1B1B1B", "#353535", "#525252", "#717171", "#929292", "#B4B4B4", "#D7D7D7", "#F2F2F2"]
+      },
+      "rail-alabaster": {
+        "role": "neutral",
+        "displayName": "Rail Alabaster",
+        "canonical": "#F4F4F4",
+        "tonalRamp": ["#1B1B1B", "#353535", "#525252", "#717171", "#929292", "#B4B4B4", "#D7D7D7", "#F2F2F2"]
+      },
+      "paper-white": {
+        "role": "neutral",
+        "displayName": "Paper White",
+        "canonical": "#FFFFFF",
+        "tonalRamp": ["#1B1B1B", "#353535", "#525252", "#717171", "#929292", "#B4B4B4", "#D7D7D7", "#F2F2F2"]
+      },
+      "inset-fog": {
+        "role": "neutral",
+        "displayName": "Inset Fog",
+        "canonical": "#F5F5F5",
+        "tonalRamp": ["#1B1B1B", "#353535", "#525252", "#717171", "#929292", "#B4B4B4", "#D7D7D7", "#F2F2F2"]
+      },
+      "hairline-mist": {
+        "role": "neutral",
+        "displayName": "Hairline Mist",
+        "canonical": "#E2E2E2",
+        "tonalRamp": ["#1B1B1B", "#353535", "#525252", "#717171", "#929292", "#B4B4B4", "#D7D7D7", "#F2F2F2"]
+      },
+      "stroke-pewter": {
+        "role": "neutral",
+        "displayName": "Stroke Pewter",
+        "canonical": "#CCCCCC",
+        "tonalRamp": ["#1B1B1B", "#353535", "#525252", "#717171", "#929292", "#B4B4B4", "#D7D7D7", "#F2F2F2"]
+      },
+      "charcoal-ink": {
+        "role": "neutral",
+        "displayName": "Charcoal Ink",
+        "canonical": "#141414",
+        "tonalRamp": ["#1B1B1B", "#353535", "#525252", "#717171", "#929292", "#B4B4B4", "#D7D7D7", "#F2F2F2"]
+      },
+      "graphite-sub": {
+        "role": "neutral",
+        "displayName": "Graphite Sub",
+        "canonical": "#525252",
+        "tonalRamp": ["#1B1B1B", "#353535", "#525252", "#717171", "#929292", "#B4B4B4", "#D7D7D7", "#F2F2F2"]
+      },
+      "slate-faint": {
+        "role": "neutral",
+        "displayName": "Slate Faint",
+        "canonical": "#666666",
+        "tonalRamp": ["#1B1B1B", "#353535", "#525252", "#717171", "#929292", "#B4B4B4", "#D7D7D7", "#F2F2F2"]
+      },
+      "obsidian-inverse": {
+        "role": "neutral",
+        "displayName": "Obsidian Inverse",
+        "canonical": "#181818",
+        "tonalRamp": ["#1B1B1B", "#353535", "#525252", "#717171", "#929292", "#B4B4B4", "#D7D7D7", "#F2F2F2"]
+      },
+      "obsidian-hover": {
+        "role": "neutral",
+        "displayName": "Obsidian Hover",
+        "canonical": "#2A2A2A",
+        "tonalRamp": ["#1B1B1B", "#353535", "#525252", "#717171", "#929292", "#B4B4B4", "#D7D7D7", "#F2F2F2"]
+      },
+      "forest-success": {
+        "role": "semantic",
+        "displayName": "Forest Success",
+        "canonical": "#166534",
+        "tonalRamp": ["#111E14", "#183F24", "#246138", "#3B8351", "#5DA571", "#88C597", "#B9E4C2", "#E5F8E9"]
+      },
+      "mint-success-tint": {
+        "role": "semantic",
+        "displayName": "Mint Success Tint",
+        "canonical": "#EAF7EF",
+        "tonalRamp": ["#191B1A", "#313733", "#4C5550", "#6A756E", "#8A968E", "#ADB7B1", "#D2DAD5", "#EFF3F1"]
+      },
+      "crimson-danger": {
+        "role": "semantic",
+        "displayName": "Crimson Danger",
+        "canonical": "#B91C1C",
+        "tonalRamp": ["#2E100D", "#631310", "#981A18", "#C8322C", "#EF594E", "#FF877A", "#FFBBAE", "#FFE6E0"]
+      },
+      "rose-danger-tint": {
+        "role": "semantic",
+        "displayName": "Rose Danger Tint",
+        "canonical": "#FEF1F1",
+        "tonalRamp": ["#1C1A1A", "#3A3434", "#595050", "#796E6E", "#9B8F8F", "#BCB1B1", "#DDD5D5", "#F4F1F1"]
+      },
+      "ochre-warning": {
+        "role": "semantic",
+        "displayName": "Ochre Warning",
+        "canonical": "#854D0E",
+        "tonalRamp": ["#24180D", "#4C2D10", "#744617", "#9B632B", "#BF834D", "#DDA87A", "#F6CFAF", "#FFEEE0"]
+      },
+      "cream-warning-tint": {
+        "role": "semantic",
+        "displayName": "Cream Warning Tint",
+        "canonical": "#FFF6E0",
+        "tonalRamp": ["#1C1A16", "#39352B", "#585242", "#79715E", "#9A927E", "#BBB4A2", "#DCD7CA", "#F4F2EC"]
+      },
+      "cobalt-info": {
+        "role": "semantic",
+        "displayName": "Cobalt Info",
+        "canonical": "#1E40AF",
+        "tonalRamp": ["#101A30", "#1A306C", "#294AA6", "#3F68D8", "#5D8BFE", "#85B0FF", "#B6D6FF", "#E3F2FF"]
+      },
+      "ice-info-tint": {
+        "role": "semantic",
+        "displayName": "Ice Info Tint",
+        "canonical": "#EFF6FF",
+        "tonalRamp": ["#191B1C", "#32363A", "#4E5359", "#6C727A", "#8D939B", "#AFB5BC", "#D4D8DD", "#F0F2F4"]
+      },
+      "source-youtube": {
+        "role": "semantic",
+        "displayName": "Source YouTube",
+        "canonical": "#C93D0E",
+        "tonalRamp": ["#2D110A", "#611802", "#952300", "#C43B0D", "#EB6039", "#FF8D6B", "#FFBEA5", "#FFE7DC"]
+      },
+      "source-facebook": {
+        "role": "semantic",
+        "displayName": "Source Facebook",
+        "canonical": "#0369A1",
+        "tonalRamp": ["#0D1C28", "#0B3957", "#0B5785", "#2378B0", "#499AD4", "#79BCF0", "#AFDEFF", "#E1F5FF"]
+      },
+      "source-fbads": {
+        "role": "semantic",
+        "displayName": "Source FB Ads",
+        "canonical": "#6D28D9",
+        "tonalRamp": ["#1C1335", "#3B1C76", "#5C28B6", "#7D42EC", "#9C69FF", "#BB96FF", "#DAC5FF", "#F2EBFF"]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Standalone landing, login, and notice page titles."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Shell topbar page heading, section h2 headings, brand login wordmark, and prominent KPI and price figures."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Card titles, loading states, analysis leads, and modal dialog titles."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Primary workspace prose, table cells, chat transcripts, notices, and form inputs."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Navigation group headings, uppercase table headers, status pills, badge counters, chart axis ticks, and timestamps."
+      }
+    },
+    "shadows": [
+      {
+        "name": "pop",
+        "value": "0 18px 50px -12px rgb(16 16 16 / 0.22), 0 4px 12px -4px rgb(16 16 16 / 0.08)",
+        "purpose": "Ambient elevation exclusively for floating popovers, modal dialogs, Raily drawer/launcher, sticky bulk bars, mobile drawers, and toasts."
+      },
+      {
+        "name": "focus-ring",
+        "value": "0 0 0 2px rgb(240 90 40 / 0.6)",
+        "purpose": "Keyboard :focus-visible outer ring across buttons, controls, and links."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-finexy",
+        "value": "cubic-bezier(0.2, 0.7, 0.2, 1)",
+        "purpose": "Primary easing curve for interactive color, border, and transform transitions."
+      },
+      {
+        "name": "dur-fast",
+        "value": "140ms",
+        "purpose": "Fast duration for button, nav, input, and disclosure hover/focus feedback."
+      },
+      {
+        "name": "dur-mid",
+        "value": "200ms",
+        "purpose": "Medium duration token for slightly longer panel or surface transitions."
+      },
+      {
+        "name": "press-scale",
+        "value": "scale(0.98)",
+        "purpose": "Tactile active press feedback on enabled buttons."
+      },
+      {
+        "name": "shimmer-loading",
+        "value": "1.4s ease infinite",
+        "purpose": "Skeleton loading placeholder background shimmer loop."
+      }
+    ],
+    "breakpoints": [
+      { "name": "mobile-max", "value": "1023px" },
+      { "name": "desktop-min", "value": "1024px" },
+      { "name": "shell-max", "value": "1600px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Default obsidian inverse CTA for workspace confirmations and primary form submissions.",
+      "html": "<button type=\"button\" class=\"ds-btn-primary\">Confirm Persona</button>",
+      "css": ".ds-btn-primary { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 8px 16px; border-radius: var(--radius-btn, 10px); border: 1px solid var(--inverse, #181818); background: var(--inverse, #181818); color: var(--on-inverse, #FFFFFF); font-family: var(--font, \"Kanit\", system-ui, sans-serif); font-size: 14px; font-weight: 500; line-height: 1.2; cursor: pointer; transition: background-color 140ms cubic-bezier(0.2, 0.7, 0.2, 1), border-color 140ms cubic-bezier(0.2, 0.7, 0.2, 1), transform 140ms cubic-bezier(0.2, 0.7, 0.2, 1); } .ds-btn-primary:hover { background: var(--inverse-hover, #2A2A2A); border-color: var(--inverse-hover, #2A2A2A); } .ds-btn-primary:active { transform: scale(0.98); } .ds-btn-primary:focus-visible { outline: none; box-shadow: var(--ring, 0 0 0 2px rgb(240 90 40 / 0.6)); }"
+    },
+    {
+      "name": "Brand Search CTA",
+      "kind": "button",
+      "refersTo": "button-brand",
+      "description": "High-intent burnt-ember collection button reserved for starting on-demand data fetches.",
+      "html": "<button type=\"button\" class=\"ds-btn-brand\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" aria-hidden=\"true\"><circle cx=\"10.5\" cy=\"10.5\" r=\"6.5\"/><path d=\"m16 16 5 5\"/></svg><span>Search Now</span></button>",
+      "css": ".ds-btn-brand { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 8px 16px; border-radius: var(--radius-btn, 10px); border: 1px solid var(--brand-600, #B4340A); background: var(--brand-600, #B4340A); color: var(--on-inverse, #FFFFFF); font-family: var(--font, \"Kanit\", system-ui, sans-serif); font-size: 14px; font-weight: 500; line-height: 1.2; cursor: pointer; transition: background-color 140ms cubic-bezier(0.2, 0.7, 0.2, 1), border-color 140ms cubic-bezier(0.2, 0.7, 0.2, 1), transform 140ms cubic-bezier(0.2, 0.7, 0.2, 1); } .ds-btn-brand:hover { background: var(--brand-hover, #9C2B07); border-color: var(--brand-hover, #9C2B07); } .ds-btn-brand:active { transform: scale(0.98); } .ds-btn-brand:focus-visible { outline: none; box-shadow: var(--ring, 0 0 0 2px rgb(240 90 40 / 0.6)); }"
+    },
+    {
+      "name": "Ghost Button",
+      "kind": "button",
+      "refersTo": "button-ghost",
+      "description": "Hairline-bordered secondary action button for exports, filters, and non-destructive controls.",
+      "html": "<button type=\"button\" class=\"ds-btn-ghost\">Export CSV</button>",
+      "css": ".ds-btn-ghost { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 8px 16px; border-radius: var(--radius-btn, 10px); border: 1px solid var(--line-strong, #CCCCCC); background: var(--surface, #FFFFFF); color: var(--ink, #141414); font-family: var(--font, \"Kanit\", system-ui, sans-serif); font-size: 14px; font-weight: 500; line-height: 1.2; cursor: pointer; transition: background-color 140ms cubic-bezier(0.2, 0.7, 0.2, 1), border-color 140ms cubic-bezier(0.2, 0.7, 0.2, 1), transform 140ms cubic-bezier(0.2, 0.7, 0.2, 1); } .ds-btn-ghost:hover { background: var(--inset, #F5F5F5); border-color: var(--sub, #525252); } .ds-btn-ghost:active { transform: scale(0.98); } .ds-btn-ghost:focus-visible { outline: none; box-shadow: var(--ring, 0 0 0 2px rgb(240 90 40 / 0.6)); }"
+    },
+    {
+      "name": "Input Field",
+      "kind": "input",
+      "refersTo": "input-field",
+      "description": "12px-rounded form input paired with a 13px graphite label and burnt-orange focus ring.",
+      "html": "<div class=\"ds-field\"><label class=\"ds-field-label\" for=\"ds-keyword\">Keyword</label><input id=\"ds-keyword\" class=\"ds-input\" type=\"text\" placeholder=\"e.g. skincare promo, coffee shop\" /></div>",
+      "css": ".ds-field { display: flex; flex-direction: column; gap: 4px; width: 100%; max-width: 320px; } .ds-field-label { font-family: var(--font, \"Kanit\", system-ui, sans-serif); font-size: 13px; font-weight: 500; color: var(--sub, #525252); } .ds-input { width: 100%; min-height: 40px; padding: 8px 12px; border: 1px solid var(--line-strong, #CCCCCC); border-radius: var(--radius-input, 12px); background: var(--surface, #FFFFFF); color: var(--ink, #141414); caret-color: var(--brand-600, #B4340A); font-family: var(--font, \"Kanit\", system-ui, sans-serif); font-size: 14px; transition: border-color 140ms cubic-bezier(0.2, 0.7, 0.2, 1), box-shadow 140ms cubic-bezier(0.2, 0.7, 0.2, 1); } .ds-input::placeholder { color: var(--faint, #666666); } .ds-input:focus-visible { outline: none; border-color: var(--brand, #F05A28); box-shadow: var(--ring, 0 0 0 2px rgb(240 90 40 / 0.6)); }"
+    },
+    {
+      "name": "Filter Chips",
+      "kind": "chip",
+      "refersTo": "chip-filter",
+      "description": "Pill-shaped quick filters and Raily prompt starters with crisp active obsidian inversion.",
+      "html": "<div class=\"ds-chip-row\"><button type=\"button\" class=\"ds-chip is-active\">Last 7 days</button><button type=\"button\" class=\"ds-chip\">Last 30 days</button><button type=\"button\" class=\"ds-chip\">Competitor ads</button></div>",
+      "css": ".ds-chip-row { display: flex; flex-wrap: wrap; gap: 8px; } .ds-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 4px 12px; border-radius: var(--radius-pill, 9999px); border: 1px solid var(--line-strong, #CCCCCC); background: var(--surface, #FFFFFF); color: var(--ink, #141414); font-family: var(--font, \"Kanit\", system-ui, sans-serif); font-size: 13px; font-weight: 500; cursor: pointer; transition: background-color 140ms cubic-bezier(0.2, 0.7, 0.2, 1), border-color 140ms cubic-bezier(0.2, 0.7, 0.2, 1), color 140ms cubic-bezier(0.2, 0.7, 0.2, 1); } .ds-chip:hover { background: var(--inset, #F5F5F5); border-color: var(--sub, #525252); } .ds-chip.is-active { background: var(--inverse, #181818); border-color: var(--inverse, #181818); color: var(--on-inverse, #FFFFFF); } .ds-chip:focus-visible { outline: none; box-shadow: var(--ring, 0 0 0 2px rgb(240 90 40 / 0.6)); }"
+    },
+    {
+      "name": "Status Pills",
+      "kind": "chip",
+      "refersTo": "pill-status",
+      "description": "8px-rounded semantic status tags pairing light pastel washes with WCAG AA foreground inks.",
+      "html": "<div class=\"ds-pill-row\"><span class=\"ds-pill ds-pill-green\">Verified</span><span class=\"ds-pill ds-pill-brand\">Running</span><span class=\"ds-pill ds-pill-yellow\">Watch</span><span class=\"ds-pill ds-pill-red\">Failed</span></div>",
+      "css": ".ds-pill-row { display: flex; flex-wrap: wrap; gap: 8px; } .ds-pill { display: inline-flex; align-items: center; padding: 4px 10px; border-radius: var(--radius-tag, 8px); font-family: var(--font, \"Kanit\", system-ui, sans-serif); font-size: 12px; font-weight: 500; line-height: 1.3; background: var(--inset, #F5F5F5); color: var(--sub, #525252); } .ds-pill-green { background: var(--success-tint, #EAF7EF); color: var(--success, #166534); } .ds-pill-brand { background: var(--brand-tint, #FFE9DE); color: var(--brand-ink, #8C2B0B); } .ds-pill-yellow { background: var(--warning-tint, #FFF6E0); color: var(--warning, #854D0E); } .ds-pill-red { background: var(--danger-tint, #FEF1F1); color: var(--danger, #B91C1C); }"
+    },
+    {
+      "name": "Work Card & Inset Tile",
+      "kind": "card",
+      "refersTo": "card-surface",
+      "description": "Signature flat 22px bordered white card housing 16px recessed fog stat tiles with tabular figures.",
+      "html": "<section class=\"ds-card\"><div class=\"ds-card-head\"><h3 class=\"ds-card-title\">Evidence Summary</h3><span class=\"ds-pill-neutral\">Last 7 days</span></div><div class=\"ds-tile-grid\"><div class=\"ds-inset\"><span class=\"ds-inset-label\">Captured Items</span><strong class=\"ds-inset-val\">1,284</strong></div><div class=\"ds-inset\"><span class=\"ds-inset-label\">Active Connectors</span><strong class=\"ds-inset-val\">4</strong></div></div></section>",
+      "css": ".ds-card { background: var(--surface, #FFFFFF); border: 1px solid var(--line, #E2E2E2); border-radius: var(--radius-card, 22px); padding: 18px; display: flex; flex-direction: column; gap: 16px; color: var(--ink, #141414); font-family: var(--font, \"Kanit\", system-ui, sans-serif); } .ds-card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; } .ds-card-title { margin: 0; font-size: 17px; font-weight: 500; line-height: 1.25; letter-spacing: -0.015em; } .ds-pill-neutral { padding: 4px 10px; border-radius: var(--radius-tag, 8px); background: var(--inset, #F5F5F5); color: var(--sub, #525252); font-size: 12px; font-weight: 500; } .ds-tile-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; } .ds-inset { background: var(--inset, #F5F5F5); border-radius: var(--radius-inset, 16px); padding: 12px; display: flex; flex-direction: column; gap: 4px; } .ds-inset-label { font-size: 12px; color: var(--sub, #525252); } .ds-inset-val { font-size: 24px; font-weight: 500; line-height: 1.12; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }"
+    },
+    {
+      "name": "Navigation Rail Link",
+      "kind": "nav",
+      "refersTo": "nav-item",
+      "description": "Alabaster rail navigation links with 17px inline SVG icons, pill counters, and active obsidian inversion.",
+      "html": "<nav class=\"ds-rail\"><a href=\"#overview\" class=\"ds-nav-link is-active\"><svg width=\"17\" height=\"17\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" aria-hidden=\"true\"><path d=\"M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z\"/></svg><span>Overview</span></a><a href=\"#items\" class=\"ds-nav-link\"><svg width=\"17\" height=\"17\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" aria-hidden=\"true\"><path d=\"M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01\"/></svg><span>All Items</span><span class=\"ds-badge-n\">148</span></a></nav>",
+      "css": ".ds-rail { background: var(--shell, #F4F4F4); border: 1px solid var(--line, #E2E2E2); border-radius: var(--radius-card, 22px); padding: 16px; display: flex; flex-direction: column; gap: 4px; width: 240px; font-family: var(--font, \"Kanit\", system-ui, sans-serif); } .ds-nav-link { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 8px 12px; border-radius: var(--radius-input, 12px); color: var(--sub, #525252); font-size: 14px; font-weight: 500; text-decoration: none; transition: background-color 140ms cubic-bezier(0.2, 0.7, 0.2, 1), color 140ms cubic-bezier(0.2, 0.7, 0.2, 1); } .ds-nav-link:hover { background: var(--surface, #FFFFFF); color: var(--ink, #141414); } .ds-nav-link.is-active { background: var(--inverse, #181818); color: var(--on-inverse, #FFFFFF); } .ds-nav-link:focus-visible { outline: none; box-shadow: var(--ring, 0 0 0 2px rgb(240 90 40 / 0.6)); } .ds-badge-n { margin-inline-start: auto; padding: 2px 8px; border-radius: var(--radius-pill, 9999px); background: var(--canvas, #EAEAEA); color: var(--ink, #141414); font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums; }"
+    },
+    {
+      "name": "Hero Highlight & Pulse Card",
+      "kind": "custom",
+      "refersTo": "card-hero-highlight",
+      "description": "Signature warm-apricot Live Brief highlight paired with the two-series market vs. competitor SVG pulse chart.",
+      "html": "<article class=\"ds-hero\"><div class=\"ds-hero-head\"><h3 class=\"ds-hero-title\">Competitor Promo Watch</h3><span class=\"ds-hero-badge\">Priority Signal</span></div><p class=\"ds-hero-copy\">Midweek bundle promos rose across two tracked pages. Inspect source receipts before adjusting pricing.</p><svg class=\"ds-pulse-svg\" viewBox=\"0 0 320 72\" aria-hidden=\"true\"><line x1=\"0\" y1=\"20\" x2=\"320\" y2=\"20\" stroke=\"#E2E2E2\" stroke-width=\"1\"/><line x1=\"0\" y1=\"56\" x2=\"320\" y2=\"56\" stroke=\"#E2E2E2\" stroke-width=\"1\"/><polygon points=\"8,56 8,44 70,38 132,26 194,30 256,16 312,12 312,56\" fill=\"rgb(240 90 40 / 0.14)\"/><polyline points=\"8,44 70,38 132,26 194,30 256,16 312,12\" fill=\"none\" stroke=\"#F05A28\" stroke-width=\"2.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><polyline points=\"8,50 70,48 132,45 194,47 256,42 312,40\" fill=\"none\" stroke=\"#141414\" stroke-width=\"2\" stroke-dasharray=\"4 4\" stroke-linecap=\"round\"/></svg></article>",
+      "css": ".ds-hero { background: var(--brand-tint, #FFE9DE); border: 1px solid rgb(201 61 14 / 0.25); border-radius: var(--radius-card, 22px); padding: 18px; display: flex; flex-direction: column; gap: 12px; font-family: var(--font, \"Kanit\", system-ui, sans-serif); } .ds-hero-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; } .ds-hero-title { margin: 0; font-size: 17px; font-weight: 500; line-height: 1.25; letter-spacing: -0.015em; color: var(--ink, #141414); } .ds-hero-badge { padding: 4px 10px; border-radius: var(--radius-tag, 8px); background: var(--surface, #FFFFFF); color: var(--brand-ink, #8C2B0B); font-size: 12px; font-weight: 500; } .ds-hero-copy { margin: 0; font-size: 14px; line-height: 1.5; color: var(--sub, #525252); } .ds-pulse-svg { width: 100%; height: auto; display: block; border-radius: var(--radius-inset, 16px); background: var(--surface, #FFFFFF); padding: 8px; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Warm-Neutral Operate Desk",
+    "overview": "TrendRail is a light-only social intelligence and market-evidence workspace designed for busy small-business owners who need verified answers rather than decorative dashboards. Built on Finexy's crisp architectural neutral stepping, the interface anchors every screen on a cool stone canvas (`#EAEAEA`) so the sticky alabaster navigation rail (`#F4F4F4`) and rounded `22px` white work cards (`#FFFFFF`) read clearly at a glance without ambient card shadows. Recessed `16px` fog tiles (`#F5F5F5`) group evidence snippets, KPIs, and checklist records inside cards, while high-contrast obsidian (`#181818`) anchors routine primary actions and active navigation pills.\n\nSelf-hosted Kanit typography (Latin and Thai) gives bilingual Thai/English market records and source snippets steady proportions without relying on heavy display weights. Every secondary ink, hairline border, and burnt-orange accent has been hardened to meet WCAG AA contrast across light surfaces, ensuring owners can scan competitor promotions, price readings, and Raily evidence citations rapidly on desktop or mobile. The system explicitly rejects dark themes, user-facing theme toggles, soft-blur AI glow gradients, and heavy ambient elevation on resting surfaces.",
+    "keyCharacteristics": [
+      "Light-only tonal layering across four neutral planes (`#EAEAEA` canvas, `#F4F4F4` rail, `#FFFFFF` cards, `#F5F5F5` inset tiles) separated by crisp `1px` hairlines (`#E2E2E2`) instead of resting shadows.",
+      "Signature orange reserved strictly for brand presence, trend charts, and high-intent search triggers, hardened to burnt ember (`#B4340A`) and roasted sienna (`#8C2B0B`) wherever text or icons require WCAG AA contrast.",
+      "Self-hosted Kanit (`400`, `500`, `600`) with tight negative heading tracking (`-0.025em` to `-0.015em`) and `tabular-nums` alignment across every count, date, price, and table column.",
+      "Generous `22px` outer card rounding stepping down concentrically through `16px` inset tiles, `12px` form controls, `10px` buttons, `8px` status pills, and `9999px` filter chips."
+    ],
+    "rules": [
+      {
+        "name": "The Contrast-Hardened Orange Rule",
+        "body": "Vibrant flame orange (`#F05A28`) is restricted to non-text strokes, progress bars, indicator dots, and low-opacity chart fills (`rgb(240 90 40 / 0.14)`); every readable orange text label, link, wordmark accent, or filled button must use burnt ember (`#B4340A`) or roasted sienna (`#8C2B0B` on `#FFE9DE`) to uphold WCAG AA contrast.",
+        "section": "colors"
+      },
+      {
+        "name": "The Obsidian-First Action Rule",
+        "body": "Standard primary actions, selected filter pills, and active navigation destinations anchor in solid obsidian (`#181818`), keeping burnt orange scarce so high-intent collection actions and live trend signals register immediately.",
+        "section": "colors"
+      },
+      {
+        "name": "The Tabular Figures Rule",
+        "body": "Numeric counters, KPI figures, table cells, price comparisons, and chart axis ticks always enable `font-variant-numeric: tabular-nums` so numbers align cleanly across rows and never shift layout during updates.",
+        "section": "typography"
+      },
+      {
+        "name": "The Medium-Weight Discipline Rule",
+        "body": "Headings use weight `500` with tight negative tracking (`-0.015em` to `-0.025em`) instead of heavy `700` bold; weight `600` is reserved strictly for `15px` subheadings, the `20px` brand wordmark, status titles, and numeric step badges.",
+        "section": "typography"
+      },
+      {
+        "name": "The Parent-Owned Rhythm Rule",
+        "body": "Vertical and horizontal spacing comes strictly from parent flex or grid `gap` tokens (`24px` page sections, `16px` card internals, `8px` control clusters, `4px` field stacks) and symmetric uniform or axis-paired padding—never child outer margins or asymmetric 1- or 3-side padding.",
+        "section": "layout"
+      },
+      {
+        "name": "The Flat-At-Rest Rule",
+        "body": "Resting cards, navigation rails, inset tiles, and table panels carry zero drop shadow; depth at rest relies exclusively on `1px` `#E2E2E2` hairlines and neutral surface contrast, while shadows signal out-of-flow floating layers only.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do step light surfaces cleanly across `#EAEAEA` canvas, `#F4F4F4` rail, `#FFFFFF` `22px` cards with `1px solid #E2E2E2` borders, and `#F5F5F5` `16px` inset tiles.",
+      "Do harden all readable orange text, wordmark accents, inline action links, and orange CTA buttons to `#B4340A` (or `#8C2B0B` on `#FFE9DE`), keeping `#F05A28` strictly for strokes, chart lines, dots, and progress bars.",
+      "Do anchor routine primary buttons, active nav links, and selected filter chips in `#181818` obsidian so burnt orange remains a high-signal accent.",
+      "Do apply `font-variant-numeric: tabular-nums` to KPI metrics, prices, table columns, counters, and chart axes.",
+      "Do enforce `44px` minimum height on all interactive buttons, inputs, chips, and navigation controls below `1024px`.",
+      "Do govern spacing from parent flex/grid `gap` tokens (`24px`, `16px`, `8px`, `4px`) and symmetric padding, keeping all overlay stacking inside semantic z-index tokens.",
+      "Do render inline SVG icons across interactive controls and preserve an unbroken heading hierarchy (`32px` → `24px` → `17px` → `15px`)."
+    ],
+    "donts": [
+      "Don't place `#F05A28` text or small icons on `#FFFFFF`, `#F4F4F4`, or `#EAEAEA` light backgrounds—contrast falls below WCAG AA.",
+      "Don't add drop shadows to resting cards, sidebar rails, inset tiles, or table wrappers; reserve popover elevation shadows strictly for out-of-flow floating overlays.",
+      "Don't introduce dark mode, theme-switching toggles, ambient AI glow gradients, or unlayered CSS resets.",
+      "Don't push siblings apart with child outer margins, use asymmetric 1- or 3-side padding, or hardcode numeric z-index values or static layout inline styles.",
+      "Don't elevate routine headings to weight `700`; keep the medium (`500`) weight hierarchy with negative letter spacing.",
+      "Don't mix conflicting corner radii on sibling cards or nested tiles; maintain the concentric `22px` → `16px` → `12px` → `10px` → `8px` → `6px` progression."
+    ]
+  }
+}

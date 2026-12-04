@@ -20,7 +20,7 @@ export function ConfirmSuccess({ titleId }: { titleId?: string }) {
           <path d="m5 12 4.5 4.5L19 7" />
         </svg>
       </span>
-      <span className="notice-eyebrow" id={titleId ?? "confirm-success-title"} role="status">
+      <span className="notice-status-title" id={titleId ?? "confirm-success-title"} role="status">
         {t("เสร็จแล้ว")}
       </span>
     </>

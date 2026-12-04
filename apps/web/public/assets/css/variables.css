@@ -1,4 +1,4 @@
-/* Minimal design tokens: self-hosted Kanit font faces + base neutral, spacing, type, and z-index tokens. */
+/* Finexy-inspired light design tokens paired with self-hosted Kanit typography and WCAG AA contrast. */
 @font-face{font-family:"Kanit";src:url("../fonts/kanit-latin-400.woff2") format("woff2");font-weight:400;font-style:normal;font-display:swap;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2212,U+2215,U+FEFF,U+FFFD;}
 @font-face{font-family:"Kanit";src:url("../fonts/kanit-latin-500.woff2") format("woff2");font-weight:500;font-style:normal;font-display:swap;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2212,U+2215,U+FEFF,U+FFFD;}
 @font-face{font-family:"Kanit";src:url("../fonts/kanit-latin-600.woff2") format("woff2");font-weight:600;font-style:normal;font-display:swap;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2212,U+2215,U+FEFF,U+FFFD;}
@@ -9,21 +9,55 @@
 @font-face{font-family:"Kanit";src:url("../fonts/kanit-thai-700.woff2") format("woff2");font-weight:700;font-style:normal;font-display:swap;unicode-range:U+02D7,U+0303,U+0331,U+0E01-0E5B,U+200C-200D,U+25CC;}
 :root {
   color-scheme: light;
-  --bg: #ffffff;
-  --panel: #f4f4f5;
-  --line: #e4e4e7;
-  --text: #18181b;
-  --muted: #52525b;
-  --link: #18181b;
-  --action: #18181b;
-  --on-action: #ffffff;
+  --canvas: #EAEAEA;
+  --shell: #F4F4F4;
+  --surface: #FFFFFF;
+  --inset: #F5F5F5;
+  --line: #E2E2E2;
+  --line-strong: #CCCCCC;
+  --ink: #141414;
+  --sub: #525252;
+  --faint: #666666;
+  --inverse: #181818;
+  --inverse-hover: #2A2A2A;
+  --on-inverse: #FFFFFF;
+  --brand: #F05A28;
+  --brand-400: #F77A47;
+  --brand-600: #B4340A;
+  --brand-hover: #9C2B07;
+  --brand-tint: #FFE9DE;
+  --brand-ink: #8C2B0B;
+  --brand-ring: rgb(240 90 40 / 0.6);
+  --selection: rgb(240 90 40 / 0.22);
+  --success: #166534;
+  --success-tint: #EAF7EF;
+  --danger: #B91C1C;
+  --danger-tint: #FEF1F1;
+  --warning: #854D0E;
+  --warning-tint: #FFF6E0;
+  --info: #1E40AF;
+  --info-tint: #EFF6FF;
+  --accent: #3F3F46;
+  --backdrop-dim: rgb(20 20 20 / 0.45);
+  --bg: var(--canvas);
+  --panel: var(--surface);
+  --panel-2: var(--inset);
+  --text: var(--ink);
+  --muted: var(--sub);
+  --link: var(--ink);
+  --action: var(--inverse);
+  --on-action: var(--on-inverse);
   --space-1: 4px;
+  --space-1h: 6px;
   --space-2: 8px;
+  --space-2h: 10px;
   --space-3: 12px;
   --space-4: 16px;
+  --space-4h: 18px;
   --space-5: 24px;
-  --gap-page: var(--space-4);
-  --gap-card: var(--space-3);
+  --space-6: 32px;
+  --gap-page: var(--space-5);
+  --gap-card: var(--space-4);
   --gap-group: var(--space-2);
   --gap-field: var(--space-1);
   --z-layer-table: 2;
@@ -37,16 +71,35 @@
   --z-layer-overlay: 95;
   --z-layer-modal: 100;
   --z-layer-alert: 120;
+  --radius-card: 22px;
+  --radius-inset: 16px;
+  --radius-input: 12px;
+  --radius-btn: 10px;
+  --radius-tag: 8px;
+  --radius-sm: 6px;
+  --radius-pill: 9999px;
+  --fs-xs: 12px;
   --fs-meta: 13px;
   --fs-body: 14px;
   --fs-section: 15px;
-  --fs-md: 16px;
-  --fs-page: 22px;
-  --fs-xl: 26px;
-  --lh-tight: 1.2;
-  --lh-body: 1.55;
-  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --fs-md: 17px;
+  --fs-lg: 20px;
+  --fs-page: 24px;
+  --fs-xl: 32px;
+  --lh-tight: 1.12;
+  --lh-body: 1.5;
+  --ease-finexy: cubic-bezier(0.2, 0.7, 0.2, 1);
   --dur-fast: 140ms;
-  --font: "Kanit", "Noto Sans Thai", "Segoe UI", Arial, sans-serif;
-  --ring: 0 0 0 2px #18181b;
+  --dur-mid: 200ms;
+  --font: "Kanit", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --shadow-subtle: 0 1px 2px rgb(0 0 0 / 0.04);
+  --shadow-pop: 0 18px 50px -12px rgb(16 16 16 / 0.22), 0 4px 12px -4px rgb(16 16 16 / 0.08);
+  --shadow-brand: 0 14px 30px -12px rgb(240 90 40 / 0.55);
+  --ring: 0 0 0 2px var(--brand-ring);
+  --src-youtube: #C93D0E;
+  --src-gnews: #1E40AF;
+  --src-tiktok: #141414;
+  --src-facebook: #0369A1;
+  --src-fbads: #6D28D9;
+  --src-ttads: #166534;
 }

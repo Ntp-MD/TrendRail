@@ -35,7 +35,6 @@ export default async function RetiredPage() {
               <path d="M9 13h6" />
             </svg>
           </span>
-          <span className="notice-eyebrow">TrendRail live</span>
           <h1 className="notice-title">{tr(lang, "หน้า public summary แบบเดิมปิดให้บริการแล้ว")}</h1>
         </header>
         <p className="notice-copy">
