@@ -20,13 +20,6 @@ const OVERVIEW: NavItem = {
   icon: <path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z" />,
 };
 
-/** Raily-first entry. */
-const RAILY: NavItem = {
-  href: "/live#raily",
-  label: "Raily",
-  icon: <path d="M21 11.5a8.5 8.5 0 0 1-12.4 7.5L3 21l2-5.6A8.5 8.5 0 1 1 21 11.5z" />,
-};
-
 const RESEARCH: NavItem[] = [
   {
     href: "/live/items",
@@ -196,7 +189,6 @@ export function Sidebar({
       </div>
       <nav className="nav" aria-label={lang === "th" ? "เมนูหลัก" : "Main navigation"}>
         <NavLink item={OVERVIEW} current={active(path, OVERVIEW.href)} query={scopeQuery} />
-        <NavLink item={RAILY} current={false} query={scopeQuery} />
         {writable && (
           <>
             <div className="stack stack-xs">

@@ -11,7 +11,6 @@ import { useDashboardPath } from "./use-dashboard-path";
 type NavItem = { href: string; label: string };
 
 const OVERVIEW: NavItem = { href: "/live", label: "ภาพรวม" };
-const RAILY: NavItem = { href: "/live#raily", label: "Raily" };
 const RESEARCH: NavItem[] = [
   { href: "/live/items", label: "รายการทั้งหมด" },
   { href: "/live/terms", label: "คำยอดนิยม" },
@@ -164,13 +163,6 @@ export function MobileNav({
             onClick={() => close(false)}
           >
             {t(OVERVIEW.label)}
-          </Link>
-          <Link
-            href={`${withScope("/live")}#raily`}
-            onNavigate={() => window.dispatchEvent(new Event("raily:open"))}
-            onClick={() => close(false)}
-          >
-            {t(RAILY.label)}
           </Link>
           {writable ? (
             <>
