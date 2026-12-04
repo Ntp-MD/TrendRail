@@ -5,11 +5,13 @@ import type { BusinessProfile } from "@/lib/ai/contracts";
 import { refundBucketQuota, reserveBucketQuota } from "@/lib/ai/quota";
 import { type CollectResult, collectGnews, collectYoutube } from "@/lib/collect/sources";
 import {
+  applyNegativeFilters,
   type BriefNewsHighlight,
   type BriefSnapshot,
   type BriefSuggestion,
   type BriefTrendPoint,
   buildAuthQuickLink,
+  type EvidenceGap,
   isBriefSnapshot,
   isSafeQuickLinkUrl,
   MONITOR_SOURCES,
@@ -205,6 +207,7 @@ function buildFallbackBrief(
   origin: BriefSnapshot["origin"],
   briefDate: string,
   scanReceipt?: ScanReceipt,
+  evidenceGaps: EvidenceGap[] = [],
 ): { snapshot: BriefSnapshot; suggestedTodos: SuggestedTodoDraft[] } {
   const topComp = signals.find((s) => s.category === "competitor");
   const topSignal = topComp ?? signals[0];
@@ -233,6 +236,7 @@ function buildFallbackBrief(
         briefDate,
         origin,
         scanReceipt,
+        evidenceGaps,
         heroHighlight: {
           headline: healthy ? "ไม่พบรายการใหม่จากการค้นหารอบนี้" : "ข้อมูลรอบนี้ยังไม่พอสรุปความเคลื่อนไหว",
           summary: healthy
@@ -289,6 +293,7 @@ function buildFallbackBrief(
       origin,
       heroHighlight,
       scanReceipt,
+      evidenceGaps,
       trendSeries: buildFallbackTrendSeries(signals, briefDate),
       newsHighlights,
       suggestions,
@@ -320,15 +325,37 @@ export async function synthesizeBriefSnapshot(input: {
   quotaSkipped?: boolean;
 }> {
   const briefDate = input.briefDate || new Date().toISOString().slice(0, 10);
+  const { kept: gatedSignals, filtered } = applyNegativeFilters(
+    input.signals,
+    input.publicPersona.excludedTopics,
+  );
+  const receipt: ScanReceipt | undefined = input.scanReceipt
+    ? { ...input.scanReceipt, kept: gatedSignals.length, filteredOut: filtered.length }
+    : undefined;
+  const evidenceGaps: EvidenceGap[] = [
+    ...filtered.slice(0, 10).map(({ signal, reason }) => ({
+      source: "persona-gate",
+      reason: `"${signal.title.slice(0, 80)}" — ${reason}`,
+    })),
+    ...(receipt
+      ? MONITOR_SOURCES.filter(
+          (source) => !["ok_with_items", "ok_empty"].includes(receipt.sources[source]),
+        ).map((source) => ({
+          source,
+          reason: `unverifiable this run (${receipt.sources[source]})`,
+        }))
+      : []),
+  ];
   const fallback = buildFallbackBrief(
     input.publicPersona,
-    input.signals,
+    gatedSignals,
     input.origin,
     briefDate,
-    input.scanReceipt,
+    receipt,
+    evidenceGaps,
   );
 
-  if (!input.useLlm || !input.workspaceId || input.signals.length === 0) {
+  if (!input.useLlm || !input.workspaceId || gatedSignals.length === 0) {
     return { ...fallback, usedLlm: false };
   }
 
@@ -345,7 +372,7 @@ export async function synthesizeBriefSnapshot(input: {
     }
   }
 
-  const evidence = input.signals.slice(0, 8);
+  const evidence = gatedSignals.slice(0, 8);
   const evidenceUrls = new Set(evidence.map((signal) => signal.url));
   function hasCitations(urls: unknown): urls is string[] {
     return Array.isArray(urls) && urls.length > 0 && urls.every((url) => evidenceUrls.has(url));
@@ -378,7 +405,8 @@ export async function synthesizeBriefSnapshot(input: {
       briefDate,
       origin: input.origin,
       heroHighlight: parsed.heroHighlight as BriefSnapshot["heroHighlight"],
-      scanReceipt: input.scanReceipt,
+      scanReceipt: receipt,
+      evidenceGaps,
       trendSeries: fallback.snapshot.trendSeries,
       newsHighlights: fallback.snapshot.newsHighlights,
       suggestions: Array.isArray(parsed.suggestions)

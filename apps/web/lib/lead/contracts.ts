@@ -28,6 +28,8 @@ export type PublicPersonaContext = {
   competitors: string[];
   watchTopics: string[];
   websiteUrl: string | null;
+  /** Hard negative filters (max 20); matching signals never reach the brief. */
+  excludedTopics: string[];
 };
 
 export type PersonaReadiness = "missing" | "legacy_incomplete" | "ready";
@@ -87,6 +89,7 @@ export function extractPublicPersonaContext(
     ...competitorNames,
   ]);
   const watchTopics = dedupeTerms(profile.watch_topics ?? []);
+  const excludedTopics = dedupeTerms(profile.excluded_topics ?? []).slice(0, 20);
   const websiteUrl =
     profile.website_url && isSafeQuickLinkUrl(profile.website_url)
       ? profile.website_url.trim()
@@ -101,6 +104,7 @@ export function extractPublicPersonaContext(
     competitors,
     watchTopics,
     websiteUrl,
+    excludedTopics,
   };
 
   const hasAny =
@@ -116,6 +120,37 @@ export function extractPublicPersonaContext(
   return hasAny ? context : null;
 }
 
+/** Minimal shape the negative-filter gate reads; keeps contracts free of monitor imports. */
+export type FilterableSignal = {
+  title: string;
+  summary: string;
+  url: string;
+};
+
+function normalizeFilterText(value: string): string {
+  return value.normalize("NFKC").toLowerCase().replace(/\s+/g, " ").trim();
+}
+
+/** Hard negative gate: drop signals matching any excluded term, with a factual reason each. */
+export function applyNegativeFilters<T extends FilterableSignal>(
+  signals: T[],
+  excludedTopics: string[] = [],
+): { kept: T[]; filtered: Array<{ signal: T; reason: string }> } {
+  const terms = excludedTopics
+    .map((term) => normalizeFilterText(term))
+    .filter((term) => term.length > 0)
+    .slice(0, 20);
+  if (terms.length === 0) return { kept: [...signals], filtered: [] };
+  const kept: T[] = [];
+  const filtered: Array<{ signal: T; reason: string }> = [];
+  for (const signal of signals) {
+    const haystack = normalizeFilterText(`${signal.title} ${signal.summary} ${signal.url}`);
+    const hit = terms.find((term) => haystack.includes(term));
+    if (hit) filtered.push({ signal, reason: `matches excluded term "${hit}"` });
+    else kept.push(signal);
+  }
+  return { kept, filtered };
+}
 /** Determine whether a workspace still needs Raily onboarding or legacy Persona completion. */
 export function assessPersonaReadiness(profile: BusinessProfile | null): PersonaReadiness {
   if (!profile) return "missing";
@@ -180,13 +215,27 @@ export type SourceCheck =
 export type ScanReceipt = {
   runMode?: "baseline" | "delta";
   previouslyCovered?: number;
+  /** Signals dropped by the persona negative gate (with reasons kept in snapshot evidenceGaps). */
+  filteredOut?: number;
   sources: Record<MonitorSource, SourceCheck>;
   kept: number;
 };
 
+/** One unverifiable or blocked source, for the scan receipt drawer. */
+export type EvidenceGap = {
+  source: string;
+  reason: string;
+};
+
+function isEvidenceGap(value: unknown): value is EvidenceGap {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const r = value as Record<string, unknown>;
+  return nonEmpty(r.source) && nonEmpty(r.reason);
+}
+
 export function isScanReceipt(value: unknown): value is ScanReceipt {
   if (!value || typeof value !== "object") return false;
-  const { sources, kept, runMode, previouslyCovered } = value as Partial<ScanReceipt>;
+  const { sources, kept, runMode, previouslyCovered, filteredOut } = value as Partial<ScanReceipt>;
   const statuses: SourceCheck[] = [
     "ok_with_items",
     "ok_empty",
@@ -198,6 +247,7 @@ export function isScanReceipt(value: unknown): value is ScanReceipt {
     (runMode === undefined || runMode === "baseline" || runMode === "delta") &&
     (previouslyCovered === undefined ||
       (Number.isSafeInteger(previouslyCovered) && previouslyCovered >= 0)) &&
+    (filteredOut === undefined || (Number.isSafeInteger(filteredOut) && filteredOut >= 0)) &&
     typeof kept === "number" &&
     Number.isSafeInteger(kept) &&
     kept >= 0 &&
@@ -208,6 +258,8 @@ export function isScanReceipt(value: unknown): value is ScanReceipt {
 
 export type BriefSnapshot = {
   scanReceipt?: ScanReceipt;
+  /** Blocked/degraded sources and rejected items, for the receipt drawer. */
+  evidenceGaps?: EvidenceGap[];
   id?: string;
   briefDate: string;
   origin: BriefOrigin;
@@ -240,6 +292,11 @@ export function isBriefSnapshot(value: unknown): value is BriefSnapshot {
   )
     return false;
   if (r.scanReceipt !== undefined && !isScanReceipt(r.scanReceipt)) return false;
+  if (
+    r.evidenceGaps !== undefined &&
+    (!Array.isArray(r.evidenceGaps) || !r.evidenceGaps.every(isEvidenceGap))
+  )
+    return false;
   if (
     !nonEmpty(hero.headline) ||
     !nonEmpty(hero.summary) ||

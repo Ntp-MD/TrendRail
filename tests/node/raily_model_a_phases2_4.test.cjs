@@ -734,3 +734,69 @@ test("proxy exempts exact daily-monitor cron GET routes in prod and LeadStudio s
   assert.match(leadStudioSrc, /if \(preview\)[\s\S]{0,1600}fetch\("\/api\/lead\/chat"/);
   assert.match(leadStudioSrc, /if \(preview \|\| !canWrite\) return;[\s\S]{0,120}fetch\("\/api\/lead\/todos"/);
 });
+
+test("golden T1: persona negative filters drop off-segment signals with reasons", async () => {
+  const { applyNegativeFilters, extractPublicPersonaContext } = loadTsx(
+    path.join(WEB, "lib/lead/contracts.ts"),
+  );
+  const persona = extractPublicPersonaContext(
+    {
+      business_name: "ร้านกาแฟ",
+      products: "กาแฟ",
+      audience: "พนักงานออฟฟิศ",
+      goals: "",
+      excluded_topics: ["casino", "enterprise", "เด็ก"],
+    },
+    [],
+  );
+  assert.ok(persona && persona.excludedTopics.length === 3);
+  const signals = [
+    { title: "Vegas casino promo", summary: "gambling", url: "https://us.example/1" },
+    { title: "Enterprise AI suite", summary: "enterprise", url: "https://us.example/2" },
+    { title: "ร้านข้างออฟฟิศเปิดรับกาแฟสั่งล่วงหน้า", summary: "local", url: "https://local.example/3" },
+  ];
+  const { kept, filtered } = applyNegativeFilters(signals, persona.excludedTopics);
+  assert.equal(kept.length, 1);
+  assert.equal(kept[0].url, "https://local.example/3");
+  assert.equal(filtered.length, 2);
+  assert.ok(filtered.every((f) => f.reason.includes("excluded term")));
+});
+
+test("golden T4: near-verbatim syndicated reprints collapse, distinct story stays NEW", async () => {
+  const { classifyDailySignals } = loadTsx(path.join(WEB, "lib/lead/daily-delta.ts"), {});
+  const out = classifyDailySignals(
+    [
+      { title: "คาเฟ่ดังประกาศลดราคาเครื่องดื่ม 10% ตลอดสัปดาห์นี้", summary: "ร้านกาแฟชื่อดังประกาศลดราคาเครื่องดื่มทุกเมนู 10% ตั้งแต่วันนี้ถึงสิ้นสัปดาห์ เพื่อกระตุ้นยอดขายช่วงปลายปี", url: "https://a.example/1", sourceLabel: "Google News", category: "market" },
+      { title: "คาเฟ่ดังประกาศลดราคาเครื่องดื่ม 10% ตลอดสัปดาห์", summary: "ร้านกาแฟชื่อดังประกาศลดราคาเครื่องดื่มทุกเมนู 10% ตั้งแต่วันนี้จนถึงสิ้นสัปดาห์ หวังกระตุ้นยอดขายปลายปี", url: "https://b.example/2", sourceLabel: "Google News", category: "market" },
+      { title: "คาเฟ่ชื่อดังลดราคาเครื่องดื่ม 10% ทั้งสัปดาห์นี้", summary: "ร้านกาแฟประกาศลดเครื่องดื่มทุกเมนู 10% ตั้งแต่วันนี้ถึงสิ้นสัปดาห์นี้ กระตุ้นยอดขายช่วงปลายปี", url: "https://c.example/3", sourceLabel: "YouTube", category: "market" },
+      { title: "ร้านข้างออฟฟิศเปิดรับกาแฟสั่งล่วงหน้า", summary: "เพิ่มจุดรับกาแฟที่สั่งไว้ล่วงหน้าช่วง 07.00–09.00 น. ยังไม่รู้ยอดใช้บริการ", url: "https://d.example/4", sourceLabel: "Google News", category: "competitor" },
+    ],
+    [],
+  );
+  assert.deepEqual(
+    out.map((s) => s.deltaTag),
+    ["NEW", "ALREADY_COVERED", "ALREADY_COVERED", "NEW"],
+  );
+});
+
+test("golden T2/T3: gated synthesis logs evidence gaps and keeps quiet-vs-blocked distinct", async () => {
+  const failMocks = {
+    "@/lib/collect/sources": {
+      collectGnews: async () => ({ items: [], errors: ["blocked"] }),
+      collectYoutube: async () => ({ items: [], errors: ["blocked"] }),
+    },
+  };
+  const mon = loadTsx(path.join(WEB, "lib/lead/monitor.ts"), failMocks);
+  const persona = {
+    businessName: "ร้านกาแฟ", products: "กาแฟ", audience: "พนักงานออฟฟิศ", market: "กรุงเทพ",
+    valueProposition: "", competitors: [], watchTopics: ["กาแฟ"], websiteUrl: null, excludedTopics: [],
+  };
+  const blocked = await mon.collectPublicSignalsForPersona(persona, { maxTopics: 1, timeoutMs: 2000 });
+  const syn = await mon.synthesizeBriefSnapshot({
+    publicPersona: persona, signals: [], scanReceipt: blocked.scanReceipt, origin: "cron",
+  });
+  assert.equal(syn.suggestedTodos.length, 0);
+  assert.ok((syn.snapshot.evidenceGaps ?? []).length >= 2);
+  assert.ok(syn.snapshot.evidenceGaps.every((g) => g.source && g.reason));
+  assert.doesNotMatch(syn.snapshot.heroHighlight.headline, /ไม่พบรายการใหม่/);
+});

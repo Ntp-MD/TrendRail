@@ -411,6 +411,7 @@ registerPlatformTool({
         competitors: [],
         watchTopics: topics,
         websiteUrl: null,
+        excludedTopics: [],
       };
       const fresh = await collectPublicSignalsForPersona(persona, {
         maxTopics: 2,

@@ -105,6 +105,8 @@ export type BusinessProfile = {
   website_url?: string | null;
   value_proposition?: string | null;
   watch_topics?: string[];
+  /** Owner-managed negative filters (max 20 terms total); hard-reject matching signals. */
+  excluded_topics?: string[];
   auth_channels?: PersonaAuthChannel[];
   /** Private workspace-only note; NEVER sent to public web search. */
   internal_notes?: string | null;
@@ -369,7 +371,11 @@ export function isBusinessProfile(value: unknown): value is BusinessProfile {
     "internal_notes",
     "onboarding_completed_at",
   ] as const) {
-    if (record[field] !== undefined && record[field] !== null && typeof record[field] !== "string") {
+    if (
+      record[field] !== undefined &&
+      record[field] !== null &&
+      typeof record[field] !== "string"
+    ) {
       return false;
     }
   }
@@ -377,6 +383,13 @@ export function isBusinessProfile(value: unknown): value is BusinessProfile {
     record.watch_topics !== undefined &&
     (!Array.isArray(record.watch_topics) ||
       !record.watch_topics.every((entry) => typeof entry === "string"))
+  ) {
+    return false;
+  }
+  if (
+    record.excluded_topics !== undefined &&
+    (!Array.isArray(record.excluded_topics) ||
+      !record.excluded_topics.every((entry) => typeof entry === "string"))
   ) {
     return false;
   }

@@ -216,6 +216,7 @@ export async function executeRailWriteAction(
             competitors: [],
             watchTopics: topics,
             websiteUrl: null,
+            excludedTopics: [],
           };
           const { signals, errors, scanReceipt } = await collectPublicSignalsForPersona(
             publicPersona,

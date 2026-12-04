@@ -1035,7 +1035,27 @@ export function LeadStudio({
                     (th
                       ? ` · เคยรายงานแล้ว ${receipt.previouslyCovered} รายการ`
                       : ` · ${receipt.previouslyCovered} already covered`)}
+                  {!!receipt.filteredOut &&
+                    (th
+                      ? ` · กรองออก ${receipt.filteredOut} รายการ`
+                      : ` · ${receipt.filteredOut} filtered out`)}
                 </p>
+              )}
+              {!!brief.evidenceGaps?.length && (
+                <details className="card compact-disclosure">
+                  <summary>
+                    {th
+                      ? `ช่องว่างหลักฐาน ${brief.evidenceGaps.length} รายการ`
+                      : `${brief.evidenceGaps.length} evidence gaps`}
+                  </summary>
+                  <ul>
+                    {brief.evidenceGaps.map((gap) => (
+                      <li key={`${gap.source}:${gap.reason}`}>
+                        {gap.source} — {gap.reason}
+                      </li>
+                    ))}
+                  </ul>
+                </details>
               )}
               <div className="action-row">
                 <button

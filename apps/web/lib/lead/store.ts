@@ -34,9 +34,21 @@ function isMissingRelation(error: { code?: string; message?: string } | null | u
 }
 
 function mapBriefRow(row: Record<string, unknown>): BriefSnapshot | null {
-  const receipt = (row.meta as { scanReceipt?: unknown } | null)?.scanReceipt;
+  const meta = (row.meta ?? {}) as { scanReceipt?: unknown; evidenceGaps?: unknown };
+  const receipt = meta.scanReceipt;
   const candidate: BriefSnapshot = {
     scanReceipt: isScanReceipt(receipt) ? receipt : undefined,
+    evidenceGaps:
+      Array.isArray(meta.evidenceGaps) &&
+      meta.evidenceGaps.every(
+        (g): g is { source: string; reason: string } =>
+          !!g &&
+          typeof g === "object" &&
+          typeof (g as { source: unknown }).source === "string" &&
+          typeof (g as { reason: unknown }).reason === "string",
+      )
+        ? (meta.evidenceGaps as { source: string; reason: string }[])
+        : undefined,
     id: typeof row.id === "string" ? row.id : undefined,
     briefDate: String(row.brief_date ?? ""),
     origin: String(row.origin ?? "") as BriefSnapshot["origin"],
@@ -133,7 +145,12 @@ export async function upsertBriefSnapshot(
         trend_series: snapshot.trendSeries,
         news_highlights: snapshot.newsHighlights,
         suggestions: snapshot.suggestions,
-        meta: { ...meta, scanReceipt: snapshot.scanReceipt, generatedAt: snapshot.generatedAt },
+        meta: {
+          ...meta,
+          scanReceipt: snapshot.scanReceipt,
+          evidenceGaps: snapshot.evidenceGaps ?? [],
+          generatedAt: snapshot.generatedAt,
+        },
       },
       { onConflict: "workspace_id,brief_date" },
     )
