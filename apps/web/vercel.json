@@ -16,7 +16,5 @@
       "path": "/api/cron/daily-monitor/brief",
       "schedule": "0 23 * * *"
     }
-  ],
-  "functions": {
-  }
+  ]
 }
