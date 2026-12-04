@@ -18,10 +18,10 @@ Daily synthesis checks the headline citation against the URLs supplied to the mo
 
 ## Remaining release work
 
-1. Extend the saved persona with explicit exclusions and price tier. Enforce exclusions before synthesis, store the rejection reason, and let the owner inspect and rescue a rejected item.
+1. Let the owner edit `excluded_topics` in the Search profiles UI with the v1 count caps, and render a filter drawer with per-item reasons plus one-click rescue. The synthesis gate already drops matching signals and logs them in `evidenceGaps`.
 2. Separate system-generated radar entries and owner-pinned directions. Exercise both chat surfaces with a hypothetical question and confirm that the dashboard does not change until the owner chooses an action.
-3. Run the heavy collectors on an outbound-only worker. Reuse existing queue and worker code where it meets the lease, heartbeat and retry contracts. Show the last successful check during an outage. Record source health across runs, enforce per-workspace daily limits, and isolate each workspace’s authenticated sources.
-4. Connect official competitor pages, feeds and owner-supplied evidence. Add material-change checks, cross-source story grouping, and dated conflict reporting. Keep an auditable relationship between each recommendation and its underlying observations.
+3. Run the heavy collectors on an outbound-only worker. Reuse existing queue and worker code where it meets the lease, heartbeat and retry contracts. Show the last successful check during an outage. Record source health across runs, enforce per-workspace daily limits, and isolate each workspace's authenticated sources.
+4. Connect official competitor pages, feeds and owner-supplied evidence. Add material-change checks, embedding-based cross-language story grouping (same-language near-reprints already collapse), and dated conflict reporting. Keep an auditable relationship between each recommendation and its underlying observations.
 5. Run the five reference cases and the real-business trial below. Keep public demo data separate from private business credentials pending the owner's production access decision.
 
 ## Release evidence
