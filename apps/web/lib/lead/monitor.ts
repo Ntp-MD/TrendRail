@@ -3,7 +3,7 @@ import "server-only";
 import { callServerLlm } from "@/lib/ai/adapters/server";
 import type { BusinessProfile } from "@/lib/ai/contracts";
 import { refundBucketQuota, reserveBucketQuota } from "@/lib/ai/quota";
-import { collectGnews, collectYoutube } from "@/lib/collect/sources";
+import { type CollectResult, collectGnews, collectYoutube } from "@/lib/collect/sources";
 import {
   type BriefNewsHighlight,
   type BriefSnapshot,
@@ -12,13 +12,18 @@ import {
   buildAuthQuickLink,
   isBriefSnapshot,
   isSafeQuickLinkUrl,
+  MONITOR_SOURCES,
+  type MonitorSource,
   type PersonaAuthChannelKind,
   type PublicPersonaContext,
   type RailQuickLinkCard,
+  type ScanReceipt,
+  type SourceCheck,
   type TodoPriority,
 } from "@/lib/lead/contracts";
 
 export type CollectedPublicSignal = {
+  deltaTag?: "NEW" | "UPDATED" | "ALREADY_COVERED";
   title: string;
   summary: string;
   url: string;
@@ -40,18 +45,45 @@ function shortSummary(body: string, fallback: string): string {
   return clean.length > 180 ? `${clean.slice(0, 177)}...` : clean;
 }
 
-function withTimeout<T>(promise: Promise<T>, ms: number, fallback: T): Promise<T> {
-  return Promise.race([
-    promise,
-    new Promise<T>((resolve) => setTimeout(() => resolve(fallback), ms)),
-  ]);
+const providers = { "Google News": collectGnews, YouTube: collectYoutube };
+const canaries = new Map<MonitorSource, { expires: number; result: Promise<boolean> }>();
+
+async function querySource(
+  source: MonitorSource,
+  query: string,
+  days: number,
+  timeout: number,
+): Promise<CollectResult> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      providers[source](query, days),
+      new Promise<CollectResult>((resolve) => {
+        timer = setTimeout(() => resolve({ items: [], errors: [`${source} timeout`] }), timeout);
+      }),
+    ]);
+  } catch {
+    return { items: [], errors: [`${source} request failed`] };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function canaryPassed(source: MonitorSource, timeout: number): Promise<boolean> {
+  const cached = canaries.get(source);
+  if (cached && cached.expires > Date.now()) return cached.result;
+  const result = querySource(source, "ราคาทอง", 7, timeout).then(
+    (check) => !check.errors.length && check.items.some((item) => isSafeQuickLinkUrl(item.url)),
+  );
+  canaries.set(source, { expires: Date.now() + 30 * 60_000, result });
+  return result;
 }
 
 /** Collect bounded public GNews + YouTube signals from PublicPersonaContext (never throws). */
 export async function collectPublicSignalsForPersona(
   publicPersona: PublicPersonaContext,
   options: { maxTopics?: number; maxAgeDays?: number; timeoutMs?: number } = {},
-): Promise<{ signals: CollectedPublicSignal[]; errors: string[] }> {
+): Promise<{ signals: CollectedPublicSignal[]; errors: string[]; scanReceipt: ScanReceipt }> {
   const maxTopics = Math.min(4, Math.max(1, options.maxTopics ?? 2));
   const maxAgeDays = Math.min(30, Math.max(1, options.maxAgeDays ?? 7));
   const timeoutMs = Math.min(20_000, Math.max(2_000, options.timeoutMs ?? 9_000));
@@ -75,35 +107,56 @@ export async function collectPublicSignalsForPersona(
     if (queries.length >= maxTopics) break;
   }
 
-  if (queries.length === 0) return { signals: [], errors: [] };
+  const scanReceipt: ScanReceipt = {
+    sources: { "Google News": "skipped_unconfigured", YouTube: "skipped_unconfigured" },
+    kept: 0,
+  };
+  if (queries.length === 0) return { signals: [], errors: [], scanReceipt };
 
   const competitorNeedles = publicPersona.competitors.map((c) => c.toLowerCase()).filter(Boolean);
   const errors: string[] = [];
   const signals: CollectedPublicSignal[] = [];
   const seenUrls = new Set<string>();
 
-  const tasks = queries.flatMap((q) => [
-    withTimeout(collectGnews(q, maxAgeDays), timeoutMs, {
-      items: [],
-      errors: ["gnews timeout"],
-    }),
-    withTimeout(collectYoutube(q, maxAgeDays), timeoutMs, {
-      items: [],
-      errors: ["youtube timeout"],
-    }),
-  ]);
-
-  const results = await Promise.allSettled(tasks);
-  for (const entry of results) {
-    if (entry.status !== "fulfilled") {
-      errors.push("collector rejected");
-      continue;
-    }
-    errors.push(...entry.value.errors);
-    for (const item of entry.value.items) {
+  const results = await Promise.all(
+    queries.flatMap((query) =>
+      MONITOR_SOURCES.map(async (source) => {
+        const result = await querySource(source, query, maxAgeDays, timeoutMs);
+        const usable = result.items.some((item) => isSafeQuickLinkUrl(item.url));
+        let status: SourceCheck;
+        if (result.errors.length || (result.items.length && !usable)) {
+          status = usable ? "degraded_partial" : "blocked_or_error";
+        } else if (usable) {
+          status = "ok_with_items";
+        } else {
+          status = (await canaryPassed(source, timeoutMs)) ? "ok_empty" : "blocked_or_error";
+        }
+        return { source, status, ...result };
+      }),
+    ),
+  );
+  for (const source of MONITOR_SOURCES) {
+    const checks = results
+      .filter((result) => result.source === source)
+      .map((result) => result.status);
+    if (checks.every((status) => status === "blocked_or_error"))
+      scanReceipt.sources[source] = "blocked_or_error";
+    else if (
+      checks.some((status) => status === "blocked_or_error" || status === "degraded_partial")
+    )
+      scanReceipt.sources[source] = "degraded_partial";
+    else
+      scanReceipt.sources[source] = checks.includes("ok_with_items") ? "ok_with_items" : "ok_empty";
+  }
+  for (const result of results) {
+    errors.push(...result.errors);
+    if (!result.errors.length && result.status === "blocked_or_error")
+      errors.push(`${result.source} returned no verifiable results`);
+    for (const item of result.items) {
+      if (signals.length >= 12) break;
       if (!item.url || !isSafeQuickLinkUrl(item.url) || seenUrls.has(item.url)) continue;
       seenUrls.add(item.url);
-      const haystack = `${item.title} ${item.body} ${item.keyword}`.toLowerCase();
+      const haystack = `${item.title} ${item.body}`.toLowerCase();
       const isCompetitor = competitorNeedles.some((needle) => haystack.includes(needle));
       signals.push({
         title: item.title.trim().slice(0, 180) || item.url,
@@ -113,12 +166,11 @@ export async function collectPublicSignalsForPersona(
         category: isCompetitor ? "competitor" : "market",
         publishedAt: item.published?.slice(0, 10) || item.created_at?.slice(0, 10),
       });
-      if (signals.length >= 12) break;
     }
-    if (signals.length >= 12) break;
   }
 
-  return { signals, errors };
+  scanReceipt.kept = signals.length;
+  return { signals, errors, scanReceipt };
 }
 
 function buildFallbackTrendSeries(
@@ -152,12 +204,14 @@ function buildFallbackBrief(
   signals: CollectedPublicSignal[],
   origin: BriefSnapshot["origin"],
   briefDate: string,
+  scanReceipt?: ScanReceipt,
 ): { snapshot: BriefSnapshot; suggestedTodos: SuggestedTodoDraft[] } {
   const topComp = signals.find((s) => s.category === "competitor");
   const topSignal = topComp ?? signals[0];
   const businessLabel = publicPersona.businessName || publicPersona.products || "ธุรกิจของคุณ";
 
   const newsHighlights: BriefNewsHighlight[] = signals.slice(0, 4).map((s, idx) => ({
+    deltaTag: s.deltaTag === "ALREADY_COVERED" ? undefined : s.deltaTag,
     id: `sig-${idx + 1}`,
     title: s.title,
     summary: s.summary,
@@ -167,60 +221,65 @@ function buildFallbackBrief(
     publishedAt: s.publishedAt,
   }));
 
-  const heroHighlight: BriefSnapshot["heroHighlight"] = topSignal
-    ? {
-        headline: topSignal.title,
-        summary: topSignal.summary,
-        signalKind: topSignal.category === "competitor" ? "competitor" : "trend",
-        sourceLabel: topSignal.sourceLabel,
-        sourceUrl: topSignal.url,
-        observedAt: topSignal.publishedAt || briefDate,
-        followUpPrompt: `ช่วยวิเคราะห์ผลกระทบต่อ ${businessLabel} จากข่าว "${topSignal.title.slice(0, 60)}"`,
-      }
-    : {
-        headline: `พร้อมจับสัญญาณตลาดและคู่แข่งสำหรับ ${businessLabel}`,
-        summary:
-          "ระบบเตรียมโครง Business Persona เรียบร้อยแล้ว — สามารถถาม Raily เพื่อเจาะข่าวล่าสุดหรือกด Quick Link ดูช่องทางที่ต้องล็อกอินได้เลย",
-        signalKind: "opportunity",
-        observedAt: briefDate,
-        followUpPrompt: `ช่วงนี้ ${businessLabel} ควรจับตาคู่แข่งหรือเทรนด์ไหนเป็นพิเศษ?`,
-      };
+  if (!topSignal) {
+    const missing =
+      scanReceipt &&
+      MONITOR_SOURCES.filter(
+        (source) => !["ok_with_items", "ok_empty"].includes(scanReceipt.sources[source]),
+      );
+    const healthy = missing?.length === 0;
+    return {
+      snapshot: {
+        briefDate,
+        origin,
+        scanReceipt,
+        heroHighlight: {
+          headline: healthy ? "ไม่พบรายการใหม่จากการค้นหารอบนี้" : "ข้อมูลรอบนี้ยังไม่พอสรุปความเคลื่อนไหว",
+          summary: healthy
+            ? scanReceipt?.previouslyCovered
+              ? `ตรวจ Google News และ YouTube แล้ว พบ ${scanReceipt.previouslyCovered} รายการที่เคยรายงาน โดยไม่มีข้อมูลใหม่ในรายการที่ตรวจ`
+              : "Google News และ YouTube ตอบคำค้นทดสอบได้ แต่ไม่พบรายการตรงกับคำค้นของธุรกิจในช่วงที่ตรวจ"
+            : missing?.length
+              ? `ยังยืนยันผลการค้นหาจาก ${missing.join(" และ ")} ไม่ได้ ลองตรวจแหล่งเหล่านี้อีกครั้ง`
+              : "ยังไม่มีผลตรวจแหล่งข้อมูลที่ยืนยันได้สำหรับรอบนี้",
+          signalKind: "trend",
+          observedAt: briefDate,
+          followUpPrompt: `ควรตรวจแหล่งใดเพิ่มเติมสำหรับ ${businessLabel}?`,
+        },
+        trendSeries: [],
+        newsHighlights: [],
+        suggestions: [],
+        generatedAt: new Date().toISOString(),
+      },
+      suggestedTodos: [],
+    };
+  }
+  const heroHighlight: BriefSnapshot["heroHighlight"] = {
+    headline: topSignal.title,
+    summary: topSignal.summary,
+    signalKind: topSignal.category === "competitor" ? "competitor" : "trend",
+    sourceLabel: topSignal.sourceLabel,
+    sourceUrl: topSignal.url,
+    observedAt: topSignal.publishedAt || briefDate,
+    followUpPrompt: `ช่วยวิเคราะห์ผลกระทบต่อ ${businessLabel} จากข่าว "${topSignal.title.slice(0, 60)}"`,
+  };
 
-  const primaryComp = publicPersona.competitors[0] || publicPersona.products || businessLabel;
   const suggestions: BriefSuggestion[] = [
     {
       id: "sug-watch-1",
-      title: topSignal
-        ? `เช็กประเด็นเด่น: ${topSignal.title.slice(0, 80)}`
-        : `ทบทวนจุดขายของ ${businessLabel} เทียบตลาดล่าสุด`,
-      rationale: topSignal
-        ? `พบสัญญาณล่าสุดจาก ${topSignal.sourceLabel} ที่เกี่ยวกับกลุ่มลูกค้าของคุณ`
-        : "ยังไม่มีข่าวใหม่ในรอบนี้ — แนะนำเช็กแอดและโพสต์ล่าสุดผ่าน Quick Link",
+      title: `เช็กประเด็นเด่น: ${topSignal.title.slice(0, 80)}`,
+      rationale: `พบรายการจาก ${topSignal.sourceLabel} ที่ตรงกับคำค้นของธุรกิจ`,
       horizon: "now",
-      relatedUrls: topSignal ? [topSignal.url] : undefined,
-    },
-    {
-      id: "sug-watch-2",
-      title: `ติดตามความเคลื่อนไหวโฆษณาของ ${primaryComp}`,
-      rationale: "เทียบข้อความขายและข้อเสนอบน Meta / TikTok ซึ่งเป็นช่องทางที่ต้องเปิดดูผ่านลิงก์ตรง",
-      horizon: "this_week",
+      relatedUrls: [topSignal.url],
     },
   ];
 
   const suggestedTodos: SuggestedTodoDraft[] = [
     {
-      title: topSignal
-        ? `อ่านและสรุปมุมต่อยอดจาก: ${topSignal.title.slice(0, 100)}`
-        : `ตรวจสอบความเคลื่อนไหวล่าสุดของ ${primaryComp}`,
+      title: `อ่านและสรุปมุมต่อยอดจาก: ${topSignal.title.slice(0, 100)}`,
       rationale: suggestions[0]!.rationale,
       priority: "high",
-      evidenceUrls: topSignal ? [topSignal.url] : [],
-    },
-    {
-      title: `เช็กโฆษณาล่าสุดของ ${primaryComp} ผ่าน Meta Ad Library`,
-      rationale: "ดูว่าคู่แข่งเน้นโปรโมชันหรือจุดขายแบบไหนในช่วงนี้",
-      priority: "medium",
-      evidenceUrls: [],
+      evidenceUrls: [topSignal.url],
     },
   ];
 
@@ -229,6 +288,7 @@ function buildFallbackBrief(
       briefDate,
       origin,
       heroHighlight,
+      scanReceipt,
       trendSeries: buildFallbackTrendSeries(signals, briefDate),
       newsHighlights,
       suggestions,
@@ -245,6 +305,7 @@ function stripJsonFence(text: string): string {
 
 /** Synthesize a grounded Live Brief snapshot, respecting separate cron/chat AI quota buckets. */
 export async function synthesizeBriefSnapshot(input: {
+  scanReceipt?: ScanReceipt;
   publicPersona: PublicPersonaContext;
   signals: CollectedPublicSignal[];
   origin: BriefSnapshot["origin"];
@@ -259,7 +320,13 @@ export async function synthesizeBriefSnapshot(input: {
   quotaSkipped?: boolean;
 }> {
   const briefDate = input.briefDate || new Date().toISOString().slice(0, 10);
-  const fallback = buildFallbackBrief(input.publicPersona, input.signals, input.origin, briefDate);
+  const fallback = buildFallbackBrief(
+    input.publicPersona,
+    input.signals,
+    input.origin,
+    briefDate,
+    input.scanReceipt,
+  );
 
   if (!input.useLlm || !input.workspaceId || input.signals.length === 0) {
     return { ...fallback, usedLlm: false };
@@ -274,16 +341,23 @@ export async function synthesizeBriefSnapshot(input: {
       }
       reserved = true;
     } catch {
-      // Allow graceful synthesis if quota table is not yet migrated; never crash Cron.
+      return { ...fallback, usedLlm: false };
     }
   }
 
+  const evidence = input.signals.slice(0, 8);
+  const evidenceUrls = new Set(evidence.map((signal) => signal.url));
+  function hasCitations(urls: unknown): urls is string[] {
+    return Array.isArray(urls) && urls.length > 0 && urls.every((url) => evidenceUrls.has(url));
+  }
   const prompt = [
     "You are TrendRail's AI Business Lead Assistant. Produce ONE valid JSON object matching BriefSnapshot with zero extra text.",
     `Date: ${briefDate}, Origin: ${input.origin}`,
     `Public Business Persona: ${JSON.stringify(input.publicPersona)}`,
-    `Collected Public Signals (cite ONLY these URLs): ${JSON.stringify(input.signals.slice(0, 8))}`,
-    `Required JSON keys: {"heroHighlight":{"headline":string,"summary":string,"signalKind":"opportunity"|"competitor"|"trend","sourceLabel":string,"sourceUrl":string,"observedAt":string,"followUpPrompt":string},"suggestions":[{"id":string,"title":string,"rationale":string,"horizon":"now"|"this_week"|"watch"}],"todos":[{"title":string,"rationale":string,"priority":"high"|"medium"|"low"}]}`,
+    `Collected Public Signals (cite ONLY these URLs): ${JSON.stringify(evidence)}`,
+    "Explain why the lead item matters to this business, what evidence would change that read and one low-cost test. Preserve conflicting prices and dates as separate observations. Only mention figures found in the evidence. Never promise leads or returns.",
+    `Required JSON keys: {"heroHighlight":{"headline":string,"summary":string,"signalKind":"opportunity"|"competitor"|"trend","sourceLabel":string,"sourceUrl":string,"observedAt":string,"followUpPrompt":string},"suggestions":[{"id":string,"title":string,"rationale":string,"horizon":"now"|"this_week"|"watch","relatedUrls":string[]}],"todos":[{"title":string,"rationale":string,"priority":"high"|"medium"|"low","evidenceUrls":string[]}]}`,
+    "Include at least one supporting URL from the supplied signals for each suggestion and task. Use an empty list of actions when no action is justified.",
     "Write headlines, summaries, suggestions, and todos in natural Thai business language grounded strictly in the provided signals.",
   ].join("\n");
 
@@ -304,6 +378,7 @@ export async function synthesizeBriefSnapshot(input: {
       briefDate,
       origin: input.origin,
       heroHighlight: parsed.heroHighlight as BriefSnapshot["heroHighlight"],
+      scanReceipt: input.scanReceipt,
       trendSeries: fallback.snapshot.trendSeries,
       newsHighlights: fallback.snapshot.newsHighlights,
       suggestions: Array.isArray(parsed.suggestions)
@@ -311,28 +386,38 @@ export async function synthesizeBriefSnapshot(input: {
         : fallback.snapshot.suggestions,
       generatedAt: new Date().toISOString(),
     };
-    if (!isBriefSnapshot(candidate)) {
+    const cited = evidence.find((signal) => signal.url === candidate.heroHighlight?.sourceUrl);
+    if (
+      !isBriefSnapshot(candidate) ||
+      !cited ||
+      candidate.suggestions.some((s) => !hasCitations(s.relatedUrls))
+    ) {
       if (reserved && input.quotaBucket) {
         await refundBucketQuota(input.quotaBucket, input.workspaceId).catch(() => {});
       }
       return { ...fallback, usedLlm: false };
     }
+    candidate.heroHighlight.sourceLabel = cited.sourceLabel;
+    candidate.heroHighlight.observedAt = cited.publishedAt || briefDate;
     const todos = Array.isArray(parsed.todos)
       ? (parsed.todos as Array<Record<string, unknown>>)
           .filter((t) => typeof t?.title === "string" && t.title.trim())
           .slice(0, 3)
-          .map((t) => ({
-            title: String(t.title).trim().slice(0, 240),
-            rationale: typeof t.rationale === "string" ? t.rationale.trim().slice(0, 500) : "",
-            priority: (["high", "medium", "low"].includes(String(t.priority))
-              ? String(t.priority)
-              : "medium") as TodoPriority,
-            evidenceUrls: [],
-          }))
+          .map((t) => {
+            if (!hasCitations(t.evidenceUrls)) throw new Error("Missing task evidence");
+            return {
+              title: String(t.title).trim().slice(0, 240),
+              rationale: typeof t.rationale === "string" ? t.rationale.trim().slice(0, 500) : "",
+              priority: (["high", "medium", "low"].includes(String(t.priority))
+                ? String(t.priority)
+                : "medium") as TodoPriority,
+              evidenceUrls: [...new Set(t.evidenceUrls)],
+            };
+          })
       : fallback.suggestedTodos;
     return {
       snapshot: candidate,
-      suggestedTodos: todos.length ? todos : fallback.suggestedTodos,
+      suggestedTodos: todos,
       usedLlm: true,
     };
   } catch {
@@ -350,7 +435,10 @@ const CHANNEL_TRIGGERS: Array<[RegExp, PersonaAuthChannelKind]> = [
   [/\b(facebook|fb\s*page)\b|เพจเฟซ|กลุ่มเฟซ/i, "facebook_page"],
   [/\b(instagram|ig)\b|ไอจี/i, "instagram"],
   [/\b(line\s*oa|line\s*official)\b|ไลน์\s*โอเอ/i, "line_oa"],
-  [/\b(ga4|google\s*analytics|ads\s*manager|dashboard|conversion|roas|revenue)\b|ยอดขายจริง|หลังบ้าน/i, "analytics"],
+  [
+    /\b(ga4|google\s*analytics|ads\s*manager|dashboard|conversion|roas|revenue)\b|ยอดขายจริง|หลังบ้าน/i,
+    "analytics",
+  ],
   [/\b(shopee|lazada|marketplace)\b|มาร์เก็ตเพลส/i, "marketplace"],
 ];
 

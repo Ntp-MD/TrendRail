@@ -6,6 +6,7 @@ import {
   type BriefSnapshot,
   isBriefSnapshot,
   isSafeQuickLinkUrl,
+  isScanReceipt,
   isWorkspaceTodo,
   type PersistedRailMessage,
   type RailQuickLinkCard,
@@ -33,16 +34,22 @@ function isMissingRelation(error: { code?: string; message?: string } | null | u
 }
 
 function mapBriefRow(row: Record<string, unknown>): BriefSnapshot | null {
+  const receipt = (row.meta as { scanReceipt?: unknown } | null)?.scanReceipt;
   const candidate: BriefSnapshot = {
+    scanReceipt: isScanReceipt(receipt) ? receipt : undefined,
     id: typeof row.id === "string" ? row.id : undefined,
     briefDate: String(row.brief_date ?? ""),
     origin: String(row.origin ?? "") as BriefSnapshot["origin"],
     heroHighlight: row.hero_highlight as BriefSnapshot["heroHighlight"],
-    trendSeries: Array.isArray(row.trend_series) ? (row.trend_series as BriefSnapshot["trendSeries"]) : [],
+    trendSeries: Array.isArray(row.trend_series)
+      ? (row.trend_series as BriefSnapshot["trendSeries"])
+      : [],
     newsHighlights: Array.isArray(row.news_highlights)
       ? (row.news_highlights as BriefSnapshot["newsHighlights"])
       : [],
-    suggestions: Array.isArray(row.suggestions) ? (row.suggestions as BriefSnapshot["suggestions"]) : [],
+    suggestions: Array.isArray(row.suggestions)
+      ? (row.suggestions as BriefSnapshot["suggestions"])
+      : [],
     generatedAt:
       typeof row.updated_at === "string"
         ? row.updated_at
@@ -126,7 +133,7 @@ export async function upsertBriefSnapshot(
         trend_series: snapshot.trendSeries,
         news_highlights: snapshot.newsHighlights,
         suggestions: snapshot.suggestions,
-        meta: { ...meta, generatedAt: snapshot.generatedAt },
+        meta: { ...meta, scanReceipt: snapshot.scanReceipt, generatedAt: snapshot.generatedAt },
       },
       { onConflict: "workspace_id,brief_date" },
     )
@@ -223,9 +230,7 @@ export async function updateWorkspaceTodoStatus(
     .from("workspace_todos")
     .update({
       status,
-      ...(feedbackNote !== undefined
-        ? { feedback_note: feedbackNote.trim().slice(0, 500) }
-        : {}),
+      ...(feedbackNote !== undefined ? { feedback_note: feedbackNote.trim().slice(0, 500) } : {}),
       completed_at: status === "done" ? new Date().toISOString() : null,
     })
     .eq("id", todoId.trim())
@@ -346,7 +351,8 @@ export async function appendRailConversationMessage(input: {
     )
     .select("id")
     .single();
-  if (convErr || !conv) throw new Error(`rail conversation upsert: ${convErr?.message ?? "failed"}`);
+  if (convErr || !conv)
+    throw new Error(`rail conversation upsert: ${convErr?.message ?? "failed"}`);
 
   const convId = String((conv as { id: string }).id);
   const idempotencyKey =
@@ -411,18 +417,16 @@ export async function checkAndRecordWriteIdempotency<T extends Record<string, un
     throw new Error("idempotency result rejected: secret payload");
   }
 
-  const { error: writeErr } = await supabaseAdmin()
-    .from("rail_write_idempotency")
-    .upsert(
-      {
-        workspace_id: ws,
-        idempotency_key: key,
-        action_name: actionName,
-        account_id: accountId,
-        result,
-      },
-      { onConflict: "workspace_id,idempotency_key" },
-    );
+  const { error: writeErr } = await supabaseAdmin().from("rail_write_idempotency").upsert(
+    {
+      workspace_id: ws,
+      idempotency_key: key,
+      action_name: actionName,
+      account_id: accountId,
+      result,
+    },
+    { onConflict: "workspace_id,idempotency_key" },
+  );
   if (writeErr && !isMissingRelation(writeErr)) {
     throw new Error(`idempotency write: ${writeErr.message}`);
   }

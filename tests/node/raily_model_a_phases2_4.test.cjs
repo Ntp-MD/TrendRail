@@ -437,6 +437,178 @@ test("Cron collect & brief routes enforce CRON_SECRET and run batched without to
   }
 });
 
+test("scheduled collection and brief preserve a baseline, a quiet repeat, and an updated offer", async () => {
+  const previousSecret = process.env.CRON_SECRET;
+  process.env.CRON_SECRET = "local-fixture";
+  const rows = new Map();
+  const todos = [];
+  let day, price;
+  const profile = { business_name: "Cafe Z", products: "coffee", audience: "local buyers", goals: "watch prices" };
+  function table(name) {
+    const filters = {};
+    const query = {
+      select() { return this; }, update() { return this; },
+      eq(key, value) { filters[key] = value; return this; },
+      gte(key, value) { filters.since = value; return this; },
+      lt(key, value) { filters.before = value; return this; },
+      order() { return this; },
+      async limit() {
+        assert.equal(filters.workspace_id, "local");
+        return { data: [...rows.values()].filter(row => row.brief_date >= filters.since && row.brief_date < filters.before).reverse() };
+      },
+      async maybeSingle() {
+        if (name === "workspaces") return { data: { last_active_at: new Date().toISOString() } };
+        if (name === "ai_outputs") return { data: { payload: profile } };
+        return { data: rows.get(filters.brief_date) };
+      },
+      async upsert(value) {
+        if (name === "workspace_todos") { todos.push(value); return {}; }
+        assert.equal(name, "workspace_brief_snapshots");
+        rows.set(day, value);
+        return {};
+      },
+    };
+    // The store selects the persisted id after upsert.
+    if (name === "workspace_brief_snapshots") query.upsert = value => {
+      rows.set(day, value);
+      return { select: () => ({ maybeSingle: async () => ({ data: { id: "snapshot" } }) }) };
+    };
+    return query;
+  }
+  const mocks = {
+    "@/lib/variant": { appVariant: () => "prod" },
+    "@/lib/supabase/server": { supabaseAdmin: () => ({
+      from: table, rpc: async () => ({ data: [{ run_day: day, workspace_id: "local" }] }),
+    }) },
+    "@/lib/workspaces/scoped": {},
+    "@/lib/ai/quota": { reserveBucketQuota: async () => ({ allowed: true }), refundBucketQuota: async () => ({}) },
+    "@/lib/ai/adapters/server": { callServerLlm: async () => ({ ok: false }) },
+    "@/lib/collect/sources": {
+      collectGnews: async () => ({ items: [{ title: "Starter offer", body: price, url: "https://example.org/offer", source: "gnews", published: day }], errors: [] }),
+      collectYoutube: async q => ({ items: q === "ราคาทอง" ? [{ url: "https://example.org/control" }] : [], errors: [] }),
+    },
+  };
+  try {
+    const collect = loadTsx(path.join(WEB, "app/api/cron/daily-monitor/collect/route.ts"), mocks);
+    const brief = loadTsx(path.join(WEB, "app/api/cron/daily-monitor/brief/route.ts"), mocks);
+    const request = new Request("https://example.org", { headers: { authorization: "Bearer local-fixture" } });
+    for (const [date, amount, kept, tag] of [
+      ["2026-12-01", "THB 990", 1, "NEW"],
+      ["2026-12-02", "THB 990", 0, "ALREADY_COVERED"],
+      ["2026-12-03", "THB 790", 1, "UPDATED"],
+    ]) {
+      day = date; price = amount;
+      const before = todos.length;
+      assert.deepEqual((await (await collect.GET(request)).json()).outcomes, ["done:" + kept]);
+      assert.deepEqual((await (await brief.GET(request)).json()).outcomes, ["done:fallback"]);
+      const snapshot = rows.get(day);
+      assert.equal(snapshot.meta.scanReceipt.kept, kept);
+      assert.equal(snapshot.meta.scanReceipt.runMode, tag === "NEW" ? "baseline" : "delta");
+      assert.equal(snapshot.meta.dailyObservations[0].deltaTag, tag);
+      assert.equal(snapshot.news_highlights.length, kept);
+      if (!kept) {
+        assert.equal(todos.length, before);
+        assert.match(snapshot.hero_highlight.summary, /เคยรายงาน/);
+      }
+    }
+  } finally {
+    if (previousSecret === undefined) delete process.env.CRON_SECRET;
+    else process.env.CRON_SECRET = previousSecret;
+  }
+});
+
+test("daily comparison keeps changed facts and suppresses tracking links and exact syndication", () => {
+  const { classifyDailySignals } = loadTsx(path.join(WEB, "lib/lead/daily-delta.ts"));
+  const observation = { title: "Starter plan", summary: "THB 990/month", category: "market", sourceLabel: "Google News", url: "https://example.org/prices" };
+  const newPrice = { ...observation, summary: "THB 790/month" };
+  const recent = [{ meta: { dailyObservations: [newPrice] } }, { news_highlights: [observation] }];
+  const [duplicate, reprint, reversal, first] = classifyDailySignals([
+    { ...newPrice, url: newPrice.url + "?utm_source=news" },
+    { ...newPrice, url: "https://other.example/copy" },
+    observation,
+    { ...observation, title: "New product", url: "https://example.org/new" },
+  ], recent);
+  assert.deepEqual([duplicate, reprint, reversal, first].map(row => row.deltaTag),
+    ["ALREADY_COVERED", "ALREADY_COVERED", "UPDATED", "NEW"]);
+});
+
+test("verified empty and failed scans produce distinct briefs without invented tasks", async () => {
+  const persona = { businessName: "Acme", products: "Coffee", competitors: [], watchTopics: [] };
+  const item = { url: "https://example.org/control", title: "Control item" };
+  for (const online of [true, false]) {
+    let probes = 0;
+    const provider = async query => {
+      if (query === "ราคาทอง") {
+        probes++;
+        return { items: online ? [item] : [], errors: [] };
+      }
+      return { items: [], errors: [] };
+    };
+    const monitor = loadTsx(path.join(WEB, "lib/lead/monitor.ts"), {
+      "@/lib/collect/sources": { collectGnews: provider, collectYoutube: provider },
+      "@/lib/ai/quota": {}, "@/lib/ai/adapters/server": {},
+    });
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const collected = await monitor.collectPublicSignalsForPersona(persona);
+      assert.equal(collected.scanReceipt.sources.YouTube, online ? "ok_empty" : "blocked_or_error");
+      assert.equal(collected.signals.length, 0);
+      const brief = await monitor.synthesizeBriefSnapshot({ ...collected, publicPersona: persona, origin: "cron" });
+      assert.match(brief.snapshot.heroHighlight.headline, online ? /ไม่พบรายการใหม่/ : /ยังไม่พอสรุป/);
+      assert.deepEqual(brief.suggestedTodos, []);
+    }
+    assert.equal(probes, 2, "one shared control per source, never persisted as business evidence");
+  }
+});
+
+test("the item cap preserves source failures and synthesis rejects invented citations", async () => {
+  const persona = { businessName: "Acme", products: "coffee", competitors: [], watchTopics: [] };
+  const items = Array.from({ length: 12 }, (_, i) => ({
+    title: "Reported change " + i, body: "Evidence", keyword: "coffee", source: "gnews",
+    url: "https://example.org/item/" + i, published: "2026-12-03",
+  }));
+  let sourceUrl = items[0].url;
+  let relatedUrls = [sourceUrl];
+  let taskUrls = [sourceUrl];
+  let refunds = 0;
+  const monitor = loadTsx(path.join(WEB, "lib/lead/monitor.ts"), {
+    "@/lib/collect/sources": {
+      collectGnews: async () => ({ items, errors: [] }),
+      collectYoutube: async () => { throw Error("unavailable"); },
+    },
+    "@/lib/ai/quota": {
+      reserveBucketQuota: async () => ({ allowed: true }),
+      refundBucketQuota: async () => { refunds++; },
+    },
+    "@/lib/ai/adapters/server": {
+      callServerLlm: async () => ({ ok: true, text: JSON.stringify({
+        heroHighlight: { headline: "Test", summary: "Evidence", signalKind: "trend", followUpPrompt: "What next?", sourceUrl, sourceLabel: "Made up" },
+        suggestions: [{ id: "x", title: "Review", horizon: "watch", rationale: "Evidence", relatedUrls }],
+        todos: [{ title: "Read the announcement", rationale: "Check the offer dates", priority: "medium", evidenceUrls: taskUrls }],
+      }) }),
+    },
+  });
+  const collected = await monitor.collectPublicSignalsForPersona(persona);
+  assert.equal(collected.scanReceipt.kept, 12);
+  assert.equal(collected.scanReceipt.sources.YouTube, "blocked_or_error");
+  assert.ok(collected.errors.length > 0);
+  const input = { ...collected, publicPersona: persona, origin: "cron", useLlm: true, workspaceId: "ws", quotaBucket: "cron" };
+  const grounded = await monitor.synthesizeBriefSnapshot(input);
+  assert.equal(grounded.usedLlm, true);
+  assert.equal(grounded.snapshot.heroHighlight.sourceLabel, "Google News");
+  assert.deepEqual(grounded.suggestedTodos[0].evidenceUrls, [sourceUrl]);
+  relatedUrls = ["https://example.org/invented"];
+  assert.equal((await monitor.synthesizeBriefSnapshot(input)).usedLlm, false);
+  relatedUrls = [sourceUrl];
+  taskUrls = ["https://example.org/invented-task"];
+  const rejected = await monitor.synthesizeBriefSnapshot(input);
+  assert.equal(rejected.usedLlm, false);
+  assert.deepEqual(rejected.suggestedTodos[0].evidenceUrls, [sourceUrl]);
+  taskUrls = [sourceUrl];
+  sourceUrl = items[10].url; // Collected, but outside the model's eight supplied sources.
+  assert.equal((await monitor.synthesizeBriefSnapshot(input)).usedLlm, false);
+  assert.equal(refunds, 3);
+});
+
 test("LeadStudio renders TH/EN onboarding & ready states cleanly with zero inline styles", () => {
   const React = require("react");
   const { renderToStaticMarkup } = require("react-dom/server");
@@ -462,8 +634,11 @@ test("LeadStudio renders TH/EN onboarding & ready states cleanly with zero inlin
             goals: "Grow leads",
           },
           personaReadiness,
-          initialBrief: MOCK_BRIEF_SNAPSHOT,
-          initialTodos: MOCK_WORKSPACE_TODOS,
+          initialBrief: {
+            ...MOCK_BRIEF_SNAPSHOT,
+            suggestions: MOCK_BRIEF_SNAPSHOT.suggestions.map((s) => ({ ...s, relatedUrls: ["https://example.org/notice"] })),
+          },
+          initialTodos: MOCK_WORKSPACE_TODOS.map((t) => ({ ...t, evidenceUrls: ["https://example.org/offer"] })),
           initialHistory: {
             conversationId: "mock-conv",
             mode: personaReadiness === "ready" ? "lead" : "onboarding",
@@ -477,8 +652,11 @@ test("LeadStudio renders TH/EN onboarding & ready states cleanly with zero inlin
       );
       assert.doesNotMatch(html, /\sstyle="/);
       assert.match(html, /ITOPPLUS/);
+      assert.match(html, /href="https:\/\/example\.org\/offer"/);
+      assert.match(html, /href="https:\/\/example\.org\/notice"/);
       assert.match(html, /Chat 3\/150/);
       assert.match(html, /Monitor 4\/60/);
+      assert.match(html, lang === "th" ? /Google News · พบรายการ/ : /Google News · found items/);
       if (personaReadiness === "missing") {
         assert.match(html, /onboarding|Business|ธุรกิจ/i);
       }

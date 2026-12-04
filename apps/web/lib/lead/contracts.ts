@@ -151,6 +151,7 @@ export type BriefTrendPoint = {
 };
 
 export type BriefNewsHighlight = {
+  deltaTag?: "NEW" | "UPDATED";
   id: string;
   title: string;
   summary: string;
@@ -168,7 +169,45 @@ export type BriefSuggestion = {
   relatedUrls?: string[];
 };
 
+export const MONITOR_SOURCES = ["Google News", "YouTube"] as const;
+export type MonitorSource = (typeof MONITOR_SOURCES)[number];
+export type SourceCheck =
+  | "ok_with_items"
+  | "ok_empty"
+  | "degraded_partial"
+  | "blocked_or_error"
+  | "skipped_unconfigured";
+export type ScanReceipt = {
+  runMode?: "baseline" | "delta";
+  previouslyCovered?: number;
+  sources: Record<MonitorSource, SourceCheck>;
+  kept: number;
+};
+
+export function isScanReceipt(value: unknown): value is ScanReceipt {
+  if (!value || typeof value !== "object") return false;
+  const { sources, kept, runMode, previouslyCovered } = value as Partial<ScanReceipt>;
+  const statuses: SourceCheck[] = [
+    "ok_with_items",
+    "ok_empty",
+    "degraded_partial",
+    "blocked_or_error",
+    "skipped_unconfigured",
+  ];
+  return (
+    (runMode === undefined || runMode === "baseline" || runMode === "delta") &&
+    (previouslyCovered === undefined ||
+      (Number.isSafeInteger(previouslyCovered) && previouslyCovered >= 0)) &&
+    typeof kept === "number" &&
+    Number.isSafeInteger(kept) &&
+    kept >= 0 &&
+    !!sources &&
+    MONITOR_SOURCES.every((source) => statuses.includes(sources[source]))
+  );
+}
+
 export type BriefSnapshot = {
+  scanReceipt?: ScanReceipt;
   id?: string;
   briefDate: string;
   origin: BriefOrigin;
@@ -196,6 +235,12 @@ export function isBriefSnapshot(value: unknown): value is BriefSnapshot {
   }
   const hero = r.heroHighlight as Record<string, unknown>;
   if (
+    hero.sourceUrl !== undefined &&
+    (!nonEmpty(hero.sourceUrl) || !isSafeQuickLinkUrl(hero.sourceUrl))
+  )
+    return false;
+  if (r.scanReceipt !== undefined && !isScanReceipt(r.scanReceipt)) return false;
+  if (
     !nonEmpty(hero.headline) ||
     !nonEmpty(hero.summary) ||
     !["opportunity", "competitor", "trend"].includes(String(hero.signalKind)) ||
@@ -203,7 +248,11 @@ export function isBriefSnapshot(value: unknown): value is BriefSnapshot {
   ) {
     return false;
   }
-  if (!Array.isArray(r.trendSeries) || !Array.isArray(r.newsHighlights) || !Array.isArray(r.suggestions)) {
+  if (
+    !Array.isArray(r.trendSeries) ||
+    !Array.isArray(r.newsHighlights) ||
+    !Array.isArray(r.suggestions)
+  ) {
     return false;
   }
   for (const pt of r.trendSeries) {
@@ -237,6 +286,12 @@ export function isBriefSnapshot(value: unknown): value is BriefSnapshot {
   for (const sug of r.suggestions) {
     if (!sug || typeof sug !== "object") return false;
     const s = sug as Record<string, unknown>;
+    if (
+      s.relatedUrls !== undefined &&
+      (!Array.isArray(s.relatedUrls) ||
+        !s.relatedUrls.every((url) => nonEmpty(url) && isSafeQuickLinkUrl(url)))
+    )
+      return false;
     if (
       !nonEmpty(s.id) ||
       !nonEmpty(s.title) ||
@@ -390,10 +445,10 @@ const QUICK_LINK_TEMPLATES: Record<PersonaAuthChannelKind, QuickLinkTemplate> = 
     labelTh: "เปิดหน้าร้าน Marketplace",
     labelEn: "Open Marketplace Page",
     defaultReasonTh: "ราคาและสต็อกบางร้านบนมาร์เก็ตเพลสต้องดูบนหน้าเว็บหรือหลังบ้านผู้ขาย",
-    defaultReasonEn: "Inspect live marketplace pricing and seller details directly on the platform.",
+    defaultReasonEn:
+      "Inspect live marketplace pricing and seller details directly on the platform.",
     requiresAuth: true,
-    buildUrl: (_q, custom) =>
-      custom && isSafeQuickLinkUrl(custom) ? custom.trim() : null,
+    buildUrl: (_q, custom) => (custom && isSafeQuickLinkUrl(custom) ? custom.trim() : null),
   },
   other: {
     labelTh: "เปิดช่องทางอ้างอิงเพิ่มเติม",
@@ -401,8 +456,7 @@ const QUICK_LINK_TEMPLATES: Record<PersonaAuthChannelKind, QuickLinkTemplate> = 
     defaultReasonTh: "ช่องทางนี้ต้องเปิดดูหรือยืนยันตัวตนเพิ่มบนเว็บต้นทาง",
     defaultReasonEn: "Open the external link directly to inspect gated or live details.",
     requiresAuth: true,
-    buildUrl: (_q, custom) =>
-      custom && isSafeQuickLinkUrl(custom) ? custom.trim() : null,
+    buildUrl: (_q, custom) => (custom && isSafeQuickLinkUrl(custom) ? custom.trim() : null),
   },
 };
 
@@ -420,7 +474,14 @@ export function buildAuthQuickLink(input: {
   const url = template.buildUrl(query, input.url);
   if (!url || !isSafeQuickLinkUrl(url)) return null;
   return {
-    id: `qlink:${input.channelKind}:${query ? query.toLowerCase().replace(/[^a-z0-9\u0E00-\u0E7F]+/gi, "-").slice(0, 32) : "default"}`,
+    id: `qlink:${input.channelKind}:${
+      query
+        ? query
+            .toLowerCase()
+            .replace(/[^a-z0-9\u0E00-\u0E7F]+/gi, "-")
+            .slice(0, 32)
+        : "default"
+    }`,
     channelKind: input.channelKind,
     labelTh: query ? `${template.labelTh}: ${query}` : template.labelTh,
     labelEn: query ? `${template.labelEn}: ${query}` : template.labelEn,
@@ -485,7 +546,10 @@ function stripJsonFence(text: string): string {
   return fenced ? fenced[1].trim() : trimmed;
 }
 
-function validateActionPayload(action: RailWriteActionName, payload: Record<string, unknown>): string | null {
+function validateActionPayload(
+  action: RailWriteActionName,
+  payload: Record<string, unknown>,
+): string | null {
   switch (action) {
     case "upsert_business_persona": {
       const hasContent = PERSONA_WRITE_KEYS.some((key) => {
@@ -494,7 +558,9 @@ function validateActionPayload(action: RailWriteActionName, payload: Record<stri
         if (Array.isArray(val)) return val.length > 0;
         return false;
       });
-      return hasContent ? null : "upsert_business_persona requires at least one non-empty persona field";
+      return hasContent
+        ? null
+        : "upsert_business_persona requires at least one non-empty persona field";
     }
     case "add_competitor":
       return nonEmpty(payload.name) && payload.name.trim().length <= 120

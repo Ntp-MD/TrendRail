@@ -128,7 +128,8 @@ export async function executeRailWriteAction(
               : existing?.auth_channels
                 ? { auth_channels: existing.auth_channels }
                 : {}),
-            internal_notes: optStr(payload.internal_notes, 1000) ?? existing?.internal_notes ?? null,
+            internal_notes:
+              optStr(payload.internal_notes, 1000) ?? existing?.internal_notes ?? null,
             persona_status:
               payload.persona_status === "draft" || payload.persona_status === "confirmed"
                 ? payload.persona_status
@@ -140,7 +141,11 @@ export async function executeRailWriteAction(
               : (existing?.onboarding_completed_at ?? null),
           };
           if (!isBusinessProfile(merged)) {
-            return { ok: false, code: "invalid_payload", error: "Business persona missing required fields" };
+            return {
+              ok: false,
+              code: "invalid_payload",
+              error: "Business persona missing required fields",
+            };
           }
           await saveBusinessProfile(merged);
 
@@ -156,7 +161,9 @@ export async function executeRailWriteAction(
 
         case "add_competitor": {
           const urls = Array.isArray(payload.urls)
-            ? payload.urls.filter((u): u is string => typeof u === "string" && isSafeQuickLinkUrl(u))
+            ? payload.urls.filter(
+                (u): u is string => typeof u === "string" && isSafeQuickLinkUrl(u),
+              )
             : [];
           const record = await addCompetitor({
             name: String(payload.name).trim().slice(0, 120),
@@ -196,7 +203,9 @@ export async function executeRailWriteAction(
         case "trigger_initial_monitor": {
           const profile = await getBusinessProfile();
           const topics = Array.isArray(payload.topics)
-            ? payload.topics.filter((t): t is string => typeof t === "string" && t.trim().length > 0)
+            ? payload.topics.filter(
+                (t): t is string => typeof t === "string" && t.trim().length > 0,
+              )
             : [];
           const publicPersona = extractPublicPersonaContext(profile) ?? {
             businessName: profile?.business_name || "ธุรกิจของคุณ",
@@ -208,14 +217,18 @@ export async function executeRailWriteAction(
             watchTopics: topics,
             websiteUrl: null,
           };
-          const { signals, errors } = await collectPublicSignalsForPersona(publicPersona, {
-            maxTopics: 2,
-            maxAgeDays: 7,
-            timeoutMs: 9_000,
-          });
+          const { signals, errors, scanReceipt } = await collectPublicSignalsForPersona(
+            publicPersona,
+            {
+              maxTopics: 2,
+              maxAgeDays: 7,
+              timeoutMs: 9_000,
+            },
+          );
           const { snapshot, suggestedTodos } = await synthesizeBriefSnapshot({
             publicPersona,
             signals,
+            scanReceipt,
             origin: "onboarding",
             useLlm: false,
           });
@@ -251,7 +264,10 @@ export async function executeRailWriteAction(
           }
           const existing = await getBusinessProfile();
           if (existing) {
-            const nextNotes = [existing.internal_notes, note].filter(Boolean).join("\n").slice(0, 1000);
+            const nextNotes = [existing.internal_notes, note]
+              .filter(Boolean)
+              .join("\n")
+              .slice(0, 1000);
             await saveBusinessProfile({ ...existing, internal_notes: nextNotes });
           }
           await writeRailMemory({

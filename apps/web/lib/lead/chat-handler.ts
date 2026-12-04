@@ -172,10 +172,10 @@ export function createLeadChatPostHandler(overrides: Partial<LeadChatDeps> = {})
         lang === "th"
           ? uncertain
             ? "เรื่องนี้เชื่อมต่อกับข้อมูลหลังบ้าน/โฆษณาที่ต้องล็อกอินดูบนแพลตฟอร์มโดยตรง ผมแนบ Quick Link ไว้ให้กดเช็กต่อด้านล่าง พร้อมสรุปเทียบกับ Business Persona ของคุณครับ"
-            : `จากบริบทของ ${MOCK_BUSINESS_PROFILE.business_name} ช่วงนี้แนะนำโฟกัสข้อเสนอทดลองระยะสั้นสำหรับกลุ่ม SME เพื่อชนโปรรายปีของคู่แข่ง และเช็กไฮไลต์ข่าวล่าสุดบน Live Brief ฝั่งขวาได้เลยครับ`
+            : MOCK_BRIEF_SNAPSHOT.heroHighlight.summary
           : uncertain
             ? "Part of this check sits behind an authenticated channel. I attached Quick Links below so you can open it directly alongside your Business Persona brief."
-            : `Based on ${MOCK_BUSINESS_PROFILE.business_name}'s context, focus this week on a short trial offer for SMEs and review the top highlights in the Live Brief board.`;
+            : "The sample competitor added a morning pickup window. Count how often customers leave your queue before piloting advance orders.";
 
       return NextResponse.json({
         ok: true,
