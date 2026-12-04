@@ -599,7 +599,8 @@
     .col-metric, .col-link, .col-actions { display: none; }
     .row-metric-inline { display: inline; }
     .row-actions-row { display: table-row; }
-    .row-actions-row .row-actions { flex-wrap: wrap; }
+    .row-actions { flex-wrap: wrap; }
+    .btn { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
     .cookie-head { flex: 1 1 200px; }
     .cookie-actions { width: 100%; justify-content: flex-end; }
   }

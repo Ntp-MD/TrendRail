@@ -73,6 +73,11 @@ def run(base: str, out: Path) -> list[str]:
                     errors.append(f"{path}: expected '{expect_text}' in page")
                 name = re.sub(r"[^a-zA-Z0-9_-]+", "-", path.strip("/")).strip("-") or "root"
                 page.screenshot(caret="initial", path=str(out / f"{name}.png"), full_page=True)
+                page.set_viewport_size({"width": 320, "height": 568})
+                main = page.locator("main")
+                if main.evaluate("el => el.scrollWidth > el.clientWidth + 1"):
+                    errors.append(f"{path}: dashboard overflows at 320px")
+                page.set_viewport_size({"width": 1440, "height": 900})
                 print(f"ok {path}")
             except Exception as exc:  # noqa: BLE001
                 errors.append(f"{path}: {exc}")
@@ -80,41 +85,69 @@ def run(base: str, out: Path) -> list[str]:
         try:
             page.goto(base + "/live", wait_until="domcontentloaded")
             page.locator(".rail-launcher").wait_for(state="visible", timeout=10_000)
-            page.wait_for_timeout(800)
-            for _ in range(4):
-                if page.locator(".rail-panel").is_visible():
-                    break
-                page.locator(".rail-launcher").click()
-                page.wait_for_timeout(900)
-            page.locator(".rail-panel").wait_for(state="visible", timeout=5_000)
+            for width, height in [(320, 568), (390, 844), (1024, 600), (1280, 720), (1440, 900)]:
+                page.set_viewport_size({"width": width, "height": height})
+                page.evaluate("window.scrollTo(0, document.documentElement.scrollHeight)")
+                assert page.evaluate("window.scrollY > 0"), f"page did not scroll at {width}px"
+                for selector in (".cookie-more", ".cookie-accept"):
+                    assert page.locator(selector).evaluate("""el => {
+                        const {x, y, width, height} = el.getBoundingClientRect();
+                        return el.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+                    }"""), f"cookie notice control {selector} is obstructed at {width}px"
+                if width >= 1024:
+                    sidebar = page.locator(".sidebar").bounding_box()
+                    assert sidebar and abs(sidebar["y"]) <= 1 and sidebar["height"] <= height + 1
+                    footer = page.locator(".sidebar-footer").bounding_box()
+                    assert footer and footer["y"] + footer["height"] <= height + 1
+                    left = page.locator(".topbar-left")
+                    assert left.evaluate("el => el.scrollWidth <= el.clientWidth + 1")
+                page.evaluate("window.scrollTo(0, 550)")
+                launcher = page.locator(".rail-launcher")
+                launcher.click()
+                panel = page.locator("#raily:popover-open")
+                panel.wait_for()
+                bounds = panel.bounding_box()
+                assert bounds and 0 <= bounds["x"] and bounds["x"] + bounds["width"] <= width
+                assert 0 <= bounds["y"] and bounds["y"] + bounds["height"] <= height
+                assert panel.evaluate("el => el.scrollWidth <= el.clientWidth + 1")
+                assert page.locator(".main").evaluate("el => el.scrollWidth <= el.clientWidth + 1")
+                if width in (390, 1440):
+                    page.screenshot(caret="initial", path=str(out / f"raily-{width}.png"))
+                page.keyboard.press("Escape")
+                panel.wait_for(state="hidden")
+            launcher.click()
+            panel.get_by_role("button", name="Product help").click()
+            page.locator(".rail-panel .rail-chip").first.wait_for()
             page.locator(".rail-panel .rail-chip").first.click()
             page.wait_for_timeout(1200)
             if "Raily" not in page.content():
                 errors.append("rail: panel content missing")
             page.screenshot(caret="initial", path=str(out / "rail-chat.png"), full_page=False)
+            page.locator("#rail-panel").get_by_role("button", name="Minimize chat").click()
             print("ok rail panel")
         except Exception as exc:  # noqa: BLE001
             errors.append(f"rail: {exc}")
 
         try:
-            page.goto(base + "/live", wait_until="domcontentloaded")
             page.locator(".lead-studio").wait_for(state="visible", timeout=10_000)
             page.locator(".lead-hero").wait_for(state="visible", timeout=10_000)
             if page.locator(".lead-todo-list").count() == 0:
                 errors.append("lead-studio: todo list missing")
             if page.locator(".lead-qlink-card").count() == 0:
                 errors.append("lead-studio: quick link cards missing")
+            page.locator(".rail-launcher").click()
             before_ai = page.locator(".lead-msg-ai").count()
             page.locator(".lead-prompts .chip").last.click()
             page.locator(".lead-msg-ai").nth(before_ai).wait_for(state="visible")
-            first_todo_btn = page.locator(".lead-todo-item button").first
-            if first_todo_btn.count():
-                first_todo_btn.click()
-                page.wait_for_timeout(200)
             toggle_btn = page.locator(".lead-chat-pane .card-head button").first
             toggle_btn.click()
             page.locator(".lead-onboard-box").wait_for(state="visible", timeout=5_000)
             toggle_btn.click()
+            page.keyboard.press("Escape")
+            first_todo_btn = page.locator(".lead-todo-item button").first
+            if first_todo_btn.count():
+                first_todo_btn.click()
+                page.wait_for_timeout(200)
             print("ok lead studio")
         except Exception as exc:  # noqa: BLE001
             errors.append(f"lead-studio: {exc}")
@@ -163,20 +196,19 @@ def run(base: str, out: Path) -> list[str]:
                 page.goto(base + "/live/" + retired, wait_until="domcontentloaded")
                 if urlsplit(page.url).path != "/live" or urlsplit(page.url).fragment != "raily":
                     errors.append(f"{retired}: did not redirect to Raily")
-                page.locator('#raily[data-mobile-tab="chat"]').wait_for(state="visible", timeout=10_000)
+                page.locator("#raily:popover-open").wait_for(state="visible", timeout=10_000)
             page.goto(base + "/live?days=7", wait_until="domcontentloaded")
-            page.locator("#lead-tab-chat").click()
-            page.locator('#raily[data-mobile-tab="chat"]').wait_for(timeout=10_000)
-            page.locator("#lead-tab-chat").press("ArrowLeft")
-            page.locator('#lead-tab-brief:focus[aria-selected="true"]').wait_for(timeout=10_000)
+            page.get_by_role("button", name="Ask Raily", exact=True).first.click()
+            page.locator("#raily:popover-open").wait_for()
+            page.keyboard.press("Escape")
             page.locator(".mobile-menu-trigger").click()
             page.locator('.mobile-nav a[href*="#raily"]').click()
             page.wait_for_url(re.compile(r"/live\?days=7#raily$"), timeout=10_000)
-            page.locator('#raily[data-mobile-tab="chat"]').wait_for()
-            page.locator("#lead-tab-brief").click()
+            page.locator("#raily:popover-open").wait_for()
+            page.locator("#raily").get_by_role("button", name="Minimize chat").click()
             page.locator(".mobile-menu-trigger").click()
             page.locator('.mobile-nav a[href*="#raily"]').click()
-            page.locator('#raily[data-mobile-tab="chat"]').wait_for()
+            page.locator("#raily:popover-open").wait_for()
             for prompt in ("Analyze the evidence", "Suggest content ideas", "Draft next week"):
                 chip = page.locator("#raily .lead-prompts .chip").filter(has_text=prompt)
                 before = page.locator("#raily .lead-msg-ai").count()

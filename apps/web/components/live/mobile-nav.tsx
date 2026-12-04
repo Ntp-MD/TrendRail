@@ -35,13 +35,16 @@ export function MobileNav({
   writable = true,
   collectionEntry = "sources",
   showMonitor: showMonitorProp = false,
+  canViewQueue,
 }: {
   writable?: boolean;
   collectionEntry?: "profiles" | "sources";
   showMonitor?: boolean;
+  canViewQueue?: boolean;
 }) {
   const contextShowMonitor = useShowMonitor();
   const showMonitor = showMonitorProp || contextShowMonitor;
+  const showQueue = canViewQueue ?? writable;
   const t = useT();
   const path = useDashboardPath();
   const search = useSearchParams();
@@ -94,9 +97,10 @@ export function MobileNav({
     path === "/live/settings" && (resolvedSection === "profiles" || resolvedSection === "jobs");
   const settingsActive = path === "/live/settings" && !collectionSectionActive;
   const collectionItems = writable
-    ? collectionEntry === "profiles"
-      ? [PROFILES, SOURCES, JOBS]
-      : [SOURCES, PROFILES, JOBS]
+    ? (collectionEntry === "profiles"
+        ? [PROFILES, SOURCES, JOBS]
+        : [SOURCES, PROFILES, JOBS]
+      ).filter((item) => item !== JOBS || showQueue)
     : [SOURCES];
   const collectionCurrent = (href: string): boolean =>
     href === SOURCES.href

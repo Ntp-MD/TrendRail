@@ -102,9 +102,11 @@ test("layout resolves computed progress before paint and passes it to the dialog
   assert.match(src, /getStartProgress\(value\.items > 0\)/);
   assert.match(src, /<GetStartedButton progress=\{startProgress\} \/>/);
   assert.match(
-      src,
-      /<Sidebar\s+counts=\{counts\}\s+writable=\{showManagementLinks\}\s+\/>/,
-    );
+    src,
+    /<Sidebar\s+counts=\{counts\}\s+writable=\{showManagementLinks\}\s+canViewQueue=\{canViewQueue\}\s+\/>/,
+  );
+  assert.match(src, /const canViewQueue/);
+  assert.match(src, /writable && canViewQueue/);
   assert.doesNotMatch(src, /ShellGetStarted/);
 });
 

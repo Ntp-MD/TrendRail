@@ -141,13 +141,18 @@ export function Sidebar({
   counts,
   writable = true,
   showMonitor: showMonitorProp = false,
+  canViewQueue,
 }: {
   counts: { items: number; sources: number; archive: number; ads: number };
   writable?: boolean;
   showMonitor?: boolean;
+  canViewQueue?: boolean;
 }) {
   const contextShowMonitor = useShowMonitor();
   const showMonitor = showMonitorProp || contextShowMonitor;
+  // Queue discovery follows collect.run, not deployment variant. Defaults to
+  // writable so older callers and unit tests keep working.
+  const showQueue = canViewQueue ?? writable;
   const t = useT();
   const lang = useLang();
   const path = useDashboardPath();
@@ -209,7 +214,9 @@ export function Sidebar({
             </div>
             <div className="stack stack-xs">
               <span className="nav-label">{t("คอลเลกชัน")}</span>
-              {COLLECTION.map((item) => (
+              {COLLECTION.filter((item) =>
+                item.href === "/live/settings?section=jobs" ? showQueue : true,
+              ).map((item) => (
                 <NavLink
                   key={item.href}
                   item={item}

@@ -61,10 +61,12 @@ export function SettingsNav({
   activeSection,
   showDevices,
   lang,
+  canViewJobs = true,
 }: {
   activeSection: SettingsSection | null;
   showDevices: boolean;
   lang: "th" | "en";
+  canViewJobs?: boolean;
 }) {
   return (
     <nav className="settings-nav" aria-label={tr(lang, "ส่วนของ Settings")}>
@@ -85,7 +87,10 @@ export function SettingsNav({
         {tr(lang, "ทั้งหมด")}
       </Link>
       {GROUPS.map((group) => {
-        const visible = group.sections.filter((section) => showDevices || section !== "devices");
+        const visible = group.sections.filter(
+          (section) =>
+            (showDevices || section !== "devices") && (canViewJobs || section !== "jobs"),
+        );
         if (!visible.length) return null;
         return (
           <div className="settings-nav-group" key={group.label}>

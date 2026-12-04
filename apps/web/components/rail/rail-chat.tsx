@@ -303,6 +303,7 @@ export function RailChat({ variant }: { variant: "prod" | "mockup" | "live" }) {
   const lang = useLang();
   const pathname = usePathname();
   const hidden = railIsHiddenPath(pathname);
+  const overview = pathname === "/live" || pathname === "/";
 
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState<RailMessage[]>([]);
@@ -633,6 +634,22 @@ export function RailChat({ variant }: { variant: "prod" | "mockup" | "live" }) {
     setOpen(false);
     requestAnimationFrame(() => launcherRef.current?.focus());
   }, []);
+
+  useEffect(() => {
+    if (!overview || variant === "live") return;
+    const openHelp = () => {
+      setOpen(true);
+      setUnread(false);
+      void refreshSession();
+    };
+    const hideHelp = () => setOpen(false);
+    window.addEventListener("raily:support", openHelp);
+    window.addEventListener("raily:open", hideHelp);
+    return () => {
+      window.removeEventListener("raily:support", openHelp);
+      window.removeEventListener("raily:open", hideHelp);
+    };
+  }, [overview, variant, refreshSession]);
 
   const scrollToBottom = useCallback(() => {
     const node = scrollRef.current;
@@ -1417,7 +1434,8 @@ export function RailChat({ variant }: { variant: "prod" | "mockup" | "live" }) {
     [draft, submitPrompt],
   );
 
-  if (hidden || variant === "live") return null;
+  if (hidden || (variant === "live" && !overview)) return null;
+  const opensBusinessChat = overview && !open;
 
   const sessionLabel = demo
     ? demoMode === "member"
@@ -1433,41 +1451,42 @@ export function RailChat({ variant }: { variant: "prod" | "mockup" | "live" }) {
   const linkActions = lastAssistant?.actions?.filter((action) => action.kind !== "follow_up") ?? [];
   const showGreeting = messages.length === 0;
 
+  const launcher = (
+    <button
+      ref={launcherRef}
+      type="button"
+      className="rail-launcher"
+      popoverTarget={opensBusinessChat ? "raily" : undefined}
+      aria-expanded={opensBusinessChat ? undefined : open}
+      aria-controls={opensBusinessChat ? "raily" : "rail-panel"}
+      aria-label={t("เปิดแชตกับ Raily ผู้ช่วย AI")}
+      onClick={() => {
+        if (opensBusinessChat) return;
+        if (open) closePanel();
+        else {
+          setOpen(true);
+          setUnread(false);
+          if (!demo) void refreshSession();
+        }
+      }}
+    >
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+        <path d="M21 11.5a8.5 8.5 0 0 1-12.4 7.5L3 21l2-5.6A8.5 8.5 0 1 1 21 11.5z" />
+      </svg>
+      <span className="rail-launcher-label">Raily</span>
+      {unread ? (
+        <>
+          <span className="rail-launcher-dot" aria-hidden="true" />
+          <span className="visually-hidden">{t("มีคำตอบใหม่")}</span>
+        </>
+      ) : null}
+    </button>
+  );
+  if (variant === "live") return <div className="rail-widget">{launcher}</div>;
+
   return (
     <div className="rail-widget">
-      <button
-        ref={launcherRef}
-        type="button"
-        className="rail-launcher"
-        aria-expanded={open}
-        aria-controls="rail-panel"
-        aria-label={t("เปิดแชตกับ Raily ผู้ช่วย AI")}
-        onClick={() => {
-          if (open) closePanel();
-          else {
-            setOpen(true);
-            setUnread(false);
-            if (!demo) void refreshSession();
-          }
-        }}
-      >
-        <svg
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          aria-hidden="true"
-        >
-          <path d="M21 11.5a8.5 8.5 0 0 1-12.4 7.5L3 21l2-5.6A8.5 8.5 0 1 1 21 11.5z" />
-        </svg>
-        <span className="rail-launcher-label">Raily</span>
-        {unread ? (
-          <>
-            <span className="rail-launcher-dot" aria-hidden="true" />
-            <span className="visually-hidden">{t("มีคำตอบใหม่")}</span>
-          </>
-        ) : null}
-      </button>
+      {launcher}
 
       <section
         id="rail-panel"

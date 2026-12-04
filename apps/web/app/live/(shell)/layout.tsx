@@ -85,6 +85,9 @@ export default async function LiveLayout({ children }: { children: ReactNode }) 
     !workspaceContext.enabled ||
     workspaceContext.workspace?.isOwner === true ||
     collectionPermissions.includes("collect.run");
+  // Queue is owner-only discovery: viewers (items.view) never see jobs nav, chip, or toast.
+  // Root cause was gating on deployment variant (prod) instead of capability (collect.run).
+  const canViewQueue = variant === "mockup" || (writable && allowCancel);
   // Changing account or workspace drops the previous scope's job and pending requests.
   const jobKey = `${variant}|${workspaceContext.accountId ?? accountId ?? ""}|${
     workspaceContext.workspace?.workspaceId ?? ""
@@ -100,12 +103,16 @@ export default async function LiveLayout({ children }: { children: ReactNode }) 
         Skip to content
       </a>
       <div className="app">
-        <Sidebar counts={counts} writable={showManagementLinks} />
+        <Sidebar counts={counts} writable={showManagementLinks} canViewQueue={canViewQueue} />
         <main className="main" id="top">
           <header className="topbar">
             <div className="topbar-left">
               <SidebarToggle lang={lang} />
-              <MobileNav writable={showManagementLinks} collectionEntry={collectionEntry} />
+              <MobileNav
+                writable={showManagementLinks}
+                collectionEntry={collectionEntry}
+                canViewQueue={canViewQueue}
+              />
               <Suspense fallback={<span className="topbar-crumb">TrendRail</span>}>
                 <TopbarBreadcrumb />
               </Suspense>
@@ -158,7 +165,7 @@ export default async function LiveLayout({ children }: { children: ReactNode }) 
                   allowCancel={false}
                   preview
                 />
-              ) : writable ? (
+              ) : writable && canViewQueue ? (
                 <Suspense fallback={null}>
                   <JobIndicator key={jobKey} allowCancel={allowCancel} />
                 </Suspense>

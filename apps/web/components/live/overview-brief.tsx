@@ -27,7 +27,9 @@ export function OverviewBrief({
     <div className="overview-brief">
       <div className="brief-toolbar">
         <span>{filters}</span>
-        <a href="#raily">{lang === "th" ? "ถาม Raily" : "Ask Raily"}</a>
+        <button type="button" popoverTarget="raily">
+          {lang === "th" ? "ถาม Raily" : "Ask Raily"}
+        </button>
         <a href="#overview-filters">{t("ตัวกรอง")}</a>
         {collect && (
           <a className="brief-collect" href="#overview-collect">

@@ -163,7 +163,8 @@ export default async function SettingsPage({
     section === "devices"
       ? await getWorkspaceContext()
       : null;
-  const caps = workspaceCapabilities(workspaceContext?.workspace ?? null);
+  const caps = workspaceCapabilities(workspaceContext?.workspace ?? null, writable);
+  const canViewJobs = preview || caps.collect || (writable && !workspaceContext?.enabled);
   const displayedWorkspace = preview ? SAMPLE_WORKSPACE : workspaceContext?.workspace;
 
   let jobs: RecentJob[] = [];
@@ -176,7 +177,7 @@ export default async function SettingsPage({
     lastSeen: null,
     progress: { lastJobId: null, lastJobKind: null, lastJobAt: null, lastJobStatus: null },
   };
-  if (isFallback || section === "jobs") {
+  if ((isFallback || section === "jobs") && canViewJobs) {
     try {
       jobs = await listRecentJobs(5);
       jobsCheckedAt = new Date().toISOString();
@@ -233,7 +234,7 @@ export default async function SettingsPage({
   // mockup uses local fixtures only — no Supabase read and no real pairing.
   const devices: AgentDevice[] = preview
     ? []
-    : showsDevices || showsJobs
+    : showsDevices || (showsJobs && canViewJobs)
       ? await listDevicesForSession({
           list: listAgentDevices,
           session: deviceSession,
@@ -301,6 +302,7 @@ export default async function SettingsPage({
           activeSection={section}
           showDevices={deviceAgentEnabled || (!preview && devices.length > 0)}
           lang={lang}
+          canViewJobs={canViewJobs}
         />
         <div className="workspace-body">
           {showsAccount ? (
@@ -790,7 +792,7 @@ export default async function SettingsPage({
             />
           ) : null}
 
-          {showsJobs ? (
+          {showsJobs && canViewJobs ? (
             <div className="card">
               <div className="card-head">
                 <h3>

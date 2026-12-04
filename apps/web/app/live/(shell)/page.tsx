@@ -413,6 +413,7 @@ export default async function OverviewPage({
         lang={lang}
       />
       <LeadStudio
+        supportAvailable={preview || writable}
         lang={lang}
         preview={preview}
         workspaceName={workspaceContext.workspace?.name ?? null}

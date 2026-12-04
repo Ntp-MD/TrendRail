@@ -17,7 +17,7 @@
     width: 100%;
     padding: 0;
     display: grid;
-    grid-template-columns: 240px minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
     gap: 0;
     align-items: start;
     flex: 1 0 auto;
@@ -26,7 +26,8 @@
   .sidebar {
     position: sticky;
     top: 0;
-    min-height: 100dvh;
+    height: 100dvh;
+    overflow-y: auto;
     padding: var(--space-3);
     border-right: 1px solid var(--line);
     display: flex;
@@ -36,7 +37,8 @@
   }
   .logo { padding: var(--space-1) var(--space-2); }
   .nav { display: flex; flex-direction: column; gap: 2px; }
-  .sidebar > .nav { flex: 1 0 auto; }
+  .sidebar > .nav { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+  .sidebar > .logo, .sidebar-footer { flex: none; }
   .nav-label {
     padding: var(--space-2) var(--space-2h);
     font-size: var(--fs-xs);
@@ -95,7 +97,6 @@
     gap: 0;
     min-width: 0;
     padding: 0;
-    overflow-x: clip;
   }
   .main-body {
     width: 100%;
@@ -128,7 +129,18 @@
   .topbar-left { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
   .sidebar-toggle { background: transparent; border-color: transparent; }
   @media (min-width: 1024px) {
-    .app:has(.sidebar-toggle[aria-expanded="false"]) { grid-template-columns: minmax(0, 1fr); }
+    /* Span the entire document, including the cookie notice below the workspace. */
+    body:has(> .app) {
+      display: grid;
+      grid-template-columns: 240px minmax(0, 1fr);
+      grid-template-rows: 1fr auto;
+      align-items: start;
+    }
+    .app { display: contents; }
+    .sidebar { grid-column: 1; grid-row: 1 / span 2; }
+    .main { grid-column: 2; grid-row: 1; }
+    body:has(> .app) > .cookie-notice { grid-column: 2; grid-row: 2; }
+    body:has(.sidebar-toggle[aria-expanded="false"]) { grid-template-columns: 0 minmax(0, 1fr); }
     .app:has(.sidebar-toggle[aria-expanded="false"]) > .sidebar { display: none; }
   }
   .topbar-crumb {
@@ -462,15 +474,14 @@
   }
 
   /* Floating Raily Assistant Widget. */
-  .rail-widget { position: fixed; right: var(--space-4); bottom: var(--space-4); z-index: var(--z-layer-floating); }
-  body:has(.app) .rail-widget {
-    position: static;
-    order: 98;
-    width: calc(100% - 16px);
-    padding: var(--space-2) 0;
-    margin-inline: auto;
-    display: flex;
-    justify-content: flex-end;
+  body:has(> .rail-widget) > .cookie-notice {
+    margin-block-end: calc(44px + max(var(--space-4), env(safe-area-inset-bottom)) + var(--space-2));
+  }
+  .rail-widget {
+    position: fixed;
+    right: max(var(--space-4), env(safe-area-inset-right));
+    bottom: calc(max(var(--space-4), env(safe-area-inset-bottom)) + var(--rail-offset-bottom, 0px));
+    z-index: var(--z-layer-floating);
   }
   .rail-launcher {
     display: inline-flex;
@@ -490,11 +501,13 @@
   .rail-launcher-dot { width: 8px; height: 8px; border-radius: var(--radius-pill); background: var(--auth-panel-live); }
   .rail-panel {
     position: fixed;
-    right: var(--space-4);
-    bottom: var(--space-4);
+    inset: auto max(var(--space-4), env(safe-area-inset-right)) calc(max(var(--space-4), env(safe-area-inset-bottom)) + 52px + var(--rail-offset-bottom, 0px)) auto;
+    margin: 0;
+    padding: 0;
+    color: var(--ink);
     z-index: var(--z-layer-overlay);
-    width: min(420px, calc(100vw - 24px));
-    height: min(640px, calc(100dvh - 32px));
+    width: min(420px, calc(100% - 2 * var(--space-4)));
+    height: min(640px, calc(var(--rail-vh, 100dvh) - 52px - 2 * var(--space-4) - env(safe-area-inset-bottom)));
     border-radius: var(--radius-card);
     border: 1px solid var(--line);
     background: var(--surface);
@@ -544,7 +557,7 @@
   }
   .rail-icon-btn:hover { background: var(--inset); color: var(--ink); }
   .rail-icon-btn svg { width: 16px; height: 16px; }
-  .rail-scroll { flex: 1 1 auto; overflow-y: auto; padding: var(--space-4); display: flex; flex-direction: column; gap: var(--space-3); }
+  .rail-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: var(--space-4); display: flex; flex-direction: column; gap: var(--space-3); }
   .rail-greeting, .rail-intro { display: flex; flex-direction: column; gap: var(--space-3); }
   .rail-chips { display: flex; flex-wrap: wrap; gap: var(--space-2); }
   .rail-chips legend { font-size: var(--fs-xs); color: var(--sub); margin-block: 0; padding-block: var(--space-1); }
@@ -590,9 +603,12 @@
   .rail-source-meta { display: block; font-size: var(--fs-xs); color: var(--sub); }
   .rail-inline-btn { font-size: var(--fs-xs); color: var(--brand-600); font-weight: 500; text-decoration: underline; }
 
+  @media (min-width: 1024px) and (max-width: 1379px) {
+    .topbar-status, .topbar-sep { display: none; }
+    .workspace-search { width: clamp(100px, 13vw, 180px); flex-basis: auto; }
+  }
   @media (max-width: 1023px) {
     .sidebar-toggle { display: none; }
-    .app { grid-template-columns: minmax(0, 1fr); padding: 0; gap: 0; }
     .main { border-radius: 0; min-height: auto; }
     .main-body { padding: var(--space-3); gap: var(--space-3); }
     .sidebar { display: none; }
@@ -606,7 +622,6 @@
     .topbar-heading h1 { font-size: var(--fs-page); }
     .mobile-nav { display: inline-flex; }
     .login-shell, .pairing-shell { grid-template-columns: minmax(0, 1fr); }
-    .rail-panel { left: var(--space-3); right: var(--space-3); bottom: var(--space-3); width: auto; height: min(82dvh, 620px); }
     .rail-icon-btn, .rail-chip { min-height: 44px; min-width: 44px; }
   }
 }

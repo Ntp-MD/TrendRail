@@ -26,6 +26,7 @@ type ChatMsg = {
 export type LeadStudioProps = {
   lang: Lang;
   preview: boolean;
+  supportAvailable: boolean;
   workspaceName: string | null;
   profile: BusinessProfile | null;
   personaReadiness: PersonaReadiness;
@@ -143,6 +144,7 @@ function formatAreaPolygon(points: Point[], baselineY: number): string {
 export function LeadStudio({
   lang,
   preview,
+  supportAvailable,
   workspaceName,
   profile,
   personaReadiness,
@@ -154,9 +156,7 @@ export function LeadStudio({
   cronQuotaLabel,
 }: LeadStudioProps) {
   const th = lang === "th";
-  const [mobileTab, setMobileTab] = useState<"chat" | "brief">(
-    personaReadiness === "ready" ? "brief" : "chat",
-  );
+  const chatRef = useRef<HTMLDivElement>(null);
   const [readiness, setReadiness] = useState<PersonaReadiness>(personaReadiness);
   const [activeMode, setActiveMode] = useState<"onboarding" | "lead">(
     personaReadiness === "ready" ? "lead" : "onboarding",
@@ -208,15 +208,17 @@ export function LeadStudio({
       return;
     }
     const el = msgListRef.current;
-    if (el && (messages.length > 0 || busy)) el.scrollTop = el.scrollHeight;
+    if ((messages.length || busy) && el && chatRef.current?.matches(":popover-open")) {
+      el.lastElementChild?.scrollIntoView({ block: "nearest" });
+    }
   }, [messages.length, busy]);
 
   useEffect(() => {
+    const openChat = () => chatRef.current?.showPopover();
     const showChat = () => {
-      if (window.location.hash === "#raily") setMobileTab("chat");
+      if (window.location.hash === "#raily") openChat();
     };
     showChat();
-    const openChat = () => setMobileTab("chat");
     window.addEventListener("hashchange", showChat);
     window.addEventListener("raily:open", openChat);
     return () => {
@@ -229,7 +231,7 @@ export function LeadStudio({
     const trimmed = text.trim();
     if (!trimmed || busy) return;
     setBusy(true);
-    setMobileTab("chat");
+    chatRef.current?.showPopover();
     const userMsg: ChatMsg = { id: `u-${Date.now()}`, role: "user", content: trimmed };
     setMessages((prev) => [...prev, userMsg]);
     setInput("");
@@ -481,340 +483,323 @@ export function LeadStudio({
   const canSubmitSetup = products.trim().length > 0 && audience.trim().length > 0;
 
   return (
-    <section
-      id="raily"
-      className="lead-studio"
-      data-mobile-tab={mobileTab}
-      data-mode={activeMode}
-      aria-label={th ? "Raily และ Live Brief" : "Raily & Live Brief"}
-    >
+    <section className="lead-studio" aria-label="Live Brief">
       <div
-        className="lead-mobile-tabs"
-        role="tablist"
-        aria-label={th ? "สลับมุมมอง" : "Switch view"}
-        onKeyDown={(event) => {
-          const key = event.key;
-          if (key !== "ArrowLeft" && key !== "ArrowRight" && key !== "Home" && key !== "End")
-            return;
-          event.preventDefault();
-          const next =
-            key === "Home"
-              ? "brief"
-              : key === "End"
-                ? "chat"
-                : mobileTab === "chat"
-                  ? "brief"
-                  : "chat";
-          setMobileTab(next);
-          event.currentTarget.querySelector<HTMLElement>(`#lead-tab-${next}`)?.focus();
+        ref={chatRef}
+        id="raily"
+        popover="auto"
+        onToggle={(event) => {
+          if (event.newState === "open") event.currentTarget.focus({ preventScroll: true });
         }}
+        role="dialog"
+        aria-labelledby="lead-chat-title"
+        className="rail-panel lead-chat-pane"
+        tabIndex={-1}
       >
-        <button
-          type="button"
-          id="lead-tab-brief"
-          role="tab"
-          aria-selected={mobileTab === "brief"}
-          tabIndex={mobileTab === "brief" ? 0 : -1}
-          aria-controls="lead-brief-pane"
-          className={mobileTab === "brief" ? "btn btn-primary btn-sm" : "btn btn-ghost btn-sm"}
-          onClick={() => setMobileTab("brief")}
-        >
-          Live Brief
-        </button>
-        <button
-          type="button"
-          id="lead-tab-chat"
-          role="tab"
-          aria-selected={mobileTab === "chat"}
-          tabIndex={mobileTab === "chat" ? 0 : -1}
-          aria-controls="lead-chat-pane"
-          className={mobileTab === "chat" ? "btn btn-primary btn-sm" : "btn btn-ghost btn-sm"}
-          onClick={() => setMobileTab("chat")}
-        >
-          {th ? "แชท Raily" : "Raily Chat"}
-        </button>
-      </div>
-
-      {/* Left / Primary Pane: Raily Chat & Post-Login Persona Setup */}
-      <div
-        className="card lead-chat-pane"
-        id="lead-chat-pane"
-        role="tabpanel"
-        aria-labelledby="lead-tab-chat"
-      >
-        <div className="card-head">
-          <div className="cluster cluster-sm">
-            <h3>{th ? "Raily · ผู้ช่วยธุรกิจ AI" : "Raily · Business Lead"}</h3>
-            <span className={activeMode === "onboarding" ? "pill pill-yellow" : "pill pill-green"}>
-              {activeMode === "onboarding"
-                ? th
-                  ? "ตั้งค่า Persona"
-                  : "Persona Setup"
-                : th
-                  ? "พร้อมทำงาน"
-                  : "Active Lead"}
-            </span>
-          </div>
-          {preview ? (
+        <header className="rail-head">
+          <h2 id="lead-chat-title" className="rail-head-title">
+            Raily
+          </h2>
+          {supportAvailable && (
             <button
               type="button"
               className="btn btn-ghost btn-sm"
-              onClick={() => setActiveMode((m) => (m === "onboarding" ? "lead" : "onboarding"))}
+              onClick={() => {
+                chatRef.current?.hidePopover();
+                window.dispatchEvent(new Event("raily:support"));
+              }}
             >
-              {activeMode === "onboarding"
-                ? th
-                  ? "ดูมุมมองลูกค้าประจำ"
-                  : "Returning view"
-                : th
-                  ? "จำลองหลัง Login ใหม่"
-                  : "Simulate first login"}
+              {th ? "วิธีใช้ TrendRail" : "Product help"}
             </button>
-          ) : null}
-        </div>
+          )}
+          <button
+            type="button"
+            className="rail-icon-btn"
+            popoverTarget="raily"
+            popoverTargetAction="hide"
+            aria-label={th ? "ย่อแชต" : "Minimize chat"}
+          >
+            −
+          </button>
+        </header>
+        <div className="lead-chat-scroll">
+          <div className="card-head">
+            <div className="cluster cluster-sm">
+              <h3>{th ? "ผู้ช่วยธุรกิจ" : "Business Lead"}</h3>
+              <span
+                className={activeMode === "onboarding" ? "pill pill-yellow" : "pill pill-green"}
+              >
+                {activeMode === "onboarding"
+                  ? th
+                    ? "ตั้งค่า Persona"
+                    : "Persona Setup"
+                  : th
+                    ? "พร้อมทำงาน"
+                    : "Active Lead"}
+              </span>
+            </div>
+            {preview ? (
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={() => setActiveMode((m) => (m === "onboarding" ? "lead" : "onboarding"))}
+              >
+                {activeMode === "onboarding"
+                  ? th
+                    ? "ดูมุมมองลูกค้าประจำ"
+                    : "Returning view"
+                  : th
+                    ? "จำลองหลัง Login ใหม่"
+                    : "Simulate first login"}
+              </button>
+            ) : null}
+          </div>
 
-        {activeMode === "onboarding" ? (
-          <div className="lead-onboard-box">
-            <h4>
-              {th
-                ? "ปั้น Business Persona ให้ Raily รู้จักธุรกิจคุณ"
-                : "Set up your Business Persona with Raily"}
-            </h4>
-            <div className="field-stack">
-              <fieldset className="lead-step-group">
-                <legend className="lead-step-legend">
-                  {th ? "1. ชื่อร้าน / แบรนด์ และสินค้าหลัก" : "1. Brand & core products"}
-                </legend>
-                <div className="lead-input-grid">
-                  <div className="field-stack">
-                    <label htmlFor="lead-biz-name" className="lead-input-label">
-                      {th ? "ชื่อแบรนด์" : "Brand name"}
-                    </label>
-                    <input
-                      id="lead-biz-name"
-                      name="business_name"
-                      type="text"
-                      autoComplete="off"
-                      value={bizName}
-                      onChange={(e) => setBizName(e.target.value)}
-                      placeholder={th ? "เช่น ITOPPLUS…" : "e.g. ITOPPLUS…"}
-                    />
+          {activeMode === "onboarding" ? (
+            <div className="lead-onboard-box">
+              <h4>
+                {th
+                  ? "ปั้น Business Persona ให้ Raily รู้จักธุรกิจคุณ"
+                  : "Set up your Business Persona with Raily"}
+              </h4>
+              <div className="field-stack">
+                <fieldset className="lead-step-group">
+                  <legend className="lead-step-legend">
+                    {th ? "1. ชื่อร้าน / แบรนด์ และสินค้าหลัก" : "1. Brand & core products"}
+                  </legend>
+                  <div className="lead-input-grid">
+                    <div className="field-stack">
+                      <label htmlFor="lead-biz-name" className="lead-input-label">
+                        {th ? "ชื่อแบรนด์" : "Brand name"}
+                      </label>
+                      <input
+                        id="lead-biz-name"
+                        name="business_name"
+                        type="text"
+                        autoComplete="off"
+                        value={bizName}
+                        onChange={(e) => setBizName(e.target.value)}
+                        placeholder={th ? "เช่น ITOPPLUS…" : "e.g. ITOPPLUS…"}
+                      />
+                    </div>
+                    <div className="field-stack">
+                      <label htmlFor="lead-website-url" className="lead-input-label">
+                        {th ? "เว็บไซต์ (ถ้ามี)" : "Website URL (optional)"}
+                      </label>
+                      <input
+                        id="lead-website-url"
+                        name="website_url"
+                        type="url"
+                        autoComplete="off"
+                        spellCheck={false}
+                        value={websiteUrl}
+                        onChange={(e) => setWebsiteUrl(e.target.value)}
+                        placeholder="https://example.com…"
+                      />
+                    </div>
                   </div>
                   <div className="field-stack">
-                    <label htmlFor="lead-website-url" className="lead-input-label">
-                      {th ? "เว็บไซต์ (ถ้ามี)" : "Website URL (optional)"}
+                    <label htmlFor="lead-products" className="lead-input-label">
+                      {th ? "สินค้า / บริการหลัก *" : "Core products or services *"}
                     </label>
                     <input
-                      id="lead-website-url"
-                      name="website_url"
-                      type="url"
-                      autoComplete="off"
-                      spellCheck={false}
-                      value={websiteUrl}
-                      onChange={(e) => setWebsiteUrl(e.target.value)}
-                      placeholder="https://example.com…"
-                    />
-                  </div>
-                </div>
-                <div className="field-stack">
-                  <label htmlFor="lead-products" className="lead-input-label">
-                    {th ? "สินค้า / บริการหลัก *" : "Core products or services *"}
-                  </label>
-                  <input
-                    id="lead-products"
-                    name="products"
-                    type="text"
-                    required
-                    autoComplete="off"
-                    value={products}
-                    onChange={(e) => setProducts(e.target.value)}
-                    placeholder={th ? "ขายอะไรหรือให้บริการอะไร…" : "What do you sell…"}
-                  />
-                </div>
-              </fieldset>
-
-              <fieldset className="lead-step-group">
-                <legend className="lead-step-legend">
-                  {th ? "2. กลุ่มลูกค้า และคู่แข่งที่อยากจับตา" : "2. Target audience & competitors"}
-                </legend>
-                <div className="lead-input-grid">
-                  <div className="field-stack">
-                    <label htmlFor="lead-audience" className="lead-input-label">
-                      {th ? "กลุ่มลูกค้าเป้าหมาย *" : "Target customers *"}
-                    </label>
-                    <input
-                      id="lead-audience"
-                      name="audience"
+                      id="lead-products"
+                      name="products"
                       type="text"
                       required
                       autoComplete="off"
-                      value={audience}
-                      onChange={(e) => setAudience(e.target.value)}
-                      placeholder={th ? "เช่น เจ้าของธุรกิจ SME…" : "e.g. Thai SME owners…"}
+                      value={products}
+                      onChange={(e) => setProducts(e.target.value)}
+                      placeholder={th ? "ขายอะไรหรือให้บริการอะไร…" : "What do you sell…"}
                     />
                   </div>
+                </fieldset>
+
+                <fieldset className="lead-step-group">
+                  <legend className="lead-step-legend">
+                    {th ? "2. กลุ่มลูกค้า และคู่แข่งที่อยากจับตา" : "2. Target audience & competitors"}
+                  </legend>
+                  <div className="lead-input-grid">
+                    <div className="field-stack">
+                      <label htmlFor="lead-audience" className="lead-input-label">
+                        {th ? "กลุ่มลูกค้าเป้าหมาย *" : "Target customers *"}
+                      </label>
+                      <input
+                        id="lead-audience"
+                        name="audience"
+                        type="text"
+                        required
+                        autoComplete="off"
+                        value={audience}
+                        onChange={(e) => setAudience(e.target.value)}
+                        placeholder={th ? "เช่น เจ้าของธุรกิจ SME…" : "e.g. Thai SME owners…"}
+                      />
+                    </div>
+                    <div className="field-stack">
+                      <label htmlFor="lead-competitors" className="lead-input-label">
+                        {th ? "ชื่อคู่แข่ง (คั่นด้วย ,)" : "Competitors (comma separated)"}
+                      </label>
+                      <input
+                        id="lead-competitors"
+                        name="competitors"
+                        type="text"
+                        autoComplete="off"
+                        value={competitors}
+                        onChange={(e) => setCompetitors(e.target.value)}
+                        placeholder={th ? "เช่น แบรนด์ A, แบรนด์ B…" : "e.g. Brand A, Brand B…"}
+                      />
+                    </div>
+                  </div>
+                </fieldset>
+
+                <fieldset className="lead-step-group">
+                  <legend className="lead-step-legend">
+                    {th ? "3. โจทย์ธุรกิจเร่งด่วนช่วงนี้" : "3. Top business question right now"}
+                  </legend>
                   <div className="field-stack">
-                    <label htmlFor="lead-competitors" className="lead-input-label">
-                      {th ? "ชื่อคู่แข่ง (คั่นด้วย ,)" : "Competitors (comma separated)"}
+                    <label htmlFor="lead-goals" className="lead-input-label">
+                      {th ? "สิ่งที่อยากรู้หรือวัดผลก่อน" : "Primary goal or priority"}
                     </label>
                     <input
-                      id="lead-competitors"
-                      name="competitors"
+                      id="lead-goals"
+                      name="goals"
                       type="text"
                       autoComplete="off"
-                      value={competitors}
-                      onChange={(e) => setCompetitors(e.target.value)}
-                      placeholder={th ? "เช่น แบรนด์ A, แบรนด์ B…" : "e.g. Brand A, Brand B…"}
+                      value={goals}
+                      onChange={(e) => setGoals(e.target.value)}
+                      placeholder={
+                        th ? "เช่น เทียบโปรคู่แข่ง / หาลูกค้าใหม่…" : "e.g. Compare competitor promos…"
+                      }
                     />
                   </div>
-                </div>
-              </fieldset>
+                </fieldset>
+              </div>
 
-              <fieldset className="lead-step-group">
-                <legend className="lead-step-legend">
-                  {th ? "3. โจทย์ธุรกิจเร่งด่วนช่วงนี้" : "3. Top business question right now"}
-                </legend>
-                <div className="field-stack">
-                  <label htmlFor="lead-goals" className="lead-input-label">
-                    {th ? "สิ่งที่อยากรู้หรือวัดผลก่อน" : "Primary goal or priority"}
-                  </label>
-                  <input
-                    id="lead-goals"
-                    name="goals"
-                    type="text"
-                    autoComplete="off"
-                    value={goals}
-                    onChange={(e) => setGoals(e.target.value)}
-                    placeholder={
-                      th ? "เช่น เทียบโปรคู่แข่ง / หาลูกค้าใหม่…" : "e.g. Compare competitor promos…"
-                    }
-                  />
-                </div>
-              </fieldset>
-            </div>
+              {setupError ? (
+                <p className="notice notice-error" role="alert">
+                  {setupError}
+                </p>
+              ) : null}
 
-            {setupError ? (
-              <p className="notice notice-error" role="alert">
-                {setupError}
-              </p>
-            ) : null}
-
-            <div className="action-row">
-              {preview && !canSubmitSetup ? (
+              <div className="action-row">
+                {preview && !canSubmitSetup ? (
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    onClick={() => {
+                      setBizName("ITOPPLUS");
+                      setProducts("บริการทำเว็บและโฆษณาออนไลน์สำหรับ SME");
+                      setAudience("เจ้าของธุรกิจ SME ไทย");
+                      setCompetitors("เอเจนซี A, เอเจนซี B");
+                      setGoals("เทียบโปรปลายปีของคู่แข่งและจับเทรนด์ AI SEO");
+                    }}
+                  >
+                    {th ? "เติมตัวอย่าง" : "Fill sample"}
+                  </button>
+                ) : null}
                 <button
                   type="button"
-                  className="btn btn-ghost btn-sm"
-                  onClick={() => {
-                    setBizName("ITOPPLUS");
-                    setProducts("บริการทำเว็บและโฆษณาออนไลน์สำหรับ SME");
-                    setAudience("เจ้าของธุรกิจ SME ไทย");
-                    setCompetitors("เอเจนซี A, เอเจนซี B");
-                    setGoals("เทียบโปรปลายปีของคู่แข่งและจับเทรนด์ AI SEO");
-                  }}
+                  className="btn btn-primary btn-sm"
+                  aria-busy={busy}
+                  disabled={busy || !canSubmitSetup || (!canWrite && !preview)}
+                  onClick={() => void submitPersonaSetup()}
                 >
-                  {th ? "เติมตัวอย่าง" : "Fill sample"}
+                  {busy
+                    ? th
+                      ? "กำลังสร้าง Brief แรก…"
+                      : "Building brief…"
+                    : th
+                      ? "ยืนยัน Business Persona & เริ่ม Monitor"
+                      : "Confirm Persona & Start Monitor"}
                 </button>
-              ) : null}
-              <button
-                type="button"
-                className="btn btn-primary btn-sm"
-                aria-busy={busy}
-                disabled={busy || !canSubmitSetup || (!canWrite && !preview)}
-                onClick={() => void submitPersonaSetup()}
-              >
-                {busy
-                  ? th
-                    ? "กำลังสร้าง Brief แรก…"
-                    : "Building brief…"
-                  : th
-                    ? "ยืนยัน Business Persona & เริ่ม Monitor"
-                    : "Confirm Persona & Start Monitor"}
-              </button>
-              {!canSubmitSetup ? (
-                <span className="chart-note chart-note-wrap">
-                  {th
-                    ? "กรอกสินค้า/บริการ และกลุ่มลูกค้าเพื่อเปิดใช้งาน"
-                    : "Enter products and target customers to continue."}
-                </span>
-              ) : null}
-            </div>
-          </div>
-        ) : null}
-
-        <div ref={msgListRef} className="lead-msg-list" aria-live="polite">
-          {messages.map((msg) => (
-            <div
-              key={msg.id}
-              className={msg.role === "user" ? "lead-msg lead-msg-user" : "lead-msg lead-msg-ai"}
-            >
-              <p>{msg.content}</p>
-              {msg.actionNote ? <span className="pill pill-green">{msg.actionNote}</span> : null}
-              {msg.quickLinks?.length ? (
-                <div className="lead-qlink-list">
-                  {msg.quickLinks.map((ql) => (
-                    <a
-                      key={ql.id}
-                      href={ql.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="lead-qlink-card"
-                    >
-                      <span className="lead-qlink-copy">
-                        <strong>{th ? ql.labelTh : ql.labelEn}</strong>
-                        <span className="lead-qlink-reason">{th ? ql.reasonTh : ql.reasonEn}</span>
-                      </span>
-                      <span className="lead-qlink-cta">
-                        <span className="pill pill-gray">
-                          {ql.requiresAuth
-                            ? th
-                              ? "เปิดดู (ต้องล็อกอิน)"
-                              : "Open (Auth)"
-                            : th
-                              ? "เปิดลิงก์"
-                              : "Open link"}
-                        </span>
-                        <svg
-                          viewBox="0 0 16 16"
-                          width="14"
-                          height="14"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="1.6"
-                          aria-hidden="true"
-                        >
-                          <path
-                            d="M6 3h7v7M13 3L6 10"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                          />
-                        </svg>
-                      </span>
-                    </a>
-                  ))}
-                </div>
-              ) : null}
-            </div>
-          ))}
-          {busy ? (
-            <div className="lead-msg lead-msg-ai lead-msg-pending" aria-live="polite">
-              <p>{th ? "Raily กำลังวิเคราะห์…" : "Raily is analyzing…"}</p>
+                {!canSubmitSetup ? (
+                  <span className="chart-note chart-note-wrap">
+                    {th
+                      ? "กรอกสินค้า/บริการ และกลุ่มลูกค้าเพื่อเปิดใช้งาน"
+                      : "Enter products and target customers to continue."}
+                  </span>
+                ) : null}
+              </div>
             </div>
           ) : null}
-        </div>
 
-        <div className="lead-prompts">
-          {prompts.map((p) => (
-            <button
-              key={p}
-              type="button"
-              className="chip"
-              disabled={busy}
-              onClick={() => void sendChat(p)}
-            >
-              {p}
-            </button>
-          ))}
-        </div>
+          <div ref={msgListRef} className="lead-msg-list" aria-live="polite">
+            {messages.map((msg) => (
+              <div
+                key={msg.id}
+                className={msg.role === "user" ? "lead-msg lead-msg-user" : "lead-msg lead-msg-ai"}
+              >
+                <p>{msg.content}</p>
+                {msg.actionNote ? <span className="pill pill-green">{msg.actionNote}</span> : null}
+                {msg.quickLinks?.length ? (
+                  <div className="lead-qlink-list">
+                    {msg.quickLinks.map((ql) => (
+                      <a
+                        key={ql.id}
+                        href={ql.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="lead-qlink-card"
+                      >
+                        <span className="lead-qlink-copy">
+                          <strong>{th ? ql.labelTh : ql.labelEn}</strong>
+                          <span className="lead-qlink-reason">
+                            {th ? ql.reasonTh : ql.reasonEn}
+                          </span>
+                        </span>
+                        <span className="lead-qlink-cta">
+                          <span className="pill pill-gray">
+                            {ql.requiresAuth
+                              ? th
+                                ? "เปิดดู (ต้องล็อกอิน)"
+                                : "Open (Auth)"
+                              : th
+                                ? "เปิดลิงก์"
+                                : "Open link"}
+                          </span>
+                          <svg
+                            viewBox="0 0 16 16"
+                            width="14"
+                            height="14"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="1.6"
+                            aria-hidden="true"
+                          >
+                            <path
+                              d="M6 3h7v7M13 3L6 10"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                            />
+                          </svg>
+                        </span>
+                      </a>
+                    ))}
+                  </div>
+                ) : null}
+              </div>
+            ))}
+            {busy ? (
+              <div className="lead-msg lead-msg-ai lead-msg-pending" aria-live="polite">
+                <p>{th ? "Raily กำลังวิเคราะห์…" : "Raily is analyzing…"}</p>
+              </div>
+            ) : null}
+          </div>
 
+          <div className="lead-prompts">
+            {prompts.map((p) => (
+              <button
+                key={p}
+                type="button"
+                className="chip"
+                disabled={busy}
+                onClick={() => void sendChat(p)}
+              >
+                {p}
+              </button>
+            ))}
+          </div>
+        </div>
         <form className="lead-chat-form" onSubmit={handleFormSubmit}>
           <label htmlFor="lead-chat-input" className="visually-hidden">
             {th ? "พิมพ์ถาม Raily" : "Ask Raily"}
@@ -844,13 +829,7 @@ export function LeadStudio({
         </form>
       </div>
 
-      {/* Right Pane: First Impression Live Brief Board */}
-      <div
-        className="lead-brief-pane"
-        id="lead-brief-pane"
-        role="tabpanel"
-        aria-labelledby="lead-tab-brief"
-      >
+      <div className="lead-brief-pane" id="lead-brief-pane">
         <div className="card lead-persona-strip">
           <div className="lead-persona-main">
             <span className={readiness === "ready" ? "pill pill-green" : "pill pill-yellow"}>
@@ -885,9 +864,12 @@ export function LeadStudio({
             </div>
             <p className="chart-note chart-note-wrap">
               {th
-                ? "ตอบคำถาม 3 ข้อในแชท Raily ด้านซ้าย แล้วระบบจะดึงข่าวคู่แข่ง กราฟตลาด และจัด Suggestion + To-do ชุดแรกมาแสดงตรงนี้ทันที"
-                : "Finish the 3 Persona steps with Raily on the left to populate your daily priority, trend chart, and To-do board here."}
+                ? "ตอบคำถาม 3 ข้อในแชต Raily แล้วระบบจะดึงข่าวคู่แข่ง กราฟตลาด และจัด Suggestion + To-do ชุดแรกมาแสดงตรงนี้ทันที"
+                : "Finish the 3 Persona steps in Raily chat to populate your daily priority, trend chart, and To-do board here."}
             </p>
+            <button type="button" className="btn btn-primary" popoverTarget="raily">
+              {th ? "เปิดแชต Raily" : "Open Raily chat"}
+            </button>
             <ul className="lead-preview-steps">
               <li>
                 <span className="lead-step-dot" aria-hidden="true" />
