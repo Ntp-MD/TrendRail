@@ -2,15 +2,15 @@
 @layer reset, components, layout, scoped;
 @layer reset {
 *, *::before, *::after { box-sizing: border-box; border: 0; }
-html, body { margin: 0; padding: 0; }
+html, body { margin: 0; padding: 0; overflow-x: clip; }
 /* Normalize default browser margins so parent flex/grid gap owns vertical rhythm. */
 h1,h2,h3,h4,h5,h6,p,ul,ol,dl,dd,figure,blockquote,pre,form{margin:0;}
 /* Desktop type scale from tokens: replaces UA 28/21/16.4 defaults so route
    titles and unstyled headings match card-head language. */
-h1{font-size:var(--fs-xl);line-height:var(--lh-tight);letter-spacing:-.2px;font-weight:700;}
-h2{font-size:var(--fs-page);line-height:var(--lh-tight);letter-spacing:-.1px;font-weight:700;}
-h3{font-size:var(--fs-md);line-height:var(--lh-tight);font-weight:700;}
-h4{font-size:var(--fs-section);line-height:var(--lh-body);font-weight:700;}
+h1{font-size:var(--fs-xl);line-height:var(--lh-tight);letter-spacing:-.025em;font-weight:500;text-wrap:balance;overflow-wrap:break-word;min-width:0;}
+h2{font-size:var(--fs-page);line-height:var(--lh-tight);letter-spacing:-.02em;font-weight:500;text-wrap:balance;overflow-wrap:break-word;min-width:0;}
+h3{font-size:var(--fs-md);line-height:var(--lh-tight);font-weight:500;text-wrap:balance;overflow-wrap:break-word;min-width:0;}
+h4{font-size:var(--fs-section);line-height:var(--lh-body);font-weight:600;}
 .visually-hidden, .sr-only {
   position: absolute;
   width: 1px;
@@ -22,9 +22,8 @@ h4{font-size:var(--fs-section);line-height:var(--lh-body);font-weight:700;}
   white-space: nowrap;
 }
 body {
-  min-height: 100vh;
+  min-height: 100dvh;
   background: var(--page-bg, var(--bg));
-  background-attachment: fixed;
   color: var(--text);
   font-family: var(--font);
   font-size: var(--fs-section);
@@ -32,13 +31,13 @@ body {
   font-kerning: normal;
   -webkit-font-smoothing: antialiased;
 }
-a { color: var(--link); text-decoration: none; text-underline-offset: 3px; transition: color var(--dur-fast) ease; }
+a { color: var(--link); text-decoration: none; text-underline-offset: 3px; transition: color var(--dur-fast) var(--ease-out); }
 a, button, summary, input, select, textarea { touch-action: manipulation; }
 select, option, optgroup, input, textarea, button { font-family: inherit; font-size: inherit; color: inherit; caret-color: var(--link); }
 button { cursor: pointer; }
 textarea { resize: vertical; }
 select option, select optgroup { background: var(--select-option-bg, var(--bg)); color: var(--text); }
-select:disabled, input:disabled, textarea:disabled, button:disabled { cursor: not-allowed; opacity: .6; }
+select:disabled, input:disabled, textarea:disabled, button:disabled { cursor: not-allowed; background: var(--disabled-bg); color: var(--disabled-ink); opacity: .78; }
 fieldset {
   min-width: 0;
   margin: 0;

@@ -14,12 +14,12 @@
   align-items: center;
   justify-content: center;
   gap: var(--space-1h);
-  padding-block: 14px;
+  padding-block: var(--space-3h);
   color: var(--muted-2);
   font-size: var(--fs-meta);
 }
 .login-demo-label { color: var(--muted-2); }
-.login-demo-link { color: var(--link); font-weight: 700; text-decoration: none; }
+.login-demo-link { color: var(--link); font-weight: 500; text-decoration: none; }
 .login-demo-link:hover { text-decoration: underline; text-underline-offset: 3px; }
 .login-card { animation: login-rise 0.2s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
 @keyframes login-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }

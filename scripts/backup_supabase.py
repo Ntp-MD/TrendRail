@@ -65,6 +65,16 @@ TABLES = (
     "rail_memory",
     "rail_index_outbox",
     "rail_usage_events",
+    "competitor_url_targets",
+    "competitor_url_observations",
+    "competitor_url_daily_batches",
+    "workspace_brief_snapshots",
+    "workspace_todos",
+    "rail_conversations",
+    "rail_messages",
+    "rail_write_idempotency",
+    "ai_workspace_bucket_usage",
+    "daily_monitor_runs",
 )
 PAGE = 1000
 

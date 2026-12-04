@@ -1,27 +1,27 @@
-// Desktop asset budget: the logo must stay small enough that first paint does not
-// fetch ~0.5 MB of branding, and the Kanit webfaces stay in woff2 with no TTF fallback.
+// Asset budget and brand mark contract: BrandLogo stays pure typographic text using
+// theme CSS tokens (no img/svg requests), and Kanit webfaces stay woff2 with no TTF.
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
 
 const ROOT = path.resolve(__dirname, "..", "..");
-const ASSETS = path.join(ROOT, "apps/web/public/assets");
+const WEB = path.join(ROOT, "apps/web");
+const ASSETS = path.join(WEB, "public/assets");
 
-function pngSize(file) {
-  const buffer = fs.readFileSync(file);
-  assert.equal(buffer.subarray(1, 4).toString("ascii"), "PNG");
-  return { width: buffer.readUInt32BE(16), height: buffer.readUInt32BE(20), bytes: buffer.length };
-}
+test("BrandLogo renders typographic TrendRail text themed by CSS tokens with no img or svg", () => {
+  const brand = fs.readFileSync(path.join(WEB, "components/brand-logo.tsx"), "utf8");
+  const componentCss = fs.readFileSync(path.join(ASSETS, "css/component.css"), "utf8");
+  const loginCss = fs.readFileSync(path.join(ASSETS, "css/login.css"), "utf8");
 
-test("logo art stays under the per-file budget and keeps its 3:1 ratio", () => {
-  for (const name of ["trendrail-logo.png", "trendrail-logo-dark.png"]) {
-    const file = path.join(ASSETS, name);
-    const { width, height, bytes } = pngSize(file);
-    assert.equal(width, 480, `${name} is served at 480px wide (2.4x its largest 200px slot)`);
-    assert.equal(height, 160);
-    assert.ok(bytes < 80 * 1024, `${name} is ${Math.round(bytes / 1024)}KB, budget is 80KB`);
-  }
+  assert.doesNotMatch(brand, /<(img|svg)\b/i, "BrandLogo must not render image or SVG tags");
+  assert.match(brand, /className="brand-wordmark"/);
+  assert.match(brand, /Trend[\s\S]*Rail/);
+
+  assert.match(componentCss, /\.brand-wordmark\s*\{[^}]*color:\s*var\(--text\);/);
+  assert.match(componentCss, /\.brand-wordmark-accent\s*\{[^}]*color:\s*var\(--brand\);/);
+  assert.match(loginCss, /\.login-wordmark\s+\.brand-wordmark\s*\{[^}]*color:\s*var\(--brand-panel-ink\);/);
+  assert.match(loginCss, /\.login-wordmark\s+\.brand-wordmark-accent\s*\{[^}]*color:\s*var\(--brand-bright\);/);
 });
 
 test("Kanit webfaces ship as woff2 per weight and script, with no TTF fallback", () => {

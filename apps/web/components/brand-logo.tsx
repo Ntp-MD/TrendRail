@@ -1,34 +1,12 @@
 /**
- * Two files, one logo: the CSS in layout.css shows the light or dark artwork based on
- * `data-theme` (and forces the dark one on dark-only surfaces like the login brand panel),
- * so the mark stays legible in both themes without a client-side swap after paint.
- *
- * Plain <img>, not next/image: these are local, already-correctly-sized static files, so
- * routing them through the /_next/image optimizer only adds a request that re-encodes the
- * PNG on every load (slow, and shows a broken image when the optimizer stalls). Serving the
- * file directly is faster and cannot break.
+ * Typographic wordmark styled via theme-aware CSS tokens (`--text` and `--brand`,
+ * or dark-panel ink tokens on `.login-brand`), eliminating image/SVG assets so the
+ * mark adapts automatically to Light and Dark themes.
  */
 export function BrandLogo() {
   return (
-    <>
-      {/* eslint-disable-next-line @next/next/no-img-element -- static local asset, no optimizer needed */}
-      <img
-        className="logo-img logo-img-light"
-        src="/assets/trendrail-logo.png"
-        alt="TrendRail"
-        width={480}
-        height={160}
-        fetchPriority="high"
-      />
-      {/* eslint-disable-next-line @next/next/no-img-element -- static local asset, no optimizer needed */}
-      <img
-        className="logo-img logo-img-dark"
-        src="/assets/trendrail-logo-dark.png"
-        alt="TrendRail"
-        width={480}
-        height={160}
-        loading="eager"
-      />
-    </>
+    <span className="brand-wordmark">
+      Trend<span className="brand-wordmark-accent">Rail</span>
+    </span>
   );
 }

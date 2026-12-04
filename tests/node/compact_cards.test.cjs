@@ -14,10 +14,10 @@ test("shared cards and pages use parent flex gap and flat panels", () => {
   const layout = read("layout.css");
   const component = read("component.css");
   assert.match(layout, /\.page\.active\s*\{[^}]*display:\s*flex;[^}]*flex-direction:\s*column;[^}]*gap:\s*var\(--gap-page\);/);
-  assert.match(layout, /\.card\s*\{[^}]*padding:\s*16px;[^}]*display:\s*flex;[^}]*flex-direction:\s*column;[^}]*gap:\s*var\(--gap-card\);/);
+  assert.match(layout, /\.card\s*\{[^}]*padding:\s*(?:16px|var\(--space-4\));[^}]*display:\s*flex;[^}]*flex-direction:\s*column;[^}]*gap:\s*var\(--gap-card\);/);
   assert.match(component, /\.card\s*\{[^}]*box-shadow:\s*var\(--shadow-card\);/);
   assert.doesNotMatch(component, /\.card\s*\{[^}]*border:/);
-  assert.match(layout, /\.card-head[\s\S]*?padding-block:\s*(10|12)px;/);
+  assert.match(layout, /\.card-head[\s\S]*?padding-block:\s*(?:(?:10|12)px|var\(--space-2h\)|var\(--space-3\));/);
   assert.match(layout, /\.card-head[\s\S]*?margin:\s*0;/);
 });
 

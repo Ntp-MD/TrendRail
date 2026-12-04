@@ -1025,7 +1025,7 @@ export function LeadStudio({
               </ul>
             </div>
 
-            <details className="card compact-disclosure lead-pulse">
+            <details className="card compact-disclosure lead-pulse" open>
               <summary>{th ? "ดูกราฟและข่าวที่เกี่ยวข้อง" : "View trend and related news"}</summary>
               <div className="card-head">
                 <h3>{th ? "สัญญาณตลาดและคู่แข่ง" : "Market and competitor signals"}</h3>
