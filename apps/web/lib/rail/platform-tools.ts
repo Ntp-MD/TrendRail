@@ -1,4 +1,4 @@
-import "server-only";
+﻿import "server-only";
 
 import { assertNoSecretsInPayload } from "@/lib/ai/contracts";
 import { getBusinessProfile } from "@/lib/ai/store";
@@ -10,8 +10,13 @@ import {
   collectWikipedia,
   collectYoutube,
 } from "@/lib/collect/sources";
-import { checkCompetitorUrl, saveCompetitorUrlTarget } from "@/lib/data/competitor-url-pilot";
-import { addCompetitor } from "@/lib/data/competitors";
+import {
+  checkCompetitorUrl,
+  readCompetitorUrlTargets,
+  saveCompetitorUrlTarget,
+  setCompetitorUrlDailyCheck,
+} from "@/lib/data/competitor-url-pilot";
+import { addCompetitor, listCompetitors } from "@/lib/data/competitors";
 import { queryItems } from "@/lib/data/items-query";
 import { topTerms } from "@/lib/data/top-terms";
 import { executeRailWriteAction } from "@/lib/lead/actions";
@@ -602,6 +607,87 @@ registerPlatformTool({
           ? sanitizeContextText(check.observation.excerpt, 180)
           : "",
         checkedAt: check?.observation?.checkedAt ?? null,
+        href: "/live/monitor",
+      },
+    };
+  },
+});
+
+registerPlatformTool({
+  name: "sweep_competitor_prices",
+  titleTh: "กวาดราคาคู่แข่งที่เซฟไว้และเปิดเฝ้ารายวัน",
+  titleEn: "Sweep saved competitor prices and arm daily watch",
+  description:
+    "Check every saved competitor offer URL in the workspace now, and turn on daily watch for each URL that produced a real price. Never guesses a price.",
+  parametersSpec: '{"maxTargets": "integer 1..5 (default 3)"}',
+  requiresWrite: true,
+  async execute(args, ctx) {
+    const requested = Number.isSafeInteger(args.maxTargets)
+      ? Math.min(5, Math.max(1, Number(args.maxTargets)))
+      : 3;
+    const targets = (await readCompetitorUrlTargets(ctx.workspaceId)).slice(0, requested);
+    if (!targets.length) {
+      return makeFailureRun(
+        this,
+        "ยังไม่มี URL คู่แข่งที่เซฟไว้ ส่งชื่อ+ลิงก์มา แล้วผมจะเช็คและลง Price Monitor ให้",
+        "No saved competitor URL targets yet — send a competitor name plus a URL to check.",
+      );
+    }
+    const checks = await Promise.all(
+      targets.map(async (target) => {
+        const check = await checkCompetitorUrl(
+          ctx.workspaceId,
+          target.id,
+          `sweep:${Date.now()}`,
+        ).catch(() => null);
+        let armed = false;
+        const price = check?.observation?.value ?? null;
+        if (check && price !== null) {
+          armed = Boolean(
+            await setCompetitorUrlDailyCheck(ctx.workspaceId, target.id, true).catch(
+              () => null,
+            ),
+          );
+        }
+        return {
+          targetId: target.id,
+          url: target.url,
+          offerLabel: target.offerLabel,
+          status: check?.status ?? "failed",
+          price,
+          excerpt: check?.observation?.excerpt
+            ? sanitizeContextText(check.observation.excerpt, 160)
+            : "",
+          checkedAt: check?.observation?.checkedAt ?? null,
+          dailyWatch: armed,
+        };
+      }),
+    );
+    const priced = checks.filter((c) => c.price !== null);
+    const armed = checks.filter((c) => c.dailyWatch);
+    return {
+      run: {
+        tool: this.name,
+        titleTh: this.titleTh,
+        titleEn: this.titleEn,
+        ok: priced.length > 0,
+        summaryTh:
+          priced.length > 0
+            ? `เช็ค ${checks.length} URL ได้ราคาจริง ${priced.length} รายการ และเปิดเฝ้ารายวันแล้ว ${armed.length} รายการ`
+            : `ตรวจ ${checks.length} URL แต่ยังไม่มีราคาจริงเข้าได้ — ยังไม่ได้เปิดเฝ้ารายวัน`,
+        summaryEn:
+          priced.length > 0
+            ? `Checked ${checks.length} URL(s); ${priced.length} produced a real price; daily watch armed on ${armed.length}.`
+            : `Checked ${checks.length} URL(s); no real price produced yet — daily watch not armed.`,
+        dashboardEffect: priced.length > 0 ? "price_checked" : "none",
+        href: "/live/monitor",
+      },
+      llmPayload: {
+        ok: priced.length > 0,
+        checked: checks.length,
+        pricedCount: priced.length,
+        armedCount: armed.length,
+        results: checks,
         href: "/live/monitor",
       },
     };

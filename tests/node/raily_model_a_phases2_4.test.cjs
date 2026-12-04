@@ -828,6 +828,59 @@ test("persona relevance ranking leads with competitor and topic matches, drops n
   assert.deepEqual(cold.matched, []);
 });
 
+test("sweep_competitor_prices checks saved URLs, arms watch only on real prices, and never invents", async () => {
+  const chat = loadTsx(path.join(WEB, "lib/rail/platform-tools.ts"), {
+    "@/lib/data/competitor-url-pilot": {
+      readCompetitorUrlTargets: async () => [
+        { id: "t-1", competitorId: "c-1", url: "https://brandwatch.example/pricing", offerLabel: "Brandwatch pricing", dailyCheckEnabled: false },
+        { id: "t-2", competitorId: "c-2", url: "https://zanroo.example/", offerLabel: "Zanroo home", dailyCheckEnabled: false },
+      ],
+      checkCompetitorUrl: async (_ws, targetId) =>
+        targetId === "t-1"
+          ? { status: "baseline", runId: "r1", observation: { value: 2499, excerpt: "THB 2,499 / month", checkedAt: "2026-12-06T01:00:00Z", url: "https://brandwatch.example/pricing" } }
+          : null,
+      setCompetitorUrlDailyCheck: async (_ws, targetId, enabled) => ({ enabled }),
+      saveCompetitorUrlTarget: async () => { throw new Error("must not save"); },
+    },
+    "@/lib/data/competitors": {
+      addCompetitor: async () => { throw new Error("must not add"); },
+      listCompetitors: async () => [],
+    },
+  });
+  const ctx = { workspaceId: "ws-1", ownerId: "o-1", accountId: "a-1", role: "owner", lang: "th" };
+  const out = await chat.executePlatformTool("sweep_competitor_prices", { maxTargets: 2 }, ctx);
+  assert.equal(out.run.ok, true);
+  assert.equal(out.run.dashboardEffect, "price_checked");
+  assert.match(out.run.summaryEn, /Checked 2 URL\(s\); 1 produced a real price; daily watch armed on 1/);
+  assert.equal(out.llmPayload.pricedCount, 1);
+  assert.equal(out.llmPayload.armedCount, 1);
+  assert.equal(out.llmPayload.results[0].dailyWatch, true);
+  assert.equal(out.llmPayload.results[0].price, 2499);
+  assert.equal(out.llmPayload.results[1].dailyWatch, false);
+  assert.equal(out.llmPayload.results[1].price, null);
+  assert.equal(out.llmPayload.results[1].status, "failed");
+});
+
+test("sweep_competitor_prices refuses to claim a check when the workspace has no saved URLs", async () => {
+  const chat = loadTsx(path.join(WEB, "lib/rail/platform-tools.ts"), {
+    "@/lib/data/competitor-url-pilot": {
+      readCompetitorUrlTargets: async () => [],
+      checkCompetitorUrl: async () => { throw new Error("must not run"); },
+      setCompetitorUrlDailyCheck: async () => { throw new Error("must not arm"); },
+      saveCompetitorUrlTarget: async () => { throw new Error("must not save"); },
+    },
+    "@/lib/data/competitors": {
+      addCompetitor: async () => { throw new Error("must not add"); },
+      listCompetitors: async () => [],
+    },
+  });
+  const ctx = { workspaceId: "ws-1", ownerId: "o-1", accountId: "a-1", role: "owner", lang: "th" };
+  const out = await chat.executePlatformTool("sweep_competitor_prices", {}, ctx);
+  assert.equal(out.run.ok, false);
+  assert.equal(out.run.dashboardEffect, "none");
+  assert.match(out.run.summaryTh, /ยังไม่มี URL คู่แข่งที่เซฟไว้/);
+});
+
 test("unverified action claims get an honesty footnote, verified runs do not", async () => {
   const running = { text: "", tools: 0 };
   const chat = loadTsx(path.join(WEB, "lib/lead/chat-handler.ts"), {
