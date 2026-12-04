@@ -51,8 +51,6 @@
   border-radius: var(--radius);
   background: var(--panel);
   box-shadow: var(--shadow-card);
-  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(170%);
-  backdrop-filter: blur(var(--glass-blur)) saturate(170%);
 }
 .client-stat b {
   color: var(--text);
@@ -67,13 +65,11 @@
   background: var(--panel);
   color: var(--text);
   box-shadow: var(--shadow-card);
-  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(170%);
-  backdrop-filter: blur(var(--glass-blur)) saturate(170%);
   display: flex;
   flex-direction: column;
   gap: var(--gap-card);
 }
-.client-list li, .client-term { box-shadow: var(--glass-inset-shadow); }
+.client-list li, .client-term { box-shadow: inset 0 0 0 1px var(--line); }
 .client-card-head {
   display: flex;
   align-items: baseline;
@@ -151,17 +147,17 @@
 @media print {
   .cookie-notice, .client-actions, .client-print-hide { display: none; }
   body { background: var(--bg); }
-  html[data-theme] {
+  :root {
     color-scheme: light;
-    --bg: oklch(99.5% 0.003 100);
-    --panel: oklch(99.5% 0.003 100);
-    --panel-2: oklch(97% 0.004 100);
-    --line: oklch(89% 0.004 100);
-    --line-2: oklch(93.5% 0.003 100);
-    --text: oklch(16% 0 0);
-    --muted: oklch(34% 0 0);
-    --muted-2: oklch(44% 0 0);
-    --link: oklch(38% 0.088 186);
+    --bg: #ffffff;
+    --panel: #ffffff;
+    --panel-2: #f4f4f5;
+    --line: #d4d4d8;
+    --line-2: #e4e4e7;
+    --text: #18181b;
+    --muted: #52525b;
+    --muted-2: #71717a;
+    --link: #18181b;
   }
   .client-shell { max-width: none; padding: 0; }
   .client-card, .client-stat { break-inside: avoid; }

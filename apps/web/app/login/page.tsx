@@ -5,8 +5,6 @@ import { signOut } from "@/app/auth/actions";
 import { BrandLogo } from "@/components/brand-logo";
 import { CookieNotice } from "@/components/cookie-notice";
 import { T } from "@/components/i18n/language-provider";
-import { LanguageToggle } from "@/components/i18n/language-toggle";
-import { ThemeToggle } from "@/components/live/theme-toggle";
 import { PasswordInput } from "@/components/login/password-input";
 import { SubmitButton } from "@/components/submit-button";
 import { canAppAccess } from "@/lib/auth/app-access";
@@ -62,20 +60,6 @@ export default async function LoginPage({
       <link rel="stylesheet" href="/assets/css/demo.css" />
       <main className="login-shell">
         <section className="login-main" aria-labelledby="login-title">
-          <div className="login-topbar">
-            <div className="login-topbar-control">
-              <span className="login-topbar-label">
-                <T th="ภาษา" />
-              </span>
-              <LanguageToggle compact />
-            </div>
-            <div className="login-topbar-control">
-              <span className="login-topbar-label">
-                <T th="ลักษณะการแสดงผล" />
-              </span>
-              <ThemeToggle />
-            </div>
-          </div>
           <div className="card login-card">
             <div className="login-card-head">
               <h1 id="login-title">

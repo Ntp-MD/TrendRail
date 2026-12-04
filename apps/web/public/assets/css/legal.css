@@ -73,7 +73,7 @@
   border-radius: var(--radius-xs);
   background: var(--panel-2);
   color: var(--text);
-  box-shadow: var(--glass-inset-shadow);
+  box-shadow: inset 0 0 0 1px var(--line);
   font-size: var(--fs-meta);
 }
 .legal-card .legal-note {
@@ -87,7 +87,7 @@
   .legal-shell { padding: var(--space-4) var(--space-3); }
   .legal-brand { min-height: 44px; display: inline-flex; align-items: center; }
   .legal-back { min-height: 44px; display: inline-flex; align-items: center; }
-  .legal-index a { min-height: 44px; display: inline-flex; align-items: center; padding: var(--space-2) var(--space-3); border-radius: var(--radius-btn); background: var(--panel-2); box-shadow: var(--glass-inset-shadow); }
+  .legal-index a { min-height: 44px; display: inline-flex; align-items: center; padding: var(--space-2) var(--space-3); border-radius: var(--radius-btn); background: var(--panel-2); box-shadow: inset 0 0 0 1px var(--line); }
   .legal-card { padding: 20px; }
   .legal-card table { min-width: 560px; }
 }

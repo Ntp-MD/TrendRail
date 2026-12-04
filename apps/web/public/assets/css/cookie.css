@@ -10,10 +10,8 @@
   align-items: center;
   gap: var(--space-4);
   padding: var(--space-3) max(var(--space-5), calc((100dvw - 1200px) / 2));
-  background: color-mix(in srgb, var(--panel) 82%, transparent);
-  -webkit-backdrop-filter: blur(var(--glass-blur-strong)) saturate(175%);
-  backdrop-filter: blur(var(--glass-blur-strong)) saturate(175%);
-  box-shadow: inset 0 1px 0 var(--glass-highlight), var(--shadow-lg);
+  background: var(--panel);
+  box-shadow: inset 0 1px 0 var(--line), var(--shadow-lg);
   color: var(--text);
   animation: cookie-up var(--dur-layout) var(--ease-out) both;
 }

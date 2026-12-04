@@ -44,10 +44,15 @@ test("root is gated by the proxy auth check", () => {
   );
 });
 
+const readme = fs.readFileSync(path.join(root, "README.md"), "utf8");
+const architecture = fs.readFileSync(path.join(root, "docs/architecture.md"), "utf8");
 const agents = fs.readFileSync(path.join(root, "AGENTS.md"), "utf8");
 
-test("agent instructions document both dev ports", () => {
-  assert.match(agents, /npm run dev:mockup/, "mockup command must be documented");
-  assert.match(agents, /npm run dev:prod -- 3001/, "prod-on-3001 command must be documented");
+test("project docs document both dev ports", () => {
+  for (const doc of [readme, architecture]) {
+    assert.match(doc, /npm run dev:mockup/, "mockup command must be documented");
+    assert.match(doc, /npm run dev:prod -- 3001/, "prod-on-3001 command must be documented");
+    assert.doesNotMatch(doc, /There is no second port/, "old one-port rule must be removed");
+  }
   assert.doesNotMatch(agents, /There is no second port/, "old one-port rule must be removed");
 });

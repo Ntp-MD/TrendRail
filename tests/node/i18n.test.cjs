@@ -26,7 +26,6 @@ test("default language is English and unknown cookie values fall back to English
   assert.equal(i18n.normalizeLang(undefined), "en");
   assert.equal(i18n.normalizeLang("de"), "en");
   assert.equal(i18n.normalizeLang("th"), "th");
-  assert.equal(i18n.LANG_COOKIE, "trendrail-lang");
 });
 
 test("English translations cover shell copy and Thai keeps the source", () => {
@@ -93,14 +92,6 @@ test("the fetch source pipeline note has a Thai source and an English mapping", 
   assert.ok(Object.hasOwn(i18n.EN, SOURCE_PIPELINE_NOTE), "EN mapping must exist for the note");
   assert.notEqual(i18n.tr("en", SOURCE_PIPELINE_NOTE), SOURCE_PIPELINE_NOTE);
   assert.equal(i18n.tr("th", SOURCE_PIPELINE_NOTE), SOURCE_PIPELINE_NOTE);
-});
-
-test("recent-searches summary label has a Thai source and an English mapping", () => {
-  const source = "ค้นหาล่าสุด";
-  assert.match(source, /\p{Script=Thai}/u);
-  assert.ok(Object.hasOwn(i18n.EN, source), `EN mapping must exist for ${source}`);
-  assert.equal(i18n.tr("en", source), "Recent searches");
-  assert.equal(i18n.tr("th", source), source);
 });
 
 test("integration setup copy has Thai sources and English mappings", () => {

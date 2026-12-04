@@ -127,7 +127,7 @@ export default function PrivacyPage() {
                 </table>
               </div>
               <p>
-                เราเก็บการตั้งค่า theme และการรับทราบประกาศคุกกี้ไว้ใน <code>localStorage</code> ของเบราว์เซอร์
+                เราเก็บการรับทราบประกาศคุกกี้ไว้ใน <code>localStorage</code> ของเบราว์เซอร์
                 ซึ่งไม่ใช่คุกกี้และไม่ถูกส่งไปยังเซิร์ฟเวอร์
               </p>
             </div>

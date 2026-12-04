@@ -1,16 +1,13 @@
 import Form from "next/form";
 import { type ReactNode, Suspense } from "react";
 import { T } from "@/components/i18n/language-provider";
-import { LanguageToggle } from "@/components/i18n/language-toggle";
 import { Freshness } from "@/components/live/freshness";
 import { GetStartedButton } from "@/components/live/get-started";
 import { JobIndicator, JobStatusMenu } from "@/components/live/job-indicator";
 import { MobileNav } from "@/components/live/mobile-nav";
-import { Onboarding } from "@/components/live/onboarding";
 import { PageTitle } from "@/components/live/page-title";
 import { QueueActivityProvider } from "@/components/live/queue-activity";
 import { Sidebar } from "@/components/live/sidebar";
-import { ThemeToggle } from "@/components/live/theme-toggle";
 import { ToastHost } from "@/components/live/toast-host";
 import { UsageBar } from "@/components/live/usage-bar";
 import { UserMenu } from "@/components/live/user-menu";
@@ -140,8 +137,6 @@ export default async function LiveLayout({ children }: { children: ReactNode }) 
                 </span>
               ) : null}
               <GetStartedButton progress={startProgress} />
-              <LanguageToggle compact />
-              <ThemeToggle />
               {variant !== "mockup" && (
                 <UserMenu
                   mode={variant === "prod" ? "prod" : "public"}
@@ -173,10 +168,6 @@ export default async function LiveLayout({ children }: { children: ReactNode }) 
             collectionEntry={collectionEntry}
           />
           <ToastHost toast={toast} />
-          <Onboarding
-            accountId={accountId ?? workspaceContext.accountId}
-            canRun={writable && allowCancel}
-          />
           <div id="live-content" tabIndex={-1}>
             {children}
           </div>

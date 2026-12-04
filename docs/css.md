@@ -5,7 +5,7 @@ Stylesheets load in cascade order `reset, components, layout, scoped`, declared 
 - `variables.css` holds design tokens only.
 - `base.css` holds the document reset and base typography.
 - `component.css` holds shared semantic classes and control primitives (`.card`, `.btn`, `.pill`, `.stack`, `.cluster`, `.field-stack`).
-- `layout.css` holds the application shell: sidebar, topbar, shared tables, queues, toasts, and onboarding.
+- `layout.css` holds the application shell: sidebar, topbar, shared tables, queues, toasts, and checklist steps.
 - Scoped stylesheets hold route-specific rules and never redefine a shared class at top level.
 
 Scoped files and the routes that own them:

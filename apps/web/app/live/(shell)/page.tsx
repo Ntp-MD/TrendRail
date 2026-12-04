@@ -14,12 +14,10 @@ import {
   readRailConversationHistory,
   touchWorkspaceActivity,
 } from "@/lib/lead/store";
-import { formatScore, ItemRows } from "@/components/live/item-rows";
+import { ItemRows } from "@/components/live/item-rows";
 import { MarketBrief } from "@/components/live/market-brief";
 import { MarketBriefPreview } from "@/components/live/market-brief-preview";
 import { MarketCheck } from "@/components/live/market-check";
-import { NewSinceVisit } from "@/components/live/new-since";
-import { Onboarding } from "@/components/live/onboarding";
 import { OverviewBrief, OverviewSources, OverviewStory } from "@/components/live/overview-brief";
 import { ProcessForm } from "@/components/live/process-form";
 import { SubmitButton } from "@/components/submit-button";
@@ -160,14 +158,6 @@ export default async function OverviewPage({
   const latest = [...data.items].sort(
     (a, b) => (Date.parse(b.created_at || "") || 0) - (Date.parse(a.created_at || "") || 0),
   );
-  const slimItems = latest.slice(0, 50).map((item) => ({
-    id: item.id,
-    title: item.title,
-    url: item.url,
-    source: item.source,
-    sourceLabel: sourceLabel(item.source),
-    created_at: item.created_at,
-  }));
 
   const top = data.items
     .filter((item) => platform === "all" || item.source === platform)
@@ -180,7 +170,6 @@ export default async function OverviewPage({
   const high = scores[0] ?? 0;
   const low = scores[scores.length - 1] ?? 0;
 
-  const scopeKey = `${scope.profile?.id ?? "all"}|${q}|${days}`;
   const aiScopeKey = conclusionScopeKey({
     keyword: scope.keyword,
     keywords: scope.keywords,
@@ -401,7 +390,6 @@ export default async function OverviewPage({
       <h2 className="visually-hidden">
         <T th="ภาพรวม" />
       </h2>
-      {preview && sp["get-started"] === "1" && <Onboarding accountId="mockup-get-started" canRun />}
       <LeadStudio
         lang={lang}
         preview={preview}
@@ -506,7 +494,7 @@ export default async function OverviewPage({
               targetComplete={Boolean(
                 competitorTarget(businessProfile, latestMarketBrief?.publicTopic),
               )}
-              webEnabled={enabledMarketSources.has("web")}
+              webEnabled={enabledMarketSources.has("gnews")}
               th={lang === "th"}
             />
           )}
@@ -567,7 +555,6 @@ export default async function OverviewPage({
         </aside>
       </div>
 
-      <NewSinceVisit preview={preview} items={slimItems} scopeKey={scopeKey} />
       {data.total > 0 && controls}
       <GetStartedCard progress={startProgress} />
       <div className="overview-analysis">

@@ -177,18 +177,12 @@ def run(base: str, out: Path) -> list[str]:
             page.locator("#lead-tab-brief").click()
             page.locator('.mobile-nav a[href*="#raily"]').click()
             page.locator('#raily[data-mobile-tab="chat"]').wait_for()
-            for lang, prompts in (
-                ("en", ("Analyze the evidence", "Suggest content ideas", "Draft next week")),
-                ("th", ("วิเคราะห์หลักฐาน", "เสนอไอเดียคอนเทนต์", "ร่างแผนคอนเทนต์")),
-            ):
-                if page.locator("html").get_attribute("lang") != lang:
-                    page.locator(".lang-toggle:visible").first.click()
-                for prompt in prompts:
-                    chip = page.locator("#raily .lead-prompts .chip").filter(has_text=prompt)
-                    before = page.locator("#raily .lead-msg-ai").count()
-                    chip.click()
-                    page.locator("#raily .lead-msg-ai").nth(before).wait_for(state="visible")
-            print("ok Raily redirects and chat prompts in English and Thai")
+            for prompt in ("Analyze the evidence", "Suggest content ideas", "Draft next week"):
+                chip = page.locator("#raily .lead-prompts .chip").filter(has_text=prompt)
+                before = page.locator("#raily .lead-msg-ai").count()
+                chip.click()
+                page.locator("#raily .lead-msg-ai").nth(before).wait_for(state="visible")
+            print("ok Raily redirects and chat prompts")
         except Exception as exc:  # noqa: BLE001
             errors.append(f"raily chat capabilities: {exc}")
 

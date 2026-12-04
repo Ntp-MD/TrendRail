@@ -7,7 +7,6 @@ import { DismissibleDetails } from "@/components/live/dismissible-details";
 import { ItemReturnFocus } from "@/components/live/item-return-focus";
 import { ItemRows } from "@/components/live/item-rows";
 import { ItemSelectionBar } from "@/components/live/item-selection-bar";
-import { FreshBadge, ItemsFreshness } from "@/components/live/items-freshness";
 import { ProcessForm } from "@/components/live/process-form";
 import { SubmitButton } from "@/components/submit-button";
 import { REFRESH_VIEW_LIMIT } from "@/lib/collect/refresh-views";
@@ -114,9 +113,6 @@ export default async function ItemsPage({
     .filter(Boolean)
     .sort((a, b) => a.localeCompare(b));
   const profileValue = scope.profile ? String(scope.profile.id ?? scope.profile.name) : "";
-  // Overview's "New since last visit" card uses the same fingerprint, so one seen timestamp
-  // keeps both surfaces in sync.
-  const freshnessScopeKey = `${scope.profile?.id ?? "all"}|${keyword}|${days}`;
 
   const quickRanges = [
     { key: "all", label: "ทั้งหมด", from: "", to: "" },
@@ -526,10 +522,6 @@ export default async function ItemsPage({
             </div>
           </Form>
         </header>
-        <ItemsFreshness
-          scopeKey={freshnessScopeKey}
-          rows={data.items.map((item) => ({ created_at: item.created_at }))}
-        />
 
         <ItemReturnFocus />
         <form
@@ -550,9 +542,6 @@ export default async function ItemsPage({
                 showDetails
                 lang={lang}
                 selectable={caps.manageItems || preview}
-                badge={(item) => (
-                  <FreshBadge scopeKey={freshnessScopeKey} createdAt={item.created_at} />
-                )}
                 actions={
                   caps.manageItems || preview
                     ? (item) => (

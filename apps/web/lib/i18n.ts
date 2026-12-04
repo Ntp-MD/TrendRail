@@ -3,7 +3,6 @@
 export type Lang = "en" | "th";
 
 export const DEFAULT_LANG: Lang = "en";
-export const LANG_COOKIE = "trendrail-lang";
 
 export function normalizeLang(value: string | null | undefined): Lang {
   return value === "th" ? "th" : DEFAULT_LANG;
@@ -383,9 +382,6 @@ export const EN: Record<string, string> = {
   ป้อนอีเมลและรหัสผ่าน: "Enter email and password.",
   อีเมลหรือรหัสผ่านไม่ถูกต้อง: "Invalid email or password.",
   ความเป็นส่วนตัวและคุกกี้: "Privacy & cookies",
-  ภาษา: "Language",
-  ลักษณะการแสดงผล: "Appearance",
-  โหมดมืด: "Dark mode",
   "กำลังคำนวณเวลา…": "Estimating time…",
   ไม่สามารถประมาณเวลาได้: "No estimate available",
   "เหลืออีก {time}": "{time} left",
@@ -685,7 +681,6 @@ export const EN: Record<string, string> = {
   ใช้ตัวกรอง: "Apply filters",
   กำลังดู: "Viewing",
   // fetch strip
-  ค้นหาล่าสุด: "Recent searches",
   โหมด: "Mode",
   สาธารณะ: "Public",
   ช่วงข้อมูล: "Fresh",
@@ -734,15 +729,6 @@ export const EN: Record<string, string> = {
     "This job needs the Node worker and Python API on the owner's computer.",
   "กำลังประมวลผลบนเครื่องเจ้าของ ระบบจะแจ้งเมื่อได้รับผล":
     "Processing on the owner's computer. You'll be notified when the result returns.",
-  // new since last visit
-  ใหม่ตั้งแต่ครั้งก่อน: "New since last visit",
-  "{count} รายการใหม่ตั้งแต่ {date}": "{count} new since {date}",
-  "ครั้งแรกในขอบเขตนี้ — แสดง {count} รายการล่าสุด":
-    "First visit in this scope — showing the latest {count}",
-  อัปเดตว่าอ่านแล้ว: "Mark as read",
-  "{count} รายการใหม่ในช่วงที่แสดง": "{count} new items in this view",
-  "ยังไม่มีรายการใหม่ในขอบเขตนี้ — เก็บข้อมูลหรือเปลี่ยนช่วงเวลา":
-    "No new items in this scope — collect data or change the range",
   // workspace admin
   "เก็บ workspace เข้าคลังแล้ว": "Workspace archived",
   "กู้ workspace กลับมาแล้ว": "Workspace restored",

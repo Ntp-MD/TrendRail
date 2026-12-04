@@ -6,7 +6,6 @@ import { I18nProvider } from "@/components/i18n/language-provider";
 import { RailChat } from "@/components/rail/rail-chat";
 import { COOKIE_NOTICE_COOKIE, COOKIE_NOTICE_VALUE } from "@/lib/cookie-notice";
 import { getLang } from "@/lib/i18n-server";
-import { THEME_BOOT_SCRIPT } from "@/lib/theme";
 import { appVariant } from "@/lib/variant";
 
 /**
@@ -45,10 +44,6 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   viewportFit: "cover",
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#e7f6f4" },
-    { media: "(prefers-color-scheme: dark)", color: "#061319" },
-  ],
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
@@ -57,7 +52,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const cookieStore = await cookies();
   const noticeVisible = cookieStore.get(COOKIE_NOTICE_COOKIE)?.value !== COOKIE_NOTICE_VALUE;
   return (
-    <html lang={lang} data-theme="light" suppressHydrationWarning>
+    <html lang={lang}>
       <body>
         {/* Shared base styles live in the root layout so client-side navigation never
             unmounts them. Route-local <link> tags are removed and re-added by React during
@@ -116,8 +111,6 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <link rel="stylesheet" href="/assets/css/layout.css" />
         <link rel="stylesheet" href="/assets/css/cookie.css" />
         <link rel="stylesheet" href="/assets/css/rail-chat.css" />
-        {/* biome-ignore lint/security/noDangerouslySetInnerHtml: static theme bootstrap; must run before paint so a saved dark theme never flashes light, and applies on routes without the toggle */}
-        <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
         <I18nProvider lang={lang}>
           <CookieNotice initialVisible={noticeVisible} />
           {children}

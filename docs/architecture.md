@@ -44,8 +44,7 @@ and a daily quota. `variant.ts` is the single source of the writability rule: on
 
 `components/live/` holds shell and dashboard UI. The job overlay in `job-indicator.tsx` polls
 `/api/jobs/active` through `use-job-progress.ts` and shows percent and an ETA derived from progress
-samples. UI copy is Thai source text mapped to English through `lib/i18n.ts`; theme and language are
-client islands over server-rendered markup.
+samples. UI copy is Thai source text mapped to English through `lib/i18n.ts`.
 
 `lib/mock/fixtures.ts` is generated from a read-only prod snapshot by
 `scripts/generate_fixtures.mjs`. It is fixed data for mockup and offline tests. Do not hand-edit the

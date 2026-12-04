@@ -1,7 +1,6 @@
 /**
- * Typographic wordmark styled via theme-aware CSS tokens (`--text` and `--brand`,
- * or dark-panel ink tokens on `.login-brand`), eliminating image/SVG assets so the
- * mark adapts automatically to Light and Dark themes.
+ * Typographic wordmark styled via neutral CSS tokens (`--text` and `--brand`,
+ * or panel ink tokens on `.login-brand`), eliminating image/SVG assets.
  */
 export function BrandLogo() {
   return (

@@ -32,6 +32,6 @@ demonstration data, not market evidence.
 
 Run `npm run audit:mockup` after UI or fixture changes. It clears its own screenshot directory,
 opens every `/live` route in headless Chromium, and fails if a page is missing, a selector is
-absent, or the page calls Supabase or `/api/`. Check both languages through the language switch.
+absent, or the page calls Supabase or `/api/`.
 
 Browser checks must stay headless and must never attach to the owner's browser.

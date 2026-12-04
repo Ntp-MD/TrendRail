@@ -14,8 +14,6 @@ import {
   showsChecklist,
 } from "@/lib/get-started-core";
 
-const DISMISS_KEY = "trendrail-get-started:v1";
-
 const STEP_LABELS: Record<StartStepKey, string> = {
   items: "เก็บข้อมูลชุดแรก",
   profile: "กรอก Business profile",
@@ -35,7 +33,7 @@ function DoneTick() {
  * One checklist, two surfaces: the Overview card shows live progress, the sidebar
  * dialog is the same list without a progress read. Every row keeps its action link,
  * including completed ones, so a finished step still navigates to its section.
- * Reuses .onboarding-steps / .onboarding-num — the same list the first-login dialog uses.
+ * Reuses .onboarding-steps / .onboarding-num checklist list styles across both surfaces.
  */
 function StepList({ progress, onNavigate }: { progress?: StartProgress; onNavigate?: () => void }) {
   const t = useT();
@@ -62,27 +60,10 @@ function StepList({ progress, onNavigate }: { progress?: StartProgress; onNaviga
   );
 }
 
-/** Overview card: live progress, dismissible, hidden once everything is done. */
+/** Overview card: live progress, hidden once everything is done. */
 export function GetStartedCard({ progress }: { progress: StartProgress }) {
   const t = useT();
   const [dismissed, setDismissed] = useState(false);
-
-  useEffect(() => {
-    try {
-      if (window.localStorage.getItem(DISMISS_KEY)) setDismissed(true);
-    } catch {
-      // Storage blocked: keep the card visible.
-    }
-  }, []);
-
-  function dismiss() {
-    try {
-      window.localStorage.setItem(DISMISS_KEY, "1");
-    } catch {
-      // Storage blocked: hide for this session only.
-    }
-    setDismissed(true);
-  }
 
   if (dismissed || !showsChecklist(progress)) return null;
 
@@ -95,7 +76,7 @@ export function GetStartedCard({ progress }: { progress: StartProgress }) {
             {progress.completed}/{progress.total}
           </span>
         </h3>
-        <button className="btn btn-ghost btn-sm" type="button" onClick={dismiss}>
+        <button className="btn btn-ghost btn-sm" type="button" onClick={() => setDismissed(true)}>
           {t("ซ่อน")}
         </button>
       </div>

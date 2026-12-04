@@ -1,7 +1,5 @@
 # Product
 
-<!-- impeccable:product-schema 1 -->
-
 ## Platform
 
 web
@@ -20,7 +18,7 @@ TrendRail combines workspace-scoped collection, evidence snapshots, manual analy
 
 ## Operating Context
 
-The customer-facing product is a Next.js web dashboard shared by production and a fixture-only mockup. Production authentication and workspace data use Supabase. Local production runs on port 3001 and the mockup on port 3000. The interface supports Thai and English and persists a light or dark theme preference.
+The customer-facing product is a Next.js web dashboard shared by production and a fixture-only mockup. Production authentication and workspace data use Supabase. Local production runs on port 3001 and the mockup on port 3000. The interface renders in English over Thai source copy.
 
 ## Capabilities and Constraints
 
@@ -32,9 +30,9 @@ The customer-facing product is a Next.js web dashboard shared by production and 
 - Identity, workspace membership, and scope fail closed.
 - The dashboard uses a primary work area and a contextual evidence column. Each route arranges its controls, records and actions around the owner’s task. Preserve product content, access controls and source attribution when layouts change.
 
-## Brand Commitments
+## Brand
 
-The product name is TrendRail. The interface retains its existing Thai source copy with English localization, and self-hosted Kanit (Latin + Thai) as the single product voice. The brand palette is signal purple (`#AE85EE`) with orange (`#FE754C`) as the evidence/accent hue, teal (`#83BBBB`) for information, and deep indigo (`#261E4C`) as the dark base; brand green is retired. The owner explicitly requested a cohesive glassmorphism visual treatment across the dashboard and theme.
+The product name is TrendRail. Typography uses self-hosted Kanit (Latin + Thai) over Thai source copy with English localization.
 
 ## Evidence on Hand
 
@@ -50,4 +48,4 @@ Repository documentation, current product copy, generated read-only fixtures in 
 
 ## Accessibility & Inclusion
 
-Preserve semantic HTML, heading hierarchy, keyboard access, explicit button types, readable contrast, responsive layouts, and both Thai and English language switching. Visual effects must not obscure tasks, state, evidence, or familiar controls.
+Preserve semantic HTML, heading hierarchy, keyboard access, explicit button types, readable contrast, and responsive layouts.

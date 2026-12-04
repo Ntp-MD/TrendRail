@@ -116,10 +116,9 @@ test("settings uses compact panel gaps and readable prose", () => {
   assert.match(css, /max-width:\s*75ch/);
 });
 
-test("mobile language and disclosure controls keep 44px targets", () => {
+test("mobile disclosure and export controls keep 44px targets", () => {
   const layout = read("layout.css");
   const overview = read("layout-overview.css");
-  assert.match(layout, /@media\s*\(max-width:\s*600px\)[\s\S]*?\.lang-toggle\s*\{[^}]*min-width:\s*44px;/);
   assert.match(layout, /@media\s*\(max-width:\s*600px\)[\s\S]*?\.compact-disclosure\s*>\s*summary\s*\{[^}]*min-height:\s*44px;/);
   assert.match(overview, /@media\s*\(max-width:\s*600px\)[\s\S]*?\.overview-exports\s*>\s*\.btn\s*\{[^}]*min-height:\s*44px;/);
 });
@@ -134,11 +133,9 @@ test("mobile item filters and detail disclosures keep 44px targets", () => {
   assert.match(css, /@media\s*\(max-width:\s*600px\)[\s\S]*?#page-items\s+\.items-filters\s+\.filter-buttons\s+\.btn\s*\{[^}]*min-height:\s*44px;/);
 });
 
-test("mobile settings fields and theme switch focus remain accessible", () => {
+test("mobile settings fields remain accessible", () => {
   const layout = read("layout.css");
-  const component = read("component.css");
   assert.match(layout, /@media\s*\(max-width:\s*600px\)[\s\S]*?\.workspace-form\s+input,[\s\S]*?\.workspace-form\s+select,[\s\S]*?\.workspace-form\s+textarea\s*\{[^}]*min-height:\s*44px;/);
-  assert.match(component, /\.switch:focus-visible\s*\{[^}]*box-shadow:\s*var\(--ring\);/);
 });
 
 test("settings exposes a sticky section navigator", () => {

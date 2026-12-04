@@ -1,7 +1,7 @@
 import { sourceLabel } from "@/lib/data/live";
 import { type Lang, tr, trTemplate } from "@/lib/i18n";
 
-// Tokens keep brand colours readable in both themes (TikTok is black on light).
+// Source bar color tokens.
 const SOURCE_COLORS: Record<string, string> = {
   youtube: "--src-youtube",
   gnews: "--src-gnews",

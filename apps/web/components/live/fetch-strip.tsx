@@ -9,12 +9,6 @@ import { T, useLang, useT } from "@/components/i18n/language-provider";
 import { SearchPendingOverlay } from "@/components/live/search-pending-overlay";
 import { type FetchSource, SOURCE_PIPELINE_NOTE, sourceLabel } from "@/lib/data/sources";
 import { trTemplate } from "@/lib/i18n";
-import {
-  formatRecentAge,
-  type RecentSearch,
-  readRecentSearches,
-  recordRecentSearch,
-} from "@/lib/recent-searches";
 import type { Profile } from "@/lib/types";
 
 import { SourceIcon } from "./source-icon";
@@ -94,13 +88,7 @@ export function FetchStrip({
   const selectedCount = availableSources.filter(
     (source) => sourceChoices[source.key] ?? source.defaultChecked,
   ).length;
-  const [recents, setRecents] = useState<RecentSearch[]>([]);
-  useEffect(() => {
-    if (!preview) setRecents(readRecentSearches());
-  }, [preview]);
   const [deviceId, setDeviceId] = useState(devices[0]?.id ?? "");
-  const detailsRef = useRef<HTMLDetailsElement>(null);
-  const keywordRef = useRef<HTMLInputElement>(null);
   const selectedDevice = devices.find((device) => device.id === deviceId) ?? null;
 
   function deviceStateLabel(device: (typeof devices)[number]): string {
@@ -127,15 +115,6 @@ export function FetchStrip({
     return `${t("อุปกรณ์ที่เลือกออนไลน์อยู่ พร้อมรับงาน")} ${stayAwake}`;
   }
 
-  function fillRecent(keyword: string) {
-    if (detailsRef.current) detailsRef.current.open = false;
-    if (keywordRef.current) {
-      setKeyword(keyword);
-      setDismissed(failure);
-      keywordRef.current.focus();
-    }
-  }
-
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     if (preview || pending) {
       event.preventDefault();
@@ -147,7 +126,6 @@ export function FetchStrip({
       title: activeProfile ? activeProfile.name : keyword.trim(),
       sources: activeProfile ? (activeProfile.sources ?? []) : form.getAll("src").map(String),
     });
-    setRecents(recordRecentSearch(String(form.get("q") ?? "")));
   }
 
   if (!enabled && !preview) {
@@ -221,43 +199,10 @@ export function FetchStrip({
             id="q"
             name="q"
             placeholder="Keyword…"
-            ref={keywordRef}
             value={keyword}
             onChange={(e) => setKeyword(e.target.value)}
           />
           {fieldError("q")}
-          {preview || recents.length === 0 ? null : (
-            <details ref={detailsRef} className="recent-pop" aria-label="Recent searches">
-              <summary>
-                <span>
-                  <T th="ค้นหาล่าสุด" />
-                </span>
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  aria-hidden="true"
-                >
-                  <circle cx="12" cy="12" r="9" />
-                  <path d="M12 7v5l2.5 2" />
-                </svg>
-              </summary>
-              <div className="recent-list">
-                {recents.map((row) => (
-                  <button
-                    type="button"
-                    key={`${row.keyword}|${row.at}`}
-                    className="recent-item"
-                    onClick={() => fillRecent(row.keyword)}
-                  >
-                    <span className="recent-kw">{row.keyword}</span>
-                    <span className="recent-age">{formatRecentAge(row.at)}</span>
-                  </button>
-                ))}
-              </div>
-            </details>
-          )}
         </div>
         <div className="field">
           <span className="field-label">

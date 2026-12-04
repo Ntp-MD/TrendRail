@@ -27,11 +27,9 @@
   max-height: calc(var(--rail-vh, 100dvh) - 112px);
   overflow: hidden;
   border-radius: var(--radius);
-  background: color-mix(in srgb, var(--panel) 84%, var(--bg));
+  background: var(--panel);
   color: var(--text);
-  box-shadow: var(--shadow-glass);
-  -webkit-backdrop-filter: blur(var(--glass-blur-strong)) saturate(175%);
-  backdrop-filter: blur(var(--glass-blur-strong)) saturate(175%);
+  box-shadow: var(--shadow-surface);
   animation: rail-in var(--dur-control) var(--ease-out);
 }
 @keyframes rail-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
@@ -42,7 +40,7 @@
   padding: var(--space-3) var(--space-3h);
   box-shadow: inset 0 -1px 0 var(--line-2);
 }
-.rail-chip, .rail-card, .rail-draft, .rail-permission, .rail-evidence, .rail-citations, .rail-undo, .rail-composer textarea, .rail-banner { box-shadow: var(--glass-inset-shadow); }
+.rail-chip, .rail-card, .rail-draft, .rail-permission, .rail-evidence, .rail-citations, .rail-undo, .rail-composer textarea, .rail-banner { box-shadow: inset 0 0 0 1px var(--line); }
 .rail-avatar { display: inline-grid; flex: 0 0 32px; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--brand-soft); color: var(--brand-ink); font-weight: 500; }
 .rail-avatar-lg { flex: 0 0 42px; width: 42px; height: 42px; font-size: var(--fs-lg); }
 .rail-head-title { display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; gap: 1px; }
@@ -275,7 +273,7 @@
   gap: var(--space-1h);
   padding: var(--space-2h) var(--space-3);
   margin-block-end: env(safe-area-inset-bottom);
-  background: color-mix(in srgb, var(--panel-2) 60%, transparent);
+  background: var(--panel-2);
   box-shadow: inset 0 1px 0 var(--line-2);
 }
 .rail-composer textarea {
@@ -372,7 +370,7 @@ body:has(.cookie-notice) .rail-panel { bottom: 158px; max-height: calc(var(--rai
     height: 100dvh;
     max-height: 100dvh;
     border-radius: 0;
-    box-shadow: inset 1px 0 0 var(--glass-edge), var(--shadow-lg);
+    box-shadow: inset 1px 0 0 var(--line), var(--shadow-lg);
   }
   body:has(.cookie-notice) .rail-panel[data-docked="true"] {
     bottom: 96px;
