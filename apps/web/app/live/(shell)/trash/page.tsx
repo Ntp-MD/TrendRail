@@ -2,6 +2,7 @@ import Link from "next/link";
 
 import { ConfirmForm } from "@/components/live/confirm-form";
 import { ItemRows } from "@/components/live/item-rows";
+import { SourceMix, sourcesOnPage } from "@/components/live/source-mix";
 import { SubmitButton } from "@/components/submit-button";
 import { queryItems } from "@/lib/data/items-query";
 import { tr, trTemplate } from "@/lib/i18n";
@@ -35,6 +36,11 @@ export default async function TrashPage({
   return (
     <section className="page active" id="page-trash">
       <h2 className="visually-hidden">Trash</h2>
+      <SourceMix
+        title={lang === "th" ? "รายการในถังขยะที่แสดง" : "Deleted items on this page"}
+        counts={sourcesOnPage(data.items)}
+        lang={lang}
+      />
       <div className="card table-panel">
         <header className="library-toolbar card-head">
           <h3>
@@ -70,10 +76,7 @@ export default async function TrashPage({
                           <ConfirmForm
                             action={purgeItem.bind(null, item.id!)}
                             title={tr(lang, "ลบถาวร")}
-                            message={tr(
-                              lang,
-                              "รายการนี้จะถูกลบออกจากฐานข้อมูลอย่างถาวรและกู้คืนไม่ได้",
-                            )}
+                            message={tr(lang, "รายการนี้จะถูกลบออกจากฐานข้อมูลอย่างถาวรและกู้คืนไม่ได้")}
                             confirmLabel={tr(lang, "ลบถาวร")}
                           >
                             <button className="mini-btn danger" type="submit">

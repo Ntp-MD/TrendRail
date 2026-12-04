@@ -93,7 +93,21 @@ export default async function TermsPage({
           {index + 1}
         </span>
         <span className="stack stack-xs">
+          {index === 0 && (
+            <small className="term-leader-label">
+              {lang === "th" ? "คำที่พบมากที่สุด" : "Most frequent term"}
+            </small>
+          )}
           <span className="term-rank-word">{row.word}</span>
+          {index === 0 && comparable && row.previous > 0 && (
+            <small>
+              {lang === "th" ? "ช่วงก่อน" : "Previous period"} {row.previous.toLocaleString(lang)}
+              {" · "}
+              {new Intl.NumberFormat(lang, { signDisplay: "exceptZero" }).format(
+                row.count - row.previous,
+              )}
+            </small>
+          )}
           <span className="term-rank-bar" aria-hidden="true">
             <span style={{ width: `${Math.round((row.count / maxCount) * 100)}%` }} />
           </span>
@@ -101,7 +115,10 @@ export default async function TermsPage({
         {comparable && STATUS_LABEL[row.status] ? (
           <span className={`trend-badge ${row.status}`}>{tr(lang, STATUS_LABEL[row.status])}</span>
         ) : null}
-        <b className="term-rank-count">{row.count}</b>
+        <b className="term-rank-count">
+          {row.count.toLocaleString(lang)}
+          {index === 0 && <small>{lang === "th" ? "ครั้ง" : "mentions"}</small>}
+        </b>
       </Link>
     );
   }

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { T } from "@/components/i18n/language-provider";
 import { ItemRows } from "@/components/live/item-rows";
+import { SourceMix } from "@/components/live/source-mix";
 import { queryItems } from "@/lib/data/items-query";
 import { tr, trTemplate } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n-server";
@@ -33,16 +34,16 @@ export default async function AdsPage() {
       <h2 className="visually-hidden">
         <T th="โฆษณา" />
       </h2>
+      <SourceMix
+        title={tr(lang, "โฆษณาที่เก็บไว้")}
+        counts={[
+          ["fbads", fb.total],
+          ["ttads", tt.total],
+        ]}
+        lang={lang}
+        sourceHref={(source) => `/live/items?source=${source}`}
+      />
       <div className="card table-panel">
-        <header className="library-toolbar card-head">
-          <h3>
-            <T th="โฆษณาที่เก็บไว้" /> ({total.toLocaleString("en-US")})
-          </h3>
-          <dl className="source-counts">
-            <div><dt>FB Ads</dt><dd>{fb.total}</dd></div>
-            <div><dt>TikTok Ads</dt><dd>{tt.total}</dd></div>
-          </dl>
-        </header>
         {total ? (
           <p className={`ad-note${stale ? " stale" : ""}`}>
             <b>
@@ -55,7 +56,7 @@ export default async function AdsPage() {
         ) : null}
         {total ? (
           <div className="tbl-scroll">
-            <ItemRows items={[...fb.items, ...tt.items]} lang={lang} />
+            <ItemRows items={ads} lang={lang} />
           </div>
         ) : (
           <div className="empty ads-empty">

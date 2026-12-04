@@ -219,12 +219,34 @@ export default async function SourcesPage() {
           </span>
           <span className="src-summary-item">
             <T th="เลือกได้ในหน้าค้นหา" />
-            <b>{wiredSources.filter((source) => source.inPicker).length}</b>
+            <b>
+              {wiredSources.filter((source) => source.inPicker).length}
+              <small> / {wiredSources.length}</small>
+            </b>
+            <span className="source-readiness" aria-hidden="true">
+              {wiredSources.map((source) => (
+                <i key={source.id} data-ready={source.inPicker} />
+              ))}
+            </span>
           </span>
-          <span className="src-summary-item">
-            <T th="แหล่งข่าวที่พร้อมต่อใช้งาน" />
-            <b>{wiredSources.length}</b>
-          </span>
+          <nav
+            className="src-summary-item source-platforms"
+            aria-label={lang === "th" ? "แหล่งข่าวตามประเภท" : "Sources by platform"}
+          >
+            <span>{lang === "th" ? "แหล่งข่าวตามประเภท" : "Sources by platform"}</span>
+            <div>
+              {SOURCE_PLATFORMS.map((platform) => {
+                const count = byPlatform(platform.id).length;
+                return (
+                  count > 0 && (
+                    <a key={platform.id} href={`#sources-${platform.id}`}>
+                      {tr(lang, platform.label)} <strong>{count}</strong>
+                    </a>
+                  )
+                );
+              })}
+            </div>
+          </nav>
         </div>
         <SourcesHealthTest
           enabledSources={enabledSources}
@@ -243,7 +265,7 @@ export default async function SourcesPage() {
           if (!group.length) return null;
           const live = group.filter((source) => source.inPicker).length;
           return (
-            <section className="src-group" key={platform.id}>
+            <section className="src-group" key={platform.id} id={`sources-${platform.id}`}>
               <div className="card-head">
                 <h3>{tr(lang, platform.label)}</h3>
                 <span className="chart-note">
@@ -252,6 +274,11 @@ export default async function SourcesPage() {
                     total: String(group.length),
                   })}
                 </span>
+              </div>
+              <div className="source-readiness" aria-hidden="true">
+                {group.map((source) => (
+                  <i key={source.id} data-ready={source.inPicker} />
+                ))}
               </div>
               <div className="src-card-grid">
                 {group.map((source) => {

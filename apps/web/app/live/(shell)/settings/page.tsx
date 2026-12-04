@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { T } from "@/components/i18n/language-provider";
@@ -6,7 +7,7 @@ import { BrainSettings } from "@/components/live/brain-settings";
 import { ConfirmForm } from "@/components/live/confirm-form";
 import { ProcessForm } from "@/components/live/process-form";
 import { ProfileCollect } from "@/components/live/profile-collect";
-import { QueueJobs } from "@/components/live/queue-jobs";
+import { QueueHistory, QueueJobs } from "@/components/live/queue-jobs";
 import { QueueRefresh } from "@/components/live/queue-refresh";
 import { SettingsNav } from "@/components/live/settings-nav";
 import { WorkerStatus } from "@/components/live/worker-log-overlay";
@@ -523,8 +524,28 @@ export default async function SettingsPage({
                     <tbody>
                       {profiles.map((profile) => (
                         <tr key={profile.id ?? profile.name}>
-                          <td>{profile.name}</td>
-                          <td>{(profile.keywords ?? []).join(", ") || "—"}</td>
+                          <td>
+                            <Link
+                              className="profile-inspect"
+                              href={`/live?profile=${encodeURIComponent(String(profile.id ?? profile.name))}`}
+                            >
+                              {profile.name}
+                            </Link>
+                          </td>
+                          <td>
+                            <div className="profile-keywords">
+                              {profile.keywords?.length
+                                ? profile.keywords.map((word) => (
+                                    <Link
+                                      key={word}
+                                      href={`/live/items?keyword=${encodeURIComponent(word)}`}
+                                    >
+                                      {word}
+                                    </Link>
+                                  ))
+                                : "—"}
+                            </div>
+                          </td>
                           <td>{(profile.sources ?? []).map(sourceLabel).join(", ") || "—"}</td>
                           <td>
                             <div className="row-actions">
@@ -764,7 +785,10 @@ export default async function SettingsPage({
                     name="excluded_topics"
                     rows={2}
                     maxLength={500}
-                    placeholder={tr(lang, "คั่นด้วยเครื่องหมายจุลภาค เช่น casino, gambling, enterprise software — สัญญาณที่ตรงคำเหล่านี้จะไม่ขึ้น Live Brief")}
+                    placeholder={tr(
+                      lang,
+                      "คั่นด้วยเครื่องหมายจุลภาค เช่น casino, gambling, enterprise software — สัญญาณที่ตรงคำเหล่านี้จะไม่ขึ้น Live Brief",
+                    )}
                     defaultValue={(businessProfile?.excluded_topics ?? []).join(", ")}
                     disabled={preview}
                   />
@@ -819,6 +843,7 @@ export default async function SettingsPage({
                   </span>
                 )}
               </div>
+              <QueueHistory jobs={jobs} lang={lang} />
               <QueueRefresh checkedAt={jobsCheckedAt} />
               {heartbeatUnavailable ? (
                 <p className="chart-note">
@@ -875,30 +900,19 @@ export default async function SettingsPage({
                   </span>
                 </div>
                 <div className="metric-grid">
-                  <div className="m">
-                    <b>{(counts?.items ?? 0).toLocaleString("en-US")}</b>
-                    <span>
-                      <T th="รายการที่ใช้งานอยู่" />
-                    </span>
-                  </div>
-                  <div className="m">
-                    <b>{(counts?.archive ?? 0).toLocaleString("en-US")}</b>
-                    <span>
-                      <T th="คลังเก็บ" />
-                    </span>
-                  </div>
-                  <div className="m">
-                    <b>{(counts?.ads ?? 0).toLocaleString("en-US")}</b>
-                    <span>
-                      <T th="โฆษณา" />
-                    </span>
-                  </div>
-                  <div className="m">
-                    <b>{counts?.sources ?? 0}</b>
-                    <span>
-                      <T th="แหล่งข่าว" />
-                    </span>
-                  </div>
+                  {[
+                    { label: "รายการที่ใช้งานอยู่", value: counts?.items, href: "/live/items" },
+                    { label: "คลังเก็บ", value: counts?.archive, href: "/live/archive" },
+                    { label: "โฆษณา", value: counts?.ads, href: "/live/ads" },
+                    { label: "แหล่งข่าว", value: counts?.sources, href: "/live/sources" },
+                  ].map(({ label, value, href }) => (
+                    <Link className="m metric-link" key={href} href={href}>
+                      <span>
+                        {tr(lang, label)} <i aria-hidden="true">↗</i>
+                      </span>
+                      <b>{value?.toLocaleString(lang) ?? "—"}</b>
+                    </Link>
+                  ))}
                 </div>
               </div>
 

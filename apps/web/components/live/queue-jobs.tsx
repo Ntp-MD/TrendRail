@@ -2,9 +2,8 @@
 
 import Link from "next/link";
 import { Fragment, useEffect, useId, useMemo, useState } from "react";
-
-import type { RecentJob } from "@/lib/data/jobs";
 import { SubmitButton } from "@/components/submit-button";
+import type { RecentJob } from "@/lib/data/jobs";
 import { sourceLabel } from "@/lib/data/sources";
 import { type Lang, tr } from "@/lib/i18n";
 import { canCancel, canDiscard, dailyJobNumbers, jobHref } from "@/lib/job-feedback";
@@ -131,6 +130,25 @@ function percentOf(source: PerSourceEntry): number {
   return 0;
 }
 
+export function QueueHistory({ jobs, lang }: { jobs: RecentJob[]; lang: Lang }) {
+  if (!jobs.length) return null;
+  return (
+    <ol
+      className="queue-history"
+      aria-label={lang === "th" ? "สถานะงานล่าสุด" : "Recent job statuses"}
+    >
+      {jobs.map((job) => (
+        <li key={job.id} data-status={job.status}>
+          <a href={`#queue-row-${job.id}`}>
+            <span aria-hidden="true" />
+            {statusLabelOf(job, lang)}
+          </a>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 /**
  * Recent jobs table with one summary row plus one detail row per job. The detail row
  * exists in the DOM even when collapsed so aria-controls always points at a real node.
@@ -203,7 +221,12 @@ export function QueueJobs({
           const errorText = errorTextOf(job, lang);
           return (
             <Fragment key={job.id}>
-              <tr className="job-summary-row" data-target={job.execution_target ?? "server"}>
+              <tr
+                id={`queue-row-${job.id}`}
+                tabIndex={-1}
+                className="job-summary-row"
+                data-target={job.execution_target ?? "server"}
+              >
                 <td>
                   {sources.length ? (
                     <button
@@ -236,11 +259,7 @@ export function QueueJobs({
                   {deviceJob && job.device ? (
                     <span className="queue-device-name"> · {job.device.label}</span>
                   ) : null}
-                  {nextAction ? (
-                    <span className="chart-note note-block">
-                      {nextAction}
-                    </span>
-                  ) : null}
+                  {nextAction ? <span className="chart-note note-block">{nextAction}</span> : null}
                   {job.status === "done" &&
                     (job.kind === "fetch" || job.kind === "refresh_views") && (
                       <Link className="queue-results" href={jobHref(job)}>

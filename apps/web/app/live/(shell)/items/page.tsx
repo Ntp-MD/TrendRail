@@ -8,6 +8,7 @@ import { ItemReturnFocus } from "@/components/live/item-return-focus";
 import { ItemRows } from "@/components/live/item-rows";
 import { ItemSelectionBar } from "@/components/live/item-selection-bar";
 import { ProcessForm } from "@/components/live/process-form";
+import { SourceMix, sourcesOnPage } from "@/components/live/source-mix";
 import { SubmitButton } from "@/components/submit-button";
 import { REFRESH_VIEW_LIMIT } from "@/lib/collect/refresh-views";
 import { ANALYSIS_PROMPT } from "@/lib/data/analysis-export";
@@ -196,6 +197,12 @@ export default async function ItemsPage({
       {sp.error === "jobs_table" ? (
         <div className="status err">Jobs table missing — run the jobs migration in Supabase.</div>
       ) : null}
+      <SourceMix
+        title={lang === "th" ? "รายการในหน้านี้" : "Items on this page"}
+        counts={sourcesOnPage(data.items)}
+        lang={lang}
+        sourceHref={(source) => link({ source, page: 1 })}
+      />
       <div className="card table-panel">
         <header className="library-toolbar">
           <div className="card-head items-card-head">

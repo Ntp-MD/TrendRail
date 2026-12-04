@@ -605,3 +605,39 @@
     .cookie-actions { width: 100%; justify-content: flex-end; }
   }
 }
+
+@layer components {
+  .source-mix {
+    display: grid;
+    grid-template-columns: minmax(9rem, 1fr) minmax(0, 3fr);
+    align-items: center;
+    gap: var(--space-5);
+    padding: var(--space-5);
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-card);
+    box-shadow: var(--surface-shadow);
+  }
+  .mix-reading, .mix-breakdown { display: grid; min-width: 0; gap: var(--space-2); }
+  .mix-reading h3 { color: var(--sub); font-size: var(--fs-meta); }
+  .mix-reading strong { font: 600 clamp(2rem, 4vw, 3rem)/1.1 var(--font-mono); letter-spacing: -.04em; overflow-wrap: anywhere; }
+  .mix-band { display: flex; gap: 2px; height: 1.15rem; overflow: hidden; border-radius: var(--radius-sm); }
+  .source-mix i { background: var(--chart-3); }
+  .source-mix [data-source="youtube"] { background: var(--src-youtube); }
+  .source-mix [data-source="gnews"] { background: var(--src-gnews); }
+  .source-mix [data-source="tiktok"] { background: var(--src-tiktok); }
+  .source-mix [data-source="facebook"] { background: var(--src-facebook); }
+  .source-mix [data-source="fbads"] { background: var(--src-fbads); }
+  .source-mix [data-source="ttads"] { background: var(--src-ttads); }
+  .mix-key { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); }
+  .mix-key li > * { display: inline-flex; align-items: center; flex-wrap: wrap; gap: var(--space-1); font-size: var(--fs-meta); }
+  .mix-key a { min-height: 36px; color: var(--brand-ink); text-decoration: underline; text-underline-offset: .2em; }
+  .mix-key a:hover { color: var(--brand-hover); }
+  .mix-key i { width: .55rem; height: .55rem; border-radius: 50%; }
+  .mix-key b, .mix-key small { font-family: var(--font-mono); }
+  .mix-key small { color: var(--sub); }
+  @media (max-width: 680px) {
+    .source-mix { grid-template-columns: 1fr; gap: var(--space-3); padding: var(--space-4); }
+    .mix-key a { min-height: 44px; }
+  }
+}

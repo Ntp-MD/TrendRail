@@ -4,6 +4,7 @@ import { deleteItem, restoreItem } from "@/app/live/(shell)/items/actions";
 import { T } from "@/components/i18n/language-provider";
 import { ConfirmForm } from "@/components/live/confirm-form";
 import { ItemRows } from "@/components/live/item-rows";
+import { SourceMix, sourcesOnPage } from "@/components/live/source-mix";
 import { SubmitButton } from "@/components/submit-button";
 import { countArchived, queryItems } from "@/lib/data/items-query";
 import { sourceLabel } from "@/lib/data/live";
@@ -54,6 +55,12 @@ export default async function ArchivePage({
       <h2 className="visually-hidden">
         <T th="คลังเก็บ" />
       </h2>
+      <SourceMix
+        title={lang === "th" ? "รายการในคลังที่แสดง" : "Archived items on this page"}
+        counts={sourcesOnPage(data.items)}
+        lang={lang}
+        sourceHref={(source) => href({ source, page: 1 })}
+      />
       <div className="card table-panel">
         <header className="library-toolbar">
           <div className="card-head">
@@ -85,11 +92,7 @@ export default async function ArchivePage({
               <T th="รีเซ็ต" />
             </Link>
           </Form>
-          <div
-            className="tbl-tabs"
-            role="tablist"
-            aria-label={tr(lang, "คลังเก็บตามแหล่งข่าว")}
-          >
+          <div className="tbl-tabs" role="tablist" aria-label={tr(lang, "คลังเก็บตามแหล่งข่าว")}>
             <Link
               href={href({ source: "", page: 1 })}
               className={source ? "" : "active"}

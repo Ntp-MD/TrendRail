@@ -23,7 +23,10 @@ function changePill(
     return { label: t("อ่านราคาไม่สำเร็จ"), tone: "pill-yellow" };
   }
   if (change.delta === null) {
-    return { label: t("ราคาคงเดิม"), tone: "pill-gray" };
+    return {
+      label: lang === "th" ? "ยังเทียบราคาไม่ได้" : "No comparable price yet",
+      tone: "pill-gray",
+    };
   }
   if (change.delta < 0) {
     return {
@@ -147,16 +150,23 @@ export function PriceMonitorPreview({ data }: { data: MonitorPreviewFixture }) {
                   {formatThb(selectedChange.previous.amount)}
                 </span>
                 <span aria-hidden="true">→</span>
-                <span className="monitor-price-new">
-                  {formatThb(selectedChange.latest.amount)}
+                <span className="monitor-price-new">{formatThb(selectedChange.latest.amount)}</span>
+                <span className={`pill ${selectedBadge.tone}`}>
+                  {selectedBadge.label}
+                  {selectedChange.previous.amount > 0 &&
+                    ` · ${new Intl.NumberFormat(lang, {
+                      style: "percent",
+                      signDisplay: "exceptZero",
+                      maximumFractionDigits: 1,
+                    }).format(selectedChange.delta / selectedChange.previous.amount)}`}
                 </span>
-                <span className={`pill ${selectedBadge.tone}`}>{selectedBadge.label}</span>
+                <a className="price-evidence-link" href="#price-history">
+                  {lang === "th" ? "ดูหลักฐานราคา" : "See price evidence"}
+                </a>
               </>
             ) : selectedChange.latest ? (
               <>
-                <span className="monitor-price-new">
-                  {formatThb(selectedChange.latest.amount)}
-                </span>
+                <span className="monitor-price-new">{formatThb(selectedChange.latest.amount)}</span>
                 <span className={`pill ${selectedBadge.tone}`}>{selectedBadge.label}</span>
               </>
             ) : (
@@ -167,9 +177,7 @@ export function PriceMonitorPreview({ data }: { data: MonitorPreviewFixture }) {
           <div className="stack stack-xs">
             <div className="kv">
               <span>{t("การอ่านราคาล่าสุดที่สำเร็จของเมนูนี้")}</span>
-              <strong>
-                {formatBangkokTimestamp(selectedMenu.lastSuccessfulReadingAt, lang)}
-              </strong>
+              <strong>{formatBangkokTimestamp(selectedMenu.lastSuccessfulReadingAt, lang)}</strong>
             </div>
             <div className="kv">
               <span>{t("การติดต่อล่าสุดของตัวติดตามบนเครื่อง")}</span>
@@ -267,7 +275,9 @@ export function PriceMonitorPreview({ data }: { data: MonitorPreviewFixture }) {
       <div className="monitor-layout">
         <article className="card">
           <div className="card-head">
-            <h3>{t("ประวัติการอ่านราคาและข้อความต้นทาง")}</h3>
+            <h3 id="price-history" tabIndex={-1}>
+              {t("ประวัติการอ่านราคาและข้อความต้นทาง")}
+            </h3>
             <span className="chart-note">
               {selectedMenu.observations.length} {t("รอบเช็ก")}
             </span>
@@ -298,9 +308,7 @@ export function PriceMonitorPreview({ data }: { data: MonitorPreviewFixture }) {
                       {pickBilingual(obs.quote, lang)}
                     </blockquote>
                     {obs.note ? (
-                      <p className="chart-note chart-note-wrap">
-                        {pickBilingual(obs.note, lang)}
-                      </p>
+                      <p className="chart-note chart-note-wrap">{pickBilingual(obs.note, lang)}</p>
                     ) : null}
                     <div className="monitor-meta">
                       <span>

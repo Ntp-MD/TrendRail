@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { Summary } from "@/lib/data/live";
 import type { Lang } from "@/lib/i18n";
+import { ActivityExplorer } from "./activity-explorer";
 
 const DAY = 86_400_000;
 const BANGKOK_OFFSET = 7 * 3_600_000;
@@ -67,20 +68,7 @@ export function CollectionActivity({
               </div>
             ))}
           </dl>
-          <ol
-            className="activity-chart"
-            aria-label={th ? "รายการที่เก็บในแต่ละวัน" : "Items collected each day"}
-          >
-            {days.map(({ label, count }) => (
-              <li key={label} title={`${label} · ${number.format(count)}`}>
-                <span className="activity-column" aria-hidden="true">
-                  <i style={{ height: `${(count / peak) * 100}%` }} />
-                </span>
-                <span className="activity-day">{label}</span>
-                <span className="visually-hidden">{number.format(count)}</span>
-              </li>
-            ))}
-          </ol>
+          <ActivityExplorer days={days} lang={lang} />
         </>
       ) : (
         <p className="activity-period">
