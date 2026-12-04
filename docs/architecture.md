@@ -1,187 +1,65 @@
 # Architecture
 
-## System shape
+## System overview
 
-TrendRail serves the production and fixture dashboard on Vercel and stores workspace data in
-Supabase. Production supports user-started collection and scheduled checks for individual opted-in
-competitor prices. Source availability depends on provider access and evidence quality.
+TrendRail serves a Next.js 16 App Router web application (`apps/web/`) on Vercel backed by Supabase Postgres (`supabase/migrations/`). Production (`APP_VARIANT=prod`) is the only writable deployment. The fixture variant (`APP_VARIANT=mockup`) renders identical shell and page components from local fixtures without creating a Supabase client.
 
-The pieces:
+## Web routes and navigation
 
-- `apps/web/` — Next.js 16 App Router UI, the only surface customers see.
-- `apps/worker/` — Node worker for legacy `fetch` and `refresh_views` jobs.
-- `backend/` — Python stdlib API, storage adapter, collector framework, the Python worker for
-  `collect` jobs, and the customer device agent runtime.
-- `packaging/` — Windows packaging artifacts for the customer device agent; build output is ignored.
-- `legacy/` — the original static UI, still served by the Python API on localhost.
-- `supabase/migrations/` — append-only schema history for Postgres, Auth, RLS, and Storage.
-- `data/`, `sessions/` — ignored local runtime data, never committed.
+`apps/web/next.config.ts` rewrites `/` to `/live` via `beforeFiles`, keeping `distDir` isolated per dev mode (`.next-mockup` or `.next-local-prod`) and `.next` in production builds. Legacy URLs `/live/analysis`, `/live/ideas`, and `/live/plan` redirect to `/live#raily`; legacy static HTML URLs (`/dashboard-live.html`, `/dashboard.html`, `/app/dashboard.html`) redirect to `/live`.
 
-## Web application
+Dashboard shell routes live under `apps/web/app/live/(shell)/`:
 
-`apps/web/app/` holds routes. The real dashboard lives in `app/live/(shell)/` and is shared by prod
-and mockup: overview, items, ads, archive, ideas, sources, terms, plan, settings, trash, and share.
-Auth routes, `/retired`, `/privacy`, read-only `share/[token]`, and health/job/export API routes sit
-alongside it. `app/page.tsx` is the public landing dashboard for the default prod build; in mockup
-and the retired live code path it redirects to `/live`.
+- `/live` — Overview with 12-day collection activity chart, source breakdown, latest item, Live Brief / Lead Studio, competitor URL price check, and Get Started flow.
+- `/live/items` and `/live/items/[id]/edit` — collected items library, bulk actions, YouTube view refresh, and item editing.
+- `/live/terms` — keyword frequency and trend term rankings.
+- `/live/monitor` — competitor offer price monitoring view.
+- `/live/ads` — workspace-wide ad creative records.
+- `/live/sources` — connected data sources and probes.
+- `/live/archive` and `/live/trash` — archived items and soft-deleted items with retention handling.
+- `/live/settings` — focused sections resolved by `apps/web/lib/settings-section.ts` (`account`, `workspace`, `share`, `data`, `profiles`, `jobs`, `business`, `brain`, `devices`).
 
-`apps/web/proxy.ts` is the request gate. It selects the variant from `APP_VARIANT`, adds a request
-id to every response, and applies the rules for each deployment:
+Adjacent web routes under `apps/web/app/`:
 
-- prod verifies the Supabase session and requires the configured owner or active workspace
-  membership; failures close to 503, 401, or 403. `/api/health` and `/api/share*` are exempt.
-- mockup serves `/live/*` from fixtures with no login and no Supabase; write and export paths are
-  blocked.
-- live is no longer deployed. The retained code path is retired by default: `LIVE_RETIRED=1`
-  redirects everything except `/retired` and `/api/health`. Rollback mode is read-only and
-  uses anon read views.
+- `/privacy` — privacy and cookie notice page.
+- `/login` — redirects immediately to `/live` when `OPEN_ACCESS=1` (or `/` in mockup); renders password/OAuth sign-in when auth mode is active.
+- `/share/[token]` and `/api/share/[token]/export` — read-only token-gated client sharing surface and export endpoint.
+- `/join/[token]`, `/join/[token]/complete`, `/live/join/[token]`, and `/join/device` — invitation claim and device pairing pages used when auth or device modes are enabled.
+- `/retired` — static notice page used only by the retired `live` variant.
+- `/api/*` — `/api/health`, `/api/jobs/active`, `/api/jobs/[id]`, `/api/export`, `/api/export/items`, `/api/export/analysis`, `/api/analysis/download`, `/api/analysis/export`, `/api/overview/competitor-url`, `/api/overview/competitor-url/daily`, `/api/overview/competitor-url/daily/retry`, `/api/cron/daily-monitor/collect`, `/api/cron/daily-monitor/brief`, `/api/support-chat`, `/api/rail/session`, `/api/rail/index`, `/api/lead/chat`, `/api/lead/todos`, and `/api/agent/v1/*`.
 
-`apps/web/lib/` holds the layers behind the routes. `data/` reads and writes items, counts, jobs,
-sources, usage, and analysis; `supabase/` provides the server-only admin client and the SSR auth
-client; `workspaces/` resolves the active workspace, permissions, invites, and shares; `auth/`
-verifies identity and access; `ai/` wraps Gemini with fixture and rule-based fallbacks, persistence,
-and a daily quota. `variant.ts` is the single source of the writability rule: only prod may write.
+## Request gate and access variants
 
-`components/live/` holds shell and dashboard UI. The job overlay in `job-indicator.tsx` polls
-`/api/jobs/active` through `use-job-progress.ts` and shows percent and an ETA derived from progress
-samples. UI copy is Thai source text mapped to English through `lib/i18n.ts`.
+`apps/web/proxy.ts` matches `/`, `/live`, `/live/:path*`, `/api/:path*`, `/join/:path*`, and `/share/:path*`, stamps `x-request-id` on every response, and emits structured JSON logs. Variant parsing lives in `apps/web/lib/variant-core.ts` and `apps/web/lib/variant.ts`:
 
-`lib/mock/fixtures.ts` is generated from a read-only prod snapshot by
-`scripts/generate_fixtures.mjs`. It is fixed data for mockup and offline tests. Do not hand-edit the
-generated section, and do not publish prod workspace data into it without approval.
+- **Open Access (`APP_VARIANT=prod` with `OPEN_ACCESS=1`, default operating model):** `proxy.ts` skips Supabase session verification and passes requests directly when `SUPABASE_USER_ID` is configured (failing closed with HTTP `503` if missing). `getVerifiedUser()` resolves the owner identity (`SUPABASE_USER_ID`), `workspacesEnabled()` returns `false`, and `getOpenWorkspace()` in `apps/web/lib/workspaces/context.ts` resolves the shared owner workspace for all reads, writes, Raily sessions, and Lead Studio state. The shell hides the workspace switcher and user account menu, replaces them with an open-access indicator badge, and redirects `/login` to `/live`.
+- **Optional Auth and Multi-Workspace mode (`APP_VARIANT=prod` without `OPEN_ACCESS=1`):** `proxy.ts` validates the Supabase SSR session cookie via `@supabase/ssr` and enforces owner or active workspace membership (`canAppAccess()`). Unauthenticated page reads redirect to `/login`; unauthenticated API writes return `401`; non-members receive `403`. Queue visibility (`Sidebar`, `MobileNav`, `JobIndicator`, and Settings `jobs` section) gates on the `collect.run` permission so `viewer` members never see collection queues. Public exemptions cover `/api/health`, `/api/share*`, `/api/support-chat`, `/api/rail/session`, and Vercel Cron routes (which verify `CRON_SECRET` directly).
+- **Mockup (`APP_VARIANT=mockup`):** Serves `/live/*` purely from `apps/web/lib/mock/fixtures.ts` and `apps/web/lib/mock/previews.ts` with no Supabase client. Non-GET/HEAD requests fail with `403` except the cookie-notice Server Action (`next-action`), and `/api/*`, `/share/*`, `/join/*`, and `/live/join/*` redirect to `/`.
 
-## Collection pipeline
+## Server layers (`apps/web/lib/`)
 
-- **Search Now on Vercel.** Next `after()` starts `lib/collect/run-fetch.ts`. The runner claims its
-  own `execution_target=hosted` job, writes scoped items, and records completion in Supabase.
-- **View refresh on Vercel.** The Items action reads public YouTube watch pages for eligible items
-  in the active workspace and preserves saved counts when the source is unavailable.
-- **Daily price checks.** Vercel invokes the Overview checker once per Bangkok day. Supabase
-  persists the batch and idempotency keys. See [daily competitor price checks](deploy.md#daily-competitor-price-checks).
-- **Historical collection.** The Node and Python workers remain in the repo for historical jobs.
-  They claim `execution_target=server` work only and are retired from normal production operation.
+- `data/` — workspace-scoped queries and mutations for items, counts, jobs, sources, competitors, and usage.
+- `supabase/` — server-only `supabaseAdmin()` service-role client and `@supabase/ssr` session helper.
+- `workspaces/` — active workspace resolution (`context.ts`), read/write scoping (`scoped.ts`), selection cookies, role permissions, and slot limits.
+- `auth/` — verified user resolution, app access gate, invite redirects, and stale session error handling.
+- `collect/` — hosted Search Now runner (`run-fetch.ts`), stdlib web collectors (`sources.ts`), deduplication, merge, and YouTube view refresh (`refresh-views.ts`).
+- `ai/` — SenseNova/Gemini provider routing, prompt contracts, output store, and monthly/bucket quota tracking.
+- `lead/` — Live Brief snapshot synthesis, workspace todos, daily monitor public signal collection, and structured write envelopes (`<raily-write>`).
+- `monitor/` — price monitor view modeling.
+- `rail/` — Raily floating chat handler, session resolution, lexical knowledge retrieval, search approval tickets, verifier, safety filters, and usage accounting.
+- `integrations/` and `analysis/` — encrypted source key management and analysis revision exports.
 
-The Python API (`backend/server.py` over `backend/api/server.py`) is the local collector endpoint
-and also serves the legacy UI. It requires a workspace scope from `SUPABASE_WORKSPACE_ID` or the
-`X-TrendRail-Workspace` header and fails closed without one. `backend/db.py` is a urllib PostgREST
-adapter that maps JSON-file shapes onto tables, threads workspace scope through a `ContextVar`, and
-controls Supabase strictness with `SUPABASE_STRICT`. `backend/playwright_login.py` performs one-time
-headed logins for TikTok and Facebook when those collectors are explicitly enabled; sessions live in
-`sessions/`.
+## Hosted collection and scheduled jobs
 
-## Customer device agent
+- **Hosted Search Now (`apps/web/lib/collect/run-fetch.ts`):** Triggered from the UI inside Next `after()`, claims an `execution_target=hosted` job row, fails stale abandoned hosted jobs for the workspace, runs stdlib HTTP collectors (`collectYoutube`, `collectGnews`, `collectGoogleTrends`, `collectWikipedia` in `sources.ts`), deduplicates results, and persists items and stats to Supabase. Browser-dependent channels (`tiktok`, `facebook`, `fbads`, `ttads`) are excluded from hosted runs.
+- **YouTube view refresh (`apps/web/lib/collect/refresh-views.ts`):** Refreshes public YouTube watch page counts for workspace items and preserves prior saved counts when a source page is unreadable.
+- **Vercel Crons (`apps/web/vercel.json`):** Four scheduled GET endpoints authenticate with `Authorization: Bearer <CRON_SECRET>`: `/api/overview/competitor-url/daily` (`0 2 * * *` UTC) and `/api/overview/competitor-url/daily/retry` (`0 4 * * *` UTC) run daily competitor offer checks (`VERCEL_ENV=production` and `COMPETITOR_DAILY_CHECKS_ENABLED !== "0"`), while `/api/cron/daily-monitor/collect` (`30 22 * * *` UTC) and `/api/cron/daily-monitor/brief` (`0 23 * * *` UTC) gather public signals and synthesize daily brief snapshots for recently active workspaces.
 
-Customer-device collection is disabled in production. The Windows runtime uses the
-[machine API protocol](../backend/device_agent/protocol.json). Owner workers claim only server jobs.
-See [deployment and reactivation](deploy.md#customer-device-agent) and
-[device tables](db.md#customer-device-tables) for operational details.
+## Security boundaries
 
-## Data and tenancy
+- Keep `SUPABASE_SERVICE_ROLE_KEY`, `CRON_SECRET`, `INTEGRATION_KEY_SECRET`, `RAIL_INDEX_SECRET`, `SENSENOVA_API_KEY`, and `GEMINI_API_KEY` server-only; never expose them via `NEXT_PUBLIC_`, browser bundles, or committed `.env` files.
+- Mockup builds must never import or invoke Supabase clients or write endpoints.
 
-Supabase is the source of truth. Core tables are items, profiles, keyword_stats, source_status,
-connections and integration setup, jobs, worker_status, collector records and state, workspace
-tables and shares, AI outputs, and the device-agent tables. RLS scopes member reads to the active
-workspace and gates writes by permission. Jobs, worker status, account invites, shares, device-agent
-tables, integration setup storage, and the usage RPC are service-role only. The retired live variant
-uses disabled anon views. The full schema is in `docs/db.md`; every migration through
-`20261120000007_agent_recovery.sql` is applied to the configured production project.
+## Dormant in repo
 
-Workspace scope is enforced in three places: the `ContextVar` in Python, the `X-TrendRail-Workspace`
-header between workers and the API, and the workspace helpers plus RLS in Next. Every data read adds
-the active workspace id. Every write checks permission. Limits are three owned and two shared
-workspaces, mirrored in SQL triggers and web helpers.
-
-## Request and job flow
-
-A prod page request goes through the proxy gate, resolves workspace context from cookies and
-membership, then reads through the service-role admin client. Writes go through server actions that
-re-check permission and workspace scope. Mockup resolves the same components with fixture data and
-never opens a database client.
-
-A hosted search starts in the UI. Vercel claims the job, sets a lease, and reports progress. The web
-poller tracks the job and displays a completion toast. The hosted runner checks cancellation before
-source reads and before merging results.
-
-## Deployment topology
-
-The production and Mockup Vercel projects share a repository. Production is workspace-backed and
-Mockup uses fixtures. The retired live variant remains in the code. Function and Cron configuration
-lives in `apps/web/vercel.json`. Git pushes trigger deployment.
-
-Local development runs two Next processes at the same time: `npm run dev:mockup` serves the
-fixture-only dashboard on port 3000, and `npm run dev:prod -- 3001` serves the prod-backed app on
-port 3001. An internal `/` → `/live` rewrite gives each port a clean root entry; there is no `/mock`
-proxy or path-based variant. The Python API is separate on port 8000. Both workers run on the
-owner's machine; health monitoring treats an offline worker as a warning, not a failure.
-
-## Boundaries
-
-- Keep the service-role and Gemini keys server-only; never expose them through `NEXT_PUBLIC_`,
-  browser code, or committed env files.
-- Never merge variants. Prod alone is writable; mockup never calls Supabase; live stays retired
-  except for `/api/health`.
-- Fail closed on missing identity, membership, or workspace context.
-- Keep fixture data fixed and isolated from prod.
-- Append migrations; never edit an applied one.
-- Do not add schedulers, new sources, dependencies, auth changes, or public exposure without owner
-  approval.
-- Browser checks run as a separate headless Playwright process in a temporary location; never attach
-  to the owner's browser.
-
-## Raily chat
-
-Business analysis, content ideas and weekly content plans are available through Raily on Overview.
-Raily uses the verified Business Persona to tailor drafts and the Live Brief to cite available
-evidence. Existing analysis records and their authorized download endpoints are described under
-[legacy analysis records](db.md#legacy-analysis-records).
-
-## Market intelligence
-
-The Overview can turn the saved business profile into a user-started market brief. The owner
-describes products, customers, goals, market and competitors once in Settings. The profile stays in
-the existing `ai_outputs` profile row; no new profile table is needed.
-
-A pure planner in `apps/web/lib/analysis/market-plan.ts` builds at most four public questions:
-discovery, market direction, and up to two confirmed competitors. Goals affect only the comparison
-scope key and local ranking; they never enter an outbound query. `web` is used when enabled, while
-`gnews` is used only when the market names Thailand. Disabled providers and an unknown market become
-visible coverage gaps rather than silent omissions.
-
-A pure executor in `apps/web/lib/analysis/market-run.ts` runs the plan with a hard budget of six
-external calls and two calls per question. Identical queries are reused, and recent workspace
-evidence is reused only when it came from the same normalized query. Tracking parameters are removed
-for matching, and product-size parameters are preserved. Findings carry the source link, publication
-or observation date, the question decision, a goal-match marker, and a limitation when the
-publication date is unknown. A source adapter error is a failed check, never an empty result.
-
-The Overview server action in `apps/web/lib/analysis/check-market.ts` requires `collect.run` and
-claims one row in `market_brief_runs` with the client idempotency key before any provider call. A
-finished run replays its stored result; a concurrent claim reports busy. A partial unique index
-allows one active run per workspace and scope, and a running row older than ten minutes is failed so
-an abandoned tab cannot block the scope forever. A failed or partial check is stored as failed and
-never becomes the latest successful baseline. A persistence failure is retried once and surfaced as
-a save failure instead of silently losing the findings. The migration
-`20261129020000_market_brief_runs.sql` adds the run table and the candidate-decision table, both
-workspace-scoped with member read policies and service-role writes. It is local and not applied to
-production. The follow-up migration `20261129030000_market_brief_usage.sql` includes both tables in
-workspace usage accounting. Each result stores the plan, per-question status, attempts, findings,
-gaps, and a comparison with the previous run of the same scope key. The latest successful brief is
-readable by workspace members; only `collect.run` members see the run control.
-
-Discovery findings can suggest candidate competitors from public web hosts. A fixed skip list
-excludes news, social and directory hosts, and known competitor URLs; a news-only discovery run
-yields no candidates. The owner confirms or dismisses a suggestion through `items.manage`. A
-confirmation updates the existing `competitors` registry and links its ID; a dismissal writes a
-`market_candidate_decisions` row without creating a second registry. Repeated decisions upsert one
-row per workspace and candidate key.
-
-The first release does not use model-assisted planning, extract entity names beyond hostnames, claim
-opportunities beyond a goal-match marker, or run on a schedule. Those remain separate product and
-owner decisions. The manual Search Now path remains available for collecting evidence.
-
-## Related documents
-
-- `docs/db.md` - schema, RLS, and workspace scope.
-- `docs/deploy.md` - variants, environment variables, workers, health, and CI.
-- `docs/css.md` - cascade layers, stylesheet ownership, and mounting rules.
-- `packaging/README.md` — device-agent build, installer, signing, and verification status.
+Several legacy or paused subsystems remain in the repository for archival reference or optional local recovery and are inactive in Vercel Open Access production: `apps/worker/` (Node polling worker for historical `execution_target=server` jobs), `backend/` (Python stdlib HTTP server, `collect` worker, research scripts, and `backend/device_agent/`), `packaging/` (Windows PyInstaller/Inno Setup scripts for the paused customer device agent; see [packaging/README.md](../packaging/README.md)), `/api/agent/v1/*` (returns `403 agent_disabled` unless `DEVICE_AGENT_ENABLED=1`), and the retired `live` variant (`/retired`, `LIVE_RETIRED=1`).
