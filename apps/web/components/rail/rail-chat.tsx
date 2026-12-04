@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { useLang, useT } from "@/components/i18n/language-provider";
 import {
+  buildClientPageContext,
   conversationStorageKey,
   parseSseChunk,
   parseStoredConversation,
@@ -14,6 +15,7 @@ import {
   type RailClaimCitation,
   type RailEvidenceView,
   type RailHandoffPayload,
+  type RailPlatformToolRun,
   type RailSearchMode,
   type RailToolEvent,
   type RailTurn,
@@ -61,6 +63,7 @@ type RailMessage = {
   evidence?: RailEvidenceView[];
   citations?: RailClaimCitation[];
   tools?: Array<Omit<RailToolEvent, "type">>;
+  platformTools?: RailPlatformToolRun[];
   verification?: "verified" | "abstained";
   permission?: {
     question: string;
@@ -302,6 +305,7 @@ export function RailChat({ variant }: { variant: "prod" | "mockup" | "live" }) {
   const t = useT();
   const lang = useLang();
   const pathname = usePathname();
+  const router = useRouter();
   const hidden = railIsHiddenPath(pathname);
   const overview = pathname === "/live" || pathname === "/";
 
@@ -555,6 +559,12 @@ export function RailChat({ variant }: { variant: "prod" | "mockup" | "live" }) {
   }, [applyScope, demo, demoMode, demoWorkspace, hidden, pathname, refreshSession]);
 
   useEffect(() => {
+    const onDashboardRefresh = () => router.refresh();
+    window.addEventListener("trendrail:dashboard-refresh", onDashboardRefresh);
+    return () => window.removeEventListener("trendrail:dashboard-refresh", onDashboardRefresh);
+  }, [router]);
+
+  useEffect(() => {
     if (demo || variant !== "prod") return;
     const onScopeChange = () => void refreshSession();
     const onVisible = () => {
@@ -768,6 +778,18 @@ export function RailChat({ variant }: { variant: "prod" | "mockup" | "live" }) {
         }));
         return;
       }
+      if (event.type === "platform_tool") {
+        updateMessage(id, (message) => ({
+          platformTools: [...(message.platformTools ?? []), event.run],
+        }));
+        return;
+      }
+      if (event.type === "dashboard_sync") {
+        if (!demo && event.effects.length > 0 && typeof window !== "undefined") {
+          window.dispatchEvent(new Event("trendrail:dashboard-refresh"));
+        }
+        return;
+      }
       if (event.type === "citations") {
         updateMessage(id, { citations: event.citations });
         return;
@@ -856,7 +878,7 @@ export function RailChat({ variant }: { variant: "prod" | "mockup" | "live" }) {
         if (followTailRef.current && atBottomRef.current) requestAnimationFrame(scrollToBottom);
       }
     },
-    [scrollToBottom, updateMessage],
+    [demo, scrollToBottom, updateMessage],
   );
 
   const runDemoTurn = useCallback(
@@ -924,6 +946,11 @@ export function RailChat({ variant }: { variant: "prod" | "mockup" | "live" }) {
             history,
             lang: langRef.current,
             mode,
+            openChat: true,
+            pageContext:
+              typeof window !== "undefined"
+                ? buildClientPageContext(window.location.pathname, window.location.search)
+                : { path: "/live" },
             webDecision: decision?.webDecision,
             approvalFor: decision?.approvalFor,
             approvalTicket: decision?.approvalTicket,
@@ -1196,6 +1223,7 @@ export function RailChat({ variant }: { variant: "prod" | "mockup" | "live" }) {
             sourcesFailed: false,
             draft: undefined,
             permission: undefined,
+            platformTools: [],
             actions: [],
             error: undefined,
             stopped: false,
@@ -1823,6 +1851,32 @@ export function RailChat({ variant }: { variant: "prod" | "mockup" | "live" }) {
                         <li key={`${tool.tool}-${tool.evidenceIds.join(",")}`} data-ok={tool.ok}>
                           <span>{tool.ok ? t("อ่านได้") : t("อ่านไม่ได้")}</span>
                           <code>{tool.tool.replaceAll("_", " ")}</code>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+                  {message.platformTools?.length ? (
+                    <ul className="rail-platform-tools" aria-label={t("งานที่ Raily ทำบนแดชบอร์ด")}>
+                      {message.platformTools.map((run) => (
+                        <li
+                          className="rail-platform-tool"
+                          data-ok={run.ok}
+                          key={`${message.id}-platform-${run.tool}-${run.href ?? run.summaryEn}`}
+                        >
+                          <strong>{pick(lang, run.titleTh, run.titleEn)}</strong>
+                          <p>{pick(lang, run.summaryTh, run.summaryEn)}</p>
+                          <span className="rail-platform-tool-foot">
+                            <span className="rail-platform-tool-state">
+                              {run.ok
+                                ? pick(lang, "สำเร็จ", "Done")
+                                : pick(lang, "ไม่สำเร็จ", "Failed")}
+                            </span>
+                            {run.href ? (
+                              <Link href={run.href}>
+                                {pick(lang, "เปิดบนแดชบอร์ด", "Open on dashboard")}
+                              </Link>
+                            ) : null}
+                          </span>
                         </li>
                       ))}
                     </ul>

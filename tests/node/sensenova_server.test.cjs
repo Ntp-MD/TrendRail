@@ -353,3 +353,107 @@ test("contracts label SenseNova provenance and block sk- credentials in payloads
     false,
   );
 });
+
+test("callServerSenseNova fails over from primary to SENSENOVA_BACKUP_API_KEY and redacts both keys", () =>
+  withEnv(
+    {
+      SENSENOVA_API_KEY: "sk-test-primary-key-0123456789abcd",
+      SENSENOVA_BACKUP_API_KEY: "sk-test-backup-key-fedcba987654321",
+    },
+    async () => {
+      assert.equal(sensenova.hasServerSenseNovaKey(), true);
+      const authHeaders = [];
+      globalThis.fetch = async (_url, init) => {
+        authHeaders.push(init.headers.Authorization);
+        if (authHeaders.length === 1) {
+          return { ok: false, status: 429 };
+        }
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ choices: [{ message: { content: '{"ok":true}' } }] }),
+        };
+      };
+      const res = await sensenova.callServerSenseNova("hello");
+      assert.equal(res.ok, true);
+      assert.deepEqual(authHeaders, [
+        "Bearer sk-test-primary-key-0123456789abcd",
+        "Bearer sk-test-backup-key-fedcba987654321",
+      ]);
+
+      // Billing / credit error (402) also fails over cleanly
+      const billingHeaders = [];
+      globalThis.fetch = async (_url, init) => {
+        billingHeaders.push(init.headers.Authorization);
+        if (billingHeaders.length === 1) {
+          return { ok: false, status: 402 };
+        }
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ choices: [{ message: { content: '{"failover":true}' } }] }),
+        };
+      };
+      const billingRes = await sensenova.callServerSenseNova("hello");
+      assert.equal(billingRes.ok, true);
+      assert.equal(billingRes.text, '{"failover":true}');
+      assert.equal(billingHeaders.length, 2);
+
+      // Both primary and backup secrets are redacted from thrown network error messages
+      globalThis.fetch = async () => {
+        const err = new Error(
+          "failed sk-test-primary-key-0123456789abcd and sk-test-backup-key-fedcba987654321",
+        );
+        err.name = "TimeoutError";
+        throw err;
+      };
+      const errRes = await sensenova.callServerSenseNova("hello");
+      assert.equal(errRes.ok, false);
+      assert.equal(errRes.message.includes("sk-test-primary-key"), false);
+      assert.equal(errRes.message.includes("sk-test-backup-key"), false);
+    },
+  ));
+
+test("callServerSenseNovaStream fails over to SENSENOVA_BACKUP_API_KEY and streams deltas cleanly", () =>
+  withEnv(
+    {
+      SENSENOVA_API_KEY: undefined,
+      SENSENOVA_BACKUP_API_KEY: "sk-test-backup-only-fedcba98765432",
+    },
+    async () => {
+      assert.equal(sensenova.hasServerSenseNovaKey(), true);
+      process.env.SENSENOVA_API_KEY = "sk-test-primary-exhausted-01234567";
+      const seenAuth = [];
+      const encoder = new TextEncoder();
+      globalThis.fetch = async (_url, init) => {
+        seenAuth.push(init.headers.Authorization);
+        if (seenAuth.length === 1) {
+          return { ok: false, status: 401 };
+        }
+        const body = new ReadableStream({
+          start(controller) {
+            controller.enqueue(
+              encoder.encode('data: {"choices":[{"delta":{"content":"Backup "}}]}\n\n'),
+            );
+            controller.enqueue(
+              encoder.encode('data: {"choices":[{"delta":{"content":"works"}}]}\n\ndata: [DONE]\n\n'),
+            );
+            controller.close();
+          },
+        });
+        return { ok: true, status: 200, body };
+      };
+      const deltas = [];
+      const streamRes = await sensenova.callServerSenseNovaStream(
+        [{ role: "user", content: "hi" }],
+        { onDelta: (d) => deltas.push(d) },
+      );
+      assert.equal(streamRes.ok, true);
+      assert.equal(streamRes.text, "Backup works");
+      assert.deepEqual(deltas, ["Backup ", "works"]);
+      assert.deepEqual(seenAuth, [
+        "Bearer sk-test-primary-exhausted-01234567",
+        "Bearer sk-test-backup-only-fedcba98765432",
+      ]);
+    },
+  ));

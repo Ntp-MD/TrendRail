@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 
 import { callServerLlm, callServerLlmStream } from "@/lib/ai/adapters/server";
 import { resolveStaticInquiry, StaticInquiryCache, type StaticInquiryHit } from "@/lib/rail/cache";
+import type { readRailWorkspaceSnapshot } from "@/lib/rail/context-snapshot";
 import {
   detectMessageLanguage,
   encodeSseEvent,
@@ -24,6 +25,7 @@ import {
 import { railKnowledgeEnabled } from "@/lib/rail/knowledge-config";
 import { createRailKnowledgeRuntime } from "@/lib/rail/knowledge-runtime";
 import type { RailEvidence, RailRetrievalScope, RailToolName } from "@/lib/rail/knowledge-types";
+import type { executePlatformTool } from "@/lib/rail/platform-tools";
 import { productKnowledgeReply } from "@/lib/rail/product-knowledge";
 import { buildRailMessages, type RailChatMessage } from "@/lib/rail/prompt";
 import {
@@ -63,6 +65,7 @@ import { resolveRailSession } from "@/lib/rail/session";
 import { recordRailUsage } from "@/lib/rail/usage";
 import { createRailVerifier } from "@/lib/rail/verifier";
 import { appVariant } from "@/lib/variant";
+import { writeScope } from "@/lib/workspaces/scoped";
 
 const MAX_BODY_BYTES = 100_000;
 
@@ -93,6 +96,9 @@ export type SupportChatDeps = {
     signal?: AbortSignal;
   }) => Promise<RailPrivatePreparation>;
   readFacts: typeof readWorkspaceFacts;
+  loadContextSnapshot: typeof readRailWorkspaceSnapshot;
+  executeTool: typeof executePlatformTool;
+  resolveOwnerId: () => Promise<string | null>;
   approvalSigningKey?: () => string | undefined;
   approvalNow?: () => number;
 };
@@ -277,6 +283,16 @@ export function createSupportChatHandler(
     knowledgeEnabled: railKnowledgeEnabled,
     prepareKnowledge: (input) => knowledgeRuntime.prepare(input),
     readFacts: readWorkspaceFacts,
+    loadContextSnapshot: (input) =>
+      import("@/lib/rail/context-snapshot").then((mod) => mod.readRailWorkspaceSnapshot(input)),
+    executeTool: (name, args, ctx, customRegistry) =>
+      import("@/lib/rail/platform-tools").then((mod) =>
+        mod.executePlatformTool(name, args, ctx, customRegistry),
+      ),
+    resolveOwnerId: () =>
+      writeScope()
+        .then((scope) => scope.ownerId)
+        .catch(() => null),
     ...overrides,
   };
 
@@ -493,6 +509,91 @@ export function createSupportChatHandler(
             return;
           }
 
+          if (checked.openChat) {
+            const effects = new Set<string>();
+            send({
+              type: "status",
+              phase: "reading_workspace",
+              textTh: member ? "กำลังอ่านบริบทและข้อมูลงาน" : "กำลังอ่านบริบทของหน้า",
+              textEn: member ? "Reading your context and workspace" : "Reading the page context",
+            });
+            const ownerId =
+              (member ? await deps.resolveOwnerId() : null) ?? session.accountId ?? "";
+            const startedAt = Date.now();
+            const { runOpenRailyTurn } = await import("@/lib/rail/open-chat");
+            const result = await runOpenRailyTurn({
+              message: activeMessage,
+              history: checked.history as RailTurn[],
+              pageContext: checked.pageContext ?? null,
+              lang,
+              member: member && Boolean(session.workspaceId),
+              canWrite: Boolean(member && session.role !== "viewer"),
+              callModelStream: deps.callModelStream,
+              executeTool: deps.executeTool,
+              loadContextSnapshot: deps.loadContextSnapshot,
+              toolContext: {
+                workspaceId: session.workspaceId ?? "",
+                ownerId,
+                accountId: session.accountId ?? "",
+                role: session.role ?? "viewer",
+                lang,
+                signal: request.signal,
+              },
+              signal: request.signal,
+            });
+            if (request.signal.aborted) return;
+
+            for (const run of result.toolRuns) {
+              send({ type: "platform_tool", run });
+              if (run.dashboardEffect !== "none") effects.add(run.dashboardEffect);
+            }
+
+            if (!result.ok) {
+              send({
+                type: "error",
+                code: result.code === "rate_limited" ? "rate_limited" : "provider_outage",
+                detailTh:
+                  result.code === "rate_limited"
+                    ? "ผู้ให้บริการ AI กำลังจำกัดการเรียก — ลองใหม่ในอีกสักครู่"
+                    : "ผู้ให้บริการ AI ไม่พร้อมใช้งานชั่วคราว — ลองใหม่อีกครั้ง",
+                detailEn:
+                  result.code === "rate_limited"
+                    ? "The AI provider is rate limiting right now — try again shortly."
+                    : "The AI provider is temporarily unavailable — try again shortly.",
+              });
+              send({ type: "done" });
+              return;
+            }
+
+            await Promise.allSettled([
+              deps.recordUsage({
+                workspaceId: session.workspaceId ?? undefined,
+                accountId: session.accountId ?? undefined,
+                operation: "model",
+                units:
+                  result.usage?.totalTokens ??
+                  (result.usage?.promptTokens ?? 0) + (result.usage?.completionTokens ?? 0),
+                latencyMs: Math.max(0, Date.now() - startedAt),
+              }),
+            ]);
+
+            const screened = screenOutgoingReply(result.text);
+            const fallback = result.toolRuns.length
+              ? result.toolRuns
+                  .map((run) => (lang === "th" ? run.summaryTh : run.summaryEn))
+                  .join("\n")
+              : lang === "th"
+                ? "ทำตามคำขอนี้แล้ว แต่โมเดลไม่ได้ส่งคำอธิบายกลับมา — ดูรายละเอียดบนแดชบอร์ดได้เลยค่ะ"
+                : "I completed the request but the model returned no explanation — check the dashboard for details.";
+            send({
+              type: "delta",
+              text: `${mixedPrefix}${screened.ok ? screened.text : fallback}`,
+            });
+            if (effects.size) send({ type: "dashboard_sync", effects: [...effects] });
+            send({ type: "done" });
+            return;
+          }
+
           const intent = classifyRailIntent(activeMessage);
           const navigation = navigationFastPathReply(activeMessage);
           const writing = looksLikeWriting(activeMessage);
@@ -611,7 +712,7 @@ export function createSupportChatHandler(
           const publicInput = buildPublicSearchQuery(publicPhrase ?? activeMessage, scopeValues);
           const sendText = (value: string) => send({ type: "delta", text: mixedPrefix + value });
           const proposeSearch = (terms: string | null, gap?: string) => {
-            if (gap) sendText(gap + "\n\n");
+            if (gap) sendText(`${gap}\n\n`);
             if (!terms) {
               send({ type: "delta", text: PUBLIC_TERMS_CLARIFICATION[lang] });
             } else {

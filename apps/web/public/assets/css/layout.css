@@ -602,6 +602,13 @@
   .rail-evidence, .rail-citations { font-size: var(--fs-meta); }
   .rail-source-meta { display: block; font-size: var(--fs-xs); color: var(--sub); }
   .rail-inline-btn { font-size: var(--fs-xs); color: var(--brand-600); font-weight: 500; text-decoration: underline; }
+  .rail-platform-tools { display: flex; flex-direction: column; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+  .rail-platform-tool { padding: var(--space-3); border-radius: var(--radius-input); border: 1px solid var(--line); background: var(--inset); display: flex; flex-direction: column; gap: 4px; }
+  .rail-platform-tool[data-ok="false"] { border-color: var(--warning); }
+  .rail-platform-tool p { margin: 0; font-size: var(--fs-meta); color: var(--sub); }
+  .rail-platform-tool-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); font-size: var(--fs-xs); }
+  .rail-platform-tool-state { color: var(--sub); }
+  .rail-platform-tool a { color: var(--brand-600); font-weight: 500; text-decoration: underline; }
 
   @media (min-width: 1024px) and (max-width: 1379px) {
     .topbar-status, .topbar-sep { display: none; }

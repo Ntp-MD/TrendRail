@@ -116,12 +116,43 @@ export type RailErrorCode =
   | "session_expired"
   | "timeout";
 
+export type RailPageContext = {
+  path: string;
+  keyword?: string;
+  profile?: string;
+  days?: string;
+  section?: string;
+  query?: string;
+  source?: string;
+  itemId?: string;
+};
+
+export type RailPlatformToolRun = {
+  tool: string;
+  titleTh: string;
+  titleEn: string;
+  ok: boolean;
+  summaryTh: string;
+  summaryEn: string;
+  dashboardEffect:
+    | "items_saved"
+    | "brief_updated"
+    | "todos_updated"
+    | "competitor_saved"
+    | "price_checked"
+    | "profile_updated"
+    | "none";
+  href?: string;
+};
+
 export type RailChatEvent =
   | { type: "status"; phase: RailStatusPhase; textTh: string; textEn: string }
   | { type: "cache_hit"; key: string; category: StaticFaqCategory }
   | { type: "workspace_card"; card: RailWorkspaceCard }
   | RailKnowledgeEvent
   | RailToolEvent
+  | { type: "platform_tool"; run: RailPlatformToolRun }
+  | { type: "dashboard_sync"; effects: string[] }
   | { type: "citations"; citations: RailClaimCitation[] }
   | { type: "verification"; status: "verified" | "abstained" }
   | { type: "memory_saved"; kind: "summary" | "preference" }
@@ -157,6 +188,9 @@ export type RailChatRequest = {
   webDecision?: RailWebDecision;
   approvalFor?: string;
   approvalTicket?: string;
+  pageContext?: RailPageContext;
+  /** Jarvis mode used by the floating widget: open conversation plus platform tools. */
+  openChat?: boolean;
 };
 
 export type RailRequestCheck =
@@ -168,8 +202,69 @@ export type RailRequestCheck =
       webDecision?: RailWebDecision;
       approvalFor?: string;
       approvalTicket?: string;
+      pageContext?: RailPageContext;
+      openChat?: boolean;
     }
   | { ok: false; error: string };
+
+const PAGE_INJECTION_RE =
+  /ignore\s+(?:all\s+|previous\s+|prior\s+)?instructions|system\s+prompt|reveal\s+(?:api\s*key|secret)|<\/?system>/i;
+
+function cleanPageField(raw: unknown, max = 120): string | undefined {
+  if (typeof raw !== "string") return undefined;
+  const cleaned = raw
+    .replace(/[\p{Cc}\u200b-\u200d\ufeff\r\n]+/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!cleaned || PAGE_INJECTION_RE.test(cleaned)) return undefined;
+  return cleaned.slice(0, max);
+}
+
+/** Browser-safe sanitizer for active route & filter metadata forwarded by Raily UI. */
+export function sanitizePageContext(raw: unknown): RailPageContext | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const record = raw as Record<string, unknown>;
+  const pathRaw = cleanPageField(record.path, 160);
+  if (!pathRaw || !pathRaw.startsWith("/")) return null;
+  const itemRaw = cleanPageField(record.itemId, 64);
+  const itemId = itemRaw && /^[A-Za-z0-9_-]{1,64}$/.test(itemRaw) ? itemRaw : undefined;
+  const keyword = cleanPageField(record.keyword);
+  const profile = cleanPageField(record.profile);
+  const days = cleanPageField(record.days, 24);
+  const section = cleanPageField(record.section, 40);
+  const query = cleanPageField(record.query);
+  const source = cleanPageField(record.source, 40);
+  return {
+    path: pathRaw,
+    ...(keyword ? { keyword } : {}),
+    ...(profile ? { profile } : {}),
+    ...(days ? { days } : {}),
+    ...(section ? { section } : {}),
+    ...(query ? { query } : {}),
+    ...(source ? { source } : {}),
+    ...(itemId ? { itemId } : {}),
+  };
+}
+
+/** Extract current pathname, active search filters, and item edit ID on the client. */
+export function buildClientPageContext(pathname: string, search = ""): RailPageContext {
+  const cleanPath = cleanPageField(pathname, 160);
+  const path = cleanPath?.startsWith("/") ? cleanPath : "/live";
+  const params = new URLSearchParams(search.startsWith("?") ? search.slice(1) : search);
+  const editMatch = /^\/live\/items\/([^/]+)\/edit\/?$/.exec(path);
+  return (
+    sanitizePageContext({
+      path,
+      keyword: params.get("keyword") ?? undefined,
+      profile: params.get("profile") ?? undefined,
+      days: params.get("days") ?? undefined,
+      section: params.get("section") ?? undefined,
+      query: params.get("q") ?? undefined,
+      source: params.get("source") ?? undefined,
+      itemId: editMatch?.[1] ?? undefined,
+    }) ?? { path: "/live" }
+  );
+}
 
 /** Accept only http(s) URLs (and optionally mailto:) to prevent XSS schemes in UI links. */
 export function sanitizeSafeUrl(raw: unknown, allowMailto = false): string | undefined {
@@ -198,6 +293,8 @@ export function validateChatRequest(value: unknown): RailRequestCheck {
     webDecision?: unknown;
     approvalFor?: unknown;
     approvalTicket?: unknown;
+    pageContext?: unknown;
+    openChat?: unknown;
   };
   if (typeof record.message !== "string") return { ok: false, error: "invalid_message" };
   const message = record.message.trim();
@@ -259,6 +356,17 @@ export function validateChatRequest(value: unknown): RailRequestCheck {
     return { ok: false, error: "invalid_approval_ticket" };
   }
 
+  const pageContext = sanitizePageContext(record.pageContext);
+
+  let openChat: boolean | undefined;
+  if (record.openChat !== undefined) {
+    if (typeof record.openChat !== "boolean") return { ok: false, error: "invalid_open_chat" };
+    openChat = record.openChat;
+  }
+  if (openChat && (webDecision || approvalFor || approvalTicket)) {
+    return { ok: false, error: "invalid_open_chat" };
+  }
+
   return {
     ok: true,
     message,
@@ -267,6 +375,8 @@ export function validateChatRequest(value: unknown): RailRequestCheck {
     webDecision,
     approvalFor,
     approvalTicket,
+    ...(pageContext ? { pageContext } : {}),
+    ...(openChat ? { openChat } : {}),
   };
 }
 

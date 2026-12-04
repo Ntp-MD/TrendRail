@@ -100,6 +100,7 @@ function makeHarness(overrides = {}) {
       return { ok: true, text: reply, model: "mock", usage: { promptTokens: 10, completionTokens: 5, totalTokens: 15 } };
     },
     recordUsage: async () => undefined,
+    resolveOwnerId: async () => "acct-1",
     ...overrides,
   });
 
@@ -344,4 +345,191 @@ test("a genuine sales forecast keeps the goal and prediction boundary", async ()
     events.find((event) => event.type === "delta")?.text ?? "",
     /no goals or trend predictions/i,
   );
+});
+
+const OPEN_CONTEXT = {
+  profile: {
+    business_name: "Sakura Cafe",
+    products: "Japanese lunch sets",
+    audience: "Office workers in Asok",
+    goals: "Grow weekday lunch orders",
+    market: "Bangkok",
+    competitors: null,
+    tone: null,
+    website_url: null,
+    value_proposition: null,
+    watch_topics: ["sakura lunch"],
+    persona_status: "ready",
+  },
+  competitors: [],
+  priceTargets: [],
+  profiles: [],
+  counts: { items: 12, archive: 0, ads: 0, sources: 4 },
+  enabledSources: ["gnews"],
+  topTerms: [{ word: "sakura", count: 5 }],
+  recentItems: [],
+  focusedItem: null,
+  brief: null,
+  pendingTodos: [],
+};
+
+test("open chat feeds page and workspace context into a Jarvis tool turn", async () => {
+  const toolCalls = [];
+  const streamCalls = [];
+  const { handler } = makeHarness({
+    loadContextSnapshot: async (input) => {
+      assert.equal(input.pageContext?.keyword, "sakura");
+      return OPEN_CONTEXT;
+    },
+    executeTool: async (name, args, ctx) => {
+      toolCalls.push({ name, args, ctx });
+      return {
+        run: {
+          tool: name,
+          titleTh: "ค้นคลังข้อมูลพื้นที่ทำงาน",
+          titleEn: "Search workspace items",
+          ok: true,
+          summaryTh: "พบ 3 รายการ",
+          summaryEn: "Found 3 items",
+          dashboardEffect: "items_saved",
+          href: "/live/items?keyword=sakura",
+        },
+        llmPayload: { ok: true, total: 3 },
+      };
+    },
+    callModelStream: async (messages) => {
+      streamCalls.push(messages);
+      if (streamCalls.length === 1) {
+        return {
+          ok: true,
+          text: 'Checking the workspace. <raily-tool>{"tool":"search_workspace_items","args":{"query":"sakura"}}</raily-tool>',
+          model: "mock",
+        };
+      }
+      const prompt = JSON.stringify(messages);
+      assert.match(prompt, /Sakura Cafe/);
+      assert.match(prompt, /PLATFORM TOOLS/);
+      assert.match(prompt, /CURRENT PAGE & VIEW/);
+      return { ok: true, text: "พบ 3 รายการที่เกี่ยวข้องและบันทึกให้แล้ว", model: "mock" };
+    },
+  });
+
+  const events = await readEvents(
+    await handler(
+      makeRequest(
+        {
+          message: "ข่าวร้านกาแฟล่าสุดมีอะไร",
+          history: [],
+          lang: "th",
+          openChat: true,
+          pageContext: { path: "/live/items", keyword: "sakura" },
+        },
+        { "X-Forwarded-For": "192.0.2.81" },
+      ),
+    ),
+  );
+
+  assert.equal(toolCalls.length, 1);
+  assert.equal(toolCalls[0].name, "search_workspace_items");
+  assert.equal(toolCalls[0].ctx.workspaceId, "ws-1");
+  assert.equal(streamCalls.length, 2);
+  assert.ok(events.some((event) => event.type === "platform_tool" && event.run.ok));
+  assert.ok(
+    events.some(
+      (event) => event.type === "dashboard_sync" && event.effects.includes("items_saved"),
+    ),
+  );
+  const delta = events
+    .filter((event) => event.type === "delta")
+    .map((event) => event.text)
+    .join("");
+  assert.match(delta, /พบ 3 รายการที่เกี่ยวข้อง/);
+  assert.doesNotMatch(delta, /raily-tool/);
+});
+
+test("guest open chat answers general questions without workspace tools", async () => {
+  const { handler, modelStreamCalls } = makeHarness({
+    resolveSession: async () => ({
+      mode: "guest",
+      signedIn: false,
+      accountId: null,
+      workspaceId: null,
+      workspaceName: null,
+      role: null,
+    }),
+    callModelStream: async (messages) => {
+      modelStreamCalls.push(messages);
+      assert.doesNotMatch(JSON.stringify(messages), /PLATFORM TOOLS/);
+      return { ok: true, text: "คำตอบทั่วไปสำหรับผู้เยี่ยมชม", model: "mock" };
+    },
+  });
+  const events = await readEvents(
+    await handler(
+      makeRequest(
+        { message: "ช่วยแนะนำวิธีคิดราคาเมนูใหม่", history: [], lang: "th", openChat: true },
+        { "X-Forwarded-For": "192.0.2.82" },
+      ),
+    ),
+  );
+  assert.equal(modelStreamCalls.length, 1);
+  assert.equal(events.some((event) => event.type === "platform_tool"), false);
+  assert.equal(events.some((event) => event.type === "dashboard_sync"), false);
+  assert.match(
+    events
+      .filter((event) => event.type === "delta")
+      .map((event) => event.text)
+      .join(""),
+    /คำตอบทั่วไปสำหรับผู้เยี่ยมชม/,
+  );
+});
+
+test("open chat lets a genuine forecast reach the model instead of a fixed boundary", async () => {
+  const { handler, modelStreamCalls } = makeHarness({
+    loadContextSnapshot: async () => OPEN_CONTEXT,
+    callModelStream: async (messages) => {
+      modelStreamCalls.push(messages);
+      return { ok: true, text: "คาดการณ์จากข้อมูลจริงพร้อมสมมติฐานที่ชัดเจน", model: "mock" };
+    },
+  });
+  const events = await readEvents(
+    await handler(
+      makeRequest(
+        {
+          message: "ยอดขายเดือนหน้าจะเป็นเท่าไร",
+          history: [],
+          lang: "th",
+          openChat: true,
+        },
+        { "X-Forwarded-For": "192.0.2.83" },
+      ),
+    ),
+  );
+  assert.equal(modelStreamCalls.length, 1);
+  const delta = events.find((event) => event.type === "delta")?.text ?? "";
+  assert.match(delta, /คาดการณ์จากข้อมูลจริง/);
+  assert.doesNotMatch(delta, /ไม่มีการตั้งเป้าหมาย/);
+});
+
+test("openChat validates as a boolean and cannot be combined with a web approval", () => {
+  const invalidType = contracts.validateChatRequest({
+    message: "hello",
+    history: [],
+    openChat: "yes",
+  });
+  assert.equal(invalidType.ok, false);
+  assert.equal(invalidType.error, "invalid_open_chat");
+
+  const mixed = contracts.validateChatRequest({
+    message: "hello",
+    history: [],
+    openChat: true,
+    webDecision: "approve",
+    approvalFor: "hello",
+  });
+  assert.equal(mixed.ok, false);
+  assert.equal(mixed.error, "invalid_open_chat");
+
+  const valid = contracts.validateChatRequest({ message: "hello", history: [], openChat: true });
+  assert.equal(valid.ok, true);
+  assert.equal(valid.openChat, true);
 });

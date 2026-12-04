@@ -46,7 +46,7 @@ Adjacent web routes under `apps/web/app/`:
 - `ai/` — SenseNova/Gemini provider routing, prompt contracts, output store, and monthly/bucket quota tracking.
 - `lead/` — Live Brief snapshot synthesis, workspace todos, daily monitor public signal collection, and structured write envelopes (`<raily-write>`).
 - `monitor/` — price monitor view modeling.
-- `rail/` — Raily floating chat handler, session resolution, lexical knowledge retrieval, search approval tickets, verifier, safety filters, and usage accounting.
+- `rail/` - Raily floating chat handler, open Jarvis chat, context snapshots, platform tool registry and tool loop, session resolution, lexical knowledge retrieval, search approval tickets, verifier, safety filters, and usage accounting.
 - `integrations/` and `analysis/` — encrypted source key management and analysis revision exports.
 
 ## Hosted collection and scheduled jobs

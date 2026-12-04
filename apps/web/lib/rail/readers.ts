@@ -21,7 +21,7 @@ import {
   railEvidenceId,
 } from "@/lib/rail/knowledge-types";
 import { settingsSectionHref } from "@/lib/settings-section";
-import { getWorkspaceContext } from "@/lib/workspaces/context";
+import { getOpenWorkspace, getWorkspaceContext } from "@/lib/workspaces/context";
 
 export type { TypedRead };
 
@@ -142,16 +142,19 @@ export async function readWorkspaceFacts(
   signal?: AbortSignal,
 ): Promise<RailWorkspaceFacts> {
   const context = await getWorkspaceContext();
+  const activeWorkspace = context.workspace ?? (!context.enabled ? await getOpenWorkspace() : null);
+  const activeAccountId =
+    context.accountId ?? (!context.enabled ? (process.env.SUPABASE_USER_ID ?? null) : null);
   const facts: RailWorkspaceFacts = {
-    workspaceName: context.workspace?.name ?? null,
+    workspaceName: activeWorkspace?.name ?? null,
   };
   if (
-    !context.workspace ||
+    !activeWorkspace ||
     (scope &&
       (scope.mode !== "member" ||
         scope.role === "viewer" ||
-        scope.workspaceId !== context.workspace.workspaceId ||
-        scope.accountId !== context.accountId))
+        scope.workspaceId !== activeWorkspace.workspaceId ||
+        scope.accountId !== activeAccountId))
   ) {
     return { ...facts, denied: topics };
   }
@@ -159,7 +162,7 @@ export async function readWorkspaceFacts(
   const wanted = new Set(topics);
   if (scope && wanted.size) {
     const { assertRailSourceAccess } = await import("@/lib/rail/tool-data");
-    const workspaceId = context.workspace.workspaceId;
+    const workspaceId = activeWorkspace.workspaceId;
     const checks = await Promise.all(
       [...wanted].map(async (topic) => ({
         topic,

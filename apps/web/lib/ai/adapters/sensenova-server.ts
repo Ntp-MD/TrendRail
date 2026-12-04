@@ -30,18 +30,34 @@ export function serverSenseNovaModel(): string {
   return process.env.SENSENOVA_MODEL?.trim() || DEFAULT_SENSENOVA_MODEL;
 }
 
+export function serverSenseNovaApiKeys(): string[] {
+  const keys = [
+    process.env.SENSENOVA_API_KEY?.trim(),
+    process.env.SENSENOVA_BACKUP_API_KEY?.trim(),
+  ].filter((value): value is string => Boolean(value));
+  return [...new Set(keys)];
+}
+
 export function hasServerSenseNovaKey(): boolean {
-  return Boolean(process.env.SENSENOVA_API_KEY?.trim());
+  return serverSenseNovaApiKeys().length > 0;
 }
 
 function endpointForCompletions(baseUrl: string): string {
   return `${baseUrl.replace(/\/+$/, "")}/chat/completions`;
 }
 
-function redactSecret(message: string, apiKey: string): string {
-  const secret = apiKey.trim();
-  if (!secret) return message;
-  return message.split(secret).join("[redacted]");
+function redactSecrets(message: string, keys: readonly string[]): string {
+  let out = message;
+  for (const raw of keys) {
+    const secret = raw.trim();
+    if (secret) out = out.split(secret).join("[redacted]");
+  }
+  return out;
+}
+
+function shouldFailoverKey(status: number | undefined, code: SenseNovaCallErrorCode): boolean {
+  if (code === "rate_limited") return true;
+  return status !== undefined && [401, 402, 403, 429, 503].includes(status);
 }
 
 function resolveMaxTokens(requestedOutputTokens?: number): number {
@@ -137,8 +153,8 @@ async function callServerSenseNovaMessages(
 ): Promise<SenseNovaCallResult> {
   const model = options.model?.trim() || serverSenseNovaModel();
   const baseUrl = options.baseUrl?.trim() || serverSenseNovaBaseUrl();
-  const apiKey = process.env.SENSENOVA_API_KEY?.trim();
-  if (!apiKey) {
+  const keys = serverSenseNovaApiKeys();
+  if (keys.length === 0) {
     return {
       ok: false,
       code: "missing_key",
@@ -163,74 +179,94 @@ async function callServerSenseNovaMessages(
     message: "sensenova request failed",
   };
 
-  for (let attempt = 0; attempt < 2; attempt += 1) {
-    let response: Response;
-    try {
-      response = await fetch(endpointForCompletions(baseUrl), {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${apiKey}`,
-        },
-        body: JSON.stringify(body),
-        signal: AbortSignal.timeout(timeoutMs),
-      });
-    } catch (error) {
-      const msg =
-        error instanceof Error ? redactSecret(error.message, apiKey) : "sensenova network error";
-      lastFailure = {
-        ok: false,
-        code: "network_error",
-        model,
-        message: msg,
-      };
-      if (isTimeoutError(error)) return lastFailure;
-      continue;
+  for (let keyIdx = 0; keyIdx < keys.length; keyIdx += 1) {
+    const apiKey = keys[keyIdx]!;
+    const hasBackup = keyIdx < keys.length - 1;
+    const maxAttempts = hasBackup ? 1 : 2;
+    let shouldFailover = false;
+
+    for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+      let response: Response;
+      try {
+        response = await fetch(endpointForCompletions(baseUrl), {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${apiKey}`,
+          },
+          body: JSON.stringify(body),
+          signal: AbortSignal.timeout(timeoutMs),
+        });
+      } catch (error) {
+        const msg =
+          error instanceof Error ? redactSecrets(error.message, keys) : "sensenova network error";
+        lastFailure = {
+          ok: false,
+          code: "network_error",
+          model,
+          message: msg,
+        };
+        if (isTimeoutError(error)) return lastFailure;
+        continue;
+      }
+
+      if (response.status === 429 || response.status === 503) {
+        lastFailure = {
+          ok: false,
+          code: "rate_limited",
+          status: response.status,
+          model,
+          message: `sensenova ${response.status}`,
+        };
+        if (hasBackup) {
+          shouldFailover = true;
+          break;
+        }
+        continue;
+      }
+
+      if (!response.ok) {
+        lastFailure = {
+          ok: false,
+          code: "provider_error",
+          status: response.status,
+          model,
+          message: `sensenova ${response.status}`,
+        };
+        if (hasBackup && shouldFailoverKey(response.status, lastFailure.code)) {
+          shouldFailover = true;
+          break;
+        }
+        return lastFailure;
+      }
+
+      let json: unknown;
+      try {
+        json = await response.json();
+      } catch {
+        return {
+          ok: false,
+          code: "empty_response",
+          model,
+          message: "sensenova invalid json payload",
+        };
+      }
+
+      const text = extractChoiceContent(json);
+      if (!text) {
+        return {
+          ok: false,
+          code: "empty_response",
+          model,
+          message: "sensenova response empty",
+        };
+      }
+      return { ok: true, text, model, usage: extractUsage(json) };
     }
 
-    if (response.status === 429 || response.status === 503) {
-      lastFailure = {
-        ok: false,
-        code: "rate_limited",
-        status: response.status,
-        model,
-        message: `sensenova ${response.status}`,
-      };
-      continue;
+    if (!shouldFailover && hasBackup) {
+      return lastFailure;
     }
-
-    if (!response.ok) {
-      return {
-        ok: false,
-        code: "provider_error",
-        status: response.status,
-        model,
-        message: `sensenova ${response.status}`,
-      };
-    }
-
-    let json: unknown;
-    try {
-      json = await response.json();
-    } catch {
-      return {
-        ok: false,
-        code: "empty_response",
-        model,
-        message: "sensenova invalid json payload",
-      };
-    }
-
-    const text = extractChoiceContent(json);
-    if (!text) {
-      return {
-        ok: false,
-        code: "empty_response",
-        model,
-        message: "sensenova response empty",
-      };
-    }
-    return { ok: true, text, model, usage: extractUsage(json) };
   }
 
   return lastFailure;
@@ -284,8 +320,8 @@ export async function callServerSenseNovaStream(
 ): Promise<SenseNovaStreamResult> {
   const model = options.model?.trim() || serverSenseNovaModel();
   const baseUrl = options.baseUrl?.trim() || serverSenseNovaBaseUrl();
-  const apiKey = process.env.SENSENOVA_API_KEY?.trim();
-  if (!apiKey)
+  const keys = serverSenseNovaApiKeys();
+  if (keys.length === 0)
     return { ok: false, code: "missing_key", model, message: "SENSENOVA_API_KEY missing" };
 
   const controller = new AbortController();
@@ -296,87 +332,104 @@ export async function callServerSenseNovaStream(
   if (options.signal?.aborted) controller.abort();
 
   try {
-    const response = await fetch(endpointForCompletions(baseUrl), {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${apiKey}`,
-      },
-      body: JSON.stringify({
-        model,
-        messages,
-        stream: true,
-        temperature: options.temperature ?? 0.5,
-        max_tokens: resolveMaxTokens(
-          options.maxOutputTokens ?? outputTokensForEffort(options.reasoningEffort),
-        ),
-        ...(options.reasoningEffort ? { reasoning_effort: options.reasoningEffort } : {}),
-      }),
-      signal: controller.signal,
-    });
+    let lastFailure: SenseNovaStreamResult = {
+      ok: false,
+      code: "network_error",
+      model,
+      message: "sensenova stream error",
+    };
 
-    if (response.status === 429 || response.status === 503) {
-      return {
-        ok: false,
-        code: "rate_limited",
-        status: response.status,
-        model,
-        message: `sensenova ${response.status}`,
-      };
-    }
-    if (!response.ok || !response.body) {
-      return {
-        ok: false,
-        code: "provider_error",
-        status: response.status,
-        model,
-        message: `sensenova ${response.status}`,
-      };
-    }
+    for (let keyIdx = 0; keyIdx < keys.length; keyIdx += 1) {
+      const apiKey = keys[keyIdx]!;
+      const hasBackup = keyIdx < keys.length - 1;
+      const response = await fetch(endpointForCompletions(baseUrl), {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${apiKey}`,
+        },
+        body: JSON.stringify({
+          model,
+          messages,
+          stream: true,
+          temperature: options.temperature ?? 0.5,
+          max_tokens: resolveMaxTokens(
+            options.maxOutputTokens ?? outputTokensForEffort(options.reasoningEffort),
+          ),
+          ...(options.reasoningEffort ? { reasoning_effort: options.reasoningEffort } : {}),
+        }),
+        signal: controller.signal,
+      });
 
-    const reader = response.body.getReader();
-    const decoder = new TextDecoder();
-    let buffer = "";
-    let text = "";
-    let usage: SenseNovaUsage | undefined;
-    let finished = false;
-    while (!finished) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      buffer += decoder.decode(value, { stream: true });
-      const lines = buffer.split(/\r?\n/);
-      buffer = lines.pop() ?? "";
-      for (const line of lines) {
-        if (!line.startsWith("data:")) continue;
-        const data = line.slice(5).trim();
-        if (!data) continue;
-        if (data === "[DONE]") {
-          finished = true;
-          break;
-        }
-        let payload: unknown;
-        try {
-          payload = JSON.parse(data);
-        } catch {
-          continue;
-        }
-        const delta = streamDeltaText(payload);
-        usage = extractUsage(payload) ?? usage;
-        if (!delta) continue;
-        text += delta;
-        options.onDelta?.(delta);
+      if (response.status === 429 || response.status === 503) {
+        lastFailure = {
+          ok: false,
+          code: "rate_limited",
+          status: response.status,
+          model,
+          message: `sensenova ${response.status}`,
+        };
+        if (hasBackup) continue;
+        return lastFailure;
       }
+      if (!response.ok || !response.body) {
+        lastFailure = {
+          ok: false,
+          code: "provider_error",
+          status: response.status,
+          model,
+          message: `sensenova ${response.status}`,
+        };
+        if (hasBackup && shouldFailoverKey(response.status, lastFailure.code)) continue;
+        return lastFailure;
+      }
+
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+      let text = "";
+      let usage: SenseNovaUsage | undefined;
+      let finished = false;
+      while (!finished) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split(/\r?\n/);
+        buffer = lines.pop() ?? "";
+        for (const line of lines) {
+          if (!line.startsWith("data:")) continue;
+          const data = line.slice(5).trim();
+          if (!data) continue;
+          if (data === "[DONE]") {
+            finished = true;
+            break;
+          }
+          let payload: unknown;
+          try {
+            payload = JSON.parse(data);
+          } catch {
+            continue;
+          }
+          const delta = streamDeltaText(payload);
+          usage = extractUsage(payload) ?? usage;
+          if (!delta) continue;
+          text += delta;
+          options.onDelta?.(delta);
+        }
+      }
+      if (!text.trim()) {
+        return { ok: false, code: "empty_response", model, message: "sensenova stream empty" };
+      }
+      return { ok: true, text, model, usage };
     }
-    if (!text.trim()) {
-      return { ok: false, code: "empty_response", model, message: "sensenova stream empty" };
-    }
-    return { ok: true, text, model, usage };
+
+    return lastFailure;
   } catch (error) {
     const message =
       error instanceof Error && error.name === "AbortError"
         ? "sensenova stream aborted"
         : error instanceof Error
-          ? redactSecret(error.message, apiKey)
+          ? redactSecrets(error.message, keys)
           : "sensenova stream error";
     return { ok: false, code: "network_error", model, message };
   } finally {

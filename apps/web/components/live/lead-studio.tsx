@@ -1,7 +1,6 @@
 "use client";
 
 import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
-
 import type { BusinessProfile } from "@/lib/ai/contracts";
 import type { Lang } from "@/lib/i18n";
 import {
@@ -14,12 +13,14 @@ import {
   type WorkspaceTodo,
 } from "@/lib/lead/contracts";
 import type { RailConversationHistory } from "@/lib/lead/store";
+import { buildClientPageContext, type RailPlatformToolRun } from "@/lib/rail/contracts";
 
 type ChatMsg = {
   id: string;
   role: "user" | "assistant";
   content: string;
   quickLinks?: RailQuickLinkCard[];
+  toolRuns?: RailPlatformToolRun[];
   actionNote?: string;
 };
 
@@ -170,6 +171,9 @@ export function LeadStudio({
         role: m.role,
         content: m.content,
         quickLinks: Array.isArray(m.payload?.quickLinks) ? m.payload.quickLinks : undefined,
+        toolRuns: Array.isArray(m.payload?.toolRuns)
+          ? (m.payload.toolRuns as RailPlatformToolRun[])
+          : undefined,
       }));
     }
     return [
@@ -178,11 +182,11 @@ export function LeadStudio({
         role: "assistant",
         content: th
           ? personaReadiness === "ready"
-            ? `สวัสดีครับ ทีมมาร์เก็ตติ้งของ ${profile?.business_name || workspaceName || "คุณ"} พร้อมสรุปความเคลื่อนไหววันนี้แล้ว อยากให้เจาะข่าวไหนหรือปรับ To-do ถามในแชตนี้ได้เลย`
-            : "สวัสดีครับ ผม Raily ผู้ช่วยนำทางธุรกิจของคุณ กรอกข้อมูลสั้น ๆ 3 ข้อด้านบนเพื่อสร้าง Business Persona แล้วผมจะไปจับข่าวคู่แข่งและโอกาสตลาดมาขึ้นบอร์ดให้ทันทีครับ"
+            ? `สวัสดีครับ ทีมมาร์เก็ตติ้งของ ${profile?.business_name || workspaceName || "คุณ"} พร้อมช่วยคิดกลยุทธ์ ค้นสัญญาณตลาด และอัปเดตแดชบอร์ดแล้ว ถามหรือสั่งงานในแชตนี้ได้เลย`
+            : "สวัสดีครับ ผม Raily ผู้ช่วยธุรกิจของคุณ คุยปรึกษา ค้นตลาด หรือสั่งอัปเดตแดชบอร์ดได้ทันที หรือจะกรอก Business Persona ด้านบนเพื่อให้เข้าใจธุรกิจคุณลึกขึ้นก็ได้ครับ"
           : personaReadiness === "ready"
-            ? `Hi! Your marketing lead brief for ${profile?.business_name || workspaceName || "your business"} is ready. Ask anything below or follow up on today's highlights.`
-            : "Hi! I am Raily, your AI Business Lead. Answer the 3 quick Persona steps above so I can build your Business Persona and run your first competitor and market scan.",
+            ? `Hi! Your marketing brief for ${profile?.business_name || workspaceName || "your business"} is ready. Ask anything, discuss strategy, or let me collect fresh signals and update your dashboard.`
+            : "Hi! I am Raily, your AI business partner. Ask anything, brainstorm ideas, or run market lookups right away — you can also save your Business Persona above anytime.",
         quickLinks: initialHistory.quickLinks.length ? initialHistory.quickLinks : undefined,
       },
     ];
@@ -280,10 +284,19 @@ export function LeadStudio({
         return;
       }
 
+      const pageContext =
+        typeof window !== "undefined"
+          ? buildClientPageContext(window.location.pathname, window.location.search)
+          : { path: "/live" };
       const res = await fetch("/api/lead/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: trimmed, lang }),
+        body: JSON.stringify({
+          message: trimmed,
+          lang,
+          history: messages.slice(-12).map((m) => ({ role: m.role, content: m.content })),
+          pageContext,
+        }),
       });
       const json = (await res.json()) as {
         ok?: boolean;
@@ -291,6 +304,8 @@ export function LeadStudio({
         detailTh?: string;
         detailEn?: string;
         quickLinks?: RailQuickLinkCard[];
+        toolRuns?: RailPlatformToolRun[];
+        dashboardEffects?: string[];
         brief?: BriefSnapshot | null;
         todos?: WorkspaceTodo[];
         personaReadiness?: PersonaReadiness;
@@ -308,6 +323,8 @@ export function LeadStudio({
           role: "assistant",
           content: replyText,
           quickLinks: json.quickLinks,
+          toolRuns:
+            Array.isArray(json.toolRuns) && json.toolRuns.length ? json.toolRuns : undefined,
         },
       ]);
       if (json.brief) setBrief(json.brief);
@@ -315,6 +332,13 @@ export function LeadStudio({
       if (json.personaReadiness) {
         setReadiness(json.personaReadiness);
         if (json.personaReadiness === "ready") setActiveMode("lead");
+      }
+      if (
+        Array.isArray(json.dashboardEffects) &&
+        json.dashboardEffects.length > 0 &&
+        typeof window !== "undefined"
+      ) {
+        window.dispatchEvent(new Event("trendrail:dashboard-refresh"));
       }
     } catch {
       setMessages((prev) => [
@@ -731,6 +755,48 @@ export function LeadStudio({
               >
                 <p>{msg.content}</p>
                 {msg.actionNote ? <span className="pill pill-green">{msg.actionNote}</span> : null}
+                {msg.toolRuns?.length ? (
+                  <div className="lead-qlink-list">
+                    {msg.toolRuns.map((run) =>
+                      run.href ? (
+                        <a
+                          key={`${msg.id}-tool-${run.tool}-${run.href}`}
+                          href={run.href}
+                          className="lead-qlink-card"
+                        >
+                          <span className="lead-qlink-copy">
+                            <strong>{th ? run.titleTh : run.titleEn}</strong>
+                            <span className="lead-qlink-reason">
+                              {th ? run.summaryTh : run.summaryEn}
+                            </span>
+                          </span>
+                          <span className="lead-qlink-cta">
+                            <span className={run.ok ? "pill pill-green" : "pill pill-yellow"}>
+                              {run.ok ? (th ? "สำเร็จ" : "Done") : th ? "ไม่สำเร็จ" : "Failed"}
+                            </span>
+                          </span>
+                        </a>
+                      ) : (
+                        <div
+                          key={`${msg.id}-tool-${run.tool}-${run.summaryEn}`}
+                          className="lead-qlink-card"
+                        >
+                          <span className="lead-qlink-copy">
+                            <strong>{th ? run.titleTh : run.titleEn}</strong>
+                            <span className="lead-qlink-reason">
+                              {th ? run.summaryTh : run.summaryEn}
+                            </span>
+                          </span>
+                          <span className="lead-qlink-cta">
+                            <span className={run.ok ? "pill pill-green" : "pill pill-yellow"}>
+                              {run.ok ? (th ? "สำเร็จ" : "Done") : th ? "ไม่สำเร็จ" : "Failed"}
+                            </span>
+                          </span>
+                        </div>
+                      ),
+                    )}
+                  </div>
+                ) : null}
                 {msg.quickLinks?.length ? (
                   <div className="lead-qlink-list">
                     {msg.quickLinks.map((ql) => (

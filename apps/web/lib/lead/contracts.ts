@@ -618,6 +618,7 @@ export type PersistedRailMessage = {
   payload?: {
     quickLinks?: RailQuickLinkCard[];
     writeAction?: { action: RailWriteActionName; ok: boolean };
+    toolRuns?: import("@/lib/rail/contracts").RailPlatformToolRun[];
     [k: string]: unknown;
   };
   createdAt: string;

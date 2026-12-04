@@ -38,7 +38,7 @@ Optional Auth and Multi-Workspace mode (used when `OPEN_ACCESS` is not `"1"`):
 AI providers and quotas:
 
 - `AI_PROVIDER` — `"sensenova"` or `"gemini"`. When unset, `apps/web` picks SenseNova if `SENSENOVA_API_KEY` is set, otherwise Gemini.
-- `SENSENOVA_API_KEY`, `SENSENOVA_BASE_URL`, `SENSENOVA_MODEL`, `SENSENOVA_MAX_TOKENS` — server-only SenseNova settings.
+- `SENSENOVA_API_KEY`, `SENSENOVA_BACKUP_API_KEY`, `SENSENOVA_BASE_URL`, `SENSENOVA_MODEL`, `SENSENOVA_MAX_TOKENS` - server-only SenseNova settings. The adapter uses the primary key first and fails over to the backup key on quota, billing, authentication, rate-limit, or service-unavailable responses.
 - `GEMINI_API_KEY`, `GEMINI_MODEL` — server-only Gemini settings.
 - `AI_MONTHLY_TRIAL_LIMIT` — monthly user quota override (default `20`, range `1..1000`).
 - `AI_CHAT_MONTHLY_LIMIT` and `AI_CRON_MONTHLY_LIMIT` — monthly workspace bucket limits (defaults `150` and `60`).
