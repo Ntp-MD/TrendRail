@@ -1,4 +1,3 @@
-import Form from "next/form";
 import Link from "next/link";
 import { T } from "@/components/i18n/language-provider";
 import { ContextBar } from "@/components/live/context-bar";
@@ -75,12 +74,6 @@ export default async function TermsPage({
     .filter(Boolean)
     .sort((a, b) => a.localeCompare(b));
 
-  const scopeHidden: Record<string, string> = {};
-  if (scope.keyword) scopeHidden.keyword = scope.keyword;
-  if (scope.days) scopeHidden.days = String(scope.days);
-  if (scope.profile) scopeHidden.profile = String(scope.profile.id ?? scope.profile.name);
-
-  const scopeQuery = new URLSearchParams(scopeHidden).toString();
   const maxCount = Math.max(1, terms[0]?.count ?? 1);
 
   function termRank(row: (typeof terms)[number], index: number) {
@@ -127,117 +120,99 @@ export default async function TermsPage({
           scope={scope}
           keywordOptions={keywordOptions}
           total={data.total}
-          hidden={term ? { term } : {}}
+          termFilter={{
+            label: tr(lang, "ค้นหาในคำ"),
+            value: term,
+            placeholder: tr(lang, "กรองคำ/คีย์เวิร์ด…"),
+          }}
         />
-        {/* next/form: term filter submits as a client navigation after hydration; native GET
-            without JS. Query names, hidden scope and clear behavior are unchanged. */}
-        <Form className="items-filters" action="/live/terms">
-          {Object.entries(scopeHidden).map(([name, value]) => (
-            <input key={name} type="hidden" name={name} value={value} />
-          ))}
-          <label>
-            <T th="ค้นหาในคำ" />
-            <input
-              type="search"
-              name="term"
-              defaultValue={term}
-              placeholder={tr(lang, "กรองคำ/คีย์เวิร์ด…")}
-            />
-          </label>
-          <button className="btn btn-primary" type="submit">
-            <T th="กรอง" />
-          </button>
-          <Link className="btn btn-ghost" href={`/live/terms${scopeQuery ? `?${scopeQuery}` : ""}`}>
-            <T th="ล้าง" />
-          </Link>
-        </Form>
       </div>
       <div className="card">
         <div className="term-ledger">
-        <section className="stack">
-        <div className="card-head">
-          <h3>
-            {tr(lang, "อันดับคำที่ถูกกล่าวถึง")}{" "}
-            <span className="chart-note">
-              · {trTemplate(lang, "{count} คำ", { count: String(terms.length) })}
-              {scope.days ? ` · ${tr(lang, "ช่วง")} ${scope.days} ${tr(lang, "วัน")}` : ""}
-              {needle ? ` · ${tr(lang, "ตรงกัน")} ${terms.length} ${tr(lang, "คำ")}` : ""}
-            </span>
-          </h3>
-          <span className="chart-note">
-            {comparable
-              ? tr(lang, "เทียบกับช่วงก่อนหน้าที่ความยาวเท่ากัน")
-              : scope.days
-                ? tr(lang, "ยังไม่มีข้อมูลช่วงก่อนหน้าให้เทียบ")
-                : tr(lang, "เลือกช่วง 7 หรือ 30 วันเพื่อดูคำใหม่/กำลังมา")}
-          </span>
-        </div>
-        {terms.length ? (
-          <>
-            <div className="term-rank-grid">{ranked.map(termRank)}</div>
-            {rest.length ? (
-              <details className="compact-disclosure term-all">
-                <summary>
-                  {trTemplate(lang, "คำทั้งหมด {count} คำ", {
-                    count: terms.length.toLocaleString("en-US"),
-                  })}
-                </summary>
-                <div className="terms">
-                  {rest.map((row) => (
-                    <Link
-                      prefetch={false}
-                      href={researchItemsHref(scope.params, { q: row.word })}
-                      aria-label={trTemplate(lang, "ดูรายการที่มีคำว่า {word}", { word: row.word })}
-                      className="term"
-                      key={row.word}
-                      title={trTemplate(lang, "{count} ครั้ง · ก่อนหน้า {previous}", {
-                        count: String(row.count),
-                        previous: String(row.previous),
+          <section className="stack">
+            <div className="card-head">
+              <h3>
+                {tr(lang, "อันดับคำที่ถูกกล่าวถึง")}{" "}
+                <span className="chart-note">
+                  · {trTemplate(lang, "{count} คำ", { count: String(terms.length) })}
+                  {scope.days ? ` · ${tr(lang, "ช่วง")} ${scope.days} ${tr(lang, "วัน")}` : ""}
+                  {needle ? ` · ${tr(lang, "ตรงกัน")} ${terms.length} ${tr(lang, "คำ")}` : ""}
+                </span>
+              </h3>
+              <span className="chart-note">
+                {comparable
+                  ? tr(lang, "เทียบกับช่วงก่อนหน้าที่ความยาวเท่ากัน")
+                  : scope.days
+                    ? tr(lang, "ยังไม่มีข้อมูลช่วงก่อนหน้าให้เทียบ")
+                    : tr(lang, "เลือกช่วง 7 หรือ 30 วันเพื่อดูคำใหม่/กำลังมา")}
+              </span>
+            </div>
+            {terms.length ? (
+              <>
+                <div className="term-rank-grid">{ranked.map(termRank)}</div>
+                {rest.length ? (
+                  <details className="compact-disclosure term-all">
+                    <summary>
+                      {trTemplate(lang, "คำทั้งหมด {count} คำ", {
+                        count: terms.length.toLocaleString("en-US"),
                       })}
-                    >
-                      {row.word}
-                      <b>{row.count}</b>
-                    </Link>
-                  ))}
-                </div>
-              </details>
-            ) : null}
-          </>
-        ) : (
-          <div className="empty">
-            {tr(lang, "ไม่พบคำที่ตรงกับ")} “{term}”
-          </div>
-        )}
-        </section>
-        <section className="stack" aria-labelledby="tracked-keywords-title">
-          <div className="card-head">
-            <h3 id="tracked-keywords-title">
-              <T th="คีย์เวิร์ด" />
-            </h3>
-            <span className="chart-note">
-              {keywords.length} <T th="คีย์เวิร์ด" />
-            </span>
-          </div>
-          <div className="terms">
-            {keywords.length ? (
-              keywords.map(([keyword, count]) => (
-                <Link
-                  prefetch={false}
-                  className="term"
-                  key={keyword}
-                  href={researchItemsHref(scope.params, { keyword })}
-                >
-                  {keyword}
-                  <b>{count}</b>
-                </Link>
-              ))
+                    </summary>
+                    <div className="terms">
+                      {rest.map((row) => (
+                        <Link
+                          prefetch={false}
+                          href={researchItemsHref(scope.params, { q: row.word })}
+                          aria-label={trTemplate(lang, "ดูรายการที่มีคำว่า {word}", { word: row.word })}
+                          className="term"
+                          key={row.word}
+                          title={trTemplate(lang, "{count} ครั้ง · ก่อนหน้า {previous}", {
+                            count: String(row.count),
+                            previous: String(row.previous),
+                          })}
+                        >
+                          {row.word}
+                          <b>{row.count}</b>
+                        </Link>
+                      ))}
+                    </div>
+                  </details>
+                ) : null}
+              </>
             ) : (
               <div className="empty">
-                {tr(lang, "ไม่พบคีย์เวิร์ดที่ตรงกับ")} “{term}”
+                {tr(lang, "ไม่พบคำที่ตรงกับ")} “{term}”
               </div>
             )}
-          </div>
-        </section>
+          </section>
+          <section className="stack" aria-labelledby="tracked-keywords-title">
+            <div className="card-head">
+              <h3 id="tracked-keywords-title">
+                <T th="คีย์เวิร์ด" />
+              </h3>
+              <span className="chart-note">
+                {keywords.length} <T th="คีย์เวิร์ด" />
+              </span>
+            </div>
+            <div className="terms">
+              {keywords.length ? (
+                keywords.map(([keyword, count]) => (
+                  <Link
+                    prefetch={false}
+                    className="term"
+                    key={keyword}
+                    href={researchItemsHref(scope.params, { keyword })}
+                  >
+                    {keyword}
+                    <b>{count}</b>
+                  </Link>
+                ))
+              ) : (
+                <div className="empty">
+                  {tr(lang, "ไม่พบคีย์เวิร์ดที่ตรงกับ")} “{term}”
+                </div>
+              )}
+            </div>
+          </section>
         </div>
       </div>
     </section>

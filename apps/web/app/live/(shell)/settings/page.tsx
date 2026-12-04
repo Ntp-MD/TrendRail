@@ -191,8 +191,8 @@ export default async function SettingsPage({
     }
   }
 
-  const accountName: string = verified.name || "—";
-  const accountEmail = verified.email || "—";
+  const accountName: string = verified.name || (preview ? tr(lang, "ผู้ใช้งานตัวอย่าง") : "—");
+  const accountEmail = verified.email || (preview ? "preview@trendrail.example" : "—");
   const accountId = verified.id;
 
   let memoryEnabled = false;
@@ -273,9 +273,11 @@ export default async function SettingsPage({
       ? tr(lang, "เจ้าของพื้นที่ทำงาน")
       : tr(lang, workspaceContext.workspace.roleName ?? "สมาชิก")
     : null;
-  const ownerLabel = systemOwner
-    ? tr(lang, "เจ้าของระบบ")
-    : (workspaceRole ?? (accountEmail !== "—" ? tr(lang, "สมาชิกที่ได้รับเชิญ") : "—"));
+  const ownerLabel = preview
+    ? tr(lang, "เจ้าของพื้นที่ทำงาน (อ่านอย่างเดียว)")
+    : systemOwner
+      ? tr(lang, "เจ้าของระบบ")
+      : (workspaceRole ?? (accountEmail !== "—" ? tr(lang, "สมาชิกที่ได้รับเชิญ") : "—"));
 
   const businessProfile = profileResult?.status === "ok" ? profileResult.value : null;
   const businessUpdatedAt = profileResult?.status === "ok" ? profileResult.updatedAt : null;
@@ -305,10 +307,29 @@ export default async function SettingsPage({
             <>
               <div className="card account-card" id="account">
                 <div className="card-head">
-                  <h3>
-                    <T th="บัญชี" />
-                  </h3>
-                  <span className="chart-note">
+                  <div className="card-head-title">
+                    <span className="card-icon" aria-hidden="true">
+                      <svg
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.8"
+                        aria-hidden="true"
+                      >
+                        <circle cx="12" cy="8" r="4" />
+                        <path d="M5 20a7 7 0 0 1 14 0" />
+                      </svg>
+                    </span>
+                    <div className="card-title-copy">
+                      <h3>
+                        <T th="บัญชี" />
+                      </h3>
+                      <p className="card-sub">
+                        <T th="ข้อมูลบัญชีและสิทธิ์ในพื้นที่ทำงานปัจจุบัน" />
+                      </p>
+                    </div>
+                  </div>
+                  <span className="pill pill-gray">
                     <T th="อ่านอย่างเดียว" />
                   </span>
                 </div>
@@ -343,10 +364,29 @@ export default async function SettingsPage({
 
               <div className="card" id="password">
                 <div className="card-head">
-                  <h3>
-                    <T th="รหัสผ่านเข้าสู่ระบบ" />
-                  </h3>
-                  <span className="chart-note">
+                  <div className="card-head-title">
+                    <span className="card-icon" aria-hidden="true">
+                      <svg
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.8"
+                        aria-hidden="true"
+                      >
+                        <rect x="4" y="11" width="16" height="9" rx="2" />
+                        <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+                      </svg>
+                    </span>
+                    <div className="card-title-copy">
+                      <h3>
+                        <T th="รหัสผ่านเข้าสู่ระบบ" />
+                      </h3>
+                      <p className="card-sub">
+                        <T th="ตั้งค่ารหัสผ่านสำหรับเข้าสู่ระบบบัญชีนี้" />
+                      </p>
+                    </div>
+                  </div>
+                  <span className="pill pill-gray">
                     <T th="ปิดการเข้าสู่ระบบด้วย magic-link ชั่วคราว" />
                   </span>
                 </div>
@@ -368,7 +408,7 @@ export default async function SettingsPage({
                 ) : null}
                 {!writable ? (
                   <p className="account-note">
-                    <T th="ไม่สามารถเปลี่ยนรหัสผ่านในโหมดตัวอย่าง" />
+                    <T th="การเปลี่ยนรหัสผ่านปิดใช้งานในโหมดอ่านอย่างเดียว" />
                   </p>
                 ) : null}
                 <form action={updateOwnPassword} className="workspace-form">
@@ -412,7 +452,9 @@ export default async function SettingsPage({
 
           {showsWorkspace && displayedWorkspace && (preview || workspaceContext?.enabled) ? (
             <WorkspaceAdmin
-              focus={section === "share" ? "share" : section === "workspace" ? "workspace" : undefined}
+              focus={
+                section === "share" ? "share" : section === "workspace" ? "workspace" : undefined
+              }
               workspace={displayedWorkspace}
               memberships={preview ? [SAMPLE_WORKSPACE] : (workspaceContext?.memberships ?? [])}
               accountId={workspaceContext?.accountId ?? null}
@@ -431,9 +473,28 @@ export default async function SettingsPage({
           {showsProfiles ? (
             <div className="card">
               <div className="card-head">
-                <h3>
-                  <T th="โปรไฟล์คำค้น" />
-                </h3>
+                <div className="card-head-title">
+                  <span className="card-icon" aria-hidden="true">
+                    <svg
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.8"
+                      aria-hidden="true"
+                    >
+                      <circle cx="11" cy="11" r="7" />
+                      <path d="m20 20-3.5-3.5" />
+                    </svg>
+                  </span>
+                  <div className="card-title-copy">
+                    <h3>
+                      <T th="โปรไฟล์คำค้น" />
+                    </h3>
+                    <p className="card-sub">
+                      <T th="โปรไฟล์คีย์เวิร์ดที่ใช้เก็บข้อมูลซ้ำเป็นประจำ" />
+                    </p>
+                  </div>
+                </div>
                 <span className="chart-note">
                   {trTemplate(lang, "บันทึกไว้ {count} โปรไฟล์", { count: String(profiles.length) })}
                 </span>
@@ -759,7 +820,8 @@ export default async function SettingsPage({
               )}
               {sp.cancel ? (
                 <p className="account-note">
-                  Cancellation requested for job #{sp.cancel}. The worker stops at its next checkpoint.
+                  Cancellation requested for job #{sp.cancel}. The worker stops at its next
+                  checkpoint.
                 </p>
               ) : null}
               {sp.error === "job" ? <p className="status err">Invalid job id.</p> : null}

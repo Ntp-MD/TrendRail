@@ -6,6 +6,7 @@ import { I18nProvider } from "@/components/i18n/language-provider";
 import { RailChat } from "@/components/rail/rail-chat";
 import { COOKIE_NOTICE_COOKIE, COOKIE_NOTICE_VALUE } from "@/lib/cookie-notice";
 import { getLang } from "@/lib/i18n-server";
+import { THEME_COOKIE } from "@/lib/theme";
 import { appVariant } from "@/lib/variant";
 
 /**
@@ -52,59 +53,15 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const cookieStore = await cookies();
   const noticeVisible = cookieStore.get(COOKIE_NOTICE_COOKIE)?.value !== COOKIE_NOTICE_VALUE;
   return (
-    <html lang={lang}>
+    <html
+      lang={lang}
+      data-theme={cookieStore.get(THEME_COOKIE)?.value === "dark" ? "dark" : "light"}
+    >
       <body>
         {/* Shared base styles live in the root layout so client-side navigation never
             unmounts them. Route-local <link> tags are removed and re-added by React during
             navigation, leaving a frame with browser-default body margin and no flex rules —
             a full-page layout shift when moving between routes with different link sets. */}
-        {/* Preload the faces used above the fold. With font-display:optional a face that
-            becomes ready inside the block window is applied after the first paint, which
-            reflows headings and pushed the page down (measured on mobile). Preloading starts
-            the fetch before layout so the first paint uses final metrics. Kanit ships one
-            woff2 per weight per script (Latin + Thai). */}
-        <link
-          rel="preload"
-          href="/assets/fonts/kanit-latin-400.woff2"
-          as="font"
-          type="font/woff2"
-          crossOrigin="anonymous"
-        />
-        <link
-          rel="preload"
-          href="/assets/fonts/kanit-latin-500.woff2"
-          as="font"
-          type="font/woff2"
-          crossOrigin="anonymous"
-        />
-        <link
-          rel="preload"
-          href="/assets/fonts/kanit-latin-600.woff2"
-          as="font"
-          type="font/woff2"
-          crossOrigin="anonymous"
-        />
-        <link
-          rel="preload"
-          href="/assets/fonts/kanit-latin-700.woff2"
-          as="font"
-          type="font/woff2"
-          crossOrigin="anonymous"
-        />
-        <link
-          rel="preload"
-          href="/assets/fonts/kanit-thai-400.woff2"
-          as="font"
-          type="font/woff2"
-          crossOrigin="anonymous"
-        />
-        <link
-          rel="preload"
-          href="/assets/fonts/kanit-thai-700.woff2"
-          as="font"
-          type="font/woff2"
-          crossOrigin="anonymous"
-        />
         <link rel="stylesheet" href="/assets/css/variables.css" />
         <link rel="stylesheet" href="/assets/css/base.css" />
         <link rel="stylesheet" href="/assets/css/component.css" />

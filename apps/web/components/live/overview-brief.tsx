@@ -155,7 +155,7 @@ export function OverviewSources({
   const compact = new Intl.NumberFormat(lang, { notation: "compact", maximumFractionDigits: 1 });
   return (
     <section className="brief-sources" aria-labelledby="brief-sources-title">
-      <h3 id="brief-sources-title">{t("จำนวนรายการตามแหล่งข่าว")}</h3>
+      <h2 id="brief-sources-title">{t("จำนวนรายการตามแหล่งข่าว")}</h2>
       <ul>
         {sources.map(([source, count]) => (
           <li key={source}>
@@ -163,10 +163,10 @@ export function OverviewSources({
               <SourceIcon source={source} size={15} />
               {sourceLabel(source)}
             </span>
-            <b>{number.format(count)}</b>
             <span className="brief-track" aria-hidden="true">
               <i style={{ width: `${(count / Math.max(1, sources[0][1])) * 100}%` }} />
             </span>
+            <b>{number.format(count)}</b>
           </li>
         ))}
       </ul>

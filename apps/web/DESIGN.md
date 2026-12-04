@@ -1,73 +1,119 @@
 ---
 name: TrendRail
-description: Warm-neutral light operate workspace pairing Finexy architectural card geometry with self-hosted Kanit typography and WCAG AA contrast.
+description: Cool-slate Chronicle operate workspace pairing a flush 240px slate sidebar, 56px frosted topbar, and 18px Cobalt Blue cards across Light default and Dark themes with Hanken Grotesk, JetBrains Mono, and Kanit typography.
 colors:
-  brand-flame: "#F05A28"
-  brand-ember: "#B4340A"
-  brand-ember-deep: "#9C2B07"
-  warm-apricot-tint: "#FFE9DE"
-  roasted-sienna: "#8C2B0B"
-  canvas-stone: "#EAEAEA"
-  rail-alabaster: "#F4F4F4"
-  paper-white: "#FFFFFF"
-  inset-fog: "#F5F5F5"
-  hairline-mist: "#E2E2E2"
-  stroke-pewter: "#CCCCCC"
-  charcoal-ink: "#141414"
-  graphite-sub: "#525252"
-  slate-faint: "#666666"
-  obsidian-inverse: "#181818"
-  obsidian-hover: "#2A2A2A"
-  forest-success: "#166534"
-  mint-success-tint: "#EAF7EF"
-  crimson-danger: "#B91C1C"
-  rose-danger-tint: "#FEF1F1"
-  ochre-warning: "#854D0E"
-  cream-warning-tint: "#FFF6E0"
-  cobalt-info: "#1E40AF"
-  ice-info-tint: "#EFF6FF"
-  source-youtube: "#C93D0E"
-  source-facebook: "#0369A1"
-  source-fbads: "#6D28D9"
+  cobalt-brand: "#285DD2"
+  cobalt-hover: "#1F4FB8"
+  cobalt-400: "#4B7BE5"
+  cobalt-tint: "#E5EEFF"
+  cobalt-ink: "#1543A8"
+  on-brand: "#F7FAFE"
+  cyan-accent: "#0593BF"
+  slate-shell: "#EAEFF6"
+  sidebar-accent: "#DEE5F0"
+  cool-canvas: "#F4F7FA"
+  pure-surface: "#FDFEFF"
+  inset-mist: "#EDF0F6"
+  secondary-mist: "#E9EEF5"
+  hairline-slate: "#DBE0E8"
+  stroke-slate: "#D2D8E1"
+  abyssal-ink: "#0D1420"
+  sub-slate: "#4B5465"
+  faint-slate: "#535C6D"
+  inverse-hover: "#1E293B"
+  auth-navy: "#101E3B"
+  auth-panel-fg: "#F1F6FC"
+  auth-panel-sub: "#B9C8DF"
+  auth-panel-accent: "#7EB1FF"
+  auth-panel-live: "#56D298"
+  chart-slate-3: "#90A5CB"
+  chart-slate-4: "#ADC0D8"
+  chart-slate-5: "#CFD8E5"
+  success-emerald: "#006839"
+  success-tint: "#E7F6EE"
+  danger-crimson: "#C51D28"
+  danger-tint: "#FDECEC"
+  warning-amber: "#854E04"
+  warning-tint: "#FFF6E3"
+  info-cerulean: "#005D8B"
+  info-tint: "#E6F4FA"
+  source-fbads: "#5B4BD6"
+  dark-shell: "#080B12"
+  dark-canvas: "#0B0E15"
+  dark-surface: "#131720"
+  dark-popover: "#171C25"
+  dark-inset: "#1C202A"
+  dark-secondary: "#1E232D"
+  dark-line: "#262B36"
+  dark-line-strong: "#2D333E"
+  dark-ink: "#EBEFF4"
+  dark-sub: "#9BA5B5"
+  dark-faint: "#8C97A8"
+  dark-inverse-hover: "#D6DFEB"
+  dark-on-inverse: "#070D1A"
+  dark-cobalt-brand: "#5D92F6"
+  dark-cobalt-400: "#7CA8FF"
+  dark-cobalt-hover: "#74A3FA"
+  dark-cobalt-tint: "#1C2842"
+  dark-cobalt-ink: "#B9D2FF"
+  dark-cyan-accent: "#50B9DF"
+  dark-auth-navy: "#0D1528"
+  dark-chart-3: "#6D81A5"
+  dark-chart-4: "#4F5B72"
+  dark-chart-5: "#3A4353"
+  dark-success: "#65C98C"
+  dark-success-tint: "#10291D"
+  dark-danger: "#FD736F"
+  dark-danger-tint: "#2F1418"
+  dark-warning: "#E8B45E"
+  dark-warning-tint: "#2C210E"
+  dark-info: "#6DBBE8"
+  dark-info-tint: "#0F2433"
+  dark-source-fbads: "#9B8CFF"
 typography:
   display:
-    fontFamily: '"Kanit", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif'
+    fontFamily: '"Hanken Grotesk", "Kanit", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif'
     fontSize: "32px"
-    fontWeight: 500
-    lineHeight: 1.12
+    fontWeight: 600
+    lineHeight: 1.3
     letterSpacing: "-0.025em"
-    fontFeature: '"cv11", "ss01"'
   headline:
-    fontFamily: '"Kanit", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif'
+    fontFamily: '"Hanken Grotesk", "Kanit", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif'
     fontSize: "24px"
-    fontWeight: 500
-    lineHeight: 1.12
-    letterSpacing: "-0.02em"
-    fontFeature: '"cv11", "ss01"'
+    fontWeight: 600
+    lineHeight: 1.3
+    letterSpacing: "-0.025em"
   title:
-    fontFamily: '"Kanit", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif'
-    fontSize: "17px"
-    fontWeight: 500
+    fontFamily: '"Hanken Grotesk", "Kanit", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif'
+    fontSize: "20px"
+    fontWeight: 600
     lineHeight: 1.25
-    letterSpacing: "-0.015em"
+    letterSpacing: "-0.02em"
   body:
-    fontFamily: '"Kanit", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif'
+    fontFamily: '"Hanken Grotesk", "Kanit", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif'
     fontSize: "14px"
     fontWeight: 400
     lineHeight: 1.5
     letterSpacing: "-0.006em"
-    fontFeature: '"cv11", "ss01"'
   label:
-    fontFamily: '"Kanit", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif'
+    fontFamily: '"Hanken Grotesk", "Kanit", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif'
     fontSize: "12px"
     fontWeight: 500
-    lineHeight: 1.3
-    letterSpacing: "0.04em"
+    lineHeight: 1.4
+    letterSpacing: "0em"
+  mono:
+    fontFamily: '"JetBrains Mono", ui-monospace, "Cascadia Code", "Segoe UI Mono", monospace'
+    fontSize: "12px"
+    fontWeight: 500
+    lineHeight: 1.4
+    letterSpacing: "0em"
 rounded:
-  card: "22px"
-  inset: "16px"
-  input: "12px"
+  card: "18px"
+  shell: "14px"
+  inset: "12px"
+  input: "10px"
   btn: "10px"
+  nav: "8px"
   tag: "8px"
   sm: "6px"
   pill: "9999px"
@@ -77,265 +123,281 @@ spacing:
   space-2: "8px"
   space-2h: "10px"
   space-3: "12px"
+  space-3h: "14px"
   space-4: "16px"
   space-4h: "18px"
   space-5: "24px"
   space-6: "32px"
 components:
   button-primary:
-    backgroundColor: "{colors.obsidian-inverse}"
-    textColor: "{colors.paper-white}"
+    backgroundColor: "{colors.cobalt-brand}"
+    textColor: "{colors.on-brand}"
     typography: "{typography.body}"
     rounded: "{rounded.btn}"
     padding: "8px 16px"
-    height: "40px"
+    height: "36px"
   button-primary-hover:
-    backgroundColor: "{colors.obsidian-hover}"
-    textColor: "{colors.paper-white}"
-  button-brand:
-    backgroundColor: "{colors.brand-ember}"
-    textColor: "{colors.paper-white}"
-    typography: "{typography.body}"
-    rounded: "{rounded.btn}"
-    padding: "8px 16px"
-    height: "40px"
-  button-brand-hover:
-    backgroundColor: "{colors.brand-ember-deep}"
-    textColor: "{colors.paper-white}"
+    backgroundColor: "{colors.cobalt-hover}"
+    textColor: "{colors.on-brand}"
   button-ghost:
-    backgroundColor: "{colors.paper-white}"
-    textColor: "{colors.charcoal-ink}"
+    backgroundColor: "{colors.pure-surface}"
+    textColor: "{colors.abyssal-ink}"
     typography: "{typography.body}"
     rounded: "{rounded.btn}"
     padding: "8px 16px"
-    height: "40px"
+    height: "36px"
   button-ghost-hover:
-    backgroundColor: "{colors.inset-fog}"
-    textColor: "{colors.charcoal-ink}"
+    backgroundColor: "{colors.inset-mist}"
+    textColor: "{colors.abyssal-ink}"
   button-danger:
-    backgroundColor: "{colors.crimson-danger}"
-    textColor: "{colors.paper-white}"
+    backgroundColor: "{colors.danger-crimson}"
+    textColor: "{colors.on-brand}"
     typography: "{typography.body}"
     rounded: "{rounded.btn}"
     padding: "8px 16px"
-    height: "40px"
+    height: "36px"
+  icon-button:
+    backgroundColor: "{colors.pure-surface}"
+    textColor: "{colors.sub-slate}"
+    rounded: "{rounded.btn}"
+    width: "34px"
+    height: "34px"
   card-surface:
-    backgroundColor: "{colors.paper-white}"
-    textColor: "{colors.charcoal-ink}"
-    rounded: "{rounded.card}"
-    padding: "18px"
-  card-hero-highlight:
-    backgroundColor: "{colors.warm-apricot-tint}"
-    textColor: "{colors.charcoal-ink}"
+    backgroundColor: "{colors.pure-surface}"
+    textColor: "{colors.abyssal-ink}"
     rounded: "{rounded.card}"
     padding: "18px"
   inset-tile:
-    backgroundColor: "{colors.inset-fog}"
-    textColor: "{colors.charcoal-ink}"
+    backgroundColor: "{colors.inset-mist}"
+    textColor: "{colors.abyssal-ink}"
     rounded: "{rounded.inset}"
     padding: "12px"
   input-field:
-    backgroundColor: "{colors.paper-white}"
-    textColor: "{colors.charcoal-ink}"
+    backgroundColor: "{colors.pure-surface}"
+    textColor: "{colors.abyssal-ink}"
     typography: "{typography.body}"
     rounded: "{rounded.input}"
     padding: "8px 12px"
-    height: "40px"
+    height: "38px"
   chip-filter:
-    backgroundColor: "{colors.paper-white}"
-    textColor: "{colors.charcoal-ink}"
+    backgroundColor: "{colors.pure-surface}"
+    textColor: "{colors.abyssal-ink}"
     rounded: "{rounded.pill}"
     padding: "4px 12px"
-    height: "34px"
+    height: "32px"
   chip-filter-active:
-    backgroundColor: "{colors.obsidian-inverse}"
-    textColor: "{colors.paper-white}"
+    backgroundColor: "{colors.cobalt-brand}"
+    textColor: "{colors.on-brand}"
   pill-status:
-    backgroundColor: "{colors.inset-fog}"
-    textColor: "{colors.graphite-sub}"
+    backgroundColor: "{colors.inset-mist}"
+    textColor: "{colors.sub-slate}"
     typography: "{typography.label}"
-    rounded: "{rounded.tag}"
-    padding: "4px 10px"
+    rounded: "{rounded.pill}"
+    padding: "2px 8px"
   nav-item:
-    backgroundColor: "{colors.rail-alabaster}"
-    textColor: "{colors.graphite-sub}"
+    backgroundColor: "{colors.slate-shell}"
+    textColor: "{colors.abyssal-ink}"
     typography: "{typography.body}"
-    rounded: "{rounded.input}"
-    padding: "8px 12px"
-    height: "40px"
+    rounded: "{rounded.nav}"
+    padding: "6px 10px"
+    height: "36px"
   nav-item-active:
-    backgroundColor: "{colors.obsidian-inverse}"
-    textColor: "{colors.paper-white}"
+    backgroundColor: "{colors.sidebar-accent}"
+    textColor: "{colors.abyssal-ink}"
+  auth-panel:
+    backgroundColor: "{colors.auth-navy}"
+    textColor: "{colors.auth-panel-fg}"
+    rounded: "{rounded.card}"
+    padding: "32px"
 ---
 
 # Design System: TrendRail
 
 ## Overview
 
-**Creative North Star: "The Warm-Neutral Operate Desk"**
+**Creative North Star: "The Cool-Slate Intelligence Ledger"**
 
-TrendRail is a light-only social intelligence and market-evidence workspace designed for busy small-business owners who need verified answers rather than decorative dashboards. Built on Finexy's crisp architectural neutral stepping, the interface anchors every screen on a cool stone canvas (`#EAEAEA`) so the sticky alabaster navigation rail (`#F4F4F4`) and rounded `22px` white work cards (`#FFFFFF`) read clearly at a glance without ambient card shadows. Recessed `16px` fog tiles (`#F5F5F5`) group evidence snippets, KPIs, and checklist records inside cards, while high-contrast obsidian (`#181818`) anchors routine primary actions and active navigation pills.
+TrendRail is an evidence-first social and market intelligence workspace built around Chronicle's cool-slate two-plane architecture. On desktop, a flush `240px` slate navigation rail (`#EAEFF6` in Light default; `#080B12` in Dark) meets a full-bleed elevated main workspace (`#F4F7FA` Light; `#0B0E15` Dark) along a crisp `1px` border seam, topped by a sticky `56px` frosted utility header. Inside that canvas, `18px`-rounded cards (`#FDFEFF` Light; `#131720` Dark) pair `1px` structural hairlines with whisper-thin ring-and-feather shadows, while recessed `12px` inset tiles group KPI readings, evidence quotes, and queue details without visual clutter.
 
-Self-hosted Kanit typography (Latin and Thai) gives bilingual Thai/English market records and source snippets steady proportions without relying on heavy display weights. Every secondary ink, hairline border, and burnt-orange accent has been hardened to meet WCAG AA contrast across light surfaces, ensuring owners can scan competitor promotions, price readings, and Raily evidence citations rapidly on desktop or mobile. The system explicitly rejects dark themes, user-facing theme toggles, soft-blur AI glow gradients, and heavy ambient elevation on resting surfaces.
+Self-hosted `Hanken Grotesk` (`400–700`) and `JetBrains Mono` (`400–600`, tabular numerals) pair with self-hosted `Kanit` (`400–700`) so English controls and Thai market source snippets align cleanly on first paint. Cobalt Blue (`#285DD2` Light; `#5D92F6` Dark) anchors primary actions, brand marks, active filter chips, and primary market trend curves, paired with Cyan (`#0593BF` Light; `#50B9DF` Dark) for competitor comparisons. The system explicitly rejects warm-orange Finexy chrome, rounded outer card wrappers on `<main>`, heavy opaque drop shadows, unlayered CSS, and `!important` overrides.
 
 **Key Characteristics:**
-- Light-only tonal layering across four neutral planes (`#EAEAEA` canvas, `#F4F4F4` rail, `#FFFFFF` cards, `#F5F5F5` inset tiles) separated by crisp `1px` hairlines (`#E2E2E2`) instead of resting shadows.
-- Signature orange reserved strictly for brand presence, trend charts, and high-intent search triggers, hardened to burnt ember (`#B4340A`) and roasted sienna (`#8C2B0B`) wherever text or icons require WCAG AA contrast.
-- Self-hosted Kanit (`400`, `500`, `600`) with tight negative heading tracking (`-0.025em` to `-0.015em`) and `tabular-nums` alignment across every count, date, price, and table column.
-- Generous `22px` outer card rounding stepping down concentrically through `16px` inset tiles, `12px` form controls, `10px` buttons, `8px` status pills, and `9999px` filter chips.
+- Cool-slate two-plane hierarchy pairing a flush `240px` sidebar rail (`#EAEFF6` / `#080B12`) with a full-bleed canvas (`#F4F7FA` / `#0B0E15`), sticky `56px` frosted topbar, and `18px` elevated cards (`#FDFEFF` / `#131720`).
+- Light default theme (`:root`) with server-rendered cookie persistence and instant topbar toggle into Chronicle Dark (`:root[data-theme="dark"]`), maintaining WCAG AA contrast across every surface and badge.
+- Tri-font self-hosted stack combining `Hanken Grotesk` for Latin UI, `Kanit` for Thai script, and `JetBrains Mono` (`tabular-nums`) for KPI numbers, price quotes, timestamps, code chips, and chart axes.
+- Dual-tier ring-and-feather shadow discipline where resting cards carry a subtle micro-ring shadow while popovers, dialogs, drawers, and the floating Raily assistant rise onto deeper raised elevation.
 
 ## Colors
 
-A disciplined warm-neutral light palette where matte gray planes carry structural hierarchy, solid obsidian anchors routine controls, and burnt orange highlights high-intent collection and live signal cues.
+A crisp cool-slate neutral hierarchy across Light and Dark modes where Cobalt Blue leads high-signal interactions and Cyan provides clear secondary analytical contrast.
 
 ### Primary
-- **Brand Flame** (`#F05A28`): Signature Finexy orange used strictly for non-text strokes and active visual indicators—market pulse chart lines, progress track fills, focus ring borders, and active status dots.
-- **Brand Ember** (`#B4340A`): WCAG AA hardened interactive orange (stepped darker from Finexy's `#D9440F` draft value) used for the primary search/fetch CTA button fill, brand wordmark accent, inline action links, Raily avatar badge, and form caret color.
-- **Brand Ember Deep** (`#9C2B07`): Hover and pressed fill state for burnt-ember collection buttons.
-- **Warm Apricot Tint** (`#FFE9DE`): Soft warm-orange wash reserved for hero highlight cards inside the Live Brief, running job status chips, notice icon medallions, and new-item badges.
-- **Roasted Sienna** (`#8C2B0B`): High-contrast dark orange ink paired on warm apricot washes (`#FFE9DE`) to maintain readable contrast on brand badges and alerts.
+- **Cobalt Brand** (`#285DD2`; Dark `#5D92F6`): Primary button fills, brand monogram tile, active filter and Raily chips, user chat bubbles, usage progress fills, focus ring borders, and form carets.
+- **Cobalt Hover** (`#1F4FB8`; Dark `#74A3FA`): Hover fill for primary buttons and the floating Raily launcher pill.
+- **Cobalt 400** (`#4B7BE5`; Dark `#7CA8FF`): Lighter cobalt step supporting wordmark accents, inline action links, and active settings navigation states (`#285DD2` Light / `#7CA8FF` Dark).
+- **Cobalt Tint** (`#E5EEFF`; Dark `#1C2842`): Soft ice-blue fill for card icon badges, running job chips, user avatars, `New` status pills, active price-monitor buttons, and active mobile nav items.
+- **Cobalt Ink** (`#1543A8`; Dark `#B9D2FF`): High-contrast cobalt ink paired on **Cobalt Tint** (`#E5EEFF` / `#1C2842`) washes.
+- **On Brand** (`#F7FAFE`; Dark `#070D1A`): High-contrast foreground ink for Cobalt Brand buttons, active filter chips, and user chat bubbles.
+- **Auth Navy** (`#101E3B`; Dark `#0D1528`): Deep navy background reserved for the login split brand panel and sticky bulk-selection action bar, paired with **Auth Panel Foreground** (`#F1F6FC`), **Auth Panel Sub** (`#B9C8DF`), **Auth Panel Accent** (`#7EB1FF`), and **Auth Panel Live** (`#56D298`).
+
+### Secondary
+- **Cyan Accent** (`#0593BF`; Dark `#50B9DF`): Secondary analytical curve for competitor pulse trends and the Facebook channel indicator.
+- **Chart Slate Scale**: Supporting multi-series steps using **Chart Slate 3** (`#90A5CB`; Dark `#6D81A5`), **Chart Slate 4** (`#ADC0D8`; Dark `#4F5B72`), and **Chart Slate 5** (`#CFD8E5`; Dark `#3A4353`), alongside low-opacity Cobalt area fills (`rgb(40 93 210 / 0.12)` Light; `rgb(93 146 246 / 0.16)` Dark).
 
 ### Neutral
-- **Canvas Stone** (`#EAEAEA`): Outer workspace background behind the shell rail and main work column, also reused as unfilled progress tracks and shimmer highlights.
-- **Rail Alabaster** (`#F4F4F4`): Sticky desktop sidebar shell and Raily drawer header/footer chrome, distinguishing navigation from white active work cards.
-- **Paper White** (`#FFFFFF`): Primary card surface, top utility bar, text input background, ghost button fill, popover surface, and text ink on obsidian inverse controls.
-- **Inset Fog** (`#F5F5F5`): Borderless recessed tile background (`16px` radius) for nested KPI stats, assistant evidence answers, timeline items, search bar pills, disabled fields, and table row hover highlights.
-- **Hairline Mist** (`#E2E2E2`): Hardened `1px` structural hairline (darkened from `#EAEAEA` for visible separation against white cards) used for card borders, table dividers, and disclosure separators.
-- **Stroke Pewter** (`#CCCCCC`): Stronger `1px` control stroke for form inputs, secondary ghost buttons, resting filter chips, and onboarding step badges.
-- **Charcoal Ink** (`#141414`): Primary ink for headings, body text, strong titles, active data table links, and the TikTok channel indicator.
-- **Graphite Sub** (`#525252`): WCAG AA hardened secondary ink (darkened from `#575757` / `#707070`) for field labels, table column headers, muted notes, and resting navigation links.
-- **Slate Faint** (`#666666`): WCAG AA tertiary ink for navigation section labels, timestamps, placeholders, strike-through old prices, and disabled input text.
-- **Obsidian Inverse** (`#181818`): Near-black inverse fill for primary action buttons, active navigation links, selected filter chips, user chat bubbles, sticky bulk action bars, toast notifications, and the login brand panel.
-- **Obsidian Hover** (`#2A2A2A`): Hover state fill for obsidian inverse primary buttons.
+- **Slate Shell** (`#EAEFF6`; Dark `#080B12`): Persistent desktop sidebar rail and document body ground.
+- **Sidebar Accent** (`#DEE5F0`; Dark `#1C202A`): Hover and active background fill for sidebar navigation items.
+- **Cool Canvas** (`#F4F7FA`; Dark `#0B0E15`): Main workspace column background behind cards and the Raily drawer header/footer; the sticky topbar renders over this plane at `86%` opacity (`rgb(244 247 250 / 0.86)` Light; `rgb(11 14 21 / 0.86)` Dark) with `blur(12px)`.
+- **Pure Surface** (`#FDFEFF`; Dark `#131720`): Primary card surface, form input fill, ghost button background, workspace search box, and active segmented tab fill.
+- **Popover Surface** (`#FDFEFF`; Dark `#171C25`): Slightly lifted surface in Dark mode for dropdown menus, source pickers, mobile drawers, toasts, and dialogs.
+- **Inset Mist** (`#EDF0F6`; Dark `#1C202A`): Recessed `12px`-radius tile background for KPI stats, empty states, records, timeline entries, segmented tab tracks, table row hover washes, and disabled controls.
+- **Secondary Mist** (`#E9EEF5`; Dark `#1E232D`): Shimmer skeleton midpoint and term pill hover state.
+- **Hairline Slate** (`#DBE0E8`; Dark `#262B36`): `1px` border separating the sidebar seam, topbar bottom edge, cards, tables, and dividers.
+- **Stroke Slate** (`#D2D8E1`; Dark `#2D333E`): Stronger `1px` control border for inputs, selects, textareas, hover borders, and scrollbars.
+- **Abyssal Ink** (`#0D1420`; Dark `#EBEFF4`): Primary text ink for headings, body copy, active nav links, and the TikTok channel indicator.
+- **Sub Slate** (`#4B5465`; Dark `#9BA5B5`): Secondary ink for field labels, table column headers, muted metadata, card subtitles, and resting icons.
+- **Faint Slate** (`#535C6D`; Dark `#8C97A8`): Tertiary ink for release stamps, placeholders, chart X-axis labels, timestamps, and strikethrough old prices.
 
 ### Semantic & Source Accents
-- **Forest Success** (`#166534`): Positive verification ink, completed job and onboarding indicators, and the TikTok Ads channel accent, paired with **Mint Success Tint** (`#EAF7EF`) washes.
-- **Crimson Danger** (`#B91C1C`): Destructive action fills, error borders, and failed job status ink, paired with **Rose Danger Tint** (`#FEF1F1`) washes.
-- **Ochre Warning** (`#854D0E`): Caution, abstained verification, and watch-horizon badge ink, paired with **Cream Warning Tint** (`#FFF6E0`) washes.
-- **Cobalt Info** (`#1E40AF`): Informational badge ink and Google News channel accent, paired with **Ice Info Tint** (`#EFF6FF`) washes.
-- **Channel Identity Accents**: YouTube uses **Source YouTube** (`#C93D0E`), Facebook uses **Source Facebook** (`#0369A1`), Meta Ads Library uses **Source FB Ads** (`#6D28D9`), Google News shares **Cobalt Info** (`#1E40AF`), TikTok shares **Charcoal Ink** (`#141414`), and TikTok Ads shares **Forest Success** (`#166534`).
+- **Success Emerald** (`#006839`; Dark `#65C98C`): Verified status pills, live freshness dots, completed onboarding steps, and TikTok Ads channel accents, paired with **Success Tint** (`#E7F6EE`; Dark `#10291D`) washes.
+- **Danger Crimson** (`#C51D28`; Dark `#FD736F`): Destructive actions, failed states, error alerts, and the YouTube channel accent, paired with **Danger Tint** (`#FDECEC`; Dark `#2F1418`) washes.
+- **Warning Amber** (`#854E04`; Dark `#E8B45E`): Stale freshness dots, abstained verification badges, and watch-horizon pills, paired with **Warning Tint** (`#FFF6E3`; Dark `#2C210E`) washes.
+- **Info Cerulean** (`#005D8B`; Dark `#6DBBE8`): Informational pills, paired with **Info Tint** (`#E6F4FA`; Dark `#0F2433`) washes.
+- **Channel Identity Accents**: YouTube (`#C51D28` / `#FD736F`), Google News (Cobalt Chart 1 `#285DD2` / `#5D92F6`), TikTok (Abyssal Ink `#0D1420` / `#EBEFF4`), Facebook (Cyan Chart 2 `#0593BF` / `#50B9DF`), Meta Ads Library (`#5B4BD6` / `#9B8CFF`), and TikTok Ads (Success Emerald `#006839` / `#65C98C`).
 
 ### Named Rules
-**The Contrast-Hardened Orange Rule.** Vibrant flame orange (`#F05A28`) is restricted to non-text strokes, progress bars, indicator dots, and low-opacity chart fills (`rgb(240 90 40 / 0.14)`); every readable orange text label, link, wordmark accent, or filled button must use burnt ember (`#B4340A`) or roasted sienna (`#8C2B0B` on `#FFE9DE`) to uphold WCAG AA contrast.
+**The Signal-Not-Wash Rule.** Reserve saturated Cobalt Brand (`#285DD2` / `#5D92F6`) and semantic fills for compact interactive controls, status pills, active filter chips, and data strokes; keep large workspace cards on Pure Surface (`#FDFEFF` / `#131720`) so high-signal data stands out immediately.
 
-**The Obsidian-First Action Rule.** Standard primary actions, selected filter pills, and active navigation destinations anchor in solid obsidian (`#181818`), keeping burnt orange scarce so high-intent collection actions and live trend signals register immediately.
+**The Dual-Theme Contrast Parity Rule.** Every ink, tinted badge, border, and shadow token must adapt via `:root[data-theme="dark"]` overrides rather than CSS inversion filters, preserving `>= 4.5:1` readable contrast in both Light and Dark themes.
 
 ## Typography
 
-**Display Font:** Kanit (`"Kanit"`, fallback `-apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif`)
-**Body Font:** Kanit (self-hosted Latin and Thai WOFF2 subsets in weights `400`, `500`, `600`, and `700`; `400`, `500`, and `600` carry the interface)
-**Mono / Code Font:** System monospace stack (`ui-monospace, "Cascadia Code", "Segoe UI Mono", monospace`) at `12px` (`2px 6px` padding, `6px` radius, `#F5F5F5` background, `1px solid #E2E2E2`) for query terms, IDs, and technical key-value chips.
+**Display & Body Font:** `"Hanken Grotesk", "Kanit", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif`
+**Mono / Numerals Font:** `"JetBrains Mono", ui-monospace, "Cascadia Code", "Segoe UI Mono", monospace`
 
-**Character:** Compact geometric Thai and Latin proportions tuned for bilingual evidence density—relying on disciplined size steps, medium (`500`) headings with tight negative tracking, and OpenType stylistic alternates (`"cv11", "ss01"`) rather than bold-heavy display styling.
+**Character:** Crisp neo-grotesque proportions from Hanken Grotesk carry English dashboard navigation and headlines cleanly, while self-hosted Kanit handles Thai script seamlessly within the same stack and JetBrains Mono locks every metric, price, timestamp, and query tag onto tabular columns.
 
 ### Hierarchy
-- **Display** (`500`, `32px`, `1.12` line-height, `-0.025em` tracking): Standalone landing, login, and notice page titles.
-- **Headline** (`500`, `24px`, `1.12` line-height, `-0.02em` tracking): Shell topbar page heading, section `h2` headings, brand login wordmark, and prominent KPI and price figures.
-- **Title** (`500`, `17px`, `1.25` line-height, `-0.015em` tracking): Card titles, loading states, analysis leads, and modal dialog titles, supported by compact `15px` (`600` weight, `1.5` line-height) subheadings.
-- **Body** (`400`, `14px`, `1.5` line-height, `-0.006em` tracking, `65–72ch` max measure in prose and legal blocks): Primary workspace prose, table cells, chat transcripts, notices, and form inputs, paired with `13px` secondary metadata, form labels, and chip text.
-- **Label** (`500`, `12px`, `1.3` line-height, `0.04em` tracking, uppercase on section headers and table columns): Navigation group headings, uppercase table headers, status pills, badge counters, chart axis ticks, and timestamps.
+- **Display** (`600`, `32px`, `1.3` line-height, `-0.025em` tracking): Standalone retired and notice page headings.
+- **Headline** (`600`, `24px`, `1.3` line-height, `-0.025em` tracking): Shell page `h1` headings and prominent KPI, brief, summary, and price figures (`JetBrains Mono` `tabular-nums`).
+- **Title** (`600`, `20px`, `1.25` line-height, `-0.02em` tracking): Section `h2` headings and login brand panel headline, supported by `17px` (`--fs-md`) loading titles and analysis leads and `15px` (`600` weight, `1.3` line-height, `-0.015em` tracking) `h3` card headings and brand wordmark.
+- **Body** (`400`, `14px`, `1.5` line-height, `-0.006em` tracking, `52–72ch` max measure in prose and legal copy): Workspace prose, form controls, navigation links, table cells, and chat transcripts, paired with `13px` (`--fs-meta`) secondary labels, table headers, subtitles, breadcrumbs, and chips.
+- **Label & Mono** (`500`–`600`, `12px`, `1.4` line-height): Compact status pills, sidebar section headings, nav badge counters, inline `code` tags (`2px 6px` padding, `6px` radius, `1px` border), chart X-axis ticks, and `11px` keyboard hints (`⌘K`) and SVG axis labels.
 
 ### Named Rules
-**The Tabular Figures Rule.** Numeric counters, KPI figures, table cells, price comparisons, and chart axis ticks always enable `font-variant-numeric: tabular-nums` so numbers align cleanly across rows and never shift layout during updates.
+**The Tabular Monospace Alignment Rule.** Numeric KPIs, data-table metric columns, price readings, usage counters, badge counts, and chart axes always use `JetBrains Mono` with `font-variant-numeric: tabular-nums` so numbers align vertically and never jitter when live data updates.
 
-**The Medium-Weight Discipline Rule.** Headings use weight `500` with tight negative tracking (`-0.015em` to `-0.025em`) instead of heavy `700` bold; weight `600` is reserved strictly for `15px` subheadings, the `20px` brand wordmark, status titles, and numeric step badges.
+**The Bilingual Script Pairing Rule.** Serve Hanken Grotesk, JetBrains Mono, and the Kanit Thai subsets locally. The browser requests each face when the page uses its script and weight.
 
 ## Layout
 
-Desktop (`>= 1024px`) frames the application inside a centered `max-width: 1600px` shell with `16px` outer padding and a `24px` gutter separating a sticky `240px` alabaster navigation rail from a flexible main workspace column. Inside the main column, a `16px`-gapped vertical stack opens with a `22px`-rounded top utility bar containing a pill search field (`max-width: 380px`, `40px` height), usage and freshness indicators, workspace switcher, onboarding launcher, and user menu, followed by the page title row (`24px` heading plus running-job chip) and route content.
+Desktop (`>= 1024px`) frames the authenticated workspace as a full-bleed two-column CSS Grid (`240px minmax(0, 1fr)`, zero outer padding, zero column gap): a flush sticky `240px` sidebar (`12px` padding, `12px` vertical gap, `1px` right border) sits beside a full-bleed `<main>` column (`border-radius: 0`, `padding: 0`) so inner cards never create nested-card chrome. The main column opens with a sticky `56px` translucent frosted topbar (`8px 24px` padding) housing the desktop sidebar toggle, breadcrumb, vertical divider, usage/freshness cluster, `240px` `⌘K` search field, workspace switcher, onboarding trigger, Light/Dark theme toggle, and account menu, followed by `.main-body` (`width: 100%`, centered, `24px` padding, `16px` vertical gap) and `24px`-gapped `.page` sections.
 
-Route grids adapt to operational density without horizontal overflow:
-- **LeadStudio Overview**: Two-column split (`1fr` sticky Raily chat pane capped at `calc(100dvh - 32px)` beside `1.15fr` Live Brief evidence pane) separated by `24px`.
-- **Evidence & Analysis Grids**: Overview secondary splits run `1.5fr / 1fr`, Price Monitor runs `1fr / 1.1fr`, and Settings runs `220px` sticky section navigation beside `1fr` forms (`max-width: 52ch` helper prose).
-- **Standalone Shells**: Authentication and device pairing center inside `1120px` (`1fr / 440px` split), notice views center inside `720px`, and legal or client share views center inside `1040px`.
-- **Card & Tile Grids**: KPI cards (`minmax(200px, 1fr)`), form grids (`minmax(220px, 1fr)`), source connector directories (`minmax(290px, 1fr)`), and term rank grids (`minmax(220px, 1fr)`) reflow automatically across available column width.
+Route layouts adapt cleanly across operational views:
+- **Overview** opens with a 2:1 grid. The main card shows daily collection counts for the twelve days ending on the latest dated item in scope, using Bangkok calendar days. The adjacent cards show the source distribution and latest item. Four metric cards summarize the full selection. On phones the cards stack above the Raily workspace.
+- **LeadStudio**: Two-column grid (`1fr` sticky Raily chat pane at `top: 72px; max-height: calc(100dvh - 96px)` beside `1.15fr` Live Brief evidence column) separated by `24px`.
+- **Evidence, Monitor & Settings**: Overview secondary grids run `1.5fr / 1fr`; Price Monitor splits `1fr / 1.1fr`; Settings places a `220px` sticky section nav (`top: 72px`) beside a `1fr` stack (`52ch` helper prose).
+- **Card & Directory Grids**: KPI grids (`minmax(200px, 1fr)`), form grids (`minmax(220px, 1fr)`), source connector cards (`minmax(300px, 1fr)`), and term rank grids (`minmax(220px, 1fr)`) reflow fluidly without horizontal overflow.
+- **Standalone Shells**: Login and device pairing center inside `1120px` (`1fr / 440px` split); notice pages center inside `720px`; legal and client share reports center inside `1040px`.
 
-Below `1024px`, the layout collapses to a single-column stack (`8px` shell padding, `8px` main gap, `112px` bottom clearance for floating controls): the desktop rail hides, a wrapping top mobile navigation bar appears with full-width fixed dropdown drawers (`136px` top offset), LeadStudio switches between Chat and Brief tabs, all buttons, chips, and inputs scale up to `44px` minimum height, and dense table columns fold cleanly into inline metrics and wrapped action rows.
+Below `1024px`, the grid collapses to a single column (`minmax(0, 1fr)`): the desktop sidebar hides, `.main-body` tightens to `12px` padding and `12px` gap, the `56px` topbar condenses (`8px 12px` padding, hiding breadcrumbs, status metrics, `⌘K` kbd hint, and mockup/version pills so the search bar flexes fluidly), a `44px` menu trigger opens a fixed full-width `.mobile-nav-drawer` (`top: 64px`, `12px` side insets, `18px` radius), LeadStudio introduces mobile `Chat` / `Brief` tabs, all touch targets expand to `44px` minimum height, and wide table columns fold into inline row metrics and action rows.
 
 ### Named Rules
-**The Parent-Owned Rhythm Rule.** Vertical and horizontal spacing comes strictly from parent flex or grid `gap` tokens (`24px` page sections, `16px` card internals, `8px` control clusters, `4px` field stacks) and symmetric uniform or axis-paired padding—never child outer margins or asymmetric 1- or 3-side padding.
+**The Flush-Frame Two-Plane Rule.** Keep `<main>` flush (`border-radius: 0`, `padding: 0`) beside the `1px`-bordered `240px` sidebar rail so `18px` cards sit cleanly on the `#F4F7FA` / `#0B0E15` canvas without double-framed outer corners.
+
+**The Parent-Owned Rhythm Rule.** Control all vertical and horizontal spacing through parent flex/grid `gap` tokens (`24px` page sections, `16px` card internals, `8px` control groups, `4px` field stacks) and symmetric uniform or axis-paired padding—never child outer margins or 1- or 3-side padding.
 
 ## Elevation & Depth
 
-TrendRail is flat by default and border-defined at rest; elevation shadows never appear on cards, sidebar chrome, inset tiles, or table containers. Spatial hierarchy is communicated through stepped matte planes (`#EAEAEA` canvas → `#F4F4F4` rail → `#FFFFFF` cards bordered by `1px solid #E2E2E2` → `#F5F5F5` inset tiles), reserving drop shadows exclusively for transient, out-of-flow overlays. Semantic z-index tokens manage overlay stacking cleanly from table headers (`2`) and sticky bulk bars (`5`) up through mobile nav drawers (`20`), popovers (`30`), account/workspace menus (`60`), toasts (`80`), floating launcher (`90`), Raily overlay (`95`), modal dialogs (`100`), and skip links (`120`).
+Chronicle pairs a whisper-thin ring-and-feather resting shadow (`--surface-shadow`) with `1px` hairline borders on cards and active tabs, stepping up to a deeper raised shadow (`--surface-shadow-raised`) for floating popovers, dialogs, drawers, toasts, and the Raily assistant. Stacking stays governed strictly by semantic z-index tokens: table headers (`2`), sticky bulk bar (`5`), sticky topbar (`20`), popovers (`30`), dropdowns (`40`), menus & mobile drawer (`60`), toasts (`80`), floating launcher (`90`), Raily overlay (`95`), modals (`100`), and skip-to-content alerts (`120`).
 
 ### Shadow Vocabulary
-- **Popover & Overlay Elevation** (`box-shadow: 0 18px 50px -12px rgb(16 16 16 / 0.22), 0 4px 12px -4px rgb(16 16 16 / 0.08)`): Used exclusively on floating popovers (workspace switcher, user account menu, source picker, table tools), modal dialogs (`440px` process dialogs and `560px` overlay panels over a `rgb(20 20 20 / 0.45)` backdrop), the floating/docked Raily drawer and launcher pill, mobile navigation drawers, sticky bottom bulk-action bars, and bottom-right toast alerts.
-- **Keyboard Focus Ring** (`box-shadow: 0 0 0 2px rgb(240 90 40 / 0.6)`): Crisp `2px` flame-orange halo rendered on `:focus-visible`, paired with `#F05A28` border highlighting on form inputs.
+- **Surface Ring (`--surface-shadow`)**: Light `0 0 0 1px rgb(13 20 32 / 0.05), 0 1px 2px rgb(13 20 32 / 0.06)`; Dark `0 0 0 1px rgb(255 255 255 / 0.06), 0 1px 2px rgb(0 0 0 / 0.4)` — resting cards, cookie banners, summary stat tiles, active segmented tabs, and active Settings nav links.
+- **Surface Raised (`--surface-shadow-raised`)**: Light `0 0 0 1px rgb(13 20 32 / 0.06), 0 12px 28px -18px rgb(23 44 85 / 0.55)`; Dark `0 0 0 1px rgb(255 255 255 / 0.08), 0 16px 36px -20px rgb(0 0 0 / 0.75)` — floating popovers, mobile nav drawer, process and job modal dialogs (over `rgb(13 20 32 / 0.45)` / `rgb(0 0 0 / 0.65)` backdrop), toasts, sticky bulk bar, Raily launcher/panel, and login brand panel.
+- **Shell Elevation (`--shell-shadow`)**: Light `0 1px 3px rgb(13 20 32 / 0.09), 0 1px 2px -1px rgb(13 20 32 / 0.06)`; Dark `0 0 0 1px rgb(255 255 255 / 0.07), 0 2px 6px rgb(0 0 0 / 0.5)` — reserved shell-level elevation token.
+- **Brand Accent Shadow (`--shadow-brand`)**: `0 12px 28px -14px rgb(40 93 210 / 0.45)` — optional high-emphasis Cobalt elevation.
+- **Focus Ring (`--ring`)**: `0 0 0 2px rgb(40 93 210 / 0.35)` (Dark `0 0 0 2px rgb(93 146 246 / 0.45)`) — rendered on `:focus-visible` and composite `:focus-within` search wrappers.
 
 ### Named Rules
-**The Flat-At-Rest Rule.** Resting cards, navigation rails, inset tiles, and table panels carry zero drop shadow; depth at rest relies exclusively on `1px` `#E2E2E2` hairlines and neutral surface contrast, while shadows signal out-of-flow floating layers only.
+**The Whisper-Ring Card Rule.** Keep resting card shadows razor-thin and close to the surface edge (`1px` alpha ring + `2px` drop) while reserving deep `28px–36px` spread shadows strictly for floating, modal, or split-brand surfaces.
+
+**The Tokenized Layer Ladder Rule.** Never hardcode numeric `z-index` integers in stylesheets; bind every elevated element to `--z-layer-*` tokens so drawers, popovers, toasts, and modals never collide.
 
 ## Shapes
 
-Form language is governed by a concentric nested rounding hierarchy anchored by Finexy's signature `22px` outer card frame:
-- **Outer Containers (`22px`)**: Standard work cards, hero highlight cards, sticky desktop sidebar rail, top utility bar, login brand panel, and modal/Raily card shells.
-- **Nested & Floating Panels (`16px`)**: Inset stat and evidence tiles, chat message bubbles, empty states, cookie notice banners, popover dropdown panels, sticky bulk bars, and toast cards.
-- **Controls & Navigation Links (`12px`)**: Text inputs, select menus, textareas, sidebar nav links, notice alert boxes, onboarding step rows, and Raily sub-cards.
-- **Action Buttons (`10px`)**: Primary, burnt-ember, ghost, danger, and settings navigation buttons.
-- **Compact Badges & Micro-Actions (`8px` / `6px`)**: Status pills, compact mini-buttons, menu links, and `6px` inline code chips.
-- **Full Pills (`9999px`)**: Topbar search pill, workspace and user triggers, filter and prompt chips, avatars, nav badge counters, progress bars, and indicator dots.
+Form language follows a concentric stepped radius scale:
+- **Outer Cards & Overlays (`18px`)**: Primary work cards, hero highlight cards, disclosure cards, brief summaries, mobile nav drawer, process/loading dialogs, Raily drawer panel, and login brand panel.
+- **Shell Banners (`14px`)**: Cookie consent banner.
+- **Inset & Floating Containers (`12px`)**: Inset KPI and quote tiles, empty states, records, timeline items, onboarding boxes, chat bubbles, dropdown/popover panels, sticky bulk bar, and toasts.
+- **Controls & Inputs (`10px`)**: Action buttons, icon buttons, brand monogram tile, text inputs, selects, textareas, topbar search box, workspace/user menu triggers, segmented tab track, notice blocks, and Raily sub-cards.
+- **Navigation Links & Compact Controls (`8px`)**: Sidebar nav items, mobile drawer links, segmented tab buttons, Settings nav links, `32px` card icon squares, chart bar fills, compact mini-buttons, and popover menu items.
+- **Micro Chips (`6px`)**: Inline `code` snippets and `⌘K` keyboard shortcut hints.
+- **Full Pills (`9999px`)**: Filter and prompt chips, semantic status pills, Raily launcher pill, avatars, progress bars, indicator dots, and scrollbar thumbs.
 
-Borders stay crisp at `1px` width (`#E2E2E2` on structural containers, table dividers, and horizontal rules; `#CCCCCC` on interactive form inputs, ghost buttons, and resting chips), while table panels and docked assistant drawers clip overflow cleanly (`overflow: hidden`) to preserve rounded outer silhouettes.
+Structural borders remain crisp at `1px` (`--line` on cards, topbar, sidebar seam, table rows, and horizontal rules; `--line-strong` on inputs, selects, and control hover boundaries), with `overflow: hidden` on table panels, progress tracks, and docked assistant drawers.
 
 ## Components
 
-Every interactive control pairs crisp hairline boundaries or solid obsidian contrast with fast `140ms cubic-bezier(0.2, 0.7, 0.2, 1)` state transitions and `scale(0.98)` tactile press feedback.
+Interactive controls pair crisp boundaries and high-contrast Cobalt fills with `140ms cubic-bezier(0.2, 0.7, 0.2, 1)` (`--dur-fast` / `--ease-chronicle`) color and border transitions (`200ms` `--dur-mid` available for slower transitions) and `scale(0.98)` tactile active press feedback.
 
 ### Buttons
-Decisive, medium-weight (`500`) actions with `40px` desktop height (`36px` small variant, `32px` compact mini-button, `44px` minimum on mobile).
-- **Shape:** Rounded rectangle (`10px` radius for standard/small buttons; `8px` radius for compact table mini-buttons).
-- **Primary:** Solid obsidian `#181818` fill, `#FFFFFF` text, `1px solid #181818`, `8px 16px` padding; **Brand Search CTA** switches fill/border to burnt ember `#B4340A` (hover `#9C2B07`).
-- **Hover / Focus / Active:** Primary hovers to `#2A2A2A`; ghost hovers to `#F5F5F5` with `#525252` border; all enabled buttons compress to `transform: scale(0.98)` on active press and show the `2px` flame-orange focus halo on `:focus-visible`; disabled buttons drop to `#F5F5F5` fill with `#525252` text and `#E2E2E2`/`#CCCCCC` border.
-- **Secondary / Danger:** Ghost uses `#FFFFFF` fill, `#141414` text, `1px solid #CCCCCC`; Danger uses `#B91C1C` fill with `#FFFFFF` text (or `#FEF1F1` fill with `#B91C1C` border/ink on compact destructive mini-buttons).
+Compact, medium-weight (`500`) controls (`36px` desktop min-height, `32px` small/mini variants, `34px` square icon triggers, `44px` minimum on mobile).
+- **Shape:** Rounded rectangle (`10px` radius for `.btn` and `.icon-btn`; `8px` radius for table `.mini-btn`).
+- **Primary:** Solid Cobalt Brand (`#285DD2` / Dark `#5D92F6`) fill and `1px` border with On Brand (`#F7FAFE` / Dark `#070D1A`) text, `8px 16px` padding (`6px 12px` on `.btn-sm`).
+- **Hover / Focus / Active:** Primary shifts to Cobalt Hover (`#1F4FB8` / `#74A3FA`); Ghost shifts to Inset Mist (`#EDF0F6` / `#1C202A`) with `--line-strong` border; enabled `.btn` compresses to `transform: scale(0.98)` on `:active`; keyboard focus draws `--ring`; disabled buttons fall back to `--inset` fill, `--line` / `--line-strong` border, and `--sub` text.
+- **Ghost / Danger:** Ghost uses `--surface` fill, `--ink` text, `1px solid var(--line)`; Danger uses `--danger` fill (`#C51D28` / `#FD736F`) with `--on-danger` text (hover `brightness(0.92)`), while destructive mini-buttons use `--danger-tint` fill, `--danger-border`, and `--danger` text.
 
-### Chips
-Compact pill filters and semantic status badges built for dense table and studio scanning.
-- **Filter & Prompt Chips:** Full pill (`9999px` radius), `34px` min-height (`44px` on mobile), `4px 12px` padding, `#FFFFFF` fill with `1px solid #CCCCCC` stroke; hover shifts to `#F5F5F5` with `#525252` border, and active selection inverts to `#181818` obsidian with `#FFFFFF` text.
-- **Status Pills:** Tag-rounded (`8px` radius), `4px 10px` padding, `12px` weight `500`, mapping semantics to high-contrast tinted pairs: neutral (`#F5F5F5` / `#525252`), verified/done (`#EAF7EF` / `#166534`), error/failed (`#FEF1F1` / `#B91C1C`), watch/abstained (`#FFF6E0` / `#854D0E`), info (`#EFF6FF` / `#1E40AF`), and brand-new/running (`#FFE9DE` / `#8C2B0B`).
+### Chips & Status Pills
+High-legibility full-pill filters and status indicators for dense list and brief scanning.
+- **Filter & Prompt Chips:** `9999px` pill, `32px` min-height (`44px` mobile), `4px 12px` padding, `13px` weight `500`, `--surface` fill with `1px solid var(--line)`; hovering shifts to `--inset` with `--line-strong`; active selection switches to `--brand` background/border with `--on-brand` ink.
+- **Status Pills:** `9999px` pill, `2px 8px` padding, `12px` weight `500`, `1.4` line-height: neutral (`--inset` / `--sub`), verified/done (`--success-tint` / `--success`), danger/failed (`--danger-tint` / `--danger`), warning/watch (`--warning-tint` / `--warning`), info (`--info-tint` / `--info`), and new/running (`--brand-tint` / `--brand-ink`).
 
 ### Cards / Containers
-Flat architectural containers relying on stepped neutral planes and `1px` hairlines.
-- **Corner Style:** `22px` for primary work cards and hero highlight cards; `16px` for nested inset tiles, records, and empty states.
-- **Background:** `#FFFFFF` on standard work cards, `#FFE9DE` on Live Brief hero highlights, `#F5F5F5` on inset tiles.
-- **Shadow Strategy:** Zero resting shadow (flat per Elevation & Depth); `1px solid #E2E2E2` border on work cards (tinted burnt-orange border `rgb(201 61 14 / 0.25)` on hero highlight cards), borderless on inset tiles.
-- **Internal Padding:** `18px` with `16px` vertical gap on standard cards; `12px` on inset tiles.
+Ring-shadowed containers stepped cleanly above the `#F4F7FA` / `#0B0E15` canvas.
+- **Corner Style:** `18px` on `.card`, `.card.compact-disclosure`, summary stat tiles, and client cards; `12px` on `.inset` tiles and records.
+- **Background:** Pure Surface (`#FDFEFF` / Dark `#131720`) on cards; Inset Mist (`#EDF0F6` / Dark `#1C202A`) on nested tiles and empty states.
+- **Shadow Strategy:** `1px solid var(--line)` plus `--surface-shadow` on cards; borderless on `.inset` tiles.
+- **Internal Padding:** `18px` with `16px` vertical gap on `.card` (`16px` on summary cards); `12px` on `.inset` tiles; `32px` `--brand-tint` `8px`-radius icon squares inside `.card-head-title`.
 
 ### Inputs / Fields
-Clean, predictable single-line and multi-line form controls with explicit `4px`-gapped `13px` `#525252` labels.
-- **Style:** `12px` radius, `40px` min-height (`44px` on mobile), `8px 12px` padding, `#FFFFFF` background, `1px solid #CCCCCC` stroke, `#141414` ink, `#666666` placeholder text, and `#B4340A` caret.
-- **Focus:** Border shifts to `#F05A28` with `0 0 0 2px rgb(240 90 40 / 0.6)` outer halo; composite search fields apply focus styling to the outer wrapper (`:focus-within`) while keeping the inner input borderless.
-- **Error / Disabled:** Disabled controls fall back to `#F5F5F5` background and `#666666` text; validation messages render inside `#FEF1F1` tinted `12px` notice blocks with `#B91C1C` text.
+Predictable controls paired with `4px`-gapped `13px` weight `500` `--sub` labels.
+- **Style:** `10px` radius, `38px` min-height (`44px` mobile), `8px 12px` padding, `--surface` fill, `1px solid var(--line-strong)` border, `--ink` text, `--faint` placeholder, and `--brand` caret.
+- **Focus:** Border shifts to `--brand` with `--ring` outer halo; composite wrappers (`.workspace-search` and `.context-keyword-input`) carry the border/halo via `:focus-within` while keeping the inner input borderless.
+- **Error / Disabled:** Disabled controls shift to `--canvas` fill, `--line` border, and `--sub` text; error alerts render inside `10px`-radius `--danger-tint` notice blocks with `--danger-border` and `--danger` ink.
 
 ### Navigation
-Clear spatial separation between persistent desktop chrome and collapsible mobile navigation.
-- **Desktop Rail:** Sticky `240px` `#F4F4F4` container (`22px` radius, `1px solid #E2E2E2`, `16px` padding) displaying the `20px` wordmark, `12px` uppercase `#666666` group headers, and `40px`-high `12px`-radius links with `17px` SVG icons and `9999px` pill item counters; hovering shifts background to `#FFFFFF` (`#141414` text), and active items invert to `#181818` obsidian with `#FFFFFF` text and translucent white pill counters.
-- **Mobile Navigation (`< 1024px`):** Wrapping `#FFFFFF` bar (`16px` radius, `1px solid #E2E2E2`) with `44px` touch buttons that open fixed `16px`-radius `#FFFFFF` dropdown panels elevated by popover shadow.
+Clear separation between the flush desktop rail, sticky frosted topbar, and mobile drawer.
+- **Desktop Sidebar:** Sticky `240px` flush rail (`12px` padding, `1px solid var(--line)` right edge) presenting the `32px` Cobalt monogram brand lockup, `12px` `--sub` group headings, `36px`-high `8px`-radius links (`6px 10px` padding, `16px` SVG icons, right-aligned tabular `.badge-n` counts), `--sidebar-accent` hover and active fill (`font-weight: 500` on active), and footer legal/version strip.
+- **Sticky Frosted Topbar & Sub-Nav:** `56px` translucent blurred header containing breadcrumb trail, `240px` `34px`-high `10px`-radius search bar (`⌘K`), `34px`-high workspace/user pill triggers, and `34px` square Light/Dark icon toggle; Settings uses a sticky `220px` sub-nav where `[aria-current="page"]` lifts onto `--surface` with `1px solid var(--line)`, `--surface-shadow`, and `--brand-600` ink.
+- **Mobile Navigation (`< 1024px`):** Fixed `18px`-radius popover drawer anchored at `top: 64px` (`12px` left/right margins, `--surface-shadow-raised`) with `44px`-high `8px`-radius links highlighting active routes in `--brand-tint` / `--brand-ink`.
 
-### Data Tables
-Airy, horizontally scrollable tabular views inside `22px` card wrappers.
-- **Structure:** `12px` uppercase `#525252` column headers over `1px solid #E2E2E2` row borders, `57px` minimum row height (`12px` cell padding), tabular numerals, `#F5F5F5` row hover wash, `9999px` pill filter tabs (`#181818` active), and a sticky bottom `#181818` bulk-action bar with translucent white ghost buttons when rows are checked.
+### Data Tables & Segmented Tabs
+Clean `53px` hairline tables inside overflow-safe scrollable wrappers.
+- **Structure:** `13px` weight `500` `--sub` column headers (`10px 12px` padding, `1px solid var(--line)` border) above `53px` minimum-height rows (`10px 12px` padding, `tabular-nums`, `--inset` hover row wash).
+- **Segmented Tabs & Bulk Bar:** `.tbl-tabs` frames `8px`-radius `13px` filter links inside a `4px`-padded `--inset` track (`10px` radius) where `.active` rises onto `--surface` with `--surface-shadow`; row selections pin a sticky `#101E3B` / `#0D1528` `.bulk-bar` (`12px` radius, `--surface-shadow-raised`, translucent white `.btn-ghost` controls).
 
 ### Raily Assistant & Live Studio
-TrendRail's signature evidence-first workspace pairing conversational analysis with live structured findings.
-- **Raily Drawer & Launcher:** Persistent `#181818` pill launcher (`46px` height, `#F05A28` status dot, popover shadow, hovering to `#B4340A` with `-2px` vertical lift) opening a `420px` floating (or `460px` / `38vw` docked) `22px`-radius panel with `#F4F4F4` header/footer, `#B4340A` `32px` circular avatar, `#181818` right-aligned user bubbles, `#F5F5F5` assistant evidence cards with verified (`#EAF7EF`) / abstained (`#FFF6E0`) badges, and `1px`-bordered `12px` citation cards.
-- **Market Pulse Chart:** Two-series inline SVG chart comparing workspace market signals (`#F05A28` solid `2.5px` stroke over `rgb(240 90 40 / 0.14)` area wash) against competitor baseline (`#141414` dashed `2px` `4 4` stroke) over `#E2E2E2` grid lines and `#666666` tabular axis labels.
+TrendRail's split conversational studio and live signal workspace.
+- **Raily Launcher & Drawer:** `44px`-high `9999px` pill launcher (`var(--brand)` fill, `#56D298` live dot, `--surface-shadow-raised`, `-2px` hover lift) opening a `420px` floating (or `460px` / `38vw` docked) `18px` panel with `--canvas` header/footer, `--brand` right-aligned user bubbles, and `--inset` assistant answers carrying `--success-tint` verified or `--warning-tint` abstained badges.
+- **Live Brief Hero & Pulse Chart:** Hero priority cards stay clean on Pure Surface (`--surface`) with a `--brand-tint` `New` pill cue; the inline SVG pulse chart draws Market signals in solid `2.5px` Cobalt (`--chart-1`) over a translucent area wash (`--chart-area`) against Competitor signals in solid `2.2px` Cyan (`--chart-2`) across `1px` `--line` gridlines and `JetBrains Mono` ticks.
+
+### Split Auth Panel
+Two-column login showcase pairing a `18px` credential card against a deep navy brand panel (`#101E3B` Light; `#0D1528` Dark) with `32px` padding, `--surface-shadow-raised`, `#F1F6FC` typography, `#7EB1FF` brand wordmark accent, and `#56D298` checkmark icons.
 
 ## Do's and Don'ts
 
 ### Do:
-- **Do** step light surfaces cleanly across `#EAEAEA` canvas, `#F4F4F4` rail, `#FFFFFF` `22px` cards with `1px solid #E2E2E2` borders, and `#F5F5F5` `16px` inset tiles.
-- **Do** harden all readable orange text, wordmark accents, inline action links, and orange CTA buttons to `#B4340A` (or `#8C2B0B` on `#FFE9DE`), keeping `#F05A28` strictly for strokes, chart lines, dots, and progress bars.
-- **Do** anchor routine primary buttons, active nav links, and selected filter chips in `#181818` obsidian so burnt orange remains a high-signal accent.
-- **Do** apply `font-variant-numeric: tabular-nums` to KPI metrics, prices, table columns, counters, and chart axes.
-- **Do** enforce `44px` minimum height on all interactive buttons, inputs, chips, and navigation controls below `1024px`.
-- **Do** govern spacing from parent flex/grid `gap` tokens (`24px`, `16px`, `8px`, `4px`) and symmetric padding, keeping all overlay stacking inside semantic z-index tokens.
-- **Do** render inline SVG icons across interactive controls and preserve an unbroken heading hierarchy (`32px` → `24px` → `17px` → `15px`).
+- **Do** keep the desktop shell flush across a `240px` `#EAEFF6` / `#080B12` sidebar rail and `#F4F7FA` / `#0B0E15` full-bleed `<main>` (`border-radius: 0`), with `18px` Pure Surface cards (`#FDFEFF` / `#131720`) inside `.main-body`.
+- **Do** adapt every surface, ink, border, tint, and shadow cleanly across Light (`:root`) and Dark (`:root[data-theme="dark"]`) themes via CSS custom properties, never via filter hacks.
+- **Do** anchor primary CTAs, active chips, user chat bubbles, and focus borders in Cobalt Brand (`#285DD2` / `#5D92F6`), reserving Cyan (`#0593BF` / `#50B9DF`) for competitor/secondary analytical series.
+- **Do** apply `JetBrains Mono` with `font-variant-numeric: tabular-nums` to KPI numbers, metric columns, prices, counters, badges, and chart axes.
+- **Do** govern layout spacing via parent flex/grid `gap` tokens (`24px`, `16px`, `8px`, `4px`) and symmetric uniform or axis-paired padding, enforcing `44px` minimum touch height below `1024px`.
+- **Do** route all stylesheet layers (`reset, components, layout, scoped`) and mounts strictly through `apps/web/app/layout.tsx`, using `--z-layer-*` tokens and explicit `<button type>` attributes.
 
 ### Don't:
-- **Don't** place `#F05A28` text or small icons on `#FFFFFF`, `#F4F4F4`, or `#EAEAEA` light backgrounds—contrast falls below WCAG AA.
-- **Don't** add drop shadows to resting cards, sidebar rails, inset tiles, or table wrappers; reserve popover elevation shadows strictly for out-of-flow floating overlays.
-- **Don't** introduce dark mode, theme-switching toggles, ambient AI glow gradients, or unlayered CSS resets.
-- **Don't** push siblings apart with child outer margins, use asymmetric 1- or 3-side padding, or hardcode numeric z-index values or static layout inline styles.
-- **Don't** elevate routine headings to weight `700`; keep the medium (`500`) weight hierarchy with negative letter spacing.
-- **Don't** mix conflicting corner radii on sibling cards or nested tiles; maintain the concentric `22px` → `16px` → `12px` → `10px` → `8px` → `6px` progression.
+- **Don't** wrap `<main>` in an outer rounded card shell or reintroduce warm-orange Finexy surfaces or borders.
+- **Don't** flood full cards with Cobalt or tint washes; keep cards clean Pure Surface (`#FDFEFF` / `#131720`) with subtle `--surface-shadow` and `1px solid var(--line)`.
+- **Don't** hardcode colors, numeric `z-index` values, `!important` overrides, static layout inline styles, child outer margins, or 1- or 3-side padding.
+- **Don't** redefine top-level shared semantic classes inside `@layer scoped` or mount shared stylesheets inside nested route layouts.
+- **Don't** mix uncoordinated corner radii; maintain the `18px` → `14px` → `12px` → `10px` → `8px` → `6px` → `9999px` progression.
+- **Don't** skip heading levels (`h1` → `h2` → `h3` → `h4`) or introduce uppercase micro-eyebrows over cards in new surfaces.

@@ -40,7 +40,7 @@ export type LeadStudioProps = {
 type Point = { x: number; y: number };
 
 const SVG_W = 720;
-const SVG_H = 156;
+const SVG_H = 124;
 const QUICK_LINK_TRIGGER_RE =
   /(ad|แอด|meta|tiktok|quick\s*link|ลิงก์|คู่แข่ง|competitor|เพจ|facebook|ig|line)/i;
 
@@ -120,7 +120,10 @@ function computeSeriesPoints(
   const usableH = height - padY * 2;
   return values.map((val, idx) => ({
     x: Number(
-      (values.length === 1 ? padLeft + usableW / 2 : padLeft + (idx / (values.length - 1)) * usableW).toFixed(1),
+      (values.length === 1
+        ? padLeft + usableW / 2
+        : padLeft + (idx / (values.length - 1)) * usableW
+      ).toFixed(1),
     ),
     y: Number((padY + usableH - (Math.max(0, val) / max) * usableH).toFixed(1)),
   }));
@@ -917,14 +920,17 @@ export function LeadStudio({
         {brief ? (
           <>
             <article className="card lead-hero">
+              <div className="cluster cluster-between">
+                <span className="pill pill-new">{th ? "ประเด็นสำคัญวันนี้" : "Today's priority"}</span>
+                <time
+                  className="chart-note lead-num"
+                  dateTime={brief.heroHighlight.observedAt || brief.briefDate}
+                >
+                  {brief.heroHighlight.observedAt || brief.briefDate}
+                </time>
+              </div>
               <h3>{brief.heroHighlight.headline}</h3>
               <p>{brief.heroHighlight.summary}</p>
-              <time
-                className="chart-note lead-num"
-                dateTime={brief.heroHighlight.observedAt || brief.briefDate}
-              >
-                {brief.heroHighlight.observedAt || brief.briefDate}
-              </time>
               <div className="action-row">
                 <button
                   type="button"
@@ -946,87 +952,6 @@ export function LeadStudio({
                 ) : null}
               </div>
             </article>
-
-            <div className="card lead-actions-card">
-              <div className="card-head">
-                <h3>{th ? "สิ่งที่ควรทำต่อ" : "What to do next"}</h3>
-              </div>
-              <h4 className="lead-subhead">{th ? "รายการงาน" : "To-dos"}</h4>
-              <ul className="lead-todo-list">
-                {todos.length === 0 ? (
-                  <li className="empty">
-                    {th
-                      ? "ยังไม่มีรายการงาน — สั่ง Raily เพิ่มให้ได้ทันที"
-                      : "No To-dos yet — ask Raily to add some."}
-                  </li>
-                ) : (
-                  todos.map((todo) => {
-                    const pBadge = PRIORITY_COPY[todo.priority];
-                    return (
-                      <li
-                        key={todo.id}
-                        className={
-                          todo.status === "done" ? "lead-todo-item is-done" : "lead-todo-item"
-                        }
-                      >
-                        <div className="lead-todo-body">
-                          <div className="cluster cluster-sm">
-                            <span className={pBadge.pill}>{th ? pBadge.th : pBadge.en}</span>
-                            <strong>{todo.title}</strong>
-                          </div>
-                          {todo.rationale ? (
-                            <p className="chart-note chart-note-wrap">{todo.rationale}</p>
-                          ) : null}
-                        </div>
-                        <div className="action-row">
-                          {todo.status !== "done" ? (
-                            <button
-                              type="button"
-                              className="btn btn-primary btn-sm"
-                              onClick={() => void toggleTodo(todo.id, "done")}
-                            >
-                              {th ? "เสร็จแล้ว" : "Done"}
-                            </button>
-                          ) : (
-                            <button
-                              type="button"
-                              className="btn btn-ghost btn-sm"
-                              onClick={() => void toggleTodo(todo.id, "pending")}
-                            >
-                              {th ? "ทำต่อ" : "Reopen"}
-                            </button>
-                          )}
-                          {todo.status !== "dismissed" ? (
-                            <button
-                              type="button"
-                              className="btn btn-ghost btn-sm"
-                              onClick={() => void toggleTodo(todo.id, "dismissed")}
-                            >
-                              {th ? "ข้าม" : "Skip"}
-                            </button>
-                          ) : null}
-                        </div>
-                      </li>
-                    );
-                  })
-                )}
-              </ul>
-              <h4 className="lead-subhead">{th ? "คำแนะนำจาก Raily" : "Raily suggestions"}</h4>
-              <ul className="lead-sug-list">
-                {brief.suggestions.slice(0, 3).map((sug) => {
-                  const badge = HORIZON_COPY[sug.horizon];
-                  return (
-                    <li key={sug.id} className="lead-sug-item">
-                      <span className={badge.pill}>{th ? badge.th : badge.en}</span>
-                      <div className="lead-sug-copy">
-                        <strong>{sug.title}</strong>
-                        <p className="chart-note chart-note-wrap">{sug.rationale}</p>
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
 
             <details className="card compact-disclosure lead-pulse" open>
               <summary>{th ? "ดูกราฟและข่าวที่เกี่ยวข้อง" : "View trend and related news"}</summary>
@@ -1054,15 +979,15 @@ export function LeadStudio({
                     }
                   >
                     <line className="lead-grid-line" x1="36" y1="16" x2={SVG_W - 18} y2="16" />
-                    <line className="lead-grid-line" x1="36" y1="78" x2={SVG_W - 18} y2="78" />
-                    <line className="lead-grid-line" x1="36" y1="140" x2={SVG_W - 18} y2="140" />
+                    <line className="lead-grid-line" x1="36" y1="62" x2={SVG_W - 18} y2="62" />
+                    <line className="lead-grid-line" x1="36" y1="108" x2={SVG_W - 18} y2="108" />
                     <text className="lead-axis-y" x="4" y="20">
                       {chart.sharedMax}
                     </text>
-                    <text className="lead-axis-y" x="4" y="82">
+                    <text className="lead-axis-y" x="4" y="66">
                       {chart.midVal}
                     </text>
-                    <text className="lead-axis-y" x="4" y="144">
+                    <text className="lead-axis-y" x="4" y="112">
                       0
                     </text>
                     <polygon className="lead-area-market" points={chart.marketArea} />
@@ -1149,6 +1074,87 @@ export function LeadStudio({
                 ))}
               </ul>
             </details>
+
+            <div className="card lead-actions-card">
+              <div className="card-head">
+                <h3>{th ? "สิ่งที่ควรทำต่อ" : "What to do next"}</h3>
+              </div>
+              <h4 className="lead-subhead">{th ? "รายการงาน" : "To-dos"}</h4>
+              <ul className="lead-todo-list">
+                {todos.length === 0 ? (
+                  <li className="empty">
+                    {th
+                      ? "ยังไม่มีรายการงาน — สั่ง Raily เพิ่มให้ได้ทันที"
+                      : "No To-dos yet — ask Raily to add some."}
+                  </li>
+                ) : (
+                  todos.map((todo) => {
+                    const pBadge = PRIORITY_COPY[todo.priority];
+                    return (
+                      <li
+                        key={todo.id}
+                        className={
+                          todo.status === "done" ? "lead-todo-item is-done" : "lead-todo-item"
+                        }
+                      >
+                        <div className="lead-todo-body">
+                          <div className="cluster cluster-sm">
+                            <span className={pBadge.pill}>{th ? pBadge.th : pBadge.en}</span>
+                            <strong>{todo.title}</strong>
+                          </div>
+                          {todo.rationale ? (
+                            <p className="chart-note chart-note-wrap">{todo.rationale}</p>
+                          ) : null}
+                        </div>
+                        <div className="action-row">
+                          {todo.status !== "done" ? (
+                            <button
+                              type="button"
+                              className="btn btn-primary btn-sm"
+                              onClick={() => void toggleTodo(todo.id, "done")}
+                            >
+                              {th ? "เสร็จแล้ว" : "Done"}
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              className="btn btn-ghost btn-sm"
+                              onClick={() => void toggleTodo(todo.id, "pending")}
+                            >
+                              {th ? "ทำต่อ" : "Reopen"}
+                            </button>
+                          )}
+                          {todo.status !== "dismissed" ? (
+                            <button
+                              type="button"
+                              className="btn btn-ghost btn-sm"
+                              onClick={() => void toggleTodo(todo.id, "dismissed")}
+                            >
+                              {th ? "ข้าม" : "Skip"}
+                            </button>
+                          ) : null}
+                        </div>
+                      </li>
+                    );
+                  })
+                )}
+              </ul>
+              <h4 className="lead-subhead">{th ? "คำแนะนำจาก Raily" : "Raily suggestions"}</h4>
+              <ul className="lead-sug-list">
+                {brief.suggestions.slice(0, 3).map((sug) => {
+                  const badge = HORIZON_COPY[sug.horizon];
+                  return (
+                    <li key={sug.id} className="lead-sug-item">
+                      <span className={badge.pill}>{th ? badge.th : badge.en}</span>
+                      <div className="lead-sug-copy">
+                        <strong>{sug.title}</strong>
+                        <p className="chart-note chart-note-wrap">{sug.rationale}</p>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
           </>
         ) : null}
       </div>

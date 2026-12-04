@@ -106,9 +106,7 @@ def run(base: str, out: Path) -> list[str]:
                 errors.append("lead-studio: quick link cards missing")
             before_ai = page.locator(".lead-msg-ai").count()
             page.locator(".lead-prompts .chip").last.click()
-            page.wait_for_timeout(300)
-            if page.locator(".lead-msg-ai").count() <= before_ai:
-                errors.append("lead-studio: offline prompt did not append reply")
+            page.locator(".lead-msg-ai").nth(before_ai).wait_for(state="visible")
             first_todo_btn = page.locator(".lead-todo-item button").first
             if first_todo_btn.count():
                 first_todo_btn.click()
@@ -171,10 +169,12 @@ def run(base: str, out: Path) -> list[str]:
             page.locator('#raily[data-mobile-tab="chat"]').wait_for(timeout=10_000)
             page.locator("#lead-tab-chat").press("ArrowLeft")
             page.locator('#lead-tab-brief:focus[aria-selected="true"]').wait_for(timeout=10_000)
+            page.locator(".mobile-menu-trigger").click()
             page.locator('.mobile-nav a[href*="#raily"]').click()
             page.wait_for_url(re.compile(r"/live\?days=7#raily$"), timeout=10_000)
             page.locator('#raily[data-mobile-tab="chat"]').wait_for()
             page.locator("#lead-tab-brief").click()
+            page.locator(".mobile-menu-trigger").click()
             page.locator('.mobile-nav a[href*="#raily"]').click()
             page.locator('#raily[data-mobile-tab="chat"]').wait_for()
             for prompt in ("Analyze the evidence", "Suggest content ideas", "Draft next week"):

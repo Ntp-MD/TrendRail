@@ -185,7 +185,7 @@ export function Sidebar({
     active(path, SETTINGS.href) && resolvedSection !== "profiles" && resolvedSection !== "jobs";
 
   return (
-    <aside className="sidebar">
+    <aside className="sidebar" id="workspace-sidebar">
       <div className="logo">
         <BrandLogo />
       </div>

@@ -20,12 +20,14 @@ export function ContextBar({
   keywordOptions,
   total,
   hidden = {},
+  termFilter,
 }: {
   action: string;
   scope: Scope;
   keywordOptions: string[];
   total?: number;
   hidden?: Record<string, string>;
+  termFilter?: { value: string; placeholder: string; label: string };
 }) {
   const t = useT();
   const lang = useLang();
@@ -35,7 +37,7 @@ export function ContextBar({
     // next/form: string-action GET submits as a client navigation (URL + history preserved)
     // after hydration, and still issues a native GET when JavaScript is disabled.
     <Form
-      key={`${scope.profile?.id ?? scope.profile?.name ?? ""}|${scope.keyword}|${scope.days}`}
+      key={`${scope.profile?.id ?? scope.profile?.name ?? ""}|${scope.keyword}|${scope.days}|${termFilter?.value ?? ""}`}
       className="context-bar"
       action={action}
     >
@@ -86,6 +88,17 @@ export function ContextBar({
           <option key={keyword} value={keyword} />
         ))}
       </datalist>
+      {termFilter ? (
+        <label>
+          {termFilter.label}
+          <input
+            type="search"
+            name="term"
+            defaultValue={termFilter.value}
+            placeholder={termFilter.placeholder}
+          />
+        </label>
+      ) : null}
       <label>
         {t("ช่วงเวลา")}
         <select name="days" defaultValue={String(scope.days)}>

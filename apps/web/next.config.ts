@@ -3,6 +3,7 @@ import type { NextConfig } from "next";
 const devMode = process.env.NODE_ENV === "development" ? process.env.TRENDRAIL_DEV_MODE : "";
 
 const nextConfig: NextConfig = {
+  devIndicators: false,
   distDir:
     devMode === "mockup" ? ".next-mockup" : devMode === "prod" ? ".next-local-prod" : ".next",
   reactStrictMode: true,

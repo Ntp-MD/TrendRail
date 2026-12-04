@@ -1,16 +1,19 @@
-import Form from "next/form";
+import { cookies } from "next/headers";
 import { type ReactNode, Suspense } from "react";
 import { T } from "@/components/i18n/language-provider";
 import { Freshness } from "@/components/live/freshness";
 import { GetStartedButton } from "@/components/live/get-started";
 import { JobIndicator, JobStatusMenu } from "@/components/live/job-indicator";
 import { MobileNav } from "@/components/live/mobile-nav";
-import { PageTitle } from "@/components/live/page-title";
+import { PageTitle, TopbarBreadcrumb } from "@/components/live/page-title";
 import { QueueActivityProvider } from "@/components/live/queue-activity";
 import { Sidebar } from "@/components/live/sidebar";
+import { SidebarToggle } from "@/components/live/sidebar-toggle";
+import { ThemeToggle } from "@/components/live/theme-toggle";
 import { ToastHost } from "@/components/live/toast-host";
 import { UsageBar } from "@/components/live/usage-bar";
 import { UserMenu } from "@/components/live/user-menu";
+import { WorkspaceSearch } from "@/components/live/workspace-search";
 import { WorkspaceSwitcher } from "@/components/live/workspace-switcher";
 import { getVerifiedUser } from "@/lib/auth/verified-user";
 import { type Counts, getCounts } from "@/lib/data/counts";
@@ -19,6 +22,7 @@ import { getWorkspaceUsage } from "@/lib/data/usage";
 import { getStartProgress } from "@/lib/get-started";
 import { getLang } from "@/lib/i18n-server";
 import { MOCK_QUEUE_ACTIVITY, MOCK_RUNNING_JOB } from "@/lib/mock/fixtures";
+import { THEME_COOKIE } from "@/lib/theme";
 import { readToast } from "@/lib/toast";
 import { appVariant, isWritable } from "@/lib/variant";
 import { getWorkspaceContext } from "@/lib/workspaces/context";
@@ -99,18 +103,20 @@ export default async function LiveLayout({ children }: { children: ReactNode }) 
         <Sidebar counts={counts} writable={showManagementLinks} />
         <main className="main" id="top">
           <header className="topbar">
-            <Form className="workspace-search" action="/live/items" role="search">
-              <label htmlFor="workspace-search" className="visually-hidden"><T th="ค้นหา" /></label>
-              <button type="submit" aria-label={lang === "th" ? "ค้นหา" : "Search"}>
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 5 5" /></svg>
-              </button>
-              <input id="workspace-search" type="search" name="q" placeholder={lang === "th" ? "ค้นหารายการในพื้นที่ทำงาน" : "Search workspace items"} />
-            </Form>
-            <div className="topbar-status">
-              <UsageBar usage={usage} lang={lang} />
-              <Freshness at={latestAt} />
+            <div className="topbar-left">
+              <SidebarToggle lang={lang} />
+              <MobileNav writable={showManagementLinks} collectionEntry={collectionEntry} />
+              <Suspense fallback={<span className="topbar-crumb">TrendRail</span>}>
+                <TopbarBreadcrumb />
+              </Suspense>
+              <span className="topbar-sep" aria-hidden="true" />
+              <div className="topbar-status">
+                <UsageBar usage={usage} lang={lang} />
+                <Freshness at={latestAt} />
+              </div>
             </div>
             <div className="top-actions">
+              <WorkspaceSearch lang={lang} />
               {variant === "mockup" ? (
                 <span className="workspace-pill">
                   <T th="ข้อมูลตัวอย่าง" />
@@ -130,6 +136,7 @@ export default async function LiveLayout({ children }: { children: ReactNode }) 
                 </span>
               ) : null}
               <GetStartedButton progress={startProgress} />
+              <ThemeToggle initiallyDark={(await cookies()).get(THEME_COOKIE)?.value === "dark"} />
               {variant !== "mockup" && (
                 <UserMenu
                   mode={variant === "prod" ? "prod" : "public"}
@@ -139,6 +146,7 @@ export default async function LiveLayout({ children }: { children: ReactNode }) 
               )}
             </div>
           </header>
+          <div className="main-body">
             <div className="topbar-heading">
               <Suspense fallback={<h1>TrendRail</h1>}>
                 <PageTitle />
@@ -156,13 +164,10 @@ export default async function LiveLayout({ children }: { children: ReactNode }) 
                 </Suspense>
               ) : null}
             </div>
-          <MobileNav
-            writable={showManagementLinks}
-            collectionEntry={collectionEntry}
-          />
-          <ToastHost toast={toast} />
-          <div id="live-content" tabIndex={-1}>
-            {children}
+            <ToastHost toast={toast} />
+            <div id="live-content" tabIndex={-1}>
+              {children}
+            </div>
           </div>
         </main>
       </div>

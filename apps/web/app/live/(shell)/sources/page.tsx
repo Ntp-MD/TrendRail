@@ -251,123 +251,114 @@ export default async function SourcesPage() {
                   })}
                 </span>
               </div>
-              <div className="tbl-scroll">
-                <table>
-                  <caption className="visually-hidden">{tr(lang, platform.label)}</caption>
-                  <thead>
-                    <tr>
-                      <th scope="col">{tr(lang, "แหล่งข่าว")}</th>
-                      <th scope="col">{tr(lang, "สถานะ")}</th>
-                      <th scope="col">{tr(lang, "การเชื่อมต่อ")}</th>
-                      <th scope="col">{tr(lang, "รายการ")}</th>
-                      <th scope="col">{tr(lang, "ตรวจล่าสุด")}</th>
-                      <th scope="col">{tr(lang, "หมายเหตุ")}</th>
-                      <th scope="col">{tr(lang, "การตั้งค่า")}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {group.map((source) => {
-                      const count = source.count;
-                      const last = source.last;
-                      const health = source.health;
-                      const stat = source.stat;
-                      const reasons = stat ? Object.entries(stat.byReason) : [];
-                      const earlierOnly = !last && count > 0;
-                      const label = earlierOnly
-                        ? writable
-                          ? tr(lang, "ไม่มีรอบใหม่")
-                          : tr(lang, "มีรายการจากรอบก่อน")
-                        : writable
-                          ? tr(lang, OWNER_LABEL[health.state])
-                          : tr(lang, PUBLIC_LABEL[health.state]);
-                      const detail = earlierOnly
-                        ? writable
-                          ? trTemplate(lang, "มี {count} รายการจากรอบก่อน", {
-                              count: count.toLocaleString("en-US"),
-                            })
-                          : tr(lang, "ยังไม่มีรอบเก็บข้อมูลใหม่")
-                        : writable
-                          ? tr(lang, OWNER_DETAIL[health.state])
-                          : tr(lang, PUBLIC_DETAIL[health.state]);
-                      const rawError = !earlierOnly && health.state !== "ok" ? health.detail : "";
-                      const stale = writable && health.stale;
-                      return (
-                        <tr key={source.id}>
-                          <td data-label={tr(lang, "แหล่งข่าว")}>
-                            <span className="src-name">
-                              <SourceIcon source={source.id} size={18} />
-                              {source.name}
-                            </span>
-                            <small className="src-stats">
-                              {tr(
-                                lang,
-                                source.status === "collector"
-                                  ? "เก็บผ่าน worker"
-                                  : source.inPicker
-                                    ? "เลือกได้ในหน้าค้นหา"
-                                    : settingFor(source).enabled
-                                      ? "เชื่อมต่อก่อนค้นหา"
-                                      : "ปิดในหน้าค้นหา",
-                              )}
-                            </small>
-                          </td>
-                          <td data-label={tr(lang, "สถานะ")} title={rawError || undefined}>
-                            <span className={`pill ${HEALTH_TONE[health.state]}`}>{label}</span>
-                          </td>
-                          <td data-label={tr(lang, "การเชื่อมต่อ")}>
-                            {source.connection ? (
-                              <span className={`pill ${CONNECTION_TONE[source.connection]}`}>
-                                {tr(lang, CONNECTION_LABEL[source.connection])}
-                              </span>
-                            ) : (
-                              <span className="src-dim">{tr(lang, SETUP_HINT[source.setup])}</span>
+              <div className="src-card-grid">
+                {group.map((source) => {
+                  const count = source.count;
+                  const last = source.last;
+                  const health = source.health;
+                  const stat = source.stat;
+                  const reasons = stat ? Object.entries(stat.byReason) : [];
+                  const earlierOnly = !last && count > 0;
+                  const label = earlierOnly
+                    ? writable
+                      ? tr(lang, "ไม่มีรอบใหม่")
+                      : tr(lang, "มีรายการจากรอบก่อน")
+                    : writable
+                      ? tr(lang, OWNER_LABEL[health.state])
+                      : tr(lang, PUBLIC_LABEL[health.state]);
+                  const detail = earlierOnly
+                    ? writable
+                      ? trTemplate(lang, "มี {count} รายการจากรอบก่อน", {
+                          count: count.toLocaleString("en-US"),
+                        })
+                      : tr(lang, "ยังไม่มีรอบเก็บข้อมูลใหม่")
+                    : writable
+                      ? tr(lang, OWNER_DETAIL[health.state])
+                      : tr(lang, PUBLIC_DETAIL[health.state]);
+                  const rawError = !earlierOnly && health.state !== "ok" ? health.detail : "";
+                  const stale = writable && health.stale;
+                  return (
+                    <article className="card src-card" key={source.id}>
+                      <div className="src-card-head">
+                        <div className="src-card-title">
+                          <span className="src-name">
+                            <SourceIcon source={source.id} size={18} />
+                            {source.name}
+                          </span>
+                          <small className="src-stats">
+                            {tr(
+                              lang,
+                              source.status === "collector"
+                                ? "เก็บผ่าน worker"
+                                : source.inPicker
+                                  ? "เลือกได้ในหน้าค้นหา"
+                                  : settingFor(source).enabled
+                                    ? "เชื่อมต่อก่อนค้นหา"
+                                    : "ปิดในหน้าค้นหา",
                             )}
-                          </td>
-                          <td data-label={tr(lang, "รายการ")} className="src-dim">
-                            {count.toLocaleString("en-US")}
-                          </td>
-                          <td data-label={tr(lang, "ตรวจล่าสุด")} className="src-dim">
-                            {last ? `${relativeTime(last.at, lang)} ${tr(lang, "ที่แล้ว")}` : "—"}
-                          </td>
-                          <td data-label={tr(lang, "หมายเหตุ")} className="src-note">
-                            {detail}
-                            {stale ? ` · ${tr(lang, "ข้อมูลเก่า")}` : ""}
-                            {writable && stat ? (
-                              <span className="src-stats">
-                                {tr(lang, "รอบล่าสุด")} · {tr(lang, "รับ")}{" "}
-                                {stat.accepted.toLocaleString("en-US")} · {tr(lang, "ปัด")}{" "}
-                                {stat.rejected.toLocaleString("en-US")}
-                                {reasons.length
-                                  ? ` (${reasons
-                                      .slice(0, 2)
-                                      .map(
-                                        ([reason, amount]) =>
-                                          `${reasonLabel(reason, lang)} ${amount.toLocaleString("en-US")}`,
-                                      )
-                                      .join(
-                                        ", ",
-                                      )}${reasons.length > 2 ? ` +${reasons.length - 2}` : ""})`
-                                  : ""}
-                              </span>
-                            ) : null}
-                          </td>
-                          <td data-label={tr(lang, "การตั้งค่า")} className="src-setup">
-                            <IntegrationSetup
-                              key={workspaceId}
-                              sourceId={source.id}
-                              setting={settingFor(source)}
-                              help={SETUP_HELP[source.id] ?? null}
-                              canConfigure={canConfigure}
-                              operational={source.wired}
-                              simulate={preview}
-                              pollRequest={preview ? undefined : pollSetupRequest}
-                            />
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
+                          </small>
+                        </div>
+                        <span
+                          className={`pill ${HEALTH_TONE[health.state]}`}
+                          title={rawError || undefined}
+                        >
+                          {label}
+                        </span>
+                      </div>
+                      <div className="src-card-meta">
+                        {source.connection ? (
+                          <span className={`pill ${CONNECTION_TONE[source.connection]}`}>
+                            {tr(lang, CONNECTION_LABEL[source.connection])}
+                          </span>
+                        ) : (
+                          <span className="src-dim">{tr(lang, SETUP_HINT[source.setup])}</span>
+                        )}
+                        <span className="src-dim tnum">
+                          {count.toLocaleString("en-US")} {tr(lang, "รายการ")}
+                        </span>
+                        <span className="src-dim tnum">
+                          {last
+                            ? `${relativeTime(last.at, lang)} ${tr(lang, "ที่แล้ว")}`
+                            : tr(lang, "ยังไม่เก็บข้อมูล")}
+                        </span>
+                      </div>
+                      <p className="src-note">
+                        {detail}
+                        {stale ? ` · ${tr(lang, "ข้อมูลเก่า")}` : ""}
+                        {writable && stat ? (
+                          <span className="src-stats">
+                            {tr(lang, "รอบล่าสุด")} · {tr(lang, "รับ")}{" "}
+                            {stat.accepted.toLocaleString("en-US")} · {tr(lang, "ปัด")}{" "}
+                            {stat.rejected.toLocaleString("en-US")}
+                            {reasons.length
+                              ? ` (${reasons
+                                  .slice(0, 2)
+                                  .map(
+                                    ([reason, amount]) =>
+                                      `${reasonLabel(reason, lang)} ${amount.toLocaleString("en-US")}`,
+                                  )
+                                  .join(
+                                    ", ",
+                                  )}${reasons.length > 2 ? ` +${reasons.length - 2}` : ""})`
+                              : ""}
+                          </span>
+                        ) : null}
+                      </p>
+                      <div className="src-card-foot">
+                        <IntegrationSetup
+                          key={workspaceId}
+                          sourceId={source.id}
+                          setting={settingFor(source)}
+                          help={SETUP_HELP[source.id] ?? null}
+                          canConfigure={canConfigure}
+                          operational={source.wired}
+                          simulate={preview}
+                          pollRequest={preview ? undefined : pollSetupRequest}
+                        />
+                      </div>
+                    </article>
+                  );
+                })}
               </div>
             </section>
           );
@@ -388,7 +379,10 @@ export default async function SourcesPage() {
           </p>
           <ul>
             {unwiredSources.map((source) => (
-              <li key={source.id}><strong>{source.name}</strong> · {tr(lang, STATUS_LABEL[source.status] ?? source.status)} · {source.note}</li>
+              <li key={source.id}>
+                <strong>{source.name}</strong> ·{" "}
+                {tr(lang, STATUS_LABEL[source.status] ?? source.status)} · {source.note}
+              </li>
             ))}
           </ul>
         </details>

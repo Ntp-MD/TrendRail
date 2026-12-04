@@ -10,14 +10,14 @@ export function normalizeLang(value: string | null | undefined): Lang {
 
 /** English copy keyed by the existing Thai source string (source stays the fallback). */
 export const EN: Record<string, string> = {
-  "ค้นหาวิดีโอด้วยคำค้น": "Find videos matching your keywords",
-  "ค้นหาข่าวด้วยคำค้น": "Find news articles matching your keywords",
-  "ค้นหาหน้าเว็บที่เกี่ยวข้อง": "Find relevant public web pages",
-  "ค้นหาคลิปด้วยคำค้น": "Find short videos matching your keywords",
+  ค้นหาวิดีโอด้วยคำค้น: "Find videos matching your keywords",
+  ค้นหาข่าวด้วยคำค้น: "Find news articles matching your keywords",
+  ค้นหาหน้าเว็บที่เกี่ยวข้อง: "Find relevant public web pages",
+  ค้นหาคลิปด้วยคำค้น: "Find short videos matching your keywords",
   "ค้นหาโฆษณาในคลังโฆษณา Facebook": "Find ads in the Facebook Ad Library",
   "ค้นหาโฆษณาบน TikTok": "Find ads on TikTok",
-  "ดูคำค้นที่กำลังมาแรงในไทย": "See trending searches in Thailand",
-  "ดูบทความยอดนิยมบนวิกิพีเดียภาษาไทย": "See the most viewed articles on Thai Wikipedia",
+  ดูคำค้นที่กำลังมาแรงในไทย: "See trending searches in Thailand",
+  ดูบทความยอดนิยมบนวิกิพีเดียภาษาไทย: "See the most viewed articles on Thai Wikipedia",
   ขออนุญาตค้นหาข้อมูลจากภายนอก: "Allow external search",
   ค้นหาเพิ่มจากเว็บ: "Search external sources",
   ไม่ต้องค้นหาเพิ่ม: "No, thanks",
@@ -38,6 +38,39 @@ export const EN: Record<string, string> = {
   ตัวกรอง: "Filters",
   ข้อมูลตัวอย่าง: "Sample data",
   เปิดต้นฉบับ: "Read original",
+  โหมดมืด: "Dark mode",
+  โหมดสว่าง: "Light mode",
+  สลับเป็นโหมดมืด: "Switch to dark mode",
+  สลับเป็นโหมดสว่าง: "Switch to light mode",
+  เมนูหลัก: "Main navigation",
+  ทั่วไป: "General",
+  "AI และระบบ": "AI & System",
+  จัดการรายการ: "Item actions",
+  ประเด็นสำคัญวันนี้: "Today's priority",
+  ผู้ใช้งานตัวอย่าง: "Sample workspace user",
+  "เจ้าของพื้นที่ทำงาน (อ่านอย่างเดียว)": "Workspace owner (read-only)",
+  การเปลี่ยนรหัสผ่านปิดใช้งานในโหมดอ่านอย่างเดียว:
+    "Password changes are disabled in read-only preview mode.",
+  ข้อมูลบัญชีและสิทธิ์ในพื้นที่ทำงานปัจจุบัน: "Your account identity and workspace access level.",
+  ตั้งค่ารหัสผ่านสำหรับเข้าสู่ระบบบัญชีนี้: "Manage password sign-in for this account.",
+  โปรไฟล์คีย์เวิร์ดที่ใช้เก็บข้อมูลซ้ำเป็นประจำ: "Saved keyword profiles used for recurring collection.",
+  สรุปสัญญาณตลาด_และงาน: "Live market signals, next actions, and Raily workspace chat.",
+  สรุปสัญญาณตลาด: "สรุปสัญญาณตลาด",
+  "สรุปสัญญาณตลาด งานที่ควรทำต่อ และคุยกับ Raily ในพื้นที่ทำงานเดียว":
+    "Live market signals, next actions, and Raily workspace chat.",
+  "ค้นหา กรอง และจัดการรายการที่เก็บจากทุกแหล่งข้อมูล":
+    "Search, filter, and organize collected items across sources.",
+  คำและหัวข้อที่ถูกกล่าวถึงบ่อยที่สุดในช่วงเวลาที่เลือก: "Most-mentioned terms and recurring keywords in scope.",
+  ติดตามความเปลี่ยนแปลงของราคาเมนูและหลักฐานล่าสุด:
+    "Track competitor menu prices and dated evidence snapshots.",
+  ตรวจสอบสถานะและตั้งค่าการเชื่อมต่อแหล่งข้อมูลทั้งหมด:
+    "Monitor connector health and manage data source settings.",
+  "จัดการบัญชี พื้นที่ทำงาน โปรไฟล์คำค้น คิวงาน และสมอง AI":
+    "Manage account access, workspace settings, profiles, and AI brain.",
+  รายการโฆษณาที่เก็บรวบรวมไว้ในพื้นที่ทำงาน:
+    "Collected ad creatives and campaign records in this workspace.",
+  รายการที่จัดเก็บไว้สำหรับอ้างอิงภายหลัง: "Archived items saved for later reference.",
+  "รายการที่ลบชั่วคราว สามารถกู้คืนได้ภายใน 7 วัน": "Deleted items recoverable for 7 days.",
   ยังไม่มีรายการที่เก็บไว้: "Your collection starts here",
   เริ่มเก็บข้อมูล: "Start collecting",
   ทุกช่วงเวลา: "All time",

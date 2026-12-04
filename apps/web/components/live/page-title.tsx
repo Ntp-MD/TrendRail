@@ -17,6 +17,18 @@ const TITLES: [string, string][] = [
   ["/live", "ภาพรวม"],
 ];
 
+const SUBTITLES: [string, string][] = [
+  ["/live/sources", "ตรวจสอบสถานะและตั้งค่าการเชื่อมต่อแหล่งข้อมูลทั้งหมด"],
+  ["/live/terms", "คำและหัวข้อที่ถูกกล่าวถึงบ่อยที่สุดในช่วงเวลาที่เลือก"],
+  ["/live/items", "ค้นหา กรอง และจัดการรายการที่เก็บจากทุกแหล่งข้อมูล"],
+  ["/live/monitor", "ติดตามความเปลี่ยนแปลงของราคาเมนูและหลักฐานล่าสุด"],
+  ["/live/archive", "รายการที่จัดเก็บไว้สำหรับอ้างอิงภายหลัง"],
+  ["/live/ads", "รายการโฆษณาที่เก็บรวบรวมไว้ในพื้นที่ทำงาน"],
+  ["/live/settings", "จัดการบัญชี พื้นที่ทำงาน โปรไฟล์คำค้น คิวงาน และสมอง AI"],
+  ["/live/trash", "รายการที่ลบชั่วคราว สามารถกู้คืนได้ภายใน 7 วัน"],
+  ["/live", "สรุปสัญญาณตลาด งานที่ควรทำต่อ และคุยกับ Raily ในพื้นที่ทำงานเดียว"],
+];
+
 /** Focused Settings section suffixes; resolved with the same rules as the Settings page. */
 const SETTINGS_SECTION_TITLES: Record<SettingsSection, string> = {
   account: "บัญชี",
@@ -30,12 +42,11 @@ const SETTINGS_SECTION_TITLES: Record<SettingsSection, string> = {
   devices: "อุปกรณ์ที่จับคู่แล้ว",
 };
 
-/** Page name in the topbar so the shell says where you are. */
-export function PageTitle() {
-  const t = useT();
+function useResolvedRoute() {
   const path = useDashboardPath();
   const params = useSearchParams();
   const base = TITLES.find(([href]) => path === href || path.startsWith(`${href}/`))?.[1];
+  const subtitle = SUBTITLES.find(([href]) => path === href || path.startsWith(`${href}/`))?.[1];
   const section =
     path === "/live/settings"
       ? resolveSettingsSection(params.get("section"), {
@@ -52,13 +63,64 @@ export function PageTitle() {
           error: params.get("error"),
         })
       : null;
+  return { base, subtitle, section };
+}
 
-  if (base && section) {
-    return (
-      <h1>
-        {t(base)} · {t(SETTINGS_SECTION_TITLES[section])}
-      </h1>
-    );
-  }
-  return <h1>{base ? t(base) : "TrendRail"}</h1>;
+/** Topbar breadcrumb showing TrendRail > Current section, matching Chronicle. */
+export function TopbarBreadcrumb() {
+  const t = useT();
+  const { base, section } = useResolvedRoute();
+  return (
+    <nav className="topbar-crumb" aria-label="Breadcrumb">
+      <span className="topbar-crumb-root">TrendRail</span>
+      <svg
+        width="14"
+        height="14"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        aria-hidden="true"
+      >
+        <path d="m9 18 6-6-6-6" />
+      </svg>
+      <span>{base ? t(base) : "Overview"}</span>
+      {base && section ? (
+        <>
+          <svg
+            width="14"
+            height="14"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            aria-hidden="true"
+          >
+            <path d="m9 18 6-6-6-6" />
+          </svg>
+          <span>{t(SETTINGS_SECTION_TITLES[section])}</span>
+        </>
+      ) : null}
+    </nav>
+  );
+}
+
+/** Page title + muted Chronicle subtitle above the workspace grid. */
+export function PageTitle() {
+  const t = useT();
+  const { base, subtitle, section } = useResolvedRoute();
+
+  const heading =
+    base && section
+      ? `${t(base)} · ${t(SETTINGS_SECTION_TITLES[section])}`
+      : base
+        ? t(base)
+        : "TrendRail";
+
+  return (
+    <div className="page-heading-copy">
+      <h1>{heading}</h1>
+      {subtitle ? <p className="page-subtitle">{t(subtitle)}</p> : null}
+    </div>
+  );
 }

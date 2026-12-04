@@ -32,7 +32,7 @@ The customer-facing product is a Next.js web dashboard shared by production and 
 
 ## Brand
 
-The product name is TrendRail. Typography uses self-hosted Kanit (Latin + Thai) over Thai source copy with English localization.
+The product name is TrendRail. Typography uses self-hosted Hanken Grotesk and JetBrains Mono (Latin and tabular numerals) paired with self-hosted Kanit (Thai script) over Thai source copy with English localization, across light default and dark themes.
 
 ## Evidence on Hand
 
