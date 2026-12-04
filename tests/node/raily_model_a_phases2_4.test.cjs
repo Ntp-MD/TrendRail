@@ -668,6 +668,41 @@ test("LeadStudio renders TH/EN onboarding & ready states cleanly with zero inlin
   }
 });
 
+test("LeadStudio auto-opens the assistant once per day via a dated localStorage marker", () => {
+  const React = require("react");
+  const { renderToStaticMarkup } = require("react-dom/server");
+  const { LeadStudio } = loadTsx(path.join(WEB, "components/live/lead-studio.tsx"));
+  const source = fs.readFileSync(path.join(WEB, "components/live/lead-studio.tsx"), "utf8");
+  assert.match(
+    source,
+    /trendrail:raily-autoopen/,
+    "dated marker key must exist so the assistant opens once per day, not on every load",
+  );
+  assert.match(source, /localStorage\.getItem\(key\)/);
+  assert.match(source, /localStorage\.setItem\(key, today\)/);
+  assert.match(
+    source,
+    /if \(lastOpened !== today\) \{/,
+    "reopening the same day must not re-trigger the auto-open",
+  );
+  const html = renderToStaticMarkup(
+    React.createElement(LeadStudio, {
+      lang: "th",
+      preview: true,
+      workspaceName: "ITOPPLUS",
+      profile: { business_name: "ITOPPLUS", products: "SEO", audience: "SME", goals: "Grow" },
+      personaReadiness: "ready",
+      initialBrief: null,
+      initialTodos: [],
+      initialHistory: { conversationId: "c", mode: "lead", messages: [], quickLinks: [] },
+      canWrite: true,
+      chatQuotaLabel: "Chat 0/150",
+      cronQuotaLabel: "Monitor 0/60",
+    }),
+  );
+  assert.doesNotMatch(html, /trendrail:raily-autoopen/);
+});
+
 test("proxy exempts exact daily-monitor cron GET routes in prod and LeadStudio stays offline in mockup", async () => {
   const envKeys = [
     "APP_VARIANT",

@@ -276,6 +276,24 @@ export function LeadStudio({
     showChat();
     window.addEventListener("hashchange", showChat);
     window.addEventListener("raily:open", openChat);
+    // First visit of the day opens the assistant once, so the morning brief has a
+    // place to be asked about without the owner hunting for the button.
+    const today = new Date().toISOString().slice(0, 10);
+    const key = "trendrail:raily-autoopen";
+    let lastOpened = "";
+    try {
+      lastOpened = window.localStorage.getItem(key) ?? "";
+    } catch {
+      lastOpened = "";
+    }
+    if (lastOpened !== today) {
+      openChat();
+      try {
+        window.localStorage.setItem(key, today);
+      } catch {
+        /* private mode: still opens, just repeats next load */
+      }
+    }
     return () => {
       window.removeEventListener("hashchange", showChat);
       window.removeEventListener("raily:open", openChat);
