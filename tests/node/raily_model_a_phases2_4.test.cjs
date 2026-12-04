@@ -827,3 +827,24 @@ test("persona relevance ranking leads with competitor and topic matches, drops n
   assert.equal(cold.tier, "low");
   assert.deepEqual(cold.matched, []);
 });
+
+test("all-low signals produce a blindspot brief, never a junk hero or silence", async () => {
+  const mon = loadTsx(path.join(WEB, "lib/lead/monitor.ts"), {});
+  const persona = {
+    businessName: "ร้านกาแฟ", products: "กาแฟ", audience: "พนักงานออฟฟิศ", market: "กรุงเทพ",
+    valueProposition: "", competitors: ["ร้านข้างออฟฟิศ"], watchTopics: ["กาแฟ"], websiteUrl: null,
+    excludedTopics: [],
+  };
+  const signals = [
+    { title: "ปรากฏการณ์ชุดไทยฟีเวอร์", summary: "กระแสไวรัล", url: "https://a.example/1", sourceLabel: "Google News", category: "market", publishedAt: "2026-12-06" },
+    { title: "D&D lore ตอนใหม่", summary: "เรื่องเล่าเกม", url: "https://b.example/2", sourceLabel: "YouTube", category: "market", publishedAt: "2026-12-06" },
+  ];
+  const syn = await mon.synthesizeBriefSnapshot({ publicPersona: persona, signals, origin: "cron" });
+  assert.ok(!syn.usedLlm);
+  assert.match(syn.snapshot.heroHighlight.headline, /นอกเรดาร์/);
+  assert.equal(syn.snapshot.suggestions[0].horizon, "watch");
+  assert.equal(syn.suggestedTodos[0].priority, "medium");
+  const urls = new Set(signals.map((s) => s.url));
+  assert.ok(syn.suggestedTodos[0].evidenceUrls.every((u) => urls.has(u)));
+  assert.ok(syn.snapshot.suggestions[0].relatedUrls.every((u) => urls.has(u)));
+});

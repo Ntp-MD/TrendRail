@@ -22,6 +22,7 @@ import {
   rankSignalsByPersona,
   type ScanReceipt,
   type SourceCheck,
+  scorePersonaRelevance,
   type TodoPriority,
 } from "@/lib/lead/contracts";
 
@@ -259,34 +260,77 @@ function buildFallbackBrief(
       suggestedTodos: [],
     };
   }
-  const heroHighlight: BriefSnapshot["heroHighlight"] = {
-    headline: topSignal.title,
-    summary: topSignal.summary,
-    signalKind: topSignal.category === "competitor" ? "competitor" : "trend",
-    sourceLabel: topSignal.sourceLabel,
-    sourceUrl: topSignal.url,
-    observedAt: topSignal.publishedAt || briefDate,
-    followUpPrompt: `ช่วยวิเคราะห์ผลกระทบต่อ ${businessLabel} จากข่าว "${topSignal.title.slice(0, 60)}"`,
-  };
+  const tiers = signals.map((s) =>
+    scorePersonaRelevance(s, {
+      competitors: publicPersona.competitors,
+      watchTopics: publicPersona.watchTopics,
+      products: publicPersona.products,
+      audience: publicPersona.audience,
+      market: publicPersona.market,
+      category: s.category,
+    }),
+  );
+  const hasRadarHit = tiers.some((t) => t.tier !== "low");
+  const heroHighlight: BriefSnapshot["heroHighlight"] = hasRadarHit
+    ? {
+        headline: topSignal.title,
+        summary: topSignal.summary,
+        signalKind: topSignal.category === "competitor" ? "competitor" : "trend",
+        sourceLabel: topSignal.sourceLabel,
+        sourceUrl: topSignal.url,
+        observedAt: topSignal.publishedAt || briefDate,
+        followUpPrompt: `ช่วยวิเคราะห์ผลกระทบต่อ ${businessLabel} จากข่าว "${topSignal.title.slice(0, 60)}"`,
+      }
+    : {
+        headline: `นอกเรดาร์วันนี้: ${topSignal.title.slice(0, 80)}`,
+        summary:
+          `พบ ${signals.length} รายการที่ไม่ตรงกับคำค้นของ${businessLabel}โดยตรง ` +
+          `อาจเป็นมุมที่เรามองข้าม ลองดูว่าหัวข้อไหนควรเพิ่มเข้า watch list ` +
+          `ก่อนตัดสินใจทำอะไรกับมัน — ${topSignal.summary}`.slice(0, 500),
+        signalKind: "trend",
+        sourceLabel: topSignal.sourceLabel,
+        sourceUrl: topSignal.url,
+        observedAt: topSignal.publishedAt || briefDate,
+        followUpPrompt: `เรื่องไหนใน ${signals.length} รายการนอกเรดาร์นี้ควรเพิ่มเข้า watch list ของ${businessLabel}?`,
+      };
 
-  const suggestions: BriefSuggestion[] = [
-    {
-      id: "sug-watch-1",
-      title: `เช็กประเด็นเด่น: ${topSignal.title.slice(0, 80)}`,
-      rationale: `พบรายการจาก ${topSignal.sourceLabel} ที่ตรงกับคำค้นของธุรกิจ`,
-      horizon: "now",
-      relatedUrls: [topSignal.url],
-    },
-  ];
+  const suggestions: BriefSuggestion[] = hasRadarHit
+    ? [
+        {
+          id: "sug-watch-1",
+          title: `เช็กประเด็นเด่น: ${topSignal.title.slice(0, 80)}`,
+          rationale: `พบรายการจาก ${topSignal.sourceLabel} ที่ตรงกับคำค้นของธุรกิจ`,
+          horizon: "now",
+          relatedUrls: [topSignal.url],
+        },
+      ]
+    : [
+        {
+          id: "sug-watch-blindspot",
+          title: `ทบทวน ${signals.length} เรื่องนอกเรดาร์ก่อนทิ้ง`,
+          rationale: "ไม่มีรายการตรง persona ชัดเจน อย่าเพิ่งขยับ แค่ดูว่าควรตามหัวข้อไหนต่อ",
+          horizon: "watch",
+          relatedUrls: signals.slice(0, 4).map((s) => s.url),
+        },
+      ];
 
-  const suggestedTodos: SuggestedTodoDraft[] = [
-    {
-      title: `อ่านและสรุปมุมต่อยอดจาก: ${topSignal.title.slice(0, 100)}`,
-      rationale: suggestions[0]!.rationale,
-      priority: "high",
-      evidenceUrls: [topSignal.url],
-    },
-  ];
+  const suggestedTodos: SuggestedTodoDraft[] = hasRadarHit
+    ? [
+        {
+          title: `อ่านและสรุปมุมต่อยอดจาก: ${topSignal.title.slice(0, 100)}`,
+          rationale: suggestions[0]!.rationale,
+          priority: "high",
+          evidenceUrls: [topSignal.url],
+        },
+      ]
+    : [
+        {
+          title: `ดูว่าเรื่องนอกเรดาร์ควรเข้า watch list ไหม: ${topSignal.title.slice(0, 80)}`,
+          rationale: "เรื่องใหม่อาจสำคัญแต่ยังไม่ตรงคำค้นเดิม",
+          priority: "medium",
+          evidenceUrls: [topSignal.url],
+        },
+      ];
 
   return {
     snapshot: {
