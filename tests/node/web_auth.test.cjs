@@ -84,6 +84,7 @@ const config = [
   "NEXT_PUBLIC_SITE_URL",
   "ALLOW_INVITED_USERS",
   "INVITED_EMAILS",
+  "OPEN_ACCESS",
   "WORKSPACES_ENABLED",
   "GOOGLE_LOGIN_ENABLED",
 ];
@@ -107,12 +108,13 @@ function request(url, method = "GET") {
 
 test("verified user skips Supabase in mockup and verifies identity in prod", async () => {
   let variant = "mockup";
+  let openAccess = false;
   let clients = 0;
   let lookups = 0;
   const { getVerifiedUser } = load("apps/web/lib/auth/verified-user.ts", {
     "server-only": {},
     react: { cache: (fn) => fn },
-    "@/lib/variant": { appVariant: () => variant },
+    "@/lib/variant": { appVariant: () => variant, isOpenAccess: () => openAccess },
     "@/lib/supabase/ssr": {
       createSupabaseServerClient: async () => {
         clients += 1;
@@ -141,6 +143,31 @@ test("verified user skips Supabase in mockup and verifies identity in prod", asy
   });
   assert.equal(clients, 1);
   assert.equal(lookups, 1);
+});
+
+test("open access serves every visitor as the shared owner without Supabase", async () => {
+  process.env.APP_VARIANT = "prod";
+  process.env.OPEN_ACCESS = "1";
+  process.env.SUPABASE_USER_ID = "owner-id";
+  let clients = 0;
+  const { getVerifiedUser } = load("apps/web/lib/auth/verified-user.ts", {
+    "server-only": {},
+    react: { cache: (fn) => fn },
+    "@/lib/variant": { appVariant: () => "prod", isOpenAccess: () => true },
+    "@/lib/supabase/ssr": {
+      createSupabaseServerClient: async () => {
+        clients += 1;
+        return { auth: { getUser: async () => ({ data: { user: null } }) } };
+      },
+    },
+  });
+  assert.deepEqual(await getVerifiedUser(), {
+    id: "owner-id",
+    email: "",
+    name: "Open access",
+  });
+  assert.equal(clients, 0);
+  delete process.env.OPEN_ACCESS;
 });
 
 test("mockup password update stops before creating an auth client", async () => {
@@ -234,6 +261,33 @@ test("prod allows the configured owner only and preserves variant boundaries", a
   assert.equal((await proxy(request("https://example.test/join/token"))).status, 307);
   assert.equal((await proxy(request("https://example.test/share/token"))).status, 307);
   assert.equal((await proxy(request("https://example.test/api/export/analysis"))).status, 307);
+});
+
+test("open access lets anonymous visitors through in prod", async () => {
+  process.env.APP_VARIANT = "prod";
+  process.env.OPEN_ACCESS = "1";
+  process.env.SUPABASE_USER_ID = "owner-id";
+  process.env.NEXT_PUBLIC_SUPABASE_URL = "https://example.invalid";
+  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = "test-key";
+  const user = null;
+  const { proxy } = load("apps/web/proxy.ts", {
+    "next/server": { NextResponse: Response },
+    "@supabase/ssr": {
+      createServerClient: () => ({
+        auth: { getUser: async () => ({ data: { user }, error: null }) },
+      }),
+    },
+    "@/lib/auth/next": next,
+    "@/lib/auth/owner": owner,
+    "@/lib/variant-core": variantCore,
+  });
+  assert.equal((await proxy(request("https://example.test/live"))).status, 200);
+  assert.equal((await proxy(request("https://example.test/live/items", "POST"))).status, 200);
+  assert.equal((await proxy(request("https://example.test/api/export", "POST"))).status, 200);
+  assert.equal((await proxy(request("https://example.test/login"))).status, 200);
+  delete process.env.OPEN_ACCESS;
+  assert.equal((await proxy(request("https://example.test/live"))).status, 307);
+  assert.equal((await proxy(request("https://example.test/live/items", "POST"))).status, 401);
 });
 
 test("workspace members pass the gate when workspaces are enabled", async () => {

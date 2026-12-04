@@ -120,7 +120,7 @@ test("prod uses the service-role key", () => {
 test("prod cannot disable workspaces with the env flag", () => {
   const context = withEnv({ WORKSPACES_ENABLED: "0" }, () =>
     load("apps/web/lib/workspaces/context.ts", {
-      "@/lib/variant": { appVariant: () => "prod" },
+      "@/lib/variant": { appVariant: () => "prod", isOpenAccess: () => false },
       "next/headers": { cookies: async () => ({ get: () => undefined }) },
       react: { cache: (fn) => fn },
       "@/lib/auth/verified-user": { getVerifiedUser: async () => ({ id: null }) },
@@ -130,10 +130,24 @@ test("prod cannot disable workspaces with the env flag", () => {
   assert.equal(context.workspacesEnabled(), true);
 });
 
+test("open access disables workspaces in prod", () => {
+  const context = withEnv({ OPEN_ACCESS: "1" }, () =>
+    load("apps/web/lib/workspaces/context.ts", {
+      "@/lib/variant": { appVariant: () => "prod", isOpenAccess: () => true },
+      "next/headers": { cookies: async () => ({ get: () => undefined }) },
+      react: { cache: (fn) => fn },
+      "@/lib/auth/verified-user": { getVerifiedUser: async () => ({ id: "owner-id" }) },
+      "@/lib/workspaces/selection": { WORKSPACE_COOKIE: "workspace", selectMembership: () => null },
+    }),
+  );
+  assert.equal(context.workspacesEnabled(), false);
+});
+
 test("activeWorkspaceId throws in prod when no workspace is available", async () => {
   const scoped = load("apps/web/lib/workspaces/scoped.ts", {
     "@/lib/workspaces/context": {
       getWorkspaceContext: async () => ({ enabled: true, accountId: null, workspace: null }),
+      getOpenWorkspace: async () => null,
       requireWorkspaceId: async () => {
         throw new Error("workspace context missing");
       },
@@ -170,6 +184,7 @@ test("activeWorkspaceId stays null outside prod", async () => {
   const scoped = load("apps/web/lib/workspaces/scoped.ts", {
     "@/lib/workspaces/context": {
       getWorkspaceContext: async () => ({ enabled: false, workspace: null }),
+      getOpenWorkspace: async () => null,
       requireWorkspaceId: async () => {
         throw new Error("should not be called");
       },
@@ -177,4 +192,19 @@ test("activeWorkspaceId stays null outside prod", async () => {
     "@/lib/workspaces/permissions": { can: () => true },
   });
   assert.equal(await scoped.activeWorkspaceId(), null);
+});
+
+test("activeWorkspaceId shares the owner workspace in open access", async () => {
+  const scoped = load("apps/web/lib/workspaces/scoped.ts", {
+    "@/lib/workspaces/context": {
+      getWorkspaceContext: async () => ({ enabled: false, workspace: null }),
+      getOpenWorkspace: async () => ({ workspaceId: "ws-shared", ownerId: "owner-id" }),
+      requireWorkspaceId: async () => {
+        throw new Error("should not be called");
+      },
+    },
+    "@/lib/workspaces/permissions": { can: () => true },
+  });
+  assert.equal(await scoped.activeWorkspaceId(), "ws-shared");
+  assert.deepEqual(await scoped.writeScope(), { workspaceId: "ws-shared", ownerId: "owner-id" });
 });

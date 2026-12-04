@@ -3,7 +3,7 @@ import "server-only";
 import { cache } from "react";
 
 import { createSupabaseServerClient } from "@/lib/supabase/ssr";
-import { appVariant } from "@/lib/variant";
+import { appVariant, isOpenAccess } from "@/lib/variant";
 
 export type VerifiedUser = {
   id: string | null;
@@ -29,6 +29,13 @@ function metadataName(metadata: Record<string, unknown> | undefined, email: stri
  */
 export const getVerifiedUser = cache(async (): Promise<VerifiedUser> => {
   if (appVariant() === "mockup") return EMPTY_USER;
+  // Open access has no sessions: every visitor acts as the shared configured owner,
+  // so all downstream workspace and quota checks keep working unchanged.
+  if (appVariant() === "prod" && isOpenAccess()) {
+    const ownerId = process.env.SUPABASE_USER_ID;
+    if (!ownerId) return EMPTY_USER;
+    return { id: ownerId, email: "", name: "Open access" };
+  }
 
   try {
     const supabase = await createSupabaseServerClient();

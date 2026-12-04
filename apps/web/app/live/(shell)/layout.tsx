@@ -24,7 +24,7 @@ import { getLang } from "@/lib/i18n-server";
 import { MOCK_QUEUE_ACTIVITY, MOCK_RUNNING_JOB } from "@/lib/mock/fixtures";
 import { THEME_COOKIE } from "@/lib/theme";
 import { readToast } from "@/lib/toast";
-import { appVariant, isWritable } from "@/lib/variant";
+import { appVariant, isOpenAccess, isWritable } from "@/lib/variant";
 import { getWorkspaceContext } from "@/lib/workspaces/context";
 import { workspaceSlotState } from "@/lib/workspaces/limits";
 
@@ -144,13 +144,18 @@ export default async function LiveLayout({ children }: { children: ReactNode }) 
               ) : null}
               <GetStartedButton progress={startProgress} />
               <ThemeToggle initiallyDark={(await cookies()).get(THEME_COOKIE)?.value === "dark"} />
-              {variant !== "mockup" && (
+              {variant !== "mockup" && !isOpenAccess() && (
                 <UserMenu
                   mode={variant === "prod" ? "prod" : "public"}
                   name={accountName}
                   email={accountEmail}
                 />
               )}
+              {variant !== "mockup" && isOpenAccess() ? (
+                <span className="workspace-pill">
+                  <T th="เปิดให้ทุกคน" />
+                </span>
+              ) : null}
             </div>
           </header>
           <div className="main-body">

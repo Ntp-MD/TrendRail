@@ -4,7 +4,7 @@ import { cookies } from "next/headers";
 import { cache } from "react";
 
 import { getVerifiedUser } from "@/lib/auth/verified-user";
-import { appVariant } from "@/lib/variant";
+import { appVariant, isOpenAccess } from "@/lib/variant";
 import type { WorkspacePermission } from "@/lib/workspaces/permissions";
 import {
   selectMembership,
@@ -28,9 +28,10 @@ const EMPTY: WorkspaceContext = {
   memberships: [],
 };
 
-/** Workspaces are opt-in until the migration + app code land together. */
+/** Workspaces are opt-in until the migration + app code land together. Open access
+ * serves every visitor as the shared owner, so workspaces stay off there too. */
 export function workspacesEnabled(): boolean {
-  return appVariant() === "prod";
+  return appVariant() === "prod" && !isOpenAccess();
 }
 
 type MembershipRow = {
@@ -68,22 +69,7 @@ export const getWorkspaceContext = cache(async (): Promise<WorkspaceContext> => 
   try {
     const user = await getVerifiedUser();
     if (!user.id) return { enabled: true, accountId: null, workspace: null, memberships: [] };
-
-    // Dynamic import keeps the service-role client out of the module graph when the flag
-    // is off (and out of live/mockup bundles).
-    const { supabaseAdmin } = await import("@/lib/supabase/server");
-    const { data, error } = await supabaseAdmin()
-      .from("workspace_members")
-      .select(
-        "workspace_id,is_owner,status,workspace_roles(name,permissions),workspaces(name,slug,owner_id,deleted_at)",
-      )
-      .eq("user_id", user.id)
-      .eq("status", "active");
-    if (error) return { enabled: true, accountId: user.id, workspace: null, memberships: [] };
-
-    const memberships = ((data ?? []) as unknown as MembershipRow[])
-      .map(toMembership)
-      .filter((membership): membership is WorkspaceMembership => membership !== null);
+    const memberships = await fetchMemberships(user.id);
     const cookieValue = (await cookies()).get(WORKSPACE_COOKIE)?.value ?? null;
     return {
       enabled: true,
@@ -96,6 +82,42 @@ export const getWorkspaceContext = cache(async (): Promise<WorkspaceContext> => 
     return { enabled: true, accountId: null, workspace: null, memberships: [] };
   }
 });
+
+async function fetchMemberships(userId: string): Promise<WorkspaceMembership[]> {
+  // Dynamic import keeps the service-role client out of the module graph when the flag
+  // is off (and out of live/mockup bundles).
+  const { supabaseAdmin } = await import("@/lib/supabase/server");
+  const { data, error } = await supabaseAdmin()
+    .from("workspace_members")
+    .select(
+      "workspace_id,is_owner,status,workspace_roles(name,permissions),workspaces(name,slug,owner_id,deleted_at)",
+    )
+    .eq("user_id", userId)
+    .eq("status", "active");
+  if (error) return [];
+  return ((data ?? []) as unknown as MembershipRow[])
+    .map(toMembership)
+    .filter((membership): membership is WorkspaceMembership => membership !== null);
+}
+
+/**
+ * Shared owner workspace backing open access. The workspace system stays off (no
+ * switcher, invites, or member UI), but data reads and writes still need the owner's
+ * workspace scope, so every visitor shares it. Cached per request. Null when the
+ * owner has no workspace yet — callers fall back to owner-id scope or guest mode.
+ */
+export const getOpenWorkspace = cache(
+  async (): Promise<WorkspaceMembership | null> => {
+    try {
+      const ownerId = process.env.SUPABASE_USER_ID;
+      if (!ownerId || appVariant() !== "prod" || !isOpenAccess()) return null;
+      const memberships = await fetchMemberships(ownerId);
+      return selectMembership(memberships, null);
+    } catch {
+      return null;
+    }
+  },
+);
 
 /**
  * Workspace id for every scoped data query/write. Throws when the flag is on but the

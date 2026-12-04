@@ -1,15 +1,16 @@
 import "server-only";
 
-import { getWorkspaceContext } from "@/lib/workspaces/context";
+import { getOpenWorkspace, getWorkspaceContext } from "@/lib/workspaces/context";
 import { can, type WorkspacePermission } from "@/lib/workspaces/permissions";
 
 /**
  * Workspace id for scoped reads, or null when the feature flag is off (legacy owner mode).
- * Fail closed when the flag is on but the account has no workspace.
+ * Fail closed when the flag is on but the account has no workspace. Open access shares
+ * the owner's workspace so every visitor reads the same scope.
  */
 export async function activeWorkspaceId(): Promise<string | null> {
   const context = await getWorkspaceContext();
-  if (!context.enabled) return null;
+  if (!context.enabled) return (await getOpenWorkspace())?.workspaceId ?? null;
   if (!context.workspace) throw new Error("workspace context missing");
   return context.workspace.workspaceId;
 }
@@ -58,6 +59,9 @@ export async function writeScope(): Promise<WorkspaceWriteScope> {
       ownerId: context.workspace.ownerId,
     };
   }
+  // Open access shares the owner's workspace so reads and writes stay in one scope.
+  const shared = await getOpenWorkspace();
+  if (shared) return { workspaceId: shared.workspaceId, ownerId: shared.ownerId };
   const ownerId = process.env.SUPABASE_USER_ID;
   if (!ownerId) throw new Error("SUPABASE_USER_ID missing");
   return { workspaceId: null, ownerId };

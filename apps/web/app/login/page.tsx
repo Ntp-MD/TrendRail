@@ -14,7 +14,7 @@ import { tr } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n-server";
 import { RELEASE_VERSION } from "@/lib/release";
 import { createSupabaseServerClient } from "@/lib/supabase/ssr";
-import { appVariant } from "@/lib/variant";
+import { appVariant, isOpenAccess } from "@/lib/variant";
 
 import { requestPasswordReset, signInWithGoogle, signInWithPassword } from "./actions";
 
@@ -34,7 +34,7 @@ export default async function LoginPage({
   searchParams: Promise<{ error?: string; next?: string; reset?: string }>;
 }) {
   const variant = appVariant();
-  if (variant !== "prod") redirect(variant === "mockup" ? "/" : "/live");
+  if (variant !== "prod" || isOpenAccess()) redirect(variant === "mockup" ? "/" : "/live");
 
   const { error, next, reset } = await searchParams;
   const cookieStore = await cookies();

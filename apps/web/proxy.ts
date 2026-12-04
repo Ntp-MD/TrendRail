@@ -3,7 +3,7 @@ import { type NextRequest, NextResponse } from "next/server";
 import { canAppAccess } from "@/lib/auth/app-access";
 import { isWorkspaceInvitePath, loginPath } from "@/lib/auth/next";
 import { isStaleSessionError } from "@/lib/auth/session-error";
-import { appVariant } from "@/lib/variant-core";
+import { appVariant, isOpenAccess } from "@/lib/variant-core";
 
 /** Exact machine routes only: no broad prefix exemption for future /api paths. */
 const AGENT_MACHINE_PATHS = new Set([
@@ -158,6 +158,18 @@ async function handleRequest(request: NextRequest, requestId: string) {
     }
     if (request.method !== "GET" && request.method !== "HEAD") {
       return new NextResponse("Read-only live deployment", { status: 403 });
+    }
+    return NextResponse.next();
+  }
+
+  if (app === "prod" && isOpenAccess()) {
+    // No sessions in open mode: every visitor shares the configured owner scope.
+    // Fail fast without it, since all data reads and writes scope to that owner.
+    if (!process.env.SUPABASE_USER_ID) {
+      console.error(
+        JSON.stringify({ level: "error", event: "auth_owner_missing", request_id: requestId }),
+      );
+      return new NextResponse("Authentication is not configured", { status: 503 });
     }
     return NextResponse.next();
   }

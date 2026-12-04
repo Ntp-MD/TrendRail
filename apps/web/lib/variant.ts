@@ -1,9 +1,9 @@
 import "server-only";
 
-import { appVariant } from "./variant-core";
+import { appVariant, isOpenAccess } from "./variant-core";
 
 export type { AppVariant } from "./variant-core";
-export { appVariant };
+export { appVariant, isOpenAccess };
 
 export function isWritable(): boolean {
   return appVariant() === "prod";
