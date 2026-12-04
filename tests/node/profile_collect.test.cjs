@@ -1,5 +1,4 @@
 const assert = require("node:assert/strict");
-const { createHmac } = require("node:crypto");
 const path = require("node:path");
 const test = require("node:test");
 const { loadTsModule } = require("./load-ts.cjs");
@@ -21,9 +20,6 @@ function setup({ keywords = ["Thailand", "*"], sources = ["youtube", "gnews", "t
     },
     "@/lib/supabase/server": { supabaseAdmin: () => ({ from(table) { assert.equal(table, "profiles"); return query; } }) },
     "@/lib/integrations/settings": { getIntegrationSettings: async () => enabled.map((sourceId) => ({ sourceId, enabled: true })) },
-    "@/lib/collect/agent-reach": {
-      collectReachWeb: async () => { calls.push("web"); return { items: ["webpage"], errors: [] }; },
-    },
     "@/lib/collect/sources": {
       collectYoutube: async (_kw, days) => {
         assert.equal(days, 30);
@@ -51,7 +47,7 @@ test("a failed source does not discard successful results, and disabled sources 
   const partial = setup({ fail: true });
   assert.deepEqual(await partial.collectProfile("p", "Thailand"), { added: 1, duplicates: 0, failed: ["youtube"], skipped: ["tiktok"] });
   const disabled = setup({ enabled: [], sources: [] });
-  assert.deepEqual(await disabled.collectProfile("p", "Thailand"), {added: 0, duplicates: 0, failed: [], skipped: ["youtube","gnews","web","google_trends","wikipedia"]});
+  assert.deepEqual(await disabled.collectProfile("p", "Thailand"), {added: 0, duplicates: 0, failed: [], skipped: ["youtube","gnews","google_trends","wikipedia"]});
   assert.equal(disabled.calls.length, 2);
 });
 
@@ -63,146 +59,38 @@ test("missing scope, insufficient permissions or an unsaved keyword never calls 
   }
 });
 
-test("the web adapter signs the exact request bytes and maps the private response", async (t) => {
-  const secret = "fixture-signing-key";
-  const keyName = "SUPABASE_SERVICE_ROLE_KEY";
-  const previous = process.env[keyName];
-  process.env[keyName] = secret;
-  t.after(() => { if (previous === undefined) delete process.env[keyName]; else process.env[keyName] = previous; });
-  const { collectReachYoutube } = loadTsModule(path.join(root,"lib/collect/agent-reach.ts"), {"server-only": {}});
-  t.mock.method(global, "fetch", async (url, init) => {
-    assert.equal(new URL(url).pathname, "/api/reach_youtube");
-    assert.equal(JSON.parse(init.body).keyword, "เที่ยวไทย");
-    const expected = createHmac("sha256", secret).update(`youtube-search:${init.headers["X-Reach-Time"]}:${init.body}`).digest("hex");
-    assert.equal(init.headers["X-Reach-Signature"], expected);
-    assert.equal(JSON.stringify(init).includes(secret), false);
-    return Response.json({ videos: [{id:"1234567890A", title:"Thai travel", views:null}] });
-  });
-  const { items } = await collectReachYoutube("เที่ยวไทย");
-  assert.equal(items[0].url, "https://www.youtube.com/watch?v=1234567890A");
-  assert.equal(items[0].views, null);
-  assert.equal(items[0].source, "youtube");
-});
-
-test("local dev routes collectReachYoutube to validated loopback URLs and Vercel ignores REACH_YOUTUBE_LOCAL_URL", async (t) => {
-  const prevKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  const prevLocal = process.env.REACH_YOUTUBE_LOCAL_URL;
-  const prevVercel = process.env.VERCEL;
-  const prevProdUrl = process.env.VERCEL_PROJECT_PRODUCTION_URL;
-  process.env.SUPABASE_SERVICE_ROLE_KEY = "fixture-signing-key";
-  t.after(() => {
-    for (const [k, v] of [
-      ["SUPABASE_SERVICE_ROLE_KEY", prevKey],
-      ["REACH_YOUTUBE_LOCAL_URL", prevLocal],
-      ["VERCEL", prevVercel],
-      ["VERCEL_PROJECT_PRODUCTION_URL", prevProdUrl],
-    ]) {
-      if (v === undefined) delete process.env[k];
-      else process.env[k] = v;
-    }
-  });
-  const { collectReachYoutube } = loadTsModule(path.join(root, "lib/collect/agent-reach.ts"), {
-    "server-only": {},
-  });
-
-  delete process.env.VERCEL;
-  process.env.REACH_YOUTUBE_LOCAL_URL = "http://127.0.0.1:3002/api/reach_youtube";
-  const fetched = [];
-  t.mock.method(global, "fetch", async (url) => {
-    fetched.push(url);
-    return Response.json({ videos: [] });
-  });
-  await collectReachYoutube("python");
-  assert.equal(fetched[0], "http://127.0.0.1:3002/api/reach_youtube");
-
-  for (const bad of [
-    "http://evil.example/api/reach_youtube",
-    "https://127.0.0.1:3002/api/reach_youtube",
-    "http://127.0.0.1:3002/other",
-    "http://user:pass@127.0.0.1:3002/api/reach_youtube",
-    "not-a-url",
-  ]) {
-    process.env.REACH_YOUTUBE_LOCAL_URL = bad;
-    await assert.rejects(collectReachYoutube("python"), /Invalid local function URL/);
-  }
-
-  process.env.VERCEL = "1";
-  process.env.VERCEL_PROJECT_PRODUCTION_URL = "trendrail.vercel.app";
-  process.env.REACH_YOUTUBE_LOCAL_URL = "http://127.0.0.1:3002/api/reach_youtube";
-  await collectReachYoutube("python");
-  assert.equal(fetched[1], "https://trendrail.vercel.app/api/reach_youtube");
-});
-
-test("collectProfile runs web, google_trends, and wikipedia, and wildcard * skips non-ranked sources", async () => {
+test("collectProfile runs google_trends and wikipedia, and wildcard * skips non-ranked sources", async () => {
   const full = setup({
-    sources: ["web", "google_trends", "wikipedia"],
-    enabled: ["web", "google_trends", "wikipedia"],
+    sources: ["google_trends", "wikipedia"],
+    enabled: ["google_trends", "wikipedia"],
   });
   assert.deepEqual(await full.collectProfile("p", "Thailand"), {
-    added: 3,
+    added: 2,
     duplicates: 0,
     failed: [],
     skipped: [],
   });
   assert.deepEqual(full.calls.slice(2), [
-    "web",
     "google_trends",
     "wikipedia",
-    [["webpage", "trend", "wiki"], "Thailand", "workspace-a", "owner"],
+    [["trend", "wiki"], "Thailand", "workspace-a", "owner"],
   ]);
 
   const wildcard = setup({
-    sources: ["youtube", "gnews", "web", "google_trends", "wikipedia"],
-    enabled: ["youtube", "gnews", "web", "google_trends", "wikipedia"],
+    sources: ["youtube", "gnews", "google_trends", "wikipedia"],
+    enabled: ["youtube", "gnews", "google_trends", "wikipedia"],
   });
   assert.deepEqual(await wildcard.collectProfile("p", "*"), {
     added: 2,
     duplicates: 0,
     failed: [],
-    skipped: ["youtube", "gnews", "web"],
+    skipped: ["youtube", "gnews"],
   });
   assert.deepEqual(wildcard.calls.slice(2), [
     "google_trends",
     "wikipedia",
     [["trend", "wiki"], "*", "workspace-a", "owner"],
   ]);
-});
-
-test("collectReachWeb signs web-search payload with X-Reach-Channel and maps items", async (t) => {
-  const secret = "fixture-signing-key";
-  const prevKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  process.env.SUPABASE_SERVICE_ROLE_KEY = secret;
-  t.after(() => {
-    if (prevKey === undefined) delete process.env.SUPABASE_SERVICE_ROLE_KEY;
-    else process.env.SUPABASE_SERVICE_ROLE_KEY = prevKey;
-  });
-  const { collectReachWeb } = loadTsModule(path.join(root, "lib/collect/agent-reach.ts"), {
-    "server-only": {},
-  });
-  t.mock.method(global, "fetch", async (_url, init) => {
-    assert.equal(init.headers["X-Reach-Channel"], "web");
-    const expected = createHmac("sha256", secret)
-      .update(`web-search:${init.headers["X-Reach-Time"]}:${init.body}`)
-      .digest("hex");
-    assert.equal(init.headers["X-Reach-Signature"], expected);
-    return Response.json({
-      items: [
-        {
-          url: "https://example.com/travel",
-          title: "Thai Travel Guide",
-          body: "Highlights from Bangkok",
-          author: "Travel Blog",
-          published: "2026-11-20T00:00:00Z",
-        },
-      ],
-    });
-  });
-  const { items } = await collectReachWeb("เที่ยวไทย");
-  assert.equal(items.length, 1);
-  assert.equal(items[0].source, "web");
-  assert.equal(items[0].url, "https://example.com/travel");
-  assert.equal(items[0].channel_url, "https://example.com");
-  assert.equal(items[0].published, "2026-11-20T00:00:00.000Z");
 });
 
 test("collectGoogleTrends and collectWikipedia parse feeds, decode entities, and filter by keyword or *", async (t) => {

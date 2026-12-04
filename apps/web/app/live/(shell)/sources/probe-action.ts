@@ -2,7 +2,6 @@
 
 import "server-only";
 import { revalidatePath } from "next/cache";
-import { collectReachWeb } from "@/lib/collect/agent-reach";
 import {
   collectGnews,
   collectGoogleTrends,
@@ -26,7 +25,7 @@ export type SourceProbeResult = {
   skipped: string[];
 };
 
-const PROBEABLE_SOURCES = ["youtube", "gnews", "web", "google_trends", "wikipedia"] as const;
+const PROBEABLE_SOURCES = ["youtube", "gnews", "google_trends", "wikipedia"] as const;
 type ProbeableSource = (typeof PROBEABLE_SOURCES)[number];
 
 const PROBE_RUNNERS: Record<
@@ -34,7 +33,6 @@ const PROBE_RUNNERS: Record<
   () => Promise<{ items: unknown[]; errors: string[] }>
 > = {
   youtube: () => collectYoutube("news", 7),
-  web: () => collectReachWeb("news"),
   gnews: () => collectGnews("news", 7),
   google_trends: () => collectGoogleTrends("*"),
   wikipedia: () => collectWikipedia("*"),

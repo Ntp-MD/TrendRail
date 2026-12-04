@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { delimiter, join } from "node:path";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { makeDevEnv } from "./dev-env.mjs";
 
@@ -65,57 +65,9 @@ function start(port, env) {
 process.on("SIGINT", () => stop(130, "SIGINT"));
 process.on("SIGTERM", () => stop(143));
 
-/** Locate the Vercel-built Python 3.13 runtime and site-packages for local reach_youtube. */
-function resolveReachPython() {
-  const script = join(web, "api", "reach_youtube.py");
-  const venvDir = join(web, ".vercel", "python", ".venv");
-  const cfgPath = join(venvDir, "pyvenv.cfg");
-  if (!existsSync(script) || !existsSync(cfgPath)) return null;
-  const home = readFileSync(cfgPath, "utf8").match(/^\s*home\s*=\s*(.+)$/m)?.[1]?.trim();
-  if (!home) return null;
-  if (process.platform === "win32") {
-    const pythonBin = join(home, "python.exe");
-    const sitePackages = join(venvDir, "Lib", "site-packages");
-    return existsSync(pythonBin) && existsSync(sitePackages)
-      ? { pythonBin, sitePackages, script }
-      : null;
-  }
-  const venvBin = join(venvDir, "bin", "python");
-  const pythonBin = existsSync(venvBin) ? venvBin : join(home, "python3");
-  const libDir = join(venvDir, "lib");
-  const pyDir = existsSync(libDir)
-    ? readdirSync(libDir).find((entry) => entry.startsWith("python"))
-    : undefined;
-  const sitePackages = pyDir ? join(libDir, pyDir, "site-packages") : "";
-  return existsSync(pythonBin) && sitePackages && existsSync(sitePackages)
-    ? { pythonBin, sitePackages, script }
-    : null;
-}
-
 function startProd(port) {
   const env = makeDevEnv("prod", process.env, [readFileSync(prodEnvFile, "utf8")]);
   env.NEXT_PUBLIC_SITE_URL = `http://localhost:${port}`;
-  if (!env.REACH_YOUTUBE_LOCAL_URL) {
-    const reach = resolveReachPython();
-    if (reach) {
-      const reachPort = Number(env.REACH_YOUTUBE_PORT || (port === 3000 ? 3002 : port + 1));
-      const child = spawn(reach.pythonBin, [reach.script, String(reachPort)], {
-        cwd: root,
-        env: {
-          ...env,
-          PYTHONPATH: [reach.sitePackages, env.PYTHONPATH].filter(Boolean).join(delimiter),
-        },
-        stdio: "inherit",
-      });
-      children.push(child);
-      child.on("error", (error) => {
-        console.error(`Could not start reach_youtube: ${error.message}`);
-        stop(1);
-      });
-      child.on("exit", (code) => stop(code ?? 1));
-      env.REACH_YOUTUBE_LOCAL_URL = `http://127.0.0.1:${reachPort}/api/reach_youtube`;
-    }
-  }
   start(port, env);
 }
 

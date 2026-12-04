@@ -4,7 +4,6 @@ import { isInlineSource } from "@/lib/data/sources";
 import { logEvent } from "@/lib/log-event";
 import { supabaseAdmin } from "@/lib/supabase/server";
 
-import { collectReachWeb } from "./agent-reach";
 import { mergeItems } from "./merge";
 import {
   type CollectedItem,
@@ -204,7 +203,7 @@ export async function runInlineFetch(scope: InlineFetchScope): Promise<void> {
             source === "gnews"
               ? await collectGnews(entry.keyword, scope.maxAgeDays)
               : source === "web"
-                ? await collectReachWeb(entry.keyword)
+                ? { items: [], errors: ["web: source removed"] }
                 : source === "google_trends"
                   ? await collectGoogleTrends(entry.keyword)
                   : source === "wikipedia"

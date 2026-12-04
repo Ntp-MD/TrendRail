@@ -5,7 +5,7 @@ export const MARKET_RUN_MAX_CALLS = 6;
 export const MARKET_QUESTION_MAX_CALLS = 2;
 
 export type MarketQuestionKind = "discovery" | "sector" | "competitor";
-export type MarketSource = "web" | "gnews";
+export type MarketSource = "gnews";
 export type MarketDecision =
   | "same-customers"
   | "requested-topic"
@@ -85,14 +85,12 @@ export function buildMarketPlan(input: {
   const [offer, buyers, area] = topicParts;
   const searchMarket = (scopedTopic ? area : "") || market;
   const thaiMarket = THAI_MARKET.test(searchMarket);
-  const hasWeb = input.enabled.has("web");
   const hasGnews = input.enabled.has("gnews");
   const gaps: string[] = [];
   const questions: MarketQuestion[] = [];
   const seen = new Set<string>();
 
-  const webOrThaiNews = (): MarketSource[] => {
-    if (hasWeb) return ["web"];
+  const thaiNews = (): MarketSource[] => {
     if (hasGnews && thaiMarket) return ["gnews"];
     return [];
   };
@@ -121,7 +119,7 @@ export function buildMarketPlan(input: {
   if (!products && !audience && !market && !publicTopic) {
     gaps.push("profile-incomplete");
   }
-  if (!hasWeb && !hasGnews) gaps.push("no-source");
+  if (!hasGnews) gaps.push("no-source");
   if (hasGnews && !searchMarket) gaps.push("market-unknown");
   if (hasGnews && searchMarket && !thaiMarket) gaps.push("market-not-thai");
 
@@ -148,7 +146,7 @@ export function buildMarketPlan(input: {
   add(
     "discovery",
     discovery,
-    webOrThaiNews(),
+    thaiNews(),
     publicTopic ? "requested-topic" : "same-customers",
     "recent-offer",
   );
@@ -157,16 +155,13 @@ export function buildMarketPlan(input: {
   add(
     "sector",
     sector,
-    [
-      ...(hasGnews && thaiMarket ? (["gnews"] as const) : []),
-      ...(hasWeb ? (["web"] as const) : []),
-    ],
+    [...(hasGnews && thaiMarket ? (["gnews"] as const) : [])],
     "market-direction",
     "dated-change",
   );
 
   for (const competitor of confirmed.slice(0, 2)) {
-    add("competitor", competitor.name, webOrThaiNews(), "competitor-change", "competitor-change");
+    add("competitor", competitor.name, thaiNews(), "competitor-change", "competitor-change");
   }
 
   if (!questions.length) gaps.push("no-question");

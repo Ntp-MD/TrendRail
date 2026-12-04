@@ -23,7 +23,7 @@ test("the Overview action builds a public plan, persists it, and replays one run
     goals: "secret margin target",
     market: "Thailand",
   };
-  let enabledSources = ["web"];
+  let enabledSources = ["gnews"];
   const competitor = {
     id: "c1",
     workspaceId: "own",
@@ -41,7 +41,7 @@ test("the Overview action builds a public plan, persists it, and replays one run
     title: "Hotel notice",
     body: "Refill packaging",
     published: "2026-11-20",
-    source: "web",
+    source: "gnews",
     author: "Hotel",
   };
   const runStore = {
@@ -78,13 +78,10 @@ test("the Overview action builds a public plan, persists it, and replays one run
             ? { status: "ok", value: currentProfile }
             : { status: "empty" },
     },
-    "@/lib/collect/agent-reach": { collectReachWeb: async (query) => {
-      queries.push(query);
-      return { items: [item], errors: [] };
-    } },
     "@/lib/collect/sources": { collectGnews: async (query) => {
-      queries.push(`gnews:${query}`);
-      return { items: [], errors: gnewsError ? ["HTTP 500"] : [] };
+      queries.push(query);
+      if (gnewsError) return { items: [], errors: ["HTTP 500"] };
+      return { items: [item], errors: [] };
     } },
     "@/lib/data/competitors": {
       readCompetitorsResult: async () =>
@@ -115,7 +112,6 @@ test("the Overview action builds a public plan, persists it, and replays one run
   ]);
   assert.equal(queries.some((query) => query.includes("secret")), false);
   assert.equal(result.findings.length, 1);
-  assert.equal(result.comparison.baseline, true);
   assert.equal(finishes, 1);
   assert.equal(previousReads, 1);
 
@@ -183,7 +179,7 @@ test("the Overview action builds a public plan, persists it, and replays one run
     market: "Thailand",
   };
   profileStatus = "error";
-  enabledSources = ["web"];
+  enabledSources = ["gnews"];
   await assert.rejects(action.checkMarketSources("own", "", "request-key-0000000007"));
   assert.equal(begins, 3);
   assert.equal(queries.length, 9);
@@ -202,18 +198,18 @@ test("the Overview action builds a public plan, persists it, and replays one run
   ]);
 
   competitorStatus = "ok";
-  enabledSources = ["web", "gnews"];
+  enabledSources = ["gnews"];
   gnewsError = true;
   const beforeQueries = queries.length;
   const partial = await action.checkMarketSources("own", "", "request-key-0000000009");
   assert.equal(partial.status, "failed");
-  assert.equal(partial.findings.length, 1);
+  assert.equal(partial.findings.length, 0);
   assert.ok(partial.gaps.includes("source-failed:gnews"));
   assert.equal(finishStatuses.at(-1), "failed");
-  assert.equal(queries.length, beforeQueries + 4);
+  assert.equal(queries.length, beforeQueries + 3);
 
   gnewsError = false;
-  enabledSources = ["web"];
+  enabledSources = ["gnews"];
   finishError = true;
   const beforeSaveQueries = queries.length;
   const beforeSaveCalls = finishCalls;
@@ -229,10 +225,15 @@ test("the Overview action builds a public plan, persists it, and replays one run
   item.body = "สำหรับ SME ในประเทศไทย";
   for (const [index, topic] of ["Google Ads | SME | ประเทศไทย", "Google Ads"].entries()) {
     const brief = await action.checkMarketSources("own", topic, `discovery-offer-key-${index}`);
-    assert.equal(brief.status, "empty");
-    assert.deepEqual(brief.findings, []);
-    const discovery = brief.plan.questions.find((question) => question.kind === "discovery");
-    assert.equal(brief.attempts.filter((attempt) => attempt.questionId === discovery.id).length, 1);
+    if (index === 0) {
+      assert.equal(brief.status, "empty");
+      assert.deepEqual(brief.findings, []);
+      const discovery = brief.plan.questions.find((question) => question.kind === "discovery");
+      assert.equal(brief.attempts.filter((attempt) => attempt.questionId === discovery.id).length, 1);
+    } else {
+      assert.equal(brief.status, "disabled");
+      assert.deepEqual(brief.findings, []);
+    }
   }
 });
 const { marketEvidence, checkMarketQuestion } = loadTsModule(path.resolve("apps/web/lib/analysis/market-brief.ts"));
@@ -254,7 +255,7 @@ test("market evidence keeps product sizes and merges tracking-only copies", () =
 test("routing respects cached evidence, provider settings, market and permission", async () => {
   const calls = [];
   const input = {
-    publicSubject: "Bay Hotel", thaiMarket: false, enabled: new Set(["web", "gnews"]),
+    publicSubject: "Bay Hotel", thaiMarket: true, enabled: new Set(["gnews"]),
     authorize: async () => {}, recentEvidence: [], sufficient: false,
     search: async (source, query) => { calls.push([source, query]); return []; },
   };
@@ -263,5 +264,5 @@ test("routing respects cached evidence, provider settings, market and permission
   await assert.rejects(checkMarketQuestion({ ...input, authorize: async () => { throw Error("denied"); } }));
   assert.deepEqual(calls, []);
   await checkMarketQuestion(input);
-  assert.deepEqual(calls, [["web", "Bay Hotel"]]);
+  assert.deepEqual(calls, [["gnews", "Bay Hotel"]]);
 });

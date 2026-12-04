@@ -23,14 +23,14 @@ test("the packaging supplier gets public discovery, sector and competitor questi
   const plan = planner.buildMarketPlan({
     profile: supplier,
     competitors,
-    enabled: new Set(["web", "gnews"]),
+    enabled: new Set(["gnews"]),
   });
   const queries = plan.questions.map((question) => question.query);
   assert.equal(plan.questions.length, 4);
   assert.equal(queries[0], "refill packaging hotels thailand");
   assert.equal(plan.questions[0].kind, "discovery");
-  assert.deepEqual(plan.questions[0].sources, ["web"]);
-  assert.deepEqual(plan.questions[1].sources, ["gnews", "web"]);
+  assert.deepEqual(plan.questions[0].sources, ["gnews"]);
+  assert.deepEqual(plan.questions[1].sources, ["gnews"]);
   assert.equal(queries.includes("bay hotel supplies"), true);
   assert.equal(queries.includes("siam packaging"), true);
   assert.match(plan.scopeKey, /^[0-9a-f]{8}$/);
@@ -40,13 +40,13 @@ test("goals never enter an outbound query but change the scope key", () => {
   const plan = planner.buildMarketPlan({
     profile: supplier,
     competitors: [],
-    enabled: new Set(["web"]),
+    enabled: new Set(["gnews"]),
   });
   assert.equal(plan.questions.some((question) => question.query.includes("repeat orders")), false);
   const changed = planner.buildMarketPlan({
     profile: { ...supplier, goals: "open a second warehouse" },
     competitors: [],
-    enabled: new Set(["web"]),
+    enabled: new Set(["gnews"]),
   });
   assert.notEqual(plan.scopeKey, changed.scopeKey);
 });
@@ -55,7 +55,7 @@ test("first-run discovery sends offer, buyer and market but keeps the owner's si
   const plan = planner.buildMarketPlan({
     profile: null,
     competitors: [],
-    enabled: new Set(["web", "gnews"]),
+    enabled: new Set(["gnews"]),
     publicTopic: "Google Ads | SME | ประเทศไทย | itopplus.com",
   });
   assert.equal(plan.questions[0].query, "ผู้ขายหรือผู้ให้บริการ google ads สำหรับ sme ในประเทศไทย");
@@ -70,12 +70,12 @@ test("a local service produces a different public discovery query", () => {
       products: "same-day dental appointments",
       audience: "office workers",
       goals: "fill weekday slots",
-      market: "Bangkok",
+      market: "Thailand",
     },
     competitors: [],
-    enabled: new Set(["web"]),
+    enabled: new Set(["gnews"]),
   });
-  assert.equal(service.questions[0].query, "same-day dental appointments office workers bangkok");
+  assert.equal(service.questions[0].query, "same-day dental appointments office workers thailand");
 });
 
 test("Google News stays off when the market is unknown or outside Thailand", () => {
@@ -101,7 +101,7 @@ test("a missing profile and disabled sources report gaps instead of guessing", (
   const empty = planner.buildMarketPlan({
     profile: null,
     competitors: [],
-    enabled: new Set(["web"]),
+    enabled: new Set(["gnews"]),
   });
   assert.equal(empty.questions.length, 0);
   assert.ok(empty.gaps.includes("profile-incomplete"));
@@ -123,7 +123,7 @@ test("five confirmed competitors still fit the four-question cap", () => {
       name: `Competitor ${index + 1}`,
       confirmed: true,
     })),
-    enabled: new Set(["web"]),
+    enabled: new Set(["gnews"]),
   });
   assert.equal(plan.questions.length, planner.MARKET_MAX_QUESTIONS);
   assert.equal(plan.questions.filter((question) => question.kind === "competitor").length, 2);

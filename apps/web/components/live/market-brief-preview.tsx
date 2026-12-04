@@ -357,7 +357,7 @@ export function MarketBriefPreview({ th }: { th: boolean }) {
                 </blockquote>
                 <div className="monitor-meta">
                   <span>
-                    {label("แหล่งที่มา", "Source")}: {sourceLabel("web")}
+                    {label("แหล่งที่มา", "Source")}: {sourceLabel("gnews")}
                   </span>
                   <span>
                     {label("ลิงก์ต้นทาง", "Source URL")}: <code>{fixture.competitor.menuUrl}</code>

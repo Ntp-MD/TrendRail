@@ -2,7 +2,6 @@
 
 import { revalidatePath } from "next/cache";
 import { readBusinessProfileResult } from "@/lib/ai/store";
-import { collectReachWeb } from "@/lib/collect/agent-reach";
 import { collectGnews } from "@/lib/collect/sources";
 import { readCompetitorsResult } from "@/lib/data/competitors";
 import {
@@ -14,7 +13,6 @@ import {
 import { getIntegrationSettings } from "@/lib/integrations/settings";
 import { assertWritable } from "@/lib/variant";
 import { activeWorkspaceId, requireWorkspacePermission } from "@/lib/workspaces/scoped";
-import { corroborateMarketDiscovery } from "./market-candidates";
 import { compareMarketRuns } from "./market-compare";
 import { buildMarketPlan, marketTopicParts } from "./market-plan";
 import { type MarketEvidence, runMarketPlan } from "./market-run";
@@ -126,9 +124,8 @@ export async function checkMarketSources(
           corroboration: finding.corroboration,
         }))
       : [];
-    const search = async (source: "web" | "gnews", query: string): Promise<MarketEvidence[]> => {
-      const batch =
-        source === "gnews" ? await collectGnews(query, 30) : await collectReachWeb(query);
+    const search = async (_source: "gnews", query: string): Promise<MarketEvidence[]> => {
+      const batch = await collectGnews(query, 30);
       if (batch.errors.length) throw new Error(batch.errors.join(", "));
       const observedAt = new Date().toISOString();
       return batch.items.map(({ url, title, body, published, source, author }) => ({
@@ -158,23 +155,7 @@ export async function checkMarketSources(
       search,
     });
     const hadFailure = baseRun.attempts.some((attempt) => attempt.outcome === "failed");
-    const run =
-      enabled.has("web") && competitorRecords.status !== "error"
-        ? await corroborateMarketDiscovery({
-            plan,
-            run: baseRun,
-            profile,
-            topic: publicTopic,
-            knownUrls:
-              competitorRecords.status === "ok"
-                ? competitorRecords.value
-                    .filter((record) => record.workspaceId === workspace)
-                    .flatMap((record) => record.urls)
-                : [],
-            authorize,
-            search: (query) => search("web", query),
-          })
-        : baseRun;
+    const run = baseRun;
     const status = hadFailure
       ? "failed"
       : run.findings.length

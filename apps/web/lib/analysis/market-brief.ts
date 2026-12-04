@@ -10,14 +10,14 @@ export async function checkMarketQuestion(input: {
   recentEvidence: Evidence[];
   sufficient: boolean;
   authorize: () => Promise<void>;
-  search: (source: "web" | "gnews", query: string) => Promise<Evidence[]>;
+  search: (source: "gnews", query: string) => Promise<Evidence[]>;
 }) {
   await input.authorize();
   const evidence = [...input.recentEvidence];
   const attempts: { source: string; outcome: "found" | "empty" | "failed" }[] = [];
   const query = input.publicSubject.trim();
   if (!input.sufficient && query && query.length <= 256) {
-    for (const source of ["web", "gnews"] as const) {
+    for (const source of ["gnews"] as const) {
       if (!input.enabled.has(source) || (source === "gnews" && !input.thaiMarket)) continue;
       await input.authorize();
       try {

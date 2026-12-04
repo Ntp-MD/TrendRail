@@ -1,7 +1,6 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { collectReachWeb } from "@/lib/collect/agent-reach";
 import { mergeItems } from "@/lib/collect/merge";
 import {
   collectGnews,
@@ -42,7 +41,7 @@ export async function collectProfile(id: string, keyword: string): Promise<Profi
   ]);
   if (error || !Array.isArray(data?.keywords) || !data.keywords.includes(keyword))
     throw new Error("Profile keyword unavailable");
-  const supported = ["youtube", "gnews", "web", "google_trends", "wikipedia"] as const;
+  const supported = ["youtube", "gnews", "google_trends", "wikipedia"] as const;
   const ranked = new Set<string>(["google_trends", "wikipedia"]);
   const requested: string[] =
     data.sources == null || (Array.isArray(data.sources) && !data.sources.length)
@@ -67,13 +66,11 @@ export async function collectProfile(id: string, keyword: string): Promise<Profi
         const batch =
           source === "youtube"
             ? await collectYoutube(keyword, 30)
-            : source === "web"
-              ? await collectReachWeb(keyword)
-              : source === "gnews"
-                ? await collectGnews(keyword, 30)
-                : source === "google_trends"
-                  ? await collectGoogleTrends(keyword)
-                  : await collectWikipedia(keyword);
+            : source === "gnews"
+              ? await collectGnews(keyword, 30)
+              : source === "google_trends"
+                ? await collectGoogleTrends(keyword)
+                : await collectWikipedia(keyword);
         if (batch.errors.length) throw new Error(batch.errors.join(", "));
         return batch.items;
       } catch (error) {

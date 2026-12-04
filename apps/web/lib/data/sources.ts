@@ -119,13 +119,12 @@ export const SOURCE_ROADMAP: RoadmapSource[] = [
   {
     id: "web",
     name: "Web search",
-    status: "fetch",
+    status: "removed",
     platform: "news",
-    note: "Search Now + Collect · Agent Reach (Exa)",
+    note: "Removed 2026-12-04: Agent Reach endpoint deleted",
     req: "none",
-    runMode: "inline",
+    runMode: "collector",
     setup: "none",
-    detail: "ค้นหาหน้าเว็บที่เกี่ยวข้อง",
   },
   {
     id: "tiktok",

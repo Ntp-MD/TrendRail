@@ -16,7 +16,7 @@ import type { CollectedItem } from "./sources";
  */
 
 // Same title = same content for organic sources; ads may reuse copy so they skip title dedup.
-const ORGANIC_SOURCES = new Set(["youtube", "gnews", "web", "google_trends", "wikipedia", "tiktok"]);
+const ORGANIC_SOURCES = new Set(["youtube", "gnews", "google_trends", "wikipedia", "tiktok"]);
 
 export type MergeResult = { added: number; duplicates: number; errors: string[] };
 

@@ -83,11 +83,11 @@ test("enabled no-setup sources appear in the picker", () => {
   assert.equal(row("ttads").setup, "none");
   assert.equal(row("youtube").runMode, "inline");
   assert.equal(row("gnews").runMode, "inline");
-  assert.equal(row("web").runMode, "inline");
+  assert.equal(row("web").runMode, "collector");
   assert.equal(row("google_trends").runMode, "inline");
   assert.equal(row("wikipedia").runMode, "inline");
   assert.equal(row("ttads").runMode, "playwright");
-  assert.deepEqual(keys, ["youtube", "gnews", "web", "ttads", "google_trends", "wikipedia"]);
+  assert.deepEqual(keys, ["youtube", "gnews", "ttads", "google_trends", "wikipedia"]);
 });
 
 test("session-gated Playwright sources need a connection", () => {
@@ -116,7 +116,7 @@ test("a connected session source enters the picker", () => {
   const { api } = loadConnections("prod");
   assert.deepEqual(
     api.pickerSources({ tiktok: "connected" }, enabledFetch).map((source) => source.key),
-    ["youtube", "gnews", "web", "tiktok", "ttads", "google_trends", "wikipedia"],
+    ["youtube", "gnews", "tiktok", "ttads", "google_trends", "wikipedia"],
   );
   const unconnected = api
     .pickerSources({ tiktok: "needs_setup" }, enabledFetch)
@@ -127,14 +127,13 @@ test("a connected session source enters the picker", () => {
 test("FETCH_SOURCES keeps its existing picker fields", () => {
   assert.deepEqual(
     sources.FETCH_SOURCES.map((source) => source.key),
-    ["youtube", "gnews", "web", "tiktok", "fbads", "ttads", "google_trends", "wikipedia"],
+    ["youtube", "gnews", "tiktok", "fbads", "ttads", "google_trends", "wikipedia"],
   );
   assert.deepEqual(
     sources.FETCH_SOURCES.map((source) => [source.label, source.detail]),
     [
       ["YouTube", "ค้นหาวิดีโอด้วยคำค้น"],
       ["Google News", "ค้นหาข่าวด้วยคำค้น"],
-      ["Web search", "ค้นหาหน้าเว็บที่เกี่ยวข้อง"],
       ["TikTok", "ค้นหาคลิปด้วยคำค้น"],
       ["FB Ads", "ค้นหาโฆษณาในคลังโฆษณา Facebook"],
       ["TikTok Ads", "ค้นหาโฆษณาบน TikTok"],

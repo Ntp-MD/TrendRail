@@ -132,31 +132,12 @@ export function toRailWebSources(
 
 export type PublicSearchResult = { status: "ok"; sources: RailWebSource[] } | { status: "error" };
 
-/** Calls the existing signed Agent Reach web path directly: no job, no stored results. */
+/** Web search was removed with Agent Reach: always fail closed, no job, no stored results. */
 export async function searchPublicWeb(
-  query: string,
-  options: { timeoutMs?: number; now?: Date; signal?: AbortSignal } = {},
+  _query: string,
+  _options: { timeoutMs?: number; now?: Date; signal?: AbortSignal } = {},
 ): Promise<PublicSearchResult> {
-  const timeoutMs = options.timeoutMs ?? RAIL_WEB_TIMEOUT_MS;
-  const checkedAt = (options.now ?? new Date()).toISOString();
-  if (options.signal?.aborted) return { status: "error" };
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  try {
-    const { collectReachWeb } = await import("@/lib/collect/agent-reach");
-    const search = collectReachWeb(query, timeoutMs, options.signal);
-    const timeout = new Promise<never>((_, reject) => {
-      timer = setTimeout(() => reject(new Error("rail web search timed out")), timeoutMs);
-    });
-    const result = (await Promise.race([search, timeout])) as {
-      items: ReadonlyArray<{ url: string; title: string; published?: string; body?: string }>;
-    };
-    if (options.signal?.aborted) return { status: "error" };
-    return { status: "ok", sources: toRailWebSources(result.items, checkedAt) };
-  } catch {
-    return { status: "error" };
-  } finally {
-    if (timer) clearTimeout(timer);
-  }
+  return { status: "error" };
 }
 
 export type RailIntent = {

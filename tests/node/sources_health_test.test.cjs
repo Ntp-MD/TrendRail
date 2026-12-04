@@ -44,7 +44,7 @@ const { renderToStaticMarkup } = require("react-dom/server");
 const i18n = loadTsx(path.join(WEB, "lib/i18n.ts"));
 
 function setupProbe({
-  enabled = ["youtube", "gnews", "web", "google_trends", "wikipedia", "tiktok"],
+  enabled = ["youtube", "gnews", "google_trends", "wikipedia", "tiktok"],
   writableError = false,
   roleDenied = false,
   workspaceId = "workspace-a",
@@ -80,14 +80,6 @@ function setupProbe({
         return enabled.map((sourceId) => ({ sourceId, enabled: true, keyHint: null }));
       },
     },
-    "@/lib/collect/agent-reach": {
-      async collectReachWeb(kw) {
-        collectorCalls.push(["web", kw]);
-        if (throwSources.includes("web")) throw new Error(`HTTP 502 ${"x".repeat(400)}`);
-        if (errorSources.web) return { items: [], errors: [errorSources.web] };
-        return { items: Array(10).fill({}), errors: [] };
-      },
-    },
     "@/lib/collect/sources": {
       async collectYoutube(kw, days) {
         collectorCalls.push(["youtube", kw, days]);
@@ -103,7 +95,7 @@ function setupProbe({
       },
       async collectGoogleTrends(kw) {
         collectorCalls.push(["google_trends", kw]);
-        if (throwSources.includes("google_trends")) throw new Error("trends down");
+        if (throwSources.includes("google_trends")) throw new Error(`trends down ${"x".repeat(400)}`);
         if (errorSources.google_trends) return { items: [], errors: [errorSources.google_trends] };
         return { items: Array(20).fill({}), errors: [] };
       },
@@ -142,7 +134,6 @@ test("testEnabledSources probes enabled web sources read-only, writes source_sta
     [
       ["youtube", true, 12, null],
       ["gnews", true, 8, null],
-      ["web", true, 10, null],
       ["google_trends", true, 20, null],
       ["wikipedia", true, 15, null],
     ],
@@ -151,14 +142,13 @@ test("testEnabledSources probes enabled web sources read-only, writes source_sta
   assert.deepEqual(collectorCalls, [
     ["youtube", "news", 7],
     ["gnews", "news", 7],
-    ["web", "news"],
     ["google_trends", "*"],
     ["wikipedia", "*"],
   ]);
   assert.deepEqual(tables, ["source_status"]);
   assert.equal(upserts.length, 1);
   assert.deepEqual(upserts[0].options, { onConflict: "workspace_id,source" });
-  assert.equal(upserts[0].rows.length, 5);
+  assert.equal(upserts[0].rows.length, 4);
   for (const row of upserts[0].rows) {
     assert.equal(row.user_id, "owner-1");
     assert.equal(row.workspace_id, "workspace-a");
@@ -170,8 +160,8 @@ test("testEnabledSources probes enabled web sources read-only, writes source_sta
 
 test("testEnabledSources records partial failures with truncated errors without blocking healthy sources", async () => {
   const { testEnabledSources, upserts, revalidated } = setupProbe({
-    enabled: ["youtube", "web", "gnews"],
-    throwSources: ["web"],
+    enabled: ["youtube", "google_trends", "gnews"],
+    throwSources: ["google_trends"],
     errorSources: { gnews: "gnews: HTTP 503" },
   });
   const result = await testEnabledSources();
@@ -183,7 +173,7 @@ test("testEnabledSources records partial failures with truncated errors without 
   assert.equal(result.checked[1].count, 0);
   assert.equal(result.checked[1].error, "gnews: HTTP 503");
 
-  assert.equal(result.checked[2].source, "web");
+  assert.equal(result.checked[2].source, "google_trends");
   assert.equal(result.checked[2].ok, false);
   assert.equal(result.checked[2].count, 0);
   assert.equal(result.checked[2].error.length, 300);

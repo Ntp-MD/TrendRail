@@ -335,7 +335,7 @@ export const MOCK_MARKET_BRIEF_RESULT: MarketBriefResult = {
         id: "mock-question-discovery",
         kind: "discovery",
         query: "refill packaging hotels",
-        sources: ["web"],
+        sources: ["gnews"],
         decision: "same-customers",
         missingFact: "recent-offer",
       },
@@ -343,7 +343,7 @@ export const MOCK_MARKET_BRIEF_RESULT: MarketBriefResult = {
         id: "mock-question-competitor",
         kind: "competitor",
         query: "bay hotel supplies",
-        sources: ["web"],
+        sources: ["gnews"],
         decision: "competitor-change",
         missingFact: "competitor-change",
       },
@@ -367,7 +367,7 @@ export const MOCK_MARKET_BRIEF_RESULT: MarketBriefResult = {
   attempts: [
     {
       questionId: "mock-question-discovery",
-      source: "web",
+      source: "gnews",
       query: "refill packaging hotels",
       outcome: "found",
       at: "2026-11-29T09:00:00Z",
@@ -382,7 +382,7 @@ export const MOCK_MARKET_BRIEF_RESULT: MarketBriefResult = {
       body: "Submit a 500 ml refill bottle sample by 15 December. Order volume has yet to be determined.",
       why: "same-customers",
       url: "https://hotel.example/notice",
-      source: "web",
+      source: "gnews",
       author: "Bay Hotel",
       published: "2026-11-28",
       observedAt: "2026-11-29T09:00:00Z",
@@ -836,7 +836,7 @@ export type OverviewWalkthroughFixture = {
   sampleDescription: BilingualText;
   unsureAnswer: BilingualText;
   marketPosition: BilingualText;
-  inScopeSources: ("web" | "gnews" | "youtube")[];
+  inScopeSources: ("gnews" | "youtube")[];
   excludedScopeNote: BilingualText;
   weakEvidence: { title: BilingualText; reason: BilingualText };
   competitor: {
@@ -874,13 +874,13 @@ export const MOCK_OVERVIEW_WALKTHROUGH: OverviewWalkthroughFixture = {
     en: "I'm unsure — suggest a scoped market position and relevant competitor",
   },
   marketPosition: {
-    th: "ตำแหน่งตลาดที่จัดขอบเขต: เซตอาหารกลางวันวันธรรมดาสำหรับพนักงานออฟฟิศย่านสีลม–สาทร ช่วงราคาเปรียบเทียบหลัก THB 99–149 (ค้นหาจากเว็บสาธารณะและ Google News เท่านั้น)",
-    en: "Scoped market position: Weekday office lunch sets in Silom–Sathorn centered in the THB 99–149 band (checked from public web search and Google News only).",
+    th: "ตำแหน่งตลาดที่จัดขอบเขต: เซตอาหารกลางวันวันธรรมดาสำหรับพนักงานออฟฟิศย่านสีลม–สาทร ช่วงราคาเปรียบเทียบหลัก THB 99–149 (ค้นหาจาก Google News เท่านั้น)",
+    en: "Scoped market position: Weekday office lunch sets in Silom–Sathorn centered in the THB 99–149 band (checked from Google News only).",
   },
-  inScopeSources: ["web", "gnews"],
+  inScopeSources: ["gnews"],
   excludedScopeNote: {
-    th: "ขอบเขตอัตโนมัติรวมเฉพาะเว็บสาธารณะ Google News และ YouTube สาธารณะ — ไม่ตรวจโพสต์เพจ Facebook และวิดีโอ TikTok",
-    en: "Automatic scope covers public web search, Google News, and public YouTube only — Facebook Page posts and TikTok videos are excluded and not checked.",
+    th: "ขอบเขตอัตโนมัติรวมเฉพาะ Google News และ YouTube สาธารณะ — ไม่ตรวจโพสต์เพจ Facebook และวิดีโอ TikTok",
+    en: "Automatic scope covers Google News and public YouTube only — Facebook Page posts and TikTok videos are excluded and not checked.",
   },
   weakEvidence: {
     title: { th: "คู่มือร้านอาหารกลางวันในสีลม", en: "Silom lunch restaurant guide" },
