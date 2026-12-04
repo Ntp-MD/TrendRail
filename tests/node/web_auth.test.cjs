@@ -106,15 +106,14 @@ function request(url, method = "GET") {
   };
 }
 
-test("verified user skips Supabase in mockup and verifies identity in prod", async () => {
-  let variant = "mockup";
+test("verified user verifies identity in prod", async () => {
   let openAccess = false;
   let clients = 0;
   let lookups = 0;
   const { getVerifiedUser } = load("apps/web/lib/auth/verified-user.ts", {
     "server-only": {},
     react: { cache: (fn) => fn },
-    "@/lib/variant": { appVariant: () => variant, isOpenAccess: () => openAccess },
+    "@/lib/variant": { appVariant: () => "prod", isOpenAccess: () => openAccess },
     "@/lib/supabase/ssr": {
       createSupabaseServerClient: async () => {
         clients += 1;
@@ -132,10 +131,6 @@ test("verified user skips Supabase in mockup and verifies identity in prod", asy
     },
   });
 
-  assert.deepEqual(await getVerifiedUser(), { id: null, email: "", name: "" });
-  assert.equal(clients, 0);
-  assert.equal(lookups, 0);
-  variant = "prod";
   assert.deepEqual(await getVerifiedUser(), {
     id: "owner-id",
     email: "owner@example.test",
@@ -190,8 +185,8 @@ test("mockup password update stops before creating an auth client", async () => 
   assert.equal(clients, 0);
 });
 
-test("mockup workspace and share preview never read workspace data", async () => {
-  const forbidden = () => { throw new Error("workspace database read"); };
+test("workspace admin reads workspace data and renders content", async () => {
+  let membersCalls = 0;
   const { WorkspaceAdmin } = load("apps/web/components/live/workspace-admin.tsx", {
     "next/link": {},
     "@/app/live/(shell)/workspace-admin-actions": {},
@@ -200,27 +195,27 @@ test("mockup workspace and share preview never read workspace data", async () =>
     "@/components/submit-button": { SubmitButton: () => null },
     "@/lib/i18n": { tr: (_lang, value) => value, trTemplate: (_lang, value) => value },
     "@/lib/i18n-server": { getLang: async () => "en" },
-    "@/lib/variant": { appVariant: () => "mockup" },
-    "@/lib/workspaces/invites": { listAccountInvites: forbidden },
+    "@/lib/variant": {},
+    "@/lib/workspaces/invites": { listAccountInvites: async () => [] },
     "@/lib/workspaces/limits": { workspaceSlotState: () => ({ canCreateOwned: true, owned: 1, ownedRemaining: 2, summary: "sample" }) },
     "@/lib/workspaces/members": {
-      listAccountWorkspaces: forbidden,
-      listPendingWorkspaceInvites: forbidden,
-      listWorkspaceMembers: forbidden,
-      listWorkspaceRoles: forbidden,
+      listAccountWorkspaces: async () => [],
+      listPendingWorkspaceInvites: async () => [],
+      listWorkspaceMembers: async () => { membersCalls += 1; return []; },
+      listWorkspaceRoles: async () => [],
     },
     "@/lib/workspaces/permissions": { OWNER_ONLY_PERMISSIONS: [], WORKSPACE_PERMISSIONS: [] },
     "@/lib/workspaces/share": { SHARE_EXPIRY_DAYS: [] },
-    "@/lib/workspaces/shares": { listWorkspaceShares: forbidden },
+    "@/lib/workspaces/shares": { listWorkspaceShares: async () => [] },
     "@/lib/workspaces/shares-core": {},
   });
   const workspace = { workspaceId: "sample", name: "Sample", isOwner: true, permissions: [] };
   const view = await WorkspaceAdmin({ workspace, memberships: [workspace], accountId: "sample", platformOwner: true });
-  assert.equal(view.type, "fieldset");
-  assert.equal(view.props.disabled, true);
+  assert.notEqual(view.type, "fieldset");
+  assert.equal(membersCalls, 1);
 });
 
-test("prod allows the configured owner only and preserves variant boundaries", async () => {
+test("prod allows the configured owner only; live stays read-only", async () => {
   process.env.APP_VARIANT = "prod";
   process.env.SUPABASE_USER_ID = "owner-id";
   process.env.NEXT_PUBLIC_SUPABASE_URL = "https://example.invalid";
@@ -254,13 +249,6 @@ test("prod allows the configured owner only and preserves variant boundaries", a
   assert.equal((await proxy(request("https://example.test/share/token"))).status, 307);
   assert.equal((await proxy(request("https://example.test/live/items", "POST"))).status, 403);
   assert.equal((await proxy(request("https://example.test/api/export/analysis"))).status, 200);
-  process.env.APP_VARIANT = "mockup";
-  assert.equal((await proxy(request("https://example.test/live/analysis", "POST"))).status, 403);
-  assert.equal((await proxy(request("https://example.test/live/join/token"))).status, 307);
-  assert.equal((await proxy(request("https://example.test/api/export"))).status, 307);
-  assert.equal((await proxy(request("https://example.test/join/token"))).status, 307);
-  assert.equal((await proxy(request("https://example.test/share/token"))).status, 307);
-  assert.equal((await proxy(request("https://example.test/api/export/analysis"))).status, 307);
 });
 
 test("open access lets anonymous visitors through in prod", async () => {

@@ -94,40 +94,6 @@ function withEnv(overrides, run) {
     });
 }
 
-test("mockup returns deterministic fixture plan without fetch", () =>
-  withEnv({ APP_VARIANT: "mockup", GEMINI_API_KEY: undefined }, async () => {
-    let fetched = false;
-    globalThis.fetch = async () => {
-      fetched = true;
-      throw new Error("must not fetch in mockup");
-    };
-    const provider = loadProvider();
-    for (const step of provider.PLAN_STEPS) {
-      const first = await provider.generatePlan(sampleInput(), step);
-      const second = await provider.generatePlan(sampleInput(), step);
-      assert.deepEqual(second, first);
-    }
-    assert.equal(fetched, false);
-    const strategy = await provider.generatePlanWithSource(sampleInput(), "strategy");
-    assert.equal(strategy.source, "fixture");
-    // Fixture covers all three steps with deterministic Thai copy.
-    const fixtures = loadTs(resolveApp("lib/mock/fixtures.ts"), {});
-    assert.deepEqual(strategy.plan, { strategy: fixtures.MOCK_AI_PLAN.strategy });
-    assert.ok(strategy.plan.strategy.summary.length > 0);
-    assert.ok(strategy.plan.strategy.angles.length > 0);
-    const pillars = await provider.generatePlan(sampleInput(), "pillars");
-    assert.deepEqual(pillars, { pillars: fixtures.MOCK_AI_PLAN.pillars });
-    assert.ok(pillars.pillars.length >= 3 && pillars.pillars.length <= 5);
-    for (const pillar of pillars.pillars) {
-      assert.ok(pillar.name.length > 0);
-      assert.ok(pillar.idea.length > 0);
-      assert.ok(pillar.imagePrompt.length > 0);
-    }
-    const calendar = await provider.generatePlan(sampleInput(), "calendar");
-    assert.deepEqual(calendar, { calendar: fixtures.MOCK_AI_PLAN.calendar });
-    assert.equal(calendar.calendar.length, 7);
-  }));
-
 test("network failure falls back to a grounded plan, never throws", () =>
   withEnv({ APP_VARIANT: "prod", GEMINI_API_KEY: "test-key" }, async () => {
     globalThis.fetch = async () => {
@@ -292,23 +258,6 @@ test("plan scope key is stable and distinct per plan and step", () =>
     assert.notEqual(store.planScopeKey("default", "strategy"), store.planScopeKey("other", "strategy"));
     assert.equal(store.parsePlanStep("plan:default|step:calendar"), "calendar");
     assert.equal(store.parsePlanStep("garbage"), null);
-  }));
-
-test("mockup store returns the full fixture plan state", () =>
-  withEnv({ APP_VARIANT: "mockup" }, async () => {
-    const store = loadStore();
-    const fixtures = loadTs(resolveApp("lib/mock/fixtures.ts"), {});
-    const row = await store.getPlan(store.planScopeKey("default", "strategy"));
-    assert.equal(row.stored, true);
-    assert.deepEqual(row.plan.input, fixtures.MOCK_AI_PLAN.input);
-    assert.deepEqual(row.plan.strategy, fixtures.MOCK_AI_PLAN.strategy);
-    assert.deepEqual(row.plan.pillars, fixtures.MOCK_AI_PLAN.pillars);
-    assert.equal(row.plan.approved, true);
-    assert.deepEqual(row.plan.calendar, fixtures.MOCK_AI_PLAN.calendar);
-    // Empty/whitespace plan ids degrade to the default plan instead of throwing.
-    const fallback = await store.getPlan(store.planScopeKey("   ", "strategy"));
-    assert.equal(fallback.stored, true);
-    assert.deepEqual(fallback.plan.strategy, fixtures.MOCK_AI_PLAN.strategy);
   }));
 
 test("role matrix: editor may generate plans, viewer may not", () => {

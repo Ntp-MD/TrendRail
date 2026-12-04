@@ -220,7 +220,7 @@ test("Tier 3 slow flows wire ProcessForm across Overview and Settings", () => {
   const settings = readWeb("app/live/(shell)/settings/page.tsx");
 
   assert.match(overview, /<ProcessForm[\s\S]*?regenerateConclusion : generateConclusion/);
-  assert.match(overview, /<ProcessForm[\s\S]*?action=\{preview \? undefined : generateSwotAction\}/);
+  assert.match(overview, /<ProcessForm[\s\S]*?action=\{generateSwotAction\}/);
   assert.match(settings, /<ProfileCollect\b/);
   assert.match(readWeb("components/live/profile-collect.tsx"), /<ProcessForm[\s\S]*?action=\{collect\}/);
   assert.match(settings, /<ProcessForm[\s\S]*?importItems/);

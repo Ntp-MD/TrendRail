@@ -150,9 +150,9 @@ test("monitor preview keeps real actions disabled and avoids Supabase", () => {
   }
 });
 
-test("shell layout gates monitor nav to mockup and PageTitle maps /live/monitor", () => {
+test("shell layout hides the monitor nav and PageTitle maps /live/monitor", () => {
   const layoutSrc = fs.readFileSync(path.join(WEB, "app/live/(shell)/layout.tsx"), "utf8");
   const titleSrc = fs.readFileSync(path.join(WEB, "components/live/page-title.tsx"), "utf8");
-  assert.match(layoutSrc, /showMonitor=\{variant === "mockup"\}/);
+  assert.match(layoutSrc, /showMonitor=\{false\}/);
   assert.match(titleSrc, /\["\/live\/monitor",\s*"ติดตามราคา"\]/);
 });

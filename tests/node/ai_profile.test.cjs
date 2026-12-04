@@ -275,23 +275,6 @@ test("budget cap truncates the block with a marker", () =>
     assert.ok(!small.endsWith(marker));
   }));
 
-test("mockup SWOT returns the fixture without fetch", () =>
-  withEnv({ APP_VARIANT: "mockup", GEMINI_API_KEY: undefined }, async () => {
-    let fetched = false;
-    globalThis.fetch = async () => {
-      fetched = true;
-      throw new Error("must not fetch in mockup");
-    };
-    const provider = loadProvider();
-    const fixtures = loadFixtures();
-    const { swot, source } = await provider.generateSwotWithSource(sampleSummaryInput());
-    assert.equal(source, "fixture");
-    assert.deepEqual(swot, fixtures.MOCK_AI_SWOT);
-    assert.ok(provider.isAiSwot(swot));
-    assert.equal(await provider.generateSwot(sampleSummaryInput()), swot);
-    assert.equal(fetched, false);
-  }));
-
 test("valid LLM SWOT JSON is parsed with the hardened envelope", () =>
   withEnv({ APP_VARIANT: "prod", GEMINI_API_KEY: "test-key" }, async () => {
     const provider = loadProvider();

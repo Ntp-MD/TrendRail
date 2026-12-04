@@ -159,12 +159,6 @@ test("getSourceConnections scopes by workspace and selects only source_id,status
   assert.deepEqual(result, { tiktok: "connected", fbads: "needs_setup" });
 });
 
-test("mockup reader never calls Supabase and returns an empty map", async () => {
-  const { api, dbCalls } = loadConnections("mockup", [{ source_id: "tiktok", status: "connected" }]);
-  assert.deepEqual(await api.getSourceConnections("ws-42"), {});
-  assert.equal(dbCalls(), 0);
-});
-
 test("both missing and false settings keep sources out, even when connected", () => {
   const { api } = loadConnections("prod");
   const statuses = { tiktok: "connected", fbads: "connected" };

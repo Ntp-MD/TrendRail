@@ -42,19 +42,6 @@ test("Sources and the overview use the same workspace picker", () => {
   }
 });
 
-test("preview ignores old source overrides and always uses fixture availability", async () => {
-  const overrides = new Map([["trendrail-preview-enabled-youtube", "0"], ["trendrail-preview-connected-fbads", "1"]]);
-  const loader = loadTs(path.resolve(WEB, "lib/data/search-sources.ts"), {
-    "next/headers": { cookies: async () => ({ get: key => ({ value: overrides.get(key) }) }) },
-    "@/lib/variant": { appVariant: () => "mockup" },
-    "@/lib/data/source-connections": { pickerSources: connections.pickerSources },
-    "@/lib/integrations/settings": {},
-    "@/lib/mock/fixtures": fixtures,
-  });
-  const { pickerList } = await loader.getSearchSources(null);
-  assert.deepEqual(pickerList.map(source => source.key), ["youtube", "tiktok", "wikipedia"]);
-});
-
 test("a disabled source is absent from the picker's FetchStrip sources", () => {
   const { MOCK_SOURCE_CONNECTIONS, MOCK_INTEGRATION_SETTINGS } = fixtures;
   const enabled = Object.fromEntries(

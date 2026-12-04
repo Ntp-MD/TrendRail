@@ -35,8 +35,10 @@ test("archive, trash, and edit pages gate write controls on caps.manageItems", (
     assert.match(src, /workspaceCapabilities\(workspaceContext\.workspace,\s*writable\)/);
     assert.match(src, /caps\.manageItems\s*\|\|\s*\(writable\s*&&\s*!workspaceContext\.enabled\)/);
   }
-  assert.match(archive, /actions=\{\s*canManage\s*\|\|\s*preview\s*\?/);
-  assert.match(trash, /actions=\{\s*canManage\s*\|\|\s*preview\s*\?/);
+  assert.match(archive, /actions=\{\s*canManage\s*\?/);
+  assert.match(trash, /actions=\{\s*canManage\s*\?/);
+  assert.doesNotMatch(archive, /canManage\s*\|\|\s*preview/);
+  assert.doesNotMatch(trash, /preview/);
   assert.match(edit, /const editable = caps\.manageItems \|\| \(writable && !workspaceContext\.enabled\)/);
 });
 
@@ -46,12 +48,12 @@ test("overview and items pages gate exports on canExport and Refresh views on ca
 
   assert.match(overview, /const caps = workspaceCapabilities\(workspaceContext\.workspace,\s*writable\)/);
   assert.match(overview, /const canExport = caps\.exportData \|\| \(writable && !workspaceContext\.enabled\)/);
-  assert.match(overview, /\{canExport \|\| preview \? \(/);
+  assert.match(overview, /\{canExport \? \(/);
 
   assert.match(items, /const canExport = caps\.exportData \|\| \(writable && !workspaceContext\.enabled\)/);
-  assert.match(items, /\{canCollect \|\| canExport \|\| preview \? \(/);
-  assert.match(items, /\{canCollect \|\| preview \? \(\s*<ProcessForm[\s\S]*?refreshViews/);
-  assert.doesNotMatch(items, /caps\.manageItems\s*\|\|\s*preview\s*\?\s*\(\s*<ProcessForm[\s\S]*?refreshViews/);
+  assert.match(items, /\{canCollect \|\| canExport \? \(/);
+  assert.match(items, /\{canCollect \? \(\s*<ProcessForm[\s\S]*?refreshViews/);
+  assert.doesNotMatch(items, /\|\|\s*preview/);
 });
 
 test("items Tools popover uses DismissibleDetails with pointerdown, Escape, and link dismiss", () => {

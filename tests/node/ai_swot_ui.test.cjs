@@ -294,22 +294,6 @@ test("fallback saves without counting quota", () =>
     assert.ok(calls.toasts[0].message.includes("ไม่คิดโควตา"));
   }));
 
-test("mockup serves the stored fixture offline: no gates, no quota", () =>
-  withEnv({ APP_VARIANT: "mockup" }, async () => {
-    // Even a denied viewer gets the fixture in mockup (gates skipped, no fetch).
-    const { actions, calls } = loadSwotActions({
-      deny: true,
-      genSource: "fixture",
-      variant: "mockup",
-    });
-    await actions.generateSwotAction(swotForm());
-    assert.equal(calls.generated, 1);
-    assert.equal(calls.saved.length, 1);
-    assert.equal(calls.reserved, 0);
-    assert.equal(calls.toasts[0].kind, "info");
-    assert.ok(calls.toasts[0].message.includes("โหมดตัวอย่าง"));
-  }));
-
 test("invalid scope is rejected before generation (empty and garbage)", () =>
   withEnv({ APP_VARIANT: "prod" }, async () => {
     for (const scopeKey of ["", "not-a-scope-key"]) {

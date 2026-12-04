@@ -71,25 +71,6 @@ function withEnv(overrides, run) {
     });
 }
 
-test("mockup returns the fixture conclusion without fetch", () =>
-  withEnv({ APP_VARIANT: "mockup", GEMINI_API_KEY: undefined }, async () => {
-    let fetched = false;
-    globalThis.fetch = async () => {
-      fetched = true;
-      throw new Error("must not fetch in mockup");
-    };
-    const provider = loadAi();
-    const fixtures = loadTs(
-      path.resolve(__dirname, "..", "..", "apps/web/lib/mock/fixtures.ts"),
-      {},
-    );
-    const result = await provider.summarize(sampleInput());
-    assert.deepEqual(result, fixtures.MOCK_AI_CONCLUSION);
-    assert.equal(fetched, false);
-    const meta = await provider.summarizeWithSource(sampleInput());
-    assert.equal(meta.source, "fixture");
-  }));
-
 test("network failure falls back to rule-based content, never throws", () =>
   withEnv({ APP_VARIANT: "prod", GEMINI_API_KEY: "test-key" }, async () => {
     globalThis.fetch = async () => {
@@ -430,22 +411,4 @@ test("quota reserve & refund invoke atomic per-user RPCs", () =>
       fn: "refund_ai_monthly_quota",
       args: { p_user: "user-1", p_period: "2026-11" },
     });
-  }));
-
-test("mockup quota skips DB entirely", () =>
-  withEnv({ APP_VARIANT: "mockup" }, async () => {
-    const captures = { from: [], rpc: [] };
-    const quota = loadQuota({ row: { used: 20 } }, captures);
-    const d = new Date("2026-11-28T00:00:00Z");
-    assert.deepEqual(await quota.readQuota(d), {
-      used: 0,
-      limit: 20,
-      remaining: 20,
-      period: "2026-11",
-      scope: "user_monthly",
-    });
-    assert.equal((await quota.reserveQuota(d)).allowed, true);
-    assert.equal((await quota.refundQuota("2026-11")).used, 0);
-    assert.deepEqual(captures.from, []);
-    assert.deepEqual(captures.rpc, []);
   }));

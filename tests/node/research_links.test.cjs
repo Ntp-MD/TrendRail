@@ -16,14 +16,37 @@ test("evidence links keep the profile, collection window and literal search term
 });
 
 test("a recently collected older publication stays in a research window", async () => {
+  const calls = [];
+  const rows = [
+    { id: "included", keyword: "AI", published: "2020-01-01", created_at: "2026-11-16T00:00:00Z" },
+  ];
+  const chainable = new Proxy(
+    {},
+    {
+      get(_target, prop) {
+        if (prop === "then") {
+          return (resolve) => resolve({ data: rows, error: null, count: rows.length });
+        }
+        return (...args) => {
+          calls.push([prop, ...args]);
+          return chainable;
+        };
+      },
+    },
+  );
+  const fakeClient = { from: () => ({ select: () => chainable }) };
   const { queryItems } = loadTsModule(path.join(web, "lib/data/items-query.ts"), {
-    "server-only": {}, "@/lib/data/collector-stats": {}, "@/lib/data/read-tables": {},
-    "@/lib/mock/fixtures": {MOCK_ITEMS: [
-      { id: "included", keyword: "AI", published: "2020-01-01", created_at: "2026-11-16T00:00:00Z" },
-      { id: "excluded", keyword: "AI", published: "2026-11-16", created_at: "2026-11-14T23:59:59Z" },
-    ]},
-    "@/lib/supabase/server": {}, "@/lib/variant": {appVariant: () => "mockup"}, "@/lib/workspaces/scoped": {},
+    "server-only": {},
+    "@/lib/data/collector-stats": {},
+    "@/lib/data/read-tables": { itemsTable: () => "items", sourceStatusTable: () => "s" },
+    "@/lib/supabase/server": { supabaseAdmin: () => fakeClient },
+    "@/lib/variant": { isWritable: () => true },
+    "@/lib/workspaces/scoped": { activeWorkspaceId: async () => null },
   });
   const { items } = await queryItems({ keyword: "AI", savedSince: "2026-11-15T00:00:00Z" });
   assert.deepEqual(items.map((item) => item.id), ["included"]);
+  assert.ok(
+    calls.some(([method, column, value]) => method === "gte" && column === "created_at" && value === "2026-11-15T00:00:00Z"),
+    "research window must filter on created_at (collection time), not published",
+  );
 });

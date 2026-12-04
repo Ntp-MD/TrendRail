@@ -118,28 +118,6 @@ function loadSettingsActions({ deny = false, owner = true } = {}) {
   return { actions, calls };
 }
 
-/** Real store with the mockup variant: fixtures only, Supabase unreachable. */
-function loadStoreMockup() {
-  const mocks = {
-    "@/lib/supabase/server": {
-      supabaseAdmin: () => {
-        throw new Error("store must not touch Supabase in mockup tests");
-      },
-    },
-    "@/lib/workspaces/scoped": {
-      activeWorkspaceId: async () => "ws-1",
-      writeScope: async () => ({ workspaceId: "ws-1", ownerId: "owner-1" }),
-    },
-    "@/lib/variant": {
-      appVariant: () => "mockup",
-      assertWritable: () => {
-        throw new Error("mockup is read-only");
-      },
-    },
-  };
-  return loadTs(resolveApp("lib/ai/store.ts"), mocks);
-}
-
 function businessForm(overrides = {}) {
   const form = new FormData();
   form.set("business_name", "ร้านกาแฟสเปเชียลตี้");
@@ -399,46 +377,6 @@ test("owner quota submit saves bytes, empty clears to unlimited, bad input saves
   await runAction(() => actions.saveQuotaAction(zero), calls);
   assert.equal(calls.savedQuotas.length, 2);
   assert.equal(calls.toasts.at(-1).kind, "error");
-});
-
-/* ---------------- mockup fixtures: deterministic, no writes ---------------- */
-
-test("mockup returns the fixed business fixture deterministically, writes are no-ops", async () => {
-  process.env.APP_VARIANT = "mockup";
-  try {
-    const first = loadStoreMockup();
-    const second = loadStoreMockup();
-    const a = await first.getBusinessProfile();
-    const b = await second.getBusinessProfile();
-    assert.deepEqual(a, b);
-    assert.ok(a && a.business_name.length > 0);
-    // The read returns a copy: mutating one result must not affect the next.
-    a.business_name = "MUTATED";
-    const c = await first.getBusinessProfile();
-    assert.notEqual(c.business_name, "MUTATED");
-
-    const quotaA = await first.getQuotaBytes();
-    const quotaB = await second.getQuotaBytes();
-    assert.equal(quotaA, 100 * 1024 * 1024);
-    assert.equal(quotaB, quotaA);
-
-    // Mockup saves never write and never throw.
-    await first.saveBusinessProfile(b);
-    await first.saveQuotaBytes(1024 * 1024);
-    await first.saveQuotaBytes(null);
-
-    // Kind constants and the prompt block stay coherent with the fixture.
-    assert.equal(first.PROFILE_KIND, "profile");
-    assert.equal(first.QUOTA_KIND, "quota");
-    assert.equal(first.SWOT_KIND, "swot");
-    assert.ok(first.profileBlock(b).includes("ธุรกิจ"));
-
-    const fixtures = loadTs(resolveApp("lib/mock/fixtures.ts"), {});
-    assert.deepEqual(fixtures.MOCK_BUSINESS_PROFILE, b);
-    assert.deepEqual(fixtures.MOCK_QUOTA, { maxBytes: 100 * 1024 * 1024 });
-  } finally {
-    delete process.env.APP_VARIANT;
-  }
 });
 
 /* ---------------- static wiring: section, nudge, owner gate ---------------- */

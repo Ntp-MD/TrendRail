@@ -206,17 +206,6 @@ test("getQueueHealth reports both rows and reads the progress signal", async () 
   }
 });
 
-test("getQueueHealth is offline in mockup without calling Supabase", async () => {
-  const { jobs, state } = harness();
-  state.variant = "mockup";
-  state.heartbeats = bothHeartbeats(5_000, 5_000);
-  const health = await jobs.getQueueHealth();
-  assert.equal(health.online, false);
-  assert.equal(health.workers.length, 0);
-  assert.deepEqual(health.progress, emptyProgress);
-  assert.deepEqual(state.dbCalls, []);
-});
-
 test("getWorkerProgress returns the newest job a worker actually started", async () => {
   const { jobs, state } = harness();
   const originalUserId = process.env.SUPABASE_USER_ID;

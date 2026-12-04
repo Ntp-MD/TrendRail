@@ -76,9 +76,3 @@ test("prod Integrations count is the number of enabled settings", async () => {
   const counts = await getCounts();
   assert.equal(counts.sources, 2);
 });
-
-test("mockup Integrations count is the number of enabled fixture settings", async () => {
-  const { getCounts } = load(COUNTS, mocks("mockup", false));
-  const counts = await getCounts();
-  assert.equal(counts.sources, 2);
-});

@@ -260,30 +260,8 @@ test("buildAuthQuickLink, isSafeQuickLinkUrl, and isWorkspaceActiveForCron enfor
   assert.equal(lead.isWorkspaceActiveForCron("not-a-date", now, 14), false);
 });
 
-test("lead/store and split quota buckets work cleanly in mockup and fail-closed / degrade in prod", async () => {
-  // 1. Mockup mode returns showcase fixtures without touching DB
-  const mockStore = loadTs(path.join(WEB, "lib/lead/store.ts"), {
-    "@/lib/variant": { appVariant: () => "mockup" },
-    "@/lib/supabase/server": {
-      supabaseAdmin: () => {
-        throw new Error("mockup must never touch supabaseAdmin");
-      },
-    },
-    "@/lib/workspaces/scoped": {
-      activeWorkspaceId: async () => null,
-      requireActorId: async () => "mock",
-      writeScope: async () => ({ workspaceId: null, ownerId: "mock" }),
-    },
-  });
-  const mockBrief = await mockStore.readLatestBriefSnapshot();
-  assert.equal(mockBrief.status, "ok");
-  assert.ok(mockBrief.value.heroHighlight.headline.length > 0);
-  assert.ok((await mockStore.listWorkspaceTodos()).length > 0);
-  const mockChat = await mockStore.readRailConversationHistory();
-  assert.ok(mockChat.messages.length > 0);
-  assert.ok(mockChat.quickLinks.length > 0);
-
-  // 2. Prod mode with unmigrated tables (42P01) degrades safely for reads
+test("lead/store and split quota buckets fail-closed / degrade in prod", async () => {
+  // 1. Prod mode with unmigrated tables (42P01) degrades safely for reads
   const missingTableClient = {
     from: () => ({
       select: () => ({

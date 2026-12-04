@@ -110,13 +110,6 @@ const document = {
   gaps: [],
 };
 
-test("mockup lists fixture analyses without touching Supabase", async () => {
-  const { store, calls } = loadStore({ variant: "mockup" });
-  const list = await store.listAnalyses();
-  assert.equal(list[0].id, "mock-a");
-  assert.deepEqual(calls.from, []);
-});
-
 test("prod list is scoped to the active workspace", async () => {
   const { store, calls } = loadStore({ selectRows: [] });
   await store.listAnalyses();

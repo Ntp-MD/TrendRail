@@ -29,7 +29,7 @@ test("Archive Delete submits through its own form, not a bare confirmation butto
   assert.match(deleteForm, /action=\{deleteItem\.bind\(null, item\.id!\)\}/);
   assert.match(deleteForm, /<button[^>]*type="submit"/);
   // Restore keeps its own separate form.
-  assert.match(archive, /<form action=\{preview \? undefined : restoreItem\.bind\(null, item\.id!\)\}>/);
+  assert.match(archive, /<form action=\{restoreItem\.bind\(null, item\.id!\)\}>/);
 });
 
 test("confirmation gates the submit and cancellation never submits", () => {

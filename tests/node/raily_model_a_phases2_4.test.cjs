@@ -703,7 +703,7 @@ test("LeadStudio auto-opens the assistant once per day via a dated localStorage 
   assert.doesNotMatch(html, /trendrail:raily-autoopen/);
 });
 
-test("proxy exempts exact daily-monitor cron GET routes in prod and LeadStudio stays offline in mockup", async () => {
+test("proxy exempts exact daily-monitor cron GET routes in prod", async () => {
   const envKeys = [
     "APP_VARIANT",
     "SUPABASE_USER_ID",
@@ -758,10 +758,6 @@ test("proxy exempts exact daily-monitor cron GET routes in prod and LeadStudio s
     assert.equal((await proxy(req("https://x.test/api/cron/daily-monitor/collect", "POST"))).status, 401);
     assert.equal((await proxy(req("https://x.test/api/lead/chat"))).status, 307);
     assert.equal((await proxy(req("https://x.test/api/lead/chat", "POST"))).status, 401);
-
-    process.env.APP_VARIANT = "mockup";
-    assert.equal((await proxy(req("https://x.test/api/cron/daily-monitor/collect"))).status, 307);
-    assert.equal((await proxy(req("https://x.test/api/lead/chat", "POST"))).status, 403);
   } finally {
     for (const k of envKeys) {
       if (saved[k] === undefined) delete process.env[k];

@@ -324,12 +324,6 @@ test("typed workspace readers keep empty and failure distinct", () => {
   assert.match(readers, /ok \| empty \| error|status: "empty"/);
 });
 
-test("the mockup smoke audit opens the Rail panel", () => {
-  const smoke = fs.readFileSync(path.join(root, "scripts/smoke_mockup.py"), "utf8");
-  assert.match(smoke, /rail-launcher/);
-  assert.match(smoke, /rail-panel/);
-});
-
 test("the focus toggle and permission chips are wired for members only", () => {
   const panel = read("components/rail/rail-chat.tsx");
   assert.match(panel, /const \[focusMode, setFocusMode\] = useState\(false\)/);

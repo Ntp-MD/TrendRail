@@ -97,31 +97,6 @@ function withEnv(overrides, run) {
     });
 }
 
-test("mockup returns deterministic fixture drafts without fetch", () =>
-  withEnv({ APP_VARIANT: "mockup", GEMINI_API_KEY: undefined }, async () => {
-    let fetched = false;
-    globalThis.fetch = async () => {
-      fetched = true;
-      throw new Error("must not fetch in mockup");
-    };
-    const provider = loadProvider();
-    for (const style of provider.CONTENT_STYLES) {
-      for (const format of provider.CONTENT_FORMATS) {
-        const first = await provider.generateContent({ item: sampleItem() }, style, format);
-        const second = await provider.generateContent({ item: sampleItem() }, style, format);
-        assert.deepEqual(second, first);
-        assert.ok(first.draft.length > 0, `${style}|${format}`);
-      }
-    }
-    assert.equal(fetched, false);
-    const meta = await provider.generateContentWithSource(
-      { item: sampleItem() },
-      "sales",
-      "คลิปสั้น",
-    );
-    assert.equal(meta.source, "fixture");
-  }));
-
 test("different style x format pairs map to different fixture drafts", () =>
   withEnv({ APP_VARIANT: "mockup", GEMINI_API_KEY: undefined }, async () => {
     globalThis.fetch = async () => {
@@ -272,22 +247,6 @@ test("content scope key is stable and distinct per style x format", () =>
       store.contentScopeKey("mock-1", "sales", "คลิปสั้น"),
       store.contentScopeKey("mock-2", "sales", "คลิปสั้น"),
     );
-  }));
-
-test("mockup store returns the fixture draft for the scope key", () =>
-  withEnv({ APP_VARIANT: "mockup" }, async () => {
-    const store = loadStore();
-    const fixtures = loadTs(resolveApp("lib/mock/fixtures.ts"), {});
-    const scopeKey = store.contentScopeKey("mock-1", "sales", "คลิปสั้น");
-    const first = await store.getContent(scopeKey);
-    assert.equal(first.stored, true);
-    assert.deepEqual(first.draft, { draft: fixtures.MOCK_AI_DRAFTS["sales|คลิปสั้น"] });
-    const second = await store.getContent(scopeKey);
-    assert.deepEqual(second, first);
-    // An unparseable key degrades to the default fixture instead of throwing.
-    const fallback = await store.getContent("garbage");
-    assert.equal(fallback.stored, true);
-    assert.ok(fallback.draft && fallback.draft.draft.length > 0);
   }));
 
 test("role matrix: editor may generate content, viewer may not", () => {
