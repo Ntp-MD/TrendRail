@@ -29,7 +29,7 @@ Primary brand and emphasis:
 
 - **Cobalt Brand:** `#285DD2` Light / `#5D92F6` Dark (`--brand`) — primary button fills, active filter and Raily chips, user chat bubbles, usage bars, focus carets.
 - **Cobalt Hover:** `#1F4FB8` Light / `#74A3FA` Dark — hover fill for primary buttons and the Raily launcher pill.
-- **Cobalt 400:** `#4B7BE5` Light / `#7CA8FF` Dark — wordmark accents, inline action links, active settings nav state.
+- **Cobalt 400:** `#4B7BE5` Light / `#7CA8FF` Dark — wordmark accents and inline action links.
 - **Cobalt Tint and Cobalt Ink:** `#E5EEFF` on `#1543A8` Light / `#1C2842` on `#B9D2FF` Dark — soft badge washes, running job chips, active monitor triggers.
 - **On Brand:** `#F7FAFE` Light / `#070D1A` Dark — text ink on solid Cobalt fills.
 - **Auth Navy:** `#101E3B` Light / `#0D1528` Dark — sticky bulk-selection bar and optional auth split showcase panel (`#F1F6FC` ink, `#7EB1FF` accent, `#56D298` live indicators).
@@ -70,6 +70,15 @@ Semantic and channel accents:
 - **Radius progression:** `18px` cards/drawers/modals, `14px` cookie banner, `12px` inset tiles and popovers, `10px` buttons/inputs/tab tracks, `8px` nav links and mini-buttons, `6px` inline code and `Ctrl+K` hints, `9999px` filter/status pills.
 - **Shadow and z-index ladder:** Resting cards use `1px solid var(--line)` plus `--surface-shadow`; floating overlays and the Raily widget use `--surface-shadow-raised` and `--z-layer-*` tokens (table header `2`, bulk bar `5`, sticky topbar `20`, popovers `30`, dropdowns `40`, menus/mobile drawer `60`, toasts `80`, Raily launcher `90`, Raily overlay `95`, modals `100`, skip link `120`).
 - **Components:** `36px` desktop buttons (`140ms` ease transitions, `scale(0.98)` active press), `53px` hairline data tables, segmented tab tracks, floating bottom-right Raily pill launcher (`44px`) opening a collapsible chat popover above the launcher without covering footer controls, and the Overview 12-day Bangkok-calendar activity chart plus Live Brief card.
+
+## UI consistency rules
+
+- **Navigation state:** the sidebar and Settings section nav use the same `--sidebar-accent` fill and ink text for the current item. The Settings nav wraps into visible rows below `1024px` instead of becoming a clipped horizontal strip.
+- **Metric cards:** every KPI/stat card uses the same surface, `1px` hairline, `18px` radius, `--surface-shadow`, and label-above-value order. Values use JetBrains Mono with tabular numerals.
+- **Action sizing:** page-level filter submits and resets use `.btn` (`36px` desktop); compact table utilities use `.btn-sm` (`32px`). Below `1024px`, controls, table tabs, queue chips, search triggers, and disclosure summaries keep a `44px` minimum touch target.
+- **Raily safe area:** `#live-content` reserves a `72px` bottom margin so the floating launcher never covers the last row, form field, or primary action.
+- **Persona setup:** the three onboarding steps are semantic sections with `h5` headings, not `fieldset`/`legend` pairs. Step cards keep the shared card fill, `12px` padding, and a `12px` gap between steps.
+
 
 ## Mockup workflow and fixture ownership
 

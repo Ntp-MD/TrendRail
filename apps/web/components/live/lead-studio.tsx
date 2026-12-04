@@ -586,11 +586,11 @@ export function LeadStudio({
                   ? "ปั้น Business Persona ให้ Raily รู้จักธุรกิจคุณ"
                   : "Set up your Business Persona with Raily"}
               </h4>
-              <div className="field-stack">
-                <fieldset className="lead-step-group">
-                  <legend className="lead-step-legend">
+              <div className="field-stack lead-step-list">
+                <section className="lead-step-group" aria-labelledby="lead-step-1">
+                  <h5 id="lead-step-1" className="lead-step-legend">
                     {th ? "1. ชื่อร้าน / แบรนด์ และสินค้าหลัก" : "1. Brand & core products"}
-                  </legend>
+                  </h5>
                   <div className="lead-input-grid">
                     <div className="field-stack">
                       <label htmlFor="lead-biz-name" className="lead-input-label">
@@ -637,12 +637,12 @@ export function LeadStudio({
                       placeholder={th ? "ขายอะไรหรือให้บริการอะไร…" : "What do you sell…"}
                     />
                   </div>
-                </fieldset>
+                </section>
 
-                <fieldset className="lead-step-group">
-                  <legend className="lead-step-legend">
+                <section className="lead-step-group" aria-labelledby="lead-step-2">
+                  <h5 id="lead-step-2" className="lead-step-legend">
                     {th ? "2. กลุ่มลูกค้า และคู่แข่งที่อยากจับตา" : "2. Target audience & competitors"}
-                  </legend>
+                  </h5>
                   <div className="lead-input-grid">
                     <div className="field-stack">
                       <label htmlFor="lead-audience" className="lead-input-label">
@@ -674,12 +674,12 @@ export function LeadStudio({
                       />
                     </div>
                   </div>
-                </fieldset>
+                </section>
 
-                <fieldset className="lead-step-group">
-                  <legend className="lead-step-legend">
+                <section className="lead-step-group" aria-labelledby="lead-step-3">
+                  <h5 id="lead-step-3" className="lead-step-legend">
                     {th ? "3. โจทย์ธุรกิจเร่งด่วนช่วงนี้" : "3. Top business question right now"}
-                  </legend>
+                  </h5>
                   <div className="field-stack">
                     <label htmlFor="lead-goals" className="lead-input-label">
                       {th ? "สิ่งที่อยากรู้หรือวัดผลก่อน" : "Primary goal or priority"}
@@ -696,7 +696,7 @@ export function LeadStudio({
                       }
                     />
                   </div>
-                </fieldset>
+                </section>
               </div>
 
               {setupError ? (
@@ -933,9 +933,11 @@ export function LeadStudio({
                 ? "ตอบคำถาม 3 ข้อในแชต Raily แล้วระบบจะดึงข่าวคู่แข่ง กราฟตลาด และจัด Suggestion + To-do ชุดแรกมาแสดงตรงนี้ทันที"
                 : "Finish the 3 Persona steps in Raily chat to populate your daily priority, trend chart, and To-do board here."}
             </p>
-            <button type="button" className="btn btn-primary" popoverTarget="raily">
-              {th ? "เปิดแชต Raily" : "Open Raily chat"}
-            </button>
+            <div className="action-row">
+              <button type="button" className="btn btn-primary" popoverTarget="raily">
+                {th ? "เปิดแชต Raily" : "Open Raily chat"}
+              </button>
+            </div>
             <ul className="lead-preview-steps">
               <li>
                 <span className="lead-step-dot" aria-hidden="true" />

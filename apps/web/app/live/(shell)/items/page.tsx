@@ -534,10 +534,10 @@ export default async function ItemsPage({
               </select>
             </label>
             <span className="filter-buttons">
-              <button className="btn btn-primary btn-sm" type="submit">
+              <button className="btn btn-primary" type="submit">
                 <T th="กรอง" />
               </button>
-              <Link className="btn btn-ghost btn-sm" href="/live/items">
+              <Link className="btn btn-ghost" href="/live/items">
                 <T th="รีเซ็ต" />
               </Link>
             </span>

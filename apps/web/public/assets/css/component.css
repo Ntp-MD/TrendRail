@@ -594,7 +594,7 @@
     100% { background-position: -200% 0; }
   }
   @media (max-width: 1023px) {
-    .btn, .btn.btn-sm, .icon-btn, .mini-btn, .chip, input, select, textarea, .compact-disclosure > summary { min-height: 44px; }
+    .btn, .btn.btn-sm, .icon-btn, .mini-btn, .chip, .job-chip, .tbl-tabs a, input[type="text"], input[type="search"], input[type="email"], input[type="password"], input[type="url"], input[type="number"], input[type="date"], input:not([type]), select, textarea, .check-hit, .compact-disclosure > summary { min-height: 44px; }
     .icon-btn { min-width: 44px; }
     .col-metric, .col-link, .col-actions { display: none; }
     .row-metric-inline { display: inline; }

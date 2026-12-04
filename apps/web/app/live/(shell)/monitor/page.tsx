@@ -17,9 +17,6 @@ export default function MonitorPage() {
 
   return (
     <section className="page active" id="page-monitor">
-      <h2>
-        <T th="ติดตามราคา" />
-      </h2>
       <div className="card">
         <p className="notice">
           <T th="ระบบติดตามราคาแบบโฮสต์เองยังไม่เปิดใช้งานในพื้นที่ทำงานนี้" />
@@ -28,10 +25,10 @@ export default function MonitorPage() {
           <T th="คุณยังใช้การค้นหาด้วยตนเองจากหน้าภาพรวมและดูงานในคิวได้ตามปกติ" />
         </p>
         <div className="action-row">
-          <Link className="btn btn-primary btn-sm" href="/live">
+          <Link className="btn btn-primary" href="/live">
             <T th="กลับไปหน้าภาพรวม" />
           </Link>
-          <Link className="btn btn-ghost btn-sm" href="/live/settings?section=jobs">
+          <Link className="btn btn-ghost" href="/live/settings?section=jobs">
             <T th="ดูคิวงาน" />
           </Link>
         </div>

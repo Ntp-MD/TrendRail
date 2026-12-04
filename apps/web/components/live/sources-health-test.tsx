@@ -91,7 +91,7 @@ export function SourcesHealthTest({
           subtitle="ตรวจสอบการเชื่อมต่อปลายทางโดยไม่บันทึกรายการ"
         >
           <SubmitButton
-            className="btn btn-ghost btn-sm"
+            className="btn btn-ghost"
             pendingTh="กำลังทดสอบแหล่งที่เปิดใช้…"
             disabled={!canTest || !enabledSources.length}
           >

@@ -211,25 +211,27 @@ export default async function SourcesPage() {
       <h2 className="visually-hidden">
         <T th="แหล่งข่าว" />
       </h2>
-      <div className="src-summary">
-        <span className="src-summary-item">
-          <b>{enabledSources.length}</b>
-          <T th="เปิดใช้งานแล้ว" />
-        </span>
-        <span className="src-summary-item">
-          <b>{wiredSources.filter((source) => source.inPicker).length}</b>
-          <T th="เลือกได้ในหน้าค้นหา" />
-        </span>
-        <span className="src-summary-item">
-          <b>{wiredSources.length}</b>
-          <T th="แหล่งข่าวที่พร้อมต่อใช้งาน" />
-        </span>
+      <div className="src-summary-wrap">
+        <div className="src-summary">
+          <span className="src-summary-item">
+            <T th="เปิดใช้งานแล้ว" />
+            <b>{enabledSources.length}</b>
+          </span>
+          <span className="src-summary-item">
+            <T th="เลือกได้ในหน้าค้นหา" />
+            <b>{wiredSources.filter((source) => source.inPicker).length}</b>
+          </span>
+          <span className="src-summary-item">
+            <T th="แหล่งข่าวที่พร้อมต่อใช้งาน" />
+            <b>{wiredSources.length}</b>
+          </span>
+        </div>
         <SourcesHealthTest
           enabledSources={enabledSources}
           canTest={canConfigure}
           simulate={preview}
         >
-          <Link className="btn btn-ghost btn-sm" href="/live#search-now">
+          <Link className="btn btn-ghost" href="/live#search-now">
             {tr(lang, "ไปที่ช่องค้นหา")}
           </Link>
         </SourcesHealthTest>

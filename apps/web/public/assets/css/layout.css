@@ -107,6 +107,8 @@
     gap: var(--space-4);
     min-width: 0;
   }
+  /* Keep the last row/form clear of the fixed Raily launcher. */
+  #live-content { margin-block-end: calc(var(--space-6) * 2 + var(--space-2)); }
   .page { display: flex; flex-direction: column; gap: var(--gap-page); min-width: 0; }
 
   /* Chronicle sticky 56px frosted topbar header. */
@@ -624,11 +626,17 @@
     .topbar-crumb, .topbar-sep, .topbar-status, .search-kbd, .top-actions .workspace-pill, .top-actions .ver-btn { display: none; }
     .top-actions { flex: 1 1 0; flex-wrap: nowrap; justify-content: flex-end; min-width: 0; margin-inline: 0; }
     .workspace-search { flex: 1 1 0; width: auto; max-width: none; min-height: 44px; }
+    .workspace-search input { min-height: 44px; }
+    .workspace-search button { min-height: 44px; min-width: 44px; justify-content: center; }
+    .context-keyword-input { min-height: 44px; }
+    .context-keyword-input input { min-height: 44px; }
     .workspace-pill, .user-menu-trigger { min-height: 44px; }
     .topbar-heading { gap: var(--space-2); }
     .topbar-heading h1 { font-size: var(--fs-page); }
     .mobile-nav { display: inline-flex; }
     .login-shell, .pairing-shell { grid-template-columns: minmax(0, 1fr); }
     .rail-icon-btn, .rail-chip { min-height: 44px; min-width: 44px; }
+    .job-chip { min-height: 44px; }
+    main summary { min-height: 44px; }
   }
 }
