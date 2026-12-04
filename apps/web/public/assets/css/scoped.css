@@ -652,4 +652,65 @@
   .client-track { display: block; height: 6px; border-radius: var(--radius-pill); background: var(--line); overflow: hidden; }
   .client-track i { display: block; height: 100%; border-radius: inherit; background: var(--brand); }
   .metric-grid .m b { overflow-wrap: anywhere; }
+  /* Stunning pass: entrance motion, hero numbers, bar growth, card lift. */
+  @keyframes rise-in {
+    from { opacity: 0; transform: translateY(12px); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes bar-grow-x { from { transform: scaleX(0); } }
+  @keyframes bar-grow-y { from { transform: scaleY(0); } }
+  .page.active > *, .client-shell > * { animation: rise-in 0.45s var(--ease-chronicle) both; }
+  .page.active > *:nth-child(2), .client-shell > *:nth-child(2) { animation-delay: 0.05s; }
+  .page.active > *:nth-child(3), .client-shell > *:nth-child(3) { animation-delay: 0.1s; }
+  .page.active > *:nth-child(4), .client-shell > *:nth-child(4) { animation-delay: 0.15s; }
+  .page.active > *:nth-child(5), .client-shell > *:nth-child(5) { animation-delay: 0.2s; }
+  .page.active > *:nth-child(n+6), .client-shell > *:nth-child(n+6) { animation-delay: 0.25s; }
+  .brief-track i, .term-rank-bar > span, .client-track i, .mix-band i, .queue-source-bar > span {
+    transform-origin: left center;
+    animation: bar-grow-x 0.7s var(--ease-chronicle) both;
+  }
+  .activity-chart .activity-pick i, .bar-fill {
+    transform-origin: center bottom;
+    animation: bar-grow-y 0.7s var(--ease-chronicle) both;
+  }
+  #page-overview .brief-metrics > div:first-child dd a,
+  .client-stat:first-child b,
+  #page-monitor .metric-grid .m:first-child b,
+  .item-detail-editor .metric-grid .m:first-child b {
+    background: linear-gradient(135deg, var(--brand-600), var(--chart-2));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  #page-overview .brief-metrics > div:first-child,
+  .client-stat:first-child {
+    background:
+      radial-gradient(
+        120% 100% at 50% 0%,
+        color-mix(in srgb, var(--brand) 12%, transparent),
+        transparent 70%
+      ),
+      var(--surface);
+    border-color: var(--brand-border);
+  }
+  .metric-grid .metric-link, .src-card {
+    transition:
+      transform var(--dur-mid) var(--ease-chronicle),
+      box-shadow var(--dur-mid) var(--ease-chronicle),
+      background-color var(--dur-fast) var(--ease-chronicle),
+      border-color var(--dur-fast) var(--ease-chronicle);
+  }
+  .metric-link:hover, .metric-link:focus-visible, .src-card:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--surface-shadow-raised);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .page.active > *, .client-shell > *,
+    .brief-track i, .term-rank-bar > span, .client-track i, .mix-band i,
+    .queue-source-bar > span, .activity-chart .activity-pick i, .bar-fill {
+      animation: none;
+    }
+    .metric-grid .metric-link, .src-card { transition: none; }
+    .metric-link:hover, .metric-link:focus-visible, .src-card:hover { transform: none; }
+  }
 }
