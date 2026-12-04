@@ -42,6 +42,19 @@ import { writeScope } from "@/lib/workspaces/scoped";
 const AUTH_LINK_INTENT_RE =
   /(meta\s*ads?|facebook|fb\s*ads?|tiktok|instagram|\big\b|line\s*oa|ad\s*library|แอด|โฆษณา|ล็อกอิน|quick\s*link)/i;
 
+/** User is asking Raily to DO something via platform tools (check/save/publish/verify). */
+const ACTION_TOOL_INTENT_RE =
+  /(เช็ก|เช็ค|ตรวจ|บันทึกลง|บันทึก|อัปเดต|เผยแพร่|สร้าง.*brief|ลง .*monitor|ยืนยันราคา|check|save|publish|verify|confirm|price)/i;
+
+/** Reply claims a completed external check or persisted change. */
+const ACTION_CLAIM_RE =
+  /(บันทึก.*แล้ว|เช็ก.*แล้ว|เช็ค.*แล้ว|ตรวจ.*แล้ว|ยืนยัน.*แล้ว|อัปเดต.*แล้ว|เผยแพร่.*แล้ว|ลง .*แล้ว|confirmed|saved|checked|verified|published|updated)/i;
+
+const HONESTY_FOOTNOTE_TH =
+  "หมายเหตุ: รอบนี้ผมยังไม่ได้เรียกเครื่องมือตรวจจริง ข้อความข้างบนเป็นแค่แผน — สั่งว่า “ลงมือเช็คเลย” แล้วผมจะเรียกเครื่องมือให้ดู";
+const HONESTY_FOOTNOTE_EN =
+  "Note: I did not run a live tool check this turn — treat the above as a plan. Say “do it now” and I will invoke the tools.";
+
 export type LeadChatDeps = {
   appVariant: typeof appVariant;
   resolveSession: typeof resolveRailSession;
@@ -371,6 +384,15 @@ export function createLeadChatPostHandler(overrides: Partial<LeadChatDeps> = {})
     }
 
     const cleanReply = jarvis.text;
+    const actionRequested = ACTION_TOOL_INTENT_RE.test(message);
+    const actionClaimed =
+      actionRequested &&
+      jarvis.toolRuns.length === 0 &&
+      jarvis.dashboardEffects.length === 0 &&
+      ACTION_CLAIM_RE.test(cleanReply);
+    const reply = actionClaimed
+      ? `${cleanReply}\n\n${lang === "th" ? HONESTY_FOOTNOTE_TH : HONESTY_FOOTNOTE_EN}`
+      : cleanReply;
     const writeResults = [];
     if (jarvis.rawWriteEnvelope && canWrite) {
       const execRes = await deps
@@ -417,7 +439,7 @@ export function createLeadChatPostHandler(overrides: Partial<LeadChatDeps> = {})
 
     return NextResponse.json({
       ok: true,
-      reply: cleanReply,
+      reply,
       toolRuns,
       dashboardEffects: jarvis.dashboardEffects,
       quickLinks,

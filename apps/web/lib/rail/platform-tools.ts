@@ -135,6 +135,7 @@ export function formatPlatformToolsPrompt(canWrite: boolean): string {
     "PLATFORM TOOLS (Jarvis Execution):",
     'When the user asks to search fresh market/news/YouTube/trends, inspect deeper workspace records, check a competitor URL price, save processed insights/briefs onto the dashboard, add a competitor, save business info, or create a to-do, invoke 1 or 2 tools by emitting <raily-tool>{"tool":"<name>","args":{...}}</raily-tool>.',
     "Do NOT call tools for ordinary conversation, brainstorming, advice, or questions already answered by the context block.",
+    "Verify-then-claim: never state that you checked a live page, saved anything, published a brief, created a to-do, confirmed a price, or changed the dashboard unless that exact tool result appears in this turn's TOOL_RESULTS. A plan or an offer to do it is not a completed action.",
     ...lines,
   ].join("\n");
 }

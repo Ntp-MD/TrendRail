@@ -828,6 +828,86 @@ test("persona relevance ranking leads with competitor and topic matches, drops n
   assert.deepEqual(cold.matched, []);
 });
 
+test("unverified action claims get an honesty footnote, verified runs do not", async () => {
+  const running = { text: "", tools: 0 };
+  const chat = loadTsx(path.join(WEB, "lib/lead/chat-handler.ts"), {
+    "@/lib/rail/jarvis-loop": {
+      runJarvisTurn: async () => ({
+        ok: true,
+        text: running.text,
+        toolRuns: Array.from({ length: running.tools }, (_, i) => ({
+          tool: `tool-${i}`,
+          ok: true,
+          titleTh: "t",
+          titleEn: "t",
+          dashboardEffect: "price_checked",
+        })),
+        dashboardEffects: running.tools ? ["price_checked"] : [],
+      }),
+    },
+    "@/lib/ai/quota": { reserveBucketQuota: async () => ({ allowed: true }), refundBucketQuota: async () => ({}) },
+    "@/lib/ai/store": { getBusinessProfile: async () => null },
+    "@/lib/data/competitors": { readCompetitorsResult: async () => ({ competitors: [] }) },
+    "@/lib/lead/actions": { executeRailWriteAction: async () => ({ ok: true }) },
+    "@/lib/lead/store": {
+      appendRailConversationMessage: async () => ({}),
+      listWorkspaceTodos: async () => [],
+      readLatestBriefSnapshot: async () => ({ status: "empty" }),
+      readRailConversationHistory: async () => ({ messages: [] }),
+      touchWorkspaceActivity: async () => ({}),
+    },
+    "@/lib/rail/session": { resolveRailSession: async () => ({}) },
+    "@/lib/rail/context-snapshot": { formatRailContextBlock: () => "", readRailWorkspaceSnapshot: async () => null, sanitizeContextText: (s) => s },
+    "@/lib/rail/contracts": { sanitizePageContext: (s) => s },
+    "@/lib/rail/platform-tools": { executePlatformTool: async () => ({}), formatPlatformToolsPrompt: () => "" },
+    "@/lib/variant": { appVariant: () => "prod" },
+    "@/lib/workspaces/scoped": {},
+  });
+  const deps = {
+    appVariant: () => "prod",
+    resolveSession: async () => ({ signedIn: true, mode: "member", workspaceId: "ws-1", accountId: "a-1", role: "owner" }),
+    resolveOwnerId: async () => "a-1",
+    callModelStream: async () => ({}),
+    executeTool: async () => ({}),
+    loadContextSnapshot: async () => null,
+    getBusinessProfile: async () => null,
+    readCompetitorsResult: async () => ({ competitors: [] }),
+    readLatestBriefSnapshot: async () => ({ status: "empty" }),
+    listWorkspaceTodos: async () => [],
+    readRailConversationHistory: async () => ({ messages: [] }),
+    appendRailConversationMessage: async () => ({}),
+    touchWorkspaceActivity: async () => ({}),
+    reserveBucketQuota: async () => ({ allowed: true }),
+    refundBucketQuota: async () => ({}),
+    executeRailWriteAction: async () => ({ ok: true }),
+  };
+  const post = (message) =>
+    chat.createLeadChatPostHandler(deps)(
+      new Request("http://x/api/lead/chat", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ message, lang: "th" }),
+      }),
+    ).then((r) => (r && typeof r.json === "function" ? r.json() : r.__json));
+
+  running.text = "เช็คราคาครบ 3 รายแล้ว บันทึกลง Price Monitor เรียบร้อย สถานะ confirmed";
+  running.tools = 0;
+  const claimed = await post("เช็คราคาคู่แข่ง 3 รายนี้แล้วลง Price Monitor");
+  assert.equal(claimed.ok, true);
+  assert.match(claimed.reply, /ยังไม่ได้เรียกเครื่องมือตรวจจริง/);
+  assert.deepEqual(claimed.writeResults, []);
+
+  running.text = "เช็คราคาครบ 3 รายแล้ว บันทึกลง Price Monitor เรียบร้อย";
+  running.tools = 1;
+  const evidenced = await post("เช็คราคาคู่แข่ง 3 รายนี้แล้วลง Price Monitor");
+  assert.doesNotMatch(evidenced.reply, /ยังไม่ได้เรียกเครื่องมือตรวจจริง/);
+
+  running.text = "สัปดาห์นี้ควรโฟกัส SME ครับ";
+  running.tools = 0;
+  const plain = await post("สัปดาห์นี้ควรโฟกัสอะไร");
+  assert.doesNotMatch(plain.reply, /ยังไม่ได้เรียกเครื่องมือตรวจจริง/);
+});
+
 test("all-low signals produce a blindspot brief, never a junk hero or silence", async () => {
   const mon = loadTsx(path.join(WEB, "lib/lead/monitor.ts"), {});
   const persona = {
