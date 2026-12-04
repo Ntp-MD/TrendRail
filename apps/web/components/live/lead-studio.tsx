@@ -6,8 +6,11 @@ import type { Lang } from "@/lib/i18n";
 import {
   type BriefSnapshot,
   buildAuthQuickLink,
+  isSafeQuickLinkUrl,
+  MONITOR_SOURCES,
   type PersonaReadiness,
   type RailQuickLinkCard,
+  type SourceCheck,
   type TodoPriority,
   type TodoStatus,
   type WorkspaceTodo,
@@ -41,8 +44,35 @@ export type LeadStudioProps = {
 
 type Point = { x: number; y: number };
 
+function EvidenceLinks({ urls, lang }: { urls?: string[]; lang: Lang }) {
+  const sources = [...new Set(urls?.filter(isSafeQuickLinkUrl))];
+  if (!sources.length) return null;
+  return (
+    <div className="action-row">
+      {sources.map((url, index) => (
+        <a
+          key={url}
+          href={url}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="btn btn-ghost btn-sm"
+        >
+          {lang === "th" ? "หลักฐาน" : "Source"} {index + 1} · {new URL(url).hostname}
+        </a>
+      ))}
+    </div>
+  );
+}
+
 const SVG_W = 720;
 const SVG_H = 124;
+const sourceStatusLabels: Record<SourceCheck, Record<Lang, string>> = {
+  ok_with_items: { th: "พบรายการ", en: "found items" },
+  ok_empty: { th: "ตรวจแล้ว ไม่พบรายการ", en: "checked, no matches" },
+  degraded_partial: { th: "ตรวจได้บางส่วน", en: "partially checked" },
+  blocked_or_error: { th: "ยืนยันผลไม่ได้", en: "could not verify" },
+  skipped_unconfigured: { th: "ยังไม่มีคำค้น", en: "no search terms" },
+};
 const QUICK_LINK_TRIGGER_RE =
   /(ad|แอด|meta|tiktok|quick\s*link|ลิงก์|คู่แข่ง|competitor|เพจ|facebook|ig|line)/i;
 
@@ -60,12 +90,12 @@ const CHAT_EXAMPLES = {
     {
       prompt: "วิเคราะห์หลักฐานใน Live Brief",
       reply:
-        "หลักฐานตัวอย่างชี้ว่าคู่แข่งเริ่มโปรช่วงกลางสัปดาห์ แต่ยังบอกไม่ได้ว่าโปรได้ผลแค่ไหน เปิดแหล่งข้อมูลใน Live Brief เพื่อเช็กเงื่อนไขก่อนตัดสินใจ",
+        "ป้ายตัวอย่างวันที่ 3 ธ.ค. เพิ่มเวลารับกาแฟสั่งล่วงหน้า 07.00–09.00 น. เรายังไม่รู้ว่ามีคนใช้บริการกี่คน ลองนับจำนวนคนที่ออกจากคิวเช้าของร้านเราก่อนตัดสินใจทำตาม",
     },
     {
       prompt: "เสนอไอเดียคอนเทนต์จาก Live Brief",
       reply:
-        "ไอเดียตัวอย่างจากโปรใน Live Brief: ทำโพสต์อธิบายว่าข้อเสนอของร้านเหมาะกับใคร พร้อมระบุเงื่อนไขจริงของร้าน แล้วทดลองถามลูกค้าว่าช่วงเวลาไหนสะดวก",
+        "ลองโพสต์ถามลูกค้าว่าก่อนไปทำงานอยากรับกาแฟกี่โมง ใช้คำตอบเลือกช่วงทดลองรับออร์เดอร์ โดยดูแยกว่าคนที่ตอบสนใจกลับมาสั่งจริงกี่คน",
     },
     {
       prompt: "ร่างแผนคอนเทนต์สัปดาห์หน้า",
@@ -77,12 +107,12 @@ const CHAT_EXAMPLES = {
     {
       prompt: "Analyze the evidence in my Live Brief",
       reply:
-        "The sample evidence shows a competitor promotion starting midweek. It does not show how well the offer performed. Open the source in Live Brief to check the terms before acting.",
+        "The sample café added a 7–9 a.m. pickup window on December 3. Order volume is still unknown. Count how often someone leaves your morning queue before deciding whether to try advance orders.",
     },
     {
       prompt: "Suggest content ideas from my Live Brief",
       reply:
-        "Sample idea from the promotion in Live Brief: post who your offer is for, confirm your terms, then ask customers which time works best for them.",
+        "Ask regulars what time they would collect coffee on their way to work. Use their replies to choose a pilot window and count how many actually order.",
     },
     {
       prompt: "Draft next week’s content plan",
@@ -474,6 +504,7 @@ export function LeadStudio({
     void sendChat(input);
   }
 
+  const receipt = brief?.scanReceipt;
   const trend = brief?.trendSeries ?? [];
   const chart = useMemo(() => {
     const sharedMax = Math.max(
@@ -494,7 +525,7 @@ export function LeadStudio({
     );
     return {
       sharedMax,
-      midVal: Math.round(sharedMax / 2),
+      midVal: sharedMax % 2 === 0 ? sharedMax / 2 : null,
       marketPoints: formatPolyline(mPts),
       marketArea: formatAreaPolygon(mPts, SVG_H - 16),
       compPoints: formatPolyline(cPts),
@@ -971,7 +1002,19 @@ export function LeadStudio({
           <>
             <article className="card lead-hero">
               <div className="cluster cluster-between">
-                <span className="pill pill-new">{th ? "ประเด็นสำคัญวันนี้" : "Today's priority"}</span>
+                <span className="pill pill-new">
+                  {brief.scanReceipt?.runMode === "baseline"
+                    ? th
+                      ? "ภาพรวมครั้งแรก"
+                      : "First baseline"
+                    : brief.scanReceipt?.runMode === "delta"
+                      ? th
+                        ? "ผลตรวจประจำวัน"
+                        : "Daily check"
+                      : th
+                        ? "ประเด็นสำคัญวันนี้"
+                        : "Today's priority"}
+                </span>
                 <time
                   className="chart-note lead-num"
                   dateTime={brief.heroHighlight.observedAt || brief.briefDate}
@@ -981,6 +1024,39 @@ export function LeadStudio({
               </div>
               <h3>{brief.heroHighlight.headline}</h3>
               <p>{brief.heroHighlight.summary}</p>
+              {receipt && (
+                <p className="chart-note">
+                  {MONITOR_SOURCES.map(
+                    (source) => `${source} · ${sourceStatusLabels[receipt.sources[source]][lang]}`,
+                  ).join(" / ")}
+                  {" · "}
+                  {th ? `เก็บไว้ ${receipt.kept} รายการ` : `${receipt.kept} kept`}
+                  {!!receipt.previouslyCovered &&
+                    (th
+                      ? ` · เคยรายงานแล้ว ${receipt.previouslyCovered} รายการ`
+                      : ` · ${receipt.previouslyCovered} already covered`)}
+                  {!!receipt.filteredOut &&
+                    (th
+                      ? ` · กรองออก ${receipt.filteredOut} รายการ`
+                      : ` · ${receipt.filteredOut} filtered out`)}
+                </p>
+              )}
+              {!!brief.evidenceGaps?.length && (
+                <details className="card compact-disclosure">
+                  <summary>
+                    {th
+                      ? `ช่องว่างหลักฐาน ${brief.evidenceGaps.length} รายการ`
+                      : `${brief.evidenceGaps.length} evidence gaps`}
+                  </summary>
+                  <ul>
+                    {brief.evidenceGaps.map((gap) => (
+                      <li key={`${gap.source}:${gap.reason}`}>
+                        {gap.source} — {gap.reason}
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              )}
               <div className="action-row">
                 <button
                   type="button"
@@ -1091,6 +1167,7 @@ export function LeadStudio({
                       </span>
                       <span className="chart-note lead-num">
                         {item.sourceLabel}
+                        {item.deltaTag === "UPDATED" && (th ? " · มีข้อมูลเปลี่ยนแปลง" : " · Updated")}
                         {item.publishedAt ? ` · ${item.publishedAt}` : ""}
                       </span>
                     </div>
@@ -1103,7 +1180,7 @@ export function LeadStudio({
                         rel="noopener noreferrer"
                         className="btn btn-ghost btn-sm"
                       >
-                        {th ? "เปิดข่าว" : "Open"}
+                        {preview ? (th ? "ค้นเรื่องนี้" : "Explore this topic") : th ? "เปิดข่าว" : "Open"}
                       </a>
                       <button
                         type="button"
@@ -1155,6 +1232,7 @@ export function LeadStudio({
                           {todo.rationale ? (
                             <p className="chart-note chart-note-wrap">{todo.rationale}</p>
                           ) : null}
+                          <EvidenceLinks urls={todo.evidenceUrls} lang={lang} />
                         </div>
                         <div className="action-row">
                           {todo.status !== "done" ? (
@@ -1199,6 +1277,7 @@ export function LeadStudio({
                       <div className="lead-sug-copy">
                         <strong>{sug.title}</strong>
                         <p className="chart-note chart-note-wrap">{sug.rationale}</p>
+                        <EvidenceLinks urls={sug.relatedUrls} lang={lang} />
                       </div>
                     </li>
                   );

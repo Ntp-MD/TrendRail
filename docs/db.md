@@ -1,6 +1,6 @@
 # Database
 
-Supabase Postgres is the source of truth for production data. Schema history lives as 44 append-only SQL files in `supabase/migrations/`, from `20261110000000_init.sql` through `20261203010000_daily_monitor_cron.sql`.
+Supabase Postgres is the source of truth for production data. Schema history lives as 46 append-only SQL files in `supabase/migrations/`, from `20261110000000_init.sql` through `20261206000000_daily_monitor_evidence_gaps.sql`.
 
 ## Migration rules and CLI workflow
 

@@ -4,6 +4,8 @@ TrendRail is a Next.js 16 and Supabase market and competitor intelligence worksp
 
 ## Documentation suite
 
+- [Raily v1 product goal and release evidence](raily-v1.md) — the owner’s five references, daily-brief implementation, and outstanding ship gates.
+
 - [Architecture](architecture.md) — web routes, request gate, Open Access model, hosted collectors, scheduled jobs, security boundaries, and dormant repository code.
 - [Database](db.md) — Supabase Postgres schema across all 44 append-only migrations, shared-owner workspace scoping, and migration workflow.
 - [Deploy and operations](deploy.md) — local development ports, environment variables, Vercel deployments, cron schedules, and verification checks.

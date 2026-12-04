@@ -7,6 +7,7 @@ import {
   MAX_CRON_WINDOW_DAYS,
   MIN_CRON_WINDOW_DAYS,
 } from "@/lib/lead/contracts";
+import { classifyDailySignals } from "@/lib/lead/daily-delta";
 import { collectPublicSignalsForPersona, synthesizeBriefSnapshot } from "@/lib/lead/monitor";
 import { upsertBriefSnapshot } from "@/lib/lead/store";
 import { supabaseAdmin } from "@/lib/supabase/server";
@@ -59,7 +60,7 @@ export async function GET(request: Request): Promise<Response> {
   const outcomes = await Promise.all(
     rows.map(async ({ run_day, workspace_id }) => {
       try {
-        const [{ data: ws }, { data: profileRow }, { data: comps }] = await Promise.all([
+        const [workspaceResult, profileResult, competitorResult] = await Promise.all([
           db.from("workspaces").select("last_active_at").eq("id", workspace_id).maybeSingle(),
           db
             .from("ai_outputs")
@@ -75,14 +76,21 @@ export async function GET(request: Request): Promise<Response> {
             .eq("confirmed", true),
         ]);
 
+        if (workspaceResult.error || profileResult.error || competitorResult.error) {
+          throw new Error("Could not read the workspace scan configuration");
+        }
+        const { data: ws } = workspaceResult;
+        const { data: profileRow } = profileResult;
+        const { data: comps } = competitorResult;
         const lastActive = (ws as { last_active_at?: string | null } | null)?.last_active_at;
         if (!isWorkspaceActiveForCron(lastActive, new Date(), days)) {
-          await db
+          const { error: statusError } = await db
             .from("daily_monitor_runs")
             .update({ status: "skipped_inactive", detail: "outside active window" })
             .eq("run_day", run_day)
             .eq("stage", "collect")
             .eq("workspace_id", workspace_id);
+          if (statusError) throw new Error("Could not save monitor status");
           return "skipped_inactive";
         }
 
@@ -94,33 +102,57 @@ export async function GET(request: Request): Promise<Response> {
         const publicPersona = extractPublicPersonaContext(profile, compNames);
 
         if (!publicPersona) {
-          await db
+          const { error: statusError } = await db
             .from("daily_monitor_runs")
             .update({ status: "done", signals_count: 0, detail: "no public persona yet" })
             .eq("run_day", run_day)
             .eq("stage", "collect")
             .eq("workspace_id", workspace_id);
+          if (statusError) throw new Error("Could not save monitor status");
           return "done:empty";
         }
 
-        const { signals, errors } = await collectPublicSignalsForPersona(publicPersona, {
-          maxTopics: 3,
-          maxAgeDays: 7,
-          timeoutMs: 8_000,
-        });
+        const since = new Date(Date.parse(`${run_day}T00:00:00Z`) - 7 * 86_400_000)
+          .toISOString()
+          .slice(0, 10);
+        const [collection, history] = await Promise.all([
+          collectPublicSignalsForPersona(publicPersona, {
+            maxTopics: 3,
+            maxAgeDays: 7,
+            timeoutMs: 8_000,
+          }),
+          db
+            .from("workspace_brief_snapshots")
+            .select("meta,news_highlights")
+            .eq("workspace_id", workspace_id)
+            .gte("brief_date", since)
+            .lt("brief_date", run_day)
+            .order("brief_date", { ascending: false })
+            .limit(7),
+        ]);
+        if (history.error) throw new Error("Prior briefs could not be read");
+        const previous = history.data ?? [];
+        const dailyObservations = classifyDailySignals(collection.signals, previous);
+        const signals = dailyObservations.filter((item) => item.deltaTag !== "ALREADY_COVERED");
+        const { scanReceipt, errors } = collection;
+        scanReceipt.runMode = previous.length ? "delta" : "baseline";
+        scanReceipt.previouslyCovered = dailyObservations.length - signals.length;
+        scanReceipt.kept = signals.length;
         const { snapshot } = await synthesizeBriefSnapshot({
           publicPersona,
           signals,
+          scanReceipt,
           origin: "fallback",
           briefDate: run_day,
           useLlm: false,
         });
         await upsertBriefSnapshot(snapshot, workspace_id, {
           stage: "collect",
+          dailyObservations,
           signalsCount: signals.length,
         });
 
-        await db
+        const { error: statusError } = await db
           .from("daily_monitor_runs")
           .update({
             status: "done",
@@ -130,10 +162,11 @@ export async function GET(request: Request): Promise<Response> {
           .eq("run_day", run_day)
           .eq("stage", "collect")
           .eq("workspace_id", workspace_id);
+        if (statusError) throw new Error("Could not save monitor status");
 
         return `done:${signals.length}`;
       } catch (err) {
-        await db
+        const { error: statusError } = await db
           .from("daily_monitor_runs")
           .update({
             status: "failed",
@@ -142,10 +175,16 @@ export async function GET(request: Request): Promise<Response> {
           .eq("run_day", run_day)
           .eq("stage", "collect")
           .eq("workspace_id", workspace_id);
+        if (statusError) return "failed:status";
         return "failed";
       }
     }),
   );
 
-  return Response.json({ stage: "collect", claimed: rows.length, outcomes });
+  return Response.json(
+    { stage: "collect", claimed: rows.length, outcomes },
+    {
+      status: outcomes.some((outcome) => outcome.startsWith("failed")) ? 503 : 200,
+    },
+  );
 }

@@ -1,14 +1,16 @@
 import { timingSafeEqual } from "node:crypto";
-import { isBusinessProfile } from "@/lib/ai/contracts";
+import { assertNoSecretsInPayload, isBusinessProfile } from "@/lib/ai/contracts";
 import {
   ACTIVE_CRON_WINDOW_DAYS,
   type BriefNewsHighlight,
   extractPublicPersonaContext,
+  isBriefSnapshot,
+  isScanReceipt,
   MAX_CRON_WINDOW_DAYS,
   MIN_CRON_WINDOW_DAYS,
 } from "@/lib/lead/contracts";
+import { readDailyObservations } from "@/lib/lead/daily-delta";
 import { type CollectedPublicSignal, synthesizeBriefSnapshot } from "@/lib/lead/monitor";
-import { upsertBriefSnapshot } from "@/lib/lead/store";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { appVariant } from "@/lib/variant";
 
@@ -59,7 +61,11 @@ export async function GET(request: Request): Promise<Response> {
   const outcomes = await Promise.all(
     rows.map(async ({ run_day, workspace_id }) => {
       try {
-        const [{ data: profileRow }, { data: comps }, { data: snapRow }] = await Promise.all([
+        const [
+          { data: profileRow, error: profileError },
+          { data: comps, error: competitorError },
+          { data: snapRow, error: snapshotError },
+        ] = await Promise.all([
           db
             .from("ai_outputs")
             .select("payload")
@@ -74,12 +80,14 @@ export async function GET(request: Request): Promise<Response> {
             .eq("confirmed", true),
           db
             .from("workspace_brief_snapshots")
-            .select("news_highlights")
+            .select("news_highlights,meta")
             .eq("workspace_id", workspace_id)
             .eq("brief_date", run_day)
             .maybeSingle(),
         ]);
 
+        if (profileError || competitorError || snapshotError)
+          throw new Error("Could not load collection or business profile");
         const profilePayload = (profileRow as { payload?: unknown } | null)?.payload;
         const profile = isBusinessProfile(profilePayload) ? profilePayload : null;
         const compNames = ((comps ?? []) as Array<{ name?: string }>)
@@ -88,31 +96,38 @@ export async function GET(request: Request): Promise<Response> {
         const publicPersona = extractPublicPersonaContext(profile, compNames);
 
         if (!publicPersona) {
-          await db
+          const { error: statusError } = await db
             .from("daily_monitor_runs")
             .update({ status: "done", detail: "no public persona" })
             .eq("run_day", run_day)
             .eq("stage", "brief")
             .eq("workspace_id", workspace_id);
+          if (statusError) throw new Error("Could not save monitor status");
           return "done:empty";
         }
 
         const rawHighlights = Array.isArray(
           (snapRow as { news_highlights?: unknown } | null)?.news_highlights,
         )
-          ? ((snapRow as { news_highlights: BriefNewsHighlight[] }).news_highlights)
+          ? (snapRow as { news_highlights: BriefNewsHighlight[] }).news_highlights
           : [];
 
-        const signals: CollectedPublicSignal[] = rawHighlights.map((h) => ({
-          title: h.title,
-          summary: h.summary,
-          url: h.url,
-          sourceLabel: h.sourceLabel,
-          category: h.category,
-          publishedAt: h.publishedAt,
-        }));
+        if (!snapRow) throw new Error("Missing collection snapshot");
+        const dailyObservations = readDailyObservations(snapRow.meta);
+        const signals: CollectedPublicSignal[] =
+          dailyObservations?.filter((item) => item.deltaTag !== "ALREADY_COVERED") ??
+          rawHighlights.map((h) => ({
+            title: h.title,
+            summary: h.summary,
+            url: h.url,
+            sourceLabel: h.sourceLabel,
+            category: h.category,
+            publishedAt: h.publishedAt,
+          }));
 
+        const receipt = snapRow?.meta?.scanReceipt;
         const { snapshot, suggestedTodos, usedLlm, quotaSkipped } = await synthesizeBriefSnapshot({
+          scanReceipt: isScanReceipt(receipt) ? receipt : undefined,
           publicPersona,
           signals,
           origin: "cron",
@@ -123,52 +138,34 @@ export async function GET(request: Request): Promise<Response> {
         });
 
         if (quotaSkipped) {
-          await db
+          const { error: statusError } = await db
             .from("daily_monitor_runs")
             .update({ status: "skipped_quota", detail: "cron monthly quota exhausted" })
             .eq("run_day", run_day)
             .eq("stage", "brief")
             .eq("workspace_id", workspace_id);
+          if (statusError) throw new Error("Could not save monitor status");
           return "skipped_quota";
         }
 
-        const briefId = await upsertBriefSnapshot(snapshot, workspace_id, {
-          stage: "brief",
-          usedLlm,
-        });
-
-        for (let i = 0; i < Math.min(2, suggestedTodos.length); i++) {
-          const todo = suggestedTodos[i]!;
-          await db.from("workspace_todos").upsert(
-            {
-              workspace_id,
-              brief_id: briefId,
-              title: todo.title,
-              rationale: todo.rationale,
-              priority: todo.priority,
-              status: "pending",
-              source_kind: "cron",
-              evidence_urls: todo.evidenceUrls,
-              idempotency_key: `cron:${run_day}:${i}`,
-            },
-            { onConflict: "workspace_id,idempotency_key" },
-          );
+        const tasks = suggestedTodos.slice(0, 2);
+        if (!isBriefSnapshot(snapshot) || !assertNoSecretsInPayload({ snapshot, tasks }).ok) {
+          throw new Error("Invalid daily brief");
         }
-
-        await db
-          .from("daily_monitor_runs")
-          .update({
-            status: "done",
-            signals_count: signals.length,
-            detail: usedLlm ? "llm_brief" : "fallback_brief",
-          })
-          .eq("run_day", run_day)
-          .eq("stage", "brief")
-          .eq("workspace_id", workspace_id);
+        const { error } = await db.rpc("finish_daily_monitor_brief", {
+          p_workspace: workspace_id,
+          p_day: run_day,
+          p_snapshot: snapshot,
+          p_meta: { stage: "brief", usedLlm, generatedAt: snapshot.generatedAt },
+          p_todos: tasks,
+          p_count: signals.length,
+          p_detail: usedLlm ? "llm_brief" : "fallback_brief",
+        });
+        if (error) throw new Error("Could not save the daily brief and its tasks");
 
         return usedLlm ? "done:llm" : "done:fallback";
       } catch (err) {
-        await db
+        const { error: statusError } = await db
           .from("daily_monitor_runs")
           .update({
             status: "failed",
@@ -177,10 +174,16 @@ export async function GET(request: Request): Promise<Response> {
           .eq("run_day", run_day)
           .eq("stage", "brief")
           .eq("workspace_id", workspace_id);
+        if (statusError) return "failed:status";
         return "failed";
       }
     }),
   );
 
-  return Response.json({ stage: "brief", claimed: rows.length, outcomes });
+  return Response.json(
+    { stage: "brief", claimed: rows.length, outcomes },
+    {
+      status: outcomes.some((outcome) => outcome.startsWith("failed")) ? 503 : 200,
+    },
+  );
 }
