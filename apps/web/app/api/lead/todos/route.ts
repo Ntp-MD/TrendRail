@@ -8,15 +8,11 @@ import {
   updateWorkspaceTodoStatus,
 } from "@/lib/lead/store";
 import { resolveRailSession } from "@/lib/rail/session";
-import { appVariant } from "@/lib/variant";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function GET(): Promise<Response> {
-  if (appVariant() === "mockup") {
-    return NextResponse.json({ ok: true, todos: await listWorkspaceTodos() });
-  }
   const session = await resolveRailSession();
   if (!session.signedIn) {
     return NextResponse.json({ ok: false, code: "unauthenticated" }, { status: 401 });
@@ -40,26 +36,6 @@ export async function POST(request: Request): Promise<Response> {
   const priority: TodoPriority = ["high", "medium", "low"].includes(String(body.priority))
     ? (String(body.priority) as TodoPriority)
     : "medium";
-
-  if (appVariant() === "mockup") {
-    const now = new Date().toISOString();
-    return NextResponse.json({
-      ok: true,
-      todo: {
-        id: `mock-todo-${Date.now()}`,
-        title,
-        rationale: typeof body.rationale === "string" ? body.rationale.trim() : "",
-        priority,
-        status: "pending",
-        sourceKind: "user",
-        evidenceUrls: [],
-        feedbackNote: "",
-        createdAt: now,
-        updatedAt: now,
-        completedAt: null,
-      },
-    });
-  }
 
   const session = await resolveRailSession();
   if (!session.signedIn) return NextResponse.json({ ok: false, code: "unauthenticated" }, { status: 401 });
@@ -91,13 +67,6 @@ export async function PATCH(request: Request): Promise<Response> {
     return NextResponse.json({ ok: false, code: "invalid_payload" }, { status: 400 });
   }
   const feedbackNote = typeof body.feedbackNote === "string" ? body.feedbackNote : undefined;
-
-  if (appVariant() === "mockup") {
-    return NextResponse.json({
-      ok: true,
-      todo: { id: todoId, status, feedbackNote: feedbackNote ?? "" },
-    });
-  }
 
   const session = await resolveRailSession();
   if (!session.signedIn) return NextResponse.json({ ok: false, code: "unauthenticated" }, { status: 401 });

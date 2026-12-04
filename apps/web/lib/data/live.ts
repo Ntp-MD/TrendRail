@@ -4,10 +4,8 @@ import { cache } from "react";
 
 import { itemsTable } from "@/lib/data/read-tables";
 import { topTerms } from "@/lib/data/top-terms";
-import { MOCK_ITEMS, MOCK_PROFILES } from "@/lib/mock/fixtures";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import type { Item, Profile } from "@/lib/types";
-import { appVariant } from "@/lib/variant";
 import { activeWorkspaceId } from "@/lib/workspaces/scoped";
 
 export { topTerms } from "@/lib/data/top-terms";
@@ -44,59 +42,7 @@ export type SummaryScope = {
   topTermsLimit?: number;
 };
 
-/** Apply the same active, keyword and time filters as the production reads. */
-function mockScopedItems(scope: SummaryScope): Item[] {
-  const q = (scope.q ?? "").trim();
-  const keywords = (scope.keywords ?? []).map((word) => word.trim()).filter(Boolean);
-  const days = Number(scope.days) || 0;
-  const offsetDays = Math.max(0, Number(scope.offsetDays) || 0);
-  const since = days > 0 ? Date.now() - (days + offsetDays) * 86_400_000 : null;
-  const until = days > 0 && offsetDays > 0 ? Date.now() - offsetDays * 86_400_000 : null;
-
-  return MOCK_ITEMS.filter((item) => {
-    if (item.deleted_at || item.archived_at) return false;
-    if (q ? item.keyword !== q : keywords.length > 0 && !keywords.includes(item.keyword))
-      return false;
-    if (since !== null || until !== null) {
-      const created = Date.parse(item.created_at || "");
-      if (!Number.isFinite(created) || (since !== null && created < since)) return false;
-      if (until !== null && created >= until) return false;
-    }
-    return true;
-  });
-}
-
-/** Build a full Summary from fixtures for the mockup (no Supabase). */
-function mockSummary(scope: SummaryScope): Summary {
-  const items = mockScopedItems(scope).map((item) => ({ ...item }));
-  const bySource: Record<string, number> = {};
-  const metrics = { views: 0, plays: 0, likes: 0 };
-  for (const item of items) {
-    bySource[item.source] = (bySource[item.source] ?? 0) + 1;
-    const views = Number(item.views) || 0;
-    if (item.metric === "views") metrics.views += views;
-    else if (item.metric === "plays") metrics.plays += views;
-    else if (item.metric === "likes") metrics.likes += views;
-  }
-  const keywords = new Set(items.map((item) => item.keyword).filter(Boolean));
-  return {
-    q: (scope.q ?? "").trim(),
-    scopeDays: Number(scope.days) || 0,
-    total: items.length,
-    items,
-    bySource,
-    keywords: keywords.size,
-    metrics,
-    sampleSize: items.length,
-    sampled: false,
-    topTerms: topTerms(items, scope.topTermsLimit ?? 12),
-  };
-}
-
 export async function getSummary(scope: SummaryScope = {}): Promise<Summary> {
-  // Mockup: build the whole summary from fixtures, no Supabase.
-  if (appVariant() === "mockup") return mockSummary(scope);
-
   const db = supabaseAdmin();
   const workspaceId =
     scope.workspaceId === undefined ? await activeWorkspaceId() : scope.workspaceId;
@@ -202,23 +148,6 @@ export type SampleMetadata = {
 export async function getSampleMetadata(
   scope: Pick<SummaryScope, "q" | "keywords" | "days" | "workspaceId"> = {},
 ): Promise<SampleMetadata> {
-  // Mockup: derive the same shape from fixtures, no Supabase.
-  if (appVariant() === "mockup") {
-    const bySource: Record<string, number> = {};
-    const keywords = new Set<string>();
-    const items = mockScopedItems(scope);
-    for (const item of items) {
-      if (item.source) bySource[item.source] = (bySource[item.source] ?? 0) + 1;
-      if (item.keyword) keywords.add(item.keyword);
-    }
-    return {
-      keywords: [...keywords].sort((a, b) => a.localeCompare(b)),
-      bySource,
-      sampleSize: items.length,
-      limitReached: false,
-    };
-  }
-
   const db = supabaseAdmin();
   const workspaceId =
     scope.workspaceId === undefined ? await activeWorkspaceId() : scope.workspaceId;
@@ -272,15 +201,6 @@ export async function getSampleMetadata(
  * `resolveScope` share one read; public share pages keep passing an explicit workspace.
  */
 export const listProfiles = cache(async (): Promise<Profile[]> => {
-  // Mockup: serve fixture profiles, no Supabase.
-  if (appVariant() === "mockup") {
-    return MOCK_PROFILES.map((profile, index) => ({
-      id: `mock-profile-${index + 1}`,
-      name: profile.name,
-      keywords: profile.keywords,
-      sources: profile.sources,
-    })) as Profile[];
-  }
   const workspaceId = await activeWorkspaceId();
   let query = supabaseAdmin().from("profiles").select("id,name,keywords,sources").order("name");
   if (workspaceId) query = query.eq("workspace_id", workspaceId);

@@ -1,9 +1,8 @@
 import "server-only";
 
 import { getQuotaBytes } from "@/lib/ai/store";
-import { MOCK_USAGE, type WorkspaceUsage } from "@/lib/data/usage-format";
+import { type WorkspaceUsage } from "@/lib/data/usage-format";
 import { supabaseAdmin } from "@/lib/supabase/server";
-import { appVariant } from "@/lib/variant";
 import { activeWorkspaceId } from "@/lib/workspaces/scoped";
 
 export type { WorkspaceUsage };
@@ -15,8 +14,7 @@ export type UsageRead =
 
 /**
  * This workspace's database footprint for the topbar usage bar.
- * Mockup serves the fixture (no Supabase); prod reads the read-only
- * workspace_usage RPC scoped to the verified active workspace.
+ * Reads the read-only workspace_usage RPC scoped to the verified active workspace.
  * Never throws: callers render nothing when unavailable.
  */
 export async function getWorkspaceUsage(): Promise<WorkspaceUsage | null> {
@@ -26,10 +24,6 @@ export async function getWorkspaceUsage(): Promise<WorkspaceUsage | null> {
 
 /** Typed usage read: absence and RPC failure stay distinguishable. */
 export async function readWorkspaceUsage(): Promise<UsageRead> {
-  if (appVariant() === "mockup") {
-    const { MOCK_QUOTA } = await import("@/lib/mock/fixtures");
-    return { status: "ok", value: { ...MOCK_USAGE, maxBytes: MOCK_QUOTA.maxBytes } };
-  }
   let workspaceId: string | null = null;
   try {
     workspaceId = await activeWorkspaceId();

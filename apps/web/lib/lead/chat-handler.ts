@@ -11,7 +11,6 @@ import {
   assessPersonaReadiness,
   buildAuthQuickLink,
   extractPublicPersonaContext,
-  parseRailWriteEnvelope,
 } from "@/lib/lead/contracts";
 import { suggestAuthQuickLinksForContext } from "@/lib/lead/monitor";
 import {
@@ -21,12 +20,6 @@ import {
   readRailConversationHistory,
   touchWorkspaceActivity,
 } from "@/lib/lead/store";
-import { MOCK_BUSINESS_PROFILE } from "@/lib/mock/fixtures";
-import {
-  MOCK_AUTH_QUICK_LINKS,
-  MOCK_BRIEF_SNAPSHOT,
-  MOCK_WORKSPACE_TODOS,
-} from "@/lib/mock/previews";
 import {
   formatRailContextBlock,
   readRailWorkspaceSnapshot,
@@ -146,65 +139,6 @@ export function createLeadChatPostHandler(overrides: Partial<LeadChatDeps> = {})
 
     const lang = body.lang === "en" ? "en" : "th";
     const message = typeof body.message === "string" ? body.message.trim().slice(0, 2000) : "";
-
-    if (deps.appVariant() === "mockup") {
-      if (body.writeAction) {
-        const parsed = parseRailWriteEnvelope(body.writeAction);
-        if (!parsed.ok) {
-          return NextResponse.json(
-            { ok: false, code: parsed.code, error: parsed.detail },
-            { status: 400 },
-          );
-        }
-        return NextResponse.json({
-          ok: true,
-          mode: "mockup",
-          personaReadiness: "ready",
-          writeResults: [
-            {
-              ok: true,
-              action: parsed.envelope.action,
-              messageTh: "บันทึกในโหมดตัวอย่างเรียบร้อยแล้ว",
-              messageEn: "Saved in mockup preview.",
-            },
-          ],
-          toolRuns: [],
-          dashboardEffects: [],
-          brief: MOCK_BRIEF_SNAPSHOT,
-          todos: MOCK_WORKSPACE_TODOS,
-        });
-      }
-
-      const publicPersona = extractPublicPersonaContext(MOCK_BUSINESS_PROFILE);
-      const uncertain =
-        /ไม่มั่นใจ|ไม่แน่ใจ|แอด|โฆษณา|ads?|tiktok|meta|line|ig|instagram|facebook|ยอดขาย/i.test(message);
-      const quickLinks = suggestAuthQuickLinksForContext({
-        message,
-        publicPersona,
-        uncertain,
-      });
-      const reply =
-        lang === "th"
-          ? uncertain
-            ? "เรื่องนี้เชื่อมต่อกับข้อมูลหลังบ้าน/โฆษณาที่ต้องล็อกอินดูบนแพลตฟอร์มโดยตรง ผมแนบ Quick Link ไว้ให้กดเช็กต่อด้านล่าง พร้อมสรุปเทียบกับ Business Persona ของคุณครับ"
-            : MOCK_BRIEF_SNAPSHOT.heroHighlight.summary
-          : uncertain
-            ? "Part of this check sits behind an authenticated channel. I attached Quick Links below so you can open it directly alongside your Business Persona brief."
-            : "The sample competitor added a morning pickup window. Count how often customers leave your queue before piloting advance orders.";
-
-      return NextResponse.json({
-        ok: true,
-        mode: "mockup",
-        reply,
-        toolRuns: [],
-        dashboardEffects: [],
-        quickLinks: quickLinks.length ? quickLinks : MOCK_AUTH_QUICK_LINKS.slice(0, 1),
-        writeResults: [],
-        personaReadiness: "ready",
-        brief: MOCK_BRIEF_SNAPSHOT,
-        todos: MOCK_WORKSPACE_TODOS,
-      });
-    }
 
     const session = await deps.resolveSession();
     if (!session.signedIn) {

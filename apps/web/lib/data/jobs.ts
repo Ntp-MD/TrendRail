@@ -1,14 +1,7 @@
 import "server-only";
 
 import type { SourceState } from "@/lib/agent/source-state";
-import { bangkokDayStart, dailyJobNumbers } from "@/lib/job-feedback";
-import {
-  MOCK_FINISHED_PROFILE_JOB,
-  MOCK_JOBS,
-  MOCK_QUEUED_JOB,
-  MOCK_RUNNING_JOB,
-  MOCK_STALE_JOB,
-} from "@/lib/mock/fixtures";
+import { bangkokDayStart } from "@/lib/job-feedback";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { appVariant } from "@/lib/variant";
 import { activeWorkspaceId, requireActorId, writeScope } from "@/lib/workspaces/scoped";
@@ -192,11 +185,6 @@ export function deriveQueueHealth(
 }
 
 export async function getJob(id: number) {
-  // Mockup: no jobs table and no worker; the client polls /api/jobs/* which redirects
-  // to / on mockup, so this only runs as defense-in-depth.
-  if (appVariant() === "mockup") {
-    return { job: null, worker: { lastSeen: null, online: false } };
-  }
   const db = supabaseAdmin();
   const workspaceId = await activeWorkspaceId();
   let jobQuery = db
@@ -229,7 +217,6 @@ export async function getJob(id: number) {
 
 /** Newest job a worker actually started, scoped exactly like getActiveJob. */
 export async function getWorkerProgress(): Promise<WorkerProgress> {
-  if (appVariant() === "mockup") return EMPTY_PROGRESS;
   const userId = process.env.SUPABASE_USER_ID;
   if (!userId) return EMPTY_PROGRESS;
   const workspaceId = await activeWorkspaceId();
@@ -260,10 +247,6 @@ export async function getWorkerProgress(): Promise<WorkerProgress> {
 
 /** Worker presence for the queue; reuses the freshness window in getJob. */
 export async function getQueueHealth(): Promise<QueueHealth> {
-  // Mockup: no jobs table and no worker, so the queue is always offline.
-  if (appVariant() === "mockup") {
-    return { workers: [], online: false, lastSeen: null, progress: EMPTY_PROGRESS };
-  }
   const [{ data, error }, progress] = await Promise.all([
     supabaseAdmin().from("worker_status").select("id,last_seen,note"),
     getWorkerProgress(),
@@ -295,8 +278,6 @@ export async function getQueueActivity() {
 
 /** Oldest queued/running job in the active workspace for the shell indicator. */
 export async function getActiveJob(): Promise<JobSummary | null> {
-  // Mockup: no jobs on a read-only demo; the indicator stays hidden.
-  if (appVariant() === "mockup") return null;
   const userId = process.env.SUPABASE_USER_ID;
   if (!userId) return null;
   const workspaceId = await activeWorkspaceId();
@@ -427,21 +408,6 @@ export function deviceWaitReason(
 }
 
 export async function listRecentJobs(limit = 5): Promise<RecentJob[]> {
-  // Mockup: serve server-job fixtures only, with no Supabase or device agent preview.
-  if (appVariant() === "mockup") {
-    const fixtures = [
-      MOCK_FINISHED_PROFILE_JOB,
-      MOCK_RUNNING_JOB,
-      MOCK_STALE_JOB,
-      MOCK_QUEUED_JOB,
-      ...MOCK_JOBS,
-    ] as RecentJob[];
-    const dailyNumbers = dailyJobNumbers(fixtures);
-    return fixtures.slice(0, limit).map((job) => ({
-      ...job,
-      precedingDayJobs: (dailyNumbers.get(job.id) ?? 1) - 1,
-    }));
-  }
   const userId = process.env.SUPABASE_USER_ID;
   if (!userId) return [];
   const workspaceId = await activeWorkspaceId();

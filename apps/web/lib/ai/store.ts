@@ -25,10 +25,8 @@ import {
   type PlanPillar,
   type PlanStrategy,
 } from "@/lib/ai/contracts";
-import { MOCK_AI_CONCLUSION, MOCK_AI_PLAN, mockDraftFor } from "@/lib/mock/fixtures";
 import { enqueueRailIndexSafely } from "@/lib/rail/index-worker";
 import { supabaseAdmin } from "@/lib/supabase/server";
-import { appVariant } from "@/lib/variant";
 import { activeWorkspaceId, writeScope } from "@/lib/workspaces/scoped";
 
 export const CONCLUSION_KIND = "conclusion" as const;
@@ -124,25 +122,10 @@ export function conclusionScopeKey(scope: ConclusionScope): string {
   return `kw:${key}|days:${Number(scope.days) || 0}|${date}`;
 }
 
-/** Stored conclusion for a scope; mockup returns the fixture (no DB). Never throws. */
+/** Stored conclusion for a scope. Never throws. */
 export async function getConclusion(
   scopeKey: string,
 ): Promise<{ conclusion: AiConclusion | null; stored: boolean; meta: AiOutputMeta | null }> {
-  if (appVariant() === "mockup") {
-    return {
-      conclusion: MOCK_AI_CONCLUSION,
-      stored: true,
-      meta: {
-        generatedAt: "2026-11-21T00:00:00Z",
-        itemCount: 12,
-        sources: ["gnews", "youtube", "fbads"],
-        origin: "fixture",
-        mode: "owner",
-        provider: "fixture",
-        model: "sensenova-6.8-flash",
-      },
-    };
-  }
   try {
     const workspaceId = await activeWorkspaceId();
     if (!workspaceId) return { conclusion: null, stored: false, meta: null };
@@ -173,7 +156,6 @@ export async function saveConclusion(
   conclusion: AiConclusion,
   meta?: AiOutputMeta,
 ): Promise<void> {
-  if (appVariant() === "mockup") return;
   const scope = await writeScope();
   if (!scope.workspaceId) throw new Error("workspace context missing");
   const { error } = await supabaseAdmin()
@@ -213,23 +195,10 @@ export function parseContentScopeKey(scopeKey: string): {
   return { style, format };
 }
 
-/** Stored draft + provenance metadata for an item + style + format; mockup uses fixtures. */
+/** Stored draft + provenance metadata for an item + style + format. */
 export async function getContentWithMeta(
   scopeKey: string,
 ): Promise<{ draft: AiDraft | null; stored: boolean; meta: AiOutputMeta | null }> {
-  if (appVariant() === "mockup") {
-    const parsed = parseContentScopeKey(scopeKey);
-    return {
-      draft: parsed ? mockDraftFor(parsed.style, parsed.format) : mockDraftFor("casual", "คลิปสั้น"),
-      stored: true,
-      meta: {
-        generatedAt: "2026-11-21T00:00:00Z",
-        origin: "fixture",
-        mode: "owner",
-        provider: "fixture",
-      },
-    };
-  }
   try {
     const workspaceId = await activeWorkspaceId();
     if (!workspaceId) return { draft: null, stored: false, meta: null };
@@ -254,7 +223,7 @@ export async function getContentWithMeta(
   }
 }
 
-/** Stored draft for an item + style + format; mockup returns the fixture (no DB). */
+/** Stored draft for an item + style + format. */
 export async function getContent(
   scopeKey: string,
 ): Promise<{ draft: AiDraft | null; stored: boolean }> {
@@ -268,7 +237,6 @@ export async function saveContent(
   draft: AiDraft,
   meta?: AiOutputMeta,
 ): Promise<void> {
-  if (appVariant() === "mockup") return;
   const scope = await writeScope();
   if (!scope.workspaceId) throw new Error("workspace context missing");
   const { error } = await supabaseAdmin()
@@ -341,31 +309,13 @@ export function isPlanPayload(value: unknown): value is PlanPayload {
   return true;
 }
 
-/** Stored plan row + provenance metadata; mockup returns fixture state (no DB). */
+/** Stored plan row + provenance metadata. */
 export async function getPlanWithMeta(scopeKey: string): Promise<{
   plan: PlanPayload | null;
   stored: boolean;
   meta: AiOutputMeta | null;
   failed?: boolean;
 }> {
-  if (appVariant() === "mockup") {
-    return {
-      plan: {
-        input: MOCK_AI_PLAN.input,
-        strategy: MOCK_AI_PLAN.strategy,
-        pillars: MOCK_AI_PLAN.pillars,
-        approved: true,
-        calendar: MOCK_AI_PLAN.calendar,
-      },
-      stored: true,
-      meta: {
-        generatedAt: "2026-11-21T00:00:00Z",
-        origin: "fixture",
-        mode: "owner",
-        provider: "fixture",
-      },
-    };
-  }
   try {
     const workspaceId = await activeWorkspaceId();
     if (!workspaceId) return { plan: null, stored: false, meta: null };
@@ -387,7 +337,7 @@ export async function getPlanWithMeta(scopeKey: string): Promise<{
   }
 }
 
-/** Stored plan row; mockup returns the fixture state (no DB). Never throws. */
+/** Stored plan row. Never throws. */
 export async function getPlan(
   scopeKey: string,
 ): Promise<{ plan: PlanPayload | null; stored: boolean }> {
@@ -397,7 +347,6 @@ export async function getPlan(
 
 /** Upsert one plan step row (regeneration rewrites the same row). */
 export async function savePlan(scopeKey: string, plan: PlanPayload): Promise<void> {
-  if (appVariant() === "mockup") return;
   const scope = await writeScope();
   if (!scope.workspaceId) throw new Error("workspace context missing");
   const { error } = await supabaseAdmin().from("ai_outputs").upsert(
@@ -453,12 +402,8 @@ export type TypedRead<T> =
   | { status: "empty" }
   | { status: "error" };
 
-/** Saved profile with typed absence/failure; mockup returns the fixture (no DB). */
+/** Saved profile with typed absence/failure. */
 export async function readBusinessProfileResult(): Promise<TypedRead<BusinessProfile>> {
-  if (appVariant() === "mockup") {
-    const { MOCK_BUSINESS_PROFILE } = await import("@/lib/mock/fixtures");
-    return { status: "ok", value: { ...MOCK_BUSINESS_PROFILE } };
-  }
   try {
     const workspaceId = await activeWorkspaceId();
     if (!workspaceId) return { status: "empty" };
@@ -483,7 +428,7 @@ export async function readBusinessProfileResult(): Promise<TypedRead<BusinessPro
   }
 }
 
-/** Saved profile; mockup returns the fixture (no DB). Never throws. */
+/** Saved profile. Never throws. */
 export async function getBusinessProfile(): Promise<BusinessProfile | null> {
   const result = await readBusinessProfileResult();
   return result.status === "ok" ? result.value : null;
@@ -491,7 +436,6 @@ export async function getBusinessProfile(): Promise<BusinessProfile | null> {
 
 /** Upsert the workspace profile (Settings save — never touches LLM quota). */
 export async function saveBusinessProfile(profile: BusinessProfile): Promise<void> {
-  if (appVariant() === "mockup") return;
   if (!isBusinessProfile(profile)) throw new Error("profile invalid");
   const scope = await writeScope();
   if (!scope.workspaceId) throw new Error("workspace context missing");
@@ -520,10 +464,6 @@ export async function saveBusinessProfile(profile: BusinessProfile): Promise<voi
 
 /** Saved byte cap; null = unlimited (no row, invalid, or non-positive). */
 export async function getQuotaBytes(): Promise<number | null> {
-  if (appVariant() === "mockup") {
-    const { MOCK_QUOTA } = await import("@/lib/mock/fixtures");
-    return MOCK_QUOTA.maxBytes;
-  }
   try {
     const workspaceId = await activeWorkspaceId();
     if (!workspaceId) return null;
@@ -550,7 +490,6 @@ const MIN_QUOTA_BYTES = 1024 * 1024;
 
 /** Upsert the workspace byte cap (owner-only; enforced by the caller action). */
 export async function saveQuotaBytes(maxBytes: number | null): Promise<void> {
-  if (appVariant() === "mockup") return;
   if (maxBytes !== null && (!Number.isFinite(maxBytes) || maxBytes < MIN_QUOTA_BYTES)) {
     throw new Error("quota invalid");
   }
@@ -572,24 +511,10 @@ export async function saveQuotaBytes(maxBytes: number | null): Promise<void> {
 /* SWOT cache (kind='swot', conclusion-style scope fingerprint).        */
 /* ------------------------------------------------------------------ */
 
-/** Stored SWOT + provenance metadata; mockup returns the fixture (no DB). Never throws. */
+/** Stored SWOT + provenance metadata. Never throws. */
 export async function getSwotWithMeta(
   scopeKey: string,
 ): Promise<{ swot: AiSwot | null; meta: AiOutputMeta | null }> {
-  if (appVariant() === "mockup") {
-    const { MOCK_AI_SWOT } = await import("@/lib/mock/fixtures");
-    return {
-      swot: { ...MOCK_AI_SWOT },
-      meta: {
-        generatedAt: "2026-11-21T00:00:00Z",
-        itemCount: 12,
-        sources: ["gnews", "youtube", "fbads"],
-        origin: "fixture",
-        mode: "owner",
-        provider: "fixture",
-      },
-    };
-  }
   try {
     const workspaceId = await activeWorkspaceId();
     if (!workspaceId) return { swot: null, meta: null };
@@ -609,14 +534,13 @@ export async function getSwotWithMeta(
   }
 }
 
-/** Stored SWOT; mockup returns the fixture (no DB). Never throws. */
+/** Stored SWOT. Never throws. */
 export async function getSwot(scopeKey: string): Promise<AiSwot | null> {
   return (await getSwotWithMeta(scopeKey)).swot;
 }
 
 /** Upsert the SWOT row for a scope (regeneration rewrites the same row). */
 export async function saveSwot(scopeKey: string, swot: AiSwot, meta?: AiOutputMeta): Promise<void> {
-  if (appVariant() === "mockup") return;
   if (!isAiSwot(swot)) throw new Error("swot invalid");
   const scope = await writeScope();
   if (!scope.workspaceId) throw new Error("workspace context missing");

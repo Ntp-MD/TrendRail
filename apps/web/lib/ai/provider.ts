@@ -57,8 +57,6 @@ import {
   fallbackAnalysisDraft,
   sanitizeAnalysisAssist,
 } from "@/lib/analysis/assist";
-import { MOCK_AI_CONCLUSION, MOCK_AI_PLAN, MOCK_AI_SWOT, mockDraftFor } from "@/lib/mock/fixtures";
-import { appVariant } from "@/lib/variant";
 
 export {
   type AiConclusion,
@@ -154,7 +152,6 @@ export async function summarizeWithSource(input: SummarizeInput): Promise<{
   model?: string;
   errorCode?: string;
 }> {
-  if (appVariant() === "mockup") return { conclusion: MOCK_AI_CONCLUSION, source: "fixture" };
   const res = await callServerLlm(promptForSummary(input), {
     temperature: 0.4,
     maxOutputTokens: 1024,
@@ -261,9 +258,6 @@ export async function generateContentWithSource(
   model?: string;
   errorCode?: string;
 }> {
-  if (appVariant() === "mockup") {
-    return { draft: mockDraftFor(style, format), source: "fixture" };
-  }
   const res = await callServerLlm(promptForContent(input, style, format), {
     temperature: 0.7,
     maxOutputTokens: 1024,
@@ -401,7 +395,6 @@ export async function generateSwotWithSource(input: SwotInput): Promise<{
   model?: string;
   errorCode?: string;
 }> {
-  if (appVariant() === "mockup") return { swot: MOCK_AI_SWOT, source: "fixture" };
   const res = await callServerLlm(promptForSwot(input), {
     temperature: 0.4,
     maxOutputTokens: 1024,
@@ -514,12 +507,6 @@ export async function generatePlanWithSource(
   model?: string;
   errorCode?: string;
 }> {
-  if (appVariant() === "mockup") {
-    if (step === "pillars") return { plan: { pillars: MOCK_AI_PLAN.pillars }, source: "fixture" };
-    if (step === "calendar")
-      return { plan: { calendar: MOCK_AI_PLAN.calendar }, source: "fixture" };
-    return { plan: { strategy: MOCK_AI_PLAN.strategy }, source: "fixture" };
-  }
   const safeStep = isPlanStep(step) ? step : "strategy";
   const res = await callServerLlm(promptForPlan(input, safeStep, context), {
     temperature: 0.6,
@@ -567,9 +554,6 @@ export async function draftAnalysisWithSource(input: AnalysisAssistInput): Promi
   model?: string;
   errorCode?: string;
 }> {
-  if (appVariant() === "mockup") {
-    return { draft: fallbackAnalysisDraft(input), source: "fallback" };
-  }
   const validIds = new Set(input.snapshots.map((s) => s.id));
   const res = await callServerLlm(promptForAnalysisAssist(input), {
     temperature: 0.3,

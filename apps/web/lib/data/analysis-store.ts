@@ -1,10 +1,8 @@
 import "server-only";
 
 import type { AnalysisDocument } from "@/lib/analysis/document";
-import { MOCK_ANALYSES, MOCK_ANALYSIS_REVISION } from "@/lib/mock/previews";
 import { enqueueRailIndexSafely } from "@/lib/rail/index-worker";
 import { supabaseAdmin } from "@/lib/supabase/server";
-import { appVariant } from "@/lib/variant";
 import { activeWorkspaceId, writeScope } from "@/lib/workspaces/scoped";
 
 export type AnalysisSummary = {
@@ -40,9 +38,6 @@ export type AnalysesRead =
 
 /** Typed analysis list: absence and query failure stay distinguishable. */
 export async function readAnalysesResult(): Promise<AnalysesRead> {
-  if (appVariant() === "mockup") {
-    return { status: "ok", value: MOCK_ANALYSES.map((row) => summary(row)) };
-  }
   try {
     const workspaceId = await activeWorkspaceId();
     if (!workspaceId) return { status: "empty" };
@@ -62,7 +57,7 @@ export async function readAnalysesResult(): Promise<AnalysesRead> {
   }
 }
 
-/** List analyses in the active workspace; mockup uses offline fixtures. */
+/** List analyses in the active workspace. */
 export async function listAnalyses(): Promise<AnalysisSummary[]> {
   const result = await readAnalysesResult();
   return result.status === "ok" ? result.value : [];
@@ -70,19 +65,6 @@ export async function listAnalyses(): Promise<AnalysisSummary[]> {
 
 /** Open one revision by analysis ID; a foreign workspace cannot read it. */
 export async function getAnalysis(id: string, revision?: number): Promise<StoredAnalysis | null> {
-  if (appVariant() === "mockup") {
-    if (
-      id !== MOCK_ANALYSIS_REVISION.id ||
-      (revision !== undefined && revision !== MOCK_ANALYSIS_REVISION.revision)
-    )
-      return null;
-    return {
-      ...summary(MOCK_ANALYSIS_REVISION),
-      workspaceId: String(MOCK_ANALYSIS_REVISION.workspace_id),
-      revision: Number(MOCK_ANALYSIS_REVISION.revision),
-      document: MOCK_ANALYSIS_REVISION.document as AnalysisDocument,
-    };
-  }
   const workspaceId = await activeWorkspaceId();
   if (!workspaceId) return null;
   let query = supabaseAdmin()
@@ -116,7 +98,6 @@ export async function getAnalysis(id: string, revision?: number): Promise<Stored
 
 /** Create an analysis header in the active workspace. */
 export async function createAnalysis(origin: "manual" | "file_import" = "manual"): Promise<string> {
-  if (appVariant() === "mockup") return "mock-a";
   const scope = await writeScope();
   if (!scope.workspaceId) throw new Error("workspace context missing");
   const { data, error } = await supabaseAdmin()
@@ -130,7 +111,6 @@ export async function createAnalysis(origin: "manual" | "file_import" = "manual"
 
 /** Save an observed or suggested keyword as its own search profile for a manual run. */
 export async function saveSearchKeyword(keyword: string): Promise<void> {
-  if (appVariant() === "mockup") return;
   const scope = await writeScope();
   if (!scope.workspaceId) throw new Error("workspace context missing");
   const { error } = await supabaseAdmin()
@@ -152,7 +132,6 @@ export async function saveSearchKeyword(keyword: string): Promise<void> {
 export async function findImportByRequest(
   requestId: string,
 ): Promise<{ analysisId: string; revision: number } | null> {
-  if (appVariant() === "mockup") return null;
   const scope = await writeScope();
   if (!scope.workspaceId) return null;
   const { data } = await supabaseAdmin()
@@ -174,9 +153,6 @@ export async function saveRevision(input: {
   document: AnalysisDocument;
   requestId?: string;
 }): Promise<SaveResult> {
-  if (appVariant() === "mockup") {
-    return { ok: true, revision: input.expectedRevision + 1 };
-  }
   const scope = await writeScope();
   if (!scope.workspaceId) return { ok: false, reason: "no_workspace" };
   const { data, error } = await supabaseAdmin().rpc("save_analysis_revision", {

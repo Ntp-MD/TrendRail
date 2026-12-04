@@ -5,10 +5,8 @@ import {
   type CompetitorRecord,
   validateCompetitorInput,
 } from "@/lib/ai/contracts";
-import { MOCK_COMPETITORS } from "@/lib/mock/previews";
 import { enqueueRailIndexSafely } from "@/lib/rail/index-worker";
 import { supabaseAdmin } from "@/lib/supabase/server";
-import { appVariant } from "@/lib/variant";
 import { activeWorkspaceId, requireActorId, writeScope } from "@/lib/workspaces/scoped";
 
 function toCompetitorRecord(row: Record<string, unknown>): CompetitorRecord {
@@ -28,7 +26,7 @@ function toCompetitorRecord(row: Record<string, unknown>): CompetitorRecord {
   };
 }
 
-/** List workspace competitors (mockup uses fixed offline fixtures). */
+/** List workspace competitors. */
 export async function listCompetitors(): Promise<CompetitorRecord[]> {
   const result = await readCompetitorsResult();
   return result.status === "ok" ? result.value : [];
@@ -41,16 +39,6 @@ export type CompetitorsRead =
 
 /** Typed competitor read: an absent list and a failed query stay distinguishable. */
 export async function readCompetitorsResult(): Promise<CompetitorsRead> {
-  if (appVariant() === "mockup") {
-    return {
-      status: "ok",
-      value: MOCK_COMPETITORS.map((row) => ({
-        ...row,
-        aliases: [...row.aliases],
-        urls: [...row.urls],
-      })),
-    };
-  }
   try {
     const workspaceId = await activeWorkspaceId();
     if (!workspaceId) return { status: "empty" };
@@ -70,9 +58,6 @@ export async function readCompetitorsResult(): Promise<CompetitorsRead> {
 
 /** Upsert a validated competitor in the active workspace. */
 export async function addCompetitor(input: CompetitorInput): Promise<CompetitorRecord> {
-  if (appVariant() === "mockup") {
-    throw new Error("mockup mode is read-only");
-  }
   const validated = validateCompetitorInput(input);
   if (!validated.ok) throw new Error(validated.error);
   const scope = await writeScope();
@@ -114,7 +99,6 @@ export async function addCompetitor(input: CompetitorInput): Promise<CompetitorR
 
 /** Toggle confirmed state of a workspace competitor. */
 export async function setCompetitorConfirmed(id: string, confirmed: boolean): Promise<void> {
-  if (appVariant() === "mockup") return;
   const scope = await writeScope();
   if (!scope.workspaceId) throw new Error("workspace context missing");
   const { error } = await supabaseAdmin()
@@ -138,7 +122,6 @@ export async function setCompetitorConfirmed(id: string, confirmed: boolean): Pr
 
 /** Delete one workspace competitor. */
 export async function deleteCompetitor(id: string): Promise<void> {
-  if (appVariant() === "mockup") return;
   const scope = await writeScope();
   if (!scope.workspaceId) throw new Error("workspace context missing");
   const { error } = await supabaseAdmin()

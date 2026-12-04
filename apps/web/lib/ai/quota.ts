@@ -1,7 +1,6 @@
 import "server-only";
 
 import { supabaseAdmin } from "@/lib/supabase/server";
-import { appVariant } from "@/lib/variant";
 import {
   type AiQuotaBucket,
   DEFAULT_CHAT_MONTHLY_LIMIT,
@@ -47,11 +46,10 @@ function buildStatus(used: number, period: string, limit = monthlyTrialLimit()):
   };
 }
 
-/** Current month's usage for the signed-in user; mockup skips DB and reports a full trial budget. */
+/** Current month's usage for the signed-in user. */
 export async function readQuota(date: Date = new Date()): Promise<QuotaStatus> {
   const period = usagePeriodKey(date);
   const limit = monthlyTrialLimit();
-  if (appVariant() === "mockup") return buildStatus(0, period, limit);
 
   const actorId = await requireActorId();
   const { data, error } = await supabaseAdmin()
@@ -67,14 +65,11 @@ export async function readQuota(date: Date = new Date()): Promise<QuotaStatus> {
 
 /**
  * Atomically reserve 1 run in `public.reserve_ai_monthly_quota` for the signed-in user
- * BEFORE calling the Owner Gemini provider. Mockup skips DB.
+ * BEFORE calling the Owner Gemini provider.
  */
 export async function reserveQuota(date: Date = new Date()): Promise<QuotaReservation> {
   const period = usagePeriodKey(date);
   const limit = monthlyTrialLimit();
-  if (appVariant() === "mockup") {
-    return { allowed: true, ...buildStatus(0, period, limit) };
-  }
 
   const actorId = await requireActorId();
   const { data, error } = await supabaseAdmin().rpc("reserve_ai_monthly_quota", {
@@ -108,7 +103,6 @@ export async function reserveQuota(date: Date = new Date()): Promise<QuotaReserv
  */
 export async function refundQuota(period: string = usagePeriodKey()): Promise<QuotaStatus> {
   const limit = monthlyTrialLimit();
-  if (appVariant() === "mockup") return buildStatus(0, period, limit);
 
   const actorId = await requireActorId();
   const { data, error } = await supabaseAdmin().rpc("refund_ai_monthly_quota", {
@@ -184,7 +178,6 @@ export async function readBucketQuota(
 ): Promise<BucketQuotaStatus> {
   const period = usagePeriodKey(date);
   const limit = bucketMonthlyLimit(bucket);
-  if (appVariant() === "mockup") return buildBucketStatus(bucket, "mockup", 0, period, limit);
 
   const targetWs = workspaceId?.trim() || (await activeWorkspaceId());
   if (!targetWs) throw new Error("workspace context missing");
@@ -216,9 +209,6 @@ export async function reserveBucketQuota(
 ): Promise<BucketQuotaReservation> {
   const period = usagePeriodKey(date);
   const limit = bucketMonthlyLimit(bucket);
-  if (appVariant() === "mockup") {
-    return { allowed: true, ...buildBucketStatus(bucket, "mockup", 0, period, limit) };
-  }
 
   const targetWs = workspaceId?.trim() || (await activeWorkspaceId());
   if (!targetWs) throw new Error("workspace context missing");
@@ -259,7 +249,6 @@ export async function refundBucketQuota(
 ): Promise<BucketQuotaStatus> {
   const period = usagePeriodKey(date);
   const limit = bucketMonthlyLimit(bucket);
-  if (appVariant() === "mockup") return buildBucketStatus(bucket, "mockup", 0, period, limit);
 
   const targetWs = workspaceId?.trim() || (await activeWorkspaceId());
   if (!targetWs) throw new Error("workspace context missing");

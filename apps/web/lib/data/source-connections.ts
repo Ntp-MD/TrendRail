@@ -2,7 +2,6 @@ import "server-only";
 
 import { FETCH_SOURCES, type FetchSource } from "@/lib/data/sources";
 import { supabaseAdmin } from "@/lib/supabase/server";
-import { appVariant } from "@/lib/variant";
 
 export type ConnectionStatus = "connected" | "needs_setup" | "disconnected";
 
@@ -12,10 +11,10 @@ const STATUSES: ConnectionStatus[] = ["connected", "needs_setup", "disconnected"
 
 /**
  * Workspace-level connection states reported by the local worker.
- * Mockup never calls Supabase; a missing workspace fails closed to an empty map.
+ * A missing workspace fails closed to an empty map.
  */
 export async function getSourceConnections(workspaceId: string | null): Promise<SourceConnections> {
-  if (appVariant() === "mockup" || !workspaceId) return {};
+  if (!workspaceId) return {};
   try {
     const { data, error } = await supabaseAdmin()
       .from("source_connections")

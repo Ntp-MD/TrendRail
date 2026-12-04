@@ -16,14 +16,7 @@ import {
   type TodoStatus,
   type WorkspaceTodo,
 } from "@/lib/lead/contracts";
-import {
-  MOCK_AUTH_QUICK_LINKS,
-  MOCK_BRIEF_SNAPSHOT,
-  MOCK_RAIL_CONVERSATION,
-  MOCK_WORKSPACE_TODOS,
-} from "@/lib/mock/previews";
 import { supabaseAdmin } from "@/lib/supabase/server";
-import { appVariant } from "@/lib/variant";
 import { activeWorkspaceId, requireActorId, writeScope } from "@/lib/workspaces/scoped";
 
 function isMissingRelation(error: { code?: string; message?: string } | null | undefined): boolean {
@@ -95,9 +88,6 @@ function mapTodoRow(row: Record<string, unknown>): WorkspaceTodo | null {
 
 /** Read latest Live Brief snapshot for the active workspace; safe if table is not yet migrated. */
 export async function readLatestBriefSnapshot(): Promise<TypedRead<BriefSnapshot>> {
-  if (appVariant() === "mockup") {
-    return { status: "ok", value: { ...MOCK_BRIEF_SNAPSHOT } };
-  }
   try {
     const workspaceId = await activeWorkspaceId();
     if (!workspaceId) return { status: "empty" };
@@ -126,7 +116,6 @@ export async function upsertBriefSnapshot(
   workspaceId?: string,
   meta: Record<string, unknown> = {},
 ): Promise<string | null> {
-  if (appVariant() === "mockup") return snapshot.id ?? "mock-brief";
   if (!isBriefSnapshot(snapshot)) throw new Error("brief snapshot invalid");
   if (!assertNoSecretsInPayload(snapshot).ok || !assertNoSecretsInPayload(meta).ok) {
     throw new Error("brief snapshot rejected: secret payload");
@@ -164,7 +153,6 @@ export async function upsertBriefSnapshot(
 
 /** List workspace To-dos ordered newest first; returns empty array if table is not yet migrated. */
 export async function listWorkspaceTodos(limit = 50): Promise<WorkspaceTodo[]> {
-  if (appVariant() === "mockup") return [...MOCK_WORKSPACE_TODOS];
   try {
     const workspaceId = await activeWorkspaceId();
     if (!workspaceId) return [];
@@ -193,7 +181,6 @@ export async function createWorkspaceTodo(input: {
   evidenceUrls?: string[];
   idempotencyKey?: string | null;
 }): Promise<WorkspaceTodo | null> {
-  if (appVariant() === "mockup") return null;
   const title = typeof input.title === "string" ? input.title.trim() : "";
   if (!title || title.length > 240) throw new Error("todo title invalid");
   if (!assertNoSecretsInPayload(input).ok) throw new Error("todo rejected: secret payload");
@@ -236,7 +223,6 @@ export async function updateWorkspaceTodoStatus(
   status: TodoStatus,
   feedbackNote?: string,
 ): Promise<WorkspaceTodo | null> {
-  if (appVariant() === "mockup") return null;
   if (!todoId?.trim()) throw new Error("todo id missing");
   if (!["pending", "done", "dismissed"].includes(status)) throw new Error("todo status invalid");
   if (!assertNoSecretsInPayload({ feedbackNote }).ok) throw new Error("todo note rejected");
@@ -267,14 +253,6 @@ export type RailConversationHistory = {
 
 /** Read cross-device Rail conversation history for the current workspace member. */
 export async function readRailConversationHistory(limit = 40): Promise<RailConversationHistory> {
-  if (appVariant() === "mockup") {
-    return {
-      conversationId: "mock-conv",
-      mode: "lead",
-      messages: [...MOCK_RAIL_CONVERSATION],
-      quickLinks: [...MOCK_AUTH_QUICK_LINKS],
-    };
-  }
   try {
     const workspaceId = await activeWorkspaceId();
     const accountId = await requireActorId();
@@ -345,7 +323,6 @@ export async function appendRailConversationMessage(input: {
   workspaceId?: string;
   accountId?: string;
 }): Promise<string | null> {
-  if (appVariant() === "mockup") return "mock-msg";
   const content = typeof input.content === "string" ? input.content.trim() : "";
   if (!content || content.length > 16_000) throw new Error("rail message content invalid");
   if (!assertNoSecretsInPayload({ content, payload: input.payload }).ok) {
@@ -412,9 +389,6 @@ export async function checkAndRecordWriteIdempotency<T extends Record<string, un
   const key = idempotencyKey?.trim();
   if (!ws) throw new Error("workspace context missing");
   if (!key || key.length > 128) throw new Error("idempotencyKey invalid");
-  if (appVariant() === "mockup") {
-    return { replayed: false, result: await run() };
-  }
 
   const { data: existing, error: readErr } = await supabaseAdmin()
     .from("rail_write_idempotency")
@@ -452,7 +426,6 @@ export async function checkAndRecordWriteIdempotency<T extends Record<string, un
 
 /** Record workspace user activity (best-effort; never breaks page loads before migration). */
 export async function touchWorkspaceActivity(workspaceId?: string): Promise<void> {
-  if (appVariant() === "mockup") return;
   try {
     const targetWs = workspaceId?.trim() || (await activeWorkspaceId());
     if (!targetWs) return;
