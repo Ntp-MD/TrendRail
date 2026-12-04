@@ -1,6 +1,7 @@
 "use client";
 
 import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
+
 import type { BusinessProfile } from "@/lib/ai/contracts";
 import type { Lang } from "@/lib/i18n";
 import {
@@ -231,7 +232,21 @@ export function LeadStudio({
   const [websiteUrl, setWebsiteUrl] = useState(profile?.website_url || "");
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
+  const [copiedMsgId, setCopiedMsgId] = useState<string | null>(null);
   const [setupError, setSetupError] = useState<string | null>(null);
+
+  async function copyReply(msgId: string, text: string) {
+    if (!text.trim()) return;
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedMsgId(msgId);
+      window.setTimeout(() => {
+        setCopiedMsgId((prev) => (prev === msgId ? null : prev));
+      }, 2000);
+    } catch {
+      setCopiedMsgId(null);
+    }
+  }
 
   const msgListRef = useRef<HTMLDivElement | null>(null);
   const didMountMsgs = useRef(false);
@@ -785,6 +800,32 @@ export function LeadStudio({
                 className={msg.role === "user" ? "lead-msg lead-msg-user" : "lead-msg lead-msg-ai"}
               >
                 <p>{msg.content}</p>
+                {msg.role === "assistant" && msg.content && !busy ? (
+                  <div className="action-row">
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      aria-label={
+                        copiedMsgId === msg.id
+                          ? th
+                            ? "คัดลอกแล้ว"
+                            : "Copied"
+                          : th
+                            ? "คัดลอกคำตอบ Raily"
+                            : "Copy Raily reply"
+                      }
+                      onClick={() => void copyReply(msg.id, msg.content)}
+                    >
+                      {copiedMsgId === msg.id
+                        ? th
+                          ? "คัดลอกแล้ว"
+                          : "Copied"
+                        : th
+                          ? "คัดลอกคำตอบ"
+                          : "Copy reply"}
+                    </button>
+                  </div>
+                ) : null}
                 {msg.actionNote ? <span className="pill pill-green">{msg.actionNote}</span> : null}
                 {msg.toolRuns?.length ? (
                   <div className="lead-qlink-list">

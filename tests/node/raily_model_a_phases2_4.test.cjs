@@ -657,6 +657,8 @@ test("LeadStudio renders TH/EN onboarding & ready states cleanly with zero inlin
       assert.match(html, /Chat 3\/150/);
       assert.match(html, /Monitor 4\/60/);
       assert.match(html, lang === "th" ? /Google News · พบรายการ/ : /Google News · found items/);
+      assert.match(html, lang === "th" ? /คัดลอกคำตอบ/ : /Copy reply/);
+      assert.match(html, /aria-label="(คัดลอกคำตอบ Raily|Copy Raily reply)"/);
       if (personaReadiness === "missing") {
         assert.match(html, /onboarding|Business|ธุรกิจ/i);
       }
