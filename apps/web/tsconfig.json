@@ -28,8 +28,6 @@
     "**/*.tsx",
     ".next/types/**/*.ts",
     ".next/dev/types/**/*.ts",
-    ".next-mockup/types/**/*.ts",
-    ".next-mockup/dev/types/**/*.ts",
     ".next-local-prod/types/**/*.ts",
     ".next-local-prod/dev/types/**/*.ts"
   ],

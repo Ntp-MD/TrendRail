@@ -7,7 +7,7 @@ const WORKER_STALE_MS = 5 * 60 * 1000;
 
 export const dynamic = "force-dynamic";
 
-/** Read-only smoke check: liveness in live; Supabase and worker status in prod/mockup. */
+/** Read-only smoke check: liveness in live; Supabase and worker status in prod. */
 export async function GET() {
   const requestId = crypto.randomUUID();
   try {

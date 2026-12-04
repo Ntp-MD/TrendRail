@@ -90,38 +90,13 @@ async function handleRequest(request: NextRequest, requestId: string) {
   const app = appVariant();
 
   // Machine endpoints authenticate with their own device credential. Reject them before
-  // any Supabase client is created in mockup/live, and only exempt the exact allowlist.
+  // any Supabase client is created in live, and only exempt the exact allowlist.
   if (pathname.startsWith("/api/agent/v1/")) {
     if (app !== "prod" || process.env.DEVICE_AGENT_ENABLED !== "1") {
       return agentMachineResponse(403, "agent_disabled");
     }
     if (!AGENT_MACHINE_PATHS.has(pathname)) {
       return agentMachineResponse(404, "unknown_agent_route");
-    }
-    return NextResponse.next();
-  }
-
-  if (app === "mockup") {
-    // The cookie-consent banner is a Server Action POST that only sets a cookie (no DB).
-    // Let it through so accepting cookies works in the offline preview; every other write
-    // stays blocked so the fixture preview remains read-only.
-    const isServerAction =
-      request.method === "POST" && request.headers.has("next-action");
-    if (!isServerAction && request.method !== "GET" && request.method !== "HEAD") {
-      return new NextResponse("Fixture preview is read-only", { status: 403 });
-    }
-    // Mockup serves /live/* from fixtures with no login and no Supabase: every data
-    // function returns fixture data when APP_VARIANT=mockup, so nothing reaches the
-    // database. API/share/join still need the backend and redirect home.
-    if (
-      pathname.startsWith("/api/") ||
-      pathname.startsWith("/live/join/") ||
-      pathname === "/share" ||
-      pathname.startsWith("/share/") ||
-      pathname === "/join" ||
-      pathname.startsWith("/join/")
-    ) {
-      return NextResponse.redirect(new URL("/", request.url));
     }
     return NextResponse.next();
   }

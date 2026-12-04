@@ -3,16 +3,14 @@
 ## Runtime requirements
 
 - Node 22 (`.nvmrc`, `engines.node`) for `apps/web/`, `apps/worker/`, and Node tests.
-- Python 3.12 (`.python-version`) for verification scripts (`scripts/smoke_mockup.py`, `scripts/check_health.py`), unit tests, and Ruff linting.
+- Python 3.12 (`.python-version`) for verification scripts (`scripts/check_health.py`), unit tests, and Ruff linting.
 - Web stack: Next.js 16, React 19, `@supabase/ssr`.
 
 ## Local development
 
-Two Next.js dev servers can run side by side using distinct build directories configured in `apps/web/next.config.ts`:
+Run the Supabase-backed app locally with root `.env.local`:
 
-- `npm run dev:mockup` — runs the offline fixture dashboard at `http://127.0.0.1:3000/` (`distDir=".next-mockup"`). `scripts/dev-env.mjs` blanks `SUPABASE_*`, `NEXT_PUBLIC_SUPABASE_*`, `VERCEL_*`, and `E2E_PROD_*` so mockup never contacts Supabase.
-- `npm run dev:prod -- 3001` — runs the Supabase-backed app at `http://127.0.0.1:3001/` (`distDir=".next-local-prod"`) using root `.env.local`. Set `OPEN_ACCESS=1` together with `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, and `SUPABASE_USER_ID` to run Open Access locally.
-- `npm run dev` — starts both mockup and local prod concurrently.
+- `npm run dev` (or `npm run dev:prod`) — runs the Supabase-backed app at `http://127.0.0.1:3000/` (`distDir=".next-local-prod"`) using root `.env.local`. Set `OPEN_ACCESS=1` together with `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, and `SUPABASE_USER_ID` to run Open Access locally.
 
 Never commit `.env`, `.env.local`, `data/`, `sessions/`, or `.next*` directories.
 
@@ -22,7 +20,7 @@ Server-only secrets must never use the `NEXT_PUBLIC_` prefix.
 
 Core and Open Access:
 
-- `APP_VARIANT` — `"prod"` (default), `"mockup"`, or `"live"`.
+- `APP_VARIANT` — `"prod"` (default) or `"live"`.
 - `OPEN_ACCESS` — `"1"` enables no-login, no-workspace-switcher operation on `prod`, scoping every visitor to `SUPABASE_USER_ID` and its shared owner workspace.
 - `SUPABASE_URL` — Supabase project URL (server-only).
 - `SUPABASE_SERVICE_ROLE_KEY` — service-role key (server-only; required for `prod` data access).
@@ -31,8 +29,7 @@ Core and Open Access:
 Optional Auth and Multi-Workspace mode (used when `OPEN_ACCESS` is not `"1"`):
 
 - `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` — public Supabase config required by SSR session validation in `proxy.ts`.
-- `NEXT_PUBLIC_SITE_URL` — canonical origin (`http://localhost:3001` locally, `https://trendrail.vercel.app` in prod) for Supabase auth redirects.
-- `NEXT_PUBLIC_MOCKUP_URL` — optional link to the fixture demo shown on `/login`.
+- `NEXT_PUBLIC_SITE_URL` — canonical origin (`http://localhost:3000` locally, `https://trendrail.vercel.app` in prod) for Supabase auth redirects.
 - `GOOGLE_LOGIN_ENABLED` — `"0"` keeps the Google sign-in button disabled.
 
 AI providers and quotas:
@@ -61,7 +58,7 @@ Dormant flags (keep unset or disabled in normal production): `DEVICE_AGENT_ENABL
 
 ## Vercel deployments and crons
 
-- Two Vercel projects deploy from `https://github.com/Ntp-MD/TrendRail.git` (`main` branch, team `ntpsrms-projects`): `trendrail` (`https://trendrail.vercel.app`, `APP_VARIANT=prod`) and `trendrail-mockup` (`https://trendrail-mockup.vercel.app`, `APP_VARIANT=mockup`).
+- Two Vercel projects deploy from `https://github.com/Ntp-MD/TrendRail.git` (`main` branch, team `ntpsrms-projects`): `trendrail` (`https://trendrail.vercel.app`, `APP_VARIANT=prod`) and `trendrail-mockup` (`https://trendrail-mockup.vercel.app`). The mockup codebase is removed, so delete the `trendrail-mockup` project in Vercel before the next push to stop its deployments.
 - Pushing to `main` triggers immediate production deployments on both Vercel projects with no CI preview gate. Always run local checks, inspect `git status -sb` and `git log origin/main..HEAD`, and wait for explicit owner approval before running `git push origin main`. Never force-push.
 - Four Vercel Cron jobs defined in `apps/web/vercel.json` (schedules in UTC): `/api/overview/competitor-url/daily` (`0 2 * * *`), `/api/overview/competitor-url/daily/retry` (`0 4 * * *`), `/api/cron/daily-monitor/collect` (`30 22 * * *`), and `/api/cron/daily-monitor/brief` (`0 23 * * *`).
 
@@ -74,5 +71,4 @@ Run before committing or requesting a push:
 - `npm run build` — builds `apps/web` and `apps/worker`.
 - `npm run lint` — runs Biome over `apps/` and Ruff over `backend/`, `tests/`, `scripts/`, and `e2e/` (note: on some Windows environments `biome.exe` may need to run per-file or check host support).
 - `npm test` — runs `preflight`, Python unit tests (`tests/python/`), and Node tests (`tests/node/*.test.cjs`).
-- `npm run audit:mockup` — runs `scripts/smoke_mockup.py` against headless Chromium to verify routes and ensure zero Supabase or `/api/` requests.
 - `python scripts/check_health.py` — checks `GET /api/health` on deployed production URLs after deployment.

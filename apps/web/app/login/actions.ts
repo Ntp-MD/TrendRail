@@ -19,8 +19,7 @@ function siteUrl(requestHeaders: Headers): string {
 }
 
 export async function signInWithGoogle(form: FormData): Promise<void> {
-  const variant = appVariant();
-  if (variant !== "prod") redirect(variant === "mockup" ? "/" : "/live");
+  if (appVariant() !== "prod") redirect("/live");
 
   const next = safeNext(form.get("next"));
   if (process.env.GOOGLE_LOGIN_ENABLED !== "1") {

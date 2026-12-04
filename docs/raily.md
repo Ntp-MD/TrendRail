@@ -25,7 +25,6 @@ Both Raily surfaces share a Jarvis-style tool loop for workspace members:
 
 - **Open Access (`APP_VARIANT=prod` with `OPEN_ACCESS=1`):** Every visitor resolves to `mode: "member"` with `role: "owner"` against the shared owner workspace (`getOpenWorkspace()`). All visitors share the same workspace evidence, Lead Studio conversations and todos, and monthly AI quota pool. If the owner has no workspace record in Supabase, callers fall back to guest/public help or owner-id scope.
 - **Optional Auth mode (`OPEN_ACCESS` unset):** Unauthenticated guests and signed-in accounts without an active workspace stay in `mode: "guest"` (public product help only, tracked by a short-lived `trendrail-rail-guest` cookie). Verified workspace members receive `owner`, `admin`, `editor`, or `viewer` access, where `viewer` accounts remain blocked from private workspace evidence.
-- **Mockup (`APP_VARIANT=mockup`):** Returns deterministic sample state from `apps/web/lib/mock/previews.ts` without touching Supabase or external search/model APIs.
 
 ## Modes, retrieval, search approval, and quotas
 

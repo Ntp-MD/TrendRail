@@ -7,8 +7,8 @@ import { makeDevEnv } from "./dev-env.mjs";
 
 const mode = process.argv[2];
 const port = Number(process.argv[3] ?? 3000);
-if (mode !== "mockup" && mode !== "prod" && mode !== "both") {
-  console.error("Usage: node scripts/dev.mjs <mockup|prod|both> [port]");
+if (mode !== "prod") {
+  console.error("Usage: node scripts/dev.mjs prod [port]");
   process.exit(1);
 }
 if (!Number.isInteger(port) || port < 1 || port > 65535) {
@@ -19,21 +19,9 @@ if (!Number.isInteger(port) || port < 1 || port > 65535) {
 const root = fileURLToPath(new URL("../", import.meta.url));
 const web = fileURLToPath(new URL("../apps/web/", import.meta.url));
 const prodEnvFile = join(root, ".env.local");
-if ((mode === "prod" || mode === "both") && !existsSync(prodEnvFile)) {
+if (!existsSync(prodEnvFile)) {
   console.error("Missing root .env.local for local prod.");
   process.exit(1);
-}
-
-function loadMockupEnv() {
-  const envFiles = [];
-  for (const directory of [root, web]) {
-    for (const name of [".env", ".env.local", ".env.development", ".env.development.local"]) {
-      const path = join(directory, name);
-      if (!existsSync(path)) continue;
-      envFiles.push(readFileSync(path, "utf8"));
-    }
-  }
-  return makeDevEnv("mockup", process.env, envFiles);
 }
 
 const require = createRequire(import.meta.url);
@@ -73,9 +61,4 @@ function startProd(port) {
 
 if (mode === "prod") {
   startProd(port);
-} else if (mode === "mockup") {
-  start(port, loadMockupEnv());
-} else {
-  start(3000, loadMockupEnv());
-  startProd(3001);
 }

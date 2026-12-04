@@ -1,4 +1,4 @@
-# Design System and Mockup Workflow
+# Design System
 
 ## Design direction: Chronicle Cool-Slate
 
@@ -80,9 +80,8 @@ Semantic and channel accents:
 - **Persona setup:** the three onboarding steps are semantic sections with `h5` headings, not `fieldset`/`legend` pairs. Step cards keep the shared card fill, `12px` padding, and a `12px` gap between steps.
 
 
-## Mockup workflow and fixture ownership
+## Fixture ownership
 
-- The mockup variant (`npm run dev:mockup` at `http://127.0.0.1:3000/`) renders every route using static fixture data with zero login and zero Supabase or `/api/` requests.
 - `apps/web/lib/mock/fixtures.ts` holds generated snapshot data produced by `scripts/generate_fixtures.mjs`. Never hand-edit generated blocks or copy private production workspace data into fixtures without owner approval.
 - `apps/web/lib/mock/previews.ts` holds hand-maintained demonstration states (source connections, AI outputs, Raily brief/todos/chat, business profile, quota).
-- After UI or fixture edits, run `npm run audit:mockup` (`python scripts/smoke_mockup.py`) to verify all `/live` routes render cleanly in headless Chromium without Supabase or `/api/` network calls, and run `node --test tests/node/html_css_architecture.test.cjs`.
+- After UI edits, run `node --test tests/node/html_css_architecture.test.cjs`.

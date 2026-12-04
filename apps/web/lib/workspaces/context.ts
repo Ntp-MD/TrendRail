@@ -85,7 +85,7 @@ export const getWorkspaceContext = cache(async (): Promise<WorkspaceContext> => 
 
 async function fetchMemberships(userId: string): Promise<WorkspaceMembership[]> {
   // Dynamic import keeps the service-role client out of the module graph when the flag
-  // is off (and out of live/mockup bundles).
+  // is off (and out of the live bundle).
   const { supabaseAdmin } = await import("@/lib/supabase/server");
   const { data, error } = await supabaseAdmin()
     .from("workspace_members")

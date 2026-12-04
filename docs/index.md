@@ -9,7 +9,7 @@ TrendRail is a Next.js 16 and Supabase market and competitor intelligence worksp
 - [Architecture](architecture.md) — web routes, request gate, Open Access model, hosted collectors, scheduled jobs, security boundaries, and dormant repository code.
 - [Database](db.md) — Supabase Postgres schema across all 44 append-only migrations, shared-owner workspace scoping, and migration workflow.
 - [Deploy and operations](deploy.md) — local development ports, environment variables, Vercel deployments, cron schedules, and verification checks.
-- [Design system and mockup](design.md) — Chronicle Light/Dark tokens, CSS cascade layers, self-hosted typography, components, and offline mockup workflow.
+- [Design system](design.md) — Chronicle Light/Dark tokens, CSS cascade layers, self-hosted typography, and components.
 - [Raily and Lead Studio](raily.md) - floating chat widget, open Jarvis conversation and platform tools, Lead Studio brief snapshots and todos, Global and Focus modes, search approval, quotas, and evaluation gates.
 - [Brand assets](brand/) — source SVG logos and favicon rasters.
 

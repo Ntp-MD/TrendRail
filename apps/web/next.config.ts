@@ -4,8 +4,7 @@ const devMode = process.env.NODE_ENV === "development" ? process.env.TRENDRAIL_D
 
 const nextConfig: NextConfig = {
   devIndicators: false,
-  distDir:
-    devMode === "mockup" ? ".next-mockup" : devMode === "prod" ? ".next-local-prod" : ".next",
+  distDir: devMode === "prod" ? ".next-local-prod" : ".next",
   reactStrictMode: true,
   agentRules: false,
   allowedDevOrigins: ["127.0.0.1"],

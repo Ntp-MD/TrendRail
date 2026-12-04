@@ -33,15 +33,13 @@ export default async function LoginPage({
 }: {
   searchParams: Promise<{ error?: string; next?: string; reset?: string }>;
 }) {
-  const variant = appVariant();
-  if (variant !== "prod" || isOpenAccess()) redirect(variant === "mockup" ? "/" : "/live");
+  if (appVariant() !== "prod" || isOpenAccess()) redirect("/live");
 
   const { error, next, reset } = await searchParams;
   const cookieStore = await cookies();
   const noticeVisible = cookieStore.get(COOKIE_NOTICE_COOKIE)?.value !== COOKIE_NOTICE_VALUE;
   const target = safeNext(next);
   const googleEnabled = process.env.GOOGLE_LOGIN_ENABLED === "1";
-  const mockupUrl = process.env.NEXT_PUBLIC_MOCKUP_URL ?? "https://trendrail-mockup.vercel.app";
 
   // Old bookmarks such as /login?next=%2Flive should land on the clean /login.
   if (next && target === DEFAULT_NEXT) {
@@ -167,15 +165,6 @@ export default async function LoginPage({
             <p className="chart-note">
               <T th="ใหม่ที่นี่? ขอคำเชิญจากเจ้าของ" />
             </p>
-
-            <div className="login-demo">
-              <span className="login-demo-label">
-                <T th="ยังไม่พร้อมเข้าสู่ระบบ?" />
-              </span>
-              <Link className="login-demo-link" href={mockupUrl}>
-                <T th="ดู mockup" /> <span aria-hidden="true">→</span>
-              </Link>
-            </div>
 
             <div className="login-foot-links">
               <Link className="login-back" href="/privacy">

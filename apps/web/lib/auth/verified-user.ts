@@ -28,7 +28,6 @@ function metadataName(metadata: Record<string, unknown> | undefined, email: stri
  * A failed lookup returns EMPTY (fail closed) — callers keep their own fallback behavior.
  */
 export const getVerifiedUser = cache(async (): Promise<VerifiedUser> => {
-  if (appVariant() === "mockup") return EMPTY_USER;
   // Open access has no sessions: every visitor acts as the shared configured owner,
   // so all downstream workspace and quota checks keep working unchanged.
   if (appVariant() === "prod" && isOpenAccess()) {

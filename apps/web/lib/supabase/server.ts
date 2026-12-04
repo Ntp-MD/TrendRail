@@ -10,7 +10,6 @@ let cached: SupabaseClient | null = null;
  * public anon key plus the read-only views, so a code bypass still cannot write.
  */
 export function supabaseAdmin(): SupabaseClient {
-  if (appVariant() === "mockup") throw new Error("Supabase is unavailable in mockup");
   if (cached) return cached;
 
   if (appVariant() === "live" && process.env.LIVE_READ_ANON !== "1") {
