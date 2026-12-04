@@ -203,11 +203,52 @@ function countHits(haystack: string, needle: string): number {
 }
 
 /**
- * Deterministic persona relevance ranking (no embeddings): competitor names
- * weigh most, then watched topics, then persona vocabulary. Never drops
- * signals — it only orders them so the hero, highlights, and LLM evidence
- * lead with what matters to this business.
+ * Deterministic persona relevance scoring (no embeddings). Competitor names
+ * weigh most, then watched topics, then persona vocabulary. Multi-word terms
+ * score extra when matched whole, so "social listening" beats stray "social".
+ * Competitor-category signals get a 1.5x multiplier: a rival's move is more
+ * decision-relevant than generic market buzz with the same word overlap.
+ * Never drops signals — it orders them and reports what matched.
  */
+export type RelevanceTier = "high" | "medium" | "low";
+
+export function scorePersonaRelevance<T extends FilterableSignal>(
+  signal: T,
+  persona: Pick<
+    PublicPersonaContext,
+    "competitors" | "watchTopics" | "products" | "audience" | "market"
+  > & { category?: string },
+): { score: number; tier: RelevanceTier; matched: string[] } {
+  const phrase = (term: string): boolean => term.trim().includes(" ");
+  const expand = (terms: string[]): Array<{ text: string; factor: number; raw: string }> =>
+    terms.flatMap((raw) => {
+      const whole = raw.normalize("NFKC").toLowerCase().trim();
+      if (whole.length < 2) return [];
+      const parts = phrase(whole)
+        ? rankTerms(whole).map((part) => ({ text: part, factor: 0.5, raw: raw.trim() }))
+        : [];
+      return [{ text: whole, factor: 1, raw: raw.trim() }, ...parts];
+    });
+  const matched: string[] = [];
+  let score = 0;
+  const scoreTerms = (terms: string[], titleWeight: number, bodyWeight: number): void => {
+    const title = signal.title.normalize("NFKC").toLowerCase();
+    const body = `${signal.title} ${signal.summary} ${signal.url}`.normalize("NFKC").toLowerCase();
+    for (const { text: term, factor, raw } of expand(terms)) {
+      const hits = countHits(title, term) * titleWeight + countHits(body, term) * bodyWeight;
+      if (hits <= 0) continue;
+      matched.push(raw);
+      score += (phrase(term) ? hits * 2 : hits) * factor;
+    }
+  };
+  scoreTerms(persona.competitors, 6, 3);
+  scoreTerms(persona.watchTopics, 4, 2);
+  scoreTerms(rankTerms(`${persona.products} ${persona.audience} ${persona.market}`), 2, 1);
+  if (persona.category === "competitor") score *= 1.5;
+  const tier: RelevanceTier = score >= 10 ? "high" : score > 0 ? "medium" : "low";
+  return { score, tier, matched: [...new Set(matched)] };
+}
+
 export function rankSignalsByPersona<T extends FilterableSignal>(
   signals: T[],
   persona: Pick<
@@ -215,17 +256,16 @@ export function rankSignalsByPersona<T extends FilterableSignal>(
     "competitors" | "watchTopics" | "products" | "audience" | "market"
   >,
 ): T[] {
-  const heavy = persona.competitors.flatMap(rankTerms);
-  const medium = persona.watchTopics.flatMap(rankTerms);
-  const light = rankTerms(`${persona.products} ${persona.audience} ${persona.market}`);
   const scored = signals.map((signal, index) => {
-    const title = signal.title.normalize("NFKC").toLowerCase();
-    const body = `${signal.title} ${signal.summary} ${signal.url}`.normalize("NFKC").toLowerCase();
-    let score = 0;
-    for (const term of heavy) score += countHits(title, term) * 6 + countHits(body, term) * 3;
-    for (const term of medium) score += countHits(title, term) * 4 + countHits(body, term) * 2;
-    for (const term of light) score += countHits(title, term) * 2 + countHits(body, term);
-    return { signal, score, index };
+    const category =
+      signal && typeof signal === "object" && "category" in signal
+        ? String((signal as { category?: unknown }).category)
+        : undefined;
+    return {
+      signal,
+      score: scorePersonaRelevance(signal, { ...persona, category }).score,
+      index,
+    };
   });
   scored.sort((a, b) => b.score - a.score || a.index - b.index);
   return scored.map((entry) => entry.signal);

@@ -801,7 +801,9 @@ test("golden T2/T3: gated synthesis logs evidence gaps and keeps quiet-vs-blocke
 });
 
 test("persona relevance ranking leads with competitor and topic matches, drops nothing", () => {
-  const { rankSignalsByPersona } = loadTsx(path.join(WEB, "lib/lead/contracts.ts"));
+  const { rankSignalsByPersona, scorePersonaRelevance } = loadTsx(
+    path.join(WEB, "lib/lead/contracts.ts"),
+  );
   const persona = {
     competitors: ["Wisesight"],
     watchTopics: ["AI SEO"],
@@ -815,4 +817,13 @@ test("persona relevance ranking leads with competitor and topic matches, drops n
   assert.equal(ranked.length, 2);
   assert.equal(ranked[0].url, "https://b.example/2");
   assert.equal(ranked[1].url, "https://a.example/1");
+  const hot = scorePersonaRelevance(
+    { ...seo, category: "competitor" },
+    { ...persona, category: "competitor" },
+  );
+  assert.equal(hot.tier, "high");
+  assert.ok(hot.matched.includes("Wisesight"));
+  const cold = scorePersonaRelevance(viral, persona);
+  assert.equal(cold.tier, "low");
+  assert.deepEqual(cold.matched, []);
 });
