@@ -151,6 +151,85 @@ export function applyNegativeFilters<T extends FilterableSignal>(
   }
   return { kept, filtered };
 }
+
+const RANK_STOPWORDS = new Set([
+  "the",
+  "a",
+  "an",
+  "and",
+  "or",
+  "of",
+  "to",
+  "in",
+  "on",
+  "for",
+  "by",
+  "with",
+  "at",
+  "from",
+  "และ",
+  "หรือ",
+  "ของ",
+  "ใน",
+  "บน",
+  "ถึง",
+  "จาก",
+  "กับ",
+  "โดย",
+  "นี้",
+  "นั้น",
+  "ทั้ง",
+]);
+
+function rankTerms(text: string): string[] {
+  return text
+    .normalize("NFKC")
+    .toLowerCase()
+    .split(/[\s,;|/()[\]{}"':]+/)
+    .map((t) => t.trim())
+    .filter((t) => t.length > 1 && !RANK_STOPWORDS.has(t));
+}
+
+function countHits(haystack: string, needle: string): number {
+  if (!needle) return 0;
+  let count = 0;
+  let from = 0;
+  for (;;) {
+    const at = haystack.indexOf(needle, from);
+    if (at < 0) return count;
+    count++;
+    from = at + needle.length;
+  }
+}
+
+/**
+ * Deterministic persona relevance ranking (no embeddings): competitor names
+ * weigh most, then watched topics, then persona vocabulary. Never drops
+ * signals — it only orders them so the hero, highlights, and LLM evidence
+ * lead with what matters to this business.
+ */
+export function rankSignalsByPersona<T extends FilterableSignal>(
+  signals: T[],
+  persona: Pick<
+    PublicPersonaContext,
+    "competitors" | "watchTopics" | "products" | "audience" | "market"
+  >,
+): T[] {
+  const heavy = persona.competitors.flatMap(rankTerms);
+  const medium = persona.watchTopics.flatMap(rankTerms);
+  const light = rankTerms(`${persona.products} ${persona.audience} ${persona.market}`);
+  const scored = signals.map((signal, index) => {
+    const title = signal.title.normalize("NFKC").toLowerCase();
+    const body = `${signal.title} ${signal.summary} ${signal.url}`.normalize("NFKC").toLowerCase();
+    let score = 0;
+    for (const term of heavy) score += countHits(title, term) * 6 + countHits(body, term) * 3;
+    for (const term of medium) score += countHits(title, term) * 4 + countHits(body, term) * 2;
+    for (const term of light) score += countHits(title, term) * 2 + countHits(body, term);
+    return { signal, score, index };
+  });
+  scored.sort((a, b) => b.score - a.score || a.index - b.index);
+  return scored.map((entry) => entry.signal);
+}
 /** Determine whether a workspace still needs Raily onboarding or legacy Persona completion. */
 export function assessPersonaReadiness(profile: BusinessProfile | null): PersonaReadiness {
   if (!profile) return "missing";

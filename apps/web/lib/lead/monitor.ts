@@ -1,4 +1,4 @@
-import "server-only";
+﻿import "server-only";
 
 import { callServerLlm } from "@/lib/ai/adapters/server";
 import type { BusinessProfile } from "@/lib/ai/contracts";
@@ -19,6 +19,7 @@ import {
   type PersonaAuthChannelKind,
   type PublicPersonaContext,
   type RailQuickLinkCard,
+  rankSignalsByPersona,
   type ScanReceipt,
   type SourceCheck,
   type TodoPriority,
@@ -329,8 +330,9 @@ export async function synthesizeBriefSnapshot(input: {
     input.signals,
     input.publicPersona.excludedTopics,
   );
+  const signals = rankSignalsByPersona(gatedSignals, input.publicPersona);
   const receipt: ScanReceipt | undefined = input.scanReceipt
-    ? { ...input.scanReceipt, kept: gatedSignals.length, filteredOut: filtered.length }
+    ? { ...input.scanReceipt, kept: signals.length, filteredOut: filtered.length }
     : undefined;
   const evidenceGaps: EvidenceGap[] = [
     ...filtered.slice(0, 10).map(({ signal, reason }) => ({
@@ -348,14 +350,14 @@ export async function synthesizeBriefSnapshot(input: {
   ];
   const fallback = buildFallbackBrief(
     input.publicPersona,
-    gatedSignals,
+    signals,
     input.origin,
     briefDate,
     receipt,
     evidenceGaps,
   );
 
-  if (!input.useLlm || !input.workspaceId || gatedSignals.length === 0) {
+  if (!input.useLlm || !input.workspaceId || signals.length === 0) {
     return { ...fallback, usedLlm: false };
   }
 
@@ -372,7 +374,7 @@ export async function synthesizeBriefSnapshot(input: {
     }
   }
 
-  const evidence = gatedSignals.slice(0, 8);
+  const evidence = signals.slice(0, 8);
   const evidenceUrls = new Set(evidence.map((signal) => signal.url));
   function hasCitations(urls: unknown): urls is string[] {
     return Array.isArray(urls) && urls.length > 0 && urls.every((url) => evidenceUrls.has(url));

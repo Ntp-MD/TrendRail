@@ -779,8 +779,7 @@ test("golden T4: near-verbatim syndicated reprints collapse, distinct story stay
   );
 });
 
-test("golden T2/T3: gated synthesis logs evidence gaps and keeps quiet-vs-blocked distinct", async () => {
-  const failMocks = {
+test("golden T2/T3: gated synthesis logs evidence gaps and keeps quiet-vs-blocked distinct", async () => {  const failMocks = {
     "@/lib/collect/sources": {
       collectGnews: async () => ({ items: [], errors: ["blocked"] }),
       collectYoutube: async () => ({ items: [], errors: ["blocked"] }),
@@ -799,4 +798,21 @@ test("golden T2/T3: gated synthesis logs evidence gaps and keeps quiet-vs-blocke
   assert.ok((syn.snapshot.evidenceGaps ?? []).length >= 2);
   assert.ok(syn.snapshot.evidenceGaps.every((g) => g.source && g.reason));
   assert.doesNotMatch(syn.snapshot.heroHighlight.headline, /ไม่พบรายการใหม่/);
+});
+
+test("persona relevance ranking leads with competitor and topic matches, drops nothing", () => {
+  const { rankSignalsByPersona } = loadTsx(path.join(WEB, "lib/lead/contracts.ts"));
+  const persona = {
+    competitors: ["Wisesight"],
+    watchTopics: ["AI SEO"],
+    products: "market intelligence",
+    audience: "SME owners",
+    market: "Thailand",
+  };
+  const viral = { title: "ชุดไทยฟีเวอร์ 52 ล้านเอ็นเกจเมนต์", summary: "กระแสไวรัล", url: "https://a.example/1" };
+  const seo = { title: "กลยุทธ์ SEO ยุค AI Search", summary: "Wisesight รายงานเทรนด์ social listening", url: "https://b.example/2" };
+  const ranked = rankSignalsByPersona([viral, seo], persona);
+  assert.equal(ranked.length, 2);
+  assert.equal(ranked[0].url, "https://b.example/2");
+  assert.equal(ranked[1].url, "https://a.example/1");
 });
