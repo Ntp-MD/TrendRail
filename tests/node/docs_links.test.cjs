@@ -6,7 +6,7 @@ const path = require("node:path");
 const test = require("node:test");
 
 const ROOT = path.resolve(__dirname, "..", "..");
-const SKIP_DIRS = new Set(["node_modules", ".git", ".next", ".next-mockup", "packaging/dist", "packaging/.venv", "data", "sessions", "screenshots"]);
+const SKIP_DIRS = new Set(["node_modules", ".git", ".next", ".next-mockup", "packaging/dist", "packaging/.venv", "data", "sessions", "screenshots", ".agents"]);
 
 function markdownFiles(dir) {
   const found = [];
