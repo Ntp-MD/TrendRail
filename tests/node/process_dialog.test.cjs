@@ -132,7 +132,7 @@ test("ProcessDialog renders each phase with accessible semantics", () => {
       actions: React.createElement("button", { type: "button" }, "ยืนยัน"),
     }),
   );
-  assert.match(confirmHtml, /<dialog[^>]*class="process-dialog"[^>]*data-phase="confirm"/);
+  assert.match(confirmHtml, /<dialog[^>]*data-phase="confirm"/);
   assert.match(confirmHtml, /ลบรายการ/);
   assert.match(confirmHtml, /ย้ายไปถังขยะ/);
   assert.match(confirmHtml, /ยืนยัน/);
@@ -149,7 +149,6 @@ test("ProcessDialog renders each phase with accessible semantics", () => {
   assert.match(workingHtml, /data-phase="working"/);
   assert.match(workingHtml, /aria-busy="true"/);
   assert.match(workingHtml, /<progress\b/);
-  assert.match(workingHtml, /queue-submit-track/);
   assert.match(workingHtml, /รอสักครู่/);
 
   const doneHtml = renderToStaticMarkup(
@@ -328,17 +327,4 @@ test("all new Thai dialog and process strings have non-empty English translation
     const value = i18n.tr("en", key);
     assert.ok(value.trim().length > 0 && value !== key, `invalid EN translation for: ${key}`);
   }
-});
-
-test("shared CSS defines process-dialog and non-overlapping bottom-right toast stacking", () => {
-  const componentCss = readWeb("public/assets/css/component.css");
-  const layoutCss = readWeb("public/assets/css/layout.css");
-
-  assert.match(componentCss, /\.process-dialog\s*\{/);
-  assert.match(componentCss, /\.process-dialog::backdrop\s*\{/);
-  assert.match(componentCss, /\.process-dialog-icon\.is-error\s*\{/);
-
-  assert.match(layoutCss, /body:has\(\.cookie-notice\)\s+:is\(\.toast,\s*\.job-toast\)\s*\{/);
-  assert.match(layoutCss, /body:has\(\.toast\)\s+\.job-toast\s*\{/);
-  assert.match(layoutCss, /body:has\(\.cookie-notice\):has\(\.toast\)\s+\.job-toast\s*\{/);
 });

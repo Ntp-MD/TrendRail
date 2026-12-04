@@ -46,7 +46,7 @@ test("overview and items pages gate exports on canExport and Refresh views on ca
 
   assert.match(overview, /const caps = workspaceCapabilities\(workspaceContext\.workspace,\s*writable\)/);
   assert.match(overview, /const canExport = caps\.exportData \|\| \(writable && !workspaceContext\.enabled\)/);
-  assert.match(overview, /\{canExport \|\| preview \? \(\s*<div className="overview-tools">/);
+  assert.match(overview, /\{canExport \|\| preview \? \(/);
 
   assert.match(items, /const canExport = caps\.exportData \|\| \(writable && !workspaceContext\.enabled\)/);
   assert.match(items, /\{canCollect \|\| canExport \|\| preview \? \(/);
@@ -58,8 +58,8 @@ test("items Tools popover uses DismissibleDetails with pointerdown, Escape, and 
   const items = readWeb("app/live/(shell)/items/page.tsx");
   const dismissible = readWeb("components/live/dismissible-details.tsx");
 
-  assert.match(items, /<DismissibleDetails className="items-tools" name="items-utilities">/);
-  assert.doesNotMatch(items, /<details className="items-tools"/);
+  assert.match(items, /<DismissibleDetails\b[^>]*name="items-utilities"/);
+  assert.doesNotMatch(items, /<details\b[^>]*>[\s\S]{0,120}เครื่องมือ/);
   assert.match(dismissible, /^"use client";/);
   assert.match(dismissible, /document\.addEventListener\("pointerdown",\s*onPointerDown,\s*true\)/);
   assert.match(dismissible, /document\.addEventListener\("keydown",\s*onKeyDown\)/);

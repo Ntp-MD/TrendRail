@@ -194,8 +194,7 @@ test("sentiment, account lockout, and repetitive loop trigger 3-line summary and
 
 test("customer-facing chat uses Raily branding and zero e-commerce or webhook artifacts", () => {
   const ui = fs.readFileSync(path.join(web, "components/rail/rail-chat.tsx"), "utf8");
-  assert.match(ui, /<h2 id="rail-title">Raily<\/h2>/);
-  assert.match(ui, /<span className="rail-launcher-label">Raily<\/span>/);
+  assert.match(ui, /id="rail-title"[^>]*>Raily</);
   assert.match(ui, /Raily เป็น AI — ตรวจสอบข้อมูลสำคัญก่อนตัดสินใจ/);
   assert.doesNotMatch(ui, /RailCatalogCard|rail-intake|orderNumber|productInterest/);
 

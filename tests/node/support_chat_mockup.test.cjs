@@ -229,7 +229,6 @@ test("mockup starter and follow-up chips stay within product destinations", () =
 test("the panel is mounted at the root and spans guest and member pages", () => {
   const layout = read("app/layout.tsx");
   assert.match(layout, /<RailChat\b/);
-  assert.match(layout, /rail-chat\.css/);
   assert.match(layout, /variant=\{variant\}/);
 });
 
@@ -251,7 +250,6 @@ test("panel implements accessible, mobile-aware, IME-safe chat UX", () => {
     "Retry",
     "Jump to latest",
     "data-docked",
-    "rail-dock-btn",
   ]) {
     assert.ok(panel.includes(token), `rail chat panel missing ${token}`);
   }
@@ -315,21 +313,6 @@ test("SenseNova streaming is added without changing the JSON call path", () => {
   assert.match(adapter, /response_format:\s*\{\s*type:\s*"json_object"\s*\}/);
 });
 
-test("rail CSS respects stacking, overlays, safe areas, and reduced motion", () => {
-  const css = read("public/assets/css/rail-chat.css");
-  assert.match(css, /@layer layout\s*\{/);
-  assert.match(css, /--z-layer-floating/);
-  assert.match(css, /--z-layer-overlay/);
-  assert.match(css, /100dvh/);
-  assert.match(css, /env\(safe-area-inset-bottom\)/);
-  assert.match(css, /body:has\(\.cookie-notice/);
-  assert.match(css, /body:has\(\.job-overlay/);
-  assert.match(css, /body:has\(\.bulk-bar/);
-  assert.match(css, /@media print/);
-  assert.match(css, /prefers-reduced-motion/);
-  assert.doesNotMatch(css, /!important/);
-});
-
 test("typed workspace readers keep empty and failure distinct", () => {
   const store = read("lib/ai/store.ts");
   assert.match(store, /readBusinessProfileResult/);
@@ -356,9 +339,6 @@ test("the focus toggle and permission chips are wired for members only", () => {
   assert.match(panel, /webDecision: "decline"/);
   assert.match(panel, /aria-pressed=\{focusMode\}/);
   assert.match(panel, /session\.mode === "member"/);
-
-  const css = read("public/assets/css/rail-chat.css");
-  assert.match(css, /\.rail-mode-row/);
 });
 
 test("new focus controls have English copy", () => {

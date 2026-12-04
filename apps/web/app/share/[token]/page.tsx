@@ -39,17 +39,9 @@ function thaiDate(value: string | null | undefined, lang: Lang): string {
   });
 }
 
-const STYLES = (
-  <>
-    <link rel="stylesheet" href="/assets/css/summary.css" />
-  </>
-);
-
 function Unavailable({ lang, expired }: { lang: Lang; expired: boolean }) {
   return (
-    <>
-      {STYLES}
-      <main className="notice-shell">
+    <main className="notice-shell">
         <Link className="notice-brand" href="/">
           <BrandLogo />
         </Link>
@@ -86,7 +78,6 @@ function Unavailable({ lang, expired }: { lang: Lang; expired: boolean }) {
           </div>
         </section>
       </main>
-    </>
   );
 }
 
@@ -117,9 +108,7 @@ export default async function WorkspaceSharePage({
   }, null);
 
   return (
-    <>
-      {STYLES}
-      <main className="client-shell">
+    <main className="client-shell">
         <header className="client-header">
           <div className="client-brand">
             <span className="client-logo">TrendRail</span>
@@ -235,6 +224,5 @@ export default async function WorkspaceSharePage({
           </footer>
         </div>
       </main>
-    </>
   );
 }

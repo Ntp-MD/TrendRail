@@ -219,11 +219,11 @@ test("every authored integration-control copy string has an English mapping", ()
 
 test("byok setup controls start collapsed behind a configure disclosure", () => {
   const html = render();
-  assert.match(html, /setup-open-toggle/, "a compact configure button is rendered");
+  assert.match(html, /aria-controls="setup-panel-S01"/, "a configure toggle controls the panel");
   assert.match(html, /Configure source/);
   assert.match(
     html,
-    /class="setup-panel"[^>]*id="setup-panel-S01"[^>]*hidden/,
+    /id="setup-panel-S01"[^>]*hidden/,
     "the setup panel starts hidden",
   );
   assert.match(html, /aria-expanded="false"/, "the disclosure exposes its collapsed state");

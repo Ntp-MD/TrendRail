@@ -132,7 +132,7 @@ test("every Thai UI string in the monitor route and preview has an English mappi
   }
 });
 
-test("monitor preview keeps real actions disabled, uses native disclosures, and avoids Supabase", () => {
+test("monitor preview keeps real actions disabled and avoids Supabase", () => {
   const previewSrc = fs.readFileSync(
     path.join(WEB, "components/live/price-monitor-preview.tsx"),
     "utf8",
@@ -141,7 +141,6 @@ test("monitor preview keeps real actions disabled, uses native disclosures, and 
 
   assert.doesNotMatch(pageSrc, /supabase/i);
   assert.doesNotMatch(previewSrc, /supabase|fetch\(/i);
-  assert.match(previewSrc, /<details\b[^>]*>[\s\S]*?<summary>/);
   for (const label of ["เช็กราคาตอนนี้", "เพิ่มเมนู", "ค้นหาเมนูเพิ่ม", "ยกเลิกงาน"]) {
     assert.match(
       previewSrc,

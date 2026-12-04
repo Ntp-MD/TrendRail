@@ -56,8 +56,6 @@ export default async function LoginPage({
 
   return (
     <>
-      <link rel="stylesheet" href="/assets/css/login.css" />
-      <link rel="stylesheet" href="/assets/css/demo.css" />
       <main className="login-shell">
         <section className="login-main" aria-labelledby="login-title">
           <div className="card login-card">

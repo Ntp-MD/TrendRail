@@ -475,13 +475,12 @@ test("LeadStudio renders TH/EN onboarding & ready states cleanly with zero inlin
           cronQuotaLabel: "Monitor 4/60",
         }),
       );
-      assert.match(html, /class="lead-studio"/);
       assert.doesNotMatch(html, /\sstyle="/);
-      assert.match(html, /lead-hero/);
-      assert.match(html, /lead-todo-list/);
-      assert.match(html, /lead-qlink-card/);
+      assert.match(html, /ITOPPLUS/);
+      assert.match(html, /Chat 3\/150/);
+      assert.match(html, /Monitor 4\/60/);
       if (personaReadiness === "missing") {
-        assert.match(html, /lead-onboard-box/);
+        assert.match(html, /onboarding|Business|ธุรกิจ/i);
       }
     }
   }

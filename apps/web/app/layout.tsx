@@ -109,8 +109,6 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <link rel="stylesheet" href="/assets/css/base.css" />
         <link rel="stylesheet" href="/assets/css/component.css" />
         <link rel="stylesheet" href="/assets/css/layout.css" />
-        <link rel="stylesheet" href="/assets/css/cookie.css" />
-        <link rel="stylesheet" href="/assets/css/rail-chat.css" />
         <I18nProvider lang={lang}>
           <CookieNotice initialVisible={noticeVisible} />
           {children}

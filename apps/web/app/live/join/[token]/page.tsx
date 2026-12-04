@@ -31,7 +31,6 @@ export default async function JoinWorkspacePage({
 
   return (
     <main className="client-shell">
-      <link rel="stylesheet" href="/assets/css/summary.css" />
       <div className="client-card invite-sheet">
         <header><h1>เข้าร่วม workspace</h1></header>
         <div className="invite-body">

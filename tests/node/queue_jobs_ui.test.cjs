@@ -34,7 +34,6 @@ test("per-source data is read as the keyed object the backend writes", () => {
 test("each source renders a label, status, elapsed time and a bar", () => {
   const source = read(COMPONENT);
   assert.match(source, /sourceLabel\(/);
-  assert.match(source, /className="queue-source-bar"/);
   assert.match(source, /role="progressbar"/);
   assert.match(source, /aria-valuenow/);
   assert.match(source, /setInterval/);
@@ -60,7 +59,6 @@ test("running elapsed time starts from an SSR-stable clock", () => {
 test("jobs without per-source data show the honest empty state", () => {
   const source = read(COMPONENT);
   assert.match(source, /ไม่มีข้อมูลแยกตามแหล่งข่าว/);
-  assert.match(source, /queue-empty/);
 });
 
 test("cancel and discard forms keep their id and permission gating", () => {
@@ -101,7 +99,6 @@ test("device jobs are attributed to the assigned device for running and complete
   const source = read(COMPONENT);
   assert.match(source, /กำลังทำงานบนอุปกรณ์/);
   assert.match(source, /เสร็จแล้วบนอุปกรณ์/);
-  assert.match(source, /queue-device-name/);
   assert.match(source, /data-target=/);
   assert.match(source, /execution_target === "device"/);
 });

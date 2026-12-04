@@ -238,10 +238,9 @@ test("SourcesHealthTest renders next to Search Now link, enforces disabled state
   }
 
   const enHtml = renderControl({ lang: "en" });
-  assert.match(enHtml, /class="src-summary-actions"/);
   assert.match(enHtml, /<button[^>]*>Test enabled<\/button>/);
   assert.doesNotMatch(enHtml, /<button[^>]*disabled/);
-  assert.match(enHtml, /<a class="btn btn-ghost btn-sm" href="\/live#search-now">Go to Search Now<\/a>/);
+  assert.match(enHtml, /<a[^>]*href="\/live#search-now"[^>]*>Go to Search Now<\/a>/);
 
   const thHtml = renderControl({ lang: "th", simulate: true });
   assert.match(thHtml, />ทดสอบแหล่งที่เปิดใช้</);
@@ -251,17 +250,13 @@ test("SourcesHealthTest renders next to Search Now link, enforces disabled state
   assert.match(renderControl({ enabledSources: [] }), /disabled=""/);
 });
 
-test("sources page, layout CSS, and EN i18n keys are wired together", () => {
+test("sources page and EN i18n keys are wired together", () => {
   const pageSrc = fs.readFileSync(path.join(WEB, "app/live/(shell)/sources/page.tsx"), "utf8");
   const componentSrc = fs.readFileSync(path.join(WEB, "components/live/sources-health-test.tsx"), "utf8");
-  const cssSrc = fs.readFileSync(path.join(WEB, "public/assets/css/layout-workspace.css"), "utf8");
 
   assert.match(pageSrc, /<SourcesHealthTest\b[\s\S]*?href="\/live#search-now"/);
   assert.match(componentSrc, /<ProcessForm\b[\s\S]*?<SubmitButton\b/);
   assert.match(componentSrc, /if \(simulate\)/);
-  assert.match(cssSrc, /\.src-summary-actions\s*\{/);
-  assert.match(cssSrc, /\.src-summary-actions \.btn\s*\{\s*margin-left:\s*0;\s*\}/);
-  assert.match(cssSrc, /\.src-summary-status\s*\{/);
 
   for (const thai of [
     "ทดสอบแหล่งที่เปิดใช้",

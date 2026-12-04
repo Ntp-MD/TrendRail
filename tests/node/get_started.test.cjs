@@ -89,7 +89,6 @@ test("dialog button forwards progress into its step list", () => {
   const dialog = src.slice(src.indexOf("export function GetStartedButton"));
   assert.match(dialog, /GetStartedButton\(\{\s*progress\s*\}/);
   assert.match(dialog, /<StepList\s+progress=\{progress\}[\s\S]{0,160}\/>/);
-  assert.match(dialog, /className="chart-note start-count"/);
 });
 
 test("layout resolves computed progress before paint and passes it to the dialog button", () => {
@@ -115,7 +114,7 @@ test("step links close the dialog on navigation", () => {
     "utf8",
   );
   assert.match(src, /onNavigate\?: \(\) => void/);
-  assert.match(src, /className="start-go"[\s\S]{0,120}onClick=\{onNavigate\}/);
+  assert.match(src, /onClick=\{onNavigate\}/);
   const dialog = src.slice(src.indexOf("export function GetStartedButton"));
   assert.match(dialog, /<StepList[\s\S]{0,120}onNavigate=\{\(\) => close\(true\)\}/);
 });

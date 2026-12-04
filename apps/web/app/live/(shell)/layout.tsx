@@ -92,13 +92,6 @@ export default async function LiveLayout({ children }: { children: ReactNode }) 
       initial={variant === "mockup" ? MOCK_QUEUE_ACTIVITY : null}
       showMonitor={variant === "mockup"}
     >
-      <link rel="stylesheet" href="/assets/css/user-menu.css" />
-      {/* Route-group stylesheets load with the shell, before any page content. A page-owned
-          <link> was discovered only when that page streamed, so its rules repainted content
-          after first paint (measured CLS on /live/items and Settings in the production build). */}
-      <link rel="stylesheet" href="/assets/css/layout-items.css" />
-      <link rel="stylesheet" href="/assets/css/layout-overview.css" />
-      <link rel="stylesheet" href="/assets/css/layout-workspace.css" />
       <a className="skip-link" href="#live-content">
         Skip to content
       </a>
