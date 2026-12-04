@@ -84,7 +84,7 @@ function formatEta(seconds: number, lang: "en" | "th"): string {
   return lang === "th" ? `${value} นาที` : `${value} min`;
 }
 
-/** Also rendered with fixed fixture data in mockup, without starting a poller. */
+/** Also rendered with fixed fixture data for offline review, without starting a poller. */
 export function JobStatusMenu({
   job,
   workerOnline,

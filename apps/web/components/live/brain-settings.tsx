@@ -5,13 +5,12 @@ import { SubmitButton } from "@/components/submit-button";
 import { clearBrowserApiKey, readBrainConfig } from "@/lib/ai/browser-storage";
 import type { CompetitorRecord } from "@/lib/ai/contracts";
 import type { QuotaStatus } from "@/lib/ai/quota";
-import { MOCK_BRAIN_PREVIEW, MOCK_COMPETITORS } from "@/lib/mock/previews";
 import { RailMemorySettings } from "./rail-memory-settings";
 
 type ActionFn = (formData: FormData) => Promise<void>;
 
 export function BrainSettings({
-  preview,
+  preview = false,
   lang,
   canManage,
   quota,
@@ -26,7 +25,7 @@ export function BrainSettings({
   setMemoryEnabled,
   clearMemory,
 }: {
-  preview: boolean;
+  preview?: boolean;
   lang: "th" | "en";
   canManage: boolean;
   quota: QuotaStatus | null;
@@ -60,8 +59,8 @@ export function BrainSettings({
     if (!preview) setHasSavedKey(Boolean(readBrainConfig().apiKey));
   }, [preview]);
 
-  const effectiveQuota = preview ? MOCK_BRAIN_PREVIEW.monthlyQuota : quota;
-  const effectiveCompetitors = preview ? MOCK_COMPETITORS : competitors;
+  const effectiveQuota = quota;
+  const effectiveCompetitors = competitors;
 
   return (
     <div className="stack" id="brain-settings">

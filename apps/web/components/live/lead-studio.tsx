@@ -30,7 +30,7 @@ type ChatMsg = {
 
 export type LeadStudioProps = {
   lang: Lang;
-  preview: boolean;
+  preview?: boolean;
   supportAvailable: boolean;
   workspaceName: string | null;
   profile: BusinessProfile | null;
@@ -175,7 +175,7 @@ function formatAreaPolygon(points: Point[], baselineY: number): string {
 
 export function LeadStudio({
   lang,
-  preview,
+  preview = false,
   supportAvailable,
   workspaceName,
   profile,

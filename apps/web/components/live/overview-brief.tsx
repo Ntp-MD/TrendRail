@@ -2,7 +2,6 @@ import Link from "next/link";
 import { type Summary, sourceLabel } from "@/lib/data/live";
 import { type Lang, tr, trTemplate } from "@/lib/i18n";
 import type { Item } from "@/lib/types";
-import { appVariant } from "@/lib/variant";
 import { SourceIcon } from "./source-icon";
 
 export function OverviewBrief({
@@ -141,7 +140,7 @@ export function OverviewStory({
           <p className="brief-kicker">{t(sampled ? "บันทึกล่าสุดในชุดตัวอย่าง" : "รายการที่เก็บล่าสุด")}</p>
           <h2 id="brief-title">
             <a
-              href={appVariant() === "mockup" ? undefined : latest.url}
+              href={latest.url}
               title={latest.title}
               target="_blank"
               rel="noopener noreferrer"
@@ -160,7 +159,7 @@ export function OverviewStory({
               </time>
             )}
           </p>
-          {appVariant() !== "mockup" && latest.url && (
+          {latest.url && (
             <a className="brief-action" href={latest.url} target="_blank" rel="noopener noreferrer">
               {t("เปิดต้นฉบับ")} <span aria-hidden="true">↗</span>
             </a>

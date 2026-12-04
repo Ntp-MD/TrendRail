@@ -17,7 +17,7 @@ import { getSampleMetadata, sourceLabel } from "@/lib/data/live";
 import { resolveScope } from "@/lib/data/scope";
 import { tr, trTemplate } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n-server";
-import { appVariant, isWritable } from "@/lib/variant";
+import { isWritable } from "@/lib/variant";
 import { workspaceCapabilities } from "@/lib/workspaces/capabilities";
 import { getWorkspaceContext } from "@/lib/workspaces/context";
 import { archiveItem, bulkArchive, bulkDelete, bulkMove, createItem, deleteItem } from "./actions";
@@ -78,7 +78,6 @@ export default async function ItemsPage({
   const from = sp.from ?? (days && !savedSince ? shiftDate(today, -days + 1) : "");
   const to = sp.to ?? "";
   const writable = isWritable();
-  const preview = appVariant() === "mockup";
   const sizeParam = Number(sp.size);
   const pageSize = PAGE_SIZES.includes(sizeParam) ? sizeParam : 25;
 
@@ -240,24 +239,23 @@ export default async function ItemsPage({
                   </Link>
                 ))}
               </nav>
-              {caps.manageItems || preview ? (
+              {caps.manageItems ? (
                 <details className="add-item items-add" name="items-utilities">
                   <summary className="btn btn-ghost btn-sm">
                     + <T th="เพิ่มรายการ" />
                   </summary>
-                  <form action={preview ? undefined : createItem} className="item-form">
+                  <form action={createItem} className="item-form">
                     <label>
                       Keyword
                       <input
                         name="keyword"
                         placeholder={tr(lang, "เช่น AI agent")}
                         required
-                        disabled={preview}
                       />
                     </label>
                     <label>
                       <T th="แหล่งข่าว" />
-                      <select name="source" defaultValue="youtube" disabled={preview}>
+                      <select name="source" defaultValue="youtube">
                         {sources.map((item) => (
                           <option key={item} value={item}>
                             {sourceLabel(item)}
@@ -272,7 +270,6 @@ export default async function ItemsPage({
                         type="url"
                         placeholder="https://…"
                         required
-                        disabled={preview}
                       />
                     </label>
                     <label>
@@ -281,7 +278,6 @@ export default async function ItemsPage({
                         name="title"
                         placeholder={tr(lang, "หัวข้อที่ต้องการบันทึก")}
                         required
-                        disabled={preview}
                       />
                     </label>
                     <label>
@@ -289,7 +285,6 @@ export default async function ItemsPage({
                       <input
                         name="author"
                         placeholder={tr(lang, "ชื่อช่องหรือเพจ")}
-                        disabled={preview}
                       />
                     </label>
                     <label>
@@ -300,17 +295,16 @@ export default async function ItemsPage({
                         min="0"
                         step="1"
                         placeholder="0"
-                        disabled={preview}
                       />
                     </label>
-                    <SubmitButton pendingTh="กำลังบันทึก…" disabled={preview}>
+                    <SubmitButton pendingTh="กำลังบันทึก…">
                       <T th="บันทึก" />
                     </SubmitButton>
                   </form>
                 </details>
               ) : null}
 
-              {canCollect || canExport || preview ? (
+              {canCollect || canExport ? (
                 <DismissibleDetails className="items-tools" name="items-utilities">
                   <summary className="btn btn-ghost btn-sm">
                     <T th="เครื่องมือ" />
@@ -327,9 +321,9 @@ export default async function ItemsPage({
                     </svg>
                   </summary>
                   <div className="items-tools-panel">
-                    {canCollect || preview ? (
+                    {canCollect ? (
                       <ProcessForm
-                        action={preview || !refreshIds.length ? undefined : refreshViews}
+                        action={!refreshIds.length ? undefined : refreshViews}
                         className="stack"
                         title={lang === "th" ? "กำลังเช็กยอดวิว YouTube…" : "Checking YouTube views…"}
                       >
@@ -350,7 +344,7 @@ export default async function ItemsPage({
                               {refreshBatches.map((batch, index) => {
                                 const first = index * REFRESH_VIEW_LIMIT + 1;
                                 return (
-                                  <option key={batch[0]} value={preview ? index : batch.join(",")}>
+                                  <option key={batch[0]} value={batch.join(",")}>
                                     {first}–{first + batch.length - 1}
                                   </option>
                                 );
@@ -358,13 +352,11 @@ export default async function ItemsPage({
                             </select>
                           </label>
                         ) : (
-                          !preview && (
-                            <input
-                              type="hidden"
-                              name="itemIds"
-                              value={refreshBatches[0]?.join(",") ?? ""}
-                            />
-                          )
+                          <input
+                            type="hidden"
+                            name="itemIds"
+                            value={refreshBatches[0]?.join(",") ?? ""}
+                          />
                         )}
                         <SubmitButton className="btn btn-ghost btn-sm" pendingTh="กำลังรีเฟรช…">
                           {lang === "th" ? "อัปเดตยอดวิว YouTube" : "Refresh YouTube views"}
@@ -383,37 +375,19 @@ export default async function ItemsPage({
                             ? "ยอดจาก TikTok และโฆษณายังคงใช้ค่าที่บันทึกไว้"
                             : "TikTok and ad metrics keep their saved values."}
                         </small>
-                        {preview && (
-                          <small>
-                            {lang === "th"
-                              ? "ตัวอย่างเท่านั้น · ไม่ส่งคำขอ"
-                              : "Preview only · no requests sent"}
-                          </small>
-                        )}
                       </ProcessForm>
                     ) : null}
-                    {canExport || preview ? (
-                      preview ? (
-                        <>
-                          <button className="btn btn-ghost btn-sm" type="button" disabled>
-                            <T th="ส่งออก CSV" />
-                          </button>
-                          <button className="btn btn-ghost btn-sm" type="button" disabled>
-                            <T th="ส่งออกสำหรับ AI" />
-                          </button>
-                        </>
-                      ) : (
-                        <>
-                          <a className="btn btn-ghost btn-sm" href={exportHref}>
-                            <T th="ส่งออก CSV" />
-                          </a>
-                          <a className="btn btn-ghost btn-sm" href={analysisHref}>
-                            <T th="ส่งออกสำหรับ AI" />
-                          </a>
-                        </>
-                      )
+                    {canExport ? (
+                      <>
+                        <a className="btn btn-ghost btn-sm" href={exportHref}>
+                          <T th="ส่งออก CSV" />
+                        </a>
+                        <a className="btn btn-ghost btn-sm" href={analysisHref}>
+                          <T th="ส่งออกสำหรับ AI" />
+                        </a>
+                      </>
                     ) : null}
-                    {canExport || preview ? (
+                    {canExport ? (
                       <details className="analysis-panel">
                         <summary className="btn btn-ghost">
                           <T th="รายละเอียดการส่งออก AI" />
@@ -422,25 +396,12 @@ export default async function ItemsPage({
                           <T th="ดาวน์โหลดรายการที่ตรงกับตัวกรองเป็น CSV พร้อมคู่มือ Markdown และ prompt สำหรับ AI ของคุณ — TrendRail ไม่ได้ส่งข้อมูลออกไปที่ไหน" />
                         </p>
                         <div className="row-actions">
-                          {preview ? (
-                            <>
-                              <button className="btn btn-ghost" type="button" disabled>
-                                <T th="CSV ชุดข้อมูล" />
-                              </button>
-                              <button className="btn btn-ghost" type="button" disabled>
-                                <T th="คู่มือ + prompt (Markdown)" />
-                              </button>
-                            </>
-                          ) : (
-                            <>
-                              <a className="btn btn-ghost" href={analysisHref}>
-                                <T th="CSV ชุดข้อมูล" />
-                              </a>
-                              <a className="btn btn-ghost" href={guideHref}>
-                                <T th="คู่มือ + prompt (Markdown)" />
-                              </a>
-                            </>
-                          )}
+                          <a className="btn btn-ghost" href={analysisHref}>
+                            <T th="CSV ชุดข้อมูล" />
+                          </a>
+                          <a className="btn btn-ghost" href={guideHref}>
+                            <T th="คู่มือ + prompt (Markdown)" />
+                          </a>
                         </div>
                         <p className="analysis-note">
                           <T
@@ -554,14 +515,10 @@ export default async function ItemsPage({
         <ItemReturnFocus />
         <form
           key={JSON.stringify([listView, data.items.map((item) => item.id)])}
-          action={preview ? undefined : bulkArchive}
+          action={bulkArchive}
         >
-          {caps.manageItems || preview ? (
-            <ItemSelectionBar
-              preview={preview}
-              remove={preview ? undefined : bulkDelete}
-              move={preview ? undefined : bulkMove}
-            />
+          {caps.manageItems ? (
+            <ItemSelectionBar remove={bulkDelete} move={bulkMove} />
           ) : null}
           <div className="tbl-scroll">
             {data.items.length ? (
@@ -569,9 +526,9 @@ export default async function ItemsPage({
                 items={data.items}
                 showDetails
                 lang={lang}
-                selectable={caps.manageItems || preview}
+                selectable={caps.manageItems}
                 actions={
-                  caps.manageItems || preview
+                  caps.manageItems
                     ? (item) => (
                         <DismissibleDetails className="row-menu">
                           <summary
@@ -598,19 +555,17 @@ export default async function ItemsPage({
                               className="mini-btn row-menu-item"
                               href={`/live/items/${item.id}/edit${listView ? `?view=${encodeURIComponent(listView)}` : ""}`}
                             >
-                              <T th={preview ? "ดูรายการ" : "แก้ไข"} />
+                              <T th="แก้ไข" />
                             </Link>
                             <SubmitButton
                               className="mini-btn row-menu-item"
                               pendingTh="กำลังดำเนินการ…"
-                              formAction={preview ? undefined : archiveItem.bind(null, item.id!)}
-                              disabled={preview}
+                              formAction={archiveItem.bind(null, item.id!)}
                             >
                               <T th="เก็บเข้าคลัง" />
                             </SubmitButton>
                             <ConfirmButton
-                              formAction={preview ? undefined : deleteItem.bind(null, item.id!)}
-                              disabled={preview}
+                              formAction={deleteItem.bind(null, item.id!)}
                               className="mini-btn danger row-menu-item"
                               title={tr(lang, "ลบรายการ")}
                               message={tr(lang, "รายการจะถูกย้ายไปถังขยะ และกู้คืนได้ภายใน 7 วัน")}
@@ -633,7 +588,7 @@ export default async function ItemsPage({
                   <Link className="btn btn-ghost" href="/live/items">
                     <T th="ล้างตัวกรอง" />
                   </Link>
-                ) : canCollect || preview ? (
+                ) : canCollect ? (
                   <Link className="btn btn-primary" href="/live#q">
                     <T th="ไปเก็บข้อมูล" />
                   </Link>

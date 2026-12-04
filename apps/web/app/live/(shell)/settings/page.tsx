@@ -27,14 +27,12 @@ import { deviceWaitReason, getQueueHealth, listRecentJobs, type RecentJob } from
 import { getSampleMetadata, listProfiles, sourceLabel } from "@/lib/data/live";
 import { tr, trTemplate } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n-server";
-import { MOCK_PROFILE_COLLECTION } from "@/lib/mock/previews";
 import { readRailMemory } from "@/lib/rail/memory";
 import { resolveSettingsSection } from "@/lib/settings-section";
 import { supabaseAdmin } from "@/lib/supabase/server";
-import { appVariant, isWritable } from "@/lib/variant";
+import { isWritable } from "@/lib/variant";
 import { workspaceCapabilities } from "@/lib/workspaces/capabilities";
 import { getWorkspaceContext } from "@/lib/workspaces/context";
-import type { WorkspaceMembership } from "@/lib/workspaces/selection";
 
 import {
   cancelJob,
@@ -54,17 +52,6 @@ import {
 import { clearRailMemoryAction, setRailMemoryEnabled } from "./memory-actions";
 
 export const dynamic = "force-dynamic";
-
-const SAMPLE_WORKSPACE: WorkspaceMembership = {
-  workspaceId: "sample",
-  name: "Sample workspace",
-  slug: "sample",
-  ownerId: "sample",
-  isOwner: true,
-  roleName: null,
-  permissions: [],
-  role: null,
-};
 
 async function getRailMemoryEnabled(workspaceId: string): Promise<boolean> {
   try {
@@ -104,7 +91,6 @@ export default async function SettingsPage({
   const sp = await searchParams;
   const lang = await getLang();
   const writable = isWritable();
-  const preview = appVariant() === "mockup";
   const deviceAgentEnabled = isDeviceAgentEnabled();
   const requestedSection = resolveSettingsSection(sp.section, {
     passwordSet: sp.passwordSet,
@@ -165,8 +151,8 @@ export default async function SettingsPage({
       ? await getWorkspaceContext()
       : null;
   const caps = workspaceCapabilities(workspaceContext?.workspace ?? null, writable);
-  const canViewJobs = preview || caps.collect || (writable && !workspaceContext?.enabled);
-  const displayedWorkspace = preview ? SAMPLE_WORKSPACE : workspaceContext?.workspace;
+  const canViewJobs = caps.collect || (writable && !workspaceContext?.enabled);
+  const displayedWorkspace = workspaceContext?.workspace;
 
   let jobs: RecentJob[] = [];
   let jobsUnavailable = false;
@@ -193,8 +179,8 @@ export default async function SettingsPage({
     }
   }
 
-  const accountName: string = verified.name || (preview ? tr(lang, "ผู้ใช้งานตัวอย่าง") : "—");
-  const accountEmail = verified.email || (preview ? "preview@trendrail.example" : "—");
+  const accountName: string = verified.name || "—";
+  const accountEmail = verified.email || "—";
   const accountId = verified.id;
 
   let memoryEnabled = false;
@@ -204,7 +190,7 @@ export default async function SettingsPage({
     content: string;
     expiresAt: string;
   }> = [];
-  if (showsBrain && !preview && workspaceContext?.workspace?.workspaceId && accountId) {
+  if (showsBrain && workspaceContext?.workspace?.workspaceId && accountId) {
     const [enabled, memory] = await Promise.all([
       getRailMemoryEnabled(workspaceContext.workspace.workspaceId),
       readRailMemory({
@@ -231,11 +217,9 @@ export default async function SettingsPage({
     membershipActive: Boolean(workspaceContext?.workspace),
     isOwner: Boolean(workspaceContext?.workspace?.isOwner),
   };
-  // Device rows feed the manager and the queue's assigned-device attribution. The
-  // mockup uses local fixtures only — no Supabase read and no real pairing.
-  const devices: AgentDevice[] = preview
-    ? []
-    : showsDevices || (showsJobs && canViewJobs)
+  // Device rows feed the manager and the queue's assigned-device attribution.
+  const devices: AgentDevice[] =
+    showsDevices || (showsJobs && canViewJobs)
       ? await listDevicesForSession({
           list: listAgentDevices,
           session: deviceSession,
@@ -275,11 +259,9 @@ export default async function SettingsPage({
       ? tr(lang, "เจ้าของพื้นที่ทำงาน")
       : tr(lang, workspaceContext.workspace.roleName ?? "สมาชิก")
     : null;
-  const ownerLabel = preview
-    ? tr(lang, "เจ้าของพื้นที่ทำงาน (อ่านอย่างเดียว)")
-    : systemOwner
-      ? tr(lang, "เจ้าของระบบ")
-      : (workspaceRole ?? (accountEmail !== "—" ? tr(lang, "สมาชิกที่ได้รับเชิญ") : "—"));
+  const ownerLabel = systemOwner
+    ? tr(lang, "เจ้าของระบบ")
+    : (workspaceRole ?? (accountEmail !== "—" ? tr(lang, "สมาชิกที่ได้รับเชิญ") : "—"));
 
   const businessProfile = profileResult?.status === "ok" ? profileResult.value : null;
   const businessUpdatedAt = profileResult?.status === "ok" ? profileResult.updatedAt : null;
@@ -309,7 +291,7 @@ export default async function SettingsPage({
       <div className="workspace-index-layout">
         <SettingsNav
           activeSection={section}
-          showDevices={deviceAgentEnabled || (!preview && devices.length > 0)}
+          showDevices={deviceAgentEnabled || devices.length > 0}
           lang={lang}
           canViewJobs={canViewJobs}
         />
@@ -458,7 +440,7 @@ export default async function SettingsPage({
             </>
           ) : null}
 
-          {section === "share" && !caps.manageShares && !preview ? (
+          {section === "share" && !caps.manageShares ? (
             <div className="card">
               <div className="empty">
                 <T th="คุณไม่มีสิทธิ์จัดการลิงก์แชร์ในพื้นที่ทำงานนี้" />
@@ -466,15 +448,15 @@ export default async function SettingsPage({
             </div>
           ) : null}
 
-          {showsWorkspace && displayedWorkspace && (preview || workspaceContext?.enabled) ? (
+          {showsWorkspace && displayedWorkspace && workspaceContext?.enabled ? (
             <WorkspaceAdmin
               focus={
                 section === "share" ? "share" : section === "workspace" ? "workspace" : undefined
               }
               workspace={displayedWorkspace}
-              memberships={preview ? [SAMPLE_WORKSPACE] : (workspaceContext?.memberships ?? [])}
+              memberships={workspaceContext?.memberships ?? []}
               accountId={workspaceContext?.accountId ?? null}
-              platformOwner={preview || systemOwner}
+              platformOwner={systemOwner}
               generatedWorkspaceInvite={sp.workspaceInvite}
               generatedAccountInvite={sp.accountInvite}
               shareLink={sp.shareLink}
@@ -580,20 +562,14 @@ export default async function SettingsPage({
                           <td>{(profile.sources ?? []).map(sourceLabel).join(", ") || "—"}</td>
                           <td>
                             <div className="row-actions">
-                              {caps.collect || preview ? (
+                              {caps.collect ? (
                                 <ProfileCollect
                                   profileId={String(profile.id ?? profile.name)}
                                   keywords={profile.keywords ?? []}
                                   lang={lang}
-                                  sample={preview ? MOCK_PROFILE_COLLECTION : undefined}
                                 />
                               ) : null}
-                              {preview ? (
-                                <button className="mini-btn danger" type="button" disabled>
-                                  <T th="ลบ" />
-                                </button>
-                              ) : (
-                                <ConfirmForm
+                              <ConfirmForm
                                   action={deleteProfile.bind(null, profile.id!)}
                                   hidden={!caps.manageSources}
                                   title={tr(lang, "ลบโปรไฟล์")}
@@ -607,7 +583,6 @@ export default async function SettingsPage({
                                     <T th="ลบ" />
                                   </button>
                                 </ConfirmForm>
-                              )}
                             </div>
                           </td>
                         </tr>
@@ -622,9 +597,9 @@ export default async function SettingsPage({
               )}
 
               <form
-                action={preview ? undefined : createProfile}
+                action={createProfile}
                 className="item-form"
-                hidden={!caps.manageSources && !preview}
+                hidden={!caps.manageSources}
               >
                 <label>
                   <T th="ชื่อโปรไฟล์" />
@@ -632,7 +607,6 @@ export default async function SettingsPage({
                     name="name"
                     placeholder={tr(lang, "เช่น ITOPPLUS")}
                     required
-                    disabled={preview}
                   />
                 </label>
                 <label>
@@ -640,7 +614,6 @@ export default async function SettingsPage({
                   <input
                     name="keywords"
                     placeholder={tr(lang, "คั่นด้วยเครื่องหมายจุลภาค (,)")}
-                    disabled={preview}
                   />
                 </label>
                 <label>
@@ -648,10 +621,9 @@ export default async function SettingsPage({
                   <input
                     name="sources"
                     placeholder="youtube, gnews, google_trends, wikipedia"
-                    disabled={preview}
                   />
                 </label>
-                <SubmitButton pendingTh="กำลังบันทึก…" disabled={preview}>
+                <SubmitButton pendingTh="กำลังบันทึก…">
                   <T th="บันทึกโปรไฟล์" />
                 </SubmitButton>
               </form>
@@ -670,9 +642,7 @@ export default async function SettingsPage({
                   <T th="ข้อมูลธุรกิจ" />
                 </h3>
                 <span className="chart-note">
-                  {preview ? (
-                    <T th="ข้อมูลตัวอย่าง" />
-                  ) : businessProfile ? (
+                  {businessProfile ? (
                     businessUpdatedLabel ? (
                       `${tr(lang, "อัปเดตล่าสุด")} ${businessUpdatedLabel}`
                     ) : (
@@ -696,7 +666,7 @@ export default async function SettingsPage({
                   <T th="AI จะเก่งขึ้นมากถ้าบอกมันว่าคุณขายอะไร — กรอกข้อมูลธุรกิจไว้ตรงนี้ สักข้อก็พอ" />
                 </p>
               ) : null}
-              {!caps.manageItems && !preview ? (
+              {!caps.manageItems ? (
                 businessProfile ? (
                   <div className="account-grid">
                     <div>
@@ -737,9 +707,9 @@ export default async function SettingsPage({
                 )
               ) : null}
               <form
-                action={preview ? undefined : saveBusinessProfileAction}
+                action={saveBusinessProfileAction}
                 className="workspace-form"
-                hidden={!caps.manageItems && !preview}
+                hidden={!caps.manageItems}
               >
                 <label>
                   <T th="ชื่อธุรกิจ" />
@@ -748,7 +718,6 @@ export default async function SettingsPage({
                     maxLength={200}
                     placeholder={tr(lang, "เช่น ร้านกาแฟสเปเชียลตี้")}
                     defaultValue={businessProfile?.business_name ?? ""}
-                    disabled={preview}
                   />
                 </label>
                 <label>
@@ -759,7 +728,6 @@ export default async function SettingsPage({
                     maxLength={500}
                     placeholder={tr(lang, "เช่น ร้านกาแฟสเปเชียลตี้ใจกลางเมือง")}
                     defaultValue={businessProfile?.products ?? ""}
-                    disabled={preview}
                   />
                 </label>
                 <label>
@@ -770,7 +738,6 @@ export default async function SettingsPage({
                     maxLength={500}
                     placeholder={tr(lang, "เช่น ผู้หญิงวัยทำงาน อายุ 25-35 ปี ที่อาศัยในกรุงเทพฯ")}
                     defaultValue={businessProfile?.audience ?? ""}
-                    disabled={preview}
                   />
                 </label>
                 <label>
@@ -780,7 +747,6 @@ export default async function SettingsPage({
                     maxLength={200}
                     placeholder={tr(lang, "เช่น ประเทศไทย หรือ กรุงเทพฯ และปริมณฑล")}
                     defaultValue={businessProfile?.market ?? ""}
-                    disabled={preview}
                   />
                 </label>
                 <label>
@@ -791,7 +757,6 @@ export default async function SettingsPage({
                     maxLength={500}
                     placeholder={tr(lang, "เช่น เพิ่มลูกค้าประจำและยอดขายช่วงเช้า")}
                     defaultValue={businessProfile?.goals ?? ""}
-                    disabled={preview}
                   />
                 </label>
                 <label>
@@ -802,7 +767,6 @@ export default async function SettingsPage({
                     maxLength={500}
                     placeholder={tr(lang, "เช่น ร้านกาแฟเจ้าดังในย่าน")}
                     defaultValue={businessProfile?.competitors ?? ""}
-                    disabled={preview}
                   />
                 </label>
                 <label>
@@ -810,7 +774,6 @@ export default async function SettingsPage({
                   <select
                     name="tone"
                     defaultValue={businessProfile?.tone ?? "casual"}
-                    disabled={preview}
                   >
                     <option value="formal">{tr(lang, "ทางการ (Formal)")}</option>
                     <option value="casual">{tr(lang, "กันเอง (Casual)")}</option>
@@ -829,10 +792,9 @@ export default async function SettingsPage({
                       "คั่นด้วยเครื่องหมายจุลภาค เช่น casino, gambling, enterprise software — สัญญาณที่ตรงคำเหล่านี้จะไม่ขึ้น Live Brief",
                     )}
                     defaultValue={(businessProfile?.excluded_topics ?? []).join(", ")}
-                    disabled={preview}
                   />
                 </label>
-                <SubmitButton pendingTh="กำลังบันทึก…" disabled={preview}>
+                <SubmitButton pendingTh="กำลังบันทึก…">
                   <T th="บันทึกข้อมูลธุรกิจ" />
                 </SubmitButton>
               </form>
@@ -845,16 +807,11 @@ export default async function SettingsPage({
 
           {showsBrain ? (
             <BrainSettings
-              preview={preview}
               lang={lang}
               canManage={caps.manageItems || (writable && !workspaceContext?.enabled)}
               quota={brainQuota}
               competitors={competitors}
-              serverBrain={
-                preview
-                  ? { provider: "sensenova", model: "sensenova-6.8-flash", configured: true }
-                  : describeServerLlm()
-              }
+              serverBrain={describeServerLlm()}
               addCompetitorAction={addCompetitorAction}
               toggleCompetitorConfirmAction={toggleCompetitorConfirmAction}
               deleteCompetitorAction={deleteCompetitorAction}
@@ -912,7 +869,6 @@ export default async function SettingsPage({
                   <QueueJobs
                     jobs={jobs}
                     lang={lang}
-                    preview={preview}
                     canManage={caps.collect}
                     workerOnline={heartbeatUnavailable ? null : queueHealth.online}
                     cancelAction={cancelJob}
@@ -935,7 +891,7 @@ export default async function SettingsPage({
                     <T th="ข้อมูล" />
                   </h3>
                   <span className="chart-note">
-                    {preview ? <T th="ข้อมูลตัวอย่าง" /> : <T th="ฐานข้อมูลพื้นที่ทำงาน" />}
+                    <T th="ฐานข้อมูลพื้นที่ทำงาน" />
                   </span>
                 </div>
                 <div className="metric-grid">
@@ -955,7 +911,7 @@ export default async function SettingsPage({
                 </div>
               </div>
 
-              <div className="card" hidden={!caps.exportData && !caps.manageItems && !preview}>
+              <div className="card" hidden={!caps.exportData && !caps.manageItems}>
                 <div className="card-head">
                   <h3>
                     <T th="ส่งออกและนำเข้าข้อมูล" />
@@ -965,30 +921,17 @@ export default async function SettingsPage({
                   </span>
                 </div>
                 <div className="row-actions">
-                  {preview ? (
-                    <>
-                      <button className="btn btn-ghost" type="button" disabled>
-                        <T th="ส่งออกรายการเป็น JSON" />
-                      </button>
-                      <button className="btn btn-ghost" type="button" disabled>
-                        <T th="ส่งออกรายการ CSV" />
-                      </button>
-                    </>
-                  ) : (
-                    <>
-                      <a className="btn btn-ghost" href="/api/export">
-                        <T th="ส่งออกรายการเป็น JSON" />
-                      </a>
-                      <a className="btn btn-ghost" href="/api/export/items">
-                        <T th="ส่งออกรายการ CSV" />
-                      </a>
-                    </>
-                  )}
+                  <a className="btn btn-ghost" href="/api/export">
+                    <T th="ส่งออกรายการเป็น JSON" />
+                  </a>
+                  <a className="btn btn-ghost" href="/api/export/items">
+                    <T th="ส่งออกรายการ CSV" />
+                  </a>
                 </div>
                 <ProcessForm
-                  action={preview ? undefined : importItems}
+                  action={importItems}
                   className="item-form"
-                  hidden={!caps.manageItems && !preview}
+                  hidden={!caps.manageItems}
                   title="กำลังนำเข้าข้อมูล…"
                   subtitle="กำลังตรวจสอบและบันทึกรายการจากไฟล์ JSON"
                 >
@@ -999,10 +942,9 @@ export default async function SettingsPage({
                       name="file"
                       accept="application/json,.json"
                       required
-                      disabled={preview}
                     />
                   </label>
-                  <SubmitButton pendingTh="กำลังนำเข้า…" disabled={preview}>
+                  <SubmitButton pendingTh="กำลังนำเข้า…">
                     <T th="นำเข้าไฟล์ JSON" />
                   </SubmitButton>
                 </ProcessForm>
@@ -1030,7 +972,7 @@ export default async function SettingsPage({
                 </details>
               </div>
 
-              <div className="card" hidden={!caps.manageItems && !preview}>
+              <div className="card" hidden={!caps.manageItems}>
                 <div className="card-head">
                   <h3>
                     <T th="ล้างรายการเก่า" />
@@ -1039,27 +981,9 @@ export default async function SettingsPage({
                     <T th="เฉพาะข่าวและโพสต์ (ไม่ลบโฆษณา)" />
                   </span>
                 </div>
-                {preview ? (
-                  <form className="item-form">
-                    <label>
-                      <T th="เก่ากว่า (วัน)" />
-                      <input
-                        name="days"
-                        type="number"
-                        min="1"
-                        step="1"
-                        placeholder={tr(lang, "เช่น 30")}
-                        disabled
-                      />
-                    </label>
-                    <button className="btn btn-ghost" type="button" disabled>
-                      <T th="ลบข้อมูลเก่า" />
-                    </button>
-                  </form>
-                ) : (
-                  <ConfirmForm
-                    action={pruneOld}
-                    hidden={!caps.manageItems}
+                <ConfirmForm
+                  action={pruneOld}
+                  hidden={!caps.manageItems}
                     className="item-form"
                     title={tr(lang, "ลบรายการเก่า")}
                     message={tr(
@@ -1083,7 +1007,6 @@ export default async function SettingsPage({
                       <T th="ลบข้อมูลเก่า" />
                     </button>
                   </ConfirmForm>
-                )}
                 <p className="src-detail src-note settings-prose">
                   <T th="ลบถาวรเฉพาะ youtube / gnews / tiktok ที่เก่ากว่า N วัน; ads ไม่ถูกลบ" />
                 </p>
@@ -1114,7 +1037,7 @@ export default async function SettingsPage({
               </div>
             </>
           ) : null}
-          {showsDevices && (deviceAgentEnabled || (!preview && devices.length > 0)) ? (
+          {showsDevices && (deviceAgentEnabled || devices.length > 0) ? (
             <AgentDevices devices={devices} lang={lang} enabled={deviceAgentEnabled} />
           ) : null}
         </div>

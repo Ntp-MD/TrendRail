@@ -22,7 +22,6 @@ import { ConfirmForm } from "@/components/live/confirm-form";
 import { SubmitButton } from "@/components/submit-button";
 import { tr, trTemplate } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n-server";
-import { appVariant } from "@/lib/variant";
 import { listAccountInvites } from "@/lib/workspaces/invites";
 import { workspaceSlotState } from "@/lib/workspaces/limits";
 import {
@@ -85,7 +84,6 @@ export async function WorkspaceAdmin({
   focus?: "workspace" | "share";
 }) {
   const showWorkspace = focus !== "share";
-  const preview = appVariant() === "mockup";
   const showShare = focus !== "workspace";
   const canManageShares = workspace.isOwner || workspace.permissions.includes("sharing.manage");
   const lang = await getLang();
@@ -98,9 +96,7 @@ export async function WorkspaceAdmin({
     /\/$/,
     "",
   );
-  const [roles, members, invites, owned, shares, accountInvites] = preview
-    ? [[], [], [], [], [], []]
-    : await Promise.all([
+  const [roles, members, invites, owned, shares, accountInvites] = await Promise.all([
         showWorkspace
           ? listWorkspaceRoles(workspace.workspaceId)
           : Promise.resolve([] as Awaited<ReturnType<typeof listWorkspaceRoles>>),
@@ -129,7 +125,7 @@ export async function WorkspaceAdmin({
   // Lazy quota deps: this module is also loaded by auth tests with minimal
   // mocks, so these stay out of the static graph (Next caches them after the
   // first load). A failed import degrades to the unlimited cap instead of
-  // breaking the Settings render; mockup resolves to the fixed fixture.
+  // breaking the Settings render.
   let quotaBytes: number | null = null;
   let quotaMB = "";
   let saveQuotaAction: ((form: FormData) => Promise<void>) | undefined;
@@ -343,10 +339,9 @@ export async function WorkspaceAdmin({
                     step={1}
                     placeholder="เช่น 100"
                     defaultValue={quotaMB}
-                    disabled={preview}
                   />
                 </label>
-                <SubmitButton pendingTh="กำลังบันทึก…" disabled={preview}>
+                <SubmitButton pendingTh="กำลังบันทึก…">
                   <T th="บันทึกโควตา" />
                 </SubmitButton>
               </form>
@@ -733,12 +728,8 @@ export async function WorkspaceAdmin({
               ) : null}
               <p className="chart-note chart-note-wrap">
                 <T th="สร้างใหม่ทีละคน: ผู้รับเปิดลิงก์ → กรอกอีเมล → กด magic link ยืนยัน → ตั้งรหัสผ่าน → ได้ workspace ว่างของตัวเอง" />{" "}
-                {preview ? null : (
-                  <>
-                    {" "}
-                    · <Link href="/login">{tr(lang, "ไปหน้า login")}</Link>
-                  </>
-                )}
+                {" "}
+                · <Link href="/login">{tr(lang, "ไปหน้า login")}</Link>
               </p>
             </div>
           ) : null}
@@ -746,11 +737,5 @@ export async function WorkspaceAdmin({
       ) : null}
     </>
   );
-  return preview ? (
-    <fieldset disabled className="fieldset-stack">
-      {content}
-    </fieldset>
-  ) : (
-    content
-  );
+  return content;
 }

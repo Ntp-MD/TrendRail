@@ -3,7 +3,7 @@ import { type ReactNode, Suspense } from "react";
 import { T } from "@/components/i18n/language-provider";
 import { Freshness } from "@/components/live/freshness";
 import { GetStartedButton } from "@/components/live/get-started";
-import { JobIndicator, JobStatusMenu } from "@/components/live/job-indicator";
+import { JobIndicator } from "@/components/live/job-indicator";
 import { MobileNav } from "@/components/live/mobile-nav";
 import { PageTitle, TopbarBreadcrumb } from "@/components/live/page-title";
 import { QueueActivityProvider } from "@/components/live/queue-activity";
@@ -21,7 +21,6 @@ import { latestItemAt } from "@/lib/data/freshness";
 import { getWorkspaceUsage } from "@/lib/data/usage";
 import { getStartProgress } from "@/lib/get-started";
 import { getLang } from "@/lib/i18n-server";
-import { MOCK_QUEUE_ACTIVITY, MOCK_RUNNING_JOB } from "@/lib/mock/fixtures";
 import { THEME_COOKIE } from "@/lib/theme";
 import { readToast } from "@/lib/toast";
 import { appVariant, isOpenAccess, isWritable } from "@/lib/variant";
@@ -34,10 +33,8 @@ const ZERO_COUNTS: Counts = { items: 0, sources: 0, archive: 0, ads: 0 };
 
 export default async function LiveLayout({ children }: { children: ReactNode }) {
   const variant = appVariant();
-  // Mockup renders the same shell with fixture data (no login, no Supabase); only the
-  // account lookup needs prod.
   const writable = isWritable();
-  const showManagementLinks = writable || variant === "mockup";
+  const showManagementLinks = writable;
 
   let accountName = "";
   let accountEmail = "";
@@ -73,11 +70,10 @@ export default async function LiveLayout({ children }: { children: ReactNode }) 
   // Collection starts at Profiles for accounts that can manage sources or run collects.
   const collectionPermissions = workspaceContext.workspace?.permissions ?? [];
   const collectionEntry: "profiles" | "sources" =
-    variant === "mockup" ||
-    (writable &&
-      (workspaceContext.workspace?.isOwner === true ||
-        collectionPermissions.includes("sources.manage") ||
-        collectionPermissions.includes("collect.run")))
+    writable &&
+    (workspaceContext.workspace?.isOwner === true ||
+      collectionPermissions.includes("sources.manage") ||
+      collectionPermissions.includes("collect.run"))
       ? "profiles"
       : "sources";
 
@@ -87,18 +83,14 @@ export default async function LiveLayout({ children }: { children: ReactNode }) 
     collectionPermissions.includes("collect.run");
   // Queue is owner-only discovery: viewers (items.view) never see jobs nav, chip, or toast.
   // Root cause was gating on deployment variant (prod) instead of capability (collect.run).
-  const canViewQueue = variant === "mockup" || (writable && allowCancel);
+  const canViewQueue = writable && allowCancel;
   // Changing account or workspace drops the previous scope's job and pending requests.
   const jobKey = `${variant}|${workspaceContext.accountId ?? accountId ?? ""}|${
     workspaceContext.workspace?.workspaceId ?? ""
   }`;
 
   return (
-    <QueueActivityProvider
-      key={jobKey}
-      initial={variant === "mockup" ? MOCK_QUEUE_ACTIVITY : null}
-      showMonitor={variant === "mockup"}
-    >
+    <QueueActivityProvider key={jobKey} initial={null} showMonitor={false}>
       <a className="skip-link" href="#live-content">
         Skip to content
       </a>
@@ -124,11 +116,6 @@ export default async function LiveLayout({ children }: { children: ReactNode }) 
             </div>
             <div className="top-actions">
               <WorkspaceSearch lang={lang} />
-              {variant === "mockup" ? (
-                <span className="workspace-pill">
-                  <T th="ข้อมูลตัวอย่าง" />
-                </span>
-              ) : null}
               {workspaceContext.enabled && workspaceContext.workspace ? (
                 <WorkspaceSwitcher
                   memberships={workspaceContext.memberships}
@@ -144,14 +131,14 @@ export default async function LiveLayout({ children }: { children: ReactNode }) 
               ) : null}
               <GetStartedButton progress={startProgress} />
               <ThemeToggle initiallyDark={(await cookies()).get(THEME_COOKIE)?.value === "dark"} />
-              {variant !== "mockup" && !isOpenAccess() && (
+              {!isOpenAccess() && (
                 <UserMenu
                   mode={variant === "prod" ? "prod" : "public"}
                   name={accountName}
                   email={accountEmail}
                 />
               )}
-              {variant !== "mockup" && isOpenAccess() ? (
+              {isOpenAccess() ? (
                 <span className="workspace-pill">
                   <T th="เปิดให้ทุกคน" />
                 </span>
@@ -163,14 +150,7 @@ export default async function LiveLayout({ children }: { children: ReactNode }) 
               <Suspense fallback={<h1>TrendRail</h1>}>
                 <PageTitle />
               </Suspense>
-              {variant === "mockup" ? (
-                <JobStatusMenu
-                  job={MOCK_RUNNING_JOB}
-                  workerOnline={null}
-                  allowCancel={false}
-                  preview
-                />
-              ) : writable && canViewQueue ? (
+              {writable && canViewQueue ? (
                 <Suspense fallback={null}>
                   <JobIndicator key={jobKey} allowCancel={allowCancel} />
                 </Suspense>

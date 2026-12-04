@@ -157,7 +157,7 @@ export function QueueHistory({ jobs, lang }: { jobs: RecentJob[]; lang: Lang }) 
 export function QueueJobs({
   jobs,
   lang,
-  preview,
+  preview = false,
   canManage,
   workerOnline,
   cancelAction,
@@ -165,7 +165,7 @@ export function QueueJobs({
 }: {
   jobs: RecentJob[];
   lang: Lang;
-  preview: boolean;
+  preview?: boolean;
   canManage: boolean;
   workerOnline: boolean | null;
   cancelAction: JobAction;

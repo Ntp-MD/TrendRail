@@ -9,7 +9,6 @@ import { GetStartedCard } from "@/components/live/get-started";
 import { ItemRows } from "@/components/live/item-rows";
 import { LeadStudio } from "@/components/live/lead-studio";
 import { MarketBrief } from "@/components/live/market-brief";
-import { MarketBriefPreview } from "@/components/live/market-brief-preview";
 import { MarketCheck } from "@/components/live/market-check";
 import { OverviewBrief, OverviewSources, OverviewStory } from "@/components/live/overview-brief";
 import { ProcessForm } from "@/components/live/process-form";
@@ -51,7 +50,7 @@ import {
   touchWorkspaceActivity,
 } from "@/lib/lead/store";
 import type { Profile } from "@/lib/types";
-import { appVariant, dailyCompetitorChecksAvailable, isWritable } from "@/lib/variant";
+import { dailyCompetitorChecksAvailable, isWritable } from "@/lib/variant";
 import { workspaceCapabilities } from "@/lib/workspaces/capabilities";
 import { getWorkspaceContext } from "@/lib/workspaces/context";
 import { can } from "@/lib/workspaces/permissions";
@@ -98,10 +97,9 @@ export default async function OverviewPage({
   const sp = await searchParams;
   const lang = await getLang();
   const writable = isWritable();
-  const preview = appVariant() === "mockup";
   const deviceAgentEnabled = isDeviceAgentEnabled();
-  // Mockup reads fixed fixtures; prod reads workspace-scoped rows written by the worker.
-  const workspaceId = preview ? null : await activeWorkspaceId();
+  // Reads are workspace-scoped rows written by the worker.
+  const workspaceId = await activeWorkspaceId();
   const searchSources = await getSearchSources(workspaceId);
   const pickerList = deviceAgentEnabled
     ? searchSources.pickerList
@@ -114,7 +112,7 @@ export default async function OverviewPage({
   });
   // Search Now lives on the overview only (owner decision 2026-11-16); other pages keep filters.
   let profiles: Profile[] = [];
-  if (writable || preview) {
+  if (writable) {
     try {
       profiles = await listProfiles();
     } catch {
@@ -213,13 +211,9 @@ export default async function OverviewPage({
     readRailConversationHistory(30),
     readBucketQuota("chat").catch(() => ({ used: 0, limit: 150, remaining: 150 })),
     readBucketQuota("cron").catch(() => ({ used: 0, limit: 60, remaining: 60 })),
-    preview ? Promise.resolve() : touchWorkspaceActivity(),
+    touchWorkspaceActivity(),
   ]);
-  const leadReadiness = preview
-    ? sp["get-started"] === "1"
-      ? "missing"
-      : "ready"
-    : assessPersonaReadiness(businessProfile);
+  const leadReadiness = assessPersonaReadiness(businessProfile);
   const canWriteLead =
     writable &&
     (!workspaceContext.enabled ||
@@ -229,7 +223,7 @@ export default async function OverviewPage({
         workspaceContext.workspace?.isOwner ?? false,
       ));
   const marketContext =
-    workspaceId && !preview
+    workspaceId
       ? await Promise.all([
           getIntegrationSettings(workspaceId).catch(() => []),
           readCompetitorsResult(),
@@ -265,7 +259,7 @@ export default async function OverviewPage({
         }),
   );
   const marketDecisions =
-    workspaceId && !preview ? await readMarketCandidateDecisions(workspaceId) : new Map();
+    workspaceId ? await readMarketCandidateDecisions(workspaceId) : new Map();
   const knownMarketUrls =
     competitorRecords.status === "ok"
       ? competitorRecords.value
@@ -339,7 +333,6 @@ export default async function OverviewPage({
           sources={pickerList}
           profiles={profiles.filter((profile) => canSearchSources(profile.sources, pickerList))}
           enabled={canCollect}
-          preview={preview}
           devices={pairedDevices}
           deviceAgentEnabled={deviceAgentEnabled}
         />
@@ -350,28 +343,15 @@ export default async function OverviewPage({
           <h3>
             <T th="ตัวกรองข้อมูล" />
           </h3>
-          {canExport || preview ? (
+          {canExport ? (
             <div className="overview-tools">
               <div className="overview-exports">
-                {preview ? (
-                  <>
-                    <button className="btn btn-ghost" type="button" disabled>
-                      <T th="ส่งออก CSV" />
-                    </button>
-                    <button className="btn btn-ghost" type="button" disabled>
-                      <T th="ส่งออกสำหรับ AI" />
-                    </button>
-                  </>
-                ) : (
-                  <>
-                    <a className="btn btn-ghost" href={csvHref}>
-                      <T th="ส่งออก CSV" />
-                    </a>
-                    <a className="btn btn-ghost" href={aiHref}>
-                      <T th="ส่งออกสำหรับ AI" />
-                    </a>
-                  </>
-                )}
+                <a className="btn btn-ghost" href={csvHref}>
+                  <T th="ส่งออก CSV" />
+                </a>
+                <a className="btn btn-ghost" href={aiHref}>
+                  <T th="ส่งออกสำหรับ AI" />
+                </a>
               </div>
             </div>
           ) : null}
@@ -399,7 +379,7 @@ export default async function OverviewPage({
             latest={latest[0]}
             sampled={Boolean(data.sampled)}
             scoped={Boolean(q || scope.profile || days)}
-            collect={canCollect || preview}
+            collect={canCollect}
             lang={lang}
           />
         </div>
@@ -412,13 +392,12 @@ export default async function OverviewPage({
         sourcesHref="/live/sources"
         topReachHref={researchItemsHref(scope.params, { sort: "score", dir: "desc" })}
         filters={`${scope.keyword || scope.profile?.name || tr(lang, "ทุกคีย์เวิร์ด")} · ${days ? trTemplate(lang, "{count} วัน", { count: String(days) }) : tr(lang, "ทุกช่วงเวลา")}`}
-        collect={canCollect || preview}
+        collect={canCollect}
         lang={lang}
       />
       <LeadStudio
-        supportAvailable={preview || writable}
+        supportAvailable={writable}
         lang={lang}
-        preview={preview}
         workspaceName={workspaceContext.workspace?.name ?? null}
         profile={businessProfile}
         personaReadiness={leadReadiness}
@@ -490,7 +469,6 @@ export default async function OverviewPage({
                 )}
               </div>
             </div>
-            {preview && <MarketBriefPreview th={lang === "th"} />}
             {workspaceId && (
               <MarketCheck
                 key={`market-check:${workspaceId}`}
@@ -524,7 +502,7 @@ export default async function OverviewPage({
                 th={lang === "th"}
               />
             )}
-            {(preview || workspaceId) && businessProfile && (
+            {workspaceId && businessProfile && (
               <MarketBrief
                 products={businessProfile.products}
                 audience={businessProfile.audience}
@@ -575,21 +553,17 @@ export default async function OverviewPage({
               <h3>
                 <T th="สรุป AI" />
               </h3>
-              {canSwot || preview ? (
+              {canSwot ? (
                 <ProcessForm
-                  action={
-                    preview ? undefined : ai.conclusion ? regenerateConclusion : generateConclusion
-                  }
+                  action={ai.conclusion ? regenerateConclusion : generateConclusion}
                   title="กำลังสร้างสรุป AI…"
                   subtitle="กำลังรวบรวมรายการและสรุปประเด็นหลักด้วย AI"
                 >
-                  {!preview && (
-                    <small>
-                      {lang === "th"
-                        ? "ใช้โควตา AI ของเซิร์ฟเวอร์ 1 ครั้ง"
-                        : "Uses one server AI credit."}
-                    </small>
-                  )}
+                  <small>
+                    {lang === "th"
+                      ? "ใช้โควตา AI ของเซิร์ฟเวอร์ 1 ครั้ง"
+                      : "Uses one server AI credit."}
+                  </small>
                   <input type="hidden" name="keyword" value={scope.keyword} />
                   {scope.profile ? (
                     <input
@@ -600,7 +574,6 @@ export default async function OverviewPage({
                   ) : null}
                   <input type="hidden" name="days" value={String(days)} />
                   <SubmitButton
-                    disabled={preview}
                     pendingTh="กำลังสร้าง…"
                     className="btn btn-ghost btn-sm"
                   >
@@ -670,19 +643,17 @@ export default async function OverviewPage({
               <h3>
                 <T th="SWOT" />
               </h3>
-              {canSwot || preview ? (
+              {canSwot ? (
                 <ProcessForm
-                  action={preview ? undefined : generateSwotAction}
+                  action={generateSwotAction}
                   title="กำลังวิเคราะห์…"
                   subtitle="กำลังวิเคราะห์จุดแข็ง จุดอ่อน โอกาส และอุปสรรคจากข้อมูลที่เก็บไว้"
                 >
-                  {!preview && (
-                    <small>
-                      {lang === "th"
-                        ? "ใช้โควตา AI ของเซิร์ฟเวอร์ 1 ครั้ง"
-                        : "Uses one server AI credit."}
-                    </small>
-                  )}
+                  <small>
+                    {lang === "th"
+                      ? "ใช้โควตา AI ของเซิร์ฟเวอร์ 1 ครั้ง"
+                      : "Uses one server AI credit."}
+                  </small>
                   <input type="hidden" name="keyword" value={scope.keyword} />
                   {scope.profile ? (
                     <input
@@ -694,7 +665,6 @@ export default async function OverviewPage({
                   <input type="hidden" name="days" value={String(days)} />
                   <input type="hidden" name="scopeKey" value={aiScopeKey} />
                   <SubmitButton
-                    disabled={preview}
                     pendingTh="กำลังวิเคราะห์…"
                     className="btn btn-ghost btn-sm"
                   >

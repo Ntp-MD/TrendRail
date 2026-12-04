@@ -7,7 +7,7 @@ import { SubmitButton } from "@/components/submit-button";
 import { queryItems } from "@/lib/data/items-query";
 import { tr, trTemplate } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n-server";
-import { appVariant, isWritable } from "@/lib/variant";
+import { isWritable } from "@/lib/variant";
 import { workspaceCapabilities } from "@/lib/workspaces/capabilities";
 import { getWorkspaceContext } from "@/lib/workspaces/context";
 
@@ -26,7 +26,6 @@ export default async function TrashPage({
   const lang = await getLang();
   const page = Math.max(1, Number(sp.page) || 1);
   const writable = isWritable();
-  const preview = appVariant() === "mockup";
   const [data, workspaceContext] = await Promise.all([
     queryItems({ state: "trash", page, pageSize: PAGE_SIZE }),
     getWorkspaceContext(),
@@ -56,34 +55,27 @@ export default async function TrashPage({
               items={data.items}
               lang={lang}
               actions={
-                canManage || preview
+                canManage
                   ? (item) => (
                       <div className="row-actions">
-                        <form action={preview ? undefined : restoreItem.bind(null, item.id!)}>
+                        <form action={restoreItem.bind(null, item.id!)}>
                           <SubmitButton
                             className="mini-btn"
-                            disabled={preview}
                             pendingTh="กำลังดำเนินการ…"
                           >
                             Restore
                           </SubmitButton>
                         </form>
-                        {preview ? (
-                          <button className="mini-btn danger" type="button" disabled>
+                        <ConfirmForm
+                          action={purgeItem.bind(null, item.id!)}
+                          title={tr(lang, "ลบถาวร")}
+                          message={tr(lang, "รายการนี้จะถูกลบออกจากฐานข้อมูลอย่างถาวรและกู้คืนไม่ได้")}
+                          confirmLabel={tr(lang, "ลบถาวร")}
+                        >
+                          <button className="mini-btn danger" type="submit">
                             Delete forever
                           </button>
-                        ) : (
-                          <ConfirmForm
-                            action={purgeItem.bind(null, item.id!)}
-                            title={tr(lang, "ลบถาวร")}
-                            message={tr(lang, "รายการนี้จะถูกลบออกจากฐานข้อมูลอย่างถาวรและกู้คืนไม่ได้")}
-                            confirmLabel={tr(lang, "ลบถาวร")}
-                          >
-                            <button className="mini-btn danger" type="submit">
-                              Delete forever
-                            </button>
-                          </ConfirmForm>
-                        )}
+                        </ConfirmForm>
                       </div>
                     )
                   : undefined

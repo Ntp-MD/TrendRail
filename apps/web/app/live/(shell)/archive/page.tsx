@@ -10,7 +10,7 @@ import { countArchived, queryItems } from "@/lib/data/items-query";
 import { sourceLabel } from "@/lib/data/live";
 import { tr, trTemplate } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n-server";
-import { appVariant, isWritable } from "@/lib/variant";
+import { isWritable } from "@/lib/variant";
 import { workspaceCapabilities } from "@/lib/workspaces/capabilities";
 import { getWorkspaceContext } from "@/lib/workspaces/context";
 
@@ -29,7 +29,6 @@ export default async function ArchivePage({
   const q = (sp.q ?? "").trim();
   const page = Math.max(1, Number(sp.page) || 1);
   const writable = isWritable();
-  const preview = appVariant() === "mockup";
   const [counts, data, workspaceContext] = await Promise.all([
     countArchived(),
     queryItems({ state: "archived", source, q, page, pageSize: PAGE_SIZE }),
@@ -120,34 +119,27 @@ export default async function ArchivePage({
               items={data.items}
               lang={lang}
               actions={
-                canManage || preview
+                canManage
                   ? (item) => (
                       <div className="row-actions">
-                        <form action={preview ? undefined : restoreItem.bind(null, item.id!)}>
+                        <form action={restoreItem.bind(null, item.id!)}>
                           <SubmitButton
                             className="mini-btn"
-                            disabled={preview}
                             pendingTh="กำลังดำเนินการ…"
                           >
                             {tr(lang, "คืนค่า")}
                           </SubmitButton>
                         </form>
-                        {preview ? (
-                          <button className="mini-btn danger" type="button" disabled>
+                        <ConfirmForm
+                          action={deleteItem.bind(null, item.id!)}
+                          title={tr(lang, "ลบรายการ")}
+                          message={tr(lang, "รายการจะถูกย้ายไปถังขยะ และกู้คืนได้ภายใน 7 วัน")}
+                          confirmLabel={tr(lang, "ลบ")}
+                        >
+                          <button className="mini-btn danger" type="submit">
                             {tr(lang, "ลบ")}
                           </button>
-                        ) : (
-                          <ConfirmForm
-                            action={deleteItem.bind(null, item.id!)}
-                            title={tr(lang, "ลบรายการ")}
-                            message={tr(lang, "รายการจะถูกย้ายไปถังขยะ และกู้คืนได้ภายใน 7 วัน")}
-                            confirmLabel={tr(lang, "ลบ")}
-                          >
-                            <button className="mini-btn danger" type="submit">
-                              {tr(lang, "ลบ")}
-                            </button>
-                          </ConfirmForm>
-                        )}
+                        </ConfirmForm>
                       </div>
                     )
                   : undefined

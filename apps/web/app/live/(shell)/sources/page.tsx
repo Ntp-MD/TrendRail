@@ -142,12 +142,10 @@ const STATUS_RANK: Record<string, number> = {
 export default async function SourcesPage() {
   const writable = isWritable();
   const lang = await getLang();
-  const preview = appVariant() === "mockup";
-  const workspaceId = preview ? null : await activeWorkspaceId();
+  const workspaceId = await activeWorkspaceId();
   const { statuses, settings, pickerList } = await getSearchSources(workspaceId);
   const workspace = workspaceId ? (await getWorkspaceContext()).workspace : null;
   const canConfigure =
-    preview ||
     Boolean(writable && workspace && can(workspace.role, "sources.manage", workspace.isOwner));
   const settingFor = (source: (typeof SOURCE_ROADMAP)[number]): IntegrationSettingView =>
     settings.find((row) => row.sourceId === source.id) ?? {
@@ -157,10 +155,9 @@ export default async function SourcesPage() {
     };
 
   // Inline server action: the client polls by request id only; identity and workspace are
-  // resolved here and fail closed. Mockup keeps its simulated flow and never calls this.
+  // resolved here and fail closed.
   async function pollSetupRequest(requestId: string) {
     "use server";
-    if (preview) return null;
     const user = await getVerifiedUser();
     const scope = await activeWorkspaceId();
     if (!user.id || !scope) return null;
@@ -251,7 +248,6 @@ export default async function SourcesPage() {
         <SourcesHealthTest
           enabledSources={enabledSources}
           canTest={canConfigure}
-          simulate={preview}
         >
           <Link className="btn btn-ghost" href="/live#search-now">
             {tr(lang, "ไปที่ช่องค้นหา")}
@@ -381,8 +377,7 @@ export default async function SourcesPage() {
                           help={SETUP_HELP[source.id] ?? null}
                           canConfigure={canConfigure}
                           operational={source.wired}
-                          simulate={preview}
-                          pollRequest={preview ? undefined : pollSetupRequest}
+                          pollRequest={pollSetupRequest}
                         />
                       </div>
                     </article>

@@ -54,7 +54,7 @@ export function ConfirmButton({
   const [previewPending, setPreviewPending] = useState(false);
   const busy = previewPending || phase === "working";
 
-  // The mockup has no server action, so it simulates the same process -> completion beat.
+  // Without a server action (offline use), simulate the same process -> completion beat.
   useEffect(() => {
     if (!previewPending) return;
     const timer = window.setTimeout(() => {

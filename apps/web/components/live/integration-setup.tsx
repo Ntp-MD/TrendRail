@@ -59,7 +59,7 @@ function resultTone(message: string, ok: boolean): string {
   return ok ? "ok" : "bad";
 }
 
-/** Fixture result for mockup: no network, but the same branches the real action has. */
+/** Fixture result for offline simulation: no network, but the same branches the real action has. */
 function simulateTest(mode: string, key: string): TestResult {
   if (key.trim().length < KEY_MIN) {
     return { ok: false, message: "Key too short — minimum 16 characters" };
@@ -73,7 +73,7 @@ function simulateTest(mode: string, key: string): TestResult {
 /**
  * Per-source setup controls. `sourceId`, `setting` and `help` describe the row;
  * `canConfigure` gates controls that would throw when workspaces are unavailable,
- * `simulate` keeps the mockup on fixtures, and `pollRequest` is a scoped server
+ * `simulate` runs the offline fixture flow, and `pollRequest` is a scoped server
  * action that reads one browser-login request by id.
  */
 export function IntegrationSetup({

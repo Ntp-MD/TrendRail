@@ -11,11 +11,11 @@ type Action = (form: FormData) => Promise<void>;
 export function ItemSelectionBar({
   remove,
   move,
-  preview,
+  preview = false,
 }: {
   remove?: Action;
   move?: Action;
-  preview: boolean;
+  preview?: boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const [count, setCount] = useState(0);

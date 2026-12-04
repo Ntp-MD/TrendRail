@@ -1,23 +1,12 @@
 import Link from "next/link";
 import { T } from "@/components/i18n/language-provider";
-import { PriceMonitorPreview } from "@/components/live/price-monitor-preview";
 import { getCounts } from "@/lib/data/counts";
 import { tr } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n-server";
-import { MOCK_PRICE_MONITOR } from "@/lib/mock/previews";
-import { appVariant } from "@/lib/variant";
 
 export const dynamic = "force-dynamic";
 
 export default async function MonitorPage() {
-  if (appVariant() === "mockup") {
-    return (
-      <section className="page active" id="page-monitor">
-        <PriceMonitorPreview data={MOCK_PRICE_MONITOR} />
-      </section>
-    );
-  }
-
   const [lang, counts] = await Promise.all([getLang(), getCounts()]);
   const cards = [
     { label: "รายการที่ใช้งานอยู่", value: counts.items, href: "/live/items" },
