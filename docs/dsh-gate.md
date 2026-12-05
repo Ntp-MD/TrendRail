@@ -32,6 +32,7 @@ Protected paths are `apps/`, `backend/`, `scripts/`, `supabase/`, `tests/`, `too
 ## Limits
 
 - Hooks are local. `git commit --no-verify` and `git push --no-verify` bypass them; using either is a rules violation, not a shortcut.
+- Squash merges, cherry-picks, and rebases create a new commit SHA without a matching job record. Merge the promoted branch; do not rewrite its commits.
 - The gate blocks commits and pushes, not transient edits in the working tree. Uncommitted changes never count as finished work.
 - Merge commits are not content-checked, only the single-parent commits they bring in. Conflict resolutions made directly on `main` are not gated.
 - Job proofs live in `.team/jobs/`, which is local and gitignored. A remote server cannot verify them without a signed proof scheme.
