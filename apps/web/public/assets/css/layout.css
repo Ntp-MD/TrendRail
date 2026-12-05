@@ -343,10 +343,6 @@
       transform: translateY(4px);
     }
   }
-  @media (prefers-reduced-motion: reduce) {
-    .workspace-panel, .user-menu-panel { animation: none; }
-  }
-
   /* Mobile navigation trigger, scrim, and sheet (< 1024px). */
   .mobile-nav { display: none; position: relative; }
   .mobile-nav > .mobile-menu-trigger { position: relative; z-index: var(--z-layer-menu); }
@@ -425,6 +421,7 @@
     }
   }
   @media (prefers-reduced-motion: reduce) {
+    .workspace-panel, .user-menu-panel { animation: none; }
     .nav a,
     .nav .locked,
     .mobile-nav-drawer,
