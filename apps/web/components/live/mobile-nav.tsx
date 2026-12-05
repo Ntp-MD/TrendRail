@@ -155,74 +155,89 @@ export function MobileNav({
         )}
       </button>
       {open ? (
-        <div className="mobile-nav-drawer" id={DRAWER_ID}>
-          <Link
-            href={withScope(OVERVIEW.href)}
-            className={path === "/live" ? "active" : undefined}
-            aria-current={path === "/live" ? "page" : undefined}
-            onClick={() => close(false)}
-          >
-            {t(OVERVIEW.label)}
-          </Link>
-          {writable ? (
-            <>
-              <span className="nav-label">{t("ค้นคว้า")}</span>
-              {researchItems.map((item) => (
+        <>
+          <button
+            type="button"
+            className="mobile-nav-scrim"
+            aria-hidden="true"
+            tabIndex={-1}
+            onClick={() => close(true)}
+          />
+          <div className="mobile-nav-drawer" id={DRAWER_ID}>
+            <Link
+              href={withScope(OVERVIEW.href)}
+              className={path === "/live" ? "active" : undefined}
+              aria-current={path === "/live" ? "page" : undefined}
+              onClick={() => close(false)}
+            >
+              {t(OVERVIEW.label)}
+            </Link>
+            {writable ? (
+              <>
+                <div className="mobile-nav-group">
+                  <span className="nav-label">{t("ค้นคว้า")}</span>
+                  {researchItems.map((item) => (
+                    <Link
+                      key={item.href}
+                      href={item.href === MONITOR.href ? item.href : withScope(item.href)}
+                      className={active(path, item.href) ? "active" : undefined}
+                      aria-current={active(path, item.href) ? "page" : undefined}
+                      onClick={() => close(false)}
+                    >
+                      {t(item.label)}
+                    </Link>
+                  ))}
+                </div>
+                <div className="mobile-nav-group">
+                  <span className="nav-label">{t("คอลเลกชัน")}</span>
+                  {collectionItems.map((item) => (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      className={collectionCurrent(item.href) ? "active" : undefined}
+                      aria-current={collectionCurrent(item.href) ? "page" : undefined}
+                      onClick={() => close(false)}
+                    >
+                      {t(item.label)}
+                      {item === JOBS && <QueueBadge />}
+                    </Link>
+                  ))}
+                </div>
                 <Link
-                  key={item.href}
-                  href={item.href === MONITOR.href ? item.href : withScope(item.href)}
-                  className={active(path, item.href) ? "active" : undefined}
-                  aria-current={active(path, item.href) ? "page" : undefined}
+                  href={ADS.href}
+                  className={active(path, ADS.href) ? "active" : undefined}
+                  aria-current={active(path, ADS.href) ? "page" : undefined}
                   onClick={() => close(false)}
                 >
-                  {t(item.label)}
+                  {t(ADS.label)}
                 </Link>
-              ))}
-              <span className="nav-label">{t("คอลเลกชัน")}</span>
-              {collectionItems.map((item) => (
+                <div className="mobile-nav-group">
+                  <span className="nav-label">{t("คลัง")}</span>
+                  {[ARCHIVE, TRASH].map((item) => (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      className={active(path, item.href) ? "active" : undefined}
+                      aria-current={active(path, item.href) ? "page" : undefined}
+                      onClick={() => close(false)}
+                    >
+                      {t(item.label)}
+                    </Link>
+                  ))}
+                </div>
+                <hr className="divider" />
                 <Link
-                  key={item.href}
-                  href={item.href}
-                  className={collectionCurrent(item.href) ? "active" : undefined}
-                  aria-current={collectionCurrent(item.href) ? "page" : undefined}
+                  href={SETTINGS.href}
+                  className={settingsActive ? "active" : undefined}
+                  aria-current={settingsActive ? "page" : undefined}
                   onClick={() => close(false)}
                 >
-                  {t(item.label)}
-                  {item === JOBS && <QueueBadge />}
+                  {t(SETTINGS.label)}
                 </Link>
-              ))}
-              <Link
-                href={ADS.href}
-                className={active(path, ADS.href) ? "active" : undefined}
-                aria-current={active(path, ADS.href) ? "page" : undefined}
-                onClick={() => close(false)}
-              >
-                {t(ADS.label)}
-              </Link>
-              <span className="nav-label">{t("คลัง")}</span>
-              {[ARCHIVE, TRASH].map((item) => (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  className={active(path, item.href) ? "active" : undefined}
-                  aria-current={active(path, item.href) ? "page" : undefined}
-                  onClick={() => close(false)}
-                >
-                  {t(item.label)}
-                </Link>
-              ))}
-              <hr className="divider" />
-              <Link
-                href={SETTINGS.href}
-                className={settingsActive ? "active" : undefined}
-                aria-current={settingsActive ? "page" : undefined}
-                onClick={() => close(false)}
-              >
-                {t(SETTINGS.label)}
-              </Link>
-            </>
-          ) : null}
-        </div>
+              </>
+            ) : null}
+          </div>
+        </>
       ) : null}
     </nav>
   );
