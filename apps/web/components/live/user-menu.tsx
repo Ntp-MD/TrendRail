@@ -110,7 +110,7 @@ export function UserMenu({
           Settings
         </Link>
         {mode === "prod" ? (
-          <form action={signOut}>
+          <form action={signOut} className="user-menu-signout-form">
             <SubmitButton className="user-menu-signout" pendingTh="กำลังออกจากระบบ…">
               Sign out
             </SubmitButton>

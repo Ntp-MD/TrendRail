@@ -2,11 +2,66 @@
 
 import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
+import { useFormStatus } from "react-dom";
 import { selectWorkspace } from "@/app/live/(shell)/workspace-actions";
 import { createOwnedWorkspace } from "@/app/live/(shell)/workspace-admin-actions";
 import { useT } from "@/components/i18n/language-provider";
-import { SubmitButton } from "@/components/submit-button";
+import { Spinner, SubmitButton } from "@/components/submit-button";
 import type { WorkspaceMembership } from "@/lib/workspaces/selection";
+
+/**
+ * Option row that mirrors SubmitButton's pending state while also exposing
+ * aria-current; SubmitButton does not forward ARIA attributes.
+ */
+function WorkspaceOption({
+  active,
+  label,
+  meta,
+  pendingLabel,
+}: {
+  active: boolean;
+  label: string;
+  meta: string;
+  pendingLabel: string;
+}) {
+  const { pending } = useFormStatus();
+
+  return (
+    <button
+      type="submit"
+      className={`workspace-option${active ? " active" : ""}`}
+      aria-current={active ? "true" : undefined}
+      aria-busy={pending || undefined}
+      disabled={pending}
+    >
+      {pending ? (
+        <>
+          <Spinner />
+          {pendingLabel}
+        </>
+      ) : (
+        <>
+          <span>{label}</span>
+          <small>{meta}</small>
+          {active ? (
+            <svg
+              className="workspace-option-check"
+              viewBox="0 0 24 24"
+              width="14"
+              height="14"
+              fill="none"
+              stroke="var(--brand)"
+              strokeWidth="2"
+              aria-hidden="true"
+            >
+              <path d="M20 6 9 17l-5-5" />
+            </svg>
+          ) : null}
+        </>
+      )}
+    </button>
+  );
+}
 
 export function WorkspaceSwitcher({
   memberships,
@@ -73,13 +128,12 @@ export function WorkspaceSwitcher({
           >
             <input type="hidden" name="workspace" value={membership.workspaceId} />
             <input type="hidden" name="next" value={pathname} />
-            <SubmitButton
-              className={`workspace-option${membership.workspaceId === activeId ? " active" : ""}`}
-              pendingTh="กำลังสลับ…"
-            >
-              <span>{membership.name}</span>
-              <small>{membership.isOwner ? "owner" : (membership.roleName ?? "member")}</small>
-            </SubmitButton>
+            <WorkspaceOption
+              active={membership.workspaceId === activeId}
+              label={membership.name}
+              meta={membership.isOwner ? "owner" : (membership.roleName ?? "member")}
+              pendingLabel={t("กำลังสลับ…")}
+            />
           </form>
         ))}
         <div className="workspace-panel-divider" />
