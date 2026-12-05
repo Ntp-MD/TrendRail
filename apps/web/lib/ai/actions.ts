@@ -12,7 +12,7 @@ import { type QuotaReservation, refundQuota, reserveQuota } from "@/lib/ai/quota
 import { conclusionScopeKey, getBusinessProfile, saveConclusion, saveSwot } from "@/lib/ai/store";
 import { getSummary, listProfiles } from "@/lib/data/live";
 import { flashToast } from "@/lib/toast";
-import { appVariant, assertWritable } from "@/lib/variant";
+import { assertWritable } from "@/lib/variant";
 import { requireWorkspacePermission } from "@/lib/workspaces/scoped";
 
 function text(form: FormData, key: string): string {
@@ -140,16 +140,13 @@ function isSwotScopeKey(value: string): boolean {
 }
 
 export async function generateSwotAction(form: FormData): Promise<void> {
-  const mockup = appVariant() === "mockup";
-  if (!mockup) {
-    assertWritable();
-    try {
-      await requireWorkspacePermission("items.manage");
-    } catch {
-      await flashToast(SWOT_DENIED_TH, "error");
-      revalidatePath("/live");
-      return;
-    }
+  assertWritable();
+  try {
+    await requireWorkspacePermission("items.manage");
+  } catch {
+    await flashToast(SWOT_DENIED_TH, "error");
+    revalidatePath("/live");
+    return;
   }
 
   const scopeKey = text(form, "scopeKey");
@@ -159,7 +156,7 @@ export async function generateSwotAction(form: FormData): Promise<void> {
     return;
   }
 
-  const reservation = mockup ? null : await reserveQuota();
+  const reservation = await reserveQuota();
   if (reservation && !reservation.allowed) {
     await flashToast(monthlyExhaustedToast(reservation.limit), "error");
     revalidatePath("/live");

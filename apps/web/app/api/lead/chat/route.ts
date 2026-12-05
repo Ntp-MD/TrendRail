@@ -10,44 +10,13 @@ import {
   readRailConversationHistory,
   touchWorkspaceActivity,
 } from "@/lib/lead/store";
-import { MOCK_BUSINESS_PROFILE } from "@/lib/mock/fixtures";
-import {
-  MOCK_AUTH_QUICK_LINKS,
-  MOCK_BRIEF_SNAPSHOT,
-  MOCK_RAIL_CONVERSATION,
-  MOCK_WORKSPACE_TODOS,
-} from "@/lib/mock/previews";
 import { resolveRailSession } from "@/lib/rail/session";
-import { appVariant } from "@/lib/variant";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 export async function GET(): Promise<Response> {
-  if (appVariant() === "mockup") {
-    const publicPersona = extractPublicPersonaContext(MOCK_BUSINESS_PROFILE);
-    return NextResponse.json({
-      ok: true,
-      mode: "mockup",
-      personaReadiness: "ready",
-      profile: MOCK_BUSINESS_PROFILE,
-      publicPersona,
-      brief: MOCK_BRIEF_SNAPSHOT,
-      todos: MOCK_WORKSPACE_TODOS,
-      history: {
-        conversationId: "mock-conv",
-        mode: "lead",
-        messages: MOCK_RAIL_CONVERSATION,
-        quickLinks: MOCK_AUTH_QUICK_LINKS,
-      },
-      quotas: {
-        chat: { used: 3, limit: 150, remaining: 147 },
-        cron: { used: 4, limit: 60, remaining: 56 },
-      },
-    });
-  }
-
   const session = await resolveRailSession();
   if (!session.signedIn) {
     return NextResponse.json({ ok: false, code: "unauthenticated" }, { status: 401 });
