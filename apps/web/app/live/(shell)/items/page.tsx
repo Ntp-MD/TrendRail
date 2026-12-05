@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { T } from "@/components/i18n/language-provider";
 import { ConfirmButton } from "@/components/live/confirm-button";
 import { DismissibleDetails } from "@/components/live/dismissible-details";
+import { FilterDisclosure } from "@/components/live/filter-disclosure";
 import { ItemReturnFocus } from "@/components/live/item-return-focus";
 import { ItemRows } from "@/components/live/item-rows";
 import { ItemSelectionBar } from "@/components/live/item-selection-bar";
@@ -406,93 +407,95 @@ export default async function ItemsPage({
 
           {/* next/form: filter submits as a client navigation after hydration; a native GET
               when JS is disabled. Query names, defaults and reset behavior are unchanged. */}
-          <Form
-            key={JSON.stringify([keyword, q, source, sort, dir, profileValue, days, from, to])}
-            className="items-filters"
-            action="/live/items"
-          >
-            {profileValue ? <input type="hidden" name="profile" value={profileValue} /> : null}
-            {pageSize !== 25 && <input type="hidden" name="size" value={pageSize} />}
-            {savedSince && <input type="hidden" name="savedSince" value={savedSince} />}
-            {days ? <input type="hidden" name="days" value={String(days)} /> : null}
-            {/* Date range is set by the quick-range chips; carry it across submits. */}
-            {from ? <input type="hidden" name="from" value={from} /> : null}
-            {to ? <input type="hidden" name="to" value={to} /> : null}
-            <label>
-              <span className="results-field-label">
-                <T th="ค้นหา" />
-              </span>
-              <input
-                type="search"
-                name="q"
-                defaultValue={q}
-                placeholder={tr(lang, "หัวข้อหรือแหล่งข่าว…")}
-              />
-            </label>
-            <label>
-              <span className="results-field-label">
-                <T th="คีย์เวิร์ด" />
-              </span>
-              <select name="keyword" defaultValue={keyword}>
-                <option value="">
-                  <T th="ทุกคีย์เวิร์ด" />
-                </option>
-                {keywordOptions.map((option) => (
-                  <option key={option} value={option}>
-                    {option}
+          <FilterDisclosure>
+            <Form
+              key={JSON.stringify([keyword, q, source, sort, dir, profileValue, days, from, to])}
+              className="items-filters"
+              action="/live/items"
+            >
+              {profileValue ? <input type="hidden" name="profile" value={profileValue} /> : null}
+              {pageSize !== 25 && <input type="hidden" name="size" value={pageSize} />}
+              {savedSince && <input type="hidden" name="savedSince" value={savedSince} />}
+              {days ? <input type="hidden" name="days" value={String(days)} /> : null}
+              {/* Date range is set by the quick-range chips; carry it across submits. */}
+              {from ? <input type="hidden" name="from" value={from} /> : null}
+              {to ? <input type="hidden" name="to" value={to} /> : null}
+              <label>
+                <span className="results-field-label">
+                  <T th="ค้นหา" />
+                </span>
+                <input
+                  type="search"
+                  name="q"
+                  defaultValue={q}
+                  placeholder={tr(lang, "หัวข้อหรือแหล่งข่าว…")}
+                />
+              </label>
+              <label>
+                <span className="results-field-label">
+                  <T th="คีย์เวิร์ด" />
+                </span>
+                <select name="keyword" defaultValue={keyword}>
+                  <option value="">
+                    <T th="ทุกคีย์เวิร์ด" />
                   </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              <span className="results-field-label">
-                <T th="แหล่งข่าว" />
-              </span>
-              <select name="source" defaultValue={source}>
-                <option value="">
-                  <T th="ทุกแหล่งข่าว" />
-                </option>
-                {sources.map((item) => (
-                  <option key={item} value={item}>
-                    {sourceLabel(item)}
+                  {keywordOptions.map((option) => (
+                    <option key={option} value={option}>
+                      {option}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                <span className="results-field-label">
+                  <T th="แหล่งข่าว" />
+                </span>
+                <select name="source" defaultValue={source}>
+                  <option value="">
+                    <T th="ทุกแหล่งข่าว" />
                   </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              <span className="results-field-label">
-                <T th="เรียงตาม" />
-              </span>
-              <select name="sort" defaultValue={sort}>
-                {SORTS.map((item) => (
-                  <option key={item.key} value={item.key}>
-                    {tr(lang, item.label)}
+                  {sources.map((item) => (
+                    <option key={item} value={item}>
+                      {sourceLabel(item)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                <span className="results-field-label">
+                  <T th="เรียงตาม" />
+                </span>
+                <select name="sort" defaultValue={sort}>
+                  {SORTS.map((item) => (
+                    <option key={item.key} value={item.key}>
+                      {tr(lang, item.label)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                <span className="results-field-label">
+                  <T th="ทิศทาง" />
+                </span>
+                <select name="dir" defaultValue={dir}>
+                  <option value="desc">
+                    <T th="มาก → น้อย" />
                   </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              <span className="results-field-label">
-                <T th="ทิศทาง" />
+                  <option value="asc">
+                    <T th="น้อย → มาก" />
+                  </option>
+                </select>
+              </label>
+              <span className="filter-buttons">
+                <button className="btn btn-primary" type="submit">
+                  <T th="กรอง" />
+                </button>
+                <Link className="btn btn-ghost" href="/live/items">
+                  <T th="รีเซ็ต" />
+                </Link>
               </span>
-              <select name="dir" defaultValue={dir}>
-                <option value="desc">
-                  <T th="มาก → น้อย" />
-                </option>
-                <option value="asc">
-                  <T th="น้อย → มาก" />
-                </option>
-              </select>
-            </label>
-            <span className="filter-buttons">
-              <button className="btn btn-primary" type="submit">
-                <T th="กรอง" />
-              </button>
-              <Link className="btn btn-ghost" href="/live/items">
-                <T th="รีเซ็ต" />
-              </Link>
-            </span>
-          </Form>
+            </Form>
+          </FilterDisclosure>
         </header>
 
         <SourceMix
