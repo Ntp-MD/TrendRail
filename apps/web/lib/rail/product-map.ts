@@ -1,7 +1,7 @@
 /**
  * Single navigation source for Rail (support chat): destinations, breadcrumbs, and
  * page-aware starter questions. Derived from the visible console menus so the prompt,
- * links, and mockup cannot drift from the app's real routes.
+ * links, and fixtures cannot drift from the app's real routes.
  */
 
 import { type SettingsSection, settingsSectionHref } from "@/lib/settings-section";

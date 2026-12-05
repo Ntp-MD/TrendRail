@@ -1,7 +1,6 @@
 /** Runtime-neutral variant parsing. Safe to import from server code and the proxy gate. */
 
-/** "mockup" stays in the union only for in-flight code; no runtime path returns it. */
-export type AppVariant = "prod" | "live" | "mockup";
+export type AppVariant = "prod" | "live";
 
 export function appVariant(): AppVariant {
   const value = process.env.APP_VARIANT;

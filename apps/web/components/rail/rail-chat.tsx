@@ -26,14 +26,6 @@ import {
   sanitizeSafeUrl,
   serializeConversation,
 } from "@/lib/rail/contracts";
-import {
-  type DemoMode,
-  type DemoScenario,
-  type DemoStep,
-  type DemoWorkspace,
-  demoReply,
-} from "@/lib/rail/demo";
-import { MOCK_RAIL_CHAT } from "@/lib/rail/preview";
 import { RAIL_WELCOME_INTENTS, railIsHiddenPath, railStarterChips } from "@/lib/rail/product-map";
 
 type SessionInfo = {
@@ -301,7 +293,7 @@ function RailHandoffCard({
   );
 }
 
-export function RailChat({ variant }: { variant: "prod" | "mockup" | "live" }) {
+export function RailChat({ variant }: { variant: "prod" | "live" }) {
   const t = useT();
   const lang = useLang();
   const pathname = usePathname();
@@ -329,9 +321,6 @@ export function RailChat({ variant }: { variant: "prod" | "mockup" | "live" }) {
     focusMode: boolean;
   } | null>(null);
   const [slow, setSlow] = useState(false);
-  const [demoMode, setDemoMode] = useState<DemoMode>("member");
-  const [demoScenario, setDemoScenario] = useState<DemoScenario>("normal");
-  const [demoWorkspace, setDemoWorkspace] = useState<DemoWorkspace>("a");
   const [focusMode, setFocusMode] = useState(false);
   const [session, setSession] = useState<SessionInfo>(() => ({
     mode: "guest",
@@ -370,16 +359,12 @@ export function RailChat({ variant }: { variant: "prod" | "mockup" | "live" }) {
   langRef.current = lang;
   openRef.current = open;
 
-  const demo = variant === "mockup";
-  const starterMode = demo ? demoMode : session.mode;
+  const starterMode = session.mode;
   const starters = useMemo(() => {
-    if (demo && pathname === "/live" && demoMode === "member") {
-      return MOCK_RAIL_CHAT.starterChips.slice(0, 2);
-    }
     return railStarterChips(pathname, starterMode);
-  }, [demo, pathname, starterMode, demoMode]);
+  }, [pathname, starterMode]);
 
-  const effectiveScope = demo ? `mockup|${demoMode}|${demoWorkspace}` : session.scope;
+  const effectiveScope = session.scope;
 
   const clearTimers = useCallback(() => {
     if (copiedTimer.current) clearTimeout(copiedTimer.current);
@@ -522,7 +507,7 @@ export function RailChat({ variant }: { variant: "prod" | "mockup" | "live" }) {
   }, []);
 
   const refreshSession = useCallback(async (): Promise<SessionInfo | null> => {
-    if (demo || variant !== "prod") return null;
+    if (variant !== "prod") return null;
     try {
       const response = await fetch("/api/rail/session", {
         headers: { Accept: "application/json" },
@@ -536,27 +521,13 @@ export function RailChat({ variant }: { variant: "prod" | "mockup" | "live" }) {
     } catch {
       return null;
     }
-  }, [applyScope, demo, variant]);
+  }, [applyScope, variant]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: re-resolve the session on navigation
   useEffect(() => {
     if (hidden) return;
-    if (demo) {
-      applyScope({
-        mode: demoMode,
-        signedIn: demoMode === "member",
-        workspaceName:
-          demoMode === "member"
-            ? demoWorkspace === "b"
-              ? MOCK_RAIL_CHAT.secondWorkspace.name
-              : MOCK_RAIL_CHAT.workspace.name
-            : null,
-        scope: `mockup|${demoMode}|${demoWorkspace}`,
-      });
-      return;
-    }
     void refreshSession();
-  }, [applyScope, demo, demoMode, demoWorkspace, hidden, pathname, refreshSession]);
+  }, [applyScope, hidden, pathname, refreshSession]);
 
   useEffect(() => {
     const onDashboardRefresh = () => router.refresh();
@@ -565,7 +536,7 @@ export function RailChat({ variant }: { variant: "prod" | "mockup" | "live" }) {
   }, [router]);
 
   useEffect(() => {
-    if (demo || variant !== "prod") return;
+    if (variant !== "prod") return;
     const onScopeChange = () => void refreshSession();
     const onVisible = () => {
       if (document.visibilityState === "visible") void refreshSession();
@@ -579,17 +550,16 @@ export function RailChat({ variant }: { variant: "prod" | "mockup" | "live" }) {
       window.removeEventListener("focus", onFocus);
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [demo, refreshSession, variant]);
+  }, [refreshSession, variant]);
 
   useEffect(() => {
-    if (!open || demo || variant !== "prod") return;
+    if (!open || variant !== "prod") return;
     const timer = setInterval(() => void refreshSession(), 10_000);
     return () => clearInterval(timer);
-  }, [demo, open, refreshSession, variant]);
+  }, [open, refreshSession, variant]);
 
   useEffect(() => {
     if (hidden || !scopeRef.current) return;
-    if (demo && !open) return;
     const timer = setTimeout(() => {
       try {
         const turns = turnsFrom(messages);
@@ -602,7 +572,7 @@ export function RailChat({ variant }: { variant: "prod" | "mockup" | "live" }) {
       }
     }, 250);
     return () => clearTimeout(timer);
-  }, [draft, effectiveScope, hidden, messages, demo, open]);
+  }, [draft, effectiveScope, hidden, messages]);
 
   useEffect(() => {
     if (!open) return;
@@ -785,7 +755,7 @@ export function RailChat({ variant }: { variant: "prod" | "mockup" | "live" }) {
         return;
       }
       if (event.type === "dashboard_sync") {
-        if (!demo && event.effects.length > 0 && typeof window !== "undefined") {
+        if (event.effects.length > 0 && typeof window !== "undefined") {
           window.dispatchEvent(new Event("trendrail:dashboard-refresh"));
         }
         return;
@@ -878,40 +848,7 @@ export function RailChat({ variant }: { variant: "prod" | "mockup" | "live" }) {
         if (followTailRef.current && atBottomRef.current) requestAnimationFrame(scrollToBottom);
       }
     },
-    [demo, scrollToBottom, updateMessage],
-  );
-
-  const runDemoTurn = useCallback(
-    async (
-      text: string,
-      assistantId: string,
-      modeOverride?: DemoMode,
-      decision?: { searchMode?: RailSearchMode; webDecision?: RailWebDecision },
-    ) => {
-      const runId = ++runIdRef.current;
-      lastQuestionRef.current = text;
-      setBusy(true);
-      setBanner(null);
-      const steps: DemoStep[] = demoReply({
-        message: text,
-        mode: modeOverride ?? demoMode,
-        scenario: demoScenario,
-        workspace: demoWorkspace,
-        pathname,
-        uiLang: langRef.current,
-        searchMode: decision?.searchMode,
-        webDecision: decision?.webDecision,
-      });
-      for (const step of steps) {
-        await new Promise((resolve) => setTimeout(resolve, step.delayMs));
-        if (runId !== runIdRef.current) return;
-        applyEvent(assistantId, step.event);
-      }
-      if (runId !== runIdRef.current) return;
-      setBusy(false);
-      setStatus(null);
-    },
-    [applyEvent, demoMode, demoScenario, demoWorkspace, pathname],
+    [scrollToBottom, updateMessage],
   );
 
   const runProdTurn = useCallback(
@@ -1093,7 +1030,6 @@ export function RailChat({ variant }: { variant: "prod" | "mockup" | "live" }) {
       options?: {
         assistantId?: string;
         preservePermission?: boolean;
-        modeOverride?: DemoMode;
         question?: string;
         mode?: RailSearchMode;
         webDecision?: RailWebDecision;
@@ -1141,7 +1077,7 @@ export function RailChat({ variant }: { variant: "prod" | "mockup" | "live" }) {
       setAnnouncement("");
 
       let scopeChanged = false;
-      if (!demo && variant === "prod") {
+      if (variant === "prod") {
         const fresh = await refreshSession();
         if (fresh && fresh.scope !== effectiveScope) scopeChanged = true;
         if (options?.webDecision && scopeChanged) {
@@ -1251,17 +1187,6 @@ export function RailChat({ variant }: { variant: "prod" | "mockup" | "live" }) {
       setUnread(false);
 
       const searchMode = options?.mode ?? (focusMode ? "workspace" : "global");
-      if (demo) {
-        try {
-          await runDemoTurn(trimmed, assistantId, options?.modeOverride ?? demoMode, {
-            searchMode,
-            webDecision: options?.webDecision,
-          });
-        } finally {
-          sendingRef.current = false;
-        }
-        return;
-      }
       try {
         await runProdTurn(trimmed, assistantId, history, searchMode, {
           webDecision: options?.webDecision,
@@ -1274,8 +1199,6 @@ export function RailChat({ variant }: { variant: "prod" | "mockup" | "live" }) {
     },
     [
       busy,
-      demo,
-      demoMode,
       effectiveScope,
       focusMode,
       messages,
@@ -1283,7 +1206,6 @@ export function RailChat({ variant }: { variant: "prod" | "mockup" | "live" }) {
       session.mode,
       refreshSession,
       retryIn,
-      runDemoTurn,
       runProdTurn,
       updateMessage,
       variant,
@@ -1363,67 +1285,17 @@ export function RailChat({ variant }: { variant: "prod" | "mockup" | "live" }) {
   const shortenDraft = useCallback(
     (message: RailMessage) => {
       if (!message.draft) return;
-      if (demo) {
-        const text =
-          message.draft.text === MOCK_RAIL_CHAT.caption.th ||
-          message.draft.text === MOCK_RAIL_CHAT.caption.en
-            ? pick(lang, MOCK_RAIL_CHAT.shortCaption.th, MOCK_RAIL_CHAT.shortCaption.en)
-            : pick(lang, MOCK_RAIL_CHAT.shortCaption.th, MOCK_RAIL_CHAT.shortCaption.en);
-        updateMessage(message.id, { draft: { ...message.draft, text } });
-        return;
-      }
       void submitPrompt(pick(lang, "ย่อข้อความนี้ให้สั้นลง", "Make this shorter"));
     },
-    [demo, lang, submitPrompt, updateMessage],
+    [lang, submitPrompt],
   );
 
   const translateDraft = useCallback(
     (message: RailMessage) => {
       if (!message.draft) return;
-      if (demo) {
-        const text =
-          message.draft.text === MOCK_RAIL_CHAT.caption.th
-            ? MOCK_RAIL_CHAT.caption.en
-            : MOCK_RAIL_CHAT.caption.th;
-        updateMessage(message.id, { draft: { ...message.draft, text } });
-        return;
-      }
       void submitPrompt(pick(lang, "แปลข้อความนี้เป็นอีกภาษา", "Translate this copy"));
     },
-    [demo, lang, submitPrompt, updateMessage],
-  );
-
-  const signInDemo = useCallback(
-    (href: string) => {
-      void href;
-      const question = lastQuestionRef.current;
-      const nextScope = `mockup|member|${demoWorkspace}`;
-      try {
-        window.sessionStorage.removeItem(conversationStorageKey(scopeRef.current));
-      } catch {
-        // storage unavailable
-      }
-      scopeRef.current = nextScope;
-      setSession({
-        mode: "member",
-        signedIn: true,
-        workspaceName:
-          demoWorkspace === "b"
-            ? MOCK_RAIL_CHAT.secondWorkspace.name
-            : MOCK_RAIL_CHAT.workspace.name,
-        scope: nextScope,
-      });
-      setDemoMode("member");
-      if (!question) return;
-      const assistantId = newId("assistant");
-      setMessages([
-        { id: newId("user"), role: "user", text: question },
-        { id: assistantId, role: "assistant", text: "", pending: true, question },
-      ]);
-      setDraft("");
-      void runDemoTurn(question, assistantId, "member");
-    },
-    [demoWorkspace, runDemoTurn],
+    [lang, submitPrompt],
   );
 
   const onPanelKeyDown = useCallback(
@@ -1465,15 +1337,8 @@ export function RailChat({ variant }: { variant: "prod" | "mockup" | "live" }) {
   if (hidden || (variant === "live" && !overview)) return null;
   const opensBusinessChat = overview && !open;
 
-  const sessionLabel = demo
-    ? demoMode === "member"
-      ? demoWorkspace === "b"
-        ? MOCK_RAIL_CHAT.secondWorkspace.name
-        : MOCK_RAIL_CHAT.workspace.name
-      : t("ผู้เยี่ยมชม")
-    : session.mode === "member"
-      ? (session.workspaceName ?? t("สมาชิก"))
-      : t("ผู้เยี่ยมชม");
+  const sessionLabel =
+    session.mode === "member" ? (session.workspaceName ?? t("สมาชิก")) : t("ผู้เยี่ยมชม");
   const lastAssistant = [...messages].reverse().find((message) => message.role === "assistant");
   const followUps = lastAssistant?.actions?.filter((action) => action.kind === "follow_up") ?? [];
   const linkActions = lastAssistant?.actions?.filter((action) => action.kind !== "follow_up") ?? [];
@@ -1494,7 +1359,7 @@ export function RailChat({ variant }: { variant: "prod" | "mockup" | "live" }) {
         else {
           setOpen(true);
           setUnread(false);
-          if (!demo) void refreshSession();
+          void refreshSession();
         }
       }}
     >
@@ -1635,7 +1500,6 @@ export function RailChat({ variant }: { variant: "prod" | "mockup" | "live" }) {
             ) : null}
           </div>
         ) : null}
-        {demo ? <p className="rail-demo-note">{t("โหมดตัวอย่าง — ข้อมูลคงที่ ไม่มีการเรียก API")}</p> : null}
 
         <div className="rail-scroll" ref={scrollRef} onScroll={onScroll}>
           {showGreeting ? (
@@ -2074,112 +1938,16 @@ export function RailChat({ variant }: { variant: "prod" | "mockup" | "live" }) {
 
           {!showGreeting && linkActions.length ? (
             <div className="rail-chips">
-              {linkActions.map((action) =>
-                demo && action.kind === "sign_in" ? (
-                  <button
-                    key={action.labelTh}
-                    type="button"
-                    className="rail-chip rail-chip-primary"
-                    onClick={() => signInDemo(action.href ?? "")}
-                  >
-                    {pick(lang, action.labelTh, action.labelEn)}
-                  </button>
-                ) : (
-                  <Link
-                    key={action.labelTh}
-                    href={action.href ?? "/live"}
-                    className="rail-chip rail-chip-primary"
-                  >
-                    {pick(lang, action.labelTh, action.labelEn)}
-                  </Link>
-                ),
-              )}
+              {linkActions.map((action) => (
+                <Link
+                  key={action.labelTh}
+                  href={action.href ?? "/live"}
+                  className="rail-chip rail-chip-primary"
+                >
+                  {pick(lang, action.labelTh, action.labelEn)}
+                </Link>
+              ))}
             </div>
-          ) : null}
-
-          {demo ? (
-            <details className="rail-demo">
-              <summary>{t("ตัวควบคุมเดโม")}</summary>
-              <div className="rail-demo-body">
-                <fieldset className="rail-chips" aria-label={t("คำถามตัวอย่าง")}>
-                  {MOCK_RAIL_CHAT.starterChips.map((chip) => (
-                    <button
-                      key={chip.id}
-                      type="button"
-                      className="rail-chip"
-                      onClick={() => void submitPrompt(pick(lang, chip.promptTh, chip.promptEn))}
-                    >
-                      {pick(lang, chip.textTh, chip.textEn)}
-                    </button>
-                  ))}
-                </fieldset>
-                <fieldset className="rail-chips" aria-label={t("สถานะผู้ใช้ตัวอย่าง")}>
-                  <button
-                    type="button"
-                    className={demoMode === "guest" ? "rail-chip rail-chip-active" : "rail-chip"}
-                    aria-pressed={demoMode === "guest"}
-                    onClick={() => setDemoMode("guest")}
-                  >
-                    {t("ผู้เยี่ยมชม")}
-                  </button>
-                  <button
-                    type="button"
-                    className={demoMode === "member" ? "rail-chip rail-chip-active" : "rail-chip"}
-                    aria-pressed={demoMode === "member"}
-                    onClick={() => setDemoMode("member")}
-                  >
-                    {t("สมาชิก")}
-                  </button>
-                  <button
-                    type="button"
-                    className={demoWorkspace === "a" ? "rail-chip rail-chip-active" : "rail-chip"}
-                    aria-pressed={demoWorkspace === "a"}
-                    onClick={() => setDemoWorkspace("a")}
-                  >
-                    {t("พื้นที่ทำงาน A")}
-                  </button>
-                  <button
-                    type="button"
-                    className={demoWorkspace === "b" ? "rail-chip rail-chip-active" : "rail-chip"}
-                    aria-pressed={demoWorkspace === "b"}
-                    onClick={() => setDemoWorkspace("b")}
-                  >
-                    {t("พื้นที่ทำงาน B")}
-                  </button>
-                </fieldset>
-                <fieldset className="rail-chips" aria-label={t("สถานการณ์ตัวอย่าง")}>
-                  {(
-                    [
-                      ["normal", "ปกติ"],
-                      ["slow", "ค้นเว็บช้า"],
-                      ["search_error", "ค้นเว็บล้มเหลว"],
-                      ["expired", "โปรหมดอายุ"],
-                      ["escalation", "ส่งต่อเจ้าหน้าที่"],
-                      ["outage", "ผู้ให้บริการล่ม"],
-                      ["knowledge", lang === "th" ? "หลักฐาน/เครื่องมือ" : "Evidence/tools"],
-                      ["partial", lang === "th" ? "หลักฐานบางส่วน" : "Partial evidence"],
-                      ["lexical", lang === "th" ? "ค้นหาคำจากรายการ" : "Lexical lookup"],
-                      ["memory", lang === "th" ? "จดจำความต้องการ" : "Memory"],
-                      ["verifier_failure", lang === "th" ? "ยืนยันไม่ครบ" : "Verifier abstains"],
-                      ["fallback", lang === "th" ? "ระบบค้นหาล้มเหลว" : "Retrieval fallback"],
-                    ] as Array<[DemoScenario, string]>
-                  ).map(([value, label]) => (
-                    <button
-                      key={value}
-                      type="button"
-                      className={
-                        demoScenario === value ? "rail-chip rail-chip-active" : "rail-chip"
-                      }
-                      aria-pressed={demoScenario === value}
-                      onClick={() => setDemoScenario(value)}
-                    >
-                      {t(label)}
-                    </button>
-                  ))}
-                </fieldset>
-                <p>{t("ปุ่มเหล่านี้สลับสถานะตัวอย่างเท่านั้น ไม่เรียก API และไม่บันทึกข้อมูล")}</p>
-              </div>
-            </details>
           ) : null}
         </div>
 
@@ -2202,12 +1970,12 @@ export function RailChat({ variant }: { variant: "prod" | "mockup" | "live" }) {
           <span className="rail-mode-label">
             {pick(lang, "โหมด:", "Mode:")}{" "}
             <strong>
-              {focusMode && (demo ? demoMode === "member" : session.mode === "member")
+              {focusMode && session.mode === "member"
                 ? t("โฟกัสพื้นที่ทำงาน")
                 : pick(lang, "ทั่วไป (Global)", "Global")}
             </strong>
           </span>
-          {(demo ? demoMode === "member" : session.mode === "member") ? (
+          {session.mode === "member" ? (
             <button
               type="button"
               className={focusMode ? "rail-chip rail-chip-active" : "rail-chip"}

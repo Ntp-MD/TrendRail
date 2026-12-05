@@ -86,9 +86,9 @@ export const RAIL_PRODUCT_FACTS: readonly RailProductFact[] = [
     id: "monitor",
     labelTh: "ติดตามราคา",
     labelEn: "Price monitor",
-    textTh: "ติดตามราคาเป็นฟีเจอร์ตัวอย่าง ในพื้นที่ทำงานให้ค้นหาด้วยตนเองแล้วเปรียบเทียบข้อมูลในหน้ารายการ",
+    textTh: "ติดตามราคาอยู่ระหว่างพัฒนา ในพื้นที่ทำงานให้ค้นหาด้วยตนเองแล้วเปรียบเทียบข้อมูลในหน้ารายการ",
     textEn:
-      "Price Monitor is a mockup preview. In your workspace, use manual search and compare the collected records in Items.",
+      "Price Monitor is under development. In your workspace, use manual search and compare the collected records in Items.",
     href: "/live/items",
     aliases: ["price monitor", "monitor", "price watch", "ติดตามราคา", "มอนิเตอร์ราคา"],
   },

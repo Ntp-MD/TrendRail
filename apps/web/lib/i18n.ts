@@ -169,7 +169,6 @@ export const EN: Record<string, string> = {
   "ปิดการเข้าสู่ระบบด้วย magic-link ชั่วคราว": "Magic-link login is disabled",
   อัปเดตรหัสผ่านแล้ว: "Password updated.",
   "ไม่สามารถอัปเดตรหัสผ่านได้ กรุณาลองใหม่": "Could not update the password. Try again.",
-  ไม่สามารถเปลี่ยนรหัสผ่านในโหมดตัวอย่าง: "Password changes are unavailable in the mockup.",
   รหัสผ่านใหม่: "New password",
   ยืนยันรหัสผ่าน: "Confirm password",
   บันทึกรหัสผ่าน: "Save password",
@@ -382,7 +381,6 @@ export const EN: Record<string, string> = {
   "{days} วันที่แล้ว": "{days} d ago",
   // login
   "ยังไม่พร้อมเข้าสู่ระบบ?": "Not ready to sign in?",
-  "ดู mockup": "View the mockup",
   "ทุกสัญญาณ.": "Every signal.",
   หนึ่งเส้นทาง: "One rail.",
   "เทรนด์ คอนเทนต์ โฆษณา และลีดสำหรับแบรนด์ไทย — รวมอยู่ในคอนโซลเดียว พร้อมสำหรับก้าวต่อไป":

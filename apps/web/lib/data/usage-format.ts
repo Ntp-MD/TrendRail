@@ -9,7 +9,7 @@ export type WorkspaceUsage = {
   maxBytes: number | null;
 };
 
-/** Fixed usage shown in mockup instead of calling the RPC. */
+/** Fixed usage shown by tests instead of calling the RPC. */
 export const MOCK_USAGE: Omit<WorkspaceUsage, "maxBytes"> = {
   bytes: 41_800_000,
   total: 384_000_000,

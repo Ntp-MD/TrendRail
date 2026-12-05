@@ -140,7 +140,7 @@ export type SummarizeInput = {
   profile?: BusinessProfile | null;
 };
 
-/** Where a conclusion came from: fixture (mockup), live LLM, or rule-based fallback. */
+/** Where a conclusion came from: fixture (test data), live LLM, or rule-based fallback. */
 export type ConclusionSource = "fixture" | "llm" | "fallback";
 
 export const CONTENT_STYLES = ["formal", "casual", "sales", "storytelling"] as const;
@@ -171,7 +171,7 @@ export type AiDraft = {
 
 export type ContentDraft = AiDraft;
 
-/** Where a draft came from: fixture (mockup), live LLM, or rule-based fallback. */
+/** Where a draft came from: fixture (test data), live LLM, or rule-based fallback. */
 export type ContentSource = "fixture" | "llm" | "fallback";
 
 export const PLAN_STEPS = ["strategy", "pillars", "calendar"] as const;
@@ -207,7 +207,7 @@ export type PlanDay = {
   topic: string;
 };
 
-/** Where a plan step came from: fixture (mockup), live LLM, or rule-based fallback. */
+/** Where a plan step came from: fixture (test data), live LLM, or rule-based fallback. */
 export type PlanSource = "fixture" | "llm" | "fallback";
 
 /** One step's generated payload (a step key is always present). */
@@ -232,7 +232,7 @@ export type SwotInput = {
   profile?: BusinessProfile | null;
 };
 
-/** Where a SWOT came from: fixture (mockup), live LLM, or rule-based fallback. */
+/** Where a SWOT came from: fixture (test data), live LLM, or rule-based fallback. */
 export type SwotSource = "fixture" | "llm" | "fallback";
 
 function nonEmptyString(value: unknown): value is string {

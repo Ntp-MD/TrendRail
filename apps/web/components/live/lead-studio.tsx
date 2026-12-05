@@ -6,7 +6,6 @@ import type { BusinessProfile } from "@/lib/ai/contracts";
 import type { Lang } from "@/lib/i18n";
 import {
   type BriefSnapshot,
-  buildAuthQuickLink,
   isSafeQuickLinkUrl,
   MONITOR_SOURCES,
   type PersonaReadiness,
@@ -30,7 +29,6 @@ type ChatMsg = {
 
 export type LeadStudioProps = {
   lang: Lang;
-  preview?: boolean;
   supportAvailable: boolean;
   workspaceName: string | null;
   profile: BusinessProfile | null;
@@ -74,9 +72,6 @@ const sourceStatusLabels: Record<SourceCheck, Record<Lang, string>> = {
   blocked_or_error: { th: "ยืนยันผลไม่ได้", en: "could not verify" },
   skipped_unconfigured: { th: "ยังไม่มีคำค้น", en: "no search terms" },
 };
-const QUICK_LINK_TRIGGER_RE =
-  /(ad|แอด|meta|tiktok|quick\s*link|ลิงก์|คู่แข่ง|competitor|เพจ|facebook|ig|line)/i;
-
 const QUICK_PROMPTS = {
   th: ["สรุปความเคลื่อนไหวคู่แข่งสัปดาห์นี้", "ช่วงนี้ควรทำอะไรก่อนดี", "ขอ Quick Link เช็กแอดคู่แข่ง"],
   en: [
@@ -175,7 +170,6 @@ function formatAreaPolygon(points: Point[], baselineY: number): string {
 
 export function LeadStudio({
   lang,
-  preview = false,
   supportAvailable,
   workspaceName,
   profile,
@@ -310,49 +304,6 @@ export function LeadStudio({
     setInput("");
 
     try {
-      if (preview) {
-        const primaryTarget =
-          (competitors || bizName || products || "SME").split(",")[0]?.trim() || "SME";
-        const needsLinks = QUICK_LINK_TRIGGER_RE.test(trimmed);
-        const quickLinks = needsLinks
-          ? [
-              buildAuthQuickLink({ channelKind: "meta_ads", query: primaryTarget }),
-              buildAuthQuickLink({
-                channelKind: "tiktok_ads",
-                query: products || bizName || "trend",
-              }),
-            ].filter((x): x is RailQuickLinkCard => Boolean(x))
-          : [];
-        const headline = brief?.heroHighlight.headline;
-        const firstSug = brief?.suggestions[0]?.title;
-        const exampleReply = CHAT_EXAMPLES[lang].find(
-          (example) => example.prompt === trimmed,
-        )?.reply;
-        const replyText =
-          exampleReply ??
-          (needsLinks
-            ? th
-              ? `ผมแนบ Quick Link ที่เกี่ยวข้องกับ "${primaryTarget}" ให้กดเปิดดูโฆษณาและช่องทางจริงได้เลยครับ (โหมดตัวอย่างออฟไลน์)`
-              : `I attached Quick Links for "${primaryTarget}" so you can inspect live ad channels directly (offline preview).`
-            : th
-              ? headline
-                ? `สรุปจาก Live Brief สำหรับ "${trimmed}": โฟกัสหลักตอนนี้คือ "${headline}"${firstSug ? ` และแนะนำเริ่มที่ "${firstSug}" ครับ` : " ครับ"}`
-                : `รับทราบครับ "${trimmed}" (โหมดตัวอย่างออฟไลน์ — พร้อมสรุปบน Live Brief ฝั่งขวา)`
-              : headline
-                ? `Based on your Live Brief for "${trimmed}": top priority is "${headline}"${firstSug ? `, starting with "${firstSug}"` : ""}.`
-                : `Got it for "${trimmed}" (offline preview — see your Live Brief on the right).`);
-        setMessages((prev) => [
-          ...prev,
-          {
-            id: `a-preview-${Date.now()}`,
-            role: "assistant",
-            content: replyText,
-            quickLinks: quickLinks.length > 0 ? quickLinks : undefined,
-          },
-        ]);
-        return;
-      }
-
       const pageContext =
         typeof window !== "undefined"
           ? buildClientPageContext(window.location.pathname, window.location.search)
@@ -433,25 +384,6 @@ export function LeadStudio({
     setSetupError(null);
     setBusy(true);
     try {
-      if (preview) {
-        setReadiness("ready");
-        setActiveMode("lead");
-        setMessages((prev) => [
-          ...prev,
-          {
-            id: `onb-ok-${Date.now()}`,
-            role: "assistant",
-            content: th
-              ? `บันทึก Business Persona ของ ${bizName || cleanProducts} และสร้าง Live Brief ชุดแรกให้เรียบร้อยแล้วครับ`
-              : `Saved Business Persona for ${bizName || cleanProducts} and generated your first Live Brief.`,
-            actionNote: th
-              ? "ยืนยัน Persona + รัน Monitor ชุดแรกแล้ว"
-              : "Persona confirmed + initial scan complete",
-          },
-        ]);
-        return;
-      }
-
       const keyBase = `onb-${Date.now()}`;
       const upsertRes = await fetch("/api/lead/chat", {
         method: "POST",
@@ -530,7 +462,7 @@ export function LeadStudio({
     setTodos((prev) =>
       prev.map((item) => (item.id === todoId ? { ...item, status: nextStatus } : item)),
     );
-    if (preview || !canWrite) return;
+    if (!canWrite) return;
     await fetch("/api/lead/todos", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
@@ -632,21 +564,6 @@ export function LeadStudio({
                     : "Active Lead"}
               </span>
             </div>
-            {preview ? (
-              <button
-                type="button"
-                className="btn btn-ghost btn-sm"
-                onClick={() => setActiveMode((m) => (m === "onboarding" ? "lead" : "onboarding"))}
-              >
-                {activeMode === "onboarding"
-                  ? th
-                    ? "ดูมุมมองลูกค้าประจำ"
-                    : "Returning view"
-                  : th
-                    ? "จำลองหลัง Login ใหม่"
-                    : "Simulate first login"}
-              </button>
-            ) : null}
           </div>
 
           {activeMode === "onboarding" ? (
@@ -776,26 +693,11 @@ export function LeadStudio({
               ) : null}
 
               <div className="action-row">
-                {preview && !canSubmitSetup ? (
-                  <button
-                    type="button"
-                    className="btn btn-ghost btn-sm"
-                    onClick={() => {
-                      setBizName("ITOPPLUS");
-                      setProducts("บริการทำเว็บและโฆษณาออนไลน์สำหรับ SME");
-                      setAudience("เจ้าของธุรกิจ SME ไทย");
-                      setCompetitors("เอเจนซี A, เอเจนซี B");
-                      setGoals("เทียบโปรปลายปีของคู่แข่งและจับเทรนด์ AI SEO");
-                    }}
-                  >
-                    {th ? "เติมตัวอย่าง" : "Fill sample"}
-                  </button>
-                ) : null}
                 <button
                   type="button"
                   className="btn btn-primary btn-sm"
                   aria-busy={busy}
-                  disabled={busy || !canSubmitSetup || (!canWrite && !preview)}
+                  disabled={busy || !canSubmitSetup || !canWrite}
                   onClick={() => void submitPersonaSetup()}
                 >
                   {busy
@@ -1253,7 +1155,7 @@ export function LeadStudio({
                         rel="noopener noreferrer"
                         className="btn btn-ghost btn-sm"
                       >
-                        {preview ? (th ? "ค้นเรื่องนี้" : "Explore this topic") : th ? "เปิดข่าว" : "Open"}
+                        {th ? "เปิดข่าว" : "Open"}
                       </a>
                       <button
                         type="button"
