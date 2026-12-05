@@ -740,14 +740,18 @@
   @media (max-width: 1023px) {
     .sidebar-toggle { display: none; }
     .main { border-radius: 0; min-height: auto; }
-    .main-body { padding: var(--space-3); gap: var(--space-3); }
+    .main-body {
+      padding: var(--space-3);
+      padding-block: var(--space-3) calc(var(--space-3) + 72px + env(safe-area-inset-bottom));
+      gap: var(--space-3);
+    }
     .sidebar { display: none; }
     .topbar { flex-wrap: nowrap; min-height: 56px; padding: var(--space-2) var(--space-3); gap: var(--space-2); }
     .topbar-left { flex: 0 0 auto; gap: var(--space-2); }
     .topbar-crumb, .topbar-sep, .topbar-status, .search-kbd, .top-actions .workspace-pill, .top-actions .ver-btn { display: none; }
     .top-actions { flex: 1 1 0; flex-wrap: nowrap; justify-content: flex-end; min-width: 0; margin-inline: 0; }
     .workspace-search { flex: 1 1 0; width: auto; max-width: none; min-height: 44px; }
-    .workspace-search input { min-height: 44px; }
+    .workspace-search input { min-height: 44px; font-size: 16px; }
     .workspace-search button { min-height: 44px; min-width: 44px; justify-content: center; }
     .context-keyword-input { min-height: 44px; }
     .context-keyword-input input { min-height: 44px; }
