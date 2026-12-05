@@ -757,6 +757,8 @@
     }
   }
   @media (max-width: 639px) {
+    .activity-chart { overflow-x: auto; overscroll-behavior-inline: contain; }
+    .activity-chart li { flex: 0 0 44px; min-width: 44px; }
     .brief-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .brief-metrics > div:nth-child(odd) { border-inline-start: 0; }
     .brief-metrics > div:nth-child(n + 3) { border-block-start: 1px solid var(--line); }
