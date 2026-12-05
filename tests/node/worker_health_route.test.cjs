@@ -56,7 +56,6 @@ test("health stays ok when workspace context is missing for progress", async () 
           throw new Error("workspace context missing");
         },
       },
-      "@/lib/mock/fixtures": { MOCK_JOBS: [], MOCK_QUEUED_JOB: null, MOCK_STALE_JOB: null },
     },
   );
   try {
@@ -132,7 +131,6 @@ test("health reports each worker and the last claimed job, keeping the legacy wo
         "@/lib/supabase/server": { supabaseAdmin },
         "@/lib/variant": { appVariant: () => "prod" },
         "@/lib/workspaces/scoped": { activeWorkspaceId: async () => null },
-        "@/lib/mock/fixtures": { MOCK_JOBS: [], MOCK_QUEUED_JOB: null, MOCK_STALE_JOB: null },
       },
     );
     const response = await route.GET();

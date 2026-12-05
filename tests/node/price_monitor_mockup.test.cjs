@@ -33,7 +33,7 @@ function loadTs(relativePath, mocks = {}) {
 }
 
 const model = loadTs("lib/monitor/preview-model.ts");
-const { MOCK_PRICE_MONITOR } = loadTs("lib/mock/previews.ts");
+const { MOCK_PRICE_MONITOR } = loadTs("../../tests/fixtures/mock-previews.ts");
 const i18n = loadTs("lib/i18n.ts");
 
 test("MOCK_PRICE_MONITOR defines 3 fictional .example menus and covers all saved searches", () => {

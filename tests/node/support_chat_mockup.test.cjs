@@ -31,8 +31,8 @@ function loadTs(filename) {
   return loaded.exports;
 }
 
-const preview = loadTs(path.join(web, "lib/rail/preview.ts"));
-const demo = loadTs(path.join(web, "lib/rail/demo.ts"));
+const preview = loadTs(path.join(root, "tests/fixtures/rail-preview.ts"));
+const demo = loadTs(path.join(root, "tests/fixtures/rail-demo.ts"));
 
 test("mockup demo never shows workspace cards to a guest", () => {
   const guestPromo = demo.demoReply({
@@ -254,8 +254,8 @@ test("panel implements accessible, mobile-aware, IME-safe chat UX", () => {
     assert.ok(panel.includes(token), `rail chat panel missing ${token}`);
   }
   assert.doesNotMatch(panel, /webSearch/);
-  assert.match(panel, /demo/);
-  assert.match(panel, /scenario/i);
+  assert.doesNotMatch(panel, /demo/, "demo scaffolding must stay out of the shipped panel");
+  assert.doesNotMatch(panel, /scenario/i, "demo scenarios must stay out of the shipped panel");
   assert.doesNotMatch(panel, /style=\{\{/);
 });
 
@@ -385,7 +385,7 @@ test("focus mockup shows permission, approval, and refusal with no backend call"
     ),
   );
 
-  const demoSource = read("lib/rail/demo.ts");
+  const demoSource = fs.readFileSync(path.join(root, "tests/fixtures/rail-demo.ts"), "utf8");
   assert.doesNotMatch(demoSource, /\bfetch\(|createClient|@supabase/);
 });
 

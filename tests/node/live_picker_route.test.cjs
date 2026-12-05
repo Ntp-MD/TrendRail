@@ -34,7 +34,7 @@ const connections = loadTs(path.resolve(WEB, "lib/data/source-connections.ts"), 
   "@/lib/supabase/server": { supabaseAdmin: () => ({}) },
   "@/lib/variant": { appVariant: () => "prod" },
 });
-const fixtures = loadTs(path.resolve(WEB, "lib/mock/previews.ts"));
+const fixtures = loadTs(path.resolve(__dirname, "..", "fixtures/mock-previews.ts"));
 
 test("Sources and the overview use the same workspace picker", () => {
   for (const file of [PAGE, path.join(path.dirname(PAGE), "sources/page.tsx")]) {

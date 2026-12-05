@@ -51,10 +51,6 @@ function mocks(variant, countResult) {
     "server-only": {},
     react: { cache: (fn) => fn },
     "@/lib/data/read-tables": { itemsTable: () => "items" },
-    "@/lib/mock/fixtures": {
-      MOCK_COUNTS: { items: 153, sources: 5, archive: 4, ads: 37 },
-      MOCK_INTEGRATION_SETTINGS: enabledSettings,
-    },
     "@/lib/supabase/server": {
       supabaseAdmin: () => ({
         from: (table) => query(table === "items" && countResult ? countResult : { data: [] }),

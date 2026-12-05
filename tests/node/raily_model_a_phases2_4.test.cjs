@@ -618,7 +618,7 @@ test("LeadStudio renders TH/EN onboarding & ready states cleanly with zero inlin
     MOCK_BRIEF_SNAPSHOT,
     MOCK_RAIL_CONVERSATION,
     MOCK_WORKSPACE_TODOS,
-  } = loadTsx(path.join(WEB, "lib/mock/previews.ts"));
+  } = loadTsx(path.join(ROOT, "tests/fixtures/mock-previews.ts"));
 
   for (const lang of ["th", "en"]) {
     for (const personaReadiness of ["missing", "ready"]) {
@@ -766,8 +766,11 @@ test("proxy exempts exact daily-monitor cron GET routes in prod", async () => {
   }
 
   const leadStudioSrc = fs.readFileSync(path.join(WEB, "components/live/lead-studio.tsx"), "utf8");
-  assert.match(leadStudioSrc, /if \(preview\)[\s\S]{0,1600}fetch\("\/api\/lead\/chat"/);
-  assert.match(leadStudioSrc, /if \(preview \|\| !canWrite\) return;[\s\S]{0,120}fetch\("\/api\/lead\/todos"/);
+  assert.match(leadStudioSrc, /fetch\("\/api\/lead\/chat"/);
+  assert.match(leadStudioSrc, /if \(!canWrite\) return;[\s\S]{0,120}fetch\("\/api\/lead\/todos"/);
+  assert.doesNotMatch(leadStudioSrc, /preview\?: boolean/);
+  assert.doesNotMatch(leadStudioSrc, /preview = false/);
+  assert.doesNotMatch(leadStudioSrc, /if \(preview/);
 });
 
 test("golden T1: persona negative filters drop off-segment signals with reasons", async () => {

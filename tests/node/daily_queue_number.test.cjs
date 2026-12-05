@@ -69,7 +69,6 @@ test("a five-job window keeps its full-day numbering in the selected workspace",
   process.env.SUPABASE_USER_ID = "account";
   const { listRecentJobs } = loadTsModule(path.resolve(__dirname, "../../apps/web/lib/data/jobs.ts"), {
     "server-only": {},
-    "@/lib/mock/fixtures": {},
     "@/lib/job-feedback": feedback,
     "@/lib/variant": { appVariant: () => "prod" },
     "@/lib/workspaces/scoped": { activeWorkspaceId: async () => "workspace" },

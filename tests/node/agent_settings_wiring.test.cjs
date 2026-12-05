@@ -37,13 +37,8 @@ const { isSettingsSection } = load("apps/web/lib/settings-section.ts");
 const { devicePhase, deviceWaitReason, isDeviceOnline } = load("apps/web/lib/data/jobs.ts", {
   "@/lib/job-feedback": {},
   "server-only": {},
-  "@/lib/mock/fixtures": {
-    MOCK_JOBS: [],
-    MOCK_QUEUED_JOB: {},
-    MOCK_STALE_JOB: {},
-  },
   "@/lib/supabase/server": { supabaseAdmin: () => ({}) },
-  "@/lib/variant": { appVariant: () => "mockup" },
+  "@/lib/variant": { appVariant: () => "prod" },
   "@/lib/workspaces/scoped": { activeWorkspaceId: async () => null },
 });
 

@@ -44,8 +44,17 @@ function loadProvider() {
   return loadTs(resolveApp("lib/ai/provider.ts"), {});
 }
 
-function loadFixtures() {
-  return loadTs(resolveApp("lib/mock/fixtures.ts"), {});
+function sampleProfile() {
+  return {
+    business_name: "ร้านกาแฟสเปเชียลตี้",
+    products: "ร้านกาแฟสเปเชียลตี้ใจกลางเมือง",
+    audience: "คนทำงานวัย 25-35 ปีที่ดื่มกาแฟทุกเช้า",
+    market: "กรุงเทพฯ และปริมณฑล",
+    goals: "เพิ่มลูกค้าประจำและยอดขายช่วงเช้า",
+    competitors: "ร้านกาแฟเจ้าดังในย่าน",
+    tone: "casual",
+    excluded_topics: [],
+  };
 }
 
 function sampleSummaryInput() {
@@ -212,8 +221,7 @@ test("null-profile plan prompt is byte-identical to the pre-change shape", () =>
 test("profile present prepends the business block to all three prompts", () =>
   withEnv({ APP_VARIANT: "prod", GEMINI_API_KEY: "test-key" }, async () => {
     const provider = loadProvider();
-    const fixtures = loadFixtures();
-    const profile = fixtures.MOCK_BUSINESS_PROFILE;
+    const profile = sampleProfile();
     const block = provider.profileBlock(profile);
     assert.ok(block.includes("ร้านกาแฟสเปเชียลตี้"));
     assert.ok(block.includes("คนทำงานวัย 25-35 ปี"));
@@ -270,7 +278,7 @@ test("budget cap truncates the block with a marker", () =>
     assert.ok(block.endsWith(marker));
     assert.ok(block.includes("ร้านกาแฟ"));
     // A normal-size profile passes through untouched (no marker).
-    const small = provider.profileBlock(loadFixtures().MOCK_BUSINESS_PROFILE);
+    const small = provider.profileBlock(sampleProfile());
     assert.ok(small.length < provider.PROFILE_BUDGET);
     assert.ok(!small.endsWith(marker));
   }));
@@ -278,10 +286,9 @@ test("budget cap truncates the block with a marker", () =>
 test("valid LLM SWOT JSON is parsed with the hardened envelope", () =>
   withEnv({ APP_VARIANT: "prod", GEMINI_API_KEY: "test-key" }, async () => {
     const provider = loadProvider();
-    const fixtures = loadFixtures();
     const calls = [];
     captureFetch(JSON.stringify(sampleSwot()), calls);
-    const input = { ...sampleSummaryInput(), profile: fixtures.MOCK_BUSINESS_PROFILE };
+    const input = { ...sampleSummaryInput(), profile: sampleProfile() };
     const { swot, source } = await provider.generateSwotWithSource(input);
     assert.equal(source, "llm");
     assert.deepEqual(swot, sampleSwot());
@@ -297,7 +304,7 @@ test("valid LLM SWOT JSON is parsed with the hardened envelope", () =>
     });
     // Profile is prepended and the prompt forbids inventing facts/figures.
     const text = promptOf(calls[0]);
-    assert.ok(text.startsWith(provider.profileBlock(fixtures.MOCK_BUSINESS_PROFILE)));
+    assert.ok(text.startsWith(provider.profileBlock(sampleProfile())));
     assert.ok(text.includes("ห้ามแต่งข้อเท็จจริง/ตัวเลขที่ไม่มีในข้อมูล"));
   }));
 
@@ -307,8 +314,7 @@ test("SWOT network failure falls back grounded in summary + profile", () =>
       throw new TypeError("fetch failed");
     };
     const provider = loadProvider();
-    const fixtures = loadFixtures();
-    const input = { ...sampleSummaryInput(), profile: fixtures.MOCK_BUSINESS_PROFILE };
+    const input = { ...sampleSummaryInput(), profile: sampleProfile() };
     const { swot, source } = await provider.generateSwotWithSource(input);
     assert.equal(source, "fallback");
     assert.ok(provider.isAiSwot(swot));

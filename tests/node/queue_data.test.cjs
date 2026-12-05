@@ -124,8 +124,6 @@ function harness() {
   const jobs = loadTs(path.resolve(__dirname, "..", "..", "apps/web/lib/data/jobs.ts"), {
     "@/lib/supabase/server": { supabaseAdmin },
     "@/lib/workspaces/scoped": { activeWorkspaceId: async () => state.workspaceId },
-    "@/lib/variant": { appVariant: () => state.variant },
-    "@/lib/mock/fixtures": { MOCK_JOBS: [], MOCK_QUEUED_JOB: null },
   });
   return { jobs, state };
 }

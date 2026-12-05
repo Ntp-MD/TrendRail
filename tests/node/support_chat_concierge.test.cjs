@@ -57,7 +57,7 @@ const contracts = loadTs(path.join(web, "lib/rail/contracts.ts"));
 const cacheMod = loadTs(path.join(web, "lib/rail/cache.ts"));
 const escalationMod = loadTs(path.join(web, "lib/rail/escalation.ts"));
 const promptMod = loadTs(path.join(web, "lib/rail/prompt.ts"));
-const demoMod = loadTs(path.join(web, "lib/rail/demo.ts"));
+const demoMod = loadTs(path.join(root, "tests/fixtures/rail-demo.ts"));
 const productMap = loadTs(path.join(web, "lib/rail/product-map.ts"));
 
 test("Raily prompt embeds Answer -> Detail -> Next Step rules with zero e-commerce terms", () => {

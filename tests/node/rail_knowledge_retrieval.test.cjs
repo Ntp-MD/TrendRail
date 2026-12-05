@@ -224,8 +224,8 @@ test("bilingual Monitor answers and lexical evidence agree on preview availabili
   });
   const retriever = createRailKnowledgeRetriever(fake);
   for (const [lang, question, availability] of [
-    ["en", "What is Price monitor?", "mockup preview"],
-    ["th", "อธิบาย ติดตามราคา", "ฟีเจอร์ตัวอย่าง"],
+    ["en", "What is Price monitor?", "under development"],
+    ["th", "อธิบาย ติดตามราคา", "อยู่ระหว่างพัฒนา"],
   ]) {
     const baseline = productKnowledgeReply(question, lang);
     assert.ok(baseline?.text.includes(availability));
