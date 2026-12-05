@@ -83,6 +83,7 @@ export function IntegrationSetup({
   canConfigure = true,
   operational = true,
   simulate = false,
+  showPermissionNote = true,
   pollRequest,
 }: {
   sourceId: string;
@@ -91,6 +92,7 @@ export function IntegrationSetup({
   canConfigure?: boolean;
   operational?: boolean;
   simulate?: boolean;
+  showPermissionNote?: boolean;
   pollRequest?: (requestId: string) => Promise<RequestSnapshot | null>;
 }) {
   const t = useT();
@@ -246,7 +248,7 @@ export function IntegrationSetup({
 
   return (
     <div className="integration-setup">
-      {!canConfigure ? (
+      {!canConfigure && showPermissionNote ? (
         <p className="src-dim" role="note">
           {t("ต้องมีสิทธิ์จัดการแหล่งข่าวในพื้นที่ทำงานนี้")}
         </p>

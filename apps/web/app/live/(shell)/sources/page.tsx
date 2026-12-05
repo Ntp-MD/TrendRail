@@ -258,6 +258,11 @@ export default async function SourcesPage() {
       </div>
 
       <div className="source-directory">
+        {!canConfigure ? (
+          <p className="src-dim" role="note">
+            {tr(lang, "ต้องมีสิทธิ์จัดการแหล่งข่าวในพื้นที่ทำงานนี้")}
+          </p>
+        ) : null}
         {SOURCE_PLATFORMS.map((platform) => {
           const group = byPlatform(platform.id);
           if (!group.length) return null;
@@ -393,6 +398,7 @@ export default async function SourcesPage() {
                           setting={settingFor(source)}
                           help={SETUP_HELP[source.id] ?? null}
                           canConfigure={canConfigure}
+                          showPermissionNote={false}
                           operational={source.wired}
                           pollRequest={pollSetupRequest}
                         />
