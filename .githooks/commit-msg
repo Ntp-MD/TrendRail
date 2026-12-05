@@ -1,0 +1,11 @@
+#!/bin/sh
+set -e
+root=$(git rev-parse --show-toplevel)
+common=$(git rev-parse --git-common-dir)
+case "$common" in
+  /*) ;;
+  [A-Za-z]:*) ;;
+  *) common="$root/$common" ;;
+esac
+repo=$(dirname "$common")
+exec node "$repo/tools/dsh-gate/hook.mjs" commit-msg "$1"

@@ -41,3 +41,6 @@ packaging/output/
 
 # multi-agent team handoff state
 .team/
+/.team/logs/
+/.team/jobs/
+/.team/worktrees/

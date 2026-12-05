@@ -21,3 +21,9 @@
 - **Clean code:** Name by purpose, keep one responsibility per function, remove dead paths, and avoid speculative abstraction.
 - **Verification:** Follow ecosystem conventions and the design system; pass automated tests and architecture checks before reporting done.
 - **Markdown:** Write all `.md` files in English only. Never use tables—use prose and lists.
+
+## OpenBot coding delegation
+
+- Implementation code changes must come from the dsh worker: write a thin spec in `.team/specs/`, call `dsh_start_task`, review the diff, then call `dsh_promote_task` and merge the promoted branch. Never edit protected code on `main` yourself.
+- Git hooks enforce this. A code commit needs a `Dsh-Job: <id>` trailer whose recorded content hash matches the staged diff. A push needs commits created by `dsh_promote_task`. Never use `--no-verify` or fabricate a trailer.
+- Setup and rules: [.team/dsh-workflow.md](.team/dsh-workflow.md); hook details: [docs/dsh-gate.md](docs/dsh-gate.md).
