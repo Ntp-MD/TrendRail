@@ -82,6 +82,6 @@ Semantic and channel accents:
 
 ## Fixture ownership
 
-- `apps/web/lib/mock/fixtures.ts` holds generated snapshot data produced by `scripts/generate_fixtures.mjs`. Never hand-edit generated blocks or copy private production workspace data into fixtures without owner approval.
-- `apps/web/lib/mock/previews.ts` holds hand-maintained demonstration states (source connections, AI outputs, Raily brief/todos/chat, business profile, quota).
+- `tests/fixtures/mock-fixtures.ts` holds generated snapshot data used by Node tests. Never hand-edit generated blocks or copy private production workspace data into fixtures without owner approval.
+- `tests/fixtures/mock-previews.ts` holds hand-maintained demonstration states (source connections, AI outputs, Raily brief/todos/chat, business profile, quota).
 - After UI edits, run `node --test tests/node/html_css_architecture.test.cjs`.
