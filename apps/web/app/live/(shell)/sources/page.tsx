@@ -20,7 +20,7 @@ import { type Lang, tr, trTemplate } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n-server";
 import { getSetupRequest, type IntegrationSettingView } from "@/lib/integrations/settings";
 import { SETUP_HELP } from "@/lib/integrations/source-help";
-import { appVariant, isWritable } from "@/lib/variant";
+import { isWritable } from "@/lib/variant";
 import { getWorkspaceContext } from "@/lib/workspaces/context";
 import { can } from "@/lib/workspaces/permissions";
 import { activeWorkspaceId } from "@/lib/workspaces/scoped";
@@ -145,8 +145,9 @@ export default async function SourcesPage() {
   const workspaceId = await activeWorkspaceId();
   const { statuses, settings, pickerList } = await getSearchSources(workspaceId);
   const workspace = workspaceId ? (await getWorkspaceContext()).workspace : null;
-  const canConfigure =
-    Boolean(writable && workspace && can(workspace.role, "sources.manage", workspace.isOwner));
+  const canConfigure = Boolean(
+    writable && workspace && can(workspace.role, "sources.manage", workspace.isOwner),
+  );
   const settingFor = (source: (typeof SOURCE_ROADMAP)[number]): IntegrationSettingView =>
     settings.find((row) => row.sourceId === source.id) ?? {
       sourceId: source.id,
@@ -202,6 +203,7 @@ export default async function SourcesPage() {
 
   const byPlatform = (platform: SourcePlatform) =>
     wiredSources.filter((source) => source.platform === platform);
+  const pickerCount = wiredSources.filter((source) => source.inPicker).length;
 
   return (
     <section className="page active" id="page-sources">
@@ -209,50 +211,50 @@ export default async function SourcesPage() {
         <T th="แหล่งข่าว" />
       </h2>
       <div className="src-summary-wrap">
-        <div className="src-summary">
-          <span className="src-summary-item">
-            <T th="เปิดใช้งานแล้ว" />
-            <b>{enabledSources.length}</b>
-          </span>
-          <span className="src-summary-item">
-            <T th="เลือกได้ในหน้าค้นหา" />
-            <b>
-              {wiredSources.filter((source) => source.inPicker).length}
-              <small> / {wiredSources.length}</small>
-            </b>
-            <span className="source-readiness" aria-hidden="true">
-              {wiredSources.map((source) => (
-                <i key={source.id} data-ready={source.inPicker} />
-              ))}
-            </span>
-          </span>
-          <nav
-            className="src-summary-item source-platforms"
-            aria-label={lang === "th" ? "แหล่งข่าวตามประเภท" : "Sources by platform"}
-          >
-            <span>{lang === "th" ? "แหล่งข่าวตามประเภท" : "Sources by platform"}</span>
-            <div>
-              {SOURCE_PLATFORMS.map((platform) => {
-                const count = byPlatform(platform.id).length;
-                return (
-                  count > 0 && (
-                    <a key={platform.id} href={`#sources-${platform.id}`}>
-                      {tr(lang, platform.label)} <strong>{count}</strong>
-                    </a>
-                  )
-                );
-              })}
+        <div className="sources-readout">
+          <dl className="sources-readout-metrics">
+            <div className="sources-picker-count">
+              <dt>
+                <T th="เลือกได้ในหน้าค้นหา" />
+              </dt>
+              <dd>
+                <span>
+                  {pickerCount} <small>/ {wiredSources.length}</small>
+                </span>
+                <span className="source-readiness" aria-hidden="true">
+                  {wiredSources.map((source) => (
+                    <i key={source.id} data-ready={source.inPicker} />
+                  ))}
+                </span>
+              </dd>
             </div>
-          </nav>
+            <div>
+              <dt>
+                <T th="เปิดใช้งานแล้ว" />
+              </dt>
+              <dd>{enabledSources.length}</dd>
+            </div>
+          </dl>
+          <SourcesHealthTest enabledSources={enabledSources} canTest={canConfigure}>
+            <Link className="btn btn-ghost" href="/live#search-now">
+              {tr(lang, "ไปที่ช่องค้นหา")}
+            </Link>
+          </SourcesHealthTest>
         </div>
-        <SourcesHealthTest
-          enabledSources={enabledSources}
-          canTest={canConfigure}
+        <nav
+          className="sources-platform-index"
+          aria-label={lang === "th" ? "แหล่งข่าวตามประเภท" : "Sources by platform"}
         >
-          <Link className="btn btn-ghost" href="/live#search-now">
-            {tr(lang, "ไปที่ช่องค้นหา")}
-          </Link>
-        </SourcesHealthTest>
+          {SOURCE_PLATFORMS.map((platform) => {
+            const count = byPlatform(platform.id).length;
+            if (!count) return null;
+            return (
+              <a key={platform.id} href={`#sources-${platform.id}`}>
+                {tr(lang, platform.label)} <strong>{count}</strong>
+              </a>
+            );
+          })}
+        </nav>
       </div>
 
       <div className="source-directory">
@@ -261,22 +263,27 @@ export default async function SourcesPage() {
           if (!group.length) return null;
           const live = group.filter((source) => source.inPicker).length;
           return (
-            <section className="src-group" key={platform.id} id={`sources-${platform.id}`}>
-              <div className="card-head">
-                <h3>{tr(lang, platform.label)}</h3>
+            <section
+              className="src-group sources-section"
+              key={platform.id}
+              id={`sources-${platform.id}`}
+              aria-labelledby={`sources-heading-${platform.id}`}
+            >
+              <header className="sources-group-heading">
+                <h3 id={`sources-heading-${platform.id}`}>{tr(lang, platform.label)}</h3>
                 <span className="chart-note">
                   {trTemplate(lang, "เลือกค้นหาได้ {live}/{total} แหล่ง", {
                     live: String(live),
                     total: String(group.length),
                   })}
                 </span>
-              </div>
-              <div className="source-readiness" aria-hidden="true">
-                {group.map((source) => (
-                  <i key={source.id} data-ready={source.inPicker} />
-                ))}
-              </div>
-              <div className="src-card-grid">
+                <div className="source-readiness" aria-hidden="true">
+                  {group.map((source) => (
+                    <i key={source.id} data-ready={source.inPicker} />
+                  ))}
+                </div>
+              </header>
+              <div className="source-register">
                 {group.map((source) => {
                   const count = source.count;
                   const last = source.last;
@@ -303,34 +310,28 @@ export default async function SourcesPage() {
                   const rawError = !earlierOnly && health.state !== "ok" ? health.detail : "";
                   const stale = writable && health.stale;
                   return (
-                    <article className="card src-card" key={source.id}>
-                      <div className="src-card-head">
-                        <div className="src-card-title">
-                          <span className="src-name">
-                            <SourceIcon source={source.id} size={18} />
-                            {source.name}
-                          </span>
-                          <small className="src-stats">
-                            {tr(
-                              lang,
-                              source.status === "collector"
-                                ? "เก็บผ่าน worker"
-                                : source.inPicker
-                                  ? "เลือกได้ในหน้าค้นหา"
-                                  : settingFor(source).enabled
-                                    ? "เชื่อมต่อก่อนค้นหา"
-                                    : "ปิดในหน้าค้นหา",
-                            )}
-                          </small>
-                        </div>
-                        <span
-                          className={`pill ${HEALTH_TONE[health.state]}`}
-                          title={rawError || undefined}
-                        >
-                          {label}
-                        </span>
-                      </div>
-                      <div className="src-card-meta">
+                    <article
+                      className="source-register-row"
+                      key={source.id}
+                      aria-labelledby={`source-name-${source.id}`}
+                    >
+                      <header className="src-card-title">
+                        <h4 className="src-name" id={`source-name-${source.id}`}>
+                          <SourceIcon source={source.id} size={18} />
+                          {source.name}
+                        </h4>
+                        <small className="src-stats">
+                          {tr(
+                            lang,
+                            source.status === "collector"
+                              ? "เก็บผ่าน worker"
+                              : source.inPicker
+                                ? "เลือกได้ในหน้าค้นหา"
+                                : settingFor(source).enabled
+                                  ? "เชื่อมต่อก่อนค้นหา"
+                                  : "ปิดในหน้าค้นหา",
+                          )}
+                        </small>
                         {source.connection ? (
                           <span className={`pill ${CONNECTION_TONE[source.connection]}`}>
                             {tr(lang, CONNECTION_LABEL[source.connection])}
@@ -338,38 +339,54 @@ export default async function SourcesPage() {
                         ) : (
                           <span className="src-dim">{tr(lang, SETUP_HINT[source.setup])}</span>
                         )}
-                        <span className="src-dim tnum">
-                          {count.toLocaleString("en-US")} {tr(lang, "รายการ")}
-                        </span>
-                        <span className="src-dim tnum">
-                          {last
-                            ? `${relativeTime(last.at, lang)} ${tr(lang, "ที่แล้ว")}`
-                            : tr(lang, "ยังไม่เก็บข้อมูล")}
-                        </span>
-                      </div>
-                      <p className="src-note">
-                        {detail}
-                        {stale ? ` · ${tr(lang, "ข้อมูลเก่า")}` : ""}
-                        {writable && stat ? (
-                          <span className="src-stats">
-                            {tr(lang, "รอบล่าสุด")} · {tr(lang, "รับ")}{" "}
-                            {stat.accepted.toLocaleString("en-US")} · {tr(lang, "ปัด")}{" "}
-                            {stat.rejected.toLocaleString("en-US")}
-                            {reasons.length
-                              ? ` (${reasons
-                                  .slice(0, 2)
-                                  .map(
-                                    ([reason, amount]) =>
-                                      `${reasonLabel(reason, lang)} ${amount.toLocaleString("en-US")}`,
-                                  )
-                                  .join(
-                                    ", ",
-                                  )}${reasons.length > 2 ? ` +${reasons.length - 2}` : ""})`
-                              : ""}
+                      </header>
+                      <div className="source-row-health">
+                        <div className="src-card-meta">
+                          <span
+                            className={`pill ${HEALTH_TONE[health.state]}`}
+                            title={rawError || undefined}
+                          >
+                            {label}
                           </span>
+                          {stale ? <span className="src-dim">{tr(lang, "ข้อมูลเก่า")}</span> : null}
+                        </div>
+                        {detail ? <p className="src-note">{detail}</p> : null}
+                        {writable && stat ? (
+                          <div className="source-run-stats src-stats">
+                            <span>{tr(lang, "รอบล่าสุด")}</span>
+                            <span>
+                              {tr(lang, "รับ")} {stat.accepted.toLocaleString("en-US")}
+                            </span>
+                            <span>
+                              {tr(lang, "ปัด")} {stat.rejected.toLocaleString("en-US")}
+                              {reasons.length
+                                ? ` (${reasons
+                                    .slice(0, 2)
+                                    .map(
+                                      ([reason, amount]) =>
+                                        `${reasonLabel(reason, lang)} ${amount.toLocaleString("en-US")}`,
+                                    )
+                                    .join(
+                                      ", ",
+                                    )}${reasons.length > 2 ? ` +${reasons.length - 2}` : ""})`
+                                : ""}
+                            </span>
+                          </div>
                         ) : null}
-                      </p>
-                      <div className="src-card-foot">
+                      </div>
+                      <div className="source-row-count">
+                        <span>
+                          <b>{count.toLocaleString("en-US")}</b> {tr(lang, "รายการ")}
+                        </span>
+                        {last ? (
+                          <time className="src-dim tnum" dateTime={last.at}>
+                            {relativeTime(last.at, lang)} {tr(lang, "ที่แล้ว")}
+                          </time>
+                        ) : (
+                          <span className="src-dim">{tr(lang, "ยังไม่เก็บข้อมูล")}</span>
+                        )}
+                      </div>
+                      <div className="source-row-actions">
                         <IntegrationSetup
                           key={workspaceId}
                           sourceId={source.id}
@@ -389,7 +406,7 @@ export default async function SourcesPage() {
         })}
       </div>
       {unwiredSources.length ? (
-        <details className="card compact-disclosure src-group src-roadmap-disclosure">
+        <details className="compact-disclosure src-group src-roadmap-disclosure">
           <summary>
             {trTemplate(lang, "แหล่งข่าวเพิ่มเติมที่วางแผนไว้ ({count})", {
               count: String(unwiredSources.length),
@@ -401,11 +418,12 @@ export default async function SourcesPage() {
               "รายการนี้คือรายชื่อที่เคยประเมินไว้ ไม่ได้แปลว่าเปิดใช้งานแล้ว — ใช้ดูว่าช่องทางไหนต่อ pipeline ได้",
             )}
           </p>
-          <ul>
+          <ul className="source-roadmap-list">
             {unwiredSources.map((source) => (
               <li key={source.id}>
-                <strong>{source.name}</strong> ·{" "}
-                {tr(lang, STATUS_LABEL[source.status] ?? source.status)} · {source.note}
+                <strong>{source.name}</strong>
+                <span>{tr(lang, STATUS_LABEL[source.status] ?? source.status)}</span>
+                <span>{source.note}</span>
               </li>
             ))}
           </ul>

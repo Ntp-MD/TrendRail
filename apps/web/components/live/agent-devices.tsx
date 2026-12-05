@@ -119,28 +119,28 @@ export function AgentDevices({
           {devices.map((device) => {
             const phase = devicePhase(device, now);
             return (
-              <div className="set-row agent-device" key={device.id} data-phase={phase}>
-                <div className="t">
-                  <b>{device.label}</b>{" "}
+              <article
+                className="set-row agent-device"
+                key={device.id}
+                data-phase={phase}
+                aria-labelledby={`device-label-${device.id}`}
+              >
+                <header className="t">
+                  <h4 id={`device-label-${device.id}`}>{device.label}</h4>
                   <span className={`pill ${PHASE_PILL[phase]}`}>
                     {tr(lang, PHASE_LABEL[phase])}
                   </span>
-                  <span>
-                    {" · "}
-                    {tr(lang, "เห็นล่าสุด")} {formatWhen(device.lastSeenAt, lang)}
-                  </span>
-                  {device.appVersion ? (
-                    <span>
-                      {" · "}
-                      {tr(lang, "เวอร์ชันแอป")} {device.appVersion}
-                    </span>
-                  ) : (
-                    <span>
-                      {" · "}
-                      {tr(lang, "เวอร์ชันแอป")} {tr(lang, "ไม่ทราบเวอร์ชัน")}
-                    </span>
-                  )}
-                </div>
+                  <dl className="settings-device-meta">
+                    <div>
+                      <dt>{tr(lang, "เห็นล่าสุด")}</dt>
+                      <dd>{formatWhen(device.lastSeenAt, lang)}</dd>
+                    </div>
+                    <div>
+                      <dt>{tr(lang, "เวอร์ชันแอป")}</dt>
+                      <dd>{device.appVersion || tr(lang, "ไม่ทราบเวอร์ชัน")}</dd>
+                    </div>
+                  </dl>
+                </header>
 
                 <div className="agent-device-sources">
                   <span className="account-label">{tr(lang, "ความพร้อมของแหล่งข่าว")}</span>
@@ -195,10 +195,7 @@ export function AgentDevices({
                     <ConfirmForm
                       action={revokeAgentDevice}
                       title={tr(lang, "เพิกถอนอุปกรณ์")}
-                      message={tr(
-                        lang,
-                        "อุปกรณ์นี้จะหยุดรับงานทันทีและต้องจับคู่ใหม่หากต้องการใช้งานอีกครั้ง",
-                      )}
+                      message={tr(lang, "อุปกรณ์นี้จะหยุดรับงานทันทีและต้องจับคู่ใหม่หากต้องการใช้งานอีกครั้ง")}
                       confirmLabel={tr(lang, "เพิกถอน")}
                     >
                       <input type="hidden" name="id" value={device.id} />
@@ -208,7 +205,7 @@ export function AgentDevices({
                     </ConfirmForm>
                   </div>
                 )}
-              </div>
+              </article>
             );
           })}
         </div>

@@ -27,7 +27,8 @@ export default async function ArchivePage({
   const lang = await getLang();
   const source = sp.source ?? "";
   const q = (sp.q ?? "").trim();
-  const page = Math.max(1, Number(sp.page) || 1);
+  const requestedPage = Number(sp.page);
+  const page = Number.isSafeInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1;
   const writable = isWritable();
   const [counts, data, workspaceContext] = await Promise.all([
     countArchived(),
@@ -54,114 +55,139 @@ export default async function ArchivePage({
       <h2 className="visually-hidden">
         <T th="คลังเก็บ" />
       </h2>
-      <SourceMix
-        title={lang === "th" ? "รายการในคลังที่แสดง" : "Archived items on this page"}
-        counts={sourcesOnPage(data.items)}
-        lang={lang}
-        sourceHref={(source) => href({ source, page: 1 })}
-      />
-      <div className="card table-panel">
-        <header className="library-toolbar">
-          <div className="card-head">
-            <h3>
-              <T th="รายการในคลัง" /> ({data.total.toLocaleString("en-US")})
-            </h3>
-            <span className="chart-note">
-              {source ? sourceLabel(source) : tr(lang, "เก็บไว้ดูภายหลัง")}
-              {q ? ` · ${trTemplate(lang, "ค้นหา “{q}”", { q })}` : ""}
-            </span>
-          </div>
-          {/* next/form: archive filter submits as a client navigation after hydration; native
-              GET without JS. Query names, hidden source and reset behavior are unchanged. */}
-          <Form className="items-filters" action="/live/archive">
-            <label>
-              <T th="ค้นหา" />
-              <input
-                type="search"
-                name="q"
-                defaultValue={q}
-                placeholder={tr(lang, "กรองหัวข้อ/แหล่งข่าว…")}
-              />
-            </label>
-            {source ? <input type="hidden" name="source" value={source} /> : null}
-            <button className="btn btn-primary" type="submit">
-              <T th="กรอง" />
-            </button>
-            <Link className="btn btn-ghost" href={href({ q: "", page: 1 })}>
-              <T th="รีเซ็ต" />
-            </Link>
-          </Form>
-          <div className="tbl-tabs" role="tablist" aria-label={tr(lang, "คลังเก็บตามแหล่งข่าว")}>
+      <div className="archive-index">
+        <nav className="archive-sources" aria-label={tr(lang, "คลังเก็บตามแหล่งข่าว")}>
+          <p>{tr(lang, "คลังเก็บตามแหล่งข่าว")}</p>
+          <Link href={href({ source: "", page: 1 })} aria-current={!source ? "page" : undefined}>
+            <span>{tr(lang, "ทั้งหมด")}</span>
+            <b>{counts.total.toLocaleString(lang)}</b>
+          </Link>
+          {tabs.map(([item, count]) => (
             <Link
-              href={href({ source: "", page: 1 })}
-              className={source ? "" : "active"}
-              role="tab"
-              aria-selected={!source}
+              key={item}
+              href={href({ source: item, page: 1 })}
+              aria-current={source === item ? "page" : undefined}
             >
-              {trTemplate(lang, "ทั้งหมด {count}", { count: String(counts.total) })}
+              <span>{sourceLabel(item)}</span>
+              <b>{count.toLocaleString(lang)}</b>
             </Link>
-            {tabs.map(([item, count]) => (
-              <Link
-                key={item}
-                href={href({ source: item, page: 1 })}
-                className={source === item ? "active" : ""}
-                role="tab"
-                aria-selected={source === item}
-              >
-                {sourceLabel(item)} {count}
+          ))}
+        </nav>
+        <section className="archive-results" aria-labelledby="archive-results-title">
+          <header className="library-toolbar">
+            <div className="card-head">
+              <h3 id="archive-results-title">
+                <T th="รายการในคลัง" />
+              </h3>
+              <span className="archive-result-count">
+                {trTemplate(lang, "{count} รายการ", { count: data.total.toLocaleString(lang) })}
+              </span>
+            </div>
+            <p className="chart-note">{source ? sourceLabel(source) : tr(lang, "เก็บไว้ดูภายหลัง")}</p>
+            {/* next/form: archive filter submits as a client navigation after hydration; native
+              GET without JS. Query names, hidden source and reset behavior are unchanged. */}
+            <Form className="items-filters" action="/live/archive">
+              <label>
+                <T th="ค้นหา" />
+                <input
+                  type="search"
+                  name="q"
+                  defaultValue={q}
+                  placeholder={tr(lang, "กรองหัวข้อ/แหล่งข่าว…")}
+                />
+              </label>
+              {source ? <input type="hidden" name="source" value={source} /> : null}
+              <button className="btn btn-primary" type="submit">
+                <T th="กรอง" />
+              </button>
+              <Link className="btn btn-ghost" href={href({ q: "", page: 1 })}>
+                <T th="รีเซ็ต" />
               </Link>
-            ))}
-          </div>
-        </header>
-        <div className="tbl-scroll">
-          {data.items.length ? (
-            <ItemRows
-              items={data.items}
-              lang={lang}
-              actions={
-                canManage
-                  ? (item) => (
-                      <div className="row-actions">
-                        <form action={restoreItem.bind(null, item.id!)}>
-                          <SubmitButton
-                            className="mini-btn"
-                            pendingTh="กำลังดำเนินการ…"
+            </Form>
+          </header>
+          <div className="tbl-scroll">
+            {data.items.length ? (
+              <ItemRows
+                items={data.items}
+                lang={lang}
+                lifecycleDate="archived_at"
+                actions={
+                  canManage
+                    ? (item) => (
+                        <div className="row-actions">
+                          <form action={restoreItem.bind(null, item.id!)}>
+                            <SubmitButton className="mini-btn" pendingTh="กำลังดำเนินการ…">
+                              {tr(lang, "คืนค่า")}
+                            </SubmitButton>
+                          </form>
+                          <ConfirmForm
+                            action={deleteItem.bind(null, item.id!)}
+                            title={tr(lang, "ลบรายการ")}
+                            message={tr(lang, "รายการจะถูกย้ายไปถังขยะ และกู้คืนได้ภายใน 7 วัน")}
+                            confirmLabel={tr(lang, "ลบ")}
                           >
-                            {tr(lang, "คืนค่า")}
-                          </SubmitButton>
-                        </form>
-                        <ConfirmForm
-                          action={deleteItem.bind(null, item.id!)}
-                          title={tr(lang, "ลบรายการ")}
-                          message={tr(lang, "รายการจะถูกย้ายไปถังขยะ และกู้คืนได้ภายใน 7 วัน")}
-                          confirmLabel={tr(lang, "ลบ")}
-                        >
-                          <button className="mini-btn danger" type="submit">
-                            {tr(lang, "ลบ")}
-                          </button>
-                        </ConfirmForm>
-                      </div>
-                    )
-                  : undefined
-              }
-            />
-          ) : (
-            <div className="empty">
-              <T th="คลังยังว่าง — ไปที่รายการทั้งหมดแล้วเลือกเก็บเข้าคลังจากแถวนั้น" />
+                            <button className="mini-btn danger" type="submit">
+                              {tr(lang, "ลบ")}
+                            </button>
+                          </ConfirmForm>
+                        </div>
+                      )
+                    : undefined
+                }
+              />
+            ) : (
+              <div className="empty">
+                {source || q ? (
+                  <>
+                    <p>
+                      <T th="ไม่พบรายการที่ตรงกับตัวกรอง" />
+                    </p>
+                    <Link
+                      className="btn btn-ghost btn-sm"
+                      href={href({ source: "", q: "", page: 1 })}
+                    >
+                      <T th="ล้างตัวกรอง" />
+                    </Link>
+                  </>
+                ) : (
+                  <>
+                    <p>
+                      <T th="คลังยังว่าง — ไปที่รายการทั้งหมดแล้วเลือกเก็บเข้าคลังจากแถวนั้น" />
+                    </p>
+                    <Link className="btn btn-ghost btn-sm" href="/live/items">
+                      <T th="รายการทั้งหมด" />
+                    </Link>
+                  </>
+                )}
+              </div>
+            )}
+          </div>
+          {data.pages > 1 && (
+            <div className="pager">
+              <span>
+                <T th="หน้า" /> {data.page} / {data.pages}
+              </span>
+              <div className="pager-btns">
+                {data.page > 1 && (
+                  <Link className="btn btn-ghost btn-sm" href={href({ page: data.page - 1 })}>
+                    <T th="ก่อนหน้า" />
+                  </Link>
+                )}
+                {data.page < data.pages && (
+                  <Link className="btn btn-ghost btn-sm" href={href({ page: data.page + 1 })}>
+                    <T th="ถัดไป" />
+                  </Link>
+                )}
+              </div>
             </div>
           )}
-        </div>
-        {data.pages > 1 && (
-          <div className="pager">
-            <span>
-              Page {data.page} / {data.pages}
-            </span>
-            <div className="pager-btns">
-              {data.page > 1 && <Link href={href({ page: data.page - 1 })}>← Prev</Link>}
-              {data.page < data.pages && <Link href={href({ page: data.page + 1 })}>Next →</Link>}
-            </div>
-          </div>
-        )}
+          <SourceMix
+            title={lang === "th" ? "รายการในคลังที่แสดง" : "Archived items on this page"}
+            counts={sourcesOnPage(data.items)}
+            lang={lang}
+            sourceHref={(item) => href({ source: item, page: 1 })}
+          />
+        </section>
       </div>
     </section>
   );

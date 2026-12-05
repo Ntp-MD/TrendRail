@@ -130,7 +130,7 @@ export function FetchStrip({
 
   if (!enabled && !preview) {
     return (
-      <div className="status">
+      <div className="status" id="search-now">
         <T th="โหมดอ่านอย่างเดียว — ปุ่มค้นหาและแก้ไขถูกปิดไว้" />
       </div>
     );

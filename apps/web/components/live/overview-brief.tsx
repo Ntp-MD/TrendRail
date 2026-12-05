@@ -11,7 +11,8 @@ export function OverviewBrief({
   termsHref,
   sourcesHref,
   topReachHref,
-  filters,
+  keyword,
+  period,
   collect,
   lang,
 }: {
@@ -21,7 +22,8 @@ export function OverviewBrief({
   termsHref: string;
   sourcesHref: string;
   topReachHref: string;
-  filters: string;
+  keyword: string;
+  period: string;
   collect: boolean;
   lang: Lang;
 }) {
@@ -32,16 +34,23 @@ export function OverviewBrief({
   return (
     <div className="overview-brief">
       <div className="brief-toolbar">
-        <span>{filters}</span>
-        <button type="button" popoverTarget="raily">
-          {lang === "th" ? "ถาม Raily" : "Ask Raily"}
-        </button>
-        <a href="#overview-filters">{t("ตัวกรอง")}</a>
-        {collect && (
-          <a className="brief-collect" href="#overview-collect">
-            {t("เก็บข้อมูล")} <span aria-hidden="true">↓</span>
+        <div className="brief-scope">
+          <strong>{keyword}</strong>
+          <span>{period}</span>
+        </div>
+        <div className="action-row">
+          <button className="btn btn-ghost btn-sm" type="button" popoverTarget="raily">
+            {lang === "th" ? "ถาม Raily" : "Ask Raily"}
+          </button>
+          <a className="btn btn-ghost btn-sm" href="#overview-filters">
+            {t("ตัวกรอง")}
           </a>
-        )}
+          {collect && (
+            <a className="btn btn-primary btn-sm" href="#overview-collect">
+              {t("เก็บข้อมูล")}
+            </a>
+          )}
+        </div>
       </div>
       {data.total > 0 && (
         <dl className="brief-metrics">
@@ -139,12 +148,7 @@ export function OverviewStory({
         <>
           <p className="brief-kicker">{t(sampled ? "บันทึกล่าสุดในชุดตัวอย่าง" : "รายการที่เก็บล่าสุด")}</p>
           <h2 id="brief-title">
-            <a
-              href={latest.url}
-              title={latest.title}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
+            <a href={latest.url} title={latest.title} target="_blank" rel="noopener noreferrer">
               {latest.title}
             </a>
           </h2>
@@ -161,7 +165,7 @@ export function OverviewStory({
           </p>
           {latest.url && (
             <a className="brief-action" href={latest.url} target="_blank" rel="noopener noreferrer">
-              {t("เปิดต้นฉบับ")} <span aria-hidden="true">↗</span>
+              {t("เปิดต้นฉบับ")}
             </a>
           )}
         </>

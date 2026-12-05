@@ -1,4 +1,6 @@
-/* Document reset, cascade layer order, Chronicle typography, and accessibility defaults. */
+/* Hallmark · v2.0.0 · genre: modern-minimal · shape: app screen · theme: Chronicle Cool-Slate · redesign: full
+ * critique: workspace actions lead, with editorial briefs, data ledgers, connection lists, and utility screens each using their own composition.
+ * The sidebar and topbar stick in separate grid columns at desktop widths. */
 @layer reset, components, layout, scoped;
 @layer reset {
   *, *::before, *::after { box-sizing: border-box; }
@@ -37,6 +39,7 @@
     text-wrap: balance;
     min-width: 0;
   }
+  h1, h2, h3, h4 { overflow-wrap: anywhere; }
   p { text-wrap: pretty; }
   .visually-hidden, .sr-only {
     position: absolute;
@@ -96,7 +99,7 @@
     border: 1px solid var(--line);
   }
   ::selection { background: var(--selection); color: var(--ink); }
-  :focus-visible { outline: none; box-shadow: var(--ring); }
+  :focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 }
 [hidden] { display: none; }
 /* Unlayered on purpose so closed <details> stay collapsed across any layer rules. */
@@ -106,6 +109,6 @@ details:not([open]) > :not(summary) { display: none; }
     scroll-behavior: auto;
     animation-duration: .01ms;
     animation-iteration-count: 1;
-    transition-duration: var(--dur-fast);
+    transition-duration: .01ms;
   }
 }

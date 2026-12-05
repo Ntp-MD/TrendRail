@@ -132,19 +132,32 @@ function percentOf(source: PerSourceEntry): number {
 
 export function QueueHistory({ jobs, lang }: { jobs: RecentJob[]; lang: Lang }) {
   if (!jobs.length) return null;
+  const numbers = dailyJobNumbers(jobs);
+  const dateFormat = new Intl.DateTimeFormat(lang === "th" ? "th-TH" : "en-GB", {
+    timeZone: "Asia/Bangkok",
+    dateStyle: "short",
+    timeStyle: "short",
+  });
   return (
     <ol
       className="queue-history"
       aria-label={lang === "th" ? "สถานะงานล่าสุด" : "Recent job statuses"}
     >
-      {jobs.map((job) => (
-        <li key={job.id} data-status={job.status}>
-          <a href={`#queue-row-${job.id}`}>
-            <span aria-hidden="true" />
-            {statusLabelOf(job, lang)}
-          </a>
-        </li>
-      ))}
+      {jobs.map((job) => {
+        const createdAt = Date.parse(job.created_at);
+        return (
+          <li key={job.id} data-status={job.status}>
+            <a href={`#queue-row-${job.id}`}>
+              <span className="queue-timeline-mark" aria-hidden="true" />
+              <strong>#{numbers.get(job.id) ?? job.id}</strong>
+              <span className="queue-timeline-state">{statusLabelOf(job, lang)}</span>
+              {Number.isFinite(createdAt) ? (
+                <time dateTime={job.created_at}>{dateFormat.format(createdAt)}</time>
+              ) : null}
+            </a>
+          </li>
+        );
+      })}
     </ol>
   );
 }
@@ -239,8 +252,7 @@ export function QueueJobs({
                       <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true">
                         <path d="m6 4 4 4-4 4" />
                       </svg>
-                      #{dailyNumbers.get(job.id) ?? job.id} · {tr(lang, "แหล่งข่าว")} (
-                      {sources.length})
+                      #{dailyNumbers.get(job.id) ?? job.id} {tr(lang, "แหล่งข่าว")} ({sources.length})
                     </button>
                   ) : (
                     <span>#{dailyNumbers.get(job.id) ?? job.id}</span>
@@ -257,13 +269,13 @@ export function QueueJobs({
                     {statusLabelOf(job, lang)}
                   </span>
                   {deviceJob && job.device ? (
-                    <span className="queue-device-name"> · {job.device.label}</span>
+                    <span className="queue-device-name">{job.device.label}</span>
                   ) : null}
                   {nextAction ? <span className="chart-note note-block">{nextAction}</span> : null}
                   {job.status === "done" &&
                     (job.kind === "fetch" || job.kind === "refresh_views") && (
                       <Link className="queue-results" href={jobHref(job)}>
-                        {tr(lang, "ดูผลลัพธ์")} →
+                        {tr(lang, "ดูผลลัพธ์")}
                       </Link>
                     )}
                 </td>

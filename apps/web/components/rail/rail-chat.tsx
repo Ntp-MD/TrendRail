@@ -1399,9 +1399,10 @@ export function RailChat({ variant }: { variant: "prod" | "live" }) {
           </span>
           <div className="rail-head-title">
             <h2 id="rail-title">Raily</h2>
-            <span>
-              {t("ผู้ช่วย AI")} · {sessionLabel}
-            </span>
+            <div className="rail-head-meta">
+              <span>{t("ผู้ช่วย AI")}</span>
+              <span>{sessionLabel}</span>
+            </div>
           </div>
           <div className="rail-head-actions">
             <button

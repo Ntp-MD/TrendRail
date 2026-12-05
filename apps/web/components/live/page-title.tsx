@@ -45,8 +45,13 @@ const SETTINGS_SECTION_TITLES: Record<SettingsSection, string> = {
 function useResolvedRoute() {
   const path = useDashboardPath();
   const params = useSearchParams();
-  const base = TITLES.find(([href]) => path === href || path.startsWith(`${href}/`))?.[1];
-  const subtitle = SUBTITLES.find(([href]) => path === href || path.startsWith(`${href}/`))?.[1];
+  const editing = /^\/live\/items\/[^/]+\/edit\/?$/.test(path);
+  const base = editing
+    ? "แก้ไขรายการ"
+    : TITLES.find(([href]) => path === href || path.startsWith(`${href}/`))?.[1];
+  const subtitle = editing
+    ? undefined
+    : SUBTITLES.find(([href]) => path === href || path.startsWith(`${href}/`))?.[1];
   const section =
     path === "/live/settings"
       ? resolveSettingsSection(params.get("section"), {
@@ -110,17 +115,12 @@ export function PageTitle() {
   const t = useT();
   const { base, subtitle, section } = useResolvedRoute();
 
-  const heading =
-    base && section
-      ? `${t(base)} · ${t(SETTINGS_SECTION_TITLES[section])}`
-      : base
-        ? t(base)
-        : "TrendRail";
+  const heading = section ? t(SETTINGS_SECTION_TITLES[section]) : base ? t(base) : "TrendRail";
 
   return (
     <div className="page-heading-copy">
       <h1>{heading}</h1>
-      {subtitle ? <p className="page-subtitle">{t(subtitle)}</p> : null}
+      {subtitle && !section ? <p className="page-subtitle">{t(subtitle)}</p> : null}
     </div>
   );
 }

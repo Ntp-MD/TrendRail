@@ -14,38 +14,51 @@ export function SourceMix({
   counts,
   lang,
   sourceHref,
+  compare = false,
 }: {
   title: string;
   counts: [string, number][];
   lang: Lang;
   sourceHref?: (source: string) => string;
+  compare?: boolean;
 }) {
   const total = counts.reduce((sum, [, count]) => sum + count, 0);
   if (!total) return null;
   const number = new Intl.NumberFormat(lang);
   const percent = new Intl.NumberFormat(lang, { style: "percent", maximumFractionDigits: 1 });
   return (
-    <section className="source-mix" aria-label={title}>
+    <section
+      className={compare ? "source-mix source-mix-compare" : "source-mix"}
+      aria-label={title}
+    >
       <div className="mix-reading">
         <h3>{title}</h3>
         <strong>{number.format(total)}</strong>
       </div>
       <div className="mix-breakdown">
-        <div className="mix-band" aria-hidden="true">
-          {counts
-            .filter(([, count]) => count > 0)
-            .map(([source, count]) => (
-              <i key={source} data-source={source} style={{ flexGrow: count }} />
-            ))}
-        </div>
+        {!compare && (
+          <div className="mix-band" aria-hidden="true">
+            {counts
+              .filter(([, count]) => count > 0)
+              .map(([source, count]) => (
+                <i key={source} data-source={source} style={{ flexGrow: count }} />
+              ))}
+          </div>
+        )}
         <ul className="mix-key">
           {counts.map(([source, count]) => {
+            const share = count / total;
             const content = (
               <>
-                <i aria-hidden="true" data-source={source} />
+                {!compare && <i aria-hidden="true" data-source={source} />}
                 <span>{sourceLabel(source)}</span>
                 <b>{number.format(count)}</b>
-                <small>{percent.format(count / total)}</small>
+                <small>{percent.format(share)}</small>
+                {compare && (
+                  <span className="mix-channel-track" aria-hidden="true">
+                    <i data-source={source} style={{ inlineSize: `${share * 100}%` }} />
+                  </span>
+                )}
               </>
             );
             return (

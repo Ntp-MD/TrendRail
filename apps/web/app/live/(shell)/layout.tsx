@@ -92,7 +92,7 @@ export default async function LiveLayout({ children }: { children: ReactNode }) 
   return (
     <QueueActivityProvider key={jobKey} initial={null} showMonitor={false}>
       <a className="skip-link" href="#live-content">
-        Skip to content
+        {lang === "th" ? "ข้ามไปยังเนื้อหา" : "Skip to content"}
       </a>
       <div className="app">
         <Sidebar counts={counts} writable={showManagementLinks} canViewQueue={canViewQueue} />

@@ -59,31 +59,41 @@ export function BrainSettings({
     if (!preview) setHasSavedKey(Boolean(readBrainConfig().apiKey));
   }, [preview]);
 
-  const effectiveQuota = quota;
-  const effectiveCompetitors = competitors;
+  const confirmedCount = competitors.filter((competitor) => competitor.confirmed).length;
 
   return (
     <div className="stack" id="brain-settings">
-      <div className="card stack">
+      <section className="card stack settings-panel" aria-labelledby="settings-brain-title">
         <div className="card-head">
-          <h3>{t("สมอง AI และโควตาการใช้งาน", "AI Brain & usage policy")}</h3>
-          {effectiveQuota ? <span className="pill pill-blue">{effectiveQuota.period}</span> : null}
+          <h3 id="settings-brain-title">
+            {t("สมอง AI และโควตาการใช้งาน", "AI Brain & usage policy")}
+          </h3>
+          {quota ? <span className="chart-note">{quota.period}</span> : null}
         </div>
 
-        {effectiveQuota ? (
-          <div className="metric-grid">
-            <div className="m">
-              <span>{t("ใช้ไป", "Used")}</span>
-              <b>{effectiveQuota.used.toLocaleString(lang)}</b>
-            </div>
-            <div className="m">
-              <span>{t("เหลือ", "Left")}</span>
-              <b>{effectiveQuota.remaining.toLocaleString(lang)}</b>
-            </div>
-            <div className="m">
-              <span>{t("ลิมิต", "Limit")}</span>
-              <b>{effectiveQuota.limit.toLocaleString(lang)}</b>
-            </div>
+        {quota ? (
+          <div className="settings-quota">
+            <dl className="settings-inline-metrics">
+              <div>
+                <dt>{t("ใช้ไป", "Used")}</dt>
+                <dd>{quota.used.toLocaleString(lang)}</dd>
+              </div>
+              <div>
+                <dt>{t("เหลือ", "Left")}</dt>
+                <dd>{quota.remaining.toLocaleString(lang)}</dd>
+              </div>
+              <div>
+                <dt>{t("ลิมิต", "Limit")}</dt>
+                <dd>{quota.limit.toLocaleString(lang)}</dd>
+              </div>
+            </dl>
+            {quota.limit > 0 ? (
+              <progress
+                aria-label={t("โควตา AI ที่ใช้ไป", "AI quota used")}
+                max={quota.limit}
+                value={quota.used}
+              />
+            ) : null}
           </div>
         ) : null}
 
@@ -105,7 +115,7 @@ export function BrainSettings({
             {t("ล้างคีย์ AI เดิมจากเบราว์เซอร์", "Clear legacy browser AI key")}
           </button>
         )}
-      </div>
+      </section>
 
       <RailMemorySettings
         enabled={memoryEnabled}
@@ -117,15 +127,13 @@ export function BrainSettings({
         onClear={clearMemory}
       />
 
-      <div className="card stack" id="workspace-competitors">
+      <section
+        className="card stack settings-panel"
+        id="workspace-competitors"
+        aria-labelledby="settings-competitors-title"
+      >
         <div className="card-head">
-          <h3>{t("คู่แข่งของพื้นที่ทำงาน", "Workspace competitors")}</h3>
-          <span className="chart-note">
-            {t(
-              `ทั้งหมด ${effectiveCompetitors.length} รายการ (ยืนยันแล้ว ${effectiveCompetitors.filter((c) => c.confirmed).length})`,
-              `${effectiveCompetitors.length} total (${effectiveCompetitors.filter((c) => c.confirmed).length} confirmed)`,
-            )}
-          </span>
+          <h3 id="settings-competitors-title">{t("คู่แข่งของพื้นที่ทำงาน", "Workspace competitors")}</h3>
         </div>
 
         <p className="chart-note chart-note-wrap">
@@ -135,24 +143,24 @@ export function BrainSettings({
           )}
         </p>
 
-        <div className="metric-grid">
-          <div className="m">
-            <span>{t("ทั้งหมด", "Total")}</span>
-            <b>{effectiveCompetitors.length.toLocaleString(lang)}</b>
+        <dl className="settings-inline-metrics">
+          <div>
+            <dt>{t("ทั้งหมด", "Total")}</dt>
+            <dd>{competitors.length.toLocaleString(lang)}</dd>
           </div>
-          <div className="m">
-            <span>{t("ยืนยันแล้ว", "Confirmed")}</span>
-            <b>{effectiveCompetitors.filter((c) => c.confirmed).length.toLocaleString(lang)}</b>
+          <div>
+            <dt>{t("ยืนยันแล้ว", "Confirmed")}</dt>
+            <dd>{confirmedCount.toLocaleString(lang)}</dd>
           </div>
-          <div className="m">
-            <span>{t("รอยืนยัน", "Unconfirmed")}</span>
-            <b>{effectiveCompetitors.filter((c) => !c.confirmed).length.toLocaleString(lang)}</b>
+          <div>
+            <dt>{t("รอยืนยัน", "Unconfirmed")}</dt>
+            <dd>{(competitors.length - confirmedCount).toLocaleString(lang)}</dd>
           </div>
-        </div>
+        </dl>
 
-        {effectiveCompetitors.length ? (
+        {competitors.length ? (
           <ul className="latest-list">
-            {effectiveCompetitors.map((comp) => (
+            {competitors.map((comp) => (
               <li className="record" key={comp.id}>
                 <div className="record-main">
                   <div className="cluster cluster-sm">
@@ -162,10 +170,12 @@ export function BrainSettings({
                     </span>
                     {comp.category ? <span className="pill pill-gray">{comp.category}</span> : null}
                   </div>
+                  {comp.aliases.length ? (
+                    <span className="record-meta">
+                      {t("ชื่อเรียกอื่น", "Aliases")} {comp.aliases.join(", ")}
+                    </span>
+                  ) : null}
                   <span className="record-meta">
-                    {comp.aliases.length
-                      ? `${t("ชื่อเรียกอื่น", "Aliases")}: ${comp.aliases.join(", ")} · `
-                      : ""}
                     {comp.urls.length ? comp.urls.join(", ") : t("ยังไม่ระบุลิงก์", "No URL recorded")}
                   </span>
                   {comp.notes ? <p className="chart-note chart-note-wrap">{comp.notes}</p> : null}
@@ -271,7 +281,7 @@ export function BrainSettings({
             {t("บันทึกคู่แข่ง", "Save competitor")}
           </SubmitButton>
         </form>
-      </div>
+      </section>
     </div>
   );
 }

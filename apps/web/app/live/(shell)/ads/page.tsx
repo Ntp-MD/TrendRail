@@ -35,24 +35,31 @@ export default async function AdsPage() {
         <T th="โฆษณา" />
       </h2>
       <SourceMix
-        title={tr(lang, "โฆษณาที่เก็บไว้")}
+        title={lang === "th" ? "โฆษณาแยกตามช่องทาง" : "Ads by channel"}
         counts={[
           ["fbads", fb.total],
           ["ttads", tt.total],
         ]}
         lang={lang}
         sourceHref={(source) => `/live/items?source=${source}`}
+        compare
       />
-      <div className="card table-panel">
+      <section className="ad-evidence" aria-labelledby="ad-evidence-title">
+        <h3 id="ad-evidence-title">{tr(lang, "โฆษณาที่เก็บไว้")}</h3>
         {total ? (
-          <p className={`ad-note${stale ? " stale" : ""}`}>
-            <b>
-              <T th={stale ? "ข้อมูลโฆษณาอาจเก่า" : "โฆษณาเก็บแบบค้นหาด้วยตนเอง"} />
-            </b>
-            {" · "}
-            <T th="บันทึกล่าสุด" /> {ageLabel} —{" "}
-            <T th="โฆษณาจะอัปเดตเมื่อกดค้นหาด้วยตนเองจากหน้าภาพรวม (เลือก FB Ads หรือ TikTok Ads)" />
-          </p>
+          <div className={`ad-note${stale ? " stale" : ""}`}>
+            <div>
+              <strong>
+                <T th={stale ? "ข้อมูลโฆษณาอาจเก่า" : "โฆษณาเก็บแบบค้นหาด้วยตนเอง"} />
+              </strong>
+              <span>
+                {lang === "th" ? "บันทึกล่าสุดในรายการที่แสดง" : "Last saved in this list"} {ageLabel}
+              </span>
+            </div>
+            <p>
+              <T th="โฆษณาจะอัปเดตเมื่อกดค้นหาด้วยตนเองจากหน้าภาพรวม (เลือก FB Ads หรือ TikTok Ads)" />
+            </p>
+          </div>
         ) : null}
         {total ? (
           <div className="tbl-scroll">
@@ -69,7 +76,7 @@ export default async function AdsPage() {
             </Link>
           </div>
         )}
-      </div>
+      </section>
     </section>
   );
 }

@@ -42,7 +42,7 @@ export function CollectionActivity({
   const active = days.filter((day) => day.count > 0).length;
   const number = new Intl.NumberFormat(lang);
   return (
-    <section className="collection-activity card" aria-labelledby="collection-activity-title">
+    <section className="collection-activity" aria-labelledby="collection-activity-title">
       <header className="activity-heading">
         <h2 id="collection-activity-title">{th ? "กิจกรรมการเก็บข้อมูล" : "Collection activity"}</h2>
         <Link className="btn btn-ghost btn-sm" href={itemsHref}>
@@ -51,11 +51,16 @@ export function CollectionActivity({
       </header>
       {days.length ? (
         <>
-          <p className="activity-period">
-            {days[0].label} – {days[days.length - 1].label}
-            {data.sampled &&
-              ` · ${th ? "จากตัวอย่าง" : "Sample of"} ${number.format(data.sampleSize)}`}
-          </p>
+          <div className="activity-period">
+            <span>
+              {days[0].label} – {days[days.length - 1].label}
+            </span>
+            {data.sampled && (
+              <span>
+                {th ? "จากตัวอย่าง" : "Sample of"} {number.format(data.sampleSize)}
+              </span>
+            )}
+          </div>
           <dl className="activity-stats">
             {[
               [th ? "รายการที่เก็บ" : "Items collected", total],

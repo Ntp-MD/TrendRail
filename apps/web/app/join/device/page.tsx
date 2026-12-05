@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { BrandLogo } from "@/components/brand-logo";
 import { T } from "@/components/i18n/language-provider";
 import { ProcessForm } from "@/components/live/process-form";
 import { SubmitButton } from "@/components/submit-button";
@@ -68,17 +69,17 @@ export default async function JoinDevicePage({
   );
 
   return (
-    <>
-      <main className="pairing-shell">
-      <section className="card login-card" aria-labelledby="pairing-title">
-        <div className="login-card-head">
-          <h2 id="pairing-title">
+    <main className="pairing-shell pairing-document">
+      <BrandLogo />
+      <section className="pairing-sheet" aria-labelledby="pairing-title">
+        <header className="login-card-head">
+          <h1 id="pairing-title">
             <T th="เชื่อถือคอมพิวเตอร์เครื่องนี้" />
-          </h2>
+          </h1>
           <p>
             <T th="เมื่ออนุญาตแล้ว คุณจะเลือกคอมพิวเตอร์เครื่องนี้ให้เก็บข้อมูลในพื้นที่ทำงานได้" />
           </p>
-        </div>
+        </header>
         <div className="pairing-body">
           {error ? (
             <div className="login-alert login-alert-err" role="alert">
@@ -92,15 +93,28 @@ export default async function JoinDevicePage({
           ) : null}
           {preview?.ok ? (
             <div className="pairing-preview">
-              <p>
-                <T th="อุปกรณ์" />: {preview.label}
-              </p>
-              <p>
-                <T th="พื้นที่ทำงาน" />: {context.workspace?.name}
-              </p>
-              <p>
-                <T th="สิทธิ์" />: collect.run
-              </p>
+              <dl className="pairing-device-facts">
+                <div>
+                  <dt>
+                    <T th="อุปกรณ์" />
+                  </dt>
+                  <dd>{preview.label}</dd>
+                </div>
+                <div>
+                  <dt>
+                    <T th="พื้นที่ทำงาน" />
+                  </dt>
+                  <dd>{context.workspace?.name}</dd>
+                </div>
+                <div>
+                  <dt>
+                    <T th="สิทธิ์" />
+                  </dt>
+                  <dd>
+                    <code>collect.run</code>
+                  </dd>
+                </div>
+              </dl>
               <p className="chart-note">
                 <T th="ตรวจสอบชื่อเครื่องและพื้นที่ทำงานก่อนกดอนุมัติ — หลังจับคู่แล้วจะเลือกเครื่องนี้ได้ใน Search Now" />
               </p>
@@ -143,7 +157,6 @@ export default async function JoinDevicePage({
           </p>
         </div>
       </section>
-      </main>
-    </>
+    </main>
   );
 }

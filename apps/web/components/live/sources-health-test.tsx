@@ -10,7 +10,7 @@ import { SubmitButton } from "@/components/submit-button";
 import { isInlineSource, sourceLabel } from "@/lib/data/sources";
 import { ProcessForm } from "./process-form";
 
-function formatProbeSummary(result: SourceProbeResult, th: boolean): string {
+function formatProbeSummary(result: SourceProbeResult, th: boolean): string[] {
   const parts: string[] = [];
   if (result.checked.length > 0) {
     const passed = result.checked.filter((entry) => entry.ok && entry.count > 0);
@@ -43,7 +43,7 @@ function formatProbeSummary(result: SourceProbeResult, th: boolean): string {
     const names = result.skipped.map((id) => sourceLabel(id)).join(", ");
     parts.push(`${th ? "ข้าม (ต้องใช้ worker)" : "Skipped (worker-only)"}: ${names}`);
   }
-  return parts.join(" · ");
+  return parts;
 }
 
 /**
@@ -79,7 +79,7 @@ export function SourcesHealthTest({
     setResult(next);
   }
 
-  const summary = result ? formatProbeSummary(result, lang === "th") : "";
+  const summary = result ? formatProbeSummary(result, lang === "th") : [];
 
   return (
     <>
@@ -100,10 +100,17 @@ export function SourcesHealthTest({
         </ProcessForm>
         {children}
       </div>
-      {summary ? (
-        <p className="src-summary-status" role="status">
-          {summary}
-        </p>
+      {summary.length ? (
+        <div className="src-summary-status" role="status">
+          <p>{summary[0]}</p>
+          {summary.length > 1 ? (
+            <ul>
+              {summary.slice(1).map((detail) => (
+                <li key={detail}>{detail}</li>
+              ))}
+            </ul>
+          ) : null}
+        </div>
       ) : null}
     </>
   );

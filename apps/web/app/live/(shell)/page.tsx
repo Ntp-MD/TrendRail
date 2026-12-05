@@ -222,15 +222,14 @@ export default async function OverviewPage({
         "items.manage",
         workspaceContext.workspace?.isOwner ?? false,
       ));
-  const marketContext =
-    workspaceId
-      ? await Promise.all([
-          getIntegrationSettings(workspaceId).catch(() => []),
-          readCompetitorsResult(),
-          readLatestMarketBriefRun(workspaceId),
-          readCompetitorUrlTargets(workspaceId).catch(() => null),
-        ])
-      : null;
+  const marketContext = workspaceId
+    ? await Promise.all([
+        getIntegrationSettings(workspaceId).catch(() => []),
+        readCompetitorsResult(),
+        readLatestMarketBriefRun(workspaceId),
+        readCompetitorUrlTargets(workspaceId).catch(() => null),
+      ])
+    : null;
   const pilotTargets = marketContext?.[3] ?? null;
   const integrationSettings = marketContext?.[0] ?? [];
   const competitorRecords = marketContext?.[1] ?? { status: "empty" as const };
@@ -258,8 +257,7 @@ export default async function OverviewPage({
           publicTopic: latestMarketBrief.publicTopic,
         }),
   );
-  const marketDecisions =
-    workspaceId ? await readMarketCandidateDecisions(workspaceId) : new Map();
+  const marketDecisions = workspaceId ? await readMarketCandidateDecisions(workspaceId) : new Map();
   const knownMarketUrls =
     competitorRecords.status === "ok"
       ? competitorRecords.value
@@ -327,8 +325,13 @@ export default async function OverviewPage({
         workspaceContext.workspace?.isOwner ?? false,
       ));
   const controls = (
-    <div className="card overview-command">
-      <div className="overview-collect" id="overview-collect" tabIndex={-1}>
+    <div className="overview-command">
+      <section
+        className="overview-collect"
+        id="overview-collect"
+        tabIndex={-1}
+        aria-label={tr(lang, "เก็บข้อมูล")}
+      >
         <FetchStrip
           sources={pickerList}
           profiles={profiles.filter((profile) => canSearchSources(profile.sources, pickerList))}
@@ -336,11 +339,16 @@ export default async function OverviewPage({
           devices={pairedDevices}
           deviceAgentEnabled={deviceAgentEnabled}
         />
-      </div>
+      </section>
 
-      <div className="overview-filters" id="overview-filters" tabIndex={-1}>
+      <section
+        className="overview-filters"
+        id="overview-filters"
+        tabIndex={-1}
+        aria-labelledby="overview-filters-title"
+      >
         <div className="overview-filters-head">
-          <h3>
+          <h3 id="overview-filters-title">
             <T th="ตัวกรองข้อมูล" />
           </h3>
           {canExport ? (
@@ -362,7 +370,7 @@ export default async function OverviewPage({
           keywordOptions={keywordOptions}
           total={data.total}
         />
-      </div>
+      </section>
     </div>
   );
 
@@ -371,19 +379,6 @@ export default async function OverviewPage({
       <h2 className="visually-hidden">
         <T th="ภาพรวม" />
       </h2>
-      <div className="overview-lead">
-        <CollectionActivity data={data} lang={lang} itemsHref={itemsHref} />
-        <div className="overview-highlights">
-          <OverviewSources data={data} sources={sources} lang={lang} />
-          <OverviewStory
-            latest={latest[0]}
-            sampled={Boolean(data.sampled)}
-            scoped={Boolean(q || scope.profile || days)}
-            collect={canCollect}
-            lang={lang}
-          />
-        </div>
-      </div>
       <OverviewBrief
         data={data}
         sources={sources}
@@ -391,10 +386,14 @@ export default async function OverviewPage({
         termsHref={termsHref}
         sourcesHref="/live/sources"
         topReachHref={researchItemsHref(scope.params, { sort: "score", dir: "desc" })}
-        filters={`${scope.keyword || scope.profile?.name || tr(lang, "ทุกคีย์เวิร์ด")} · ${days ? trTemplate(lang, "{count} วัน", { count: String(days) }) : tr(lang, "ทุกช่วงเวลา")}`}
+        keyword={scope.keyword || scope.profile?.name || tr(lang, "ทุกคีย์เวิร์ด")}
+        period={
+          days ? trTemplate(lang, "{count} วัน", { count: String(days) }) : tr(lang, "ทุกช่วงเวลา")
+        }
         collect={canCollect}
         lang={lang}
       />
+      {!data.total && controls}
       <LeadStudio
         supportAvailable={writable}
         lang={lang}
@@ -416,13 +415,24 @@ export default async function OverviewPage({
             : `Monitor ${leadCronQuota.used}/${leadCronQuota.limit}`
         }
       />
+      <div className="overview-lead">
+        <CollectionActivity data={data} lang={lang} itemsHref={itemsHref} />
+        <div className="overview-highlights">
+          <OverviewStory
+            latest={latest[0]}
+            sampled={Boolean(data.sampled)}
+            scoped={Boolean(q || scope.profile || days)}
+            collect={canCollect}
+            lang={lang}
+          />
+          <OverviewSources data={data} sources={sources} lang={lang} />
+        </div>
+      </div>
+      {data.total > 0 && controls}
       <details className="compact-disclosure overview-evidence-drawer">
-        <summary>
-          {lang === "th" ? "ดูหลักฐานดิบและข้อมูลย้อนหลังทั้งหมด" : "View raw evidence & legacy tables"}
-        </summary>
+        <summary>{lang === "th" ? "ดูหลักฐานและข้อมูลย้อนหลัง" : "View evidence and history"}</summary>
         <div className="bottom overview-content">
           <div className="overview-desk">
-            {!data.total && controls}
             <div className="card table-panel overview-featured" id="overview-featured">
               <div className="tbl-head">
                 <h3>
@@ -545,7 +555,6 @@ export default async function OverviewPage({
           </aside>
         </div>
 
-        {data.total > 0 && controls}
         <GetStartedCard progress={startProgress} />
         <div className="overview-analysis">
           <div className="card analysis-card">
@@ -560,9 +569,7 @@ export default async function OverviewPage({
                   subtitle="กำลังรวบรวมรายการและสรุปประเด็นหลักด้วย AI"
                 >
                   <small>
-                    {lang === "th"
-                      ? "ใช้โควตา AI ของเซิร์ฟเวอร์ 1 ครั้ง"
-                      : "Uses one server AI credit."}
+                    {lang === "th" ? "ใช้โควตา AI ของเซิร์ฟเวอร์ 1 ครั้ง" : "Uses one server AI credit."}
                   </small>
                   <input type="hidden" name="keyword" value={scope.keyword} />
                   {scope.profile ? (
@@ -573,10 +580,7 @@ export default async function OverviewPage({
                     />
                   ) : null}
                   <input type="hidden" name="days" value={String(days)} />
-                  <SubmitButton
-                    pendingTh="กำลังสร้าง…"
-                    className="btn btn-ghost btn-sm"
-                  >
+                  <SubmitButton pendingTh="กำลังสร้าง…" className="btn btn-ghost btn-sm">
                     <T th={ai.conclusion ? "สร้างสรุปใหม่" : "สร้างสรุป"} />
                   </SubmitButton>
                 </ProcessForm>
@@ -650,9 +654,7 @@ export default async function OverviewPage({
                   subtitle="กำลังวิเคราะห์จุดแข็ง จุดอ่อน โอกาส และอุปสรรคจากข้อมูลที่เก็บไว้"
                 >
                   <small>
-                    {lang === "th"
-                      ? "ใช้โควตา AI ของเซิร์ฟเวอร์ 1 ครั้ง"
-                      : "Uses one server AI credit."}
+                    {lang === "th" ? "ใช้โควตา AI ของเซิร์ฟเวอร์ 1 ครั้ง" : "Uses one server AI credit."}
                   </small>
                   <input type="hidden" name="keyword" value={scope.keyword} />
                   {scope.profile ? (
@@ -664,10 +666,7 @@ export default async function OverviewPage({
                   ) : null}
                   <input type="hidden" name="days" value={String(days)} />
                   <input type="hidden" name="scopeKey" value={aiScopeKey} />
-                  <SubmitButton
-                    pendingTh="กำลังวิเคราะห์…"
-                    className="btn btn-ghost btn-sm"
-                  >
+                  <SubmitButton pendingTh="กำลังวิเคราะห์…" className="btn btn-ghost btn-sm">
                     <T th={swot ? "วิเคราะห์ SWOT ใหม่" : "วิเคราะห์ SWOT"} />
                   </SubmitButton>
                 </ProcessForm>

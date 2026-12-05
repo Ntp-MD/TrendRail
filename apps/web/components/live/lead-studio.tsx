@@ -902,7 +902,7 @@ export function LeadStudio({
       </div>
 
       <div className="lead-brief-pane" id="lead-brief-pane">
-        <div className="card lead-persona-strip">
+        <div className="lead-persona-strip">
           <div className="lead-persona-main">
             <span className={readiness === "ready" ? "pill pill-green" : "pill pill-yellow"}>
               {readiness === "ready"
@@ -921,13 +921,13 @@ export function LeadStudio({
             </span>
           </div>
           <div className="cluster cluster-sm">
-            <span className="pill pill-gray lead-num">{chatQuotaLabel}</span>
-            <span className="pill pill-gray lead-num">{cronQuotaLabel}</span>
+            <span className="chart-note lead-num">{chatQuotaLabel}</span>
+            <span className="chart-note lead-num">{cronQuotaLabel}</span>
           </div>
         </div>
 
         {activeMode === "onboarding" ? (
-          <div className="card lead-onboard-preview">
+          <div className="lead-onboard-preview">
             <div className="card-head">
               <h3>
                 {th ? "กำลังเตรียม Live Brief ชุดแรกสำหรับธุรกิจคุณ" : "Preparing your first Live Brief"}
@@ -946,7 +946,6 @@ export function LeadStudio({
             </div>
             <ul className="lead-preview-steps">
               <li>
-                <span className="lead-step-dot" aria-hidden="true" />
                 <span>
                   {th
                     ? "สรุปประเด็นสำคัญประจำวัน (Today's Top Priority)"
@@ -954,7 +953,6 @@ export function LeadStudio({
                 </span>
               </li>
               <li>
-                <span className="lead-step-dot" aria-hidden="true" />
                 <span>
                   {th
                     ? "กราฟสัญญาณตลาด vs คู่แข่ง และข่าวคัดกรอง 7 วัน"
@@ -962,7 +960,6 @@ export function LeadStudio({
                 </span>
               </li>
               <li>
-                <span className="lead-step-dot" aria-hidden="true" />
                 <span>
                   {th
                     ? "คำแนะนำเชิงกลยุทธ์ พร้อมรายการ To-do และ Quick Links"
@@ -975,9 +972,9 @@ export function LeadStudio({
 
         {brief ? (
           <>
-            <article className="card lead-hero">
+            <article className="lead-hero">
               <div className="cluster cluster-between">
-                <span className="pill pill-new">
+                <span className="lead-edition">
                   {brief.scanReceipt?.runMode === "baseline"
                     ? th
                       ? "ภาพรวมครั้งแรก"
@@ -1000,24 +997,36 @@ export function LeadStudio({
               <h3>{brief.heroHighlight.headline}</h3>
               <p>{brief.heroHighlight.summary}</p>
               {receipt && (
-                <p className="chart-note">
-                  {MONITOR_SOURCES.map(
-                    (source) => `${source} · ${sourceStatusLabels[receipt.sources[source]][lang]}`,
-                  ).join(" / ")}
-                  {" · "}
-                  {th ? `เก็บไว้ ${receipt.kept} รายการ` : `${receipt.kept} kept`}
-                  {!!receipt.previouslyCovered &&
-                    (th
-                      ? ` · เคยรายงานแล้ว ${receipt.previouslyCovered} รายการ`
-                      : ` · ${receipt.previouslyCovered} already covered`)}
-                  {!!receipt.filteredOut &&
-                    (th
-                      ? ` · กรองออก ${receipt.filteredOut} รายการ`
-                      : ` · ${receipt.filteredOut} filtered out`)}
-                </p>
+                <div className="lead-receipt">
+                  <dl className="lead-receipt-sources">
+                    {MONITOR_SOURCES.map((source) => (
+                      <div key={source}>
+                        <dt>{source}</dt>
+                        <dd>{sourceStatusLabels[receipt.sources[source]][lang]}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                  <ul className="lead-receipt-counts">
+                    <li>{th ? `เก็บไว้ ${receipt.kept} รายการ` : `${receipt.kept} kept`}</li>
+                    {!!receipt.previouslyCovered && (
+                      <li>
+                        {th
+                          ? `เคยรายงานแล้ว ${receipt.previouslyCovered} รายการ`
+                          : `${receipt.previouslyCovered} already covered`}
+                      </li>
+                    )}
+                    {!!receipt.filteredOut && (
+                      <li>
+                        {th
+                          ? `กรองออก ${receipt.filteredOut} รายการ`
+                          : `${receipt.filteredOut} filtered out`}
+                      </li>
+                    )}
+                  </ul>
+                </div>
               )}
               {!!brief.evidenceGaps?.length && (
-                <details className="card compact-disclosure">
+                <details className="compact-disclosure lead-evidence">
                   <summary>
                     {th
                       ? `ช่องว่างหลักฐาน ${brief.evidenceGaps.length} รายการ`
@@ -1039,7 +1048,7 @@ export function LeadStudio({
                   disabled={busy}
                   onClick={() => void sendChat(brief.heroHighlight.followUpPrompt)}
                 >
-                  {th ? "ถาม Raily เจาะลึก →" : "Ask Raily to dig deeper →"}
+                  {th ? "ถาม Raily เจาะลึก" : "Ask Raily to dig deeper"}
                 </button>
                 {brief.heroHighlight.sourceUrl ? (
                   <a
@@ -1054,210 +1063,223 @@ export function LeadStudio({
               </div>
             </article>
 
-            <details className="card compact-disclosure lead-pulse" open>
-              <summary>{th ? "ดูกราฟและข่าวที่เกี่ยวข้อง" : "View trend and related news"}</summary>
-              <div className="card-head">
-                <h3>{th ? "สัญญาณตลาดและคู่แข่ง" : "Market and competitor signals"}</h3>
-                <div className="cluster cluster-md">
-                  <span className="lead-legend-item">
-                    <span className="lead-swatch-market" aria-hidden="true" />
-                    <span>{th ? "ตลาด" : "Market"}</span>
-                  </span>
-                  <span className="lead-legend-item">
-                    <span className="lead-swatch-comp" aria-hidden="true" />
-                    <span>{th ? "คู่แข่ง" : "Competitor"}</span>
-                  </span>
-                </div>
-              </div>
-              {trend.length > 0 ? (
-                <div className="lead-pulse-wrap">
-                  <svg
-                    className="lead-pulse-svg"
-                    viewBox={`0 0 ${SVG_W} ${SVG_H}`}
-                    role="img"
-                    aria-label={
-                      th ? "กราฟความเคลื่อนไหวตลาดและคู่แข่ง" : "Market and competitor trend chart"
-                    }
-                  >
-                    <line className="lead-grid-line" x1="36" y1="16" x2={SVG_W - 18} y2="16" />
-                    <line className="lead-grid-line" x1="36" y1="62" x2={SVG_W - 18} y2="62" />
-                    <line className="lead-grid-line" x1="36" y1="108" x2={SVG_W - 18} y2="108" />
-                    <text className="lead-axis-y" x="4" y="20">
-                      {chart.sharedMax}
-                    </text>
-                    <text className="lead-axis-y" x="4" y="66">
-                      {chart.midVal}
-                    </text>
-                    <text className="lead-axis-y" x="4" y="112">
-                      0
-                    </text>
-                    <polygon className="lead-area-market" points={chart.marketArea} />
-                    <polyline className="lead-line-market" points={chart.marketPoints} />
-                    <polyline className="lead-line-comp" points={chart.compPoints} />
-                    {chart.lastMarket ? (
-                      <circle
-                        className="lead-dot-market"
-                        cx={chart.lastMarket.x}
-                        cy={chart.lastMarket.y}
-                        r="3.5"
-                      />
-                    ) : null}
-                    {chart.lastComp ? (
-                      <circle
-                        className="lead-dot-comp"
-                        cx={chart.lastComp.x}
-                        cy={chart.lastComp.y}
-                        r="3.5"
-                      />
-                    ) : null}
-                  </svg>
-                  <div className="lead-pulse-axis">
-                    {trend.map((pt) => (
-                      <span key={pt.label}>{pt.label}</span>
-                    ))}
+            <div className="lead-workbench">
+              <details className="compact-disclosure lead-pulse" open>
+                <summary>{th ? "ดูกราฟและข่าวที่เกี่ยวข้อง" : "View trend and related news"}</summary>
+                <div className="card-head">
+                  <h3>{th ? "สัญญาณตลาดและคู่แข่ง" : "Market and competitor signals"}</h3>
+                  <div className="cluster cluster-md">
+                    <span className="lead-legend-item">
+                      <span className="lead-swatch-market" aria-hidden="true" />
+                      <span>{th ? "ตลาด" : "Market"}</span>
+                    </span>
+                    <span className="lead-legend-item">
+                      <span className="lead-swatch-comp" aria-hidden="true" />
+                      <span>{th ? "คู่แข่ง" : "Competitor"}</span>
+                    </span>
                   </div>
                 </div>
-              ) : null}
-              <h4 className="lead-subhead">
-                {th ? "ไฮไลต์ข่าวที่เกี่ยวกับธุรกิจ" : "Curated Business & Competitor News"}
-              </h4>
-              <ul className="lead-news-list">
-                {brief.newsHighlights.slice(0, 3).map((item) => (
-                  <li key={item.id} className="lead-news-item">
-                    <div className="lead-news-meta">
-                      <span
-                        className={
-                          item.category === "competitor"
-                            ? "pill lead-pill-accent"
-                            : "pill pill-gray"
-                        }
-                      >
-                        {item.category === "competitor"
-                          ? th
-                            ? "คู่แข่ง"
-                            : "Competitor"
-                          : th
-                            ? "ตลาด"
-                            : "Market"}
-                      </span>
-                      <span className="chart-note lead-num">
-                        {item.sourceLabel}
-                        {item.deltaTag === "UPDATED" && (th ? " · มีข้อมูลเปลี่ยนแปลง" : " · Updated")}
-                        {item.publishedAt ? ` · ${item.publishedAt}` : ""}
-                      </span>
+                {trend.length > 0 ? (
+                  <div className="lead-pulse-wrap">
+                    <svg
+                      className="lead-pulse-svg"
+                      viewBox={`0 0 ${SVG_W} ${SVG_H}`}
+                      role="img"
+                      aria-label={
+                        th ? "กราฟความเคลื่อนไหวตลาดและคู่แข่ง" : "Market and competitor trend chart"
+                      }
+                    >
+                      <line className="lead-grid-line" x1="36" y1="16" x2={SVG_W - 18} y2="16" />
+                      <line className="lead-grid-line" x1="36" y1="62" x2={SVG_W - 18} y2="62" />
+                      <line className="lead-grid-line" x1="36" y1="108" x2={SVG_W - 18} y2="108" />
+                      <text className="lead-axis-y" x="4" y="20">
+                        {chart.sharedMax}
+                      </text>
+                      <text className="lead-axis-y" x="4" y="66">
+                        {chart.midVal}
+                      </text>
+                      <text className="lead-axis-y" x="4" y="112">
+                        0
+                      </text>
+                      <polygon className="lead-area-market" points={chart.marketArea} />
+                      <polyline className="lead-line-market" points={chart.marketPoints} />
+                      <polyline className="lead-line-comp" points={chart.compPoints} />
+                      {chart.lastMarket ? (
+                        <circle
+                          className="lead-dot-market"
+                          cx={chart.lastMarket.x}
+                          cy={chart.lastMarket.y}
+                          r="3.5"
+                        />
+                      ) : null}
+                      {chart.lastComp ? (
+                        <circle
+                          className="lead-dot-comp"
+                          cx={chart.lastComp.x}
+                          cy={chart.lastComp.y}
+                          r="3.5"
+                        />
+                      ) : null}
+                    </svg>
+                    <div className="lead-pulse-axis">
+                      {trend.map((pt) => (
+                        <span key={pt.label}>{pt.label}</span>
+                      ))}
                     </div>
-                    <strong>{item.title}</strong>
-                    <p className="chart-note chart-note-wrap">{item.summary}</p>
-                    <div className="action-row">
-                      <a
-                        href={item.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="btn btn-ghost btn-sm"
-                      >
-                        {th ? "เปิดข่าว" : "Open"}
-                      </a>
-                      <button
-                        type="button"
-                        className="btn btn-ghost btn-sm"
-                        disabled={busy}
-                        onClick={() =>
-                          void sendChat(
-                            th
-                              ? `ช่วยสรุปผลกระทบจากข่าว "${item.title}" ต่อธุรกิจของเราหน่อย`
-                              : `How does "${item.title}" affect our business?`,
-                          )
-                        }
-                      >
-                        {th ? "ถาม Raily" : "Ask Raily"}
-                      </button>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </details>
+                    <ul
+                      className="visually-hidden"
+                      aria-label={th ? "ข้อมูลกราฟรายวัน" : "Daily chart data"}
+                    >
+                      {trend.map((point) => (
+                        <li key={point.label}>
+                          {point.label}: {th ? "ตลาด" : "Market"} {point.marketSignals},{" "}
+                          {th ? "คู่แข่ง" : "Competitor"} {point.competitorSignals}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : null}
+                <h4 className="lead-subhead">
+                  {th ? "ไฮไลต์ข่าวที่เกี่ยวกับธุรกิจ" : "Curated Business & Competitor News"}
+                </h4>
+                <ul className="lead-news-list">
+                  {brief.newsHighlights.slice(0, 3).map((item) => (
+                    <li key={item.id} className="lead-news-item">
+                      <div className="lead-news-meta">
+                        <span
+                          className={
+                            item.category === "competitor"
+                              ? "pill lead-pill-accent"
+                              : "pill pill-gray"
+                          }
+                        >
+                          {item.category === "competitor"
+                            ? th
+                              ? "คู่แข่ง"
+                              : "Competitor"
+                            : th
+                              ? "ตลาด"
+                              : "Market"}
+                        </span>
+                        <span className="chart-note lead-num">
+                          {item.sourceLabel}
+                          {item.deltaTag === "UPDATED" && (th ? " · มีข้อมูลเปลี่ยนแปลง" : " · Updated")}
+                          {item.publishedAt ? ` · ${item.publishedAt}` : ""}
+                        </span>
+                      </div>
+                      <strong>{item.title}</strong>
+                      <p className="chart-note chart-note-wrap">{item.summary}</p>
+                      <div className="action-row">
+                        <a
+                          href={item.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="btn btn-ghost btn-sm"
+                        >
+                          {th ? "เปิดข่าว" : "Open"}
+                        </a>
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm"
+                          disabled={busy}
+                          onClick={() =>
+                            void sendChat(
+                              th
+                                ? `ช่วยสรุปผลกระทบจากข่าว "${item.title}" ต่อธุรกิจของเราหน่อย`
+                                : `How does "${item.title}" affect our business?`,
+                            )
+                          }
+                        >
+                          {th ? "ถาม Raily" : "Ask Raily"}
+                        </button>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </details>
 
-            <div className="card lead-actions-card">
-              <div className="card-head">
-                <h3>{th ? "สิ่งที่ควรทำต่อ" : "What to do next"}</h3>
-              </div>
-              <h4 className="lead-subhead">{th ? "รายการงาน" : "To-dos"}</h4>
-              <ul className="lead-todo-list">
-                {todos.length === 0 ? (
-                  <li className="empty">
-                    {th
-                      ? "ยังไม่มีรายการงาน — สั่ง Raily เพิ่มให้ได้ทันที"
-                      : "No To-dos yet — ask Raily to add some."}
-                  </li>
-                ) : (
-                  todos.map((todo) => {
-                    const pBadge = PRIORITY_COPY[todo.priority];
-                    return (
-                      <li
-                        key={todo.id}
-                        className={
-                          todo.status === "done" ? "lead-todo-item is-done" : "lead-todo-item"
-                        }
-                      >
-                        <div className="lead-todo-body">
-                          <div className="cluster cluster-sm">
-                            <span className={pBadge.pill}>{th ? pBadge.th : pBadge.en}</span>
-                            <strong>{todo.title}</strong>
+              <section className="lead-actions-card" aria-labelledby="lead-actions-title">
+                <div className="card-head">
+                  <h3 id="lead-actions-title">{th ? "สิ่งที่ควรทำต่อ" : "What to do next"}</h3>
+                </div>
+                <h4 className="lead-subhead">{th ? "รายการงาน" : "To-dos"}</h4>
+                <ul className="lead-todo-list">
+                  {todos.length === 0 ? (
+                    <li className="empty">
+                      {th
+                        ? "ยังไม่มีรายการงาน — สั่ง Raily เพิ่มให้ได้ทันที"
+                        : "No To-dos yet — ask Raily to add some."}
+                    </li>
+                  ) : (
+                    todos.map((todo) => {
+                      const pBadge = PRIORITY_COPY[todo.priority];
+                      return (
+                        <li
+                          key={todo.id}
+                          className={
+                            todo.status === "done" ? "lead-todo-item is-done" : "lead-todo-item"
+                          }
+                        >
+                          <div className="lead-todo-body">
+                            <div className="cluster cluster-sm">
+                              <span className={pBadge.pill}>{th ? pBadge.th : pBadge.en}</span>
+                              <strong>{todo.title}</strong>
+                            </div>
+                            {todo.rationale ? (
+                              <p className="chart-note chart-note-wrap">{todo.rationale}</p>
+                            ) : null}
+                            <EvidenceLinks urls={todo.evidenceUrls} lang={lang} />
                           </div>
-                          {todo.rationale ? (
-                            <p className="chart-note chart-note-wrap">{todo.rationale}</p>
-                          ) : null}
-                          <EvidenceLinks urls={todo.evidenceUrls} lang={lang} />
-                        </div>
-                        <div className="action-row">
-                          {todo.status !== "done" ? (
-                            <button
-                              type="button"
-                              className="btn btn-primary btn-sm"
-                              onClick={() => void toggleTodo(todo.id, "done")}
-                            >
-                              {th ? "เสร็จแล้ว" : "Done"}
-                            </button>
-                          ) : (
-                            <button
-                              type="button"
-                              className="btn btn-ghost btn-sm"
-                              onClick={() => void toggleTodo(todo.id, "pending")}
-                            >
-                              {th ? "ทำต่อ" : "Reopen"}
-                            </button>
-                          )}
-                          {todo.status !== "dismissed" ? (
-                            <button
-                              type="button"
-                              className="btn btn-ghost btn-sm"
-                              onClick={() => void toggleTodo(todo.id, "dismissed")}
-                            >
-                              {th ? "ข้าม" : "Skip"}
-                            </button>
-                          ) : null}
+                          <div className="action-row">
+                            {todo.status !== "done" ? (
+                              <button
+                                type="button"
+                                className="btn btn-primary btn-sm"
+                                onClick={() => void toggleTodo(todo.id, "done")}
+                              >
+                                {th ? "เสร็จแล้ว" : "Done"}
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                className="btn btn-ghost btn-sm"
+                                onClick={() => void toggleTodo(todo.id, "pending")}
+                              >
+                                {th ? "ทำต่อ" : "Reopen"}
+                              </button>
+                            )}
+                            {todo.status !== "dismissed" ? (
+                              <button
+                                type="button"
+                                className="btn btn-ghost btn-sm"
+                                onClick={() => void toggleTodo(todo.id, "dismissed")}
+                              >
+                                {th ? "ข้าม" : "Skip"}
+                              </button>
+                            ) : null}
+                          </div>
+                        </li>
+                      );
+                    })
+                  )}
+                </ul>
+                <h4 className="lead-subhead">{th ? "คำแนะนำจาก Raily" : "Raily suggestions"}</h4>
+                <ul className="lead-sug-list">
+                  {brief.suggestions.slice(0, 3).map((sug) => {
+                    const badge = HORIZON_COPY[sug.horizon];
+                    return (
+                      <li key={sug.id} className="lead-sug-item">
+                        <span className={badge.pill}>{th ? badge.th : badge.en}</span>
+                        <div className="lead-sug-copy">
+                          <strong>{sug.title}</strong>
+                          <p className="chart-note chart-note-wrap">{sug.rationale}</p>
+                          <EvidenceLinks urls={sug.relatedUrls} lang={lang} />
                         </div>
                       </li>
                     );
-                  })
-                )}
-              </ul>
-              <h4 className="lead-subhead">{th ? "คำแนะนำจาก Raily" : "Raily suggestions"}</h4>
-              <ul className="lead-sug-list">
-                {brief.suggestions.slice(0, 3).map((sug) => {
-                  const badge = HORIZON_COPY[sug.horizon];
-                  return (
-                    <li key={sug.id} className="lead-sug-item">
-                      <span className={badge.pill}>{th ? badge.th : badge.en}</span>
-                      <div className="lead-sug-copy">
-                        <strong>{sug.title}</strong>
-                        <p className="chart-note chart-note-wrap">{sug.rationale}</p>
-                        <EvidenceLinks urls={sug.relatedUrls} lang={lang} />
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
+                  })}
+                </ul>
+              </section>
             </div>
           </>
         ) : null}

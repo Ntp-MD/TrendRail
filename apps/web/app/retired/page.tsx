@@ -15,11 +15,11 @@ export async function generateMetadata() {
 export default async function RetiredPage() {
   const lang = await getLang();
   return (
-    <main className="notice-shell">
+    <main className="notice-shell route-retired">
       <Link className="notice-brand" href="https://trendrail.vercel.app">
         <BrandLogo />
       </Link>
-      <section className="card notice-card">
+      <section className="notice-document" aria-labelledby="retired-title">
         <header className="notice-heading">
           <span className="notice-icon" aria-hidden="true">
             <svg
@@ -35,24 +35,17 @@ export default async function RetiredPage() {
               <path d="M9 13h6" />
             </svg>
           </span>
-          <h1 className="notice-title">{tr(lang, "หน้า public summary แบบเดิมปิดให้บริการแล้ว")}</h1>
+          <h1 className="notice-title" id="retired-title">
+            {tr(lang, "หน้า public summary แบบเดิมปิดให้บริการแล้ว")}
+          </h1>
         </header>
         <p className="notice-copy">
-          {tr(
-            lang,
-            "ลิงก์สรุปสำหรับลูกค้าตอนนี้เป็นลิงก์เฉพาะรายจาก workspace ใน TrendRail prod — สร้างได้ที่",
-          )}{" "}
+          {tr(lang, "ลิงก์สรุปสำหรับลูกค้าตอนนี้เป็นลิงก์เฉพาะรายจาก workspace ใน TrendRail prod — สร้างได้ที่")}{" "}
           <b>Settings → Client share links</b>{" "}
-          {tr(
-            lang,
-            "โดยเลือกคีย์เวิร์ด กำหนดอายุ 3–30 วัน เปิด/ปิดการดาวน์โหลด CSV และยกเลิกได้ทุกเมื่อ",
-          )}
+          {tr(lang, "โดยเลือกคีย์เวิร์ด กำหนดอายุ 3–30 วัน เปิด/ปิดการดาวน์โหลด CSV และยกเลิกได้ทุกเมื่อ")}
         </p>
         <p className="notice-copy">
-          {tr(
-            lang,
-            "ถ้าคุณเป็นลูกค้า กรุณาขอลิงก์ใหม่จากเจ้าของ workspace — ลิงก์เดิมใช้เปิดไม่ได้แล้ว",
-          )}
+          {tr(lang, "ถ้าคุณเป็นลูกค้า กรุณาขอลิงก์ใหม่จากเจ้าของ workspace — ลิงก์เดิมใช้เปิดไม่ได้แล้ว")}
         </p>
         <div className="notice-actions">
           <a className="btn btn-primary" href="https://trendrail.vercel.app">

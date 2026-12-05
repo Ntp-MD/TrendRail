@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { acknowledgeCookieNotice } from "@/app/cookie-notice-actions";
 import { useT } from "@/components/i18n/language-provider";
@@ -12,32 +11,24 @@ import { COOKIE_NOTICE_COOKIE, COOKIE_NOTICE_VALUE } from "@/lib/cookie-notice";
  * paint. Reading localStorage in an effect used to mount it after layout and shift
  * the page (a measured CLS source on /login).
  */
-export function CookieNotice({
-  variant = "bar",
-  initialVisible = false,
-}: {
-  variant?: "bar" | "brand";
-  initialVisible?: boolean;
-}) {
+export function CookieNotice({ initialVisible = false }: { initialVisible?: boolean }) {
   const t = useT();
-  const pathname = usePathname();
   const [visible, setVisible] = useState(initialVisible);
 
   if (!visible) return null;
 
   function acknowledge() {
-    localStorage.setItem(COOKIE_NOTICE_COOKIE, COOKIE_NOTICE_VALUE);
     void acknowledgeCookieNotice();
     setVisible(false);
+    try {
+      localStorage.setItem(COOKIE_NOTICE_COOKIE, COOKIE_NOTICE_VALUE);
+    } catch {
+      // The server cookie persists acknowledgement if browser storage is unavailable.
+    }
   }
 
-  const isBrand = variant === "brand";
-  const className = isBrand
-    ? "cookie-brand"
-    : `cookie-notice${pathname === "/login" ? " cookie-notice-login" : ""}`;
-
   return (
-    <section className={className} aria-label={t("ประกาศการใช้คุกกี้")}>
+    <section className="cookie-notice" aria-label={t("ประกาศการใช้คุกกี้")}>
       <div className="cookie-head">
         <span className="cookie-icon" aria-hidden="true">
           <svg

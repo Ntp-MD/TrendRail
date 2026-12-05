@@ -656,7 +656,12 @@ test("LeadStudio renders TH/EN onboarding & ready states cleanly with zero inlin
       assert.match(html, /href="https:\/\/example\.org\/notice"/);
       assert.match(html, /Chat 3\/150/);
       assert.match(html, /Monitor 4\/60/);
-      assert.match(html, lang === "th" ? /Google News · พบรายการ/ : /Google News · found items/);
+      assert.match(
+        html,
+        lang === "th"
+          ? /<dt>Google News<\/dt><dd>พบรายการ<\/dd>/
+          : /<dt>Google News<\/dt><dd>found items<\/dd>/,
+      );
       assert.match(html, lang === "th" ? /คัดลอกคำตอบ/ : /Copy reply/);
       assert.match(html, /aria-label="(คัดลอกคำตอบ Raily|Copy Raily reply)"/);
       assert.match(html, lang === "th" ? /ถามต่อ/ : /Follow up/);

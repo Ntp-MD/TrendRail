@@ -34,18 +34,10 @@ export default async function EditItemPage({
   const savedOn = (item.created_at ?? "").slice(0, 10) || "—";
 
   return (
-    <section className="page active">
-      <div className="card item-edit-card item-detail-editor">
-        <div className="card-head">
-          <div className="item-edit-title">
-            <h3>
-              <T th={editable ? "แก้ไขรายการ" : "ดูรายการ"} />
-            </h3>
-            <span className="chart-note">
-              {sourceLabel(item.source)}
-              {item.keyword ? ` · ${item.keyword}` : ""}
-            </span>
-          </div>
+    <section className="page active" id="page-item-edit" aria-labelledby="item-detail-title">
+      <div className="item-edit-card item-detail-editor">
+        <header className="item-edit-header">
+          <h2 id="item-detail-title">{item.title}</h2>
           <div className="item-edit-head-actions">
             <a
               className="btn btn-ghost btn-sm"
@@ -59,50 +51,27 @@ export default async function EditItemPage({
               <T th="กลับไปรายการ" />
             </Link>
           </div>
-        </div>
-        <div className="metric-grid">
-          <div className="m">
-            <span>Reach</span>
-            <b>{reach.toLocaleString("en-US")}</b>
-          </div>
-          <Link
-            className="m metric-link"
-            href={`/live/items?source=${encodeURIComponent(item.source)}`}
-          >
-            <span>
-              <T th="แหล่งข่าว" /> <i aria-hidden="true">↗</i>
-            </span>
-            <b>{sourceLabel(item.source)}</b>
-          </Link>
-          {item.keyword ? (
-            <Link
-              className="m metric-link"
-              href={`/live/items?keyword=${encodeURIComponent(item.keyword)}`}
-            >
-              <span>
-                <T th="คีย์เวิร์ด" /> <i aria-hidden="true">↗</i>
-              </span>
-              <b>{item.keyword}</b>
-            </Link>
-          ) : null}
-          <div className="m">
-            <span>
-              <T th="บันทึกเมื่อ" />
-            </span>
-            <b>{savedOn}</b>
-          </div>
-        </div>
+        </header>
         <form
           action={editable ? updateItem.bind(null, id, view) : undefined}
           className="item-form item-edit-form"
+          aria-label={editable ? undefined : item.title}
         >
-          <div className="form-grid">
+          <div className="item-edit-main">
             <label className="form-field">
               <span className="form-label">
                 <T th="หัวข้อ" />
               </span>
               <input name="title" readOnly={!editable} defaultValue={item.title} required />
             </label>
+            <label className="form-field form-field-wide">
+              <span className="form-label">
+                <T th="เนื้อหา" />
+              </span>
+              <textarea name="body" readOnly={!editable} defaultValue={item.body} rows={8} />
+            </label>
+          </div>
+          <div className="form-grid item-edit-fields">
             <label className="form-field">
               <span className="form-label">
                 <T th="คีย์เวิร์ด" />
@@ -129,12 +98,6 @@ export default async function EditItemPage({
               />
             </label>
           </div>
-          <label className="form-field form-field-wide">
-            <span className="form-label">
-              <T th="เนื้อหา" />
-            </span>
-            <textarea name="body" readOnly={!editable} defaultValue={item.body} rows={6} />
-          </label>
           <div className="item-edit-actions">
             {editable && (
               <SubmitButton className="btn btn-primary" pendingTh="กำลังบันทึก…">
@@ -146,6 +109,45 @@ export default async function EditItemPage({
             </Link>
           </div>
         </form>
+        <aside className="item-edit-facts" aria-labelledby="item-edit-facts-title">
+          <h3 id="item-edit-facts-title">
+            <T th="รายละเอียด" />
+          </h3>
+          <dl>
+            <div>
+              <dt>Reach</dt>
+              <dd className="item-edit-reach">{reach.toLocaleString("en-US")}</dd>
+            </div>
+            <div>
+              <dt>
+                <T th="แหล่งข่าว" />
+              </dt>
+              <dd>
+                <Link href={`/live/items?source=${encodeURIComponent(item.source)}`}>
+                  {sourceLabel(item.source)}
+                </Link>
+              </dd>
+            </div>
+            {item.keyword ? (
+              <div>
+                <dt>
+                  <T th="คีย์เวิร์ด" />
+                </dt>
+                <dd>
+                  <Link href={`/live/items?keyword=${encodeURIComponent(item.keyword)}`}>
+                    {item.keyword}
+                  </Link>
+                </dd>
+              </div>
+            ) : null}
+            <div>
+              <dt>
+                <T th="บันทึกเมื่อ" />
+              </dt>
+              <dd>{savedOn === "—" ? savedOn : <time dateTime={savedOn}>{savedOn}</time>}</dd>
+            </div>
+          </dl>
+        </aside>
       </div>
     </section>
   );

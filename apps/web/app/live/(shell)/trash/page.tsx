@@ -24,7 +24,8 @@ export default async function TrashPage({
 }) {
   const sp = await searchParams;
   const lang = await getLang();
-  const page = Math.max(1, Number(sp.page) || 1);
+  const requestedPage = Number(sp.page);
+  const page = Number.isSafeInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1;
   const writable = isWritable();
   const [data, workspaceContext] = await Promise.all([
     queryItems({ state: "trash", page, pageSize: PAGE_SIZE }),
@@ -34,36 +35,29 @@ export default async function TrashPage({
   const canManage = caps.manageItems || (writable && !workspaceContext.enabled);
   return (
     <section className="page active" id="page-trash">
-      <h2 className="visually-hidden">Trash</h2>
-      <SourceMix
-        title={lang === "th" ? "รายการในถังขยะที่แสดง" : "Deleted items on this page"}
-        counts={sourcesOnPage(data.items)}
-        lang={lang}
-      />
-      <div className="card table-panel">
-        <header className="library-toolbar card-head">
-          <h3>
+      <h2 className="visually-hidden">{tr(lang, "ถังขยะ")}</h2>
+      <section className="recovery-ledger" aria-labelledby="recovery-title">
+        <header className="recovery-head">
+          <h3 id="recovery-title">
             {trTemplate(lang, "{count} รายการ", {
-              count: data.total.toLocaleString("en-US"),
+              count: data.total.toLocaleString(lang),
             })}
           </h3>
-          <span className="chart-note">Restore or delete permanently</span>
+          <p className="chart-note">{tr(lang, "รายการที่ลบชั่วคราว สามารถกู้คืนได้ภายใน 7 วัน")}</p>
         </header>
         <div className="tbl-scroll tbl-tall">
           {data.items.length ? (
             <ItemRows
               items={data.items}
               lang={lang}
+              lifecycleDate="deleted_at"
               actions={
                 canManage
                   ? (item) => (
                       <div className="row-actions">
                         <form action={restoreItem.bind(null, item.id!)}>
-                          <SubmitButton
-                            className="mini-btn"
-                            pendingTh="กำลังดำเนินการ…"
-                          >
-                            Restore
+                          <SubmitButton className="mini-btn" pendingTh="กำลังดำเนินการ…">
+                            {tr(lang, "กู้คืน")}
                           </SubmitButton>
                         </form>
                         <ConfirmForm
@@ -73,7 +67,7 @@ export default async function TrashPage({
                           confirmLabel={tr(lang, "ลบถาวร")}
                         >
                           <button className="mini-btn danger" type="submit">
-                            Delete forever
+                            {tr(lang, "ลบถาวร")}
                           </button>
                         </ConfirmForm>
                       </div>
@@ -82,25 +76,44 @@ export default async function TrashPage({
               }
             />
           ) : (
-            <div className="empty">Trash is empty.</div>
+            <div className="empty">
+              <p>{lang === "th" ? "ไม่มีรายการในถังขยะหน้านี้" : "No deleted items on this page."}</p>
+              <Link className="btn btn-ghost btn-sm" href="/live/items">
+                {tr(lang, "รายการทั้งหมด")}
+              </Link>
+            </div>
           )}
         </div>
         {data.pages > 1 ? (
           <div className="pager">
-            <span>
-              Page {data.page} / {data.pages} · {PAGE_SIZE} items
+            <span className="recovery-page-count">
+              <span>
+                {tr(lang, "หน้า")} {data.page} / {data.pages}
+              </span>
+              {trTemplate(lang, "{count} รายการ", {
+                count: data.items.length.toLocaleString(lang),
+              })}
             </span>
             <div className="pager-btns">
               {data.page > 1 ? (
-                <Link href={`/live/trash?page=${data.page - 1}`}>← Previous</Link>
+                <Link className="btn btn-ghost btn-sm" href={`/live/trash?page=${data.page - 1}`}>
+                  {tr(lang, "ก่อนหน้า")}
+                </Link>
               ) : null}
               {data.page < data.pages ? (
-                <Link href={`/live/trash?page=${data.page + 1}`}>Next →</Link>
+                <Link className="btn btn-ghost btn-sm" href={`/live/trash?page=${data.page + 1}`}>
+                  {tr(lang, "ถัดไป")}
+                </Link>
               ) : null}
             </div>
           </div>
         ) : null}
-      </div>
+      </section>
+      <SourceMix
+        title={lang === "th" ? "รายการในถังขยะที่แสดง" : "Deleted items on this page"}
+        counts={sourcesOnPage(data.items)}
+        lang={lang}
+      />
     </section>
   );
 }

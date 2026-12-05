@@ -8,11 +8,14 @@ export const metadata = {
 
 export default function NotFound() {
   return (
-    <main className="notice-shell">
+    <main className="notice-shell route-not-found">
       <Link className="notice-brand" href="/">
         <BrandLogo />
       </Link>
-      <section className="card notice-card">
+      <section className="notice-document" aria-labelledby="not-found-title">
+        <span className="notice-code" aria-hidden="true">
+          404
+        </span>
         <header className="notice-heading">
           <span className="notice-icon" aria-hidden="true">
             <svg
@@ -27,8 +30,9 @@ export default function NotFound() {
               <path d="m15.5 8.5-2 5-5 2 2-5z" />
             </svg>
           </span>
-          <span className="notice-eyebrow">404 · Page not found</span>
-          <h1 className="notice-title">This page doesn&rsquo;t exist</h1>
+          <h1 className="notice-title" id="not-found-title">
+            This page doesn&rsquo;t exist
+          </h1>
         </header>
         <p className="notice-copy">
           The link may be old or mistyped. Open the dashboard, or head back to the public home page.

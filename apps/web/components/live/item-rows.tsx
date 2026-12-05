@@ -20,6 +20,7 @@ export function ItemRows({
   selectable = false,
   showDetails = false,
   lang = "en",
+  lifecycleDate,
 }: {
   items: Item[];
   withSignal?: boolean;
@@ -29,6 +30,7 @@ export function ItemRows({
   selectable?: boolean;
   showDetails?: boolean;
   lang?: Lang;
+  lifecycleDate?: "archived_at" | "deleted_at";
 }) {
   const bands = items.map((item) => scoreBand(Number(item.score) || 0));
   // Signal is an exception marker: the steady band is the default and stays unlabelled.
@@ -39,6 +41,14 @@ export function ItemRows({
     dateStyle: "medium",
     timeZone: "Asia/Bangkok",
   });
+  const lifecycleLabel =
+    lifecycleDate === "deleted_at"
+      ? lang === "th"
+        ? "ลบเมื่อ"
+        : "Deleted"
+      : lang === "th"
+        ? "เก็บเข้าคลังเมื่อ"
+        : "Archived";
   function itemDate(value: string) {
     const timestamp = Date.parse(value);
     return Number.isFinite(timestamp) ? (
@@ -123,7 +133,18 @@ export function ItemRows({
                     {item.author && <span className="row-channel">{item.author}</span>}
                     {/* Reach is hidden as its own column on phones; repeat it under the title. */}
                     <span className="row-metric-inline">{formatScore(item)}</span>
+                    {showSignal && band.cls !== "steady" && (
+                      <span className={`row-signal-inline pill ${band.cls}`}>
+                        {tr(lang, band.label)}
+                      </span>
+                    )}
                   </div>
+                  {lifecycleDate && item[lifecycleDate] && (
+                    <p className="row-lifecycle">
+                      <span>{lifecycleLabel}</span>
+                      {itemDate(item[lifecycleDate])}
+                    </p>
+                  )}
                   {showDetails && (
                     <details className="item-details">
                       <summary>
@@ -158,7 +179,7 @@ export function ItemRows({
                     target="_blank"
                     rel="noopener noreferrer"
                   >
-                    {tr(lang, "เปิด →")}
+                    {lang === "th" ? "เปิดต้นฉบับ" : "Open original"}
                   </a>
                 </td>
                 {actions && <td className="col-actions">{actions(item)}</td>}

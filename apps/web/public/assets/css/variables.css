@@ -38,6 +38,7 @@
     --secondary: #E9EEF5;
     --line: #DBE0E8;
     --line-strong: #D2D8E1;
+    --control-line: #7A8799;
     --ink: #0D1420;
     --sub: #4B5465;
     --faint: #535C6D;
@@ -80,6 +81,11 @@
     --auth-panel-accent: #7EB1FF;
     --auth-panel-live: #56D298;
     --auth-panel-border: rgb(241 246 252 / 0.14);
+    --white-overlay-14: rgb(255 255 255 / 0.14);
+    --white-overlay-18: rgb(255 255 255 / 0.18);
+    --white-overlay-24: rgb(255 255 255 / 0.24);
+    --white-overlay-40: rgb(255 255 255 / 0.4);
+    --print-paper: #FFFFFF;
     --topbar-bg: rgb(244 247 250 / 0.86);
     --backdrop-dim: rgb(13 20 32 / 0.45);
     --bg: var(--canvas);
@@ -166,6 +172,7 @@
     --secondary: #1E232D;
     --line: #262B36;
     --line-strong: #2D333E;
+    --control-line: #68778A;
     --ink: #EBEFF4;
     --sub: #9BA5B5;
     --faint: #8C97A8;

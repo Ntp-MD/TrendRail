@@ -298,7 +298,11 @@ export default async function SettingsPage({
         <div className="workspace-body">
           {showsAccount ? (
             <>
-              <div className="card account-card" id="account">
+              <section
+                className="card account-card settings-panel"
+                id="account"
+                aria-labelledby="settings-account-title"
+              >
                 <div className="card-head">
                   <div className="card-head-title">
                     <span className="card-icon" aria-hidden="true">
@@ -314,7 +318,7 @@ export default async function SettingsPage({
                       </svg>
                     </span>
                     <div className="card-title-copy">
-                      <h3>
+                      <h3 id="settings-account-title">
                         <T th="บัญชี" />
                       </h3>
                       <p className="card-sub">
@@ -331,26 +335,26 @@ export default async function SettingsPage({
                     </span>
                   ) : null}
                 </div>
-                <div className="account-grid">
+                <dl className="account-grid">
                   <div>
-                    <span className="account-label">
+                    <dt className="account-label">
                       <T th="ชื่อผู้ใช้" />
-                    </span>
-                    <div className="account-value">{accountName}</div>
+                    </dt>
+                    <dd className="account-value">{accountName}</dd>
                   </div>
                   <div>
-                    <span className="account-label">
+                    <dt className="account-label">
                       <T th="อีเมล" />
-                    </span>
-                    <div className="account-value">{accountEmail}</div>
+                    </dt>
+                    <dd className="account-value">{accountEmail}</dd>
                   </div>
                   <div>
-                    <span className="account-label">
+                    <dt className="account-label">
                       <T th="สิทธิ์เข้าถึง" />
-                    </span>
-                    <div className="account-value">{ownerLabel}</div>
+                    </dt>
+                    <dd className="account-value">{ownerLabel}</dd>
                   </div>
-                </div>
+                </dl>
                 <p className="account-note">
                   {systemOwner ? (
                     <T th="คุณเป็นเจ้าของพื้นที่ทำงานและข้อมูลทั้งหมด" />
@@ -358,9 +362,13 @@ export default async function SettingsPage({
                     <T th="สมาชิกที่ได้รับเชิญจะใช้พื้นที่ทำงานและข้อมูลนี้ร่วมกัน" />
                   )}
                 </p>
-              </div>
+              </section>
 
-              <div className="card" id="password">
+              <section
+                className="card settings-panel"
+                id="password"
+                aria-labelledby="settings-password-title"
+              >
                 <div className="card-head">
                   <div className="card-head-title">
                     <span className="card-icon" aria-hidden="true">
@@ -376,7 +384,7 @@ export default async function SettingsPage({
                       </svg>
                     </span>
                     <div className="card-title-copy">
-                      <h3>
+                      <h3 id="settings-password-title">
                         <T th="รหัสผ่านเข้าสู่ระบบ" />
                       </h3>
                       <p className="card-sub">
@@ -389,12 +397,12 @@ export default async function SettingsPage({
                   </span>
                 </div>
                 {sp.passwordSet ? (
-                  <p className="chart-note">
+                  <p className="notice notice-ok" role="status">
                     <T th="อัปเดตรหัสผ่านแล้ว" />
                   </p>
                 ) : null}
                 {sp.passwordError ? (
-                  <p className="chart-note">
+                  <p className="status err" role="alert">
                     {sp.passwordError === "confirm" ? (
                       <T th="รหัสผ่านทั้งสองช่องไม่ตรงกัน" />
                     ) : sp.passwordError === "length" ? (
@@ -409,7 +417,7 @@ export default async function SettingsPage({
                     <T th="การเปลี่ยนรหัสผ่านปิดใช้งานในโหมดอ่านอย่างเดียว" />
                   </p>
                 ) : null}
-                <form action={updateOwnPassword} className="workspace-form">
+                <form action={updateOwnPassword} className="workspace-form settings-password-form">
                   <label>
                     <T th="รหัสผ่านใหม่" />
                     <input
@@ -436,12 +444,12 @@ export default async function SettingsPage({
                     <T th="บันทึกรหัสผ่าน" />
                   </SubmitButton>
                 </form>
-              </div>
+              </section>
             </>
           ) : null}
 
           {section === "share" && !caps.manageShares ? (
-            <div className="card">
+            <div className="card settings-panel">
               <div className="empty">
                 <T th="คุณไม่มีสิทธิ์จัดการลิงก์แชร์ในพื้นที่ทำงานนี้" />
               </div>
@@ -469,7 +477,7 @@ export default async function SettingsPage({
           ) : null}
 
           {showsProfiles ? (
-            <div className="card">
+            <section className="card settings-panel" aria-labelledby="settings-profiles-title">
               <div className="card-head">
                 <div className="card-head-title">
                   <span className="card-icon" aria-hidden="true">
@@ -485,7 +493,7 @@ export default async function SettingsPage({
                     </svg>
                   </span>
                   <div className="card-title-copy">
-                    <h3>
+                    <h3 id="settings-profiles-title">
                       <T th="โปรไฟล์คำค้น" />
                     </h3>
                     <p className="card-sub">
@@ -493,27 +501,21 @@ export default async function SettingsPage({
                     </p>
                   </div>
                 </div>
-                <span className="chart-note">
-                  {trTemplate(lang, "บันทึกไว้ {count} โปรไฟล์", { count: String(profiles.length) })}
-                </span>
-              </div>
-              <div className="metric-grid">
-                <div className="m">
-                  <span>
-                    <T th="โปรไฟล์" />
+                <div className="settings-profile-totals">
+                  <span className="chart-note">
+                    {trTemplate(lang, "บันทึกไว้ {count} โปรไฟล์", {
+                      count: profiles.length.toLocaleString(lang),
+                    })}
                   </span>
-                  <b>{profiles.length.toLocaleString(lang)}</b>
+                  <Link href="/live/terms">
+                    <T th="คีย์เวิร์ดทั้งหมด" />{" "}
+                    <b>
+                      {profiles
+                        .reduce((sum, profile) => sum + (profile.keywords?.length ?? 0), 0)
+                        .toLocaleString(lang)}
+                    </b>
+                  </Link>
                 </div>
-                <Link className="m metric-link" href="/live/terms">
-                  <span>
-                    <T th="คีย์เวิร์ดทั้งหมด" /> <i aria-hidden="true">↗</i>
-                  </span>
-                  <b>
-                    {profiles
-                      .reduce((sum, profile) => sum + (profile.keywords?.length ?? 0), 0)
-                      .toLocaleString(lang)}
-                  </b>
-                </Link>
               </div>
               {profiles.length ? (
                 <div className="tbl-scroll">
@@ -570,19 +572,19 @@ export default async function SettingsPage({
                                 />
                               ) : null}
                               <ConfirmForm
-                                  action={deleteProfile.bind(null, profile.id!)}
-                                  hidden={!caps.manageSources}
-                                  title={tr(lang, "ลบโปรไฟล์")}
-                                  message={tr(
-                                    lang,
-                                    "การลบโปรไฟล์นี้จะลบคีย์เวิร์ดที่บันทึกไว้ทั้งหมดอย่างถาวรและกู้คืนไม่ได้",
-                                  )}
-                                  confirmLabel={tr(lang, "ลบ")}
-                                >
-                                  <button className="mini-btn danger" type="submit">
-                                    <T th="ลบ" />
-                                  </button>
-                                </ConfirmForm>
+                                action={deleteProfile.bind(null, profile.id!)}
+                                hidden={!caps.manageSources}
+                                title={tr(lang, "ลบโปรไฟล์")}
+                                message={tr(
+                                  lang,
+                                  "การลบโปรไฟล์นี้จะลบคีย์เวิร์ดที่บันทึกไว้ทั้งหมดอย่างถาวรและกู้คืนไม่ได้",
+                                )}
+                                confirmLabel={tr(lang, "ลบ")}
+                              >
+                                <button className="mini-btn danger" type="submit">
+                                  <T th="ลบ" />
+                                </button>
+                              </ConfirmForm>
                             </div>
                           </td>
                         </tr>
@@ -598,30 +600,20 @@ export default async function SettingsPage({
 
               <form
                 action={createProfile}
-                className="item-form"
+                className="item-form settings-inline-form"
                 hidden={!caps.manageSources}
               >
                 <label>
                   <T th="ชื่อโปรไฟล์" />
-                  <input
-                    name="name"
-                    placeholder={tr(lang, "เช่น ITOPPLUS")}
-                    required
-                  />
+                  <input name="name" placeholder={tr(lang, "เช่น ITOPPLUS")} required />
                 </label>
                 <label>
                   <T th="คีย์เวิร์ดหลัก" />
-                  <input
-                    name="keywords"
-                    placeholder={tr(lang, "คั่นด้วยเครื่องหมายจุลภาค (,)")}
-                  />
+                  <input name="keywords" placeholder={tr(lang, "คั่นด้วยเครื่องหมายจุลภาค (,)")} />
                 </label>
                 <label>
                   <T th="แหล่งข่าว" />
-                  <input
-                    name="sources"
-                    placeholder="youtube, gnews, google_trends, wikipedia"
-                  />
+                  <input name="sources" placeholder="youtube, gnews, google_trends, wikipedia" />
                 </label>
                 <SubmitButton pendingTh="กำลังบันทึก…">
                   <T th="บันทึกโปรไฟล์" />
@@ -632,13 +624,17 @@ export default async function SettingsPage({
                   ? "ปุ่มเก็บข้อมูลค้น YouTube, Google News, Google Trends TH และ Wikipedia TH โดยตรงบนเว็บ ใช้ * กับ Google Trends TH และ Wikipedia TH เพื่อดึงอันดับทั้งหมด เปิดแหล่งที่ต้องการในหน้าแหล่งข้อมูล หรือเว้นช่อง Sources ว่างเพื่อใช้ทุกแหล่งที่เปิดไว้"
                   : "Collect searches YouTube, Google News, Google Trends TH, and Wikipedia TH directly on the web. Use * to collect full rankings from Google Trends TH and Wikipedia TH. Enable sources on the Sources page, or leave Sources blank to use all enabled web sources."}
               </p>
-            </div>
+            </section>
           ) : null}
 
           {showsBusiness ? (
-            <div className="card" id="business-profile">
+            <section
+              className="card settings-panel"
+              id="business-profile"
+              aria-labelledby="settings-business-title"
+            >
               <div className="card-head">
-                <h3>
+                <h3 id="settings-business-title">
                   <T th="ข้อมูลธุรกิจ" />
                 </h3>
                 <span className="chart-note">
@@ -653,13 +649,11 @@ export default async function SettingsPage({
                   )}
                 </span>
               </div>
-              <div className="cluster">
-                <span className="chart-note">
+              <div className="settings-business-progress">
+                <label className="chart-note" htmlFor="settings-business-progress">
                   <T th="กรอกแล้ว" /> {businessFilled}/6
-                </span>
-                <span className="brief-track" aria-hidden="true">
-                  <i style={{ width: `${Math.round((businessFilled / 6) * 100)}%` }} />
-                </span>
+                </label>
+                <progress id="settings-business-progress" max={6} value={businessFilled} />
               </div>
               {!businessProfile ? (
                 <p className="account-note">
@@ -708,8 +702,9 @@ export default async function SettingsPage({
               ) : null}
               <form
                 action={saveBusinessProfileAction}
-                className="workspace-form"
+                className="workspace-form settings-business-form"
                 hidden={!caps.manageItems}
+                aria-describedby="settings-business-policy"
               >
                 <label>
                   <T th="ชื่อธุรกิจ" />
@@ -771,38 +766,40 @@ export default async function SettingsPage({
                 </label>
                 <label>
                   <T th="โทนเสียง" />
-                  <select
-                    name="tone"
-                    defaultValue={businessProfile?.tone ?? "casual"}
-                  >
+                  <select name="tone" defaultValue={businessProfile?.tone ?? "casual"}>
                     <option value="formal">{tr(lang, "ทางการ (Formal)")}</option>
                     <option value="casual">{tr(lang, "กันเอง (Casual)")}</option>
                     <option value="sales">{tr(lang, "ชวนซื้อ (Sales)")}</option>
                     <option value="storytelling">{tr(lang, "เล่าเรื่อง (Storytelling)")}</option>
                   </select>
                 </label>
-                <label>
-                  <T th="หัวข้อที่ยกเว้น (ไม่บังคับ)" />
-                  <textarea
-                    name="excluded_topics"
-                    rows={2}
-                    maxLength={500}
-                    placeholder={tr(
+                <div className="settings-exclusions">
+                  <label>
+                    <T th="หัวข้อที่ยกเว้น (ไม่บังคับ)" />
+                    <textarea
+                      name="excluded_topics"
+                      rows={2}
+                      maxLength={500}
+                      aria-describedby="settings-exclusions-help"
+                      defaultValue={(businessProfile?.excluded_topics ?? []).join(", ")}
+                    />
+                  </label>
+                  <small className="chart-note" id="settings-exclusions-help">
+                    {tr(
                       lang,
                       "คั่นด้วยเครื่องหมายจุลภาค เช่น casino, gambling, enterprise software — สัญญาณที่ตรงคำเหล่านี้จะไม่ขึ้น Live Brief",
                     )}
-                    defaultValue={(businessProfile?.excluded_topics ?? []).join(", ")}
-                  />
-                </label>
+                  </small>
+                </div>
                 <SubmitButton pendingTh="กำลังบันทึก…">
                   <T th="บันทึกข้อมูลธุรกิจ" />
                 </SubmitButton>
               </form>
-              <p className="src-detail src-note settings-prose">
+              <p className="src-detail src-note settings-prose" id="settings-business-policy">
                 <T th="ข้อมูลนี้ใช้ประกอบการตอบของ AI และจะถูกส่งไปประมวลผลกับผู้ให้บริการ AI ภายนอก (SenseNova / Google Gemini) เมื่อสร้างสรุป คอนเทนต์ แผน หรือ SWOT" />{" "}
                 <T th="กรอกสินค้า/บริการ กลุ่มเป้าหมาย หรือเป้าหมายอย่างน้อยหนึ่งข้อ" />
               </p>
-            </div>
+            </section>
           ) : null}
 
           {showsBrain ? (
@@ -824,9 +821,9 @@ export default async function SettingsPage({
           ) : null}
 
           {showsJobs && canViewJobs ? (
-            <div className="card">
+            <section className="card settings-panel" aria-labelledby="settings-jobs-title">
               <div className="card-head">
-                <h3>
+                <h3 id="settings-jobs-title">
                   <T th="งานล่าสุด" />
                 </h3>
                 {jobs.length > 0 && (
@@ -839,19 +836,20 @@ export default async function SettingsPage({
                   </span>
                 )}
               </div>
-              <QueueHistory jobs={jobs} lang={lang} />
-              <QueueRefresh checkedAt={jobsCheckedAt} />
-              {heartbeatUnavailable ? (
-                <p className="chart-note">
-                  <T th="ไม่สามารถตรวจสถานะ worker ได้" />
-                </p>
-              ) : (
-                <WorkerStatus
-                  workers={queueHealth.workers}
-                  online={queueHealth.online}
-                  progress={queueHealth.progress}
-                />
-              )}
+              <div className="settings-queue-pulse">
+                {heartbeatUnavailable ? (
+                  <p className="chart-note">
+                    <T th="ไม่สามารถตรวจสถานะ worker ได้" />
+                  </p>
+                ) : (
+                  <WorkerStatus
+                    workers={queueHealth.workers}
+                    online={queueHealth.online}
+                    progress={queueHealth.progress}
+                  />
+                )}
+                <QueueRefresh checkedAt={jobsCheckedAt} />
+              </div>
               {sp.cancel ? (
                 <p className="account-note">
                   Cancellation requested for job #{sp.cancel}. The worker stops at its next
@@ -865,55 +863,65 @@ export default async function SettingsPage({
                   connection.
                 </p>
               ) : jobs.length ? (
-                <div className="tbl-scroll">
-                  <QueueJobs
-                    jobs={jobs}
-                    lang={lang}
-                    canManage={caps.collect}
-                    workerOnline={heartbeatUnavailable ? null : queueHealth.online}
-                    cancelAction={cancelJob}
-                    discardAction={discardJob}
-                  />
+                <div className="settings-queue-register">
+                  <QueueHistory jobs={jobs} lang={lang} />
+                  <div className="tbl-scroll">
+                    <QueueJobs
+                      jobs={jobs}
+                      lang={lang}
+                      canManage={caps.collect}
+                      workerOnline={heartbeatUnavailable ? null : queueHealth.online}
+                      cancelAction={cancelJob}
+                      discardAction={discardJob}
+                    />
+                  </div>
                 </div>
               ) : (
                 <div className="empty">
                   <T th="ยังไม่มีงาน" />
                 </div>
               )}
-            </div>
+            </section>
           ) : null}
 
           {showsData ? (
-            <>
-              <div className="card">
+            <div className="settings-data-grid">
+              <section
+                className="card settings-panel settings-data-index"
+                aria-labelledby="settings-data-title"
+              >
                 <div className="card-head">
-                  <h3>
+                  <h3 id="settings-data-title">
                     <T th="ข้อมูล" />
                   </h3>
                   <span className="chart-note">
                     <T th="ฐานข้อมูลพื้นที่ทำงาน" />
                   </span>
                 </div>
-                <div className="metric-grid">
+                <ul className="settings-data-register">
                   {[
                     { label: "รายการที่ใช้งานอยู่", value: counts?.items, href: "/live/items" },
                     { label: "คลังเก็บ", value: counts?.archive, href: "/live/archive" },
                     { label: "โฆษณา", value: counts?.ads, href: "/live/ads" },
                     { label: "แหล่งข่าว", value: counts?.sources, href: "/live/sources" },
                   ].map(({ label, value, href }) => (
-                    <Link className="m metric-link" key={href} href={href}>
-                      <span>
-                        {tr(lang, label)} <i aria-hidden="true">↗</i>
-                      </span>
-                      <b>{value?.toLocaleString(lang) ?? "—"}</b>
-                    </Link>
+                    <li key={href}>
+                      <Link href={href}>
+                        <span>{tr(lang, label)}</span>
+                        <b>{value?.toLocaleString(lang) ?? "—"}</b>
+                      </Link>
+                    </li>
                   ))}
-                </div>
-              </div>
+                </ul>
+              </section>
 
-              <div className="card" hidden={!caps.exportData && !caps.manageItems}>
+              <section
+                className="card settings-panel"
+                aria-labelledby="settings-transfer-title"
+                hidden={!caps.exportData && !caps.manageItems}
+              >
                 <div className="card-head">
-                  <h3>
+                  <h3 id="settings-transfer-title">
                     <T th="ส่งออกและนำเข้าข้อมูล" />
                   </h3>
                   <span className="chart-note">
@@ -937,22 +945,17 @@ export default async function SettingsPage({
                 >
                   <label>
                     <T th="ไฟล์รายการ JSON" />
-                    <input
-                      type="file"
-                      name="file"
-                      accept="application/json,.json"
-                      required
-                    />
+                    <input type="file" name="file" accept="application/json,.json" required />
                   </label>
                   <SubmitButton pendingTh="กำลังนำเข้า…">
                     <T th="นำเข้าไฟล์ JSON" />
                   </SubmitButton>
                 </ProcessForm>
-              </div>
+              </section>
 
-              <div className="card">
+              <section className="card settings-panel" aria-labelledby="settings-session-title">
                 <div className="card-head">
-                  <h3>
+                  <h3 id="settings-session-title">
                     <T th="เซสชันเก็บข้อมูลบนเครื่อง" />
                   </h3>
                   <span className="chart-note">
@@ -970,11 +973,15 @@ export default async function SettingsPage({
                     <code>python backend/playwright_login.py</code>
                   </p>
                 </details>
-              </div>
+              </section>
 
-              <div className="card" hidden={!caps.manageItems}>
+              <section
+                className="card settings-panel settings-data-danger"
+                aria-labelledby="settings-cleanup-title"
+                hidden={!caps.manageItems}
+              >
                 <div className="card-head">
-                  <h3>
+                  <h3 id="settings-cleanup-title">
                     <T th="ล้างรายการเก่า" />
                   </h3>
                   <span className="chart-note">
@@ -984,58 +991,58 @@ export default async function SettingsPage({
                 <ConfirmForm
                   action={pruneOld}
                   hidden={!caps.manageItems}
-                    className="item-form"
-                    title={tr(lang, "ลบรายการเก่า")}
-                    message={tr(
-                      lang,
-                      "ลบรายการ youtube / gnews / tiktok ที่เก่ากว่าจำนวนวันที่ระบุอย่างถาวร โฆษณาจะไม่ถูกลบ และกู้คืนไม่ได้",
-                    )}
-                    confirmLabel={tr(lang, "ลบถาวร")}
-                  >
-                    <label>
-                      <T th="เก่ากว่า (วัน)" />
-                      <input
-                        name="days"
-                        type="number"
-                        min="1"
-                        step="1"
-                        placeholder={tr(lang, "เช่น 30")}
-                        required
-                      />
-                    </label>
-                    <button className="btn btn-ghost" type="submit">
-                      <T th="ลบข้อมูลเก่า" />
-                    </button>
-                  </ConfirmForm>
+                  className="item-form"
+                  title={tr(lang, "ลบรายการเก่า")}
+                  message={tr(
+                    lang,
+                    "ลบรายการ youtube / gnews / tiktok ที่เก่ากว่าจำนวนวันที่ระบุอย่างถาวร โฆษณาจะไม่ถูกลบ และกู้คืนไม่ได้",
+                  )}
+                  confirmLabel={tr(lang, "ลบถาวร")}
+                >
+                  <label>
+                    <T th="เก่ากว่า (วัน)" />
+                    <input
+                      name="days"
+                      type="number"
+                      min="1"
+                      step="1"
+                      placeholder={tr(lang, "เช่น 30")}
+                      required
+                    />
+                  </label>
+                  <button className="btn btn-danger" type="submit">
+                    <T th="ลบข้อมูลเก่า" />
+                  </button>
+                </ConfirmForm>
                 <p className="src-detail src-note settings-prose">
                   <T th="ลบถาวรเฉพาะ youtube / gnews / tiktok ที่เก่ากว่า N วัน; ads ไม่ถูกลบ" />
                 </p>
-              </div>
+              </section>
 
-              <div className="card">
+              <section
+                className="card settings-panel"
+                aria-labelledby="settings-data-sources-title"
+              >
                 <div className="card-head">
-                  <h3>
+                  <h3 id="settings-data-sources-title">
                     <T th="แหล่งข่าว" />
                   </h3>
                   <span className="chart-note">
                     <T th="สรุปตามแหล่งที่เก็บมา" />
                   </span>
                 </div>
-                <div className="terms">
+                <ul className="settings-data-register">
                   {Object.entries(metadata?.bySource ?? {}).map(([source, count]) => (
-                    <Link
-                      className="term"
-                      key={source}
-                      href={`/live/items?source=${encodeURIComponent(source)}`}
-                      aria-label={`${sourceLabel(source)} · ${count}`}
-                    >
-                      {sourceLabel(source)}
-                      <b>{count}</b>
-                    </Link>
+                    <li key={source}>
+                      <Link href={`/live/items?source=${encodeURIComponent(source)}`}>
+                        {sourceLabel(source)}
+                        <b>{count.toLocaleString(lang)}</b>
+                      </Link>
+                    </li>
                   ))}
-                </div>
-              </div>
-            </>
+                </ul>
+              </section>
+            </div>
           ) : null}
           {showsDevices && (deviceAgentEnabled || devices.length > 0) ? (
             <AgentDevices devices={devices} lang={lang} enabled={deviceAgentEnabled} />

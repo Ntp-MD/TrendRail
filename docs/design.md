@@ -4,7 +4,7 @@
 
 TrendRail uses the Chronicle cool-slate two-plane workspace system with Light mode as the default (`:root`) and server-rendered cookie persistence (`trendrail-theme`) into Chronicle Dark (`:root[data-theme="dark"]`) toggled from the topbar.
 
-On desktop (`>= 1024px`), a sticky `240px` flush slate sidebar rail sits beside a full-bleed `<main>` canvas (`border-radius: 0`) topped by a sticky `56px` frosted utility header. Inside `.main-body`, `18px`-rounded cards combine `1px` hairline borders with tight ring-and-feather shadows (`--surface-shadow`), while `12px` inset tiles group KPI readings, quotes, and timeline entries. Warm-orange Finexy surfaces, nested rounded outer `<main>` shells, unlayered CSS, and `!important` overrides are explicitly prohibited.
+On desktop (`>= 1024px`), a sticky `240px` slate sidebar sits beside a full-bleed `<main>` canvas with a sticky `56px` utility header. The content caps at `90rem`, leaving wider side gutters on large screens. One workspace palette supports different page compositions, with a distinct reading area for the brief, ruled lists for comparison and recovery, a form workspace for editing, and a document layout for shared reports.
 
 ## CSS architecture and cascade rules
 
@@ -74,7 +74,8 @@ Semantic and channel accents:
 ## UI consistency rules
 
 - **Navigation state:** the sidebar and Settings section nav use the same `--sidebar-accent` fill and ink text for the current item. The Settings nav wraps into visible rows below `1024px` instead of becoming a clipped horizontal strip.
-- **Metric cards:** every KPI/stat card uses the same surface, `1px` hairline, `18px` radius, `--surface-shadow`, and label-above-value order. Values use JetBrains Mono with tabular numerals.
+- **Metrics and evidence:** use a shared background and hairlines for grouped readings, tabular numerals for comparable values, and a bar only when its length represents a meaningful share or magnitude. Keep dates, sources, links, and available actions alongside the reading they explain.
+- **Keyboard focus:** interactive controls have an immediate visible outline. Field edges use `--control-line` in both themes, with lighter divider tokens reserved for secondary structure.
 - **Action sizing:** page-level filter submits and resets use `.btn` (`36px` desktop); compact table utilities use `.btn-sm` (`32px`). Below `1024px`, controls, table tabs, queue chips, search triggers, and disclosure summaries keep a `44px` minimum touch target.
 - **Raily safe area:** `#live-content` reserves a `72px` bottom margin so the floating launcher never covers the last row, form field, or primary action.
 - **Persona setup:** the three onboarding steps are semantic sections with `h5` headings, not `fieldset`/`legend` pairs. Step cards keep the shared card fill, `12px` padding, and a `12px` gap between steps.

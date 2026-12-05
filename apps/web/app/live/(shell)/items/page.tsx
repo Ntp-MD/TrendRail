@@ -196,13 +196,7 @@ export default async function ItemsPage({
       {sp.error === "jobs_table" ? (
         <div className="status err">Jobs table missing — run the jobs migration in Supabase.</div>
       ) : null}
-      <SourceMix
-        title={lang === "th" ? "รายการในหน้านี้" : "Items on this page"}
-        counts={sourcesOnPage(data.items)}
-        lang={lang}
-        sourceHref={(source) => link({ source, page: 1 })}
-      />
-      <div className="card table-panel">
+      <section className="results-workbench" aria-labelledby="items-heading">
         <header className="library-toolbar">
           <div className="card-head items-card-head">
             <div className="items-heading">
@@ -211,14 +205,21 @@ export default async function ItemsPage({
                   count: data.total.toLocaleString("en-US"),
                 })}
               </h3>
-              <span className="chart-note">
-                {keyword || scope.profile?.name ? `${keyword || scope.profile?.name} · ` : ""}
-                {days
-                  ? `${savedSince ? trTemplate(lang, "เก็บในช่วง {count} วันที่ผ่านมา", { count: String(days) }) : `${tr(lang, "ช่วง")} ${days} ${tr(lang, "วัน")}`} · `
-                  : ""}
-                {tr(lang, "คลิกหัวข้อเพื่อเปิดต้นฉบับ")} ·{" "}
-                {tr(lang, dir === "desc" ? "มาก → น้อย" : "น้อย → มาก")}
-              </span>
+              <p className="chart-note">{tr(lang, "คลิกหัวข้อเพื่อเปิดต้นฉบับ")}</p>
+              {keyword || scope.profile?.name || days ? (
+                <ul className="results-scope chart-note">
+                  {keyword || scope.profile?.name ? (
+                    <li>{keyword || scope.profile?.name}</li>
+                  ) : null}
+                  {days ? (
+                    <li>
+                      {savedSince
+                        ? trTemplate(lang, "เก็บในช่วง {count} วันที่ผ่านมา", { count: String(days) })
+                        : `${tr(lang, "ช่วง")} ${days} ${tr(lang, "วัน")}`}
+                    </li>
+                  ) : null}
+                </ul>
+              ) : null}
             </div>
             <div className="cluster">
               <nav className="tbl-tabs" aria-label={tr(lang, "ช่วงวันที่")}>
@@ -247,11 +248,7 @@ export default async function ItemsPage({
                   <form action={createItem} className="item-form">
                     <label>
                       Keyword
-                      <input
-                        name="keyword"
-                        placeholder={tr(lang, "เช่น AI agent")}
-                        required
-                      />
+                      <input name="keyword" placeholder={tr(lang, "เช่น AI agent")} required />
                     </label>
                     <label>
                       <T th="แหล่งข่าว" />
@@ -265,37 +262,19 @@ export default async function ItemsPage({
                     </label>
                     <label>
                       URL
-                      <input
-                        name="url"
-                        type="url"
-                        placeholder="https://…"
-                        required
-                      />
+                      <input name="url" type="url" placeholder="https://…" required />
                     </label>
                     <label>
                       <T th="หัวข้อ" />
-                      <input
-                        name="title"
-                        placeholder={tr(lang, "หัวข้อที่ต้องการบันทึก")}
-                        required
-                      />
+                      <input name="title" placeholder={tr(lang, "หัวข้อที่ต้องการบันทึก")} required />
                     </label>
                     <label>
                       <T th="ช่อง / เพจ" />
-                      <input
-                        name="author"
-                        placeholder={tr(lang, "ชื่อช่องหรือเพจ")}
-                      />
+                      <input name="author" placeholder={tr(lang, "ชื่อช่องหรือเพจ")} />
                     </label>
                     <label>
                       Reach
-                      <input
-                        name="score"
-                        type="number"
-                        min="0"
-                        step="1"
-                        placeholder="0"
-                      />
+                      <input name="score" type="number" min="0" step="1" placeholder="0" />
                     </label>
                     <SubmitButton pendingTh="กำลังบันทึก…">
                       <T th="บันทึก" />
@@ -358,7 +337,11 @@ export default async function ItemsPage({
                             value={refreshBatches[0]?.join(",") ?? ""}
                           />
                         )}
-                        <SubmitButton className="btn btn-ghost btn-sm" pendingTh="กำลังรีเฟรช…">
+                        <SubmitButton
+                          className="btn btn-ghost btn-sm"
+                          disabled={!refreshIds.length}
+                          pendingTh="กำลังรีเฟรช…"
+                        >
                           {lang === "th" ? "อัปเดตยอดวิว YouTube" : "Refresh YouTube views"}
                         </SubmitButton>
                         <small>
@@ -436,7 +419,7 @@ export default async function ItemsPage({
             {from ? <input type="hidden" name="from" value={from} /> : null}
             {to ? <input type="hidden" name="to" value={to} /> : null}
             <label>
-              <span className="visually-hidden">
+              <span className="results-field-label">
                 <T th="ค้นหา" />
               </span>
               <input
@@ -447,7 +430,7 @@ export default async function ItemsPage({
               />
             </label>
             <label>
-              <span className="visually-hidden">
+              <span className="results-field-label">
                 <T th="คีย์เวิร์ด" />
               </span>
               <select name="keyword" defaultValue={keyword}>
@@ -462,7 +445,7 @@ export default async function ItemsPage({
               </select>
             </label>
             <label>
-              <span className="visually-hidden">
+              <span className="results-field-label">
                 <T th="แหล่งข่าว" />
               </span>
               <select name="source" defaultValue={source}>
@@ -477,7 +460,7 @@ export default async function ItemsPage({
               </select>
             </label>
             <label>
-              <span className="visually-hidden">
+              <span className="results-field-label">
                 <T th="เรียงตาม" />
               </span>
               <select name="sort" defaultValue={sort}>
@@ -489,7 +472,7 @@ export default async function ItemsPage({
               </select>
             </label>
             <label>
-              <span className="visually-hidden">
+              <span className="results-field-label">
                 <T th="ทิศทาง" />
               </span>
               <select name="dir" defaultValue={dir}>
@@ -512,14 +495,19 @@ export default async function ItemsPage({
           </Form>
         </header>
 
+        <SourceMix
+          title={lang === "th" ? "รายการในหน้านี้" : "Items on this page"}
+          counts={sourcesOnPage(data.items)}
+          lang={lang}
+          sourceHref={(source) => link({ source, page: 1 })}
+        />
+
         <ItemReturnFocus />
         <form
           key={JSON.stringify([listView, data.items.map((item) => item.id)])}
           action={bulkArchive}
         >
-          {caps.manageItems ? (
-            <ItemSelectionBar remove={bulkDelete} move={bulkMove} />
-          ) : null}
+          {caps.manageItems ? <ItemSelectionBar remove={bulkDelete} move={bulkMove} /> : null}
           <div className="tbl-scroll">
             {data.items.length ? (
               <ItemRows
@@ -599,8 +587,10 @@ export default async function ItemsPage({
         </form>
 
         <div className="pager">
-          <span>
-            {tr(lang, "หน้า")} {data.page} / {data.pages} ·{" "}
+          <span className="results-scope">
+            <span>
+              {tr(lang, "หน้า")} {data.page} / {data.pages}
+            </span>
             {data.items.length
               ? trTemplate(lang, "แสดง {first}–{last} จาก {total} รายการ", {
                   first: String(offset + 1),
@@ -627,18 +617,18 @@ export default async function ItemsPage({
           </span>
           <div className="pager-btns">
             {data.page > 1 && (
-              <Link href={link({ page: data.page - 1 })}>
-                ← <T th="ก่อนหน้า" />
+              <Link className="btn btn-ghost btn-sm" href={link({ page: data.page - 1 })}>
+                <T th="ก่อนหน้า" />
               </Link>
             )}
             {data.page < data.pages && (
-              <Link href={link({ page: data.page + 1 })}>
-                <T th="ถัดไป" /> →
+              <Link className="btn btn-ghost btn-sm" href={link({ page: data.page + 1 })}>
+                <T th="ถัดไป" />
               </Link>
             )}
           </div>
         </div>
-      </div>
+      </section>
     </section>
   );
 }
