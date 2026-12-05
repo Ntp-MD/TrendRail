@@ -1,6 +1,7 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
+import { useEffect } from "react";
 import { useT } from "@/components/i18n/language-provider";
 import { resolveSettingsSection, type SettingsSection } from "@/lib/settings-section";
 import { useDashboardPath } from "./use-dashboard-path";
@@ -116,6 +117,15 @@ export function PageTitle() {
   const { base, subtitle, section } = useResolvedRoute();
 
   const heading = section ? t(SETTINGS_SECTION_TITLES[section]) : base ? t(base) : "TrendRail";
+  const pageTitle = base
+    ? section
+      ? `${t(base)} · ${t(SETTINGS_SECTION_TITLES[section])}`
+      : t(base)
+    : null;
+
+  useEffect(() => {
+    document.title = pageTitle ? `${pageTitle} · TrendRail` : "TrendRail";
+  }, [pageTitle]);
 
   return (
     <div className="page-heading-copy">

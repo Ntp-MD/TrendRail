@@ -64,9 +64,9 @@ export function OverviewBrief({
                 {number.format(data.total)}
               </Link>
             </dd>
-            <small>
+            <dd className="brief-metric-link">
               <Link href={itemsHref}>{t("เปิดรายการ →")}</Link>
-            </small>
+            </dd>
           </div>
           <div>
             <dt>{t("คีย์เวิร์ด")}</dt>
@@ -78,9 +78,9 @@ export function OverviewBrief({
                 {number.format(data.keywords)}
               </Link>
             </dd>
-            <small>
+            <dd className="brief-metric-link">
               <Link href={termsHref}>{t("ดูอันดับคำ →")}</Link>
-            </small>
+            </dd>
           </div>
           <div>
             <dt>{t("แหล่งข่าว")}</dt>
@@ -92,13 +92,13 @@ export function OverviewBrief({
                 {number.format(sources.length)}
               </Link>
             </dd>
-            <small>
+            <dd className="brief-metric-link">
               {topSource ? (
                 `${t("สูงสุด")}: ${topSource}`
               ) : (
                 <Link href={sourcesHref}>{t("ดูแหล่งข่าว →")}</Link>
               )}
-            </small>
+            </dd>
           </div>
           <div>
             <dt>{t("ยอดวิวรวม")}</dt>
@@ -110,9 +110,9 @@ export function OverviewBrief({
                 {compact.format(data.metrics.views)}
               </Link>
             </dd>
-            <small>
+            <dd className="brief-metric-link">
               <Link href={topReachHref}>{t("รายการ Reach สูงสุด →")}</Link>
-            </small>
+            </dd>
           </div>
         </dl>
       )}
