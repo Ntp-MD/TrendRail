@@ -150,8 +150,8 @@ async function start({task_file,cwd,branch_name:branch,session_id=null}) {
     return {job_id:id,pid:reply.pid,branch,status:'running'};
   } catch(error) { fs.rmSync(lock,{force:true}); throw error; }
 }
-function check({job_id,tail_lines=40}) {
-  const j=read(job_id);
+async function check({job_id,tail_lines=40}) {
+  let j=read(job_id);
   assert(Number.isInteger(tail_lines) && tail_lines>=0 && tail_lines<=200,'tail_lines must be 0–200');
   let tail='';
   if (tail_lines && fs.existsSync(j.log)) {
@@ -164,7 +164,16 @@ function check({job_id,tail_lines=40}) {
   }
   let status=j.status;
   if (status==='running' && j.pid) {
-    try { process.kill(j.pid,0); } catch(e) { if(e.code==='ESRCH') status='failed'; }
+    try { process.kill(j.pid,0); } catch(e) {
+      if(e.code==='ESRCH') {
+        for(let i=0;i<10 && status==='running';i++) {
+          await sleep(100);
+          j=read(job_id);
+          status=j.status;
+        }
+        if(status==='running') status='failed';
+      }
+    }
   }
   return {status,exit_code:j.exit_code,duration_sec:Math.max(0,(Date.parse(j.ended_at||new Date().toISOString())-Date.parse(j.started_at))/1000),
     session_id:j.session_id,content_sha256:j.content_sha256??null,commit_sha:j.commit_sha??null,
