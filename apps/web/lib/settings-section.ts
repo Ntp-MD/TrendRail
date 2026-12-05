@@ -3,8 +3,8 @@
  *
  * The `?section=` query is presentation-only: it never grants access and an unknown value must
  * not select an arbitrary component. A valid explicit section wins; otherwise recognized legacy
- * response flags pick the matching focused card; with no recognized flags the existing full-page
- * fallback renders.
+ * response flags pick the matching focused card; with no recognized flags the Account section is
+ * the default. Only an explicit `section=all` returns the legacy full page.
  */
 
 export const SETTINGS_SECTIONS = [
@@ -52,12 +52,14 @@ function hasValue(value: boolean | string | null | undefined): boolean {
  *
  * @param rawSection `searchParams.section` as received (may be unknown or absent).
  * @param flags legacy response flags from the existing action redirects.
- * @returns a focused section, or `null` for the legacy full-page fallback.
+ * @returns a focused section, defaulting to `"account"`; `null` only for the explicit
+ *   `section=all` legacy full-page fallback.
  */
 export function resolveSettingsSection(
   rawSection: string | null | undefined,
   flags: SettingsResponseFlags = {},
 ): SettingsSection | null {
+  if (rawSection === "all") return null;
   if (isSettingsSection(rawSection)) return rawSection;
 
   if (hasValue(flags.passwordSet) || hasValue(flags.passwordError)) return "account";
@@ -75,7 +77,7 @@ export function resolveSettingsSection(
   if (hasValue(flags.shareLink)) return "share";
   if (hasValue(flags.collect) || hasValue(flags.cancel) || flags.error === "job") return "jobs";
 
-  return null;
+  return "account";
 }
 
 /** Clean focused URL; generated tokens and response flags never belong in navigation links. */

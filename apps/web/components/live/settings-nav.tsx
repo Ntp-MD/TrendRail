@@ -71,7 +71,7 @@ export function SettingsNav({
   return (
     <nav className="settings-nav" aria-label={tr(lang, "ส่วนของ Settings")}>
       <Link
-        href="/live/settings"
+        href="/live/settings?section=all"
         className={`settings-nav-link${activeSection === null ? " active" : ""}`}
         aria-current={activeSection === null ? "page" : undefined}
       >

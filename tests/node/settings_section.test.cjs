@@ -1,4 +1,4 @@
-// Settings focused-section resolver: allowlist, legacy flags, fallback.
+// Settings focused-section resolver: allowlist, legacy flags, Account default, explicit all.
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const Module = require("node:module");
@@ -51,10 +51,12 @@ test("valid explicit section wins over legacy flags", () => {
   assert.equal(resolveSettingsSection("jobs", { shareLink: "token" }), "jobs");
 });
 
-test("unknown section values fall through to flags, never an arbitrary component", () => {
+test("unknown section values fall through to flags, then default to Account", () => {
   assert.equal(resolveSettingsSection("admin", { passwordError: "confirm" }), "account");
-  assert.equal(resolveSettingsSection("", {}), null);
-  assert.equal(resolveSettingsSection("ACCOUNT", {}), null);
+  assert.equal(resolveSettingsSection("", {}), "account");
+  assert.equal(resolveSettingsSection("ACCOUNT", {}), "account");
+  assert.equal(resolveSettingsSection("all"), null);
+  assert.equal(resolveSettingsSection("all", { passwordSet: "1" }), null);
 });
 
 test("legacy flags infer their focused consumer in plan order", () => {
@@ -81,11 +83,12 @@ test("flags keep plan order when several are present", () => {
   assert.equal(resolveSettingsSection(null, { collect: "1", workspaceError: "x" }), "workspace");
 });
 
-test("unrelated errors and empty flags keep the legacy fallback", () => {
-  assert.equal(resolveSettingsSection(null, { error: "profile" }), null);
-  assert.equal(resolveSettingsSection(null, { error: "workspace" }), null);
-  assert.equal(resolveSettingsSection(null, { passwordSet: false, shareLink: "" }), null);
-  assert.equal(resolveSettingsSection(null, {}), null);
+test("unrelated errors, empty flags and missing sections default to Account", () => {
+  assert.equal(resolveSettingsSection(null, { error: "profile" }), "account");
+  assert.equal(resolveSettingsSection(null, { error: "workspace" }), "account");
+  assert.equal(resolveSettingsSection(null, { passwordSet: false, shareLink: "" }), "account");
+  assert.equal(resolveSettingsSection(null, {}), "account");
+  assert.equal(resolveSettingsSection(undefined, {}), "account");
 });
 
 test("clean section links never carry generated tokens or flags", () => {
