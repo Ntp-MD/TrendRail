@@ -715,6 +715,30 @@
     .brief-toolbar button { min-height: 44px; }
     .perm-option { min-height: 44px; }
     .src-summary-actions { justify-content: flex-start; }
+    .items-filters {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--space-2);
+    }
+    .items-filters > label:first-of-type { grid-column: 1 / -1; }
+    .items-filters > .filter-buttons {
+      grid-column: 1 / -1;
+      justify-content: flex-end;
+    }
+    .tbl-tabs a {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 44px;
+      min-height: 44px;
+    }
+    .cookie-more { min-width: 44px; min-height: 44px; }
+    .brief-metrics small a {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 44px;
+    }
   }
   @media (max-width: 639px) {
     .brief-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
