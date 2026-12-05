@@ -19,6 +19,7 @@ It sets `core.hooksPath` to this repository's `.githooks` directory and stores t
 3. OpenBot reviews the diff and verification output with `dsh_check_task`.
 4. OpenBot calls `dsh_promote_task` (or `npm run gate:promote -- --job <id>`). This stages the worktree, records the content hash, commits with a `Dsh-Job: <id>` trailer, and records the commit SHA in `.team/jobs/<id>.json`.
 5. OpenBot merges the promoted branch into `main`. The merge commit is allowed; the promoted commit inside it is validated.
+6. Remove the job worktree (`git worktree remove <path>`) after the merge. `npm run preflight` allows only one working tree, so a finished job must not leave its worktree behind.
 
 ## What the hooks check
 
