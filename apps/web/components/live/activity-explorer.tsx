@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Lang } from "@/lib/i18n";
 
 export function ActivityExplorer({
@@ -14,6 +14,13 @@ export function ActivityExplorer({
   const [selection, setSelection] = useState<string | null>(null);
   const selected =
     days.find((day) => day.label === selection) ?? days.find((day) => day.count === peak);
+  const chartRef = useRef<HTMLOListElement>(null);
+  useEffect(() => {
+    const chart = chartRef.current;
+    if (!selected || !chart) return;
+    const activeDay = chart.querySelector<HTMLButtonElement>('button[aria-pressed="true"]');
+    activeDay?.scrollIntoView({ block: "nearest", inline: "center" });
+  }, [selected]);
   if (!selected) return null;
   const th = lang === "th";
   const number = new Intl.NumberFormat(lang);
@@ -38,6 +45,7 @@ export function ActivityExplorer({
         </output>
       </div>
       <ol
+        ref={chartRef}
         className="activity-chart"
         aria-label={th ? "รายการที่เก็บในแต่ละวัน" : "Items collected each day"}
       >
