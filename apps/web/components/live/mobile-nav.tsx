@@ -52,6 +52,7 @@ export function MobileNav({
   const [open, setOpen] = useState(false);
   const navRef = useRef<HTMLElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const backRef = useRef<HTMLButtonElement>(null);
   const route = `${path}?${search.toString()}`;
 
   const scopeParams = new URLSearchParams();
@@ -98,6 +99,9 @@ export function MobileNav({
   useEffect(() => {
     setSettingsOpen(path === "/live/settings");
   }, [path]);
+  useEffect(() => {
+    if (open && settingsOpen && writable) backRef.current?.focus();
+  }, [open, settingsOpen, writable]);
 
   const collectionItems = writable
     ? (collectionEntry === "profiles"
@@ -123,7 +127,12 @@ export function MobileNav({
       onKeyDown={(event) => {
         if (event.key === "Escape" && open) {
           event.stopPropagation();
-          close(true);
+          if (settingsOpen && writable) {
+            setSettingsOpen(false);
+            triggerRef.current?.focus();
+          } else {
+            close(true);
+          }
         }
       }}
     >
@@ -168,98 +177,126 @@ export function MobileNav({
             onClick={() => close(true)}
           />
           <div className="mobile-nav-drawer" id={DRAWER_ID}>
-            <Link
-              href={withScope(OVERVIEW.href)}
-              className={path === "/live" ? "active" : undefined}
-              aria-current={path === "/live" ? "page" : undefined}
-              onClick={() => close(false)}
-            >
-              {t(OVERVIEW.label)}
-            </Link>
-            {writable ? (
-              <>
-                <div className="mobile-nav-group">
-                  <span className="nav-label">{t("ค้นคว้า")}</span>
-                  {researchItems.map((item) => (
-                    <Link
-                      key={item.href}
-                      href={item.href === MONITOR.href ? item.href : withScope(item.href)}
-                      className={active(path, item.href) ? "active" : undefined}
-                      aria-current={active(path, item.href) ? "page" : undefined}
-                      onClick={() => close(false)}
-                    >
-                      {t(item.label)}
-                    </Link>
-                  ))}
-                </div>
-                <div className="mobile-nav-group">
-                  <span className="nav-label">{t("คอลเลกชัน")}</span>
-                  {collectionItems.map((item) => (
-                    <Link
-                      key={item.href}
-                      href={item.href}
-                      className={collectionCurrent(item.href) ? "active" : undefined}
-                      aria-current={collectionCurrent(item.href) ? "page" : undefined}
-                      onClick={() => close(false)}
-                    >
-                      {t(item.label)}
-                      {item === JOBS && <QueueBadge />}
-                    </Link>
-                  ))}
-                </div>
-                <Link
-                  href={ADS.href}
-                  className={active(path, ADS.href) ? "active" : undefined}
-                  aria-current={active(path, ADS.href) ? "page" : undefined}
-                  onClick={() => close(false)}
-                >
-                  {t(ADS.label)}
-                </Link>
-                <div className="mobile-nav-group">
-                  <span className="nav-label">{t("คลัง")}</span>
-                  {[ARCHIVE, TRASH].map((item) => (
-                    <Link
-                      key={item.href}
-                      href={item.href}
-                      className={active(path, item.href) ? "active" : undefined}
-                      aria-current={active(path, item.href) ? "page" : undefined}
-                      onClick={() => close(false)}
-                    >
-                      {t(item.label)}
-                    </Link>
-                  ))}
-                </div>
-                <hr className="divider" />
-                <button
-                  type="button"
-                  className="mobile-nav-settings-toggle"
-                  aria-expanded={settingsOpen}
-                  aria-controls="mobile-settings-links"
-                  onClick={() => setSettingsOpen((value) => !value)}
-                >
-                  <span>{t(SETTINGS.label)}</span>
-                  <svg
-                    className="nav-chevron"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    aria-hidden="true"
+            {settingsOpen && writable ? (
+              <div className="mobile-nav-subview" id="mobile-settings-links">
+                <div className="mobile-nav-subview-head">
+                  <button
+                    type="button"
+                    ref={backRef}
+                    className="mobile-nav-back"
+                    onClick={() => setSettingsOpen(false)}
                   >
-                    <path d="m6 9 6 6 6-6" />
-                  </svg>
-                </button>
-                {settingsOpen ? (
-                  <div className="mobile-nav-group" id="mobile-settings-links">
-                    <SettingsLinks
-                      activeSection={resolvedSection}
-                      lang={lang}
-                      onNavigate={() => close(false)}
-                    />
+                    <svg
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      aria-hidden="true"
+                    >
+                      <path d="m15 18-6-6 6-6" />
+                    </svg>
+                    {lang === "th" ? "เมนู" : "Menu"}
+                  </button>
+                  <span className="mobile-nav-subview-title">{t(SETTINGS.label)}</span>
+                </div>
+                <SettingsLinks
+                  activeSection={resolvedSection}
+                  lang={lang}
+                  onNavigate={() => close(false)}
+                />
+              </div>
+            ) : (
+              <>
+                <div className="mobile-nav-scroll">
+                  <Link
+                    href={withScope(OVERVIEW.href)}
+                    className={path === "/live" ? "active" : undefined}
+                    aria-current={path === "/live" ? "page" : undefined}
+                    onClick={() => close(false)}
+                  >
+                    {t(OVERVIEW.label)}
+                  </Link>
+                  {writable ? (
+                    <>
+                      <div className="mobile-nav-group">
+                        <span className="nav-label">{t("ค้นคว้า")}</span>
+                        {researchItems.map((item) => (
+                          <Link
+                            key={item.href}
+                            href={item.href === MONITOR.href ? item.href : withScope(item.href)}
+                            className={active(path, item.href) ? "active" : undefined}
+                            aria-current={active(path, item.href) ? "page" : undefined}
+                            onClick={() => close(false)}
+                          >
+                            {t(item.label)}
+                          </Link>
+                        ))}
+                      </div>
+                      <div className="mobile-nav-group">
+                        <span className="nav-label">{t("คอลเลกชัน")}</span>
+                        {collectionItems.map((item) => (
+                          <Link
+                            key={item.href}
+                            href={item.href}
+                            className={collectionCurrent(item.href) ? "active" : undefined}
+                            aria-current={collectionCurrent(item.href) ? "page" : undefined}
+                            onClick={() => close(false)}
+                          >
+                            {t(item.label)}
+                            {item === JOBS && <QueueBadge />}
+                          </Link>
+                        ))}
+                      </div>
+                      <Link
+                        href={ADS.href}
+                        className={active(path, ADS.href) ? "active" : undefined}
+                        aria-current={active(path, ADS.href) ? "page" : undefined}
+                        onClick={() => close(false)}
+                      >
+                        {t(ADS.label)}
+                      </Link>
+                      <div className="mobile-nav-group">
+                        <span className="nav-label">{t("คลัง")}</span>
+                        {[ARCHIVE, TRASH].map((item) => (
+                          <Link
+                            key={item.href}
+                            href={item.href}
+                            className={active(path, item.href) ? "active" : undefined}
+                            aria-current={active(path, item.href) ? "page" : undefined}
+                            onClick={() => close(false)}
+                          >
+                            {t(item.label)}
+                          </Link>
+                        ))}
+                      </div>
+                    </>
+                  ) : null}
+                </div>
+                {writable ? (
+                  <div className="mobile-nav-settings-footer">
+                    <button
+                      type="button"
+                      className={`mobile-nav-settings-toggle${path === "/live/settings" ? " active" : ""}`}
+                      aria-current={path === "/live/settings" ? "page" : undefined}
+                      aria-controls="mobile-settings-links"
+                      onClick={() => setSettingsOpen(true)}
+                    >
+                      <span>{t(SETTINGS.label)}</span>
+                      <svg
+                        className="nav-chevron"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        aria-hidden="true"
+                      >
+                        <path d="m9 18 6-6-6-6" />
+                      </svg>
+                    </button>
                   </div>
                 ) : null}
               </>
-            ) : null}
+            )}
           </div>
         </>
       ) : null}
