@@ -38,12 +38,14 @@ export default async function TrashPage({
       <h2 className="visually-hidden">{tr(lang, "ถังขยะ")}</h2>
       <section className="recovery-ledger" aria-labelledby="recovery-title">
         <header className="recovery-head">
-          <h3 id="recovery-title">
+          <h3 id="recovery-title">{lang === "th" ? "รายการที่ลบ" : "Deleted items"}</h3>
+          <p className="chart-note">
             {trTemplate(lang, "{count} รายการ", {
               count: data.total.toLocaleString(lang),
             })}
-          </h3>
-          <p className="chart-note">{tr(lang, "รายการที่ลบชั่วคราว สามารถกู้คืนได้ภายใน 7 วัน")}</p>
+            {" · "}
+            {tr(lang, "รายการที่ลบชั่วคราว สามารถกู้คืนได้ภายใน 7 วัน")}
+          </p>
         </header>
         <div className="tbl-scroll tbl-tall">
           {data.items.length ? (

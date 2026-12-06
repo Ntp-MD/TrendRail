@@ -86,24 +86,26 @@ export default async function ArchivePage({
             <p className="chart-note">{source ? sourceLabel(source) : tr(lang, "เก็บไว้ดูภายหลัง")}</p>
             {/* next/form: archive filter submits as a client navigation after hydration; native
               GET without JS. Query names, hidden source and reset behavior are unchanged. */}
-            <Form className="items-filters" action="/live/archive">
-              <label>
-                <T th="ค้นหา" />
-                <input
-                  type="search"
-                  name="q"
-                  defaultValue={q}
-                  placeholder={tr(lang, "กรองหัวข้อ/แหล่งข่าว…")}
-                />
-              </label>
-              {source ? <input type="hidden" name="source" value={source} /> : null}
-              <button className="btn btn-primary" type="submit">
-                <T th="กรอง" />
-              </button>
-              <Link className="btn btn-ghost" href={href({ q: "", page: 1 })}>
-                <T th="รีเซ็ต" />
-              </Link>
-            </Form>
+            {counts.total > 0 || q || source ? (
+              <Form className="items-filters" action="/live/archive">
+                <label>
+                  <T th="ค้นหา" />
+                  <input
+                    type="search"
+                    name="q"
+                    defaultValue={q}
+                    placeholder={tr(lang, "กรองหัวข้อ/แหล่งข่าว…")}
+                  />
+                </label>
+                {source ? <input type="hidden" name="source" value={source} /> : null}
+                <button className="btn btn-primary" type="submit">
+                  <T th="กรอง" />
+                </button>
+                <Link className="btn btn-ghost" href={href({ q: "", page: 1 })}>
+                  <T th="รีเซ็ต" />
+                </Link>
+              </Form>
+            ) : null}
           </header>
           <div className="tbl-scroll">
             {data.items.length ? (
