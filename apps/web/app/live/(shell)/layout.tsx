@@ -10,6 +10,7 @@ import { PageTitle, TopbarBreadcrumb } from "@/components/live/page-title";
 import { QueueActivityProvider } from "@/components/live/queue-activity";
 import { Sidebar } from "@/components/live/sidebar";
 import { SidebarToggle } from "@/components/live/sidebar-toggle";
+import { TableScrollFade } from "@/components/live/table-scroll-fade";
 import { ThemeToggle } from "@/components/live/theme-toggle";
 import { ToastHost } from "@/components/live/toast-host";
 import { UsageBar } from "@/components/live/usage-bar";
@@ -21,6 +22,7 @@ import { type Counts, getCounts } from "@/lib/data/counts";
 import { latestItemAt } from "@/lib/data/freshness";
 import { getWorkspaceUsage } from "@/lib/data/usage";
 import { getStartProgress } from "@/lib/get-started";
+import { tr } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n-server";
 import { THEME_COOKIE } from "@/lib/theme";
 import { readToast } from "@/lib/toast";
@@ -126,8 +128,11 @@ export default async function LiveLayout({ children }: { children: ReactNode }) 
                 />
               ) : null}
               {workspaceContext.enabled && !workspaceContext.workspace ? (
-                <span className="workspace-status" title="No workspace access">
-                  No workspace access
+                <span
+                  className="workspace-status"
+                  title={tr(lang, "ไม่มีสิทธิ์เข้าถึงพื้นที่ทำงาน")}
+                >
+                  {tr(lang, "ไม่มีสิทธิ์เข้าถึงพื้นที่ทำงาน")}
                 </span>
               ) : null}
               <GetStartedButton progress={startProgress} />
@@ -159,6 +164,7 @@ export default async function LiveLayout({ children }: { children: ReactNode }) 
               ) : null}
             </div>
             <ToastHost toast={toast} />
+            <TableScrollFade />
             <div id="live-content" tabIndex={-1}>
               {children}
             </div>
