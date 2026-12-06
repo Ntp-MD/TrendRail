@@ -443,11 +443,71 @@ export default async function SettingsPage({
           ) : null}
 
           {section === "share" && !caps.manageShares ? (
-            <div className="card settings-panel">
+            <section className="card settings-panel" aria-labelledby="settings-share-title">
+              <div className="card-head">
+                <div className="card-head-title">
+                  <span className="card-icon" aria-hidden="true">
+                    <svg
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.8"
+                      aria-hidden="true"
+                    >
+                      <circle cx="18" cy="5" r="3" />
+                      <circle cx="6" cy="12" r="3" />
+                      <circle cx="18" cy="19" r="3" />
+                      <path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4" />
+                    </svg>
+                  </span>
+                  <div className="card-title-copy">
+                    <h2 id="settings-share-title">
+                      <T th="แชร์ให้ลูกค้า" />
+                    </h2>
+                    <p className="card-sub">
+                      <T th="แชร์แบบอ่านอย่างเดียวให้ลูกค้า" />
+                    </p>
+                  </div>
+                </div>
+              </div>
               <div className="empty">
                 <T th="คุณไม่มีสิทธิ์จัดการลิงก์แชร์ในพื้นที่ทำงานนี้" />
               </div>
-            </div>
+            </section>
+          ) : null}
+
+          {section === "workspace" && (!displayedWorkspace || !workspaceContext?.enabled) ? (
+            <section className="card settings-panel" aria-labelledby="settings-workspace-title">
+              <div className="card-head">
+                <div className="card-head-title">
+                  <span className="card-icon" aria-hidden="true">
+                    <svg
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.8"
+                      aria-hidden="true"
+                    >
+                      <path d="M3 7h18M3 7v12h18V7M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+                    </svg>
+                  </span>
+                  <div className="card-title-copy">
+                    <h2 id="settings-workspace-title">
+                      <T th="พื้นที่ทำงาน" />
+                    </h2>
+                    <p className="card-sub">
+                      {tr(
+                        lang,
+                        "โหมด open access ใช้พื้นที่ทำงานร่วมกันหนึ่งพื้นที่ จึงไม่มีการจัดการสมาชิกหรือ workspace",
+                      )}
+                    </p>
+                  </div>
+                </div>
+              </div>
+              <p className="settings-prose">
+                {tr(lang, "การจัดการ workspace ไม่พร้อมใช้งานในโหมด open access นี้")}
+              </p>
+            </section>
           ) : null}
 
           {showsWorkspace && displayedWorkspace && workspaceContext?.enabled ? (
