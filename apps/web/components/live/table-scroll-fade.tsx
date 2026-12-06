@@ -25,7 +25,9 @@ export function TableScrollFade() {
     const scrollOptions = { passive: true, capture: true } as const;
 
     const sync = (element: HTMLElement) => {
-      element.setAttribute("data-fade", fadeStateFor(element));
+      const state = fadeStateFor(element);
+      if (state === "none") element.removeAttribute("data-fade");
+      else element.setAttribute("data-fade", state);
     };
 
     const resizeObserver = new ResizeObserver((entries) => {
@@ -62,18 +64,21 @@ export function TableScrollFade() {
     };
 
     const mutationObserver = new MutationObserver(scan);
-    mutationObserver.observe(document.body, {
-      childList: true,
-      subtree: true,
-      characterData: true,
-      attributes: true,
-      attributeFilter: ["class"],
+    const frame = window.requestAnimationFrame(() => {
+      mutationObserver.observe(document.body, {
+        childList: true,
+        subtree: true,
+        characterData: true,
+        attributes: true,
+        attributeFilter: ["class"],
+      });
+      scan();
     });
 
     document.addEventListener("scroll", onScroll, scrollOptions);
-    scan();
 
     return () => {
+      window.cancelAnimationFrame(frame);
       mutationObserver.disconnect();
       resizeObserver.disconnect();
       document.removeEventListener("scroll", onScroll, scrollOptions);
