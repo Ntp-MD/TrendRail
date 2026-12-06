@@ -213,6 +213,7 @@ export function QueueJobs({
 
   return (
     <table className="queue-table">
+      <caption className="visually-hidden">{tr(lang, "งานล่าสุด")}</caption>
       <thead>
         <tr>
           <th scope="col">{tr(lang, "งาน")}</th>

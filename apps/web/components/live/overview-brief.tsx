@@ -147,11 +147,11 @@ export function OverviewStory({
       {latest ? (
         <>
           <p className="brief-kicker">{t(sampled ? "บันทึกล่าสุดในชุดตัวอย่าง" : "รายการที่เก็บล่าสุด")}</p>
-          <h2 id="brief-title">
+          <h3 id="brief-title">
             <a href={latest.url} title={latest.title} target="_blank" rel="noopener noreferrer">
               {latest.title}
             </a>
-          </h2>
+          </h3>
           <p className="brief-byline">
             <strong>{sourceLabel(latest.source)}</strong>
             {Number.isFinite(saved) && (
@@ -171,7 +171,7 @@ export function OverviewStory({
         </>
       ) : (
         <>
-          <h2 id="brief-title">{t(scoped ? "ไม่พบรายการที่ตรงกับตัวกรอง" : "ยังไม่มีรายการที่เก็บไว้")}</h2>
+          <h3 id="brief-title">{t(scoped ? "ไม่พบรายการที่ตรงกับตัวกรอง" : "ยังไม่มีรายการที่เก็บไว้")}</h3>
           {scoped ? (
             <Link className="brief-action" href="/live">
               {t("ล้างตัวกรอง")}
@@ -204,7 +204,7 @@ export function OverviewSources({
   const compact = new Intl.NumberFormat(lang, { notation: "compact", maximumFractionDigits: 1 });
   return (
     <section className="brief-sources" aria-labelledby="brief-sources-title">
-      <h2 id="brief-sources-title">{t("จำนวนรายการตามแหล่งข่าว")}</h2>
+      <h3 id="brief-sources-title">{t("จำนวนรายการตามแหล่งข่าว")}</h3>
       <ul>
         {sources.map(([source, count]) => (
           <li key={source}>
