@@ -96,7 +96,7 @@ export function MobileNav({
       : null;
   const [settingsOpen, setSettingsOpen] = useState(path === "/live/settings");
   useEffect(() => {
-    if (path === "/live/settings") setSettingsOpen(true);
+    setSettingsOpen(path === "/live/settings");
   }, [path]);
 
   const collectionItems = writable
