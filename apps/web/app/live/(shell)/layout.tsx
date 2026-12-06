@@ -126,7 +126,7 @@ export default async function LiveLayout({ children }: { children: ReactNode }) 
                 />
               ) : null}
               {workspaceContext.enabled && !workspaceContext.workspace ? (
-                <span className="workspace-pill" title="No workspace access">
+                <span className="workspace-status" title="No workspace access">
                   No workspace access
                 </span>
               ) : null}
@@ -141,7 +141,7 @@ export default async function LiveLayout({ children }: { children: ReactNode }) 
                 />
               )}
               {isOpenAccess() ? (
-                <span className="workspace-pill">
+                <span className="workspace-status">
                   <T th="เปิดให้ทุกคน" />
                 </span>
               ) : null}
