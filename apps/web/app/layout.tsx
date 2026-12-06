@@ -1,3 +1,5 @@
+import "./globals.css";
+
 import type { Metadata, Viewport } from "next";
 import { cookies } from "next/headers";
 
@@ -56,6 +58,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <html
       lang={lang}
       data-theme={cookieStore.get(THEME_COOKIE)?.value === "dark" ? "dark" : "light"}
+      className={cookieStore.get(THEME_COOKIE)?.value === "dark" ? "dark" : undefined}
     >
       <body>
         {/* Shared base styles live in the root layout so client-side navigation never

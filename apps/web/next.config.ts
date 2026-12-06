@@ -7,6 +7,8 @@ const nextConfig: NextConfig = {
   distDir: devMode === "prod" ? ".next-local-prod" : ".next",
   reactStrictMode: true,
   agentRules: false,
+  // Sandboxed runners cannot spawn the TypeScript CLI; type-check through worker threads.
+  experimental: { useTypeScriptCli: false, workerThreads: true },
   allowedDevOrigins: ["127.0.0.1"],
   async redirects() {
     return [
