@@ -240,6 +240,7 @@
     min-width: 0;
   }
   .topbar-left { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
+  .lang-toggle { width: 40px; min-width: 40px; font-size: var(--fs-xs); font-weight: 600; letter-spacing: .01em; }
   .sidebar-toggle { background: transparent; border-color: transparent; }
   .topbar-crumb {
     display: inline-flex;
@@ -875,6 +876,7 @@
     .context-keyword-input { min-height: 44px; }
     .context-keyword-input input { min-height: 44px; }
     .workspace-pill, .user-menu-trigger { min-height: 44px; }
+    .lang-toggle, .theme-toggle-btn { width: 44px; min-width: 44px; height: 44px; }
     .topbar-heading { gap: var(--space-2); }
     .topbar-heading h1 { font-size: var(--fs-page); }
     .mobile-nav { display: inline-flex; }

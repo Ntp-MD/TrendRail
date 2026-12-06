@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { type ReactNode, Suspense } from "react";
 import { T } from "@/components/i18n/language-provider";
+import { LanguageToggle } from "@/components/i18n/language-toggle";
 import { Freshness } from "@/components/live/freshness";
 import { GetStartedButton } from "@/components/live/get-started";
 import { JobIndicator } from "@/components/live/job-indicator";
@@ -130,6 +131,7 @@ export default async function LiveLayout({ children }: { children: ReactNode }) 
                 </span>
               ) : null}
               <GetStartedButton progress={startProgress} />
+              <LanguageToggle />
               <ThemeToggle initiallyDark={(await cookies()).get(THEME_COOKIE)?.value === "dark"} />
               {!isOpenAccess() && (
                 <UserMenu
