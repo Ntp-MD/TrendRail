@@ -1,16 +1,20 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { type ReactNode, useEffect, useState } from "react";
 import { BrandLogo } from "@/components/brand-logo";
 import { useLang, useT } from "@/components/i18n/language-provider";
-import { PatchNotes } from "@/components/live/patch-notes";
 import { RELEASE_DATE, RELEASE_VERSION } from "@/lib/release";
 import { resolveSettingsSection } from "@/lib/settings-section";
 import { QueueBadge, useShowMonitor } from "./queue-activity";
 import { SettingsLinks } from "./settings-links";
 import { useDashboardPath } from "./use-dashboard-path";
+
+const LazyPatchNotes = dynamic(() => import("./patch-notes").then((m) => m.PatchNotes), {
+  ssr: false,
+});
 
 type NavItem = { href: string; label: string; icon: ReactNode };
 
@@ -176,6 +180,7 @@ export function Sidebar({
         })
       : null;
   const [settingsOpen, setSettingsOpen] = useState(path === "/live/settings");
+  const [notesLoaded, setNotesLoaded] = useState(false);
   useEffect(() => {
     setSettingsOpen(path === "/live/settings");
   }, [path]);
@@ -275,7 +280,18 @@ export function Sidebar({
           <span title={RELEASE_DATE}>
             <span className="visually-hidden">{t("เวอร์ชัน")} </span>v{RELEASE_VERSION}
           </span>
-          <PatchNotes />
+          {notesLoaded ? (
+            <LazyPatchNotes initialOpen />
+          ) : (
+            <button
+              type="button"
+              className="btn btn-ghost ver-btn"
+              aria-haspopup="dialog"
+              onClick={() => setNotesLoaded(true)}
+            >
+              {t("บันทึกการอัปเดต")}
+            </button>
+          )}
         </div>
         <Link className="ver-legal" href="/privacy">
           {lang === "th" ? "ความเป็นส่วนตัวและคุกกี้" : "Privacy & cookies"}

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { after } from "next/server";
 import { T } from "@/components/i18n/language-provider";
 import { LineChart } from "@/components/live/charts";
 import { CollectionActivity } from "@/components/live/collection-activity";
@@ -38,8 +39,8 @@ import { researchItemsHref } from "@/lib/data/research-links";
 import { resolveScope } from "@/lib/data/scope";
 import { getSearchSources } from "@/lib/data/search-sources";
 import { canSearchSources, isInlineSource } from "@/lib/data/sources";
-import { getStartProgress } from "@/lib/get-started";
 import { formatDate } from "@/lib/format-date";
+import { getStartProgress } from "@/lib/get-started";
 import { tr, trTemplate } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n-server";
 import { getIntegrationSettings } from "@/lib/integrations/settings";
@@ -96,33 +97,48 @@ export default async function OverviewPage({
   }>;
 }) {
   const sp = await searchParams;
-  const lang = await getLang();
   const writable = isWritable();
   const deviceAgentEnabled = isDeviceAgentEnabled();
-  // Reads are workspace-scoped rows written by the worker.
-  const workspaceId = await activeWorkspaceId();
-  const searchSources = await getSearchSources(workspaceId);
-  const pickerList = deviceAgentEnabled
-    ? searchSources.pickerList
-    : searchSources.pickerList.filter((source) => isInlineSource(source.key));
   const platform = sp.platform ?? "all";
-  const scope = await resolveScope({
-    keyword: sp.keyword ?? sp.q,
-    profile: sp.profile,
-    days: sp.days,
-  });
-  // Search Now lives on the overview only (owner decision 2026-11-16); other pages keep filters.
-  let profiles: Profile[] = [];
-  if (writable) {
-    try {
-      profiles = await listProfiles();
-    } catch {
-      // Profiles table missing: keyword-only search form.
-    }
-  }
+
+  // Wave 1: request- and workspace-level reads that do not depend on the scope.
+  const [
+    lang,
+    workspaceId,
+    scope,
+    profiles,
+    workspaceContext,
+    businessProfile,
+    leadBriefResult,
+    leadTodos,
+    leadHistory,
+    leadChatQuota,
+    leadCronQuota,
+  ] = await Promise.all([
+    getLang(),
+    activeWorkspaceId(),
+    resolveScope({
+      keyword: sp.keyword ?? sp.q,
+      profile: sp.profile,
+      days: sp.days,
+    }),
+    // Search Now lives on the overview only (owner decision 2026-11-16); other pages keep filters.
+    // Profiles table missing: keyword-only search form.
+    writable ? listProfiles().catch(() => [] as Profile[]) : Promise.resolve([] as Profile[]),
+    getWorkspaceContext(),
+    getBusinessProfile(),
+    readLatestBriefSnapshot(),
+    listWorkspaceTodos(),
+    readRailConversationHistory(30),
+    readBucketQuota("chat").catch(() => ({ used: 0, limit: 150, remaining: 150 })),
+    readBucketQuota("cron").catch(() => ({ used: 0, limit: 60, remaining: 60 })),
+  ]);
+
+  // Activity tracking is a write; defer it so GET rendering never waits on the DB.
+  after(touchWorkspaceActivity(workspaceId ?? undefined));
+
   const q = scope.keyword;
   const days = scope.days;
-  const data = await getSummary({ q, days, keywords: scope.keywords });
 
   const scopeParams = new URLSearchParams();
   if (scope.keyword) scopeParams.set("keyword", scope.keyword);
@@ -144,6 +160,63 @@ export default async function OverviewPage({
   const exportQuery = exportParams.size ? `?${exportParams}` : "";
   const csvHref = `/api/export/items${exportQuery}`;
   const aiHref = `/api/export/analysis${exportQuery}`;
+
+  // SWOT shares the conclusion scope fingerprint; the profile nudge shows when
+  // no profile is saved (generation still works — generic fallback).
+  const aiScopeKey = conclusionScopeKey({
+    keyword: scope.keyword,
+    keywords: scope.keywords,
+    days,
+  });
+  const pairedDevicesPromise =
+    deviceAgentEnabled && writable
+      ? listDevicesForSession({
+          list: (workspaceId) => listAgentDevices(workspaceId, false),
+          session: {
+            userId: workspaceContext.accountId ?? "",
+            workspaceId: workspaceContext.workspace?.workspaceId ?? null,
+            membershipActive: Boolean(workspaceContext.workspace),
+            isOwner: Boolean(workspaceContext.workspace?.isOwner),
+          },
+        }).then((devices) =>
+          devices.map((device) => ({
+            ...device,
+            online: isDeviceOnline(device.lastSeenAt, Date.now()),
+          })),
+        )
+      : Promise.resolve([]);
+
+  // Wave 2: reads scoped to the resolved workspace and research scope.
+  const summaryPromise = getSummary({ q, days, keywords: scope.keywords });
+  const [
+    searchSources,
+    data,
+    ai,
+    { swot, meta: swotMeta },
+    integrationSettings,
+    competitorRecords,
+    latestMarketBrief,
+    pilotTargets,
+    marketDecisions,
+    pairedDevices,
+    startProgress,
+  ] = await Promise.all([
+    getSearchSources(workspaceId),
+    summaryPromise,
+    getConclusion(aiScopeKey),
+    getSwotWithMeta(aiScopeKey),
+    workspaceId ? getIntegrationSettings(workspaceId).catch(() => []) : Promise.resolve([]),
+    workspaceId ? readCompetitorsResult() : Promise.resolve({ status: "empty" as const }),
+    workspaceId ? readLatestMarketBriefRun(workspaceId) : Promise.resolve(null),
+    workspaceId ? readCompetitorUrlTargets(workspaceId).catch(() => null) : Promise.resolve(null),
+    workspaceId ? readMarketCandidateDecisions(workspaceId) : Promise.resolve(new Map()),
+    pairedDevicesPromise,
+    summaryPromise.then((summary) => getStartProgress(summary.total > 0)),
+  ]);
+
+  const pickerList = deviceAgentEnabled
+    ? searchSources.pickerList
+    : searchSources.pickerList.filter((source) => isInlineSource(source.key));
 
   const sources = Object.entries(data.bySource).sort((a, b) => b[1] - a[1]);
   const keywordOptions = [
@@ -170,50 +243,6 @@ export default async function OverviewPage({
   const high = scores[0] ?? 0;
   const low = scores[scores.length - 1] ?? 0;
 
-  const aiScopeKey = conclusionScopeKey({
-    keyword: scope.keyword,
-    keywords: scope.keywords,
-    days,
-  });
-  const ai = await getConclusion(aiScopeKey);
-  // SWOT shares the conclusion scope fingerprint; the profile nudge shows when
-  // no profile is saved (generation still works — generic fallback).
-  const workspaceContext = await getWorkspaceContext();
-  const pairedDevices =
-    deviceAgentEnabled && writable
-      ? (
-          await listDevicesForSession({
-            list: (workspaceId) => listAgentDevices(workspaceId, false),
-            session: {
-              userId: workspaceContext.accountId ?? "",
-              workspaceId: workspaceContext.workspace?.workspaceId ?? null,
-              membershipActive: Boolean(workspaceContext.workspace),
-              isOwner: Boolean(workspaceContext.workspace?.isOwner),
-            },
-          })
-        ).map((device) => ({
-          ...device,
-          online: isDeviceOnline(device.lastSeenAt, Date.now()),
-        }))
-      : [];
-  const [
-    { swot, meta: swotMeta },
-    businessProfile,
-    leadBriefResult,
-    leadTodos,
-    leadHistory,
-    leadChatQuota,
-    leadCronQuota,
-  ] = await Promise.all([
-    getSwotWithMeta(aiScopeKey),
-    getBusinessProfile(),
-    readLatestBriefSnapshot(),
-    listWorkspaceTodos(),
-    readRailConversationHistory(30),
-    readBucketQuota("chat").catch(() => ({ used: 0, limit: 150, remaining: 150 })),
-    readBucketQuota("cron").catch(() => ({ used: 0, limit: 60, remaining: 60 })),
-    touchWorkspaceActivity(),
-  ]);
   const leadReadiness = assessPersonaReadiness(businessProfile);
   const canWriteLead =
     writable &&
@@ -223,18 +252,6 @@ export default async function OverviewPage({
         "items.manage",
         workspaceContext.workspace?.isOwner ?? false,
       ));
-  const marketContext = workspaceId
-    ? await Promise.all([
-        getIntegrationSettings(workspaceId).catch(() => []),
-        readCompetitorsResult(),
-        readLatestMarketBriefRun(workspaceId),
-        readCompetitorUrlTargets(workspaceId).catch(() => null),
-      ])
-    : null;
-  const pilotTargets = marketContext?.[3] ?? null;
-  const integrationSettings = marketContext?.[0] ?? [];
-  const competitorRecords = marketContext?.[1] ?? { status: "empty" as const };
-  const latestMarketBrief = marketContext?.[2] ?? null;
   const enabledMarketSources = new Set(
     integrationSettings.filter((row) => row.enabled).map((row) => row.sourceId),
   );
@@ -258,7 +275,6 @@ export default async function OverviewPage({
           publicTopic: latestMarketBrief.publicTopic,
         }),
   );
-  const marketDecisions = workspaceId ? await readMarketCandidateDecisions(workspaceId) : new Map();
   const knownMarketUrls =
     competitorRecords.status === "ok"
       ? competitorRecords.value
@@ -296,8 +312,6 @@ export default async function OverviewPage({
   const swotMetaText = formatAiMeta(swotMeta, lang);
   const aiProvenance = formatProvenanceLabel(ai.meta, lang);
   const swotProvenance = formatProvenanceLabel(swotMeta, lang);
-  // Get Started checklist: item presence comes from the summary already loaded.
-  const startProgress = await getStartProgress(data.total > 0);
 
   const canSwot =
     writable &&
