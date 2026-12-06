@@ -311,17 +311,19 @@
     line-height: 0;
   }
   .icon-swap-a,
-  .icon-swap-b {
+  .icon-swap-b,
+  .icon-a,
+  .icon-b {
     grid-area: 1 / 1;
     transition:
       opacity var(--dur-mid) var(--ease-chronicle),
       scale var(--dur-mid) var(--ease-spring),
       filter var(--dur-mid) var(--ease-chronicle);
   }
-  .icon-swap-a { opacity: 1; scale: 1; filter: blur(0); }
-  .icon-swap-b { opacity: 0; scale: 0.82; filter: blur(3px); }
-  .icon-swap.is-swapped .icon-swap-a { opacity: 0; scale: 0.82; filter: blur(3px); }
-  .icon-swap.is-swapped .icon-swap-b { opacity: 1; scale: 1; filter: blur(0); }
+  .icon-swap-a, .icon-a { opacity: 1; scale: 1; filter: blur(0); }
+  .icon-swap-b, .icon-b { opacity: 0; scale: 0.82; filter: blur(3px); }
+  .icon-swap.is-swapped .icon-swap-a, .icon-swap[data-state="on"] .icon-a { opacity: 0; scale: 0.82; filter: blur(3px); }
+  .icon-swap.is-swapped .icon-swap-b, .icon-swap[data-state="on"] .icon-b { opacity: 1; scale: 1; filter: blur(0); }
 
   /* Notes, statuses, notices, empty states, records. */
   .chart-note { font-size: var(--fs-meta); color: var(--sub); }
@@ -712,6 +714,8 @@
     .is-confirmed,
     .icon-swap-a,
     .icon-swap-b,
+    .icon-a,
+    .icon-b,
     .process-dialog[open],
     .process-dialog[open]::backdrop,
     .compact-disclosure[open] > :not(summary),
