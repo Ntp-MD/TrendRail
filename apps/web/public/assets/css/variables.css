@@ -218,4 +218,8 @@
     --src-facebook: #93C5FD;
     --src-ttads: #FAFAFA;
   }
+
+  :root:lang(th) {
+    --lh-tight: 1.4;
+  }
 }
