@@ -246,7 +246,6 @@
     align-items: start;
     border: 1px solid var(--line);
     border-radius: var(--radius-card);
-    overflow: hidden;
     background: var(--surface);
   }
   .overview-command > section { padding: var(--space-4); min-width: 0; scroll-margin-block-start: 5rem; }
@@ -405,6 +404,7 @@
     align-items: center;
     gap: var(--space-2);
   }
+  .items-filters .btn { min-height: 39px; }
   .row-menu { position: relative; display: inline-flex; }
   .row-menu > summary { list-style: none; cursor: pointer; }
   .row-menu > summary::-webkit-details-marker { display: none; }
@@ -435,6 +435,7 @@
   .quick-dates-chips { display: flex; flex-wrap: wrap; gap: var(--space-2); }
   .items-tools, .items-add { position: relative; }
   .items-tools > summary, .items-add > summary { list-style: none; cursor: pointer; }
+  .items-tools > summary { min-height: 36px; }
   .items-tools-panel, .items-add .item-form {
     position: absolute;
     right: 0;
@@ -726,6 +727,7 @@
     }
     .overview-highlights, .overview-command > section + section { border-inline-start: 0; border-block-start: 1px solid var(--line); }
     .item-details > summary { min-height: 44px; }
+    .items-tools > summary, .items-filters .btn { min-height: 44px; }
     .brief-toolbar button { min-height: 44px; }
     .perm-option { min-height: 44px; }
     .src-summary-actions { justify-content: flex-start; }

@@ -6,6 +6,7 @@ import { type FormEvent, useActionState, useCallback, useEffect, useRef, useStat
 
 import { enqueueFetch, type FetchFailure } from "@/app/live/actions";
 import { T, useLang, useT } from "@/components/i18n/language-provider";
+import { DismissibleDetails } from "@/components/live/dismissible-details";
 import { SearchPendingOverlay } from "@/components/live/search-pending-overlay";
 import { type FetchSource, SOURCE_PIPELINE_NOTE, sourceLabel } from "@/lib/data/sources";
 import { trTemplate } from "@/lib/i18n";
@@ -214,7 +215,7 @@ export function FetchStrip({
               <span>{activeProfile.sources?.map(sourceLabel).join(", ") || t("ไม่ระบุ")}</span>
             </div>
           ) : (
-            <details className="src-pop">
+            <DismissibleDetails className="src-pop">
               <summary {...fieldProps("sources")}>
                 <span className="inline-nowrap">
                   {trTemplate(lang, "เลือกแล้ว {count} ช่องทาง", { count: String(selectedCount) })}
@@ -259,7 +260,7 @@ export function FetchStrip({
                   </Link>
                 </p>
               </div>
-            </details>
+            </DismissibleDetails>
           )}
           {fieldError("sources")}
         </div>
