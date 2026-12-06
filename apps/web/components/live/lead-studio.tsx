@@ -385,6 +385,9 @@ export function LeadStudio({
   const [busy, setBusy] = useState(false);
   const [copiedMsgId, setCopiedMsgId] = useState<string | null>(null);
   const [setupError, setSetupError] = useState<string | null>(null);
+  const [todoError, setTodoError] = useState<string | null>(null);
+  const [confirmedTodoId, setConfirmedTodoId] = useState<string | null>(null);
+  const todoPulseTimer = useRef<number | null>(null);
 
   async function copyReply(msgId: string, text: string) {
     if (!text.trim()) return;
@@ -616,15 +619,38 @@ export function LeadStudio({
   }
 
   async function toggleTodo(todoId: string, nextStatus: TodoStatus) {
+    const previousStatus = todos.find((item) => item.id === todoId)?.status;
+    setTodoError(null);
+    if (nextStatus === "done") {
+      if (todoPulseTimer.current) window.clearTimeout(todoPulseTimer.current);
+      setConfirmedTodoId(todoId);
+      todoPulseTimer.current = window.setTimeout(() => {
+        setConfirmedTodoId((prev) => (prev === todoId ? null : prev));
+      }, 320);
+    }
     setTodos((prev) =>
       prev.map((item) => (item.id === todoId ? { ...item, status: nextStatus } : item)),
     );
     if (!canWrite) return;
-    await fetch("/api/lead/todos", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ todoId, status: nextStatus }),
-    }).catch(() => null);
+    try {
+      const res = await fetch("/api/lead/todos", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ todoId, status: nextStatus }),
+      });
+      if (!res.ok) throw new Error("Todo update failed");
+    } catch {
+      if (previousStatus) {
+        setTodos((prev) =>
+          prev.map((item) => (item.id === todoId ? { ...item, status: previousStatus } : item)),
+        );
+      }
+      setTodoError(
+        th
+          ? "อัปเดตสถานะรายการงานไม่สำเร็จ — ย้อนกลับแล้ว ลองใหม่อีกครั้ง"
+          : "Could not update this To-do — your change was rolled back. Try again.",
+      );
+    }
   }
 
   function handleFormSubmit(e: FormEvent) {
@@ -903,7 +929,11 @@ export function LeadStudio({
                   <div className="action-row">
                     <button
                       type="button"
-                      className="btn btn-ghost btn-sm"
+                      className={
+                        copiedMsgId === msg.id
+                          ? "btn btn-ghost btn-sm is-confirmed"
+                          : "btn btn-ghost btn-sm"
+                      }
                       aria-label={
                         copiedMsgId === msg.id
                           ? th
@@ -1384,6 +1414,11 @@ export function LeadStudio({
                   <h3 id="lead-actions-title">{th ? "สิ่งที่ควรทำต่อ" : "What to do next"}</h3>
                 </div>
                 <h4 className="lead-subhead">{th ? "รายการงาน" : "To-dos"}</h4>
+                {todoError ? (
+                  <p className="notice notice-error" role="alert">
+                    {todoError}
+                  </p>
+                ) : null}
                 <ul className="lead-todo-list">
                   {todos.length === 0 ? (
                     <li className="empty">
@@ -1397,9 +1432,9 @@ export function LeadStudio({
                       return (
                         <li
                           key={todo.id}
-                          className={
-                            todo.status === "done" ? "lead-todo-item is-done" : "lead-todo-item"
-                          }
+                          className={`lead-todo-item${todo.status === "done" ? " is-done" : ""}${
+                            confirmedTodoId === todo.id ? " is-confirmed" : ""
+                          }`}
                         >
                           <div className="lead-todo-body">
                             <div className="cluster cluster-sm">
