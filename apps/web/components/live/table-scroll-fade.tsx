@@ -22,12 +22,22 @@ function fadeStateFor(element: HTMLElement): FadeState {
 export function TableScrollFade() {
   useEffect(() => {
     const tracked = new Set<HTMLElement>();
+    const owned = new WeakSet<HTMLElement>();
     const scrollOptions = { passive: true, capture: true } as const;
+    let frame: number | null = null;
 
     const sync = (element: HTMLElement) => {
+      if (!owned.has(element) && element.hasAttribute("data-fade")) return;
       const state = fadeStateFor(element);
-      if (state === "none") element.removeAttribute("data-fade");
-      else element.setAttribute("data-fade", state);
+      if (state === "none") {
+        if (owned.has(element)) {
+          element.removeAttribute("data-fade");
+          owned.delete(element);
+        }
+        return;
+      }
+      owned.add(element);
+      element.setAttribute("data-fade", state);
     };
 
     const resizeObserver = new ResizeObserver((entries) => {
@@ -43,7 +53,10 @@ export function TableScrollFade() {
         if (current.has(element)) continue;
         resizeObserver.unobserve(element);
         tracked.delete(element);
-        element.removeAttribute("data-fade");
+        if (owned.has(element)) {
+          element.removeAttribute("data-fade");
+          owned.delete(element);
+        }
       }
       for (const element of current) {
         if (!tracked.has(element)) {
@@ -52,6 +65,14 @@ export function TableScrollFade() {
         }
         sync(element);
       }
+    };
+
+    const scheduleScan = () => {
+      if (frame !== null) window.cancelAnimationFrame(frame);
+      frame = window.requestAnimationFrame(() => {
+        frame = null;
+        scan();
+      });
     };
 
     const onScroll = (event: Event) => {
@@ -63,26 +84,29 @@ export function TableScrollFade() {
       }
     };
 
-    const mutationObserver = new MutationObserver(scan);
-    const frame = window.requestAnimationFrame(() => {
-      mutationObserver.observe(document.body, {
-        childList: true,
-        subtree: true,
-        characterData: true,
-        attributes: true,
-        attributeFilter: ["class"],
-      });
-      scan();
+    const mutationObserver = new MutationObserver(scheduleScan);
+    mutationObserver.observe(document.body, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+      attributes: true,
+      attributeFilter: ["class"],
     });
+    scheduleScan();
 
     document.addEventListener("scroll", onScroll, scrollOptions);
 
     return () => {
-      window.cancelAnimationFrame(frame);
+      if (frame !== null) window.cancelAnimationFrame(frame);
       mutationObserver.disconnect();
       resizeObserver.disconnect();
       document.removeEventListener("scroll", onScroll, scrollOptions);
-      for (const element of tracked) element.removeAttribute("data-fade");
+      for (const element of tracked) {
+        if (owned.has(element)) {
+          element.removeAttribute("data-fade");
+          owned.delete(element);
+        }
+      }
       tracked.clear();
     };
   }, []);
