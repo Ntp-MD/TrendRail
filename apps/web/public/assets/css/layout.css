@@ -264,7 +264,7 @@
     padding: 0 var(--space-2h);
     min-height: 36px;
     border-radius: var(--radius-btn);
-    border: 1px solid var(--line);
+    border: 1px solid var(--control-line);
     background: var(--surface);
     transition:
       flex-basis var(--dur-mid) var(--ease-spring),
@@ -330,7 +330,7 @@
     min-height: 36px;
     padding: var(--space-1) var(--space-3);
     border-radius: var(--radius-btn);
-    border: 1px solid var(--line);
+    border: 1px solid var(--control-line);
     background: var(--surface);
     color: var(--ink);
     font-size: var(--fs-meta);
