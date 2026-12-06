@@ -60,18 +60,20 @@ export default async function ItemsPage({
   searchParams: Promise<Record<string, string | undefined>>;
 }) {
   const sp = await searchParams;
-  const lang = await getLang();
   const q = sp.q ?? "";
   const source = sp.source ?? "";
   const sort = (SORTS.find((s) => s.key === sp.sort)?.key ?? "published") as SortKey;
   const dir = sp.dir === "asc" ? "asc" : "desc";
   const requestedPage = Number(sp.page);
   const page = Number.isSafeInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1;
-  const scope = await resolveScope({
-    keyword: sp.keyword,
-    profile: sp.profile,
-    days: sp.days,
-  });
+  const [lang, scope] = await Promise.all([
+    getLang(),
+    resolveScope({
+      keyword: sp.keyword,
+      profile: sp.profile,
+      days: sp.days,
+    }),
+  ]);
   const keyword = scope.keyword;
   const days = scope.days;
   const today = isoDate("Asia/Bangkok");
@@ -103,6 +105,7 @@ export default async function ItemsPage({
   ]);
   const workspaceContext = await getWorkspaceContext();
   const caps = workspaceCapabilities(workspaceContext.workspace, writable);
+  const canManageItems = caps.manageItems || (writable && !workspaceContext.enabled);
   const sources = Object.keys(metadata.bySource);
   const keywordOptions = [
     ...new Set([
@@ -241,7 +244,7 @@ export default async function ItemsPage({
                   </Link>
                 ))}
               </nav>
-              {caps.manageItems ? (
+              {canManageItems ? (
                 <details className="add-item items-add" name="items-utilities">
                   <summary className="btn btn-ghost btn-sm">
                     + <T th="เพิ่มรายการ" />
@@ -510,16 +513,16 @@ export default async function ItemsPage({
           key={JSON.stringify([listView, data.items.map((item) => item.id)])}
           action={bulkArchive}
         >
-          {caps.manageItems ? <ItemSelectionBar remove={bulkDelete} move={bulkMove} /> : null}
+          {canManageItems ? <ItemSelectionBar remove={bulkDelete} move={bulkMove} /> : null}
           <div className="tbl-scroll">
             {data.items.length ? (
               <ItemRows
                 items={data.items}
                 showDetails
                 lang={lang}
-                selectable={caps.manageItems}
+                selectable={canManageItems}
                 actions={
-                  caps.manageItems
+                  canManageItems
                     ? (item) => (
                         <DismissibleDetails className="row-menu">
                           <summary

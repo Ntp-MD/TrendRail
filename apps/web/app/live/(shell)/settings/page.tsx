@@ -151,6 +151,9 @@ export default async function SettingsPage({
       : null;
   const caps = workspaceCapabilities(workspaceContext?.workspace ?? null, writable);
   const canViewJobs = caps.collect || (writable && !workspaceContext?.enabled);
+  const canManageItems = caps.manageItems || (writable && !workspaceContext?.enabled);
+  const canManageSources = caps.manageSources || (writable && !workspaceContext?.enabled);
+  const canExportData = caps.exportData || (writable && !workspaceContext?.enabled);
   const displayedWorkspace = workspaceContext?.workspace;
 
   let jobs: RecentJob[] = [];
@@ -315,9 +318,11 @@ export default async function SettingsPage({
                       </p>
                     </div>
                   </div>
-                  <span className="pill pill-gray">
-                    <T th="อ่านอย่างเดียว" />
-                  </span>
+                  {!writable ? (
+                    <span className="pill pill-gray">
+                      <T th="อ่านอย่างเดียว" />
+                    </span>
+                  ) : null}
                   {workspaceContext?.memberships ? (
                     <span className="pill pill-blue">
                       {workspaceContext.memberships.length} <T th="พื้นที่ทำงาน" />
@@ -617,7 +622,7 @@ export default async function SettingsPage({
                           <td>{(profile.sources ?? []).map(sourceLabel).join(", ") || "—"}</td>
                           <td>
                             <div className="row-actions">
-                              {caps.collect ? (
+                              {canViewJobs ? (
                                 <ProfileCollect
                                   profileId={String(profile.id ?? profile.name)}
                                   keywords={profile.keywords ?? []}
@@ -626,7 +631,7 @@ export default async function SettingsPage({
                               ) : null}
                               <ConfirmForm
                                 action={deleteProfile.bind(null, profile.id!)}
-                                hidden={!caps.manageSources}
+                                hidden={!canManageSources}
                                 title={tr(lang, "ลบโปรไฟล์")}
                                 message={tr(
                                   lang,
@@ -654,7 +659,7 @@ export default async function SettingsPage({
               <form
                 action={createProfile}
                 className="item-form settings-inline-form"
-                hidden={!caps.manageSources}
+                hidden={!canManageSources}
               >
                 <label>
                   <T th="ชื่อโปรไฟล์" />
@@ -713,7 +718,7 @@ export default async function SettingsPage({
                   <T th="AI จะเก่งขึ้นมากถ้าบอกมันว่าคุณขายอะไร — กรอกข้อมูลธุรกิจไว้ตรงนี้ สักข้อก็พอ" />
                 </p>
               ) : null}
-              {!caps.manageItems ? (
+              {!canManageItems ? (
                 businessProfile ? (
                   <div className="account-grid">
                     <div>
@@ -756,7 +761,7 @@ export default async function SettingsPage({
               <form
                 action={saveBusinessProfileAction}
                 className="workspace-form settings-business-form"
-                hidden={!caps.manageItems}
+                hidden={!canManageItems}
                 aria-describedby="settings-business-policy"
               >
                 <label>
@@ -922,7 +927,7 @@ export default async function SettingsPage({
                     <QueueJobs
                       jobs={jobs}
                       lang={lang}
-                      canManage={caps.collect}
+                      canManage={canViewJobs}
                       workerOnline={heartbeatUnavailable ? null : queueHealth.online}
                       cancelAction={cancelJob}
                       discardAction={discardJob}
@@ -971,7 +976,7 @@ export default async function SettingsPage({
               <section
                 className="card settings-panel"
                 aria-labelledby="settings-transfer-title"
-                hidden={!caps.exportData && !caps.manageItems}
+                hidden={!canExportData && !canManageItems}
               >
                 <div className="card-head">
                   <h2 id="settings-transfer-title">
@@ -992,7 +997,7 @@ export default async function SettingsPage({
                 <ProcessForm
                   action={importItems}
                   className="item-form"
-                  hidden={!caps.manageItems}
+                  hidden={!canManageItems}
                   title="กำลังนำเข้าข้อมูล…"
                   subtitle="กำลังตรวจสอบและบันทึกรายการจากไฟล์ JSON"
                 >
@@ -1031,7 +1036,7 @@ export default async function SettingsPage({
               <section
                 className="card settings-panel settings-data-danger"
                 aria-labelledby="settings-cleanup-title"
-                hidden={!caps.manageItems}
+                hidden={!canManageItems}
               >
                 <div className="card-head">
                   <h2 id="settings-cleanup-title">
@@ -1043,7 +1048,7 @@ export default async function SettingsPage({
                 </div>
                 <ConfirmForm
                   action={pruneOld}
-                  hidden={!caps.manageItems}
+                  hidden={!canManageItems}
                   className="item-form"
                   title={tr(lang, "ลบรายการเก่า")}
                   message={tr(
