@@ -141,7 +141,7 @@ export function GetStartedButton({ progress }: { progress: StartProgress }) {
     closeRef.current?.focus();
     return () => {
       document.removeEventListener("keydown", onKey);
-      if (previous?.isConnected) previous.focus();
+      if (previous && previous !== document.body && previous.isConnected) previous.focus();
     };
   }, [close, open]);
 
