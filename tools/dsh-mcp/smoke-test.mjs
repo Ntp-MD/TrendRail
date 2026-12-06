@@ -14,8 +14,8 @@ git('init','-b','main');
 fs.writeFileSync(path.join(root,'proof.txt'),'before\n');
 git('add','proof.txt');
 git('-c','user.name=Smoke','-c','user.email=smoke@example.invalid','commit','-m','fixture');
-fs.mkdirSync(path.join(root,'.team/specs'),{recursive:true});
-fs.writeFileSync(path.join(root,'.team/specs/test.md'),'Replace proof.txt with a single line: DSH_SMOKE_OK. Do not commit.');
+fs.mkdirSync(path.join(root,'.dsh-worker/specs'),{recursive:true});
+fs.writeFileSync(path.join(root,'.dsh-worker/specs/test.md'),'Replace proof.txt with a single line: DSH_SMOKE_OK. Do not commit.');
 if(fixture) {
   env.OPENCODE_GO_API_KEY='offline-fixture';
   env.DSH_EXECUTABLE=path.join(root,'fixture.mjs');
@@ -47,7 +47,7 @@ try {
   await rpc('initialize',{protocolVersion:'2025-06-18',capabilities:{},clientInfo:{name:'smoke',version:'1'}});
   server.stdin.write('{"jsonrpc":"2.0","method":"notifications/initialized"}\n');
   assert.equal((await rpc('tools/list',{})).tools.length,3);
-  const args={cwd:root,task_file:'.team/specs/test.md',branch_name:'smoke/test'};
+  const args={cwd:root,task_file:'.dsh-worker/specs/test.md',branch_name:'smoke/test'};
   await assert.rejects(call('dsh_start_task',{...args,branch_name:'main'}),/protected branch/);
   const begin=performance.now();
   const job=await call('dsh_start_task',args);
