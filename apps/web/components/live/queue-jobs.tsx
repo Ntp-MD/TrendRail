@@ -135,7 +135,7 @@ export function QueueHistory({ jobs, lang }: { jobs: RecentJob[]; lang: Lang }) 
   const numbers = dailyJobNumbers(jobs);
   const dateFormat = new Intl.DateTimeFormat(lang === "th" ? "th-TH" : "en-GB", {
     timeZone: "Asia/Bangkok",
-    dateStyle: "short",
+    dateStyle: "medium",
     timeStyle: "short",
   });
   return (
