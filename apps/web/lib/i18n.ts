@@ -112,6 +112,13 @@ export const EN: Record<string, string> = {
   เซิร์ฟเวอร์เริ่มงานนี้ได้โดยอัตโนมัติ: "The server can start this search automatically.",
   การเก็บผ่านอุปกรณ์ถูกปิดไว้ชั่วคราว: "Device-based collection is disabled.",
   // shell / navigation
+  บันทึกการอัปเดต: "Patch notes",
+  รายละเอียดบัญชี: "Account details",
+  "บัญชีตัวอย่าง · สำหรับสาธิตเท่านั้น": "Sample account · demo only",
+  มุมมองสาธารณะ: "Public view",
+  "ไม่มีสิทธิ์เข้าถึงพื้นที่ทำงาน": "No workspace access",
+  ซ่อนแถบข้าง: "Collapse sidebar",
+  แสดงแถบข้าง: "Expand sidebar",
   ภาพรวม: "Overview",
   รายการทั้งหมด: "All items",
   รายการ: "Items",
