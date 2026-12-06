@@ -14,10 +14,10 @@ It sets `core.hooksPath` to this repository's `.githooks` directory and stores t
 
 ## Flow
 
-1. OpenBot writes a thin spec in `.team/specs/` and calls `dsh_start_task`.
+1. OpenBot writes a thin spec in `.dsh-worker/specs/` and calls `dsh_start_task`.
 2. The worker edits its isolated Git worktree on a dedicated branch. Nothing runs on `main`.
 3. OpenBot reviews the diff and verification output with `dsh_check_task`.
-4. OpenBot calls `dsh_promote_task` (or `npm run gate:promote -- --job <id>`). This stages the worktree, records the content hash, commits with a `Dsh-Job: <id>` trailer, and records the commit SHA in `.team/jobs/<id>.json`.
+4. OpenBot calls `dsh_promote_task` (or `npm run gate:promote -- --job <id>`). This stages the worktree, records the content hash, commits with a `Dsh-Job: <id>` trailer, and records the commit SHA in `.dsh-worker/jobs/<id>.json`.
 5. OpenBot merges the promoted branch into `main`. The merge commit is allowed; the promoted commit inside it is validated.
 6. Remove the job worktree (`git worktree remove <path>`) after the merge. `npm run preflight` allows only one working tree, so a finished job must not leave its worktree behind.
 
@@ -27,7 +27,7 @@ It sets `core.hooksPath` to this repository's `.githooks` directory and stores t
 
 `pre-push` validates every non-merge commit in the push that is not reachable from the baseline or the remote. A protected-code commit must carry a trailer whose job record has `status: done`, `exit_code: 0`, `commit_sha` equal to that commit, and a content hash equal to that commit's diff. This rejects code copied onto `main` even when the trailer matches.
 
-Protected paths are `apps/`, `backend/`, `scripts/`, `supabase/`, `tests/`, `tools/`, `e2e/`, `packaging/`, `.githooks/`, and the root build files (`package.json`, `package-lock.json`, `biome.json`, `pyproject.toml`, requirements, tsconfig, Next config). Documentation and `.team/` state are not protected.
+Protected paths are `apps/`, `backend/`, `scripts/`, `supabase/`, `tests/`, `tools/`, `e2e/`, `packaging/`, `.githooks/`, and the root build files (`package.json`, `package-lock.json`, `biome.json`, `pyproject.toml`, requirements, tsconfig, Next config). Documentation and `.dsh-worker/` state are not protected.
 
 ## Limits
 
@@ -35,7 +35,7 @@ Protected paths are `apps/`, `backend/`, `scripts/`, `supabase/`, `tests/`, `too
 - Squash merges, cherry-picks, and rebases create a new commit SHA without a matching job record. Merge the promoted branch; do not rewrite its commits.
 - The gate blocks commits and pushes, not transient edits in the working tree. Uncommitted changes never count as finished work.
 - Merge commits are not content-checked, only the single-parent commits they bring in. Conflict resolutions made directly on `main` are not gated.
-- Job proofs live in `.team/jobs/`, which is local and gitignored. A remote server cannot verify them without a signed proof scheme.
+- Job proofs live in `.dsh-worker/jobs/`, which is local and gitignored. A remote server cannot verify them without a signed proof scheme.
 - `core.hooksPath` is local configuration. A fresh clone must run `npm run gate:install` again.
 
 ## Troubleshooting
@@ -43,4 +43,4 @@ Protected paths are `apps/`, `backend/`, `scripts/`, `supabase/`, `tests/`, `too
 - `protected code needs a dsh job`: the change was not produced by dsh. Run the work through `dsh_start_task` and promote it.
 - `staged content does not match dsh job`: files were changed after promotion or copied onto `main`. Merge the promoted branch instead.
 - `commit was not created by promotion`: the commit was created outside the dsh worktree. Amend is not enough; promote the job again and merge.
-- Job record missing: `.team/jobs/<id>.json` is local to the machine that ran the job.
+- Job record missing: `.dsh-worker/jobs/<id>.json` is local to the machine that ran the job.

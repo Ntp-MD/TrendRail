@@ -30,6 +30,6 @@
 
 ## OpenBot coding delegation
 
-- Implementation code changes must come from the dsh worker: write a thin spec in `.team/specs/`, call `dsh_start_task`, review the diff, then call `dsh_promote_task`, merge the promoted branch, and remove the job worktree. Never edit protected code on `main` yourself.
+- Implementation code changes must come from the dsh worker: write a thin spec in `.dsh-worker/specs/`, call `dsh_start_task`, review the diff, then call `dsh_promote_task`, merge the promoted branch, and remove the job worktree. Never edit protected code on `main` yourself.
 - Git hooks enforce this. A code commit needs a `Dsh-Job: <id>` trailer whose recorded content hash matches the staged diff. A push needs commits created by `dsh_promote_task`. Never use `--no-verify` or fabricate a trailer.
-- Setup and rules: [.team/dsh-workflow.md](.team/dsh-workflow.md); hook details: [docs/dsh-gate.md](docs/dsh-gate.md).
+- Setup and rules: [.dsh-worker/dsh-workflow.md](.dsh-worker/dsh-workflow.md); hook details: [docs/dsh-gate.md](docs/dsh-gate.md).
