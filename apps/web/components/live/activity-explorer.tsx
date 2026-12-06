@@ -19,7 +19,10 @@ export function ActivityExplorer({
     const chart = chartRef.current;
     if (!selected || !chart) return;
     const activeDay = chart.querySelector<HTMLButtonElement>('button[aria-pressed="true"]');
-    activeDay?.scrollIntoView({ block: "nearest", inline: "center" });
+    if (!activeDay) return;
+    const dayRect = activeDay.getBoundingClientRect();
+    const chartRect = chart.getBoundingClientRect();
+    chart.scrollLeft += dayRect.left + dayRect.width / 2 - (chartRect.left + chartRect.width / 2);
   }, [selected]);
   if (!selected) return null;
   const th = lang === "th";
