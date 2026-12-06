@@ -414,7 +414,7 @@ export function LeadStudio({
     }
     const el = msgListRef.current;
     if ((messages.length || busy) && el && chatRef.current?.matches(":popover-open")) {
-      el.lastElementChild?.scrollIntoView({ block: "nearest" });
+      el.scrollTop = el.scrollHeight;
     }
   }, [messages.length, busy]);
 
@@ -437,7 +437,7 @@ export function LeadStudio({
       lastOpened = "";
     }
     if (lastOpened !== today) {
-      openChat();
+      if (window.matchMedia("(min-width: 1024px)").matches) openChat();
       try {
         window.localStorage.setItem(key, today);
       } catch {
