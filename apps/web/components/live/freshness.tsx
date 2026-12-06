@@ -39,7 +39,7 @@ export function Freshness({ at }: { at: string | null }) {
   return (
     <span
       className={`freshness${stale ? " stale" : ""}`}
-      title={mounted ? new Date(at).toLocaleString(lang === "en" ? "en-US" : "th-TH") : undefined}
+      title={mounted ? new Date(at).toLocaleString(lang === "en" ? "en-GB" : "th-TH") : undefined}
     >
       <i aria-hidden="true" />
       {trTemplate(lang, "อัปเดต {label}", { label })}

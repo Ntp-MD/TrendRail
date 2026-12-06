@@ -16,6 +16,7 @@ import {
   type WorkspaceTodo,
 } from "@/lib/lead/contracts";
 import type { RailConversationHistory } from "@/lib/lead/store";
+import { formatDate } from "@/lib/format-date";
 import { buildClientPageContext, type RailPlatformToolRun } from "@/lib/rail/contracts";
 
 type ChatMsg = {
@@ -707,7 +708,7 @@ export function LeadStudio({
               height="16"
               fill="none"
               stroke="currentColor"
-              strokeWidth="1.6"
+              strokeWidth="1.8"
               aria-hidden="true"
             >
               <path d="M3 8h10" strokeLinecap="round" />
@@ -1007,7 +1008,7 @@ export function LeadStudio({
                             height="14"
                             fill="none"
                             stroke="currentColor"
-                            strokeWidth="1.6"
+                            strokeWidth="1.8"
                             aria-hidden="true"
                           >
                             <path
@@ -1171,7 +1172,7 @@ export function LeadStudio({
                   className="chart-note lead-num"
                   dateTime={brief.heroHighlight.observedAt || brief.briefDate}
                 >
-                  {brief.heroHighlight.observedAt || brief.briefDate}
+                  {formatDate(brief.heroHighlight.observedAt || brief.briefDate, lang)}
                 </time>
               </div>
               <h3>{brief.heroHighlight.headline}</h3>
@@ -1344,7 +1345,7 @@ export function LeadStudio({
                         <span className="chart-note lead-num">
                           {item.sourceLabel}
                           {item.deltaTag === "UPDATED" && (th ? " · มีข้อมูลเปลี่ยนแปลง" : " · Updated")}
-                          {item.publishedAt ? ` · ${item.publishedAt}` : ""}
+                          {item.publishedAt ? ` · ${formatDate(item.publishedAt, lang)}` : ""}
                         </span>
                       </div>
                       <strong>{item.title}</strong>
