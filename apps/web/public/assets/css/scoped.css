@@ -82,6 +82,7 @@
     max-width: 100%;
     overflow-x: auto;
     overscroll-behavior-inline: contain;
+    overflow-wrap: normal;
   }
   .lead-md-table table {
     width: 100%;
@@ -94,7 +95,7 @@
     text-align: start;
     vertical-align: top;
   }
-  .lead-md-table th { font-weight: 600; color: var(--ink); }
+  .lead-md-table th { font-weight: 600; color: var(--ink); white-space: nowrap; }
   .lead-qlink-list, .lead-news-list, .lead-preview-steps {
     display: flex;
     flex-direction: column;
@@ -135,8 +136,8 @@
     gap: var(--space-4);
     padding: var(--space-5);
     background: var(--surface);
-    border-block: 1px solid var(--line);
-    border-inline-start: var(--space-1) solid var(--brand);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-card);
   }
   .lead-hero h3 { font-size: var(--fs-xl); max-width: 36ch; text-wrap: pretty; }
   .lead-hero p { color: var(--sub); max-width: 70ch; font-size: var(--fs-md); }
@@ -166,8 +167,8 @@
     flex-direction: column;
     min-width: 0;
     gap: var(--space-3);
-    border-block: 1px solid var(--line);
-    border-radius: 0;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-card);
     padding: var(--space-4);
     background: var(--surface);
   }
@@ -213,7 +214,9 @@
     gap: 0;
     align-items: start;
     background: var(--surface);
-    border-block: 1px solid var(--line);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-card);
+    overflow: hidden;
   }
   .overview-highlights { display: grid; gap: 0; min-width: 0; border-inline-start: 1px solid var(--line); }
   .overview-highlights > * + * { border-block-start: 1px solid var(--line); }
@@ -571,17 +574,11 @@
     line-height: 1.4;
     text-transform: none;
   }
-  .settings-nav-heading::after {
-    content: "";
-    flex: 1 1 auto;
-    height: 1px;
-    background: var(--line);
-  }
   .settings-nav-link {
     display: flex;
     align-items: center;
     gap: var(--space-2);
-    min-height: 40px;
+    min-height: 36px;
     padding: var(--space-1h) var(--space-2h);
     border-radius: var(--radius-nav);
     color: var(--sub);
@@ -593,7 +590,7 @@
   .settings-nav-link:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
   .settings-nav-link[aria-current="page"] {
     background: var(--sidebar-accent);
-    box-shadow: inset 0 0 0 1px var(--brand);
+    box-shadow: none;
     color: var(--ink);
   }
   .workspace-body { display: flex; flex-direction: column; gap: var(--gap-page); min-width: 0; }
@@ -908,10 +905,9 @@
     grid-template-columns: minmax(0, 9rem) minmax(0, 1fr);
     gap: var(--space-3) var(--space-4);
     padding: var(--space-3) var(--space-4);
-    background: var(--inset);
-    border: 0;
-    border-radius: var(--radius-input);
-    box-shadow: none;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-card);
   }
   :is(.results-workbench, .archive-results, #page-trash) .mix-reading {
     gap: var(--space-1);
@@ -924,7 +920,8 @@
   }
   :is(.results-workbench, .archive-results, .recovery-ledger, .ad-evidence) .tbl-scroll {
     background: var(--surface);
-    border-block: 1px solid var(--line-strong);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-card);
   }
   :is(.results-workbench, .archive-results, .recovery-ledger, .ad-evidence) .tbl-scroll th {
     background: var(--inset);
