@@ -116,7 +116,7 @@ export function PageTitle() {
   const t = useT();
   const { base, subtitle, section } = useResolvedRoute();
 
-  const heading = section ? t(SETTINGS_SECTION_TITLES[section]) : base ? t(base) : "TrendRail";
+  const heading = base ? t(base) : "TrendRail";
   const pageTitle = base
     ? section
       ? `${t(base)} · ${t(SETTINGS_SECTION_TITLES[section])}`
