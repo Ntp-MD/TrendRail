@@ -8,7 +8,7 @@ function tiktok(): ReactNode {
     <g>
       <path d={TIKTOK} fill="#25F4EE" transform="translate(-.6 -.6)" />
       <path d={TIKTOK} fill="#FE2C55" transform="translate(.6 .6)" />
-      <path d={TIKTOK} fill="var(--src-tiktok-fg, #000)" />
+      <path d={TIKTOK} fill="var(--src-tiktok, #18181B)" />
     </g>
   );
 }

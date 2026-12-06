@@ -146,7 +146,7 @@
   .btn-ghost {
     background: var(--surface);
     color: var(--ink);
-    border: 1px solid var(--line);
+    border: 1px solid var(--control-line);
   }
   .btn-ghost:hover:not(:disabled) { background: var(--inset); border-color: var(--line-strong); }
   .btn-danger {
@@ -160,7 +160,7 @@
     height: 36px;
     min-height: 36px;
     border-radius: var(--radius-btn);
-    border: 1px solid var(--line);
+    border: 1px solid var(--control-line);
     background: var(--surface);
     color: var(--sub);
     display: inline-flex;
@@ -181,7 +181,7 @@
     min-height: 32px;
     padding: var(--space-1) var(--space-2h);
     border-radius: var(--radius-tag);
-    border: 1px solid var(--line);
+    border: 1px solid var(--control-line);
     background: var(--surface);
     color: var(--ink);
     font-size: var(--fs-xs);
@@ -284,7 +284,7 @@
     min-height: 32px;
     padding: var(--space-1) var(--space-3);
     border-radius: var(--radius-tag);
-    border: 1px solid var(--line);
+    border: 1px solid var(--control-line);
     background: var(--surface);
     color: var(--ink);
     font-size: var(--fs-meta);
