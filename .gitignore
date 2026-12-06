@@ -6,6 +6,7 @@ apps/web/.impeccable/review/
 /data/
 sessions/
 __pycache__/
+*.pyc
 .ruff_cache/
 # Supabase secrets (service role key, owner uuid)
 .env.local
@@ -44,3 +45,4 @@ packaging/output/
 /.team/logs/
 /.team/jobs/
 /.team/worktrees/
+.dsh-worker/

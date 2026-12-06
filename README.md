@@ -11,25 +11,22 @@ npm ci
 pip install -r requirements-dev.txt
 ```
 
-- `npm run dev:mockup` — runs the offline fixture dashboard at `http://127.0.0.1:3000/` (never connects to Supabase).
-- `npm run dev:prod -- 3001` — runs the Supabase-backed app at `http://127.0.0.1:3001/` using root `.env.local` (set `OPEN_ACCESS=1` with `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, and `SUPABASE_USER_ID` for local Open Access mode).
-- `npm run dev` — runs both dev servers concurrently.
+- `npm run dev` (or `npm run dev:prod`) — runs the Supabase-backed app at `http://127.0.0.1:3000/` using root `.env.local` (set `OPEN_ACCESS=1` with `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, and `SUPABASE_USER_ID` for local Open Access mode).
 
 Ask the owner for `.env.local` values. Never commit `.env.local` or secrets.
 
 ## Deployments
 
 - **prod** — `https://trendrail.vercel.app` (`APP_VARIANT=prod`) — writable Vercel deployment connected to Supabase.
-- **mockup** — `https://trendrail-mockup.vercel.app` (`APP_VARIANT=mockup`) — read-only fixture preview with no login and no database access.
 
 See [docs/deploy.md](docs/deploy.md) for environment variables, Vercel Cron jobs, and release rules.
 
 ## Project map
 
 - `apps/web/` — Next.js 16 App Router dashboard, Chronicle stylesheets, hosted collectors, Raily chat widget, Lead Studio, and cron/API routes.
-- `supabase/migrations/` — 44 append-only SQL migrations (`20261110000000_init.sql` through `20261203010000_daily_monitor_cron.sql`).
+- `supabase/migrations/` — 47 append-only SQL migrations (`20261110000000_init.sql` through `20261207000000_audit_security_perf_hardening.sql`).
 - `docs/` — architecture, database schema, deployment, Chronicle design system, Raily guide, and brand assets.
-- `scripts/` — dev launchers, preflight boundary checks, fixture generator, health probe, mockup smoke audit, and Supabase backup utility.
+- `scripts/` — dev launchers, preflight boundary checks, fixture generator, health probe, and Supabase backup utility.
 - `tests/` — Python unit tests (`tests/python/`) and Node tests (`tests/node/`).
 - Dormant directories kept in repo: `apps/worker/` (historical Node worker), `backend/` (Python collector API and paused customer device agent), and `packaging/` (Windows device-agent installer; see [packaging/README.md](packaging/README.md)).
 
@@ -40,7 +37,6 @@ npm run preflight
 npm run lint
 npm run build
 npm test
-npm run audit:mockup
 ```
 
 Python tests force a local JSON adapter and never write to Supabase. Working rules and CSS/HTML architecture standards live in [AGENTS.md](AGENTS.md).

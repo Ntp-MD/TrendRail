@@ -69,6 +69,6 @@ Run before committing or requesting a push:
 - `npm run preflight` — verifies `main` branch, single worktree, and unmodified applied migrations.
 - `npx tsc --noEmit -p apps/web/tsconfig.json` and `npm run typecheck` — TypeScript checks for `apps/web` and `apps/worker`.
 - `npm run build` — builds `apps/web` and `apps/worker`.
-- `npm run lint` — runs Biome over `apps/` and Ruff over `backend/`, `tests/`, `scripts/`, and `e2e/` (note: on some Windows environments `biome.exe` may need to run per-file or check host support).
+- `npm run lint` — runs Biome over `apps/` and Ruff over `backend/`, `tests/`, and `scripts/` (note: on some Windows environments `biome.exe` may need to run per-file or check host support).
 - `npm test` — runs `preflight`, Python unit tests (`tests/python/`), and Node tests (`tests/node/*.test.cjs`).
 - `python scripts/check_health.py` — checks `GET /api/health` on deployed production URLs after deployment.
