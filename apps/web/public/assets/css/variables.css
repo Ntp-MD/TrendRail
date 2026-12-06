@@ -219,5 +219,9 @@
     --shadow-brand: 0 10px 15px -3px rgb(0 0 0 / 0.60);
     --src-youtube: #F87171;
     --src-fbads: #93C5FD;
+    --src-gnews: #FAFAFA;
+    --src-tiktok: #FAFAFA;
+    --src-facebook: #93C5FD;
+    --src-ttads: #FAFAFA;
   }
 }
