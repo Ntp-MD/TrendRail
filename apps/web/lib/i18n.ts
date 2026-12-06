@@ -174,6 +174,10 @@ export const EN: Record<string, string> = {
   บันทึกรหัสผ่าน: "Save password",
   คุณไม่มีสิทธิ์จัดการลิงก์แชร์ในพื้นที่ทำงานนี้:
     "You do not have permission to manage share links in this workspace.",
+  "โหมด open access ใช้พื้นที่ทำงานร่วมกันหนึ่งพื้นที่ จึงไม่มีการจัดการสมาชิกหรือ workspace":
+    "Open access uses one shared workspace, so member and workspace management are unavailable.",
+  "การจัดการ workspace ไม่พร้อมใช้งานในโหมด open access นี้":
+    "Workspace management is not available in this open-access deployment.",
   "บันทึกไว้ {count} โปรไฟล์": "{count} saved",
   คีย์เวิร์ดหลัก: "Keywords",
   การจัดการ: "Actions",
