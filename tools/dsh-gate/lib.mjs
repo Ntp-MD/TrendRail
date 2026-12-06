@@ -54,7 +54,7 @@ export function commonRoot(cwd = process.cwd()) {
 }
 
 export function jobsDir(cwd = process.cwd()) {
-  return path.join(commonRoot(cwd), '.team', 'jobs');
+  return path.join(commonRoot(cwd), '.dsh-worker', 'jobs');
 }
 
 export function loadJob(id, cwd = process.cwd()) {

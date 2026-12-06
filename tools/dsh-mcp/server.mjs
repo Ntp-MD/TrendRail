@@ -10,7 +10,7 @@ import { promote, captureWorktreeHash } from '../dsh-gate/lib.mjs';
 
 const self = fileURLToPath(import.meta.url);
 const root = fs.realpathSync(process.env.DSH_MCP_ROOT || path.resolve(path.dirname(self), '../..'));
-const team = path.join(root, '.team');
+const team = path.join(root, '.dsh-worker');
 const jobs = path.join(team, 'jobs');
 const win = process.platform === 'win32';
 const git = (cwd, ...args) => execFileSync('git', ['-C', cwd, ...args], {
@@ -118,7 +118,7 @@ async function start({task_file,cwd,branch_name:branch,session_id=null}) {
   git(root,'check-ref-format','--branch',branch);
   const specPath=fs.realpathSync(path.resolve(root,task_file));
   const rel=path.relative(path.join(team,'specs'),specPath);
-  assert(rel && !rel.startsWith('..') && !path.isAbsolute(rel) && rel.endsWith('.md'),'Use .team/specs/*.md');
+  assert(rel && !rel.startsWith('..') && !path.isAbsolute(rel) && rel.endsWith('.md'),'Use .dsh-worker/specs/*.md');
   const spec=fs.readFileSync(specPath,'utf8').trim();
   assert(spec && spec.split(/\r?\n/).length<=30 && spec.length<=16000,'Spec must be 1–30 lines and at most 16000 characters');
   cli();
