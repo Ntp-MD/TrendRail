@@ -161,6 +161,16 @@ export default async function ItemsPage({
   const hasFilter = Boolean(
     q || keyword || scope.profile || source || from || to || days || savedSince,
   );
+  const activeFilterCount = [
+    q,
+    keyword,
+    scope.profile,
+    source,
+    from,
+    to,
+    savedSince,
+    days,
+  ].filter(Boolean).length;
   const canCollect = caps.collect || (writable && !workspaceContext.enabled);
   const canExport = caps.exportData || (writable && !workspaceContext.enabled);
   const refreshIds = data.items.flatMap((item) =>
@@ -245,7 +255,7 @@ export default async function ItemsPage({
                 ))}
               </nav>
               {canManageItems ? (
-                <details className="add-item items-add" name="items-utilities">
+                <DismissibleDetails className="add-item items-add" name="items-utilities">
                   <summary className="btn btn-ghost btn-sm">
                     + <T th="เพิ่มรายการ" />
                   </summary>
@@ -284,7 +294,7 @@ export default async function ItemsPage({
                       <T th="บันทึก" />
                     </SubmitButton>
                   </form>
-                </details>
+                </DismissibleDetails>
               ) : null}
 
               {canCollect || canExport ? (
@@ -410,7 +420,7 @@ export default async function ItemsPage({
 
           {/* next/form: filter submits as a client navigation after hydration; a native GET
               when JS is disabled. Query names, defaults and reset behavior are unchanged. */}
-          <FilterDisclosure>
+          <FilterDisclosure activeCount={activeFilterCount}>
             <Form
               key={JSON.stringify([keyword, q, source, sort, dir, profileValue, days, from, to])}
               className="items-filters"

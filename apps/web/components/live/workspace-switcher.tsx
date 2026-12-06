@@ -77,6 +77,7 @@ export function WorkspaceSwitcher({
   const t = useT();
   const pathname = usePathname();
   const active = memberships.find((membership) => membership.workspaceId === activeId);
+  const detailsRef = useRef<HTMLDetailsElement>(null);
   const createInput = useRef<HTMLInputElement>(null);
   const previousActive = useRef(activeId);
 
@@ -94,8 +95,40 @@ export function WorkspaceSwitcher({
     if (event.currentTarget.open && canCreate) createInput.current?.focus();
   }
 
+  useEffect(() => {
+    const details = detailsRef.current;
+    if (!details) return;
+
+    const onPointerDown = (event: PointerEvent) => {
+      if (details.open && !details.contains(event.target as Node)) details.open = false;
+    };
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || !details.open) return;
+      details.open = false;
+      details.querySelector<HTMLElement>(":scope > summary")?.focus();
+    };
+
+    // Close after an inner link navigates; keyboard activation fires click as well.
+    const onClick = (event: MouseEvent) => {
+      const target = event.target as Element | null;
+      if (details.open && target && details.contains(target) && target.closest("a[href]")) {
+        details.open = false;
+      }
+    };
+
+    document.addEventListener("pointerdown", onPointerDown, true);
+    document.addEventListener("keydown", onKeyDown);
+    document.addEventListener("click", onClick, true);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown, true);
+      document.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("click", onClick, true);
+    };
+  }, []);
+
   return (
-    <details className="workspace-menu" onToggle={handleToggle}>
+    <details ref={detailsRef} className="workspace-menu" onToggle={handleToggle}>
       <summary className="workspace-pill" title={t("สลับ workspace")}>
         <span className="workspace-pill-name">{active?.name ?? "Workspace"}</span>
         <svg
