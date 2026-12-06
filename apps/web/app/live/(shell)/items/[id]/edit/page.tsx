@@ -6,6 +6,8 @@ import { SubmitButton } from "@/components/submit-button";
 import { itemReturnHref } from "@/lib/data/item-return";
 import { getItem } from "@/lib/data/items-query";
 import { sourceLabel } from "@/lib/data/live";
+import { formatDate } from "@/lib/format-date";
+import { getLang } from "@/lib/i18n-server";
 import { isWritable } from "@/lib/variant";
 import { workspaceCapabilities } from "@/lib/workspaces/capabilities";
 import { getWorkspaceContext } from "@/lib/workspaces/context";
@@ -25,13 +27,14 @@ export default async function EditItemPage({
   const rawView = (await searchParams).view;
   const view = typeof rawView === "string" ? rawView : "";
   const writable = isWritable();
+  const lang = await getLang();
   const [item, workspaceContext] = await Promise.all([getItem(id), getWorkspaceContext()]);
   if (!item) notFound();
   const caps = workspaceCapabilities(workspaceContext.workspace, writable);
   const editable = caps.manageItems || (writable && !workspaceContext.enabled);
   const backHref = itemReturnHref(id, view);
   const reach = Number(item.score) || 0;
-  const savedOn = (item.created_at ?? "").slice(0, 10) || "—";
+  const savedOn = item.created_at ? formatDate(item.created_at, lang) : "—";
 
   return (
     <section className="page active" id="page-item-edit" aria-labelledby="item-detail-title">

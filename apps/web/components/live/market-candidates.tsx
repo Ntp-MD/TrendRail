@@ -4,6 +4,7 @@ import { useActionState } from "react";
 
 import type { MarketCandidate } from "@/lib/analysis/market-candidates";
 import { decideMarketCandidate } from "@/lib/analysis/market-decision";
+import { formatDate } from "@/lib/format-date";
 
 function CandidateForm({
   workspace,
@@ -51,7 +52,7 @@ function CandidateForm({
               <p>
                 <a href={candidate.corroboration.url}>{candidate.corroboration.title}</a>
                 {" · "}
-                {label("ตรวจเมื่อ", "Checked")} {candidate.corroboration.observedAt.slice(0, 10)}
+                {label("ตรวจเมื่อ", "Checked")} {formatDate(candidate.corroboration.observedAt, th ? "th" : "en")}
               </p>
               <blockquote>{candidate.corroboration.body}</blockquote>
             </div>
@@ -63,7 +64,7 @@ function CandidateForm({
         {candidate.checkedAt ? (
           <small>
             {" "}
-            · {label("ตรวจเมื่อ", "Checked")} {candidate.checkedAt.slice(0, 10)}
+            · {label("ตรวจเมื่อ", "Checked")} {formatDate(candidate.checkedAt, th ? "th" : "en")}
           </small>
         ) : null}
       </p>
