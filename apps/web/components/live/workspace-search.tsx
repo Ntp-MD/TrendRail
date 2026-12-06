@@ -58,7 +58,7 @@ export function WorkspaceSearch({ lang }: { lang: Lang }) {
         type="search"
         name="q"
         enterKeyHint="search"
-        placeholder={lang === "th" ? "ค้นหารายการ…" : "Search items…"}
+        placeholder={lang === "th" ? "ค้นหา…" : "Search…"}
       />
       {/* biome-ignore lint/a11y/noAriaHiddenOnFocusable: kbd is not focusable */}
       <kbd className="search-kbd" aria-hidden="true">

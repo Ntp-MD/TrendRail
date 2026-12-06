@@ -219,7 +219,7 @@ export function BrainSettings({
           className="workspace-form"
           hidden={!canManage && !preview}
         >
-          <h4>{t("เพิ่มหรืออัปเดตคู่แข่ง", "Add or update competitor")}</h4>
+          <h3>{t("เพิ่มหรืออัปเดตคู่แข่ง", "Add or update competitor")}</h3>
           <div className="form-grid">
             <label className="form-field">
               <span className="form-label">{t("ชื่อคู่แข่ง *", "Competitor name *")}</span>
