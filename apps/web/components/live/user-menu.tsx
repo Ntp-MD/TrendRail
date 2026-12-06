@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
 import { signOut } from "@/app/auth/actions";
+import { useT } from "@/components/i18n/language-provider";
 import { SubmitButton } from "@/components/submit-button";
 
 export type UserMenuMode = "prod" | "public" | "mock";
@@ -28,6 +29,7 @@ export function UserMenu({
   name?: string;
   email?: string;
 }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -64,7 +66,7 @@ export function UserMenu({
           <circle cx="12" cy="12" r="9" />
           <path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18" />
         </svg>
-        Public view
+        {t("มุมมองสาธารณะ")}
       </span>
     );
   }
@@ -104,19 +106,19 @@ export function UserMenu({
           {email ? <span>{email}</span> : null}
         </div>
         <Link className="user-menu-link" href={accountHref} onClick={() => setOpen(false)}>
-          Account details
+          {t("รายละเอียดบัญชี")}
         </Link>
         <Link className="user-menu-link" href={settingsHref} onClick={() => setOpen(false)}>
-          Settings
+          {t("ตั้งค่า")}
         </Link>
         {mode === "prod" ? (
           <form action={signOut} className="user-menu-signout-form">
             <SubmitButton className="user-menu-signout" pendingTh="กำลังออกจากระบบ…">
-              Sign out
+              {t("ออกจากระบบ")}
             </SubmitButton>
           </form>
         ) : (
-          <span className="user-menu-note">Sample account · demo only</span>
+          <span className="user-menu-note">{t("บัญชีตัวอย่าง · สำหรับสาธิตเท่านั้น")}</span>
         )}
       </div>
     </div>
