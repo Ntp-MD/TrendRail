@@ -61,7 +61,7 @@ function formatWhen(iso: string | null, lang: Lang): string {
   if (!iso) return tr(lang, "ไม่เคยเห็นออนไลน์");
   const parsed = new Date(iso);
   if (Number.isNaN(parsed.getTime())) return tr(lang, "ไม่ทราบเวลา");
-  return parsed.toLocaleString(lang === "th" ? "th-TH" : "en-US", {
+  return parsed.toLocaleString(lang === "th" ? "th-TH" : "en-GB", {
     dateStyle: "medium",
     timeStyle: "short",
   });

@@ -485,7 +485,7 @@ export async function WorkspaceAdmin({
                         {invite.email ? ` · ${invite.email}` : ` · ${tr(lang, "ลิงก์เปิด")}`}
                         {` · ${trTemplate(lang, "หมดอายุ {date}", {
                           date: new Date(invite.expiresAt).toLocaleDateString(
-                            lang === "en" ? "en-US" : "th-TH",
+                            lang === "en" ? "en-GB" : "th-TH",
                           ),
                         })}`}
                       </span>
@@ -539,7 +539,7 @@ export async function WorkspaceAdmin({
                     {tr(lang, share.allowDownloads ? "โหลดได้" : "โหลดไม่ได้")} ·{" "}
                     {trTemplate(lang, "หมดอายุ {date}", {
                       date: new Date(share.expiresAt).toLocaleDateString(
-                        lang === "en" ? "en-US" : "th-TH",
+                        lang === "en" ? "en-GB" : "th-TH",
                       ),
                     })}{" "}
                     · {trTemplate(lang, "เปิด {count} ครั้ง", { count: String(share.viewCount) })}
@@ -705,7 +705,7 @@ export async function WorkspaceAdmin({
                       <li key={invite.id}>
                         <span>
                           {invite.email ?? "Open link (first email binds)"} · expires{" "}
-                          {new Date(invite.expiresAt).toLocaleDateString("en-US")}
+                          {new Date(invite.expiresAt).toLocaleDateString("en-GB")}
                         </span>
                         <ConfirmForm
                           action={revokeAccountInviteAction}

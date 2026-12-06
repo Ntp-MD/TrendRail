@@ -1550,7 +1550,7 @@ export function PatchNotes() {
                     <div className="tl-top">
                       <b>{note.version}</b>
                       <span className="tl-date">
-                        {new Date(note.date).toLocaleDateString(lang === "en" ? "en-US" : "th-TH", {
+                        {new Date(note.date).toLocaleDateString(lang === "en" ? "en-GB" : "th-TH", {
                           day: "2-digit",
                           month: "short",
                           year: "numeric",
