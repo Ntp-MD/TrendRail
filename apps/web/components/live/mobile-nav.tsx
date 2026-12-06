@@ -3,9 +3,10 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { useT } from "@/components/i18n/language-provider";
+import { useLang, useT } from "@/components/i18n/language-provider";
 import { resolveSettingsSection } from "@/lib/settings-section";
 import { QueueBadge, useShowMonitor } from "./queue-activity";
+import { SettingsLinks } from "./settings-links";
 import { useDashboardPath } from "./use-dashboard-path";
 
 type NavItem = { href: string; label: string };
@@ -45,6 +46,7 @@ export function MobileNav({
   const showMonitor = showMonitorProp || contextShowMonitor;
   const showQueue = canViewQueue ?? writable;
   const t = useT();
+  const lang = useLang();
   const path = useDashboardPath();
   const search = useSearchParams();
   const [open, setOpen] = useState(false);
@@ -92,9 +94,7 @@ export function MobileNav({
           error: search.get("error"),
         })
       : null;
-  const collectionSectionActive =
-    path === "/live/settings" && (resolvedSection === "profiles" || resolvedSection === "jobs");
-  const settingsActive = path === "/live/settings" && !collectionSectionActive;
+  const settingsActive = path === "/live/settings" && resolvedSection === null;
   const collectionItems = writable
     ? (collectionEntry === "profiles"
         ? [PROFILES, SOURCES, JOBS]
@@ -234,6 +234,16 @@ export function MobileNav({
                 >
                   {t(SETTINGS.label)}
                 </Link>
+                {path === "/live/settings" ? (
+                  <div className="mobile-nav-group">
+                    <span className="nav-label">{t("ตั้งค่า")}</span>
+                    <SettingsLinks
+                      activeSection={resolvedSection}
+                      lang={lang}
+                      onNavigate={() => close(false)}
+                    />
+                  </div>
+                ) : null}
               </>
             ) : null}
           </div>

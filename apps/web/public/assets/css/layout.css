@@ -95,6 +95,10 @@
     font-variant-numeric: tabular-nums;
   }
   .nav a.active .badge-n { color: var(--ink); }
+  .settings-links { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .nav-settings .nav-sub-link { min-height: 32px; padding-inline: var(--space-5); font-size: var(--fs-meta); color: var(--sub); }
+  .nav-settings .nav-sub-link.active { background: var(--sidebar-accent); color: var(--ink); }
+  .mobile-nav-drawer .nav-sub-link { min-height: 36px; padding-inline: var(--space-5); font-size: var(--fs-meta); }
   .sidebar-footer {
     display: flex;
     flex-direction: column;
