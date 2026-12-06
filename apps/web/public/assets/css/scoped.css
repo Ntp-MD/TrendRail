@@ -172,7 +172,7 @@
   .collection-activity { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; padding: var(--space-5); }
   .activity-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
   .activity-period { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); }
-  .activity-heading h2, .brief-sources h2 { font-size: var(--fs-section); }
+  .activity-heading h2, .brief-sources h3 { font-size: var(--fs-section); }
   .activity-period, .activity-stats dt, .activity-day, .brief-kicker { color: var(--sub); font-size: var(--fs-meta); }
   .activity-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); }
   .activity-stats dd { font: 600 var(--fs-page)/1.4 var(--font-mono); color: var(--ink); }
