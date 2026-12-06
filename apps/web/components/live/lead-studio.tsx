@@ -69,9 +69,11 @@ function renderRailyInline(text: string, keyPrefix: string): ReactNode[] {
     .filter((part) => part.length > 0)
     .map((part, index) => {
       if (part.length > 4 && part.startsWith("**") && part.endsWith("**")) {
+        // biome-ignore lint/suspicious/noArrayIndexKey: static Markdown rendering, content never reorders
         return <strong key={`${keyPrefix}-${index}`}>{part.slice(2, -2)}</strong>;
       }
       if (part.length > 2 && part.startsWith("`") && part.endsWith("`")) {
+        // biome-ignore lint/suspicious/noArrayIndexKey: static Markdown rendering, content never reorders
         return <code key={`${keyPrefix}-${index}`}>{part.slice(1, -1)}</code>;
       }
       return part;
@@ -107,6 +109,7 @@ function RailyMarkdown({ text }: { text: string }) {
     blocks.push(
       <List key={`list-${blocks.length}`}>
         {items.map((item, index) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: static Markdown rendering, content never reorders
           <li key={`item-${index}`}>{renderRailyInline(item, `item-${index}`)}</li>
         ))}
       </List>,
@@ -140,6 +143,7 @@ function RailyMarkdown({ text }: { text: string }) {
               <thead>
                 <tr>
                   {header.map((cell, cellIndex) => (
+                    // biome-ignore lint/suspicious/noArrayIndexKey: static Markdown rendering, content never reorders
                     <th key={`th-${cellIndex}`} scope="col">
                       {renderRailyInline(cell, `th-${cellIndex}`)}
                     </th>
@@ -148,8 +152,10 @@ function RailyMarkdown({ text }: { text: string }) {
               </thead>
               <tbody>
                 {rows.map((row, rowIndex) => (
+                  // biome-ignore lint/suspicious/noArrayIndexKey: static Markdown rendering, content never reorders
                   <tr key={`tr-${rowIndex}`}>
                     {row.map((cell, cellIndex) => (
+                      // biome-ignore lint/suspicious/noArrayIndexKey: static Markdown rendering, content never reorders
                       <td key={`td-${cellIndex}`}>
                         {renderRailyInline(cell, `td-${rowIndex}-${cellIndex}`)}
                       </td>
