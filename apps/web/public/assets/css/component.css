@@ -461,7 +461,7 @@
     color: var(--ink);
     box-shadow: var(--surface-shadow);
   }
-  .row-actions { display: flex; flex-wrap: nowrap; align-items: center; gap: var(--space-1h); white-space: nowrap; }
+  .row-actions { display: flex; flex-wrap: nowrap; align-items: center; gap: var(--space-2); white-space: nowrap; }
   .col-metric { white-space: nowrap; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
   .col-actions { width: 1%; white-space: nowrap; }
   .row-actions-row { display: none; }
@@ -670,8 +670,8 @@
     to { opacity: 1; transform: translateY(0); filter: blur(0); }
   }
   @media (max-width: 1023px) {
-    .toast-close, .toast-action { min-width: 44px; min-height: 44px; }
-    .btn, .btn.btn-sm, .icon-btn, .mini-btn, .chip, .job-chip, .tbl-tabs a, input[type="text"], input[type="search"], input[type="email"], input[type="password"], input[type="url"], input[type="number"], input[type="date"], input:not([type]), select, textarea, .check-hit, .compact-disclosure > summary { min-height: 44px; }
+    .toast-close, .toast-action { min-width: 48px; min-height: 48px; }
+    .btn, .btn.btn-sm, .icon-btn, .mini-btn, .chip, .job-chip, .tbl-tabs a, input[type="text"], input[type="search"], input[type="email"], input[type="password"], input[type="url"], input[type="number"], input[type="date"], input:not([type]), select, textarea, .check-hit, .compact-disclosure > summary { min-height: 48px; }
     input[type="text"],
     input[type="search"],
     input[type="email"],
@@ -684,7 +684,7 @@
     textarea {
       font-size: 16px;
     }
-    .icon-btn { min-width: 44px; }
+    .icon-btn { min-width: 48px; }
     .col-metric, .col-link, .col-actions { display: none; }
     .row-metric-inline { display: inline; }
     .row-actions-row { display: table-row; }

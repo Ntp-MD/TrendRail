@@ -1,7 +1,7 @@
 /* Route- and feature-scoped rules inside @layer scoped. Never redefine top-level shared semantic classes. */
 @layer scoped {
   /* The brief stays in the document. Its chat uses the shared floating panel. */
-  .lead-studio, .lead-brief-pane { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
+  .lead-studio, .lead-brief-pane { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
   .lead-chat-pane:not(:popover-open) { display: none; }
   .lead-chat-scroll {
     flex: 1 1 auto;
@@ -166,7 +166,7 @@
     display: flex;
     flex-direction: column;
     min-width: 0;
-    gap: var(--space-3);
+    gap: var(--space-4);
     border: 1px solid var(--line);
     border-radius: var(--radius-card);
     padding: var(--space-4);
@@ -174,7 +174,7 @@
   }
   .lead-subhead { font-size: var(--fs-meta); font-weight: 600; color: var(--sub); }
   .lead-todo-item, .lead-sug-item, .lead-news-item {
-    padding: var(--space-3) 0;
+    padding: var(--space-4) 0;
     border-radius: 0;
     background: transparent;
     border-top: 1px solid var(--line);
@@ -182,7 +182,7 @@
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: var(--space-2h);
+    gap: var(--space-4);
   }
   .lead-todo-item.is-done strong { text-decoration: line-through; color: var(--sub); }
   .lead-todo-body, .lead-sug-copy { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; flex: 1 1 100px; }
@@ -293,7 +293,7 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-1);
-    padding: var(--space-4h);
+    padding: var(--space-4);
     background: var(--surface);
     border: 1px solid var(--line);
     border-radius: var(--radius-card);
@@ -310,7 +310,7 @@
   .brief-metrics dt, .metric-grid .m span, .src-summary-item span { font-size: var(--fs-xs); color: var(--sub); }
   .brief-metrics dd:not(.brief-metric-link), .metric-grid .m b, .src-summary-item b { font-size: var(--fs-page); font-weight: 600; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
   .brief-story {
-    padding: var(--space-4h);
+    padding: var(--space-4);
     display: flex;
     flex-direction: column;
     gap: var(--space-2);
@@ -720,7 +720,6 @@
     .collection-activity { padding: var(--space-4); }
     .activity-day { font-size: 11px; }
     .activity-chart li:nth-child(even):not(:last-child) .activity-day { opacity: 0; }
-    .lead-brief-pane { gap: var(--space-2h); }
     .lead-persona-strip { padding: var(--space-2) var(--space-3); gap: var(--space-1h); }
     .lead-hero { padding: var(--space-4); gap: var(--space-2); }
     .overview-lead, .overview-content, .overview-analysis, .monitor-layout, .overview-command, .lead-workbench {
@@ -1152,7 +1151,7 @@
     display: grid;
     gap: var(--space-4);
     align-items: center;
-    padding: var(--space-4) var(--space-5);
+    padding: var(--space-4);
     background: var(--surface);
     border: 1px solid var(--line);
     border-radius: var(--radius-card);
@@ -1478,7 +1477,6 @@
     #page-settings .queue-history { grid-template-columns: minmax(0, 1fr); }
   }
   @media (width < 48rem) {
-    #page-sources .sources-readout { padding-inline: var(--space-4); }
     #page-settings .workspace-body .profile-keywords a,
     #page-settings .settings-profile-totals a { min-block-size: 44px; }
   }
