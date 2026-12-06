@@ -178,6 +178,7 @@ export const EN: Record<string, string> = {
     "Open access uses one shared workspace, so member and workspace management are unavailable.",
   "การจัดการ workspace ไม่พร้อมใช้งานในโหมด open access นี้":
     "Workspace management is not available in this open-access deployment.",
+  เปิดให้ทุกคน: "Open access",
   "บันทึกไว้ {count} โปรไฟล์": "{count} saved",
   คีย์เวิร์ดหลัก: "Keywords",
   การจัดการ: "Actions",
