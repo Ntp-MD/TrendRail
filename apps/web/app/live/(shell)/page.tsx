@@ -39,6 +39,7 @@ import { resolveScope } from "@/lib/data/scope";
 import { getSearchSources } from "@/lib/data/search-sources";
 import { canSearchSources, isInlineSource } from "@/lib/data/sources";
 import { getStartProgress } from "@/lib/get-started";
+import { formatDate } from "@/lib/format-date";
 import { tr, trTemplate } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n-server";
 import { getIntegrationSettings } from "@/lib/integrations/settings";
@@ -63,7 +64,7 @@ function formatAiMeta(meta: AiOutputMeta | null, lang: "th" | "en"): string | nu
   if (!meta) return null;
   const parts: string[] = [];
   if (meta.generatedAt) {
-    parts.push(`${tr(lang, "อัปเดตล่าสุด")} ${meta.generatedAt.slice(0, 10)}`);
+    parts.push(`${tr(lang, "อัปเดตล่าสุด")} ${formatDate(meta.generatedAt, lang)}`);
   }
   if (typeof meta.itemCount === "number") {
     parts.push(

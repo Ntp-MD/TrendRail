@@ -43,8 +43,6 @@ export default async function TrashPage({
             {trTemplate(lang, "{count} รายการ", {
               count: data.total.toLocaleString(lang),
             })}
-            {" · "}
-            {tr(lang, "รายการที่ลบชั่วคราว สามารถกู้คืนได้ภายใน 7 วัน")}
           </p>
         </header>
         <div className="tbl-scroll tbl-tall">

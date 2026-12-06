@@ -496,13 +496,15 @@ export default async function SettingsPage({
                       <T th="พื้นที่ทำงาน" />
                     </h2>
                     <p className="card-sub">
-                      {tr(
-                        lang,
-                        "โหมด open access ใช้พื้นที่ทำงานร่วมกันหนึ่งพื้นที่ จึงไม่มีการจัดการสมาชิกหรือ workspace",
-                      )}
+                      {lang === "th"
+                        ? "โหมด open access ใช้พื้นที่ทำงานร่วมกันหนึ่งพื้นที่"
+                        : "Open access uses one shared workspace."}
                     </p>
                   </div>
                 </div>
+              </div>
+              <div className="empty">
+                <T th="การจัดการ workspace ไม่พร้อมใช้งานในโหมด open access นี้" />
               </div>
             </section>
           ) : null}
@@ -875,7 +877,7 @@ export default async function SettingsPage({
             <section className="card settings-panel" aria-labelledby="settings-jobs-title">
               <div className="card-head">
                 <h2 id="settings-jobs-title">
-                  <T th="งานล่าสุด" />
+                  <T th="คิวงาน" />
                 </h2>
                 {jobs.length > 0 && (
                   <span className="chart-note queue-counts">
