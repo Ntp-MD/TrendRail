@@ -1,19 +1,19 @@
 # Design System
 
-## Design direction: Chronicle Cool-Slate
+## Design direction: Chronicle Monochrome Zinc
 
-TrendRail uses the Chronicle cool-slate two-plane workspace system with Light mode as the default (`:root`) and server-rendered cookie persistence (`trendrail-theme`) into Chronicle Dark (`:root[data-theme="dark"]`) toggled from the topbar.
+TrendRail uses the Chronicle Monochrome Zinc two-plane workspace system with Light mode as the default (`:root`) and server-rendered cookie persistence (`trendrail-theme`) into Chronicle Dark (`:root[data-theme="dark"]`) toggled from the topbar. The palette pairs a neutral zinc shell with a near-black brand in Light mode and a near-white brand in Dark mode; saturated color stays reserved for semantic status and source identity.
 
-On desktop (`>= 1024px`), a sticky `240px` slate sidebar sits beside a full-bleed `<main>` canvas with a sticky `56px` utility header. The content caps at `90rem`, leaving wider side gutters on large screens. One workspace palette supports different page compositions, with a distinct reading area for the brief, ruled lists for comparison and recovery, a form workspace for editing, and a document layout for shared reports.
+On desktop (`>= 1024px`), a sticky sidebar sits beside a full-bleed `<main>` canvas with a sticky `56px` utility header. The sidebar is `256px` from `1280px` up and narrows to `224px` between `1024px` and `1279px`, preserving content width on smaller laptops. The content caps at `90rem`, leaving wider side gutters on large screens. One workspace palette supports different page compositions, with a distinct reading area for the brief, ruled lists for comparison and recovery, a form workspace for editing, and a document layout for shared reports.
 
 ## CSS architecture and cascade rules
 
 Shared stylesheets load exclusively from `apps/web/app/layout.tsx` in fixed cascade order so client-side navigation never unmounts styles or triggers layout or theme shifts:
 
-1. `apps/web/public/assets/css/variables.css` — `@font-face` declarations for self-hosted Hanken Grotesk, JetBrains Mono, and Kanit plus `@layer reset` Light and Dark design tokens.
+1. `apps/web/public/assets/css/variables.css` — `@font-face` declarations for self-hosted Hanken Grotesk, JetBrains Mono, and Kanit Thai plus `@layer reset` Light and Dark design tokens.
 2. `apps/web/public/assets/css/base.css` — document reset, margin normalization, and base typography inside `@layer reset`.
 3. `apps/web/public/assets/css/component.css` — shared semantic controls, buttons, cards, chips, tables, and Raily styles inside `@layer components`.
-4. `apps/web/public/assets/css/layout.css` — desktop two-column shell (`240px minmax(0, 1fr)`), sticky sidebar, `56px` frosted topbar, and `< 1024px` responsive drawer inside `@layer layout`.
+4. `apps/web/public/assets/css/layout.css` — desktop two-column shell (`256px minmax(0, 1fr)`, narrowing to `224px` at `1024px–1279px`), sticky sidebar, `56px` frosted topbar, and `< 1024px` responsive drawer inside `@layer layout`.
 5. `apps/web/public/assets/css/scoped.css` — route- and feature-scoped rules inside `@layer scoped` without redefining top-level shared semantic classes.
 
 Hard rules enforced by [AGENTS.md](../AGENTS.md) and `tests/node/html_css_architecture.test.cjs`:
@@ -27,48 +27,50 @@ Hard rules enforced by [AGENTS.md](../AGENTS.md) and `tests/node/html_css_archit
 
 Primary brand and emphasis:
 
-- **Cobalt Brand:** `#285DD2` Light / `#5D92F6` Dark (`--brand`) — primary button fills, active filter and Raily chips, user chat bubbles, usage bars, focus carets.
-- **Cobalt Hover:** `#1F4FB8` Light / `#74A3FA` Dark — hover fill for primary buttons and the Raily launcher pill.
-- **Cobalt 400:** `#4B7BE5` Light / `#7CA8FF` Dark — wordmark accents and inline action links.
-- **Cobalt Tint and Cobalt Ink:** `#E5EEFF` on `#1543A8` Light / `#1C2842` on `#B9D2FF` Dark — soft badge washes, running job chips, active monitor triggers.
-- **On Brand:** `#F7FAFE` Light / `#070D1A` Dark — text ink on solid Cobalt fills.
-- **Auth Navy:** `#101E3B` Light / `#0D1528` Dark — sticky bulk-selection bar and optional auth split showcase panel (`#F1F6FC` ink, `#7EB1FF` accent, `#56D298` live indicators).
+- **Brand:** `--brand: #18181B` Light / `--brand: #FAFAFA` Dark — primary button fills, active filter and Raily chips, user chat bubbles, usage bars, and focus carets.
+- **Brand hover:** `--brand-hover: #27272A` Light / `#E4E4E7` Dark — hover fill for primary buttons and the Raily launcher pill.
+- **Brand 400 and Brand 600:** `--brand-400: #3F3F46` and `--brand-600: #18181B` Light; `#D4D4D8` and `#FAFAFA` Dark — wordmark accents and inline action links.
+- **Brand tint and Brand ink:** `--brand-tint: #F4F4F5` on `--brand-ink: #18181B` Light; `#27272A` on `#FAFAFA` Dark — soft badge washes, running job chips, and active monitor triggers.
+- **On brand:** `--on-brand: #FAFAFA` Light / `#18181B` Dark — text ink on solid brand fills.
+- **Inverse:** `--inverse: #18181B` Light / `#FAFAFA` Dark with `--on-inverse: #FAFAFA` Light / `#18181B` Dark — inverted controls and high-contrast marks.
+- **Brand border, ring, and selection:** `--brand-border: rgb(24 24 27 / 0.12)` Light / `rgb(250 250 250 / 0.14)` Dark, `--brand-ring: rgb(24 24 27 / 0.10)` Light / `rgb(250 250 250 / 0.14)` Dark, and `--selection: rgb(24 24 27 / 0.14)` Light / `rgb(250 250 250 / 0.18)` Dark — field outlines, focus halos, and text selection.
+- **Auth panel:** `--auth-panel: #09090B` Light / `#121215` Dark with `--auth-panel-fg: #FAFAFA`, `--auth-panel-sub: #A1A1AA`, `--auth-panel-accent: #FAFAFA`, and `--auth-panel-live: #22C55E` — sticky bulk-selection bar and optional auth split showcase panel.
 
 Secondary and chart series:
 
-- **Cyan Accent:** `#0593BF` Light / `#50B9DF` Dark (`--chart-2`) — competitor pulse curves and Facebook indicator.
-- **Chart Slate 3 / 4 / 5:** `#90A5CB` / `#ADC0D8` / `#CFD8E5` Light and `#6D81A5` / `#4F5B72` / `#3A4353` Dark, paired with translucent Cobalt area fills (`rgb(40 93 210 / 0.12)` Light; `rgb(93 146 246 / 0.16)` Dark).
+- **Chart greys:** `--chart-1: #18181B`, `--chart-2: #52525B`, `--chart-3: #71717A`, `--chart-4: #A1A1AA`, and `--chart-5: #D4D4D8` in Light; `--chart-1: #FAFAFA`, `--chart-2: #D4D4D8`, `--chart-3: #A1A1AA`, `--chart-4: #71717A`, and `--chart-5: #52525B` in Dark — ordered chart series and competitor pulse curves. Area fills use `--chart-area: rgb(24 24 27 / 0.08)` Light and `rgb(250 250 250 / 0.10)` Dark.
 
 Neutral surfaces, borders, and inks:
 
-- **Slate Shell:** `#EAEFF6` Light / `#080B12` Dark — document ground and sticky sidebar rail.
-- **Sidebar Accent:** `#DEE5F0` Light / `#1C202A` Dark — sidebar link hover and active fill.
-- **Cool Canvas:** `#F4F7FA` Light / `#0B0E15` Dark — `<main>` workspace background; sticky topbar overlays at `86%` opacity with `blur(12px)`.
-- **Pure Surface:** `#FDFEFF` Light / `#131720` Dark — cards, form inputs, ghost buttons, search bar, active segmented tabs.
-- **Popover Surface:** `#FDFEFF` Light / `#171C25` Dark — raised dropdowns, mobile drawers, toasts, and dialogs.
-- **Inset Mist and Secondary Mist:** `#EDF0F6` and `#E9EEF5` Light / `#1C202A` and `#1E232D` Dark — recessed `12px` KPI/quote tiles, segmented tab tracks, row hovers, and skeleton midpoints.
-- **Hairline Slate and Stroke Slate:** `#DBE0E8` and `#D2D8E1` Light / `#262B36` and `#2D333E` Dark — `1px` structural dividers and stronger input/control borders.
-- **Abyssal Ink, Sub Slate, and Faint Slate:** `#0D1420`, `#4B5465`, `#535C6D` Light / `#EBEFF4`, `#9BA5B5`, `#8C97A8` Dark — maintaining WCAG AA (`>= 4.5:1`) contrast in both themes without CSS inversion filters.
+- **Shell:** `--shell: #FAFAFA` Light / `--shell: #09090B` Dark — document ground and sticky sidebar rail.
+- **Sidebar accent:** `--sidebar-accent: #F4F4F5` Light / `#27272A` Dark — active sidebar link fill.
+- **Canvas:** `--canvas: #FFFFFF` Light / `--canvas: #09090B` Dark — `<main>` workspace background; the sticky topbar overlays at `80%` opacity in Light and `85%` in Dark with `blur(12px)`.
+- **Surface:** `--surface: #FFFFFF` Light / `--surface: #121215` Dark — cards, form inputs, ghost buttons, search bar, and active segmented tabs.
+- **Popover:** `--popover: #FFFFFF` Light / `#18181B` Dark — raised dropdowns, mobile drawers, toasts, and dialogs.
+- **Inset and Secondary:** `--inset: #F4F4F5` and `--secondary: #F4F4F5` Light; `#27272A` for both Dark — recessed KPI and quote tiles, segmented tab tracks, row hovers, and skeleton midpoints.
+- **Hairlines and control lines:** `--line: #E4E4E7` and `--line-strong: #71717A` Light; `#27272A` and `#85858E` Dark — `1px` structural dividers and stronger input/control borders. `--control-line` is `#8A8A93` Light / `#6E6E77` Dark.
+- **Ink, Sub, and Faint:** `--ink: #09090B`, `--sub: #52525B`, and `--faint: #686870` Light; `--ink: #FAFAFA`, `--sub: #A1A1AA`, and `--faint: #94949D` Dark — maintaining WCAG AA (`>= 4.5:1`) contrast in both themes without CSS inversion filters.
 
 Semantic and channel accents:
 
-- **Success Emerald:** `#006839` on `#E7F6EE` Light / `#65C98C` on `#10291D` Dark (also TikTok Ads).
-- **Danger Crimson:** `#C51D28` on `#FDECEC` Light / `#FD736F` on `#2F1418` Dark (also YouTube).
-- **Warning Amber:** `#854E04` on `#FFF6E3` Light / `#E8B45E` on `#2C210E` Dark.
-- **Info Cerulean:** `#005D8B` on `#E6F4FA` Light / `#6DBBE8` on `#0F2433` Dark.
-- **Source indicators:** Google News (`--brand`), TikTok (`#0D1420` / `#EBEFF4`), Facebook (`#0593BF` / `#50B9DF`), Meta Ads Library (`#5B4BD6` / `#9B8CFF`).
+- **Success:** `--success: #15803D` on `--success-tint: #F0FDF4` Light / `#4ADE80` on `#052E16` Dark.
+- **Danger:** `--danger: #B91C1C` on `--danger-tint: #FEF2F2` Light / `#F87171` on `#2F1418` Dark.
+- **Warning:** `--warning: #92400E` on `--warning-tint: #FEFCE8` Light / `#FACC15` on `#2C210E` Dark.
+- **Info:** `--info: #1D4ED8` on `--info-tint: #EFF6FF` Light / `#60A5FA` on `#0F2433` Dark.
+- **Source indicators:** Google News and TikTok use `--src-gnews` and `--src-tiktok` (`#18181B` Light / `#FAFAFA` Dark), YouTube uses `--src-youtube` (`#DC2626` Light / `#F87171` Dark), and Facebook and Meta Ads use `--src-facebook` and `--src-fbads` (`#2563EB` Light / `#93C5FD` Dark). TikTok Ads uses `--src-ttads` (`#18181B` Light / `#FAFAFA` Dark).
 
 ## Typography and hierarchy
 
-- **UI and display stack:** `"Hanken Grotesk", "Kanit", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif` (weights `400–700`, self-hosted Thai and Latin subsets).
-- **Monospace and tabular numerals:** `"JetBrains Mono", ui-monospace, "Cascadia Code", "Segoe UI Mono", monospace` (`400–600`) with `font-variant-numeric: tabular-nums` on all KPIs, table numbers, prices, badge counters, and chart axes.
-- **Type scale:** Display `32px` (`600`, `-0.025em`), Headline `24px` (`600`, `-0.025em`), Title `20px` (`600`, `-0.02em`), Card Title `15px` (`600`), Body `14px` (`400`, `1.5` line-height), Meta `13px`, Label and Mono `12px` (`500`).
+- **UI and display stack:** `--font: "Hanken Grotesk", "Kanit Thai", ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji"` with self-hosted Hanken Grotesk Latin and Kanit Thai subsets at weights `400–700`.
+- **Monospace and tabular numerals:** `--font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace` (`400–600`) with `font-variant-numeric: tabular-nums` on KPIs, table numbers, prices, badge counters, and chart axes.
+- **Type scale:** `--fs-xl: 30px` for standalone display, `--fs-page: 24px` for page titles, `--fs-lg: 18px` for section headings, `--fs-section` and `--fs-md: 16px` for card and subsection titles, `--fs-body: 14px` for body text with `--lh-body: 1.5`, `--fs-meta: 13px` for metadata, and `--fs-xs: 12px` for labels and mono captions.
+- **Heading hierarchy:** `h1` renders at `24px` with `600`, `-0.025em`, and a `1.3` line height; `h2` at `18px` with `600`, `-0.02em`, and `--lh-tight: 1.25`; `h3` at `16px` with `600`, `-0.015em`, and a `1.3` line height; and `h4` at `14px` with `600` and the body line height.
 
 ## Layout, elevation, shapes, and components
 
-- **Responsive shell:** Desktop (`>= 1024px`) fixes a sticky `240px` sidebar with an independently scrolling nav list and sticky footer beside `<main>` (`24px` `.main-body` padding, `24px` page section gaps). Below `1024px`, layout collapses to one column with `12px` padding, a `64px`-anchored `.mobile-nav-drawer`, and minimum `44px` touch targets.
-- **Radius progression:** `18px` cards/drawers/modals, `14px` cookie banner, `12px` inset tiles and popovers, `10px` buttons/inputs/tab tracks, `8px` nav links and mini-buttons, `6px` inline code and `Ctrl+K` hints, `9999px` filter/status pills.
-- **Shadow and z-index ladder:** Resting cards use `1px solid var(--line)` plus `--surface-shadow`; floating overlays and the Raily widget use `--surface-shadow-raised` and `--z-layer-*` tokens (table header `2`, bulk bar `5`, sticky topbar `20`, popovers `30`, dropdowns `40`, menus/mobile drawer `60`, toasts `80`, Raily launcher `90`, Raily overlay `95`, modals `100`, skip link `120`).
+- **Responsive shell:** Desktop (`>= 1024px`) fixes a sticky `256px` sidebar from `1280px` up and a `224px` sidebar between `1024px` and `1279px`, with an independently scrolling nav list and sticky footer beside `<main>` (`24px` `.main-body` padding, `24px` page section gaps). Below `1024px`, layout collapses to one column with `16px` padding, a `64px`-anchored `.mobile-nav-drawer`, and minimum `44px` touch targets. The topbar compacts its gaps and search padding at `479px` and below.
+- **Radius progression:** `--radius-card` and `--radius-shell` at `12px` for cards, dialogs, drawers, and the cookie banner; `--radius-inset` at `8px` for inset tiles and popovers; `--radius-input`, `--radius-btn`, `--radius-nav`, and `--radius-tag` at `6px` for buttons, inputs, tab tracks, and nav links; `--radius-sm` at `4px` for inline code and keyboard hints; and `--radius-pill` at `9999px` for filter and status pills.
+- **Shadow and z-index ladder:** Resting cards use `1px solid var(--line)` plus `--surface-shadow`; floating overlays and the Raily widget use `--surface-shadow-raised` and `--z-layer-*` tokens (table `2`, sticky bulk bar `5`, sticky topbar `20`, popovers `30`, dropdowns `40`, menus and mobile drawer `60`, toasts `80`, Raily launcher `90`, Raily overlay `95`, modals `100`, skip link `120`).
 - **Components:** `36px` desktop buttons (`140ms` ease transitions, `scale(0.98)` active press), `53px` hairline data tables, segmented tab tracks, floating bottom-right Raily pill launcher (`44px`) opening a collapsible chat popover above the launcher without covering footer controls, and the Overview 12-day Bangkok-calendar activity chart plus Live Brief card.
 
 ## UI consistency rules
