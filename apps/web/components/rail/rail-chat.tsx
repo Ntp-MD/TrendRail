@@ -1352,6 +1352,7 @@ export function RailChat({ variant }: { variant: "prod" | "live" }) {
       popoverTarget={opensBusinessChat ? "raily" : undefined}
       aria-expanded={opensBusinessChat ? undefined : open}
       aria-controls={opensBusinessChat ? "raily" : "rail-panel"}
+      aria-haspopup="dialog"
       aria-label={t("เปิดแชตกับ Raily ผู้ช่วย AI")}
       onClick={() => {
         if (opensBusinessChat) return;
