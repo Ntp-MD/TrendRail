@@ -26,9 +26,21 @@ const SOURCES: NavItem = { href: "/live/sources", label: "การเชื่�
 const JOBS: NavItem = { href: "/live/settings?section=jobs", label: "คิวงาน" };
 
 const DRAWER_ID = "mobile-nav-drawer";
+const FOCUSABLE_SELECTOR =
+  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 function active(path: string, href: string): boolean {
   return href === "/live" ? path === "/live" : path === href || path.startsWith(`${href}/`);
+}
+
+function focusableElementsIn(container: HTMLElement | null): HTMLElement[] {
+  if (!container) return [];
+  return Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
+    (element) =>
+      !element.hasAttribute("disabled") &&
+      !element.closest('[hidden], [aria-hidden="true"]') &&
+      element.getClientRects().length > 0,
+  );
 }
 
 export function MobileNav({
@@ -52,6 +64,7 @@ export function MobileNav({
   const [open, setOpen] = useState(false);
   const navRef = useRef<HTMLElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const drawerRef = useRef<HTMLDivElement>(null);
   const backRef = useRef<HTMLButtonElement>(null);
   const settingsToggleRef = useRef<HTMLButtonElement>(null);
   const settingsWasOpen = useRef(false);
@@ -111,6 +124,13 @@ export function MobileNav({
       settingsWasOpen.current = false;
     }
   }, [open, settingsOpen, writable]);
+  useEffect(() => {
+    if (!open) return;
+    const drawer = drawerRef.current;
+    if (!drawer || drawer.contains(document.activeElement)) return;
+    const [first] = focusableElementsIn(drawer);
+    (first ?? drawer).focus();
+  }, [open]);
 
   const collectionItems = writable
     ? (collectionEntry === "profiles"
@@ -141,6 +161,23 @@ export function MobileNav({
           } else {
             close(true);
           }
+          return;
+        }
+        if (!open || event.key !== "Tab") return;
+        const focusables = [triggerRef.current, ...focusableElementsIn(drawerRef.current)].filter(
+          (element): element is HTMLElement => element !== null,
+        );
+        if (focusables.length === 0) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        const active = document.activeElement;
+        const activeInside = focusables.some((element) => element === active);
+        if (event.shiftKey && (active === first || !activeInside)) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && (active === last || !activeInside)) {
+          event.preventDefault();
+          first.focus();
         }
       }}
     >
@@ -153,18 +190,9 @@ export function MobileNav({
         aria-label={t("เมนูหลัก")}
         onClick={() => setOpen((value) => !value)}
       >
-        {open ? (
+        <span className="icon-swap" data-state={open ? "on" : "off"} aria-hidden="true">
           <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            aria-hidden="true"
-          >
-            <path d="M18 6 6 18M6 6l12 12" />
-          </svg>
-        ) : (
-          <svg
+            className="icon-a"
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"
@@ -173,7 +201,17 @@ export function MobileNav({
           >
             <path d="M4 6h16M4 12h16M4 18h16" />
           </svg>
-        )}
+          <svg
+            className="icon-b"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            aria-hidden="true"
+          >
+            <path d="M18 6 6 18M6 6l12 12" />
+          </svg>
+        </span>
       </button>
       {open ? (
         <>
@@ -184,7 +222,7 @@ export function MobileNav({
             tabIndex={-1}
             onClick={() => close(true)}
           />
-          <div className="mobile-nav-drawer" id={DRAWER_ID}>
+          <div className="mobile-nav-drawer" id={DRAWER_ID} ref={drawerRef} tabIndex={-1}>
             {settingsOpen && writable ? (
               <div className="mobile-nav-subview" id="mobile-settings-links">
                 <div className="mobile-nav-subview-head">
