@@ -266,6 +266,9 @@
     border-radius: var(--radius-btn);
     border: 1px solid var(--line);
     background: var(--surface);
+    transition:
+      flex-basis var(--dur-mid) var(--ease-spring),
+      width var(--dur-mid) var(--ease-spring);
   }
   .workspace-search button {
     display: inline-flex;
@@ -286,6 +289,9 @@
   }
   .workspace-search input:focus-visible { outline-offset: -2px; }
   .workspace-search:focus-within { border-color: var(--brand); box-shadow: 0 0 0 3px var(--brand-ring); }
+  @media (min-width: 1280px) {
+    .workspace-search:focus-within { flex-basis: 320px; width: 320px; }
+  }
   .search-kbd {
     padding: 2px var(--space-1h);
     border-radius: var(--radius-sm);
@@ -544,17 +550,6 @@
       transform: translateY(calc(var(--space-1) * -1));
     }
   }
-  @media (prefers-reduced-motion: reduce) {
-    .workspace-panel, .user-menu-panel { animation: none; }
-    .nav a,
-    .nav .locked,
-    .mobile-nav-drawer,
-    .mobile-nav-drawer a,
-    .mobile-nav-scrim {
-      animation: none;
-      transition: none;
-    }
-  }
 
   /* Context bar, Fetch strip, Job indicator, Loading modal. */
   .context-bar {
@@ -681,11 +676,14 @@
     align-items: center;
     justify-content: center;
     padding: var(--space-4);
+    overscroll-behavior: contain;
+    animation: tr-backdrop-in var(--dur-mid) var(--ease-spring) both;
   }
   .notes-card, .loading-card, .queue-submit-card {
     width: min(560px, 100%);
     max-height: 85dvh;
     overflow-y: auto;
+    overscroll-behavior: contain;
     background: var(--surface);
     border: 1px solid var(--line);
     border-radius: var(--radius-card);
@@ -694,6 +692,7 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-4);
+    animation: tr-surface-stage var(--dur-mid) var(--ease-spring) 40ms both;
   }
   .notes-head, .job-overlay-head, .queue-submit-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
   .notes-close, .job-overlay-close { font-size: var(--fs-lg); padding: var(--space-1) var(--space-2); border-radius: var(--radius-tag); }
@@ -780,12 +779,25 @@
     color: var(--on-brand);
     box-shadow: var(--surface-shadow-raised);
     font-weight: 500;
-    transition: transform var(--dur-fast) var(--ease-chronicle), background-color var(--dur-fast) var(--ease-chronicle);
+    transition: transform var(--dur-fast) var(--ease-spring), background-color var(--dur-fast) var(--ease-chronicle);
   }
   .rail-launcher:hover { background: var(--brand-hover); transform: translateY(-2px); }
+  .rail-launcher:active { transform: translateY(0) scale(0.96); }
   .rail-launcher:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
   .rail-launcher svg { width: 18px; height: 18px; }
   .rail-launcher-dot { width: 8px; height: 8px; border-radius: var(--radius-pill); background: var(--auth-panel-live); }
+  @keyframes tr-rail-panel-in {
+    from {
+      opacity: 0;
+      transform: translate(var(--space-4), var(--space-4)) scale(0.96);
+      filter: blur(3px);
+    }
+    to {
+      opacity: 1;
+      transform: translate(0, 0) scale(1);
+      filter: blur(0);
+    }
+  }
   .rail-panel {
     position: fixed;
     inset: auto max(var(--space-4), env(safe-area-inset-right)) calc(max(var(--space-4), env(safe-area-inset-bottom)) + 52px + var(--rail-offset-bottom, 0px)) auto;
@@ -802,6 +814,9 @@
     display: flex;
     flex-direction: column;
     overflow: hidden;
+    overscroll-behavior: contain;
+    transform-origin: bottom right;
+    animation: tr-rail-panel-in var(--dur-mid) var(--ease-spring) both;
   }
   .rail-panel[data-docked="true"] {
     top: var(--space-4);
@@ -958,5 +973,31 @@
     .rail-icon-btn, .rail-chip { min-height: 44px; min-width: 44px; }
     .job-chip { min-height: 44px; }
     main summary { min-height: 44px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .workspace-panel, .user-menu-panel { animation: none; }
+    .nav a,
+    .nav .locked,
+    .mobile-nav-drawer,
+    .mobile-nav-drawer a,
+    .mobile-nav-scrim {
+      animation: none;
+      transition: none;
+    }
+    .workspace-search,
+    .job-overlay,
+    .loading-overlay,
+    .notes-card,
+    .loading-card,
+    .queue-submit-card,
+    .rail-panel,
+    .rail-launcher,
+    .rail-launcher:hover,
+    .rail-launcher:active {
+      animation: none;
+      transition: none;
+      filter: none;
+      transform: none;
+    }
   }
 }
