@@ -127,7 +127,7 @@
     justify-content: space-between;
     gap: var(--space-2);
     width: 100%;
-    min-height: 44px;
+    min-height: 48px;
     padding: var(--space-2) var(--space-3);
     border-radius: var(--radius-nav);
     color: var(--ink);
@@ -465,19 +465,19 @@
     box-shadow: var(--surface-shadow-raised);
     display: flex;
     flex-direction: column;
-    gap: calc(var(--space-4) + var(--space-1));
+    gap: var(--space-5);
     animation: mobile-nav-sheet-in var(--dur-mid) var(--ease-chronicle);
   }
   .mobile-nav-group {
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: var(--space-2);
     min-width: 0;
   }
   .mobile-nav-scroll {
     display: flex;
     flex-direction: column;
-    gap: calc(var(--space-4) + var(--space-1));
+    gap: var(--space-5);
     min-height: 0;
     overflow-y: auto;
     overscroll-behavior: contain;
@@ -493,7 +493,7 @@
     align-items: center;
     justify-content: space-between;
     gap: var(--space-2);
-    min-height: 44px;
+    min-height: 48px;
     padding: var(--space-2) var(--space-3);
     border-radius: var(--radius-nav);
     color: var(--ink);
@@ -520,7 +520,7 @@
     display: inline-flex;
     align-items: center;
     gap: var(--space-1h);
-    min-height: 44px;
+    min-height: 48px;
     padding: 0 var(--space-2);
     border-radius: var(--radius-nav);
     color: var(--sub);
@@ -533,7 +533,7 @@
   .mobile-nav-subview .nav-sub-link {
     display: flex;
     align-items: center;
-    min-height: 44px;
+    min-height: 48px;
     padding-inline: var(--space-3);
     border-radius: var(--radius-nav);
     color: var(--sub);
@@ -848,7 +848,7 @@
   .rail-head-title { display: flex; flex-direction: column; min-width: 0; flex: 1 1 auto; }
   .rail-head-meta { display: flex; flex-wrap: wrap; gap: 0 var(--space-2); overflow-wrap: anywhere; }
   .rail-head-title span { font-size: var(--fs-xs); color: var(--sub); }
-  .rail-head-actions { display: flex; align-items: center; gap: var(--space-1); }
+  .rail-head-actions { display: flex; align-items: center; gap: var(--space-2); }
   .rail-icon-btn {
     width: 34px;
     height: 34px;
@@ -933,17 +933,17 @@
       gap: var(--space-3);
     }
     .sidebar { display: none; }
-    .topbar { flex-wrap: nowrap; min-height: 56px; padding: var(--space-2) var(--space-3); gap: var(--space-2); }
+    .topbar { flex-wrap: nowrap; min-height: 56px; padding: var(--space-1) var(--space-3); gap: var(--space-2); }
     .topbar-left { flex: 0 0 auto; gap: var(--space-2); }
     .topbar-crumb, .topbar-sep, .topbar-status, .search-kbd, .top-actions .workspace-pill, .top-actions .workspace-status, .top-actions .ver-btn { display: none; }
     .top-actions { flex: 1 1 0; flex-wrap: nowrap; justify-content: flex-end; min-width: 0; margin-inline: 0; }
     .workspace-search { flex: 1 1 0; width: auto; max-width: 420px; min-height: 44px; }
     .workspace-search input { min-height: 44px; font-size: 16px; }
-    .workspace-search button { min-height: 44px; min-width: 44px; justify-content: center; }
+    .workspace-search button { min-height: 48px; min-width: 48px; justify-content: center; }
     .context-keyword-input { min-height: 44px; }
     .context-keyword-input input { min-height: 44px; }
     .workspace-pill, .user-menu-trigger { min-height: 44px; }
-    .lang-toggle, .theme-toggle-btn { width: 44px; min-width: 44px; height: 44px; }
+    .lang-toggle, .theme-toggle-btn { width: 48px; min-width: 48px; height: 48px; }
     .fetch-btn, .src-pop > summary { min-height: 44px; }
     .topbar-heading { gap: var(--space-2); }
     .topbar-heading h1 { font-size: var(--fs-page); }
@@ -958,9 +958,9 @@
     }
     .rail-launcher {
       position: relative;
-      width: 44px;
-      height: 44px;
-      min-height: 44px;
+      width: 48px;
+      height: 48px;
+      min-height: 48px;
       padding: 0;
       justify-content: center;
     }
@@ -970,7 +970,7 @@
       inset-block-start: var(--space-1);
       inset-inline-end: var(--space-1);
     }
-    .rail-icon-btn, .rail-chip { min-height: 44px; min-width: 44px; }
+    .rail-icon-btn, .rail-chip { min-height: 48px; min-width: 48px; }
     .job-chip { min-height: 44px; }
     main summary { min-height: 44px; }
   }
