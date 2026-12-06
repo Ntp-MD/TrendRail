@@ -124,7 +124,35 @@ export function PageTitle() {
     : null;
 
   useEffect(() => {
-    document.title = pageTitle ? `${pageTitle} · TrendRail` : "TrendRail";
+    const title = pageTitle ? `${pageTitle} · TrendRail` : "TrendRail";
+
+    const guardTitle = () => {
+      const titles = document.head.querySelectorAll("title");
+      const first = titles[0];
+
+      if (!first) {
+        document.title = title;
+        return;
+      }
+
+      if (first.textContent !== title) {
+        first.textContent = title;
+      }
+
+      for (const extra of Array.from(titles).slice(1)) {
+        extra.remove();
+      }
+    };
+
+    guardTitle();
+    const observer = new MutationObserver(guardTitle);
+    observer.observe(document.head, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+    });
+
+    return () => observer.disconnect();
   }, [pageTitle]);
 
   return (
