@@ -691,7 +691,7 @@
     .row-actions { flex-wrap: wrap; }
     .btn { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
     .cookie-head { flex: 1 1 200px; }
-    .cookie-actions { width: 100%; justify-content: flex-end; }
+    .cookie-actions { width: 100%; justify-content: flex-start; }
   }
   @media (prefers-reduced-motion: reduce) {
     .is-confirmed,

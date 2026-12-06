@@ -140,8 +140,8 @@
     --dur-fast: 140ms;
     --dur-mid: 200ms;
     --dur-pulse: 280ms;
-    --font: "Kanit Thai", ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
-    --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    --font: "Hanken Grotesk", "Kanit Thai", ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+    --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
     --surface-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
     --surface-shadow-raised: 0 10px 15px -3px rgb(0 0 0 / 0.10), 0 4px 6px -4px rgb(0 0 0 / 0.10);
     --shell-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
