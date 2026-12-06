@@ -260,7 +260,7 @@ function RailHandoffCard({
         <strong>{t("สรุปส่งต่อ 3 บรรทัด")}</strong>
         <button
           type="button"
-          className="rail-inline-btn"
+          className={copiedId === copyId ? "rail-inline-btn is-confirmed" : "rail-inline-btn"}
           onClick={() => onCopy(handoff.summaryLines.join("\n"), copyId)}
         >
           {copiedId === copyId ? pick(lang, "คัดลอกแล้ว", "Copied") : t("คัดลอกสรุป")}
@@ -1809,7 +1809,11 @@ export function RailChat({ variant }: { variant: "prod" | "live" }) {
                         <strong>{pick(lang, message.draft.titleTh, message.draft.titleEn)}</strong>
                         <button
                           type="button"
-                          className="rail-inline-btn"
+                          className={
+                            copiedId === message.id
+                              ? "rail-inline-btn is-confirmed"
+                              : "rail-inline-btn"
+                          }
                           onClick={() => void copyText(message.draft?.text ?? "", message.id)}
                         >
                           {copiedId === message.id ? pick(lang, "คัดลอกแล้ว", "Copied") : t("คัดลอก")}
