@@ -562,41 +562,7 @@
   .setup-controls, .setup-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
   .setup-panel { padding: var(--space-3); border-radius: var(--radius-input); background: var(--inset); display: flex; flex-direction: column; gap: var(--space-2); }
 
-  /* Settings & Queue jobs: Chronicle grouped secondary nav + detail cards. */
-  .workspace-index-layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: var(--gap-page); align-items: start; }
-  .settings-nav { position: sticky; top: 72px; display: flex; flex-direction: column; gap: calc(var(--space-4) + var(--space-1)); }
-  .settings-nav-group { display: flex; flex-direction: column; gap: 2px; }
-  .settings-nav-heading {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    padding: var(--space-2) var(--space-2h);
-    color: var(--sub);
-    font-size: var(--fs-xs);
-    font-weight: 500;
-    letter-spacing: 0;
-    line-height: 1.4;
-    text-transform: none;
-  }
-  .settings-nav-link {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    min-height: 36px;
-    padding: var(--space-1h) var(--space-2h);
-    border-radius: var(--radius-nav);
-    color: var(--sub);
-    font-size: var(--fs-body);
-    font-weight: 400;
-  }
-  .settings-nav-link svg { width: 16px; height: 16px; flex: 0 0 16px; }
-  .settings-nav-link:hover { background: var(--inset); }
-  .settings-nav-link:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
-  .settings-nav-link[aria-current="page"] {
-    background: var(--sidebar-accent);
-    box-shadow: none;
-    color: var(--ink);
-  }
+  /* Settings & Queue jobs: detail cards. */
   .workspace-body { display: flex; flex-direction: column; gap: var(--gap-page); min-width: 0; }
   .settings-prose { max-width: 52ch; color: var(--sub); text-wrap: pretty; }
   .account-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--space-3); }
@@ -755,14 +721,10 @@
     .lead-brief-pane { gap: var(--space-2h); }
     .lead-persona-strip { padding: var(--space-2) var(--space-3); gap: var(--space-1h); }
     .lead-hero { padding: var(--space-4); gap: var(--space-2); }
-    .overview-lead, .overview-content, .overview-analysis, .workspace-index-layout, .monitor-layout, .overview-command, .lead-workbench {
+    .overview-lead, .overview-content, .overview-analysis, .monitor-layout, .overview-command, .lead-workbench {
       grid-template-columns: minmax(0, 1fr);
     }
     .overview-highlights, .overview-command > section + section { border-inline-start: 0; border-block-start: 1px solid var(--line); }
-    .settings-nav { position: static; flex-direction: row; flex-wrap: wrap; overflow: visible; gap: var(--space-2); }
-    .settings-nav-group { display: contents; }
-    .settings-nav-heading { display: none; }
-    .settings-nav-link { min-height: 44px; white-space: nowrap; }
     .item-details > summary { min-height: 44px; }
     .brief-toolbar button { min-height: 44px; }
     .perm-option { min-height: 44px; }

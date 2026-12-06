@@ -9,7 +9,6 @@ import { ProcessForm } from "@/components/live/process-form";
 import { ProfileCollect } from "@/components/live/profile-collect";
 import { QueueHistory, QueueJobs } from "@/components/live/queue-jobs";
 import { QueueRefresh } from "@/components/live/queue-refresh";
-import { SettingsNav } from "@/components/live/settings-nav";
 import { WorkerStatus } from "@/components/live/worker-log-overlay";
 import { WorkspaceAdmin } from "@/components/live/workspace-admin";
 import { SubmitButton } from "@/components/submit-button";
@@ -285,14 +284,7 @@ export default async function SettingsPage({
 
   return (
     <section className="page active" id="page-settings">
-      <div className="workspace-index-layout">
-        <SettingsNav
-          activeSection={section}
-          showDevices={deviceAgentEnabled || devices.length > 0}
-          lang={lang}
-          canViewJobs={canViewJobs}
-        />
-        <div className="workspace-body">
+      <div className="workspace-body">
           {showsAccount ? (
             <>
               <section
@@ -1050,7 +1042,6 @@ export default async function SettingsPage({
             <AgentDevices devices={devices} lang={lang} enabled={deviceAgentEnabled} />
           ) : null}
         </div>
-      </div>
     </section>
   );
 }

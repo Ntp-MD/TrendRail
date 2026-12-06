@@ -9,6 +9,7 @@ import { PatchNotes } from "@/components/live/patch-notes";
 import { RELEASE_DATE, RELEASE_VERSION } from "@/lib/release";
 import { resolveSettingsSection } from "@/lib/settings-section";
 import { QueueBadge, useShowMonitor } from "./queue-activity";
+import { SettingsLinks } from "./settings-links";
 import { useDashboardPath } from "./use-dashboard-path";
 
 type NavItem = { href: string; label: string; icon: ReactNode };
@@ -179,9 +180,6 @@ export function Sidebar({
     const target = href.split("section=")[1];
     return path === "/live/settings" && resolvedSection === target;
   };
-  const settingsCurrent =
-    active(path, SETTINGS.href) && resolvedSection !== "profiles" && resolvedSection !== "jobs";
-
   return (
     <aside className="sidebar" id="workspace-sidebar">
       <div className="logo">
@@ -229,15 +227,21 @@ export function Sidebar({
                 />
               ))}
             </div>
+            {path === "/live/settings" ? (
+              <div className="stack stack-xs nav-settings">
+                <span className="nav-label">{t("ตั้งค่า")}</span>
+                <SettingsLinks activeSection={resolvedSection} lang={lang} />
+              </div>
+            ) : null}
           </>
         )}
       </nav>
       <footer className="sidebar-footer">
-        {writable && (
+        {writable && path !== "/live/settings" ? (
           <nav className="nav" aria-label={t("ตั้งค่า")}>
-            <NavLink item={SETTINGS} current={settingsCurrent} />
+            <NavLink item={SETTINGS} current={false} />
           </nav>
-        )}
+        ) : null}
         <div className="sidebar-release">
           <span title={RELEASE_DATE}>
             <span className="visually-hidden">{t("เวอร์ชัน")} </span>v{RELEASE_VERSION}
