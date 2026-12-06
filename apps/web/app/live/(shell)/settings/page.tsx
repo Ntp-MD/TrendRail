@@ -504,9 +504,6 @@ export default async function SettingsPage({
                   </div>
                 </div>
               </div>
-              <p className="settings-prose">
-                {tr(lang, "การจัดการ workspace ไม่พร้อมใช้งานในโหมด open access นี้")}
-              </p>
             </section>
           ) : null}
 
