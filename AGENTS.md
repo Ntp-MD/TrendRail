@@ -13,6 +13,11 @@
 - **Symmetric padding:** Apply uniform (`padding: <token>`) or axis-paired (`padding: <y> <x>`, `padding-block`, `padding-inline`) padding only. Never pad 1 or 3 sides (no single-side properties, 3-value shorthand, or asymmetric 4-value shorthand). Separate elements with parent `gap`.
 - **Semantic HTML:** Preserve landmarks (`<header>`, `<main>`, `<nav>`, `<section>`, `<article>`, `<aside>`), an unbroken `h1` → `h2` → `h3` → `h4` heading hierarchy, and an explicit `type` attribute on every `<button>`.
 
+## shadcn/ui
+
+- New pages, features, and interactive UI use shadcn/ui primitives from `apps/web/components/ui`. Add a missing primitive with the shadcn CLI; do not hand-roll buttons, dialogs, menus, tabs, tables, inputs, badges, or toasts.
+- Use the semantic tokens in `apps/web/app/globals.css`. Do not add one-off colors or new CSS control systems.
+
 ## Engineering & Documentation Standards
 
 - **Efficiency:** Make the smallest correct change. Reuse existing modules, tokens, and data first.
