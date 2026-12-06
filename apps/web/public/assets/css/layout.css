@@ -239,13 +239,15 @@
     gap: var(--space-3);
     min-width: 0;
   }
-  .topbar-left { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
+  .topbar-left { display: flex; align-items: center; gap: var(--space-3); min-width: 0; flex: 1 1 auto; overflow: hidden; }
   .lang-toggle { width: 36px; min-width: 36px; font-size: var(--fs-xs); font-weight: 600; letter-spacing: .01em; }
   .sidebar-toggle { background: transparent; border-color: transparent; }
   .topbar-crumb {
     display: inline-flex;
     align-items: center;
     gap: var(--space-1h);
+    min-width: 0;
+    overflow: hidden;
     font-size: var(--fs-meta);
     font-weight: 500;
     color: var(--ink);
@@ -253,6 +255,7 @@
   }
   .topbar-crumb-root { color: var(--sub); font-weight: 400; }
   .topbar-crumb svg { color: var(--sub); }
+  .topbar-crumb > span:last-child { overflow: hidden; text-overflow: ellipsis; }
   .topbar-sep { width: 1px; height: 16px; background: var(--line); flex-shrink: 0; }
   .workspace-search {
     display: flex;
@@ -914,6 +917,8 @@
   .rail-platform-tool a { color: var(--brand-600); font-weight: 500; text-decoration: underline; }
 
   @media (min-width: 1024px) and (max-width: 1279px) {
+    body:has(> .app):not(:has(.sidebar-toggle[aria-expanded="false"])) { grid-template-columns: 224px minmax(0, 1fr); }
+    .main-body { padding: var(--space-4); }
     .workspace-search { min-height: 44px; }
     .workspace-search input { min-height: 44px; font-size: 16px; }
     .workspace-search button { min-height: 44px; min-width: 44px; }
@@ -973,6 +978,11 @@
     .rail-icon-btn, .rail-chip { min-height: 48px; min-width: 48px; }
     .job-chip { min-height: 44px; }
     main summary { min-height: 44px; }
+  }
+  @media (max-width: 479px) {
+    .topbar { padding: var(--space-1) var(--space-2); gap: var(--space-1h); }
+    .topbar-left, .top-actions { gap: var(--space-1h); }
+    .workspace-search { padding: 0 var(--space-1); gap: var(--space-1); }
   }
   @media (prefers-reduced-motion: reduce) {
     .workspace-panel, .user-menu-panel { animation: none; }
