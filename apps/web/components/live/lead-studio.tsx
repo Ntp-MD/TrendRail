@@ -44,6 +44,24 @@ export type LeadStudioProps = {
 type Point = { x: number; y: number };
 
 const RAILY_INLINE = /(\*\*[^*]+\*\*|`[^`]+`)/g;
+const RAILY_TABLE_DELIMITER_CELL = /^:?-{3,}:?$/;
+
+function splitRailyTableRow(line: string): string[] | null {
+  if (line.length < 2 || !line.startsWith("|") || !line.endsWith("|")) return null;
+  return line
+    .slice(1, -1)
+    .split("|")
+    .map((cell) => cell.trim());
+}
+
+function isRailyTableDelimiter(line: string, cellCount: number): boolean {
+  const cells = splitRailyTableRow(line);
+  return (
+    cells !== null &&
+    cells.length === cellCount &&
+    cells.every((cell) => RAILY_TABLE_DELIMITER_CELL.test(cell))
+  );
+}
 
 function renderRailyInline(text: string, keyPrefix: string): ReactNode[] {
   return text
@@ -95,12 +113,56 @@ function RailyMarkdown({ text }: { text: string }) {
     );
   }
 
-  for (const rawLine of text.replace(/\r\n?/g, "\n").split("\n")) {
-    const line = rawLine.trim();
+  const lines = text.replace(/\r\n?/g, "\n").split("\n");
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index]!.trim();
     if (!line) {
       flushParagraph();
       flushList();
       continue;
+    }
+    const header = splitRailyTableRow(line);
+    if (header) {
+      const delimiterLine = (lines[index + 1] ?? "").trim();
+      if (isRailyTableDelimiter(delimiterLine, header.length)) {
+        flushParagraph();
+        flushList();
+        const rows: string[][] = [];
+        let next = index + 2;
+        for (; next < lines.length; next += 1) {
+          const cells = splitRailyTableRow(lines[next]!.trim());
+          if (!cells) break;
+          rows.push(cells);
+        }
+        blocks.push(
+          <div key={`table-${blocks.length}`} className="lead-md-table">
+            <table>
+              <thead>
+                <tr>
+                  {header.map((cell, cellIndex) => (
+                    <th key={`th-${cellIndex}`} scope="col">
+                      {renderRailyInline(cell, `th-${cellIndex}`)}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((row, rowIndex) => (
+                  <tr key={`tr-${rowIndex}`}>
+                    {row.map((cell, cellIndex) => (
+                      <td key={`td-${cellIndex}`}>
+                        {renderRailyInline(cell, `td-${rowIndex}-${cellIndex}`)}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>,
+        );
+        index = next - 1;
+        continue;
+      }
     }
     const bullet = /^[-*]\s+(.+)$/.exec(line);
     if (bullet) {
