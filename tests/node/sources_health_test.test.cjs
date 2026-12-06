@@ -238,7 +238,7 @@ test("SourcesHealthTest renders next to Search Now link, enforces disabled state
   }
 
   const enHtml = renderControl({ lang: "en" });
-  assert.match(enHtml, /<button[^>]*>Test enabled<\/button>/);
+  assert.match(enHtml, /<button[^>]*>(?:<span[^>]*>)*Test enabled(?:<\/span>)*<\/button>/);
   assert.doesNotMatch(enHtml, /<button[^>]*disabled/);
   assert.match(enHtml, /<a[^>]*href="\/live#search-now"[^>]*>Go to Search Now<\/a>/);
 
