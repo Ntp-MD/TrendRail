@@ -30,7 +30,7 @@ import { getLang } from "@/lib/i18n-server";
 import { readRailMemory } from "@/lib/rail/memory";
 import { resolveSettingsSection } from "@/lib/settings-section";
 import { supabaseAdmin } from "@/lib/supabase/server";
-import { isWritable } from "@/lib/variant";
+import { isOpenAccess, isWritable } from "@/lib/variant";
 import { workspaceCapabilities } from "@/lib/workspaces/capabilities";
 import { getWorkspaceContext } from "@/lib/workspaces/context";
 
@@ -285,9 +285,6 @@ export default async function SettingsPage({
 
   return (
     <section className="page active" id="page-settings">
-      <h2 className="visually-hidden">
-        <T th="ตั้งค่า" />
-      </h2>
       <div className="workspace-index-layout">
         <SettingsNav
           activeSection={section}
@@ -318,9 +315,9 @@ export default async function SettingsPage({
                       </svg>
                     </span>
                     <div className="card-title-copy">
-                      <h3 id="settings-account-title">
+                      <h2 id="settings-account-title">
                         <T th="บัญชี" />
-                      </h3>
+                      </h2>
                       <p className="card-sub">
                         <T th="ข้อมูลบัญชีและสิทธิ์ในพื้นที่ทำงานปัจจุบัน" />
                       </p>
@@ -364,87 +361,92 @@ export default async function SettingsPage({
                 </p>
               </section>
 
-              <section
-                className="card settings-panel"
-                id="password"
-                aria-labelledby="settings-password-title"
-              >
-                <div className="card-head">
-                  <div className="card-head-title">
-                    <span className="card-icon" aria-hidden="true">
-                      <svg
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="1.8"
-                        aria-hidden="true"
-                      >
-                        <rect x="4" y="11" width="16" height="9" rx="2" />
-                        <path d="M8 11V7a4 4 0 0 1 8 0v4" />
-                      </svg>
-                    </span>
-                    <div className="card-title-copy">
-                      <h3 id="settings-password-title">
-                        <T th="รหัสผ่านเข้าสู่ระบบ" />
-                      </h3>
-                      <p className="card-sub">
-                        <T th="ตั้งค่ารหัสผ่านสำหรับเข้าสู่ระบบบัญชีนี้" />
-                      </p>
+              {!isOpenAccess() ? (
+                <section
+                  className="card settings-panel"
+                  id="password"
+                  aria-labelledby="settings-password-title"
+                >
+                  <div className="card-head">
+                    <div className="card-head-title">
+                      <span className="card-icon" aria-hidden="true">
+                        <svg
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="1.8"
+                          aria-hidden="true"
+                        >
+                          <rect x="4" y="11" width="16" height="9" rx="2" />
+                          <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+                        </svg>
+                      </span>
+                      <div className="card-title-copy">
+                        <h2 id="settings-password-title">
+                          <T th="รหัสผ่านเข้าสู่ระบบ" />
+                        </h2>
+                        <p className="card-sub">
+                          <T th="ตั้งค่ารหัสผ่านสำหรับเข้าสู่ระบบบัญชีนี้" />
+                        </p>
+                      </div>
                     </div>
+                    <span className="pill pill-gray">
+                      <T th="ปิดการเข้าสู่ระบบด้วย magic-link ชั่วคราว" />
+                    </span>
                   </div>
-                  <span className="pill pill-gray">
-                    <T th="ปิดการเข้าสู่ระบบด้วย magic-link ชั่วคราว" />
-                  </span>
-                </div>
-                {sp.passwordSet ? (
-                  <p className="notice notice-ok" role="status">
-                    <T th="อัปเดตรหัสผ่านแล้ว" />
-                  </p>
-                ) : null}
-                {sp.passwordError ? (
-                  <p className="status err" role="alert">
-                    {sp.passwordError === "confirm" ? (
-                      <T th="รหัสผ่านทั้งสองช่องไม่ตรงกัน" />
-                    ) : sp.passwordError === "length" ? (
-                      <T th="รหัสผ่านต้องยาวอย่างน้อย 8 ตัวอักษร" />
-                    ) : (
-                      <T th="ไม่สามารถอัปเดตรหัสผ่านได้ กรุณาลองใหม่" />
-                    )}
-                  </p>
-                ) : null}
-                {!writable ? (
-                  <p className="account-note">
-                    <T th="การเปลี่ยนรหัสผ่านปิดใช้งานในโหมดอ่านอย่างเดียว" />
-                  </p>
-                ) : null}
-                <form action={updateOwnPassword} className="workspace-form settings-password-form">
-                  <label>
-                    <T th="รหัสผ่านใหม่" />
-                    <input
-                      name="password"
-                      type="password"
-                      required
-                      minLength={8}
-                      autoComplete="new-password"
-                      disabled={!writable}
-                    />
-                  </label>
-                  <label>
-                    <T th="ยืนยันรหัสผ่าน" />
-                    <input
-                      name="confirm"
-                      type="password"
-                      required
-                      minLength={8}
-                      autoComplete="new-password"
-                      disabled={!writable}
-                    />
-                  </label>
-                  <SubmitButton pendingTh="กำลังบันทึก…" disabled={!writable}>
-                    <T th="บันทึกรหัสผ่าน" />
-                  </SubmitButton>
-                </form>
-              </section>
+                  {sp.passwordSet ? (
+                    <p className="notice notice-ok" role="status">
+                      <T th="อัปเดตรหัสผ่านแล้ว" />
+                    </p>
+                  ) : null}
+                  {sp.passwordError ? (
+                    <p className="status err" role="alert">
+                      {sp.passwordError === "confirm" ? (
+                        <T th="รหัสผ่านทั้งสองช่องไม่ตรงกัน" />
+                      ) : sp.passwordError === "length" ? (
+                        <T th="รหัสผ่านต้องยาวอย่างน้อย 8 ตัวอักษร" />
+                      ) : (
+                        <T th="ไม่สามารถอัปเดตรหัสผ่านได้ กรุณาลองใหม่" />
+                      )}
+                    </p>
+                  ) : null}
+                  {!writable ? (
+                    <p className="account-note">
+                      <T th="การเปลี่ยนรหัสผ่านปิดใช้งานในโหมดอ่านอย่างเดียว" />
+                    </p>
+                  ) : null}
+                  <form
+                    action={updateOwnPassword}
+                    className="workspace-form settings-password-form"
+                  >
+                    <label>
+                      <T th="รหัสผ่านใหม่" />
+                      <input
+                        name="password"
+                        type="password"
+                        required
+                        minLength={8}
+                        autoComplete="new-password"
+                        disabled={!writable}
+                      />
+                    </label>
+                    <label>
+                      <T th="ยืนยันรหัสผ่าน" />
+                      <input
+                        name="confirm"
+                        type="password"
+                        required
+                        minLength={8}
+                        autoComplete="new-password"
+                        disabled={!writable}
+                      />
+                    </label>
+                    <SubmitButton pendingTh="กำลังบันทึก…" disabled={!writable}>
+                      <T th="บันทึกรหัสผ่าน" />
+                    </SubmitButton>
+                  </form>
+                </section>
+              ) : null}
             </>
           ) : null}
 
@@ -493,9 +495,9 @@ export default async function SettingsPage({
                     </svg>
                   </span>
                   <div className="card-title-copy">
-                    <h3 id="settings-profiles-title">
+                    <h2 id="settings-profiles-title">
                       <T th="โปรไฟล์คำค้น" />
-                    </h3>
+                    </h2>
                     <p className="card-sub">
                       <T th="โปรไฟล์คีย์เวิร์ดที่ใช้เก็บข้อมูลซ้ำเป็นประจำ" />
                     </p>
@@ -634,9 +636,9 @@ export default async function SettingsPage({
               aria-labelledby="settings-business-title"
             >
               <div className="card-head">
-                <h3 id="settings-business-title">
+                <h2 id="settings-business-title">
                   <T th="ข้อมูลธุรกิจ" />
-                </h3>
+                </h2>
                 <span className="chart-note">
                   {businessProfile ? (
                     businessUpdatedLabel ? (
@@ -823,9 +825,9 @@ export default async function SettingsPage({
           {showsJobs && canViewJobs ? (
             <section className="card settings-panel" aria-labelledby="settings-jobs-title">
               <div className="card-head">
-                <h3 id="settings-jobs-title">
+                <h2 id="settings-jobs-title">
                   <T th="งานล่าสุด" />
-                </h3>
+                </h2>
                 {jobs.length > 0 && (
                   <span className="chart-note queue-counts">
                     {trTemplate(lang, "{total} งานล่าสุด · รอคิว {queued} · กำลังทำงาน {running}", {
@@ -891,9 +893,9 @@ export default async function SettingsPage({
                 aria-labelledby="settings-data-title"
               >
                 <div className="card-head">
-                  <h3 id="settings-data-title">
+                  <h2 id="settings-data-title">
                     <T th="ข้อมูล" />
-                  </h3>
+                  </h2>
                   <span className="chart-note">
                     <T th="ฐานข้อมูลพื้นที่ทำงาน" />
                   </span>
@@ -921,9 +923,9 @@ export default async function SettingsPage({
                 hidden={!caps.exportData && !caps.manageItems}
               >
                 <div className="card-head">
-                  <h3 id="settings-transfer-title">
+                  <h2 id="settings-transfer-title">
                     <T th="ส่งออกและนำเข้าข้อมูล" />
-                  </h3>
+                  </h2>
                   <span className="chart-note">
                     <T th="เฉพาะรายการที่ใช้งานอยู่" />
                   </span>
@@ -955,9 +957,9 @@ export default async function SettingsPage({
 
               <section className="card settings-panel" aria-labelledby="settings-session-title">
                 <div className="card-head">
-                  <h3 id="settings-session-title">
+                  <h2 id="settings-session-title">
                     <T th="เซสชันเก็บข้อมูลบนเครื่อง" />
-                  </h3>
+                  </h2>
                   <span className="chart-note">
                     <T th="เฉพาะบนเครื่องเจ้าของระบบ" />
                   </span>
@@ -981,9 +983,9 @@ export default async function SettingsPage({
                 hidden={!caps.manageItems}
               >
                 <div className="card-head">
-                  <h3 id="settings-cleanup-title">
+                  <h2 id="settings-cleanup-title">
                     <T th="ล้างรายการเก่า" />
-                  </h3>
+                  </h2>
                   <span className="chart-note">
                     <T th="เฉพาะข่าวและโพสต์ (ไม่ลบโฆษณา)" />
                   </span>
@@ -1024,9 +1026,9 @@ export default async function SettingsPage({
                 aria-labelledby="settings-data-sources-title"
               >
                 <div className="card-head">
-                  <h3 id="settings-data-sources-title">
+                  <h2 id="settings-data-sources-title">
                     <T th="แหล่งข่าว" />
-                  </h3>
+                  </h2>
                   <span className="chart-note">
                     <T th="สรุปตามแหล่งที่เก็บมา" />
                   </span>
