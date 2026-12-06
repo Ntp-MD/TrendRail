@@ -4,10 +4,10 @@ import { type SettingsSection, settingsSectionHref } from "@/lib/settings-sectio
 
 const LINKS: { section: SettingsSection; label: string }[] = [
   { section: "account", label: "บัญชี" },
-  { section: "workspace", label: "Workspace" },
+  { section: "workspace", label: "พื้นที่ทำงาน" },
   { section: "share", label: "แชร์ให้ลูกค้า" },
   { section: "data", label: "ข้อมูล" },
-  { section: "business", label: "Business profile" },
+  { section: "business", label: "ข้อมูลธุรกิจ" },
   { section: "brain", label: "สมอง AI" },
 ];
 
