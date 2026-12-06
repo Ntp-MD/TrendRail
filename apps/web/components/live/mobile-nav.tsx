@@ -53,6 +53,8 @@ export function MobileNav({
   const navRef = useRef<HTMLElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const backRef = useRef<HTMLButtonElement>(null);
+  const settingsToggleRef = useRef<HTMLButtonElement>(null);
+  const settingsWasOpen = useRef(false);
   const route = `${path}?${search.toString()}`;
 
   const scopeParams = new URLSearchParams();
@@ -100,7 +102,14 @@ export function MobileNav({
     setSettingsOpen(path === "/live/settings");
   }, [path]);
   useEffect(() => {
-    if (open && settingsOpen && writable) backRef.current?.focus();
+    if (!open) return;
+    if (settingsOpen && writable) {
+      backRef.current?.focus();
+      settingsWasOpen.current = true;
+    } else if (settingsWasOpen.current) {
+      settingsToggleRef.current?.focus();
+      settingsWasOpen.current = false;
+    }
   }, [open, settingsOpen, writable]);
 
   const collectionItems = writable
@@ -129,7 +138,6 @@ export function MobileNav({
           event.stopPropagation();
           if (settingsOpen && writable) {
             setSettingsOpen(false);
-            triggerRef.current?.focus();
           } else {
             close(true);
           }
@@ -276,6 +284,7 @@ export function MobileNav({
                   <div className="mobile-nav-settings-footer">
                     <button
                       type="button"
+                      ref={settingsToggleRef}
                       className={`mobile-nav-settings-toggle${path === "/live/settings" ? " active" : ""}`}
                       aria-current={path === "/live/settings" ? "page" : undefined}
                       aria-controls="mobile-settings-links"
