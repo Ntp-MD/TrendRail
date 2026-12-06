@@ -202,7 +202,14 @@
     border: 1px solid var(--line);
     background: var(--surface);
   }
-  .workspace-search button { display: inline-flex; color: var(--sub); }
+  .workspace-search button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    color: var(--sub);
+  }
   .workspace-search input {
     flex: 1 1 0;
     min-width: 0;
@@ -490,6 +497,7 @@
   .src-option:hover { background: var(--inset); }
   .src-main { display: flex; flex-direction: column; min-width: 0; }
   .src-name { display: inline-flex; align-items: center; gap: var(--space-2); font-weight: 500; color: var(--ink); }
+  .src-cell .src-name { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .src-detail, .src-note, .src-dim { font-size: var(--fs-meta); color: var(--sub); max-width: 62ch; text-wrap: pretty; }
 
   .job-indicator { position: relative; }
@@ -733,9 +741,16 @@
   .rail-platform-tool-state { color: var(--sub); }
   .rail-platform-tool a { color: var(--brand-600); font-weight: 500; text-decoration: underline; }
 
+  @media (min-width: 1024px) and (max-width: 1279px) {
+    .workspace-search { min-height: 44px; }
+    .workspace-search input { min-height: 44px; font-size: 16px; }
+    .workspace-search button { min-height: 44px; min-width: 44px; }
+    .search-kbd { display: none; }
+    .topbar .icon-btn { width: 44px; height: 44px; }
+    .rail-icon-btn, .rail-chip { min-height: 44px; min-width: 44px; }
+  }
   @media (min-width: 1024px) and (max-width: 1379px) {
     .topbar-status, .topbar-sep { display: none; }
-    .workspace-search { width: clamp(100px, 13vw, 180px); flex-basis: auto; }
   }
   @media (max-width: 1023px) {
     .sidebar-toggle { display: none; }
@@ -750,7 +765,7 @@
     .topbar-left { flex: 0 0 auto; gap: var(--space-2); }
     .topbar-crumb, .topbar-sep, .topbar-status, .search-kbd, .top-actions .workspace-pill, .top-actions .ver-btn { display: none; }
     .top-actions { flex: 1 1 0; flex-wrap: nowrap; justify-content: flex-end; min-width: 0; margin-inline: 0; }
-    .workspace-search { flex: 1 1 0; width: auto; max-width: none; min-height: 44px; }
+    .workspace-search { flex: 1 1 0; width: auto; max-width: 420px; min-height: 44px; }
     .workspace-search input { min-height: 44px; font-size: 16px; }
     .workspace-search button { min-height: 44px; min-width: 44px; justify-content: center; }
     .context-keyword-input { min-height: 44px; }
@@ -760,6 +775,20 @@
     .topbar-heading h1 { font-size: var(--fs-page); }
     .mobile-nav { display: inline-flex; }
     .login-shell, .pairing-shell { grid-template-columns: minmax(0, 1fr); }
+    .rail-launcher {
+      position: relative;
+      width: 44px;
+      height: 44px;
+      min-height: 44px;
+      padding: 0;
+      justify-content: center;
+    }
+    .rail-launcher-label { display: none; }
+    .rail-launcher-dot {
+      position: absolute;
+      inset-block-start: var(--space-1);
+      inset-inline-end: var(--space-1);
+    }
     .rail-icon-btn, .rail-chip { min-height: 44px; min-width: 44px; }
     .job-chip { min-height: 44px; }
     main summary { min-height: 44px; }
