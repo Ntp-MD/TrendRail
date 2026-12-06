@@ -94,6 +94,11 @@ export function MobileNav({
           error: search.get("error"),
         })
       : null;
+  const [settingsOpen, setSettingsOpen] = useState(path === "/live/settings");
+  useEffect(() => {
+    if (path === "/live/settings") setSettingsOpen(true);
+  }, [path]);
+
   const collectionItems = writable
     ? (collectionEntry === "profiles"
         ? [PROFILES, SOURCES, JOBS]
@@ -225,20 +230,34 @@ export function MobileNav({
                   ))}
                 </div>
                 <hr className="divider" />
-                {path === "/live/settings" ? (
-                  <div className="mobile-nav-group">
-                    <span className="nav-label">{t("ตั้งค่า")}</span>
+                <button
+                  type="button"
+                  className="mobile-nav-settings-toggle"
+                  aria-expanded={settingsOpen}
+                  aria-controls="mobile-settings-links"
+                  onClick={() => setSettingsOpen((value) => !value)}
+                >
+                  <span>{t(SETTINGS.label)}</span>
+                  <svg
+                    className="nav-chevron"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    aria-hidden="true"
+                  >
+                    <path d="m6 9 6 6 6-6" />
+                  </svg>
+                </button>
+                {settingsOpen ? (
+                  <div className="mobile-nav-group" id="mobile-settings-links">
                     <SettingsLinks
                       activeSection={resolvedSection}
                       lang={lang}
                       onNavigate={() => close(false)}
                     />
                   </div>
-                ) : (
-                  <Link href={SETTINGS.href} onClick={() => close(false)}>
-                    {t(SETTINGS.label)}
-                  </Link>
-                )}
+                ) : null}
               </>
             ) : null}
           </div>
