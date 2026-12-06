@@ -112,8 +112,24 @@ export function IntegrationSetup({
   const [browserDialogOpen, setBrowserDialogOpen] = useState(false);
   const [browserPhase, setBrowserPhase] = useState<ProcessPhase>("working");
   const [browserError, setBrowserError] = useState<string | null>(null);
+  const [optimisticEnabled, setOptimisticEnabled] = useState<boolean | null>(null);
+  const [confirmedPulse, setConfirmedPulse] = useState(false);
+  const confirmedPulseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const enabled = setting.enabled === true;
+  const currentEnabled = optimisticEnabled ?? enabled;
   const busy = busyAction !== null;
+
+  useEffect(() => {
+    if (optimisticEnabled !== null && optimisticEnabled === enabled) {
+      setOptimisticEnabled(null);
+    }
+  }, [enabled, optimisticEnabled]);
+
+  useEffect(() => {
+    return () => {
+      if (confirmedPulseTimer.current) clearTimeout(confirmedPulseTimer.current);
+    };
+  }, []);
 
   useEffect(() => {
     if (!browserDialogOpen || browserPhase !== "done") return;
@@ -218,6 +234,15 @@ export function IntegrationSetup({
     }
   }
 
+  function pulseConfirmed() {
+    setConfirmedPulse(true);
+    if (confirmedPulseTimer.current) clearTimeout(confirmedPulseTimer.current);
+    confirmedPulseTimer.current = setTimeout(() => {
+      setConfirmedPulse(false);
+      confirmedPulseTimer.current = null;
+    }, 320);
+  }
+
   async function onSave() {
     setBusyAction("save");
     setError(false);
@@ -225,6 +250,7 @@ export function IntegrationSetup({
     try {
       if (!simulate) await saveIntegrationKey(sourceId, key);
       setResult({ ok: true, message: "SAVED" });
+      pulseConfirmed();
     } catch {
       setError(true);
     } finally {
@@ -234,12 +260,15 @@ export function IntegrationSetup({
 
   async function onToggle() {
     if (simulate) return;
-    const next = !enabled;
+    const next = !currentEnabled;
+    setOptimisticEnabled(next);
     setBusyAction("toggle");
     setError(false);
     try {
       await toggleSource(sourceId, next);
+      pulseConfirmed();
     } catch {
+      setOptimisticEnabled(null);
       setError(true);
     } finally {
       setBusyAction(null);
@@ -259,9 +288,11 @@ export function IntegrationSetup({
           <button
             type="button"
             role="switch"
-            aria-checked={enabled}
+            aria-checked={currentEnabled}
             aria-label={`${t("เปิดใช้งาน")} ${sourceId}`}
-            className={enabled ? "btn btn-primary setup-switch" : "btn btn-ghost setup-switch"}
+            className={`${currentEnabled ? "btn btn-primary setup-switch" : "btn btn-ghost setup-switch"}${
+              confirmedPulse ? " is-confirmed" : ""
+            }`}
             disabled={simulate || !canConfigure || !operational || busy}
             onClick={onToggle}
           >
@@ -271,7 +302,7 @@ export function IntegrationSetup({
                 {t("กำลังดำเนินการ…")}
               </>
             ) : (
-              t(enabled ? "เปิดใช้งานแล้ว" : "เปิดใช้งาน")
+              t(currentEnabled ? "เปิดใช้งานแล้ว" : "เปิดใช้งาน")
             )}
           </button>
         </div>

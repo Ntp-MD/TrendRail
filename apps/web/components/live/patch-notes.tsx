@@ -1496,7 +1496,7 @@ export function PatchNotes({ initialOpen = false }: { initialOpen?: boolean }) {
     closeRef.current?.focus();
     return () => {
       document.removeEventListener("keydown", onKey);
-      if (previous?.isConnected) previous.focus();
+      if (previous && previous !== document.body && previous.isConnected) previous.focus();
       else triggerRef.current?.focus();
     };
   }, [open]);

@@ -1439,19 +1439,28 @@ export function RailChat({ variant }: { variant: "prod" | "live" }) {
                 }
                 onClick={() => setDocked((value) => !value)}
               >
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  aria-hidden="true"
-                >
-                  {docked ? (
-                    <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3" />
-                  ) : (
+                <span className="icon-swap" data-state={docked ? "on" : "off"} aria-hidden="true">
+                  <svg
+                    className="icon-a"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    aria-hidden="true"
+                  >
                     <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" />
-                  )}
-                </svg>
+                  </svg>
+                  <svg
+                    className="icon-b"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    aria-hidden="true"
+                  >
+                    <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3" />
+                  </svg>
+                </span>
               </button>
             ) : null}
             <button
