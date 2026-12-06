@@ -62,7 +62,7 @@
     font-family: var(--font);
     font-size: var(--fs-body);
     line-height: var(--lh-body);
-    letter-spacing: -0.006em;
+    letter-spacing: 0;
     -webkit-font-smoothing: antialiased;
   }
   a {
