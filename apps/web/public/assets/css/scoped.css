@@ -468,11 +468,12 @@
   }
   .row-menu-panel[data-floating="true"], .items-tools-panel[data-floating="true"], .items-add .item-form[data-floating="true"] {
     position: fixed;
+    top: auto;
+    right: auto;
+    bottom: auto;
+    left: auto;
     inset-block-start: var(--pop-y);
     inset-inline-start: var(--pop-x);
-    left: auto;
-    right: auto;
-    top: auto;
     max-height: var(--pop-max-h);
     overflow-y: auto;
     overscroll-behavior: contain;
@@ -751,7 +752,7 @@
       grid-template-columns: minmax(0, 1fr);
     }
     .overview-highlights, .overview-command > section + section { border-inline-start: 0; border-block-start: 1px solid var(--line); }
-    .row-actions-row .row-menu-panel { left: 0; right: auto; }
+    .row-actions-row .row-menu-panel:not([data-floating="true"]) { left: 0; right: auto; }
     .item-details > summary { min-height: 48px; }
     .items-tools > summary, .items-add > summary, .items-filters .btn { min-height: 48px; }
     .brief-toolbar button { min-height: 48px; }
@@ -789,7 +790,7 @@
       min-height: 48px;
     }
     .cookie-more { min-width: 48px; min-height: 48px; }
-    .activity-readout select { min-height: 48px; }
+    .activity-explorer .activity-readout select { min-height: 48px; }
     .brief-action, .legal-back { display: inline-flex; align-items: center; min-height: 48px; }
     .brief-metrics > div > dd:not(.brief-metric-link) a { display: inline-flex; align-items: center; min-height: 44px; }
     .brief-metrics .brief-metric-link a {
@@ -799,6 +800,7 @@
       min-height: 48px;
     }
     .monitor-index a, .sources-platform-index a, .term-keyword-list a, .archive-sources a, .policy-document .legal-index a, #page-settings .settings-profile-totals a, #page-settings .workspace-body .profile-keywords a { min-height: 48px; min-block-size: 48px; }
+    main .source-platforms a, main .queue-history a { min-height: 48px; }
   }
   @media (min-width: 1024px) and (max-width: 1279px) {
     .lead-chat-pane .rail-head :is(.btn, .rail-icon-btn),
@@ -1171,7 +1173,7 @@
     #page-terms .term-rank > .trend-badge { grid-column: 2; grid-row: 2; justify-self: start; }
     #page-terms .term-rank-grid .term-rank:first-child .term-rank-word { font-size: var(--fs-page); }
     .results-workbench .items-tools-panel,
-    .results-workbench .items-add:has(> .item-form) > .item-form { width: 100%; }
+    .results-workbench .items-add:has(> .item-form) > .item-form { width: min(340px, calc(100vi - var(--space-6))); }
     :is(.archive-results, .recovery-ledger) .tbl-scroll td.col-source { padding-inline: var(--space-2); }
   }
 }
