@@ -78,6 +78,23 @@
     font-family: var(--font-mono);
     font-size: var(--fs-xs);
   }
+  .lead-md-table {
+    max-width: 100%;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+  }
+  .lead-md-table table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--fs-body);
+  }
+  .lead-md-table th, .lead-md-table td {
+    padding: var(--space-1) var(--space-2);
+    border-bottom: 1px solid var(--line);
+    text-align: start;
+    vertical-align: top;
+  }
+  .lead-md-table th { font-weight: 600; color: var(--ink); }
   .lead-qlink-list, .lead-news-list, .lead-preview-steps {
     display: flex;
     flex-direction: column;
