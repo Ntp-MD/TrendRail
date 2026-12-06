@@ -145,6 +145,31 @@
   .nav-settings .nav-sub-link { min-height: 32px; padding-inline: var(--space-5); font-size: var(--fs-meta); color: var(--sub); }
   .nav-settings .nav-sub-link.active { background: var(--sidebar-accent); color: var(--ink); }
   .mobile-nav-drawer .nav-sub-link { min-height: 36px; padding-inline: var(--space-5); font-size: var(--fs-meta); }
+  @media (min-width: 1024px) {
+    .nav-settings .settings-links {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0 var(--space-1);
+    }
+    .nav-settings .nav-sub-link {
+      min-height: 30px;
+      padding-inline: var(--space-2h);
+      font-size: var(--fs-xs);
+    }
+    /* Span the entire document, including the cookie notice below the workspace. */
+    body:has(> .app) {
+      display: grid;
+      grid-template-columns: 256px minmax(0, 1fr);
+      grid-template-rows: 1fr auto;
+      align-items: start;
+    }
+    .app { display: contents; }
+    .sidebar { grid-column: 1; grid-row: 1 / span 2; }
+    .main { grid-column: 2; grid-row: 1; }
+    body:has(> .app) > .cookie-notice { grid-column: 2; grid-row: 2; }
+    body:has(.sidebar-toggle[aria-expanded="false"]) { grid-template-columns: 0 minmax(0, 1fr); }
+    .app:has(.sidebar-toggle[aria-expanded="false"]) > .sidebar { display: none; }
+  }
   .sidebar-footer {
     display: flex;
     flex-direction: column;
@@ -207,21 +232,6 @@
   }
   .topbar-left { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
   .sidebar-toggle { background: transparent; border-color: transparent; }
-  @media (min-width: 1024px) {
-    /* Span the entire document, including the cookie notice below the workspace. */
-    body:has(> .app) {
-      display: grid;
-      grid-template-columns: 256px minmax(0, 1fr);
-      grid-template-rows: 1fr auto;
-      align-items: start;
-    }
-    .app { display: contents; }
-    .sidebar { grid-column: 1; grid-row: 1 / span 2; }
-    .main { grid-column: 2; grid-row: 1; }
-    body:has(> .app) > .cookie-notice { grid-column: 2; grid-row: 2; }
-    body:has(.sidebar-toggle[aria-expanded="false"]) { grid-template-columns: 0 minmax(0, 1fr); }
-    .app:has(.sidebar-toggle[aria-expanded="false"]) > .sidebar { display: none; }
-  }
   .topbar-crumb {
     display: inline-flex;
     align-items: center;
