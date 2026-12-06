@@ -52,7 +52,7 @@
     align-items: center;
     gap: var(--space-2);
     padding: var(--space-2) var(--space-2h);
-    color: var(--faint);
+    color: var(--sub);
     font-size: var(--fs-xs);
     font-weight: 500;
     letter-spacing: 0;
@@ -171,6 +171,7 @@
     .app:has(.sidebar-toggle[aria-expanded="false"]) > .sidebar { display: none; }
   }
   @media (min-width: 1024px) and (max-height: 820px) {
+    .sidebar { gap: var(--space-2); padding: var(--space-3); }
     .sidebar > .nav { gap: var(--space-2); }
     .sidebar .nav-label { padding-block: var(--space-1); }
     .nav-settings .nav-sub-link { min-height: 26px; }
