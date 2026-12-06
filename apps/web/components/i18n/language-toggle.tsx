@@ -10,7 +10,7 @@ export function LanguageToggle() {
   const lang = useLang();
   const router = useRouter();
   const next: Lang = lang === "en" ? "th" : "en";
-  const label = next === "th" ? "สลับเป็นภาษาไทย" : "Switch to English";
+  const label = lang === "en" ? "Switch to Thai" : "สลับเป็นภาษาอังกฤษ";
 
   function switchLang() {
     document.cookie = `${LANG_COOKIE}=${next}; path=/; max-age=31536000; samesite=lax`;
