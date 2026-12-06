@@ -1453,9 +1453,9 @@ function copy(value: Copy, lang: "th" | "en"): string {
   return value[lang];
 }
 
-export function PatchNotes() {
+export function PatchNotes({ initialOpen = false }: { initialOpen?: boolean }) {
   const lang = useLang();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(initialOpen);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
