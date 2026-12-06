@@ -1,6 +1,7 @@
 import type { MarketQuestion } from "@/lib/analysis/market-plan";
 import type { MarketBriefResult } from "@/lib/data/market-brief-runs";
 import { sourceLabel } from "@/lib/data/sources";
+import { formatDate } from "@/lib/format-date";
 
 function label(th: boolean, thai: string, english: string): string {
   return th ? thai : english;
@@ -202,7 +203,7 @@ export function MarketBriefPanel({
         <h3>{label(th, "รายงานตลาด", "Market brief")}</h3>
         {result ? (
           <span className="chart-note">
-            {label(th, "ตรวจเมื่อ", "Checked")} {result.checkedAt.slice(0, 10)}
+            {label(th, "ตรวจเมื่อ", "Checked")} {formatDate(result.checkedAt, th ? "th" : "en")}
           </span>
         ) : null}
       </div>
@@ -290,8 +291,8 @@ export function MarketBriefPanel({
                 <small>
                   {sourceLabel(finding.source)} ·{" "}
                   {finding.published
-                    ? `${label(th, "เผยแพร่", "Published")} ${finding.published.slice(0, 10)}`
-                    : `${label(th, "พบเมื่อ", "Observed")} ${finding.observedAt.slice(0, 10)}`}
+                    ? `${label(th, "เผยแพร่", "Published")} ${formatDate(finding.published, th ? "th" : "en")}`
+                    : `${label(th, "พบเมื่อ", "Observed")} ${formatDate(finding.observedAt, th ? "th" : "en")}`}
                   {finding.goalMatch ? ` · ${label(th, "ตรงกับเป้าหมาย", "Matches a goal")}` : ""}
                 </small>
                 {finding.limitation ? (
