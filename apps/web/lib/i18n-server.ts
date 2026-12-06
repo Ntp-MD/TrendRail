@@ -1,7 +1,10 @@
 import "server-only";
 
-import { DEFAULT_LANG, type Lang } from "@/lib/i18n";
+import { cookies } from "next/headers";
+
+import { LANG_COOKIE, type Lang, normalizeLang } from "@/lib/i18n";
 
 export async function getLang(): Promise<Lang> {
-  return DEFAULT_LANG;
+  const store = await cookies();
+  return normalizeLang(store.get(LANG_COOKIE)?.value);
 }

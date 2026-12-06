@@ -3,6 +3,7 @@
 export type Lang = "en" | "th";
 
 export const DEFAULT_LANG: Lang = "en";
+export const LANG_COOKIE = "trendrail-lang";
 
 export function normalizeLang(value: string | null | undefined): Lang {
   return value === "th" ? "th" : DEFAULT_LANG;
