@@ -92,9 +92,9 @@ export function AgentDevices({
   return (
     <section className="card agent-devices" id="devices" aria-label={tr(lang, "อุปกรณ์ที่จับคู่แล้ว")}>
       <div className="card-head">
-        <h3>
+        <h2>
           <T th="อุปกรณ์ที่จับคู่แล้ว" />
-        </h3>
+        </h2>
         <span className="chart-note">
           {devices.length} {tr(lang, "เครื่อง")}
         </span>
