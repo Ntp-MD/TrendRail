@@ -15,6 +15,7 @@ export function ActivityExplorer({
   const selected =
     days.find((day) => day.label === selection) ?? days.find((day) => day.count === peak);
   const chartRef = useRef<HTMLOListElement>(null);
+  const [fade, setFade] = useState<"none" | "start" | "end" | "both">("none");
   useEffect(() => {
     const chart = chartRef.current;
     if (!selected || !chart) return;
@@ -24,6 +25,24 @@ export function ActivityExplorer({
     const chartRect = chart.getBoundingClientRect();
     chart.scrollLeft += dayRect.left + dayRect.width / 2 - (chartRect.left + chartRect.width / 2);
   }, [selected]);
+  useEffect(() => {
+    const chart = chartRef.current;
+    if (!chart) return;
+    const updateFade = () => {
+      const overflow = chart.scrollWidth - chart.clientWidth;
+      const start = chart.scrollLeft > 2;
+      const end = chart.scrollLeft < overflow - 2;
+      setFade(start && end ? "both" : start ? "start" : end ? "end" : "none");
+    };
+    updateFade();
+    const observer = new ResizeObserver(updateFade);
+    observer.observe(chart);
+    chart.addEventListener("scroll", updateFade, { passive: true });
+    return () => {
+      observer.disconnect();
+      chart.removeEventListener("scroll", updateFade);
+    };
+  }, []);
   if (!selected) return null;
   const th = lang === "th";
   const number = new Intl.NumberFormat(lang);
@@ -49,7 +68,8 @@ export function ActivityExplorer({
       </div>
       <ol
         ref={chartRef}
-        className="activity-chart"
+        className="activity-chart scroll-fade-x"
+        data-fade={fade}
         aria-label={th ? "รายการที่เก็บในแต่ละวัน" : "Items collected each day"}
       >
         {days.map((day) => (
