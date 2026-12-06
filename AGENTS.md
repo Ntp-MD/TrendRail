@@ -17,6 +17,7 @@
 
 - New pages, features, and interactive UI use shadcn/ui primitives from `apps/web/components/ui`. Add a missing primitive with the shadcn CLI; do not hand-roll buttons, dialogs, menus, tabs, tables, inputs, badges, or toasts.
 - Use the semantic tokens in `apps/web/app/globals.css`. Do not add one-off colors or new CSS control systems.
+- Sidebar sub-navigation is a collapsible disclosure. Never use overflow scrolling to reach nested navigation or settings sections.
 
 ## Engineering & Documentation Standards
 
