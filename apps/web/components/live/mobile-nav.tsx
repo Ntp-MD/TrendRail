@@ -94,7 +94,6 @@ export function MobileNav({
           error: search.get("error"),
         })
       : null;
-  const settingsActive = path === "/live/settings" && resolvedSection === null;
   const collectionItems = writable
     ? (collectionEntry === "profiles"
         ? [PROFILES, SOURCES, JOBS]
@@ -226,14 +225,6 @@ export function MobileNav({
                   ))}
                 </div>
                 <hr className="divider" />
-                <Link
-                  href={SETTINGS.href}
-                  className={settingsActive ? "active" : undefined}
-                  aria-current={settingsActive ? "page" : undefined}
-                  onClick={() => close(false)}
-                >
-                  {t(SETTINGS.label)}
-                </Link>
                 {path === "/live/settings" ? (
                   <div className="mobile-nav-group">
                     <span className="nav-label">{t("ตั้งค่า")}</span>
@@ -243,7 +234,11 @@ export function MobileNav({
                       onNavigate={() => close(false)}
                     />
                   </div>
-                ) : null}
+                ) : (
+                  <Link href={SETTINGS.href} onClick={() => close(false)}>
+                    {t(SETTINGS.label)}
+                  </Link>
+                )}
               </>
             ) : null}
           </div>
