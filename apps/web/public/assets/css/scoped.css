@@ -223,7 +223,8 @@
   .collection-activity { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; padding: var(--space-5); }
   .activity-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
   .activity-period { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); }
-  .activity-heading h2, .brief-sources h3 { font-size: var(--fs-section); }
+  .activity-heading h2 { font-size: var(--fs-lg); }
+  .brief-sources h3 { font-size: var(--fs-section); }
   .activity-period, .activity-stats dt, .activity-day, .brief-kicker { color: var(--sub); font-size: var(--fs-meta); }
   .activity-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); }
   .activity-stats dd { font: 600 var(--fs-page)/1.4 var(--font-mono); color: var(--ink); }
@@ -606,7 +607,7 @@
     border: 1px solid var(--warning-border);
     border-radius: var(--radius-card);
   }
-  .monitor-status h2 { font-size: var(--fs-page); }
+  .monitor-status h2 { font-size: var(--fs-lg); }
   .monitor-index { display: grid; gap: var(--space-2); min-width: 0; }
   .monitor-index li { border-bottom: 1px solid var(--line); }
   .monitor-index a {
@@ -955,13 +956,13 @@
     flex-wrap: wrap;
     gap: var(--space-2) var(--space-5);
     align-items: baseline;
-    padding: var(--space-4);
-    border: 1px solid var(--warning-border);
-    background: var(--warning-tint);
-    border-radius: var(--radius-inset);
+    padding: 0;
+    border: 0;
+    background: transparent;
+    border-radius: 0;
   }
-  .recovery-head > h3 { font-size: var(--fs-page); font-variant-numeric: tabular-nums; }
-  .recovery-head > p { color: var(--warning); }
+  .recovery-head > h3 { font-size: var(--fs-lg); font-variant-numeric: tabular-nums; }
+  .recovery-head > p { color: var(--sub); }
   .row-lifecycle {
     display: flex;
     flex-wrap: wrap;
@@ -1291,10 +1292,9 @@
   #page-settings .workspace-body > .card,
   #page-settings #rail-memory-settings {
     min-width: 0;
-    border: 0;
-    border-block: 1px solid var(--line);
-    border-radius: 0;
-    box-shadow: none;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-card);
+    box-shadow: var(--surface-shadow);
     padding: var(--space-4);
   }
   #page-settings .workspace-body .card-head { padding-block: var(--space-1) var(--space-3); }
