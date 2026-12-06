@@ -143,10 +143,21 @@ export default async function SourcesPage() {
   const writable = isWritable();
   const lang = await getLang();
   const workspaceId = await activeWorkspaceId();
-  const { statuses, settings, pickerList } = await getSearchSources(workspaceId);
-  const workspace = workspaceId ? (await getWorkspaceContext()).workspace : null;
+  const [workspaceContext, searchSources] = await Promise.all([
+    getWorkspaceContext(),
+    getSearchSources(workspaceId),
+  ]);
+  const { statuses, settings, pickerList } = searchSources;
   const canConfigure = Boolean(
-    writable && workspace && can(workspace.role, "sources.manage", workspace.isOwner),
+    writable &&
+      workspaceId &&
+      (!workspaceContext.enabled ||
+        (workspaceContext.workspace &&
+          can(
+            workspaceContext.workspace.role,
+            "sources.manage",
+            workspaceContext.workspace.isOwner,
+          ))),
   );
   const settingFor = (source: (typeof SOURCE_ROADMAP)[number]): IntegrationSettingView =>
     settings.find((row) => row.sourceId === source.id) ?? {
@@ -393,7 +404,7 @@ export default async function SourcesPage() {
                       </div>
                       <div className="source-row-actions">
                         <IntegrationSetup
-                          key={workspaceId}
+                          key={`${workspaceId ?? "legacy"}:${source.id}`}
                           sourceId={source.id}
                           setting={settingFor(source)}
                           help={SETUP_HELP[source.id] ?? null}
