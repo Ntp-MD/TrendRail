@@ -14,6 +14,7 @@ export function ThemeToggle({ initiallyDark }: { initiallyDark: boolean }) {
     const next = !dark;
     setDark(next);
     document.documentElement.dataset.theme = next ? "dark" : "light";
+    document.documentElement.classList.toggle("dark", next);
     try {
       document.cookie = `${THEME_COOKIE}=${next ? "dark" : "light"}; Path=/; Max-Age=31536000; SameSite=Lax`;
     } catch {
