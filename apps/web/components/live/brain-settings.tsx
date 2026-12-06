@@ -65,9 +65,9 @@ export function BrainSettings({
     <div className="stack" id="brain-settings">
       <section className="card stack settings-panel" aria-labelledby="settings-brain-title">
         <div className="card-head">
-          <h3 id="settings-brain-title">
+          <h2 id="settings-brain-title">
             {t("สมอง AI และโควตาการใช้งาน", "AI Brain & usage policy")}
-          </h3>
+          </h2>
           {quota ? <span className="chart-note">{quota.period}</span> : null}
         </div>
 
@@ -133,7 +133,7 @@ export function BrainSettings({
         aria-labelledby="settings-competitors-title"
       >
         <div className="card-head">
-          <h3 id="settings-competitors-title">{t("คู่แข่งของพื้นที่ทำงาน", "Workspace competitors")}</h3>
+          <h2 id="settings-competitors-title">{t("คู่แข่งของพื้นที่ทำงาน", "Workspace competitors")}</h2>
         </div>
 
         <p className="chart-note chart-note-wrap">

@@ -151,7 +151,7 @@ export async function WorkspaceAdmin({
         <>
           <div className="card" id="workspace-manager">
             <div className="card-head">
-              <h3>Workspaces</h3>
+              <h2>Workspaces</h2>
               <span className="chart-note">{slots.summary}</span>
             </div>
             {workspaceError ? (
@@ -325,7 +325,7 @@ export async function WorkspaceAdmin({
 
           <div className="card" id="workspace-quota">
             <div className="card-head">
-              <h3>AI storage quota</h3>
+              <h2>AI storage quota</h2>
               <span className="chart-note">{quotaLabel}</span>
             </div>
             {workspace.isOwner ? (
@@ -354,7 +354,7 @@ export async function WorkspaceAdmin({
 
           <div className="card" id="workspace-members">
             <div className="card-head">
-              <h3>Workspace members</h3>
+              <h2>Workspace members</h2>
               <span className="chart-note">
                 {trTemplate(lang, "{count} คน", { count: String(members.length) })} ·{" "}
                 {workspace.name}
@@ -515,7 +515,7 @@ export async function WorkspaceAdmin({
       {showShare && canManageShares ? (
         <div className="card" id="workspace-shares">
           <div className="card-head">
-            <h3>Client share links</h3>
+            <h2>Client share links</h2>
             <span className="chart-note">read-only · revocable · no account</span>
           </div>
           {shareLink ? (
@@ -592,7 +592,7 @@ export async function WorkspaceAdmin({
         <>
           <div className="card" id="workspace-roles">
             <div className="card-head">
-              <h3>Roles</h3>
+              <h2>Roles</h2>
               <span className="chart-note">
                 <T th="owner-only actions ถูกกันไว้" />
               </span>
@@ -669,7 +669,7 @@ export async function WorkspaceAdmin({
           {platformOwner ? (
             <div className="card" id="account-invites">
               <div className="card-head">
-                <h3>Account invites</h3>
+                <h2>Account invites</h2>
                 <span className="chart-note">owner only · one link per person</span>
               </div>
               {generatedAccountInvite ? (
