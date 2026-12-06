@@ -639,11 +639,12 @@
   }
   .src-picker[data-floating="true"] {
     position: fixed;
+    top: auto;
+    right: auto;
+    bottom: auto;
+    left: auto;
     inset-block-start: var(--pop-y);
     inset-inline-start: var(--pop-x);
-    left: auto;
-    right: auto;
-    top: auto;
     max-height: var(--pop-max-h);
     overflow-y: auto;
     overscroll-behavior: contain;
