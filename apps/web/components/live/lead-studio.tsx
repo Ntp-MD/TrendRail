@@ -1,6 +1,6 @@
 "use client";
 
-import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
+import { type FormEvent, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 
 import type { BusinessProfile } from "@/lib/ai/contracts";
 import type { Lang } from "@/lib/i18n";
@@ -42,6 +42,94 @@ export type LeadStudioProps = {
 };
 
 type Point = { x: number; y: number };
+
+const RAILY_INLINE = /(\*\*[^*]+\*\*|`[^`]+`)/g;
+
+function renderRailyInline(text: string, keyPrefix: string): ReactNode[] {
+  return text
+    .split(RAILY_INLINE)
+    .filter((part) => part.length > 0)
+    .map((part, index) => {
+      if (part.length > 4 && part.startsWith("**") && part.endsWith("**")) {
+        return <strong key={`${keyPrefix}-${index}`}>{part.slice(2, -2)}</strong>;
+      }
+      if (part.length > 2 && part.startsWith("`") && part.endsWith("`")) {
+        return <code key={`${keyPrefix}-${index}`}>{part.slice(1, -1)}</code>;
+      }
+      return part;
+    });
+}
+
+function RailyMarkdown({ text }: { text: string }) {
+  const blocks: ReactNode[] = [];
+  let paragraph: string[] = [];
+  let listOrdered: boolean | null = null;
+  let listItems: string[] = [];
+
+  function flushParagraph() {
+    const value = paragraph.join(" ").trim();
+    paragraph = [];
+    if (!value) return;
+    blocks.push(
+      <p key={`p-${blocks.length}`}>{renderRailyInline(value, `p-${blocks.length}`)}</p>,
+    );
+  }
+
+  function flushList() {
+    if (listOrdered === null || listItems.length === 0) {
+      listOrdered = null;
+      listItems = [];
+      return;
+    }
+    const ordered = listOrdered;
+    const items = listItems;
+    const List = ordered ? "ol" : "ul";
+    listOrdered = null;
+    listItems = [];
+    blocks.push(
+      <List key={`list-${blocks.length}`}>
+        {items.map((item, index) => (
+          <li key={`item-${index}`}>{renderRailyInline(item, `item-${index}`)}</li>
+        ))}
+      </List>,
+    );
+  }
+
+  for (const rawLine of text.replace(/\r\n?/g, "\n").split("\n")) {
+    const line = rawLine.trim();
+    if (!line) {
+      flushParagraph();
+      flushList();
+      continue;
+    }
+    const bullet = /^[-*]\s+(.+)$/.exec(line);
+    if (bullet) {
+      flushParagraph();
+      if (listOrdered !== false) {
+        flushList();
+        listOrdered = false;
+      }
+      listItems.push(bullet[1]!);
+      continue;
+    }
+    const ordered = /^\d+\.\s+(.+)$/.exec(line);
+    if (ordered) {
+      flushParagraph();
+      if (listOrdered !== true) {
+        flushList();
+        listOrdered = true;
+      }
+      listItems.push(ordered[1]!);
+      continue;
+    }
+    flushList();
+    paragraph.push(line);
+  }
+  flushParagraph();
+  flushList();
+
+  return <>{blocks}</>;
+}
 
 function EvidenceLinks({ urls, lang }: { urls?: string[]; lang: Lang }) {
   const sources = [...new Set(urls?.filter(isSafeQuickLinkUrl))];
@@ -545,7 +633,17 @@ export function LeadStudio({
             popoverTargetAction="hide"
             aria-label={th ? "ย่อแชต" : "Minimize chat"}
           >
-            −
+            <svg
+              viewBox="0 0 16 16"
+              width="16"
+              height="16"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.6"
+              aria-hidden="true"
+            >
+              <path d="M3 8h10" strokeLinecap="round" />
+            </svg>
           </button>
         </header>
         <div className="lead-chat-scroll">
@@ -725,7 +823,13 @@ export function LeadStudio({
                 key={msg.id}
                 className={msg.role === "user" ? "lead-msg lead-msg-user" : "lead-msg lead-msg-ai"}
               >
-                <p>{msg.content}</p>
+                {msg.role === "assistant" ? (
+                  <div className="lead-md">
+                    <RailyMarkdown text={msg.content} />
+                  </div>
+                ) : (
+                  <p>{msg.content}</p>
+                )}
                 {msg.role === "assistant" && msg.content && !busy ? (
                   <div className="action-row">
                     <button
@@ -876,19 +980,27 @@ export function LeadStudio({
           <label htmlFor="lead-chat-input" className="visually-hidden">
             {th ? "พิมพ์ถาม Raily" : "Ask Raily"}
           </label>
-          <input
+          <textarea
             id="lead-chat-input"
             name="prompt"
-            type="text"
+            rows={1}
             autoComplete="off"
             value={input}
             onChange={(e) => setInput(e.target.value)}
+            onKeyDown={(event) => {
+              if (
+                event.key !== "Enter" ||
+                event.shiftKey ||
+                event.nativeEvent.isComposing
+              ) {
+                return;
+              }
+              event.preventDefault();
+              void sendChat(input);
+            }}
             maxLength={2000}
-            placeholder={
-              th
-                ? "ถาม Report, ขอคำแนะนำ, เพิ่มคู่แข่ง หรือขอ Quick Link…"
-                : "Ask for a report, suggestion, competitor check, or Quick Link…"
-            }
+            enterKeyHint="send"
+            placeholder={th ? "ถาม Raily…" : "Ask Raily…"}
           />
           <button
             type="submit"

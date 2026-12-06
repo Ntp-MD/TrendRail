@@ -209,7 +209,7 @@ export function OverviewSources({
         {sources.map(([source, count]) => (
           <li key={source}>
             <span className="brief-source-label">
-              <SourceIcon source={source} size={15} />
+              <SourceIcon source={source} size={16} />
               {sourceLabel(source)}
             </span>
             <span className="brief-track" aria-hidden="true">
