@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { BrandLogo } from "@/components/brand-logo";
 import { useLang, useT } from "@/components/i18n/language-provider";
 import { PatchNotes } from "@/components/live/patch-notes";
@@ -175,6 +175,11 @@ export function Sidebar({
           error: search.get("error"),
         })
       : null;
+  const [settingsOpen, setSettingsOpen] = useState(path === "/live/settings");
+  useEffect(() => {
+    if (path === "/live/settings") setSettingsOpen(true);
+  }, [path]);
+
   const collectionCurrent = (href: string): boolean => {
     if (href === "/live/sources") return active(path, "/live/sources");
     const target = href.split("section=")[1];
@@ -227,21 +232,45 @@ export function Sidebar({
                 />
               ))}
             </div>
-            {path === "/live/settings" ? (
-              <div className="stack stack-xs nav-settings">
-                <span className="nav-label">{t("ตั้งค่า")}</span>
-                <SettingsLinks activeSection={resolvedSection} lang={lang} />
-              </div>
-            ) : null}
+            <div className="stack stack-xs nav-settings">
+              <button
+                type="button"
+                className="nav-settings-toggle"
+                aria-expanded={settingsOpen}
+                aria-controls="sidebar-settings-links"
+                onClick={() => setSettingsOpen((value) => !value)}
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  aria-hidden="true"
+                >
+                  {SETTINGS.icon}
+                </svg>
+                {t(SETTINGS.label)}
+                <svg
+                  className="nav-chevron"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  aria-hidden="true"
+                >
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
+              </button>
+              {settingsOpen ? (
+                <div id="sidebar-settings-links">
+                  <SettingsLinks activeSection={resolvedSection} lang={lang} />
+                </div>
+              ) : null}
+            </div>
           </>
         )}
       </nav>
       <footer className="sidebar-footer">
-        {writable && path !== "/live/settings" ? (
-          <nav className="nav" aria-label={t("ตั้งค่า")}>
-            <NavLink item={SETTINGS} current={false} />
-          </nav>
-        ) : null}
         <div className="sidebar-release">
           <span title={RELEASE_DATE}>
             <span className="visually-hidden">{t("เวอร์ชัน")} </span>v{RELEASE_VERSION}

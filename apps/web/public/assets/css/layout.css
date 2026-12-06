@@ -96,6 +96,52 @@
   }
   .nav a.active .badge-n { color: var(--ink); }
   .settings-links { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .nav-settings-toggle {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2h);
+    width: 100%;
+    min-height: 36px;
+    padding: var(--space-1h) var(--space-2h);
+    border-radius: var(--radius-nav);
+    color: var(--sub);
+    font-size: var(--fs-body);
+    text-align: start;
+    transition:
+      background-color var(--dur-fast) var(--ease-chronicle),
+      color var(--dur-fast) var(--ease-chronicle);
+  }
+  .nav-settings-toggle:hover { background: var(--inset); color: var(--ink); }
+  .nav-settings-toggle[aria-expanded="true"] { color: var(--ink); }
+  .nav-settings-toggle > svg:first-child { width: 16px; height: 16px; flex: 0 0 16px; }
+  .nav-settings-toggle .nav-chevron {
+    margin-inline-start: auto;
+    width: 14px;
+    height: 14px;
+    transition: transform var(--dur-fast) var(--ease-chronicle);
+  }
+  .nav-settings-toggle[aria-expanded="true"] .nav-chevron { transform: rotate(180deg); }
+  .mobile-nav-settings-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    width: 100%;
+    min-height: 44px;
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-nav);
+    color: var(--ink);
+    font-size: var(--fs-body);
+    text-align: start;
+  }
+  .mobile-nav-settings-toggle:hover { background: var(--inset); }
+  .mobile-nav-settings-toggle .nav-chevron {
+    width: 14px;
+    height: 14px;
+    color: var(--sub);
+    transition: transform var(--dur-fast) var(--ease-chronicle);
+  }
+  .mobile-nav-settings-toggle[aria-expanded="true"] .nav-chevron { transform: rotate(180deg); }
   .nav-settings .nav-sub-link { min-height: 32px; padding-inline: var(--space-5); font-size: var(--fs-meta); color: var(--sub); }
   .nav-settings .nav-sub-link.active { background: var(--sidebar-accent); color: var(--ink); }
   .mobile-nav-drawer .nav-sub-link { min-height: 36px; padding-inline: var(--space-5); font-size: var(--fs-meta); }
