@@ -63,6 +63,8 @@ export async function resolveRailSession(): Promise<RailSession> {
     accountId: user.id,
     workspaceId: context.workspace.workspaceId,
     workspaceName: context.workspace.name,
+    // A custom role with view-only access must stay read-only in Rail. Only roles that
+    // can manage items or run collection map to editor; role names are not trusted.
     role: context.workspace.isOwner
       ? "owner"
       : context.workspace.roleName === "admin"
@@ -70,7 +72,8 @@ export async function resolveRailSession(): Promise<RailSession> {
         : context.workspace.roleName === "viewer"
           ? "viewer"
           : context.workspace.roleName === "editor" ||
-              context.workspace.permissions.includes("items.view")
+              context.workspace.permissions.includes("items.manage") ||
+              context.workspace.permissions.includes("collect.run")
             ? "editor"
             : "viewer",
   };

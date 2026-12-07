@@ -173,18 +173,56 @@ export async function changeWorkspaceMemberRole(form: FormData): Promise<void> {
   assertPermission(context, "members.manage");
   const userId = text(form, "userId");
   const roleId = text(form, "roleId");
-  if (!userId || !roleId || userId === context.workspace.ownerId) return;
+  // A member must never change their own role; members.manage is not self-escalation.
+  if (!userId || !roleId || userId === context.accountId || userId === context.workspace.ownerId) {
+    return;
+  }
 
   const db = supabaseAdmin();
-  const { data: role } = await db
+  const { data: member, error: memberError } = await db
+    .from("workspace_members")
+    .select("workspace_roles(name,permissions)")
+    .eq("workspace_id", context.workspace.workspaceId)
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (memberError) throw new Error(memberError.message);
+  // The membership foreign key returns one related role row, not an array.
+  const targetRole = (
+    member as unknown as {
+      workspace_roles: { name: string; permissions: string[] | null } | null;
+    } | null
+  )?.workspace_roles;
+  if (targetRole?.name === "admin" && !context.workspace.isOwner) {
+    throw new Error("owner required");
+  }
+
+  const { data: role, error: roleError } = await db
     .from("workspace_roles")
-    .select("name")
+    .select("name,permissions")
     .eq("id", roleId)
     .eq("workspace_id", context.workspace.workspaceId)
     .maybeSingle();
+  if (roleError) throw new Error(roleError.message);
   if (!role) throw new Error("role does not belong to this workspace");
-  if ((role as { name: string }).name === "admin" && !context.workspace.isOwner) {
+  const nextRole = role as { name: string; permissions: string[] | null };
+  if (nextRole.name === "admin" && !context.workspace.isOwner) {
     throw new Error("owner required");
+  }
+  if (!context.workspace.isOwner) {
+    const allowed = new Set<string>(context.workspace.permissions);
+    const targetPermissions = Array.isArray(targetRole?.permissions)
+      ? targetRole.permissions
+      : [];
+    const nextPermissions = Array.isArray(nextRole.permissions) ? nextRole.permissions : [];
+    // Neither the member's current role nor the new role may exceed the actor's
+    // permissions; otherwise members.manage would allow privilege escalation.
+    if (
+      [...targetPermissions, ...nextPermissions].some(
+        (permission) => !allowed.has(permission),
+      )
+    ) {
+      throw new Error("permission denied: role exceeds your permissions");
+    }
   }
 
   const { error } = await db
@@ -226,6 +264,7 @@ export async function revokeShareLink(form: FormData): Promise<void> {
 }
 
 export async function inviteAccount(form: FormData): Promise<void> {
+  assertWritable();
   const user = await requirePlatformOwner();
   const token = await createAccountInvite({
     days: days(form),
@@ -237,6 +276,7 @@ export async function inviteAccount(form: FormData): Promise<void> {
 }
 
 export async function revokeAccountInviteAction(form: FormData): Promise<void> {
+  assertWritable();
   await requirePlatformOwner();
   const id = text(form, "id");
   if (!id) return;
@@ -287,6 +327,7 @@ export async function createOwnedWorkspace(form: FormData): Promise<void> {
     path: "/",
     httpOnly: true,
     sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
     maxAge: 60 * 60 * 24 * 365,
   });
   await flashToast("Workspace created");
@@ -416,6 +457,7 @@ export async function deleteWorkspace(form: FormData): Promise<void> {
       path: "/",
       httpOnly: true,
       sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
       maxAge: 60 * 60 * 24 * 365,
     });
     await flashToast("Workspace deleted");

@@ -32,17 +32,19 @@ async function sessionForAction(): Promise<DeviceSession> {
 }
 
 async function revokeDevice(deviceId: string): Promise<void> {
-  await supabaseAdmin()
-    .from("agent_devices")
-    .update({ revoked_at: new Date().toISOString() })
-    .eq("id", deviceId);
+  const { error } = await supabaseAdmin().rpc("agent_revoke_device", {
+    p_device: deviceId,
+    p_now: new Date().toISOString(),
+  });
+  if (error) throw new Error(error.message);
 }
 
 async function pauseDevice(deviceId: string, paused: boolean): Promise<void> {
-  const { error } = await supabaseAdmin()
-    .from("agent_devices")
-    .update({ paused })
-    .eq("id", deviceId);
+  const { error } = await supabaseAdmin().rpc("agent_set_device_paused", {
+    p_device: deviceId,
+    p_paused: paused,
+    p_now: new Date().toISOString(),
+  });
   if (error) throw new Error(error.message);
 }
 
