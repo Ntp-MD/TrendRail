@@ -5,7 +5,13 @@ import { useState } from "react";
 import { useT } from "@/components/i18n/language-provider";
 
 /** Password field with an accessible show/hide toggle (login form). */
-export function PasswordInput({ id = "login-password" }: { id?: string }) {
+export function PasswordInput({
+  id = "login-password",
+  disabled = false,
+}: {
+  id?: string;
+  disabled?: boolean;
+}) {
   const [visible, setVisible] = useState(false);
   const t = useT();
   const toggleLabel = visible ? t("ซ่อนรหัสผ่าน") : t("แสดงรหัสผ่าน");
@@ -18,11 +24,13 @@ export function PasswordInput({ id = "login-password" }: { id?: string }) {
         type={visible ? "text" : "password"}
         autoComplete="current-password"
         placeholder={t("ป้อนรหัสผ่านของคุณ")}
+        disabled={disabled}
         required
       />
       <button
         className="password-toggle"
         type="button"
+        disabled={disabled}
         aria-label={toggleLabel}
         title={toggleLabel}
         aria-pressed={visible}
