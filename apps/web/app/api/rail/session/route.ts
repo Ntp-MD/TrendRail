@@ -1,3 +1,4 @@
+import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 
 import { scopeKey } from "@/lib/rail/contracts";
@@ -6,6 +7,9 @@ import { appVariant } from "@/lib/variant";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+
+const GUEST_COOKIE = "trendrail-rail-guest";
+const GUEST_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Public session hint for the Rail panel; never returns records or tokens. */
 export async function GET() {
@@ -27,13 +31,16 @@ export async function GET() {
     { headers: { "Cache-Control": "no-store" } },
   );
   if (session.mode === "guest") {
-    response.cookies.set("trendrail-rail-guest", crypto.randomUUID(), {
-      httpOnly: true,
-      sameSite: "lax",
-      secure: process.env.NODE_ENV === "production",
-      path: "/",
-      maxAge: 2 * 60 * 60,
-    });
+    const existingGuestId = (await cookies()).get(GUEST_COOKIE)?.value;
+    if (!existingGuestId || !GUEST_ID_PATTERN.test(existingGuestId)) {
+      response.cookies.set(GUEST_COOKIE, crypto.randomUUID(), {
+        httpOnly: true,
+        sameSite: "lax",
+        secure: process.env.NODE_ENV === "production",
+        path: "/",
+        maxAge: 2 * 60 * 60,
+      });
+    }
   }
   return response;
 }
