@@ -1,10 +1,12 @@
-import { itemRowsCsv } from "@/lib/data/analysis-export";
+import { ANALYSIS_MAX_ROWS, itemRowsCsv } from "@/lib/data/analysis-export";
 import { queryItems, type SortKey } from "@/lib/data/items-query";
 import { logEvent } from "@/lib/log-event";
 import type { Item } from "@/lib/types";
 import { requireWorkspacePermission } from "@/lib/workspaces/scoped";
 
 const SORTS: SortKey[] = ["score", "published", "created_at", "source", "title"];
+
+export const maxDuration = 60;
 
 export async function GET(request: Request) {
   try {
@@ -28,7 +30,7 @@ export async function GET(request: Request) {
   const dir = sp.get("dir") === "asc" ? "asc" : "desc";
 
   const items: Item[] = [];
-  for (let page = 1; ; page += 1) {
+  for (let page = 1; items.length < ANALYSIS_MAX_ROWS; page += 1) {
     const chunk = await queryItems({
       state: "active",
       q,
@@ -46,12 +48,14 @@ export async function GET(request: Request) {
     items.push(...chunk.items);
     if (!chunk.items.length || items.length >= chunk.total) break;
   }
+  if (items.length > ANALYSIS_MAX_ROWS) items.length = ANALYSIS_MAX_ROWS;
 
   logEvent("export_items", { rows: items.length, hasKeyword: Boolean(keyword), source, from, to });
   return new Response(itemRowsCsv(items), {
     headers: {
       "Content-Type": "text/csv; charset=utf-8",
       "Content-Disposition": 'attachment; filename="items.csv"',
+      "Cache-Control": "private, no-store",
     },
   });
 }

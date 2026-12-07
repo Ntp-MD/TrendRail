@@ -11,6 +11,20 @@ import { activeWorkspaceId } from "@/lib/workspaces/scoped";
 const ITEM_LIST_COLUMNS =
   "id,keyword,source,url,canonical_url,title,author,channel_url,score,metric,views,published,asset_path,archived_at,deleted_at,created_at,updated_at";
 
+/** PostgREST filter syntax characters that must never reach an `or(...)` expression. */
+const FILTER_UNSAFE = /[,%()*"\\]/g;
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+const ISO_TIMESTAMP =
+  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?$/i;
+
+function cleanSearchTerm(value: string): string {
+  return value.replace(FILTER_UNSAFE, " ").replace(/\s+/g, " ").trim();
+}
+
+function isIsoTimestamp(value: string): boolean {
+  return ISO_TIMESTAMP.test(value) && !Number.isNaN(Date.parse(value));
+}
+
 export type ItemState = "active" | "archived" | "trash";
 export type SortKey = "score" | "published" | "created_at" | "source" | "title";
 
@@ -64,16 +78,16 @@ export async function queryItems({
   if (keyword) query = query.eq("keyword", keyword);
   else if (keywords.length) query = query.in("keyword", keywords);
   if (q) {
-    const term = q.replace(/[,%]/g, " ").trim();
+    const term = cleanSearchTerm(q);
     if (term) {
       query = query.or(
         `title.ilike.%${term}%,body.ilike.%${term}%,source.ilike.%${term}%,author.ilike.%${term}%`,
       );
     }
   }
-  if (savedSince) query = query.gte("created_at", savedSince);
-  if (from) query = query.gte("published", from);
-  if (to) query = query.lte("published", `${to}T23:59:59`);
+  if (savedSince && isIsoTimestamp(savedSince)) query = query.gte("created_at", savedSince);
+  if (from && ISO_DATE.test(from)) query = query.gte("published", from);
+  if (to && ISO_DATE.test(to)) query = query.lte("published", `${to}T23:59:59`);
 
   const offset = (page - 1) * pageSize;
   let ordered = query.order(sort, { ascending: dir === "asc", nullsFirst: false });
@@ -81,6 +95,8 @@ export async function queryItems({
   if (sort === "score") {
     ordered = ordered.order("published", { ascending: false, nullsFirst: false });
   }
+  // A stable id tiebreak keeps rows from shifting between pages at equal sort values.
+  ordered = ordered.order("id", { ascending: true });
   const { data, error, count } = await ordered.range(offset, offset + pageSize - 1);
 
   if (error) throw new Error(`items: ${error.message}`);
@@ -98,9 +114,9 @@ export async function countArchived(): Promise<{
   total: number;
   bySource: Record<string, number>;
 }> {
-  const db = supabaseAdmin();
   const workspaceId = await activeWorkspaceId();
-  if (!workspaceId) throw new Error("workspace context missing");
+  if (!workspaceId) return { total: 0, bySource: {} };
+  const db = supabaseAdmin();
   const { data, error } = await db.rpc("archive_source_counts", { p_workspace: workspaceId });
   if (error) throw new Error(`archive: ${error.message}`);
   const bySource: Record<string, number> = {};

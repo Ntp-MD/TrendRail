@@ -2,7 +2,9 @@ import "server-only";
 
 import { itemsTable } from "@/lib/data/read-tables";
 import { buildWorkspaceCards, type RailTopic, readWorkspaceFacts } from "@/lib/rail/readers";
+import { supabaseAdmin } from "@/lib/supabase/server";
 import { createSupabaseServerClient } from "@/lib/supabase/ssr";
+import { isOpenAccess } from "@/lib/variant";
 import type { RailEvidence } from "./knowledge-types";
 
 export type WorkspaceRecord = {
@@ -24,6 +26,29 @@ type ToolDataResult<T> =
 
 const LIST_COLUMNS =
   "id,workspace_id,keyword,source,url,title,body,author,score,views,published,archived_at,deleted_at";
+
+/** PostgREST filter syntax characters that must never reach an `or(...)` expression. */
+const FILTER_UNSAFE = /[,%()*"\\]/g;
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+type ToolFilters = { source?: string; keyword?: string; from?: string; to?: string };
+
+function cleanSearchTerm(value: string): string {
+  return value.replace(FILTER_UNSAFE, " ").replace(/\s+/g, " ").trim();
+}
+
+function cleanFilters(filters: ToolFilters | undefined): ToolFilters {
+  if (!filters) return {};
+  const safe = { ...filters };
+  if (safe.from && !ISO_DATE.test(safe.from)) delete safe.from;
+  if (safe.to && !ISO_DATE.test(safe.to)) delete safe.to;
+  return safe;
+}
+
+/** Open access has no member session, so workspace tool reads must use the admin client. */
+function workspaceClient() {
+  return isOpenAccess() ? supabaseAdmin() : createSupabaseServerClient();
+}
 
 function mapRecord(row: Record<string, unknown>): WorkspaceRecord {
   return {
@@ -64,23 +89,24 @@ export async function searchWorkspaceRecords(input: {
   ) {
     return { ok: false, code: "invalid" };
   }
+  const term = cleanSearchTerm(input.query);
+  if (!term) return { ok: false, code: "invalid" };
   try {
-    const client = await createSupabaseServerClient();
+    const client = await workspaceClient();
+    const filters = cleanFilters(input.filters);
     let query = client
       .from(itemsTable())
       .select(LIST_COLUMNS, { count: "exact" })
       .eq("workspace_id", input.workspaceId)
       .is("deleted_at", null)
       .is("archived_at", null)
-      .or(
-        `title.ilike.%${input.query.replace(/[,%]/g, " ")}%,body.ilike.%${input.query.replace(/[,%]/g, " ")}%`,
-      )
+      .or(`title.ilike.%${term}%,body.ilike.%${term}%`)
       .order("published", { ascending: false, nullsFirst: false })
       .limit(input.limit);
-    if (input.filters?.source) query = query.eq("source", input.filters.source);
-    if (input.filters?.keyword) query = query.eq("keyword", input.filters.keyword);
-    if (input.filters?.from) query = query.gte("published", input.filters.from);
-    if (input.filters?.to) query = query.lte("published", `${input.filters.to}T23:59:59`);
+    if (filters.source) query = query.eq("source", filters.source);
+    if (filters.keyword) query = query.eq("keyword", filters.keyword);
+    if (filters.from) query = query.gte("published", filters.from);
+    if (filters.to) query = query.lte("published", `${filters.to}T23:59:59`);
     if (input.signal) query = query.abortSignal(input.signal);
     const { data, error, count } = await query;
     if (error) return failure(error);
@@ -103,7 +129,7 @@ export async function getWorkspaceRecord(input: {
 }): Promise<ToolDataResult<WorkspaceRecord>> {
   if (!input.workspaceId || !input.id) return { ok: false, code: "invalid" };
   try {
-    const client = await createSupabaseServerClient();
+    const client = await workspaceClient();
     let query = client
       .from(itemsTable())
       .select(LIST_COLUMNS)
@@ -128,14 +154,16 @@ export async function aggregateWorkspaceRecords(input: {
   signal?: AbortSignal;
 }): Promise<ToolDataResult<{ value: number; rows: number }>> {
   if (!input.workspaceId || !input.query.trim()) return { ok: false, code: "invalid" };
+  const term = cleanSearchTerm(input.query);
+  if (!term) return { ok: false, code: "invalid" };
   try {
-    const client = await createSupabaseServerClient();
+    const client = await workspaceClient();
     let query = client.rpc("rail_aggregate_workspace_records", {
       p_workspace: input.workspaceId,
-      p_query: input.query,
+      p_query: term,
       p_operation: input.operation,
       p_field: input.field,
-      p_filters: input.filters ?? {},
+      p_filters: cleanFilters(input.filters),
     });
     if (input.signal) query = query.abortSignal(input.signal);
     const { data, error } = await query;
@@ -160,7 +188,7 @@ export async function assertRailSourceAccess(input: {
 }): Promise<boolean> {
   if (!input.workspaceId) return false;
   try {
-    const client = await createSupabaseServerClient();
+    const client = await workspaceClient();
     let query = client.rpc("rail_source_allowed", {
       p_workspace: input.workspaceId,
       p_source: input.source,
@@ -200,7 +228,7 @@ export async function getWorkspaceContext(input: {
     return { ok: false, code: "unauthorized" };
   }
   try {
-    const facts = await readWorkspaceFacts([topic]);
+    const facts = await readWorkspaceFacts([topic], undefined, input.signal);
     const cards = buildWorkspaceCards(facts);
     const checkedAt = new Date().toISOString();
     return {
