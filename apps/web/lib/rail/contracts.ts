@@ -141,6 +141,8 @@ export type RailPlatformToolRun = {
     | "competitor_saved"
     | "price_checked"
     | "profile_updated"
+    | "memory_saved"
+    | "playbook_saved"
     | "none";
   href?: string;
 };

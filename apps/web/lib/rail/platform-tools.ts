@@ -18,6 +18,7 @@ import {
 } from "@/lib/data/competitor-url-pilot";
 import { addCompetitor, listCompetitors } from "@/lib/data/competitors";
 import { queryItems } from "@/lib/data/items-query";
+import { getWorldPulse } from "@/lib/data/overview-pulse";
 import { topTerms } from "@/lib/data/top-terms";
 import { executeRailWriteAction } from "@/lib/lead/actions";
 import {
@@ -34,6 +35,7 @@ import { collectPublicSignalsForPersona } from "@/lib/lead/monitor";
 import { createWorkspaceTodo, upsertBriefSnapshot } from "@/lib/lead/store";
 import { sanitizeContextText } from "@/lib/rail/context-snapshot";
 import type { RailPlatformToolRun } from "@/lib/rail/contracts";
+import { saveJarvisMemory, saveJarvisPlaybook } from "@/lib/rail/jarvis-brain";
 
 export type PlatformToolContext = {
   workspaceId: string;
@@ -145,7 +147,7 @@ export function formatPlatformToolsPrompt(canWrite: boolean): string {
   );
   return [
     "PLATFORM TOOLS (Jarvis Execution):",
-    'When the user asks to search fresh market/news/YouTube/trends, inspect deeper workspace records, check a competitor URL price, save processed insights/briefs onto the dashboard, add a competitor, save business info, or create a to-do, invoke 1 or 2 tools by emitting <raily-tool>{"tool":"<name>","args":{...}}</raily-tool>.',
+    'When the user asks to search fresh market/news/YouTube/trends, inspect deeper workspace records, check a competitor URL price, save processed insights/briefs onto the dashboard, add a competitor, save business info, create a to-do, remember an owner preference, save a playbook, or check the live Thailand world pulse, invoke up to 3 tools by emitting <raily-tool>{"tool":"<name>","args":{...}}</raily-tool>.',
     "Do NOT call tools for ordinary conversation, brainstorming, advice, or questions already answered by the context block.",
     "Verify-then-claim: never state that you checked a live page, saved anything, published a brief, created a to-do, confirmed a price, or changed the dashboard unless that exact tool result appears in this turn's TOOL_RESULTS. A plan or an offer to do it is not a completed action.",
     ...lines,
@@ -360,6 +362,194 @@ registerPlatformTool({
         href,
       },
     };
+  },
+});
+
+registerPlatformTool({
+  name: "remember_preference",
+  titleTh: "จำความต้องการของเจ้าของ",
+  titleEn: "Remember owner preference",
+  description:
+    "Save a durable owner preference, fact, or decision to the Raily Brain so future turns follow it without being reminded.",
+  parametersSpec: '{"kind":"preference|fact|decision","text":"string"}',
+  requiresWrite: true,
+  async execute(args) {
+    const text = cleanText(args.text, 600);
+    const kind =
+      args.kind === "preference" || args.kind === "fact" || args.kind === "decision"
+        ? args.kind
+        : undefined;
+    if (!text) {
+      return makeFailureRun(
+        this,
+        "กรุณาระบุความจำที่ต้องการให้จำ",
+        "Memory text is required.",
+      );
+    }
+    try {
+      const brain = await saveJarvisMemory({
+        text,
+        ...(kind ? { kind } : {}),
+      });
+      const href = "/live/settings?section=brain";
+      return {
+        run: {
+          tool: this.name,
+          titleTh: this.titleTh,
+          titleEn: this.titleEn,
+          ok: true,
+          summaryTh: `จำ "${text.slice(0, 80)}" แล้ว`,
+          summaryEn: `Remembered "${text.slice(0, 80)}"`,
+          dashboardEffect: "memory_saved",
+          href,
+        },
+        llmPayload: {
+          ok: true,
+          kind: kind ?? "fact",
+          text,
+          memories: Array.isArray(brain?.memories) ? brain.memories.length : 0,
+          href,
+        },
+      };
+    } catch {
+      return makeFailureRun(
+        this,
+        "บันทึกความจำไม่สำเร็จ — ข้อมูลอาจถูกปฏิเสธหรือระบบยังไม่พร้อม",
+        "Could not save the memory — it may be rejected or storage is unavailable.",
+      );
+    }
+  },
+});
+
+registerPlatformTool({
+  name: "save_playbook",
+  titleTh: "บันทึกเพลย์บุ๊กของเจ้าของ",
+  titleEn: "Save owner playbook",
+  description:
+    "Save or update a reusable Raily Playbook with a title, trigger keywords, and step-by-step instructions the owner teaches.",
+  parametersSpec:
+    '{"title":"string","triggerKeywords":["string"],"instructions":"string"}',
+  requiresWrite: true,
+  async execute(args) {
+    const title = cleanText(args.title, 120);
+    const instructions = cleanText(args.instructions, 2000);
+    const triggerKeywords = Array.isArray(args.triggerKeywords)
+      ? args.triggerKeywords
+          .filter((keyword): keyword is string => typeof keyword === "string")
+          .map((keyword) => cleanText(keyword, 80))
+          .filter(Boolean)
+          .slice(0, 20)
+      : undefined;
+    if (!title || !instructions) {
+      return makeFailureRun(
+        this,
+        "กรุณาระบุชื่อและขั้นตอนของเพลย์บุ๊ก",
+        "Playbook title and instructions are required.",
+      );
+    }
+    try {
+      const brain = await saveJarvisPlaybook({
+        title,
+        instructions,
+        ...(triggerKeywords ? { triggerKeywords } : {}),
+      });
+      const playbooks = Array.isArray(brain?.playbooks) ? brain.playbooks : [];
+      const saved = playbooks.find(
+        (playbook) => playbook.titleEn === title || playbook.titleTh === title,
+      );
+      const href = "/live/settings?section=brain";      return {
+        run: {
+          tool: this.name,
+          titleTh: this.titleTh,
+          titleEn: this.titleEn,
+          ok: true,
+          summaryTh: `บันทึกเพลย์บุ๊ก "${title}" แล้ว`,
+          summaryEn: `Saved playbook "${title}"`,
+          dashboardEffect: "playbook_saved",
+          href,
+        },
+        llmPayload: {
+          ok: true,
+          playbookId: saved?.id ?? null,
+          title,
+          triggerKeywords: triggerKeywords ?? [],
+          playbooks: playbooks.length,
+          href,
+        },
+      };
+    } catch {
+      return makeFailureRun(
+        this,
+        "บันทึกเพลย์บุ๊กไม่สำเร็จ — ข้อมูลอาจถูกปฏิเสธหรือระบบยังไม่พร้อม",
+        "Could not save the playbook — it may be rejected or storage is unavailable.",
+      );
+    }
+  },
+});
+
+registerPlatformTool({
+  name: "check_world_pulse",
+  titleTh: "เช็กกระแสโลกของไทย",
+  titleEn: "Check Thailand world pulse",
+  description:
+    "Read the live Thailand Google Trends and Wikipedia TH top items from the World Pulse feed. Use it for current Thai trend questions instead of guessing.",
+  parametersSpec: "{}",
+  requiresWrite: false,
+  async execute() {
+    try {
+      const pulse = await getWorldPulse();
+      const rawTrends = Array.isArray(pulse.trends) ? pulse.trends : [];
+      const rawWiki = Array.isArray(pulse.wiki) ? pulse.wiki : [];
+      const trends = rawTrends.slice(0, 8).map((item) => ({
+        id: item.id,
+        title: sanitizeContextText(item.title, 160),
+        url: sanitizeContextText(item.url, 220),
+        source: item.source,
+        badge: sanitizeContextText(item.badge, 24),
+        publishedAt: sanitizeContextText(item.publishedAt, 20),
+      }));
+      const wiki = rawWiki.slice(0, 8).map((item) => ({
+        id: item.id,
+        title: sanitizeContextText(item.title, 160),
+        url: sanitizeContextText(item.url, 220),
+        source: item.source,
+        badge: sanitizeContextText(item.badge, 24),
+        publishedAt: sanitizeContextText(item.publishedAt, 20),
+      }));
+      const total = trends.length + wiki.length;
+      return {
+        run: {
+          tool: this.name,
+          titleTh: this.titleTh,
+          titleEn: this.titleEn,
+          ok: total > 0,
+          summaryTh:
+            total > 0
+              ? `พบ Google Trends ไทย ${trends.length} รายการ และ Wikipedia ไทย ${wiki.length} รายการ`
+              : "ยังดึงกระแสสดของไทยไม่ได้ในตอนนี้",
+          summaryEn:
+            total > 0
+              ? `Found ${trends.length} Thailand Google Trends and ${wiki.length} Wikipedia TH top items`
+              : "Live Thailand pulse is temporarily unavailable.",
+          dashboardEffect: "none",
+          href: "/live",
+        },
+        llmPayload: {
+          ok: total > 0,
+          fetchedAt: pulse.fetchedAt,
+          trends,
+          wiki,
+          errors: Array.isArray(pulse.errors) ? pulse.errors.slice(0, 4) : [],
+          href: "/live",
+        },
+      };
+    } catch {
+      return makeFailureRun(
+        this,
+        "ดึงกระแสสดของไทยไม่สำเร็จ กรุณาลองอีกครั้ง",
+        "Could not load the live Thailand pulse. Please try again.",
+      );
+    }
   },
 });
 
