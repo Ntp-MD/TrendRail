@@ -52,10 +52,107 @@ from api.http import _cors, _resolve, _send, _send_bytes, _send_download, _send_
 # mutating requests must use a non-simple Content-Type (JSON or binary upload).
 SIMPLE_CONTENT_TYPES = {"application/x-www-form-urlencoded", "multipart/form-data", "text/plain"}
 
+JSON_MAX_BODY = 1_048_576
+IMPORT_MAX_BODY = 20 * 1024 * 1024
+LOOPBACK_HOSTS = {"127.0.0.1", "localhost", "::1"}
+
+
+def _is_loopback_host(host: str) -> bool:
+    host = (host or "").strip().lower()
+    if host.startswith("[") and host.endswith("]"):
+        host = host[1:-1]
+    return host in LOOPBACK_HOSTS
+
+
+def _bound_to_loopback(handler) -> bool:
+    address = getattr(getattr(handler, "server", None), "server_address", None)
+    if isinstance(address, tuple) and address:
+        return _is_loopback_host(str(address[0]))
+    return _is_loopback_host(HOST)
+
+
+def _host_header_allowed(handler) -> bool:
+    raw = (handler.headers.get("Host") or "").strip()
+    if not raw:
+        return False
+    if raw.startswith("["):
+        end = raw.find("]")
+        if end < 0:
+            return False
+        name = raw[1:end].lower()
+        rest = raw[end + 1 :]
+        if rest:
+            port = rest[1:]
+            if not rest.startswith(":") or not port.isascii() or not port.isdigit():
+                return False
+        return name == "::1"
+    name, sep, port = raw.rpartition(":")
+    if sep:
+        if ":" in name or not port.isascii() or not port.isdigit():
+            return False
+    else:
+        name = raw
+    return name.lower() in {"127.0.0.1", "localhost"}
+
+
+def _body_limit(path: str, content_type: str) -> int:
+    if path == "/api/import":
+        ctype = (content_type or "").split(";")[0].strip().lower()
+        if ctype != "application/json" and not ctype.endswith("+json"):
+            return IMPORT_MAX_BODY
+    return JSON_MAX_BODY
+
+
+def _close_connection(handler) -> None:
+    if hasattr(handler, "close_connection"):
+        handler.close_connection = True
+
+
+def _read_request_body(handler, limit: int):
+    raw_length = handler.headers.get("Content-Length")
+    if raw_length is None:
+        length = 0
+    else:
+        raw_length = str(raw_length).strip()
+        if not raw_length.isascii() or not raw_length.isdigit():
+            _close_connection(handler)
+            _send_json(handler, {"error": "invalid Content-Length"}, 400)
+            return None
+        length = int(raw_length)
+        if length > limit:
+            _close_connection(handler)
+            _send_json(handler, {"error": "request body too large"}, 413)
+            return None
+    return handler.rfile.read(length) if length else b""
+
+
+def _parse_json_body(raw_body: bytes):
+    if not raw_body.strip():
+        return {}, None
+    try:
+        body = json.loads(raw_body.decode("utf-8"))
+    except Exception:
+        return None, "invalid JSON body"
+    if not isinstance(body, dict):
+        return None, "JSON body must be an object"
+    return body, None
+
+
+def _read_json_request(handler, limit: int):
+    raw_body = _read_request_body(handler, limit)
+    if raw_body is None:
+        return None
+    body, error = _parse_json_body(raw_body)
+    if error:
+        _send_json(handler, {"error": error}, 400)
+        return None
+    return body
+
 
 def _blocks_drive_by(handler) -> bool:
     ctype = (handler.headers.get("Content-Type") or "").split(";")[0].strip().lower()
     if not ctype or ctype in SIMPLE_CONTENT_TYPES:
+        _close_connection(handler)
         _send_json(handler, {"error": "unsupported Content-Type"}, 415)
         return True
     return False
@@ -117,9 +214,14 @@ class Handler(BaseHTTPRequestHandler):
         # previous request's workspace on keep-alive connections. A headerless legacy request
         # falls back to the configured default instead of clearing the scope.
         ok = super().parse_request()
-        if ok:
-            db.set_workspace_id(db.request_workspace_id(self.headers.get("X-TrendRail-Workspace")))
-        return ok
+        if not ok:
+            return False
+        if _bound_to_loopback(self) and not _host_header_allowed(self):
+            self.close_connection = True
+            _send_json(self, {"error": "forbidden host"}, 403)
+            return False
+        db.set_workspace_id(db.request_workspace_id(self.headers.get("X-TrendRail-Workspace")))
+        return True
 
     def log_message(self, fmt: str, *args) -> None:
         print(
@@ -199,15 +301,21 @@ class Handler(BaseHTTPRequestHandler):
             _send_json(self, {"error": "not found"}, 404)
 
     def do_POST(self):  # noqa: N802
-        parsed = urllib.parse.urlparse(self.path)
-        length = int(self.headers.get("Content-Length") or 0)
-        raw_body = self.rfile.read(length) if length else b""
-        try:
-            body = json.loads(raw_body.decode("utf-8") or "{}")
-        except Exception:
-            body = {}
         if _blocks_drive_by(self):
             return
+        parsed = urllib.parse.urlparse(self.path)
+        raw_body = _read_request_body(
+            self, _body_limit(parsed.path, self.headers.get("Content-Type"))
+        )
+        if raw_body is None:
+            return
+        if parsed.path == "/api/import" and raw_body[:2] == b"PK":
+            body = {}
+        else:
+            body, error = _parse_json_body(raw_body)
+            if error:
+                _send_json(self, {"error": error}, 400)
+                return
         q = str(body.get("q") or "").strip()
         try:
             max_age_days = int(body.get("max_age_days") or 0)
@@ -444,13 +552,11 @@ class Handler(BaseHTTPRequestHandler):
             _send_json(self, {"error": "not found"}, 404)
 
     def do_PUT(self):  # noqa: N802
-        parsed = urllib.parse.urlparse(self.path)
-        length = int(self.headers.get("Content-Length") or 0)
-        try:
-            body = json.loads(self.rfile.read(length).decode("utf-8") or "{}")
-        except Exception:
-            body = {}
         if _blocks_drive_by(self):
+            return
+        parsed = urllib.parse.urlparse(self.path)
+        body = _read_json_request(self, JSON_MAX_BODY)
+        if body is None:
             return
         if parsed.path == "/api/items":
             result, err = update_item(
@@ -493,13 +599,11 @@ class Handler(BaseHTTPRequestHandler):
         _send_json(self, prof)
 
     def do_DELETE(self):  # noqa: N802
-        parsed = urllib.parse.urlparse(self.path)
-        length = int(self.headers.get("Content-Length") or 0)
-        try:
-            body = json.loads(self.rfile.read(length).decode("utf-8") or "{}")
-        except Exception:
-            body = {}
         if _blocks_drive_by(self):
+            return
+        parsed = urllib.parse.urlparse(self.path)
+        body = _read_json_request(self, JSON_MAX_BODY)
+        if body is None:
             return
         if parsed.path == "/api/items":
             result, err = delete_item(str(body.get("keyword") or ""), str(body.get("url") or ""))
