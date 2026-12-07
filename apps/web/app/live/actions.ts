@@ -19,7 +19,7 @@ import { logEvent } from "@/lib/log-event";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { flashToast } from "@/lib/toast";
 import { assertWritable } from "@/lib/variant";
-import { requireWorkspacePermission, writeScope } from "@/lib/workspaces/scoped";
+import { requireActorId, requireWorkspacePermission, writeScope } from "@/lib/workspaces/scoped";
 
 export type FetchFailure = {
   field: "q" | "sources" | "executionTarget" | "deviceId" | "submit";
@@ -77,13 +77,15 @@ export async function enqueueFetch(
     if (!deviceId) return { field: "deviceId", message: "เลือกอุปกรณ์ก่อนค้นหา" };
     const scope = await writeScope();
     try {
+      const actorId =
+        typeof requireActorId === "function" ? await requireActorId() : scope.ownerId;
       await assertDeviceForSession(
         deviceId,
         {
-          userId: scope.ownerId,
+          userId: actorId,
           workspaceId: scope.workspaceId,
           membershipActive: Boolean(scope.workspaceId),
-          isOwner: true,
+          isOwner: actorId === scope.ownerId,
         },
         async (id) => {
           const { data } = await supabaseAdmin()
@@ -91,19 +93,19 @@ export async function enqueueFetch(
             .select("id,label,user_id,workspace_id,paused,revoked_at,last_seen_at,app_version")
             .eq("id", id)
             .maybeSingle();
-          return data
-            ? {
-                id: String(data.id),
-                label: String(data.label ?? ""),
-                ownerUserId: String(data.user_id ?? ""),
-                workspaceId: String(data.workspace_id ?? ""),
-                paused: Boolean(data.paused),
-                revoked: Boolean(data.revoked_at),
-                lastSeenAt: typeof data.last_seen_at === "string" ? data.last_seen_at : null,
-                appVersion: String(data.app_version ?? ""),
-                sources: [],
-              }
-            : null;
+          if (!data) return null;
+          if (data.paused || data.revoked_at) throw new Error("Device unavailable");
+          return {
+            id: String(data.id),
+            label: String(data.label ?? ""),
+            ownerUserId: String(data.user_id ?? ""),
+            workspaceId: String(data.workspace_id ?? ""),
+            paused: Boolean(data.paused),
+            revoked: Boolean(data.revoked_at),
+            lastSeenAt: typeof data.last_seen_at === "string" ? data.last_seen_at : null,
+            appVersion: String(data.app_version ?? ""),
+            sources: [],
+          };
         },
       );
     } catch {

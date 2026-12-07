@@ -40,10 +40,11 @@ async function createJob(
   kind: "fetch" | "refresh_views" | "collect",
   payload: Record<string, unknown>,
 ): Promise<number> {
+  const [{ workspaceId, ownerId }, actorId] = await Promise.all([writeScope(), requireActorId()]);
+  if (!workspaceId) throw new Error("Job creation needs a workspace");
+
+  const client = supabaseAdmin();
   if (payload.execution_target === "hosted") {
-    const [{ workspaceId, ownerId }, actorId] = await Promise.all([writeScope(), requireActorId()]);
-    if (!workspaceId) throw new Error("Hosted collection needs a workspace");
-    const client = supabaseAdmin();
     const now = new Date();
     const { error: recoveryError } = await client
       .from("jobs")
@@ -60,52 +61,21 @@ async function createJob(
         `and(status.eq.queued,created_at.lt.${new Date(now.getTime() - 60_000).toISOString()}),and(status.eq.running,lease_until.lt.${now.toISOString()})`,
       );
     if (recoveryError) throw new Error(recoveryError.message);
-    const { data, error } = await client
-      .from("jobs")
-      .insert({
-        user_id: ownerId,
-        requested_by: actorId,
-        workspace_id: workspaceId,
-        execution_target: "hosted",
-        kind,
-        payload,
-      })
-      .select("id")
-      .single();
-    if (error) throw new Error(error.message);
-    return Number(data.id);
   }
-  const userId = process.env.SUPABASE_USER_ID;
-  if (!userId) throw new Error("SUPABASE_USER_ID missing");
 
-  const workspaceId = await activeWorkspaceId();
-  const client = supabaseAdmin();
-  const { data, error } = workspaceId
-    ? await client
-        .from("jobs")
-        .insert({
-          user_id: userId,
-          requested_by: userId,
-          execution_target: payload.execution_target ?? "server",
-          device_id: payload.device_id ?? null,
-          kind,
-          payload,
-          workspace_id: workspaceId,
-        })
-        .select("id")
-        .single()
-    : await client
-        .from("jobs")
-        .insert({
-          user_id: userId,
-          requested_by: userId,
-          execution_target: payload.execution_target ?? "server",
-          device_id: payload.device_id ?? null,
-          kind,
-          payload,
-        })
-        .select("id")
-        .single();
+  const { data, error } = await client
+    .from("jobs")
+    .insert({
+      user_id: ownerId,
+      requested_by: actorId,
+      workspace_id: workspaceId,
+      execution_target: payload.execution_target ?? "server",
+      device_id: payload.device_id ?? null,
+      kind,
+      payload,
+    })
+    .select("id")
+    .single();
   if (error) throw new Error(error.message);
   return Number((data as { id: number }).id);
 }
@@ -281,7 +251,28 @@ export async function getActiveJob(): Promise<JobSummary | null> {
   const userId = process.env.SUPABASE_USER_ID;
   if (!userId) return null;
   const workspaceId = await activeWorkspaceId();
-  let query = supabaseAdmin()
+  const client = supabaseAdmin();
+
+  const now = new Date();
+  let staleQuery = client
+    .from("jobs")
+    .update({
+      status: "error",
+      error: "Hosted collection timed out; run the search again.",
+      finished_at: now.toISOString(),
+      lease_owner: null,
+      lease_until: null,
+    })
+    .eq("execution_target", "hosted");
+  staleQuery = workspaceId
+    ? staleQuery.eq("workspace_id", workspaceId)
+    : staleQuery.eq("user_id", userId);
+  const { error: recoveryError } = await staleQuery.or(
+    `and(status.eq.queued,created_at.lt.${new Date(now.getTime() - 60_000).toISOString()}),and(status.eq.running,lease_until.lt.${now.toISOString()})`,
+  );
+  if (recoveryError) throw new Error(recoveryError.message);
+
+  let query = client
     .from("jobs")
     .select("id,kind,status,progress,total,error,payload,execution_target")
     .in("status", ["queued", "running"])
