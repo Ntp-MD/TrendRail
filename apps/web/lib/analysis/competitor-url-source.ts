@@ -127,15 +127,22 @@ function readHop(url: URL, address: string, signal: AbortSignal): Promise<Hop> {
 }
 
 export async function fetchPilotPage(input: string): Promise<Page> {
-  const signal = AbortSignal.timeout(8_000);
-  const deadline = new Promise<never>((_, reject) => {
-    signal.addEventListener("abort", () => reject(signal.reason), { once: true });
-  });
   let url: URL;
   try {
     url = normalizePilotUrl(input);
+  } catch {
+    return { status: "read_failed" };
+  }
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 8_000);
+  const { signal } = controller;
+  const deadline = new Promise<null>((resolve) => {
+    signal.addEventListener("abort", () => resolve(null), { once: true });
+  });
+  try {
     for (let hop = 0; hop <= 3; hop += 1) {
       const addresses = await Promise.race([lookup(url.hostname, { all: true }), deadline]);
+      if (!addresses) return { status: "read_failed" };
       if (
         !addresses.length ||
         addresses.some(({ address, family }) => !publicAddress(address, family))
@@ -150,6 +157,8 @@ export async function fetchPilotPage(input: string): Promise<Page> {
     }
   } catch {
     return { status: "read_failed" };
+  } finally {
+    clearTimeout(timer);
   }
   return { status: "unsupported" };
 }

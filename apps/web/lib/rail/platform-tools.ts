@@ -1,4 +1,4 @@
-﻿import "server-only";
+import "server-only";
 
 import { assertNoSecretsInPayload } from "@/lib/ai/contracts";
 import { getBusinessProfile } from "@/lib/ai/store";
@@ -67,11 +67,18 @@ const SOURCE_TIMEOUT_MS = 9_000;
 const INLINE_COLLECTORS = new Set(["gnews", "youtube", "google_trends", "wikipedia"]);
 const REGISTRY = new Map<string, PlatformToolDefinition>();
 
-function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
-  return Promise.race([
-    promise,
-    new Promise<T>((_, reject) => setTimeout(() => reject(new Error(`${label} timeout`)), ms)),
-  ]);
+async function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<T>((_, reject) => {
+        timer = setTimeout(() => reject(new Error(`${label} timeout`)), ms);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 function cleanText(raw: unknown, maxLen = 160): string {
@@ -638,7 +645,7 @@ registerPlatformTool({
         const check = await checkCompetitorUrl(
           ctx.workspaceId,
           target.id,
-          `sweep:${Date.now()}`,
+          `sweep:${Date.now()}:${target.id}`,
         ).catch(() => null);
         let armed = false;
         const price = check?.observation?.value ?? null;
