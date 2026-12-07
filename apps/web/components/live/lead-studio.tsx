@@ -45,6 +45,7 @@ type LeadChatResponse = {
   todos?: WorkspaceTodo[];
   personaReadiness?: PersonaReadiness;
   chatQuota?: ChatQuota | null;
+  brainStats?: { memories: number; playbooks: number; feedback: number };
 };
 
 async function readJsonResponse<T>(res: Response): Promise<T | null> {
@@ -469,7 +470,7 @@ export function LeadStudio({
     prompt: string,
     correction: string,
   ) {
-    if (feedbackSavingId) return;
+    if (!canWrite || feedbackSavingId) return;
     setFeedbackError(null);
     setFeedbackSavingId(msg.id);
     try {
@@ -484,10 +485,25 @@ export function LeadStudio({
           correction: correction.trim(),
         }),
       });
-      if (!res.ok) throw new Error("Feedback save failed");
+      const json = await readJsonResponse<{ ok?: boolean; code?: string }>(res);
+      if (!res.ok || json?.ok === false) {
+        if (json?.code === "secret_rejected") {
+          setFeedbackError({
+            id: msg.id,
+            text: th
+              ? "ไม่อนุญาตให้บันทึก API key รหัสผ่าน หรือเลขบัตรในฟีดแบ็ก"
+              : "API keys, passwords, and card numbers cannot be saved in feedback.",
+          });
+          return;
+        }
+        throw new Error("Feedback save failed");
+      }
       setFeedbackSaved((prev) => ({ ...prev, [msg.id]: rating }));
       setFeedbackOpenId(null);
       setFeedbackCorrection("");
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new Event("raily:brain-updated"));
+      }
     } catch {
       setFeedbackError({
         id: msg.id,
@@ -627,6 +643,14 @@ export function LeadStudio({
         typeof window !== "undefined"
       ) {
         window.dispatchEvent(new Event("trendrail:dashboard-refresh"));
+      }
+      if (
+        Array.isArray(json.dashboardEffects) &&
+        (json.dashboardEffects.includes("memory_saved") ||
+          json.dashboardEffects.includes("playbook_saved")) &&
+        typeof window !== "undefined"
+      ) {
+        window.dispatchEvent(new CustomEvent("raily:brain-updated", { detail: json.brainStats }));
       }
     } catch {
       setMessages((prev) => [
@@ -1217,7 +1241,8 @@ export function LeadStudio({
                     </button>
                   </div>
                 ) : null}
-                {msg.role === "assistant" &&
+                {canWrite &&
+                msg.role === "assistant" &&
                 msg.content &&
                 !msg.isError &&
                 msg.id !== "raily-welcome" ? (
@@ -1284,7 +1309,13 @@ export function LeadStudio({
                           className="btn btn-primary btn-sm"
                           disabled={feedbackSavingId !== null}
                         >
-                          {th ? "สอน Raily" : "Teach Raily"}
+                          {feedbackSavingId === msg.id
+                            ? th
+                              ? "กำลังบันทึก…"
+                              : "Saving…"
+                            : th
+                              ? "สอน Raily"
+                              : "Teach Raily"}
                         </button>
                       </form>
                     ) : null}
