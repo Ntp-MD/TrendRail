@@ -76,23 +76,14 @@ function useResolvedRoute() {
 export function TopbarBreadcrumb() {
   const t = useT();
   const { base, section } = useResolvedRoute();
+  const currentBase = base ? t(base) : "Overview";
   return (
-    <nav className="topbar-crumb" aria-label="Breadcrumb">
-      <span className="topbar-crumb-root">TrendRail</span>
-      <svg
-        width="14"
-        height="14"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        aria-hidden="true"
-      >
-        <path d="m9 18 6-6-6-6" />
-      </svg>
-      <span>{base ? t(base) : "Overview"}</span>
-      {base && section ? (
-        <>
+    <nav aria-label="Breadcrumb">
+      <ol className="topbar-crumb">
+        <li>
+          <span className="topbar-crumb-root">TrendRail</span>
+        </li>
+        <li aria-hidden="true">
           <svg
             width="14"
             height="14"
@@ -104,9 +95,31 @@ export function TopbarBreadcrumb() {
           >
             <path d="m9 18 6-6-6-6" />
           </svg>
-          <span>{t(SETTINGS_SECTION_TITLES[section])}</span>
-        </>
-      ) : null}
+        </li>
+        <li>
+          <span aria-current={base && section ? undefined : "page"}>{currentBase}</span>
+        </li>
+        {base && section ? (
+          <>
+            <li aria-hidden="true">
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                aria-hidden="true"
+              >
+                <path d="m9 18 6-6-6-6" />
+              </svg>
+            </li>
+            <li>
+              <span aria-current="page">{t(SETTINGS_SECTION_TITLES[section])}</span>
+            </li>
+          </>
+        ) : null}
+      </ol>
     </nav>
   );
 }

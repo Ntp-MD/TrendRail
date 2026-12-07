@@ -1308,6 +1308,13 @@ export const EN: Record<string, string> = {
   การอ่านข้อมูลแบบไม่แก้ไข: "Read-only data access",
   อ่านได้: "Readable",
   อ่านไม่ได้: "Unreadable",
+  สัญญาณทั้งหมด: "Total signals",
+  สัดส่วนตามแหล่งข่าว: "Breakdown by source",
+  กิจกรรมการเก็บข้อมูล: "Collection activity",
+  ดูทั้งหมด: "View all",
+  "โหมดตรวจ UI — ระบบเปิดใช้งานแบบ Open access จึงปิดการส่งฟอร์มเข้าสู่ระบบไว้":
+    "UI preview mode — sign-in submission is disabled while Open access is active.",
+  เปิดดูตัวอย่างหน้าเข้าสู่ระบบ: "Open login UI preview",
   "งานที่ Raily ทำบนแดชบอร์ด": "Work Raily did on the dashboard",
 };
 
