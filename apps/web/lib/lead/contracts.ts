@@ -44,6 +44,62 @@ function isSafePublicText(value: string): boolean {
   return !PRIVATE_BUSINESS_TERM_RE.test(trimmed);
 }
 
+const RESIDUAL_HTML_TAG_RE =
+  /<\/?(?:br|b|strong|i|em|u|p|div|span|ul|ol|li|h[1-6])\b[^>]*>/gi;
+const HTML_ENTITY_RE = /&(?:nbsp|amp|lt|gt|quot|apos|#39|#\d{1,7}|#x[0-9a-f]{1,6});/gi;
+
+function decodeHtmlEntity(entity: string): string {
+  const body = entity.slice(1, -1).toLowerCase();
+  switch (body) {
+    case "nbsp":
+      return " ";
+    case "amp":
+      return "&";
+    case "lt":
+      return "<";
+    case "gt":
+      return ">";
+    case "quot":
+      return '"';
+    case "apos":
+    case "#39":
+      return "'";
+    default: {
+      const isHex = body.startsWith("#x");
+      const code = Number.parseInt(body.slice(isHex ? 2 : 1), isHex ? 16 : 10);
+      if (!Number.isSafeInteger(code) || code < 1 || code > 0x10ffff) return entity;
+      try {
+        return String.fromCodePoint(code);
+      } catch {
+        return entity;
+      }
+    }
+  }
+}
+
+/** Decode common HTML entities, strip simple residual tags, and normalize whitespace. */
+export function decodeHtmlText(raw: string): string {
+  if (typeof raw !== "string" || !raw) return "";
+  return raw
+    .replace(RESIDUAL_HTML_TAG_RE, " ")
+    .replace(HTML_ENTITY_RE, (entity) => decodeHtmlEntity(entity))
+    .replace(RESIDUAL_HTML_TAG_RE, " ")
+    .replace(/\u00a0/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/** Decode text and truncate at the last word boundary near the cap, appending an ellipsis. */
+export function cleanTruncate(text: string, maxLen: number): string {
+  const clean = decodeHtmlText(text);
+  const limit = Math.max(1, Math.floor(maxLen));
+  if (clean.length <= limit) return clean;
+  const hardCut = clean.slice(0, limit);
+  const lastSpace = hardCut.lastIndexOf(" ");
+  const cut = lastSpace >= Math.ceil(limit * 0.6) ? hardCut.slice(0, lastSpace) : hardCut;
+  return `${cut.trimEnd()}…`;
+}
+
 /** Validate URLs for Quick Links and public persona fields (http/https, no embedded credentials). */
 export function isSafeQuickLinkUrl(raw: string): boolean {
   if (typeof raw !== "string") return false;

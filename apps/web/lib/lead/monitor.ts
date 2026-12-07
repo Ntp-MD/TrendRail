@@ -1,4 +1,4 @@
-﻿import "server-only";
+import "server-only";
 
 import { callServerLlm } from "@/lib/ai/adapters/server";
 import type { BusinessProfile } from "@/lib/ai/contracts";
@@ -11,6 +11,8 @@ import {
   type BriefSuggestion,
   type BriefTrendPoint,
   buildAuthQuickLink,
+  cleanTruncate,
+  decodeHtmlText,
   type EvidenceGap,
   isBriefSnapshot,
   isSafeQuickLinkUrl,
@@ -44,9 +46,9 @@ export type SuggestedTodoDraft = {
 };
 
 function shortSummary(body: string, fallback: string): string {
-  const clean = body.replace(/\s+/g, " ").trim();
-  if (!clean) return fallback;
-  return clean.length > 180 ? `${clean.slice(0, 177)}...` : clean;
+  const decoded = decodeHtmlText(body);
+  if (!decoded) return cleanTruncate(fallback, 140);
+  return cleanTruncate(decoded, 180);
 }
 
 const providers = { "Google News": collectGnews, YouTube: collectYoutube };
@@ -163,8 +165,8 @@ export async function collectPublicSignalsForPersona(
       const haystack = `${item.title} ${item.body}`.toLowerCase();
       const isCompetitor = competitorNeedles.some((needle) => haystack.includes(needle));
       signals.push({
-        title: item.title.trim().slice(0, 180) || item.url,
-        summary: shortSummary(item.body, item.title.trim().slice(0, 140)),
+        title: cleanTruncate(item.title, 180) || item.url,
+        summary: shortSummary(item.body, item.title),
         url: item.url,
         sourceLabel: item.source === "youtube" ? "YouTube" : "Google News",
         category: isCompetitor ? "competitor" : "market",
@@ -211,11 +213,21 @@ function buildFallbackBrief(
   scanReceipt?: ScanReceipt,
   evidenceGaps: EvidenceGap[] = [],
 ): { snapshot: BriefSnapshot; suggestedTodos: SuggestedTodoDraft[] } {
-  const topComp = signals.find((s) => s.category === "competitor");
-  const topSignal = topComp ?? signals[0];
-  const businessLabel = publicPersona.businessName || publicPersona.products || "ธุรกิจของคุณ";
+  const displaySignals = signals.map((signal) => {
+    const title = cleanTruncate(signal.title, 180) || signal.url;
+    return {
+      ...signal,
+      title,
+      summary: cleanTruncate(signal.summary, 180) || title,
+    };
+  });
+  const topComp = displaySignals.find((s) => s.category === "competitor");
+  const topSignal = topComp ?? displaySignals[0];
+  const businessLabel =
+    decodeHtmlText(publicPersona.businessName || publicPersona.products || "ธุรกิจของคุณ") ||
+    "ธุรกิจของคุณ";
 
-  const newsHighlights: BriefNewsHighlight[] = signals.slice(0, 4).map((s, idx) => ({
+  const newsHighlights: BriefNewsHighlight[] = displaySignals.slice(0, 4).map((s, idx) => ({
     deltaTag: s.deltaTag === "ALREADY_COVERED" ? undefined : s.deltaTag,
     id: `sig-${idx + 1}`,
     title: s.title,
@@ -260,7 +272,7 @@ function buildFallbackBrief(
       suggestedTodos: [],
     };
   }
-  const tiers = signals.map((s) =>
+  const tiers = displaySignals.map((s) =>
     scorePersonaRelevance(s, {
       competitors: publicPersona.competitors,
       watchTopics: publicPersona.watchTopics,
@@ -279,26 +291,28 @@ function buildFallbackBrief(
         sourceLabel: topSignal.sourceLabel,
         sourceUrl: topSignal.url,
         observedAt: topSignal.publishedAt || briefDate,
-        followUpPrompt: `ช่วยวิเคราะห์ผลกระทบต่อ ${businessLabel} จากข่าว "${topSignal.title.slice(0, 60)}"`,
+        followUpPrompt: `ช่วยวิเคราะห์ผลกระทบต่อ ${businessLabel} จากข่าว "${cleanTruncate(topSignal.title, 60)}"`,
       }
     : {
-        headline: `นอกเรดาร์วันนี้: ${topSignal.title.slice(0, 80)}`,
-        summary:
-          `พบ ${signals.length} รายการที่ไม่ตรงกับคำค้นของ${businessLabel}โดยตรง ` +
-          `อาจเป็นมุมที่เรามองข้าม ลองดูว่าหัวข้อไหนควรเพิ่มเข้า watch list ` +
-          `ก่อนตัดสินใจทำอะไรกับมัน — ${topSignal.summary}`.slice(0, 500),
+        headline: `นอกเรดาร์วันนี้: ${cleanTruncate(topSignal.title, 80)}`,
+        summary: cleanTruncate(
+          `พบ ${displaySignals.length} รายการที่ไม่ตรงกับคำค้นของ${businessLabel}โดยตรง ` +
+            `อาจเป็นมุมที่เรามองข้าม ลองดูว่าหัวข้อไหนควรเพิ่มเข้า watch list ` +
+            `ก่อนตัดสินใจทำอะไรกับมัน — ${topSignal.summary}`,
+          500,
+        ),
         signalKind: "trend",
         sourceLabel: topSignal.sourceLabel,
         sourceUrl: topSignal.url,
         observedAt: topSignal.publishedAt || briefDate,
-        followUpPrompt: `เรื่องไหนใน ${signals.length} รายการนอกเรดาร์นี้ควรเพิ่มเข้า watch list ของ${businessLabel}?`,
+        followUpPrompt: `เรื่องไหนใน ${displaySignals.length} รายการนอกเรดาร์นี้ควรเพิ่มเข้า watch list ของ${businessLabel}?`,
       };
 
   const suggestions: BriefSuggestion[] = hasRadarHit
     ? [
         {
           id: "sug-watch-1",
-          title: `เช็กประเด็นเด่น: ${topSignal.title.slice(0, 80)}`,
+          title: `เช็กประเด็นเด่น: ${cleanTruncate(topSignal.title, 80)}`,
           rationale: `พบรายการจาก ${topSignal.sourceLabel} ที่ตรงกับคำค้นของธุรกิจ`,
           horizon: "now",
           relatedUrls: [topSignal.url],
@@ -307,25 +321,25 @@ function buildFallbackBrief(
     : [
         {
           id: "sug-watch-blindspot",
-          title: `ทบทวน ${signals.length} เรื่องนอกเรดาร์ก่อนทิ้ง`,
+          title: `ทบทวน ${displaySignals.length} เรื่องนอกเรดาร์ก่อนทิ้ง`,
           rationale: "ไม่มีรายการตรง persona ชัดเจน อย่าเพิ่งขยับ แค่ดูว่าควรตามหัวข้อไหนต่อ",
           horizon: "watch",
-          relatedUrls: signals.slice(0, 4).map((s) => s.url),
+          relatedUrls: displaySignals.slice(0, 4).map((s) => s.url),
         },
       ];
 
   const suggestedTodos: SuggestedTodoDraft[] = hasRadarHit
     ? [
         {
-          title: `อ่านและสรุปมุมต่อยอดจาก: ${topSignal.title.slice(0, 100)}`,
-          rationale: suggestions[0]!.rationale,
+          title: cleanTruncate(`อ่านและสรุปมุมต่อยอดจาก: ${topSignal.title}`, 240),
+          rationale: cleanTruncate(suggestions[0]!.rationale, 240),
           priority: "high",
           evidenceUrls: [topSignal.url],
         },
       ]
     : [
         {
-          title: `ดูว่าเรื่องนอกเรดาร์ควรเข้า watch list ไหม: ${topSignal.title.slice(0, 80)}`,
+          title: cleanTruncate(`ดูว่าเรื่องนอกเรดาร์ควรเข้า watch list ไหม: ${topSignal.title}`, 240),
           rationale: "เรื่องใหม่อาจสำคัญแต่ยังไม่ตรงคำค้นเดิม",
           priority: "medium",
           evidenceUrls: [topSignal.url],
@@ -339,7 +353,7 @@ function buildFallbackBrief(
       heroHighlight,
       scanReceipt,
       evidenceGaps,
-      trendSeries: buildFallbackTrendSeries(signals, briefDate),
+      trendSeries: buildFallbackTrendSeries(displaySignals, briefDate),
       newsHighlights,
       suggestions,
       generatedAt: new Date().toISOString(),
@@ -447,16 +461,27 @@ export async function synthesizeBriefSnapshot(input: {
       return { ...fallback, usedLlm: false };
     }
     const parsed = JSON.parse(stripJsonFence(llm.text)) as Record<string, unknown>;
+    const rawHero = (parsed.heroHighlight ?? {}) as Partial<BriefSnapshot["heroHighlight"]>;
+    const heroHighlight = {
+      ...rawHero,
+      headline: cleanTruncate(String(rawHero.headline ?? ""), 180),
+      summary: cleanTruncate(String(rawHero.summary ?? ""), 500),
+      followUpPrompt: cleanTruncate(String(rawHero.followUpPrompt ?? ""), 400),
+    } as BriefSnapshot["heroHighlight"];
     const candidate: BriefSnapshot = {
       briefDate,
       origin: input.origin,
-      heroHighlight: parsed.heroHighlight as BriefSnapshot["heroHighlight"],
+      heroHighlight,
       scanReceipt: receipt,
       evidenceGaps,
       trendSeries: fallback.snapshot.trendSeries,
       newsHighlights: fallback.snapshot.newsHighlights,
       suggestions: Array.isArray(parsed.suggestions)
-        ? (parsed.suggestions as BriefSuggestion[]).slice(0, 4)
+        ? (parsed.suggestions as BriefSuggestion[]).slice(0, 4).map((suggestion) => ({
+            ...suggestion,
+            title: cleanTruncate(String(suggestion?.title ?? ""), 240),
+            rationale: cleanTruncate(String(suggestion?.rationale ?? ""), 500),
+          }))
         : fallback.snapshot.suggestions,
       generatedAt: new Date().toISOString(),
     };
@@ -479,9 +504,12 @@ export async function synthesizeBriefSnapshot(input: {
           .slice(0, 3)
           .map((t) => {
             if (!hasCitations(t.evidenceUrls)) throw new Error("Missing task evidence");
+            const title = cleanTruncate(String(t.title), 240);
+            if (!title) throw new Error("Missing task title");
             return {
-              title: String(t.title).trim().slice(0, 240),
-              rationale: typeof t.rationale === "string" ? t.rationale.trim().slice(0, 500) : "",
+              title,
+              rationale:
+                typeof t.rationale === "string" ? cleanTruncate(t.rationale, 500) : "",
               priority: (["high", "medium", "low"].includes(String(t.priority))
                 ? String(t.priority)
                 : "medium") as TodoPriority,
@@ -535,12 +563,12 @@ export function suggestAuthQuickLinksForContext(input: {
   for (const [pattern, kind] of CHANNEL_TRIGGERS) {
     if (pattern.test(message)) kinds.add(kind);
   }
-  for (const saved of input.authChannels ?? []) {
-    if (saved?.kind) kinds.add(saved.kind);
-  }
   if (input.uncertain && kinds.size === 0) {
     kinds.add("meta_ads");
     kinds.add("tiktok_ads");
+    for (const saved of input.authChannels ?? []) {
+      if (saved?.kind) kinds.add(saved.kind);
+    }
   }
 
   const cards: RailQuickLinkCard[] = [];

@@ -84,6 +84,28 @@ function extractWriteEnvelope(text: string): string | null {
   return match?.[1]?.trim() || null;
 }
 
+/** Deterministic, language-matched summary when the wall-clock budget leaves no Round 2. */
+function summarizeCompletedToolRuns(
+  toolRuns: RailPlatformToolRun[],
+  lang: PlatformToolContext["lang"],
+): string {
+  const isEn = lang === "en";
+  if (toolRuns.length === 0) {
+    return isEn
+      ? "The time budget ran out before a final answer was ready. Please try again."
+      : "หมดเวลาก่อนจะสรุปคำตอบ กรุณาลองอีกครั้ง";
+  }
+  const lines = toolRuns.map((run) => {
+    const title = (isEn ? run.titleEn : run.titleTh) || run.tool;
+    const summary = (isEn ? run.summaryEn : run.summaryTh) || "";
+    const status = run.ok ? (isEn ? "done" : "สำเร็จ") : (isEn ? "failed" : "ไม่สำเร็จ");
+    return `- ${title}: ${status}${summary ? ` — ${summary}` : ""}`;
+  });
+  return isEn
+    ? `The time budget ran out before the final answer. Completed tool runs:\n${lines.join("\n")}`
+    : `หมดเวลาก่อนสร้างคำตอบสุดท้าย ผลจากเครื่องมือที่ทำเสร็จแล้ว:\n${lines.join("\n")}`;
+}
+
 /**
  * Multi-step Jarvis tool loop over the provider-agnostic streaming LLM adapter.
  * Round 1 buffers when tools are enabled so raw <raily-tool> tags never reach the UI.
@@ -99,6 +121,7 @@ export async function runJarvisTurn(input: {
   temperature?: number;
   maxOutputTokens?: number;
   timeoutMs?: number;
+  totalBudgetMs?: number;
   reasoningEffort?: "low" | "medium" | "high";
   signal?: AbortSignal;
   onDelta?: (text: string) => void;
@@ -108,11 +131,12 @@ export async function runJarvisTurn(input: {
   const maxRounds = Math.max(1, Math.min(2, input.maxRounds ?? 2));
   const toolRuns: RailPlatformToolRun[] = [];
   const effectsSet = new Set<string>();
+  const deadline = Date.now() + (input.totalBudgetMs ?? 44_000);
 
   const r1 = await input.callModelStream(input.messages, {
     temperature: input.temperature ?? 0.55,
     maxOutputTokens: input.maxOutputTokens ?? 1400,
-    timeoutMs: input.timeoutMs ?? 35_000,
+    timeoutMs: Math.max(4_000, Math.min(input.timeoutMs ?? 24_000, deadline - Date.now())),
     reasoningEffort: input.reasoningEffort,
     signal: input.signal,
     onDelta: input.enableTools ? undefined : input.onDelta,
@@ -153,6 +177,20 @@ export async function runJarvisTurn(input: {
     }),
   );
 
+  const remaining = deadline - Date.now();
+  if (remaining < 5_000) {
+    const text = summarizeCompletedToolRuns(toolRuns, input.toolContext.lang);
+    if (text) input.onDelta?.(text);
+    return {
+      ok: true,
+      text,
+      toolRuns,
+      dashboardEffects: [...effectsSet],
+      rawWriteEnvelope,
+      usage: r1.usage,
+    };
+  }
+
   const serializedResults = JSON.stringify(round1Outputs).slice(0, 6000);
   const round2Messages: ServerLlmChatMessage[] = [
     ...input.messages,
@@ -166,7 +204,7 @@ export async function runJarvisTurn(input: {
   const r2 = await input.callModelStream(round2Messages, {
     temperature: input.temperature ?? 0.5,
     maxOutputTokens: input.maxOutputTokens ?? 1400,
-    timeoutMs: input.timeoutMs ?? 35_000,
+    timeoutMs: Math.min(input.timeoutMs ?? 20_000, remaining),
     reasoningEffort: input.reasoningEffort,
     signal: input.signal,
   });
