@@ -1,12 +1,32 @@
 import Link from "next/link";
 
 import { BrandLogo } from "@/components/brand-logo";
+import { getLang } from "@/lib/i18n-server";
 
-export const metadata = {
-  title: "Page not found · TrendRail",
-};
+export async function generateMetadata() {
+  const lang = await getLang();
+  return {
+    title: lang === "th" ? "ไม่พบหน้านี้ · TrendRail" : "Page not found · TrendRail",
+  };
+}
 
-export default function NotFound() {
+export default async function NotFound() {
+  const lang = await getLang();
+  const copy =
+    lang === "th"
+      ? {
+          title: "ไม่พบหน้านี้",
+          body: "ลิงก์นี้อาจเก่าหรือพิมพ์ผิด เปิดแดชบอร์ด หรือกลับไปที่หน้าแรกของเว็บไซต์",
+          primary: "เปิดแดชบอร์ด",
+          secondary: "ดูรายการทั้งหมด",
+        }
+      : {
+          title: "This page doesn't exist",
+          body: "The link may be old or mistyped. Open the dashboard, or head back to the public home page.",
+          primary: "Open dashboard",
+          secondary: "View all items",
+        };
+
   return (
     <main className="notice-shell route-not-found">
       <Link className="notice-brand" href="/">
@@ -31,18 +51,16 @@ export default function NotFound() {
             </svg>
           </span>
           <h1 className="notice-title" id="not-found-title">
-            This page doesn&rsquo;t exist
+            {copy.title}
           </h1>
         </header>
-        <p className="notice-copy">
-          The link may be old or mistyped. Open the dashboard, or head back to the public home page.
-        </p>
+        <p className="notice-copy">{copy.body}</p>
         <div className="notice-actions">
           <Link className="btn btn-primary" href="/live">
-            Open dashboard
+            {copy.primary}
           </Link>
-          <Link className="btn btn-ghost" href="/">
-            Back to home
+          <Link className="btn btn-ghost" href="/live/items">
+            {copy.secondary}
           </Link>
         </div>
       </section>
