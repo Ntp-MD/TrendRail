@@ -13,7 +13,8 @@ function signature(payload: string, question: string, scope: RailSession, key: s
 }
 
 export function createRailSearchApproval(
-  getSigningKey = () => process.env.SUPABASE_SERVICE_ROLE_KEY,
+  getSigningKey = () =>
+    process.env.RAIL_APPROVAL_SECRET?.trim() || process.env.SUPABASE_SERVICE_ROLE_KEY,
   now = Date.now,
 ) {
   return {
@@ -28,7 +29,9 @@ export function createRailSearchApproval(
     verify(ticket: string | undefined, question: string, scope: RailSession): string | null {
       const key = getSigningKey();
       if (!ticket || !key || !scope.accountId || !scope.workspaceId || !scope.role) return null;
-      const [payload, encodedSignature] = ticket.split(".");
+      const parts = ticket.split(".");
+      if (parts.length !== 2 || !parts[0] || !parts[1]) return null;
+      const [payload, encodedSignature] = parts;
       const supplied = Buffer.from(encodedSignature, "base64url");
       const expected = signature(payload, question, scope, key);
       if (

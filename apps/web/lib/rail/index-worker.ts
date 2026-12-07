@@ -114,11 +114,16 @@ function productionStore(): RailIndexStore {
       const payload = sourceFromPayload(event);
       if (payload) return payload;
       if (event.sourceType === "items") {
-        let query = db.from(itemsTable()).select("*").eq("id", event.sourceId);
+        let query = db
+          .from(itemsTable())
+          .select(
+            "id, workspace_id, title, keyword, body, author, url, published, source, deleted_at",
+          )
+          .eq("id", event.sourceId);
         if (event.workspaceId) query = query.eq("workspace_id", event.workspaceId);
         const { data, error } = await query.maybeSingle();
         if (error) throw new Error("rail item read failed");
-        if (!data) return null;
+        if (!data || data.deleted_at != null) return null;
         return {
           id: data.id,
           workspaceId: data.workspace_id ?? event.workspaceId,
@@ -163,7 +168,11 @@ function productionStore(): RailIndexStore {
       const { error } = await db.from("rail_knowledge_documents").upsert(row, { onConflict: "id" });
       if (error) throw new Error("rail knowledge upsert failed");
       if (changed) {
-        await db.from("rail_knowledge_chunks").delete().eq("document_id", id);
+        const { error: chunkDeleteError } = await db
+          .from("rail_knowledge_chunks")
+          .delete()
+          .eq("document_id", id);
+        if (chunkDeleteError) throw new Error("rail chunk delete failed");
         const { error: chunkError } = await db.from("rail_knowledge_chunks").insert(
           chunks.map((chunk) => ({
             document_id: id,
@@ -173,7 +182,20 @@ function productionStore(): RailIndexStore {
             content: chunk.text,
           })),
         );
-        if (chunkError) throw new Error("rail chunk insert failed");
+        if (chunkError) {
+          const { error: resetError } = await db
+            .from("rail_knowledge_documents")
+            .update({ content_hash: null })
+            .eq("id", id);
+          if (resetError) {
+            const { error: purgeError } = await db
+              .from("rail_knowledge_documents")
+              .delete()
+              .eq("id", id);
+            if (purgeError) throw new Error("rail knowledge reset failed");
+          }
+          throw new Error("rail chunk insert failed");
+        }
       }
       let older = db
         .from("rail_knowledge_documents")
@@ -184,7 +206,8 @@ function productionStore(): RailIndexStore {
       older = document.workspaceId
         ? older.eq("workspace_id", document.workspaceId)
         : older.is("workspace_id", null);
-      await older;
+      const { error: olderError } = await older;
+      if (olderError) throw new Error("rail older knowledge delete failed");
       return { id, changed };
     },
     async deleteKnowledge(filter) {
@@ -203,19 +226,21 @@ function productionStore(): RailIndexStore {
       if (error) throw new Error("rail knowledge delete failed");
     },
     async markDone(id) {
-      await db
+      const { error } = await db
         .from("rail_index_outbox")
         .update({ status: "done", processed_at: new Date().toISOString(), last_error: null })
         .eq("id", id);
+      if (error) throw new Error("rail outbox mark done failed");
     },
     async markFailed(id, message) {
-      const { data } = await db
+      const { data, error: readError } = await db
         .from("rail_index_outbox")
         .select("attempts")
         .eq("id", id)
         .maybeSingle();
+      if (readError) throw new Error("rail outbox read failed");
       const attempts = Number((data as { attempts?: number } | null)?.attempts ?? 0) + 1;
-      await db
+      const { error } = await db
         .from("rail_index_outbox")
         .update({
           status: attempts >= 3 ? "failed" : "pending",
@@ -227,6 +252,7 @@ function productionStore(): RailIndexStore {
           last_error: message.slice(0, 500),
         })
         .eq("id", id);
+      if (error) throw new Error("rail outbox mark failed");
     },
   };
 }
