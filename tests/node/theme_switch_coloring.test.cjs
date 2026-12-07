@@ -90,6 +90,9 @@ const TEXT_PAIRS = [
   ["--danger", "--danger-tint"],
   ["--warning", "--warning-tint"],
   ["--info", "--info-tint"],
+  ["--on-brand", "--brand"],
+  ["--brand-ink", "--brand-tint"],
+  ["--brand-ink", "--surface"],
 ];
 
 const CONTROL_PAIRS = [
@@ -129,6 +132,54 @@ test("globals.css scopes theme selectors to @layer base and maps the dark varian
     /\[data-theme="dark"\]/,
     "@custom-variant dark must match [data-theme=\"dark\"]",
   );
+});
+
+test("variables.css and globals.css keep Light and Dark token parity", () => {
+  const variables = readCss("variables.css");
+  const globals = readWeb("app/globals.css");
+  const base = cssBlock(globals, "@layer base");
+  const mappings = [
+    ["--brand", "--primary"],
+    ["--on-brand", "--primary-foreground"],
+    ["--surface", "--card"],
+    ["--popover", "--popover"],
+    ["--shell", "--sidebar"],
+    ["--ink", "--foreground"],
+  ];
+  const expectedBrand = { Light: "#1e3a5f", Dark: "#7eb0ec" };
+
+  for (const [scheme, variablesTokens, globalsTokens] of [
+    [
+      "Light",
+      declarations(cssBlock(variables, ":root")),
+      declarations(cssBlock(base, ":root")),
+    ],
+    [
+      "Dark",
+      declarations(cssBlock(variables, ':root[data-theme="dark"]')),
+      declarations(cssBlock(base, '.dark, :root[data-theme="dark"]')),
+    ],
+  ]) {
+    for (const [cssToken, uiToken] of mappings) {
+      const cssValue = token(variablesTokens, cssToken, `${scheme} variables.css`).toLowerCase();
+      const uiValue = token(globalsTokens, uiToken, `${scheme} globals.css`).toLowerCase();
+      assert.equal(
+        uiValue,
+        cssValue,
+        `${scheme} globals.css ${uiToken} must match variables.css ${cssToken} (${cssValue})`,
+      );
+    }
+    assert.equal(
+      token(variablesTokens, "--brand", `${scheme} variables.css`).toLowerCase(),
+      expectedBrand[scheme],
+      `${scheme} --brand must be ${expectedBrand[scheme].toUpperCase()}`,
+    );
+    assert.equal(
+      token(globalsTokens, "--primary", `${scheme} globals.css`).toLowerCase(),
+      expectedBrand[scheme],
+      `${scheme} --primary must be ${expectedBrand[scheme].toUpperCase()}`,
+    );
+  }
 });
 
 test("variables.css drops retired aliases and keeps WCAG text/control contrast", () => {
