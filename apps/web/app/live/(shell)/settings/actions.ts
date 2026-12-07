@@ -169,12 +169,31 @@ export async function pruneOld(form: FormData): Promise<void> {
   revalidatePath("/live/settings");
 }
 
+const IMPORT_MAX_BYTES = 5 * 1024 * 1024;
+const IMPORT_MAX_ROWS = 5_000;
+const IMPORT_BATCH_SIZE = 200;
+
+function httpUrl(value: string | null | undefined): string | null {
+  if (!value) return null;
+  try {
+    const parsed = new URL(value);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return null;
+    return value;
+  } catch {
+    return null;
+  }
+}
+
 export async function importItems(form: FormData): Promise<void> {
   assertWritable();
   await requireWorkspacePermission("items.manage");
   const scope = await writeScope();
   const file = form.get("file");
   if (!(file instanceof File) || !file.size) return;
+  if (file.size > IMPORT_MAX_BYTES) throw new Error("file too large (5 MB max)");
+
+  const workspaceId = scope.workspaceId;
+  if (!workspaceId) throw new Error("workspace required for item import");
 
   const parsed = JSON.parse(await file.text()) as { format?: string; items?: ImportItem[] };
   if (parsed.format && parsed.format !== "social-tracker.items")
@@ -182,33 +201,44 @@ export async function importItems(form: FormData): Promise<void> {
   const incoming = Array.isArray(parsed.items) ? parsed.items : [];
   const rows = incoming
     .filter((item) => item.keyword && item.url && item.title)
-    .map((item) => ({
-      user_id: scope.ownerId,
-      ...(scope.workspaceId ? { workspace_id: scope.workspaceId } : {}),
-      keyword: item.keyword,
-      source: item.source || "youtube",
-      url: item.url,
-      canonical_url: item.canonical_url || item.url,
-      title: item.title,
-      body: item.body ?? "",
-      author: item.author ?? "",
-      channel_url: item.channel_url ?? "",
-      score: Number(item.score) || 0,
-      metric: item.metric || "none",
-      views: item.views ?? null,
-      published: item.published || null,
-      asset_path: item.asset || null,
-    }));
+    .flatMap((item) => {
+      const url = httpUrl(item.url);
+      if (!url) return [];
+      const canonicalUrl = item.canonical_url ? httpUrl(item.canonical_url) : url;
+      if (!canonicalUrl) return [];
+      return [
+        {
+          user_id: scope.ownerId,
+          workspace_id: workspaceId,
+          keyword: item.keyword,
+          source: item.source || "youtube",
+          url,
+          canonical_url: canonicalUrl,
+          title: item.title,
+          body: item.body ?? "",
+          author: item.author ?? "",
+          channel_url: httpUrl(item.channel_url) ?? "",
+          score: Number(item.score) || 0,
+          metric:
+            item.metric && ["views", "plays", "likes"].includes(item.metric) ? item.metric : null,
+          views: item.views ?? null,
+          published: item.published || null,
+          asset_path: item.asset || null,
+        },
+      ];
+    })
+    .slice(0, IMPORT_MAX_ROWS);
 
   if (!rows.length) return;
-  const { error } = await supabaseAdmin()
-    .from("items")
-    .upsert(rows, {
-      onConflict: scope.workspaceId
-        ? "workspace_id,keyword,canonical_url"
-        : "user_id,keyword,canonical_url",
-    });
-  if (error) throw new Error(error.message);
+  const supabase = supabaseAdmin();
+  for (let start = 0; start < rows.length; start += IMPORT_BATCH_SIZE) {
+    const { error } = await supabase
+      .from("items")
+      .upsert(rows.slice(start, start + IMPORT_BATCH_SIZE), {
+        onConflict: "workspace_id,keyword_key,canonical_url",
+      });
+    if (error) throw new Error(error.message);
+  }
   await flashToast("Items imported");
   revalidatePath("/live");
   revalidatePath("/live/items");
