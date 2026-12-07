@@ -85,12 +85,12 @@ def run(
     _utf8_stdio()
     connector = get_connector(connector_id)
     if not connector.enabled:
-        raise SystemExit(f"connector disabled: {connector_id}")
+        raise RuntimeError(f"connector disabled: {connector_id}")
     adapter = ADAPTERS.get(connector.connector_id)
     if adapter is None:
-        raise SystemExit(f"no adapter for connector: {connector_id}")
+        raise RuntimeError(f"no adapter for connector: {connector_id}")
     if not connector.dry_run:
-        raise SystemExit(f"connector is not in dry-run mode: {connector_id}")
+        raise RuntimeError(f"connector is not in dry-run mode: {connector_id}")
 
     save_accepted = None
     if write:
@@ -98,7 +98,7 @@ def run(
         from .store import writes_enabled
 
         if not writes_enabled():
-            raise SystemExit("collector writes disabled (set COLLECTOR_WRITE_ENABLED=1)")
+            raise RuntimeError("collector writes disabled (set COLLECTOR_WRITE_ENABLED=1)")
         save_accepted = save
 
     projection_keyword = item_keyword or keyword
