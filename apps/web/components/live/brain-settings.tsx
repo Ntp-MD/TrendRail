@@ -5,6 +5,7 @@ import { SubmitButton } from "@/components/submit-button";
 import { clearBrowserApiKey, readBrainConfig } from "@/lib/ai/browser-storage";
 import type { CompetitorRecord } from "@/lib/ai/contracts";
 import type { QuotaStatus } from "@/lib/ai/quota";
+import { ConfirmForm } from "./confirm-form";
 import { RailMemorySettings } from "./rail-memory-settings";
 
 type ActionFn = (formData: FormData) => Promise<void>;
@@ -193,7 +194,16 @@ export function BrainSettings({
                         {comp.confirmed ? t("ตั้งเป็นรอยืนยัน", "Unconfirm") : t("ยืนยันคู่แข่ง", "Confirm")}
                       </SubmitButton>
                     </form>
-                    <form action={preview ? undefined : deleteCompetitorAction}>
+                    <ConfirmForm
+                      action={deleteCompetitorAction}
+                      title={t("ลบคู่แข่ง", "Remove competitor")}
+                      message={t(
+                        "รายชื่อคู่แข่งนี้จะถูกลบออกจากพื้นที่ทำงานอย่างถาวรและกู้คืนไม่ได้",
+                        "This competitor will be permanently removed from the workspace and cannot be restored.",
+                      )}
+                      confirmLabel={t("ลบ", "Remove")}
+                      workingTitle={t("กำลังลบ…", "Removing…")}
+                    >
                       <input type="hidden" name="id" value={comp.id} />
                       <SubmitButton
                         disabled={preview}
@@ -202,7 +212,7 @@ export function BrainSettings({
                       >
                         {t("ลบ", "Remove")}
                       </SubmitButton>
-                    </form>
+                    </ConfirmForm>
                   </div>
                 ) : null}
               </li>

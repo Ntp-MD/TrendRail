@@ -2,14 +2,16 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { type ComponentProps, useEffect, useRef, useState } from "react";
 import { useLang, useT } from "@/components/i18n/language-provider";
 import { resolveSettingsSection } from "@/lib/settings-section";
 import { QueueBadge, useShowMonitor } from "./queue-activity";
 import { SettingsLinks } from "./settings-links";
 import { useDashboardPath } from "./use-dashboard-path";
+import { WorkspaceSwitcher } from "./workspace-switcher";
 
 type NavItem = { href: string; label: string };
+type WorkspaceSwitcherProps = ComponentProps<typeof WorkspaceSwitcher>;
 
 const OVERVIEW: NavItem = { href: "/live", label: "ภาพรวม" };
 const RESEARCH: NavItem[] = [
@@ -48,11 +50,13 @@ export function MobileNav({
   collectionEntry = "sources",
   showMonitor: showMonitorProp = false,
   canViewQueue,
+  workspaceSwitcher,
 }: {
   writable?: boolean;
   collectionEntry?: "profiles" | "sources";
   showMonitor?: boolean;
   canViewQueue?: boolean;
+  workspaceSwitcher?: WorkspaceSwitcherProps;
 }) {
   const contextShowMonitor = useShowMonitor();
   const showMonitor = showMonitorProp || contextShowMonitor;
@@ -222,7 +226,15 @@ export function MobileNav({
             tabIndex={-1}
             onClick={() => close(true)}
           />
-          <div className="mobile-nav-drawer" id={DRAWER_ID} ref={drawerRef} tabIndex={-1}>
+          <div
+            className="mobile-nav-drawer"
+            id={DRAWER_ID}
+            ref={drawerRef}
+            tabIndex={-1}
+            role="dialog"
+            aria-modal="true"
+            aria-label={t("เมนูหลัก")}
+          >
             {settingsOpen && writable ? (
               <div className="mobile-nav-subview" id="mobile-settings-links">
                 <div className="mobile-nav-subview-head">
@@ -254,6 +266,7 @@ export function MobileNav({
             ) : (
               <>
                 <div className="mobile-nav-scroll">
+                  {workspaceSwitcher ? <WorkspaceSwitcher {...workspaceSwitcher} /> : null}
                   <Link
                     href={withScope(OVERVIEW.href)}
                     className={path === "/live" ? "active" : undefined}
@@ -317,6 +330,9 @@ export function MobileNav({
                       </div>
                     </>
                   ) : null}
+                  <Link href="/privacy" onClick={() => close(false)}>
+                    {lang === "th" ? "ความเป็นส่วนตัว" : "Privacy"}
+                  </Link>
                 </div>
                 {writable ? (
                   <div className="mobile-nav-settings-footer">
