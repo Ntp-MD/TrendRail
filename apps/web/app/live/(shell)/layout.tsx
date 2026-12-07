@@ -39,37 +39,55 @@ export default async function LiveLayout({ children }: { children: ReactNode }) 
   const writable = isWritable();
   const showManagementLinks = writable;
 
-  let accountName = "";
-  let accountEmail = "";
-  let accountId: string | null = null;
-  if (variant === "prod") {
-    // Shared per-request verified user (same read as workspace context and Settings).
-    const user = await getVerifiedUser();
-    accountName = user.name || "Account";
-    accountEmail = user.email;
-    accountId = user.id;
-  }
-
   // Workspace context gates every scoped read, so it must finish before protected HTML.
   // Toast is unscoped UI state and reads alongside it. The optional shell reads share this
   // one batch: streaming them into the topbar after first paint re-wrapped its action row on
   // phones and pushed the page down (layout shift), so the shell renders complete instead.
+  // The verified user is the same per-request read used by workspace context and Settings.
   const countsPromise = getCounts().catch(() => ZERO_COUNTS);
-  const [toast, workspaceContext, counts, latestAt, usage, startProgress, lang] = await Promise.all(
-    [
-      readToast(),
-      getWorkspaceContext(),
-      countsPromise,
-      latestItemAt().catch(() => null),
-      getWorkspaceUsage().catch(() => null),
-      countsPromise.then((value) => getStartProgress(value.items > 0)),
-      getLang(),
-    ],
-  );
+  const [
+    toast,
+    workspaceContext,
+    counts,
+    latestAt,
+    usage,
+    startProgress,
+    lang,
+    user,
+    cookieStore,
+  ] = await Promise.all([
+    readToast(),
+    getWorkspaceContext(),
+    countsPromise,
+    latestItemAt().catch(() => null),
+    getWorkspaceUsage().catch(() => null),
+    countsPromise.then((value) => getStartProgress(value.items > 0)),
+    getLang(),
+    variant === "prod" ? getVerifiedUser() : Promise.resolve(null),
+    cookies(),
+  ]);
+
+  let accountName = "";
+  let accountEmail = "";
+  let accountId: string | null = null;
+  if (user) {
+    accountName = user.name || "Account";
+    accountEmail = user.email;
+    accountId = user.id;
+  }
   const workspaceSlots = workspaceSlotState({
     owned: workspaceContext.memberships.filter((membership) => membership.isOwner).length,
     shared: workspaceContext.memberships.filter((membership) => !membership.isOwner).length,
   });
+  const workspaceSwitcher =
+    workspaceContext.enabled && workspaceContext.workspace
+      ? {
+          memberships: workspaceContext.memberships,
+          activeId: workspaceContext.workspace.workspaceId,
+          canCreate: workspaceSlots.canCreateOwned,
+          summary: workspaceSlots.summary,
+        }
+      : undefined;
   // Collection starts at Profiles for accounts that can manage sources or run collects.
   const collectionPermissions = workspaceContext.workspace?.permissions ?? [];
   const collectionEntry: "profiles" | "sources" =
@@ -107,6 +125,7 @@ export default async function LiveLayout({ children }: { children: ReactNode }) 
                 writable={showManagementLinks}
                 collectionEntry={collectionEntry}
                 canViewQueue={canViewQueue}
+                workspaceSwitcher={workspaceSwitcher}
               />
               <Suspense fallback={<span className="topbar-crumb">TrendRail</span>}>
                 <TopbarBreadcrumb />
@@ -119,14 +138,7 @@ export default async function LiveLayout({ children }: { children: ReactNode }) 
             </div>
             <div className="top-actions">
               <WorkspaceSearch lang={lang} />
-              {workspaceContext.enabled && workspaceContext.workspace ? (
-                <WorkspaceSwitcher
-                  memberships={workspaceContext.memberships}
-                  activeId={workspaceContext.workspace.workspaceId}
-                  canCreate={workspaceSlots.canCreateOwned}
-                  summary={workspaceSlots.summary}
-                />
-              ) : null}
+              {workspaceSwitcher ? <WorkspaceSwitcher {...workspaceSwitcher} /> : null}
               {workspaceContext.enabled && !workspaceContext.workspace ? (
                 <span
                   className="workspace-status"
@@ -137,7 +149,7 @@ export default async function LiveLayout({ children }: { children: ReactNode }) 
               ) : null}
               <GetStartedButton progress={startProgress} />
               <LanguageToggle />
-              <ThemeToggle initiallyDark={(await cookies()).get(THEME_COOKIE)?.value === "dark"} />
+              <ThemeToggle initiallyDark={cookieStore.get(THEME_COOKIE)?.value === "dark"} />
               {!isOpenAccess() && (
                 <UserMenu
                   mode={variant === "prod" ? "prod" : "public"}
