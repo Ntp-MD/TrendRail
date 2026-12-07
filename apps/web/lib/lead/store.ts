@@ -209,12 +209,22 @@ export async function createWorkspaceTodo(input: {
   const query = idempotencyKey
     ? supabaseAdmin()
         .from("workspace_todos")
-        .upsert(row, { onConflict: "workspace_id,idempotency_key" })
+        .upsert(row, { onConflict: "workspace_id,idempotency_key", ignoreDuplicates: true })
     : supabaseAdmin().from("workspace_todos").insert(row);
 
   const { data, error } = await query.select("*").maybeSingle();
   if (error) throw new Error(`todo write: ${error.message}`);
-  return data ? mapTodoRow(data as Record<string, unknown>) : null;
+  if (data) return mapTodoRow(data as Record<string, unknown>);
+  if (!idempotencyKey) return null;
+
+  const { data: existing, error: readErr } = await supabaseAdmin()
+    .from("workspace_todos")
+    .select("*")
+    .eq("workspace_id", scope.workspaceId)
+    .eq("idempotency_key", idempotencyKey)
+    .maybeSingle();
+  if (readErr) throw new Error(`todo read: ${readErr.message}`);
+  return existing ? mapTodoRow(existing as Record<string, unknown>) : null;
 }
 
 /** Update status and optional feedback note for a workspace To-do item. */
@@ -275,7 +285,7 @@ export async function readRailConversationHistory(limit = 40): Promise<RailConve
       .eq("conversation_id", convRow.id)
       .eq("workspace_id", workspaceId)
       .eq("account_id", accountId)
-      .order("created_at", { ascending: true })
+      .order("created_at", { ascending: false })
       .limit(Math.min(100, Math.max(1, limit)));
     if (msgErr || !rows) {
       return {
@@ -286,16 +296,20 @@ export async function readRailConversationHistory(limit = 40): Promise<RailConve
       };
     }
 
-    const messages: PersistedRailMessage[] = (rows as Record<string, unknown>[]).map((r) => ({
-      id: String(r.id),
-      role: r.role === "assistant" ? "assistant" : "user",
-      content: String(r.content ?? ""),
-      payload:
-        r.payload && typeof r.payload === "object"
-          ? (r.payload as PersistedRailMessage["payload"])
-          : {},
-      createdAt: String(r.created_at ?? ""),
-    }));
+    const messages: PersistedRailMessage[] = (rows as Record<string, unknown>[])
+      .map(
+        (r): PersistedRailMessage => ({
+          id: String(r.id),
+          role: r.role === "assistant" ? "assistant" : "user",
+          content: String(r.content ?? ""),
+          payload:
+            r.payload && typeof r.payload === "object"
+              ? (r.payload as PersistedRailMessage["payload"])
+              : {},
+          createdAt: String(r.created_at ?? ""),
+        }),
+      )
+      .reverse();
 
     const latestLinks = [...messages]
       .reverse()
@@ -429,8 +443,11 @@ export async function touchWorkspaceActivity(workspaceId?: string): Promise<void
   try {
     const targetWs = workspaceId?.trim() || (await activeWorkspaceId());
     if (!targetWs) return;
-    await supabaseAdmin().rpc("touch_workspace_activity", { p_workspace: targetWs });
-  } catch {
-    // Non-fatal until migration is applied.
+    const { error } = await supabaseAdmin().rpc("touch_workspace_activity", {
+      p_workspace: targetWs,
+    });
+    if (error) console.error("[lead] touchWorkspaceActivity failed", error.message);
+  } catch (error) {
+    console.error("[lead] touchWorkspaceActivity failed", error);
   }
 }
