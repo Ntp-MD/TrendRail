@@ -23,24 +23,19 @@ export async function GET() {
         },
       );
     }
-    const [active, archived, trash] = await Promise.all([
-      countItems("active"),
-      countItems("archived"),
-      countItems("trash"),
-    ]);
-
-    let worker: { lastSeen: string | null; stale: boolean } | null = null;
-    let workers: Awaited<ReturnType<typeof deriveQueueHealth>>["workers"] = [];
-    let progress: Awaited<ReturnType<typeof getWorkerProgress>> = {
+    const defaultProgress: Awaited<ReturnType<typeof getWorkerProgress>> = {
       lastJobId: null,
       lastJobKind: null,
       lastJobAt: null,
       lastJobStatus: null,
     };
-    const [{ data, error }, jobProgress] = await Promise.all([
+    const [active, archived, trash, { data, error }, jobProgress] = await Promise.all([
+      countItems("active"),
+      countItems("archived"),
+      countItems("trash"),
       supabaseAdmin().from("worker_status").select("id,last_seen,note"),
       // Progress needs a workspace context; health must still answer when it is absent.
-      getWorkerProgress().catch(() => progress),
+      getWorkerProgress().catch(() => defaultProgress),
     ]);
     if (error) throw new Error(`worker_status: ${error.message}`);
     const rows = (data ?? []) as Array<{
@@ -49,20 +44,23 @@ export async function GET() {
       note?: string | null;
     }>;
     const health = deriveQueueHealth(rows, jobProgress, Date.now());
-    worker = {
+    const worker = {
       lastSeen: health.lastSeen,
       stale: !health.lastSeen || Date.now() - Date.parse(health.lastSeen) > WORKER_STALE_MS,
     };
-    workers = health.workers;
-    progress = health.progress;
 
     return Response.json(
-      { ok: true, items: { active, archived, trash }, worker, workers, progress },
+      {
+        ok: true,
+        items: { active, archived, trash },
+        worker,
+        workers: health.workers,
+        progress: health.progress,
+      },
       {
         headers: {
           "x-request-id": requestId,
-          // The scheduled health check and dashboards can share a short cache.
-          "Cache-Control": "public, s-maxage=30, stale-while-revalidate=60",
+          "Cache-Control": "private, no-store",
         },
       },
     );

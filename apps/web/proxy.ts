@@ -52,8 +52,16 @@ function clearAuthCookies(request: NextRequest, response: NextResponse): void {
     }
   }
 }
+const REQUEST_ID_PATTERN = /^[A-Za-z0-9._-]{8,64}$/;
+
+/** Echo a trusted caller id only when it is header-safe; otherwise mint a fresh UUID. */
+function requestIdFor(request: NextRequest): string {
+  const incoming = request.headers.get("x-request-id");
+  return incoming && REQUEST_ID_PATTERN.test(incoming) ? incoming : crypto.randomUUID();
+}
+
 export async function proxy(request: NextRequest) {
-  const requestId = request.headers.get("x-request-id") ?? crypto.randomUUID();
+  const requestId = requestIdFor(request);
   const started = Date.now();
   try {
     const response = await handleRequest(request, requestId);
@@ -164,7 +172,8 @@ async function handleRequest(request: NextRequest, requestId: string) {
     (pathname === "/api/overview/competitor-url/daily" ||
       pathname === "/api/overview/competitor-url/daily/retry" ||
       pathname === "/api/cron/daily-monitor/collect" ||
-      pathname === "/api/cron/daily-monitor/brief")
+      pathname === "/api/cron/daily-monitor/brief" ||
+      pathname === "/api/rail/index")
   )
     return NextResponse.next();
 

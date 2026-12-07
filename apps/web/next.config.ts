@@ -3,6 +3,7 @@ import type { NextConfig } from "next";
 const devMode = process.env.NODE_ENV === "development" ? process.env.TRENDRAIL_DEV_MODE : "";
 
 const nextConfig: NextConfig = {
+  poweredByHeader: false,
   devIndicators: false,
   distDir: devMode === "prod" ? ".next-local-prod" : ".next",
   reactStrictMode: true,
@@ -10,6 +11,30 @@ const nextConfig: NextConfig = {
   // Sandboxed runners cannot spawn the TypeScript CLI; type-check through worker threads.
   experimental: { useTypeScriptCli: false, workerThreads: true },
   allowedDevOrigins: ["127.0.0.1"],
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          {
+            key: "Strict-Transport-Security",
+            value: "max-age=63072000; includeSubDomains; preload",
+          },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "X-Frame-Options", value: "DENY" },
+          { key: "Referrer-Policy", value: "no-referrer" },
+          {
+            key: "Permissions-Policy",
+            value: "camera=(), microphone=(), geolocation=()",
+          },
+          {
+            key: "Content-Security-Policy",
+            value: "frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
+          },
+        ],
+      },
+    ];
+  },
   async redirects() {
     return [
       ...["analysis", "ideas", "plan"].map((page) => ({
