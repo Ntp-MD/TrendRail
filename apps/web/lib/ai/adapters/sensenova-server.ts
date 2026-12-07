@@ -331,6 +331,8 @@ export async function callServerSenseNovaStream(
   options.signal?.addEventListener("abort", onExternalAbort, { once: true });
   if (options.signal?.aborted) controller.abort();
 
+  let activeReader: ReadableStreamDefaultReader<Uint8Array> | undefined;
+
   try {
     let lastFailure: SenseNovaStreamResult = {
       ok: false,
@@ -342,24 +344,39 @@ export async function callServerSenseNovaStream(
     for (let keyIdx = 0; keyIdx < keys.length; keyIdx += 1) {
       const apiKey = keys[keyIdx]!;
       const hasBackup = keyIdx < keys.length - 1;
-      const response = await fetch(endpointForCompletions(baseUrl), {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${apiKey}`,
-        },
-        body: JSON.stringify({
+      let response: Response;
+      try {
+        response = await fetch(endpointForCompletions(baseUrl), {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${apiKey}`,
+          },
+          body: JSON.stringify({
+            model,
+            messages,
+            stream: true,
+            temperature: options.temperature ?? 0.5,
+            max_tokens: resolveMaxTokens(
+              options.maxOutputTokens ?? outputTokensForEffort(options.reasoningEffort),
+            ),
+            ...(options.reasoningEffort ? { reasoning_effort: options.reasoningEffort } : {}),
+          }),
+          signal: controller.signal,
+        });
+      } catch (error) {
+        lastFailure = {
+          ok: false,
+          code: "network_error",
           model,
-          messages,
-          stream: true,
-          temperature: options.temperature ?? 0.5,
-          max_tokens: resolveMaxTokens(
-            options.maxOutputTokens ?? outputTokensForEffort(options.reasoningEffort),
-          ),
-          ...(options.reasoningEffort ? { reasoning_effort: options.reasoningEffort } : {}),
-        }),
-        signal: controller.signal,
-      });
+          message:
+            error instanceof Error
+              ? redactSecrets(error.message, keys)
+              : "sensenova stream error",
+        };
+        if (isTimeoutError(error) || options.signal?.aborted || !hasBackup) return lastFailure;
+        continue;
+      }
 
       if (response.status === 429 || response.status === 503) {
         lastFailure = {
@@ -369,7 +386,14 @@ export async function callServerSenseNovaStream(
           model,
           message: `sensenova ${response.status}`,
         };
-        if (hasBackup) continue;
+        if (hasBackup) {
+          try {
+            await response.body?.cancel();
+          } catch {
+            // Ignore body cancellation failures so key failover can continue.
+          }
+          continue;
+        }
         return lastFailure;
       }
       if (!response.ok || !response.body) {
@@ -380,16 +404,46 @@ export async function callServerSenseNovaStream(
           model,
           message: `sensenova ${response.status}`,
         };
-        if (hasBackup && shouldFailoverKey(response.status, lastFailure.code)) continue;
+        if (hasBackup && shouldFailoverKey(response.status, lastFailure.code)) {
+          try {
+            await response.body?.cancel();
+          } catch {
+            // Ignore body cancellation failures so key failover can continue.
+          }
+          continue;
+        }
         return lastFailure;
       }
 
       const reader = response.body.getReader();
+      activeReader = reader;
       const decoder = new TextDecoder();
       let buffer = "";
       let text = "";
       let usage: SenseNovaUsage | undefined;
       let finished = false;
+
+      const consumeLine = (line: string): void => {
+        if (finished || !line.startsWith("data:")) return;
+        const data = line.slice(5).trim();
+        if (!data) return;
+        if (data === "[DONE]") {
+          finished = true;
+          return;
+        }
+        let payload: unknown;
+        try {
+          payload = JSON.parse(data);
+        } catch {
+          return;
+        }
+        const delta = streamDeltaText(payload);
+        usage = extractUsage(payload) ?? usage;
+        if (!delta) return;
+        text += delta;
+        options.onDelta?.(delta);
+      };
+
       while (!finished) {
         const { done, value } = await reader.read();
         if (done) break;
@@ -397,26 +451,16 @@ export async function callServerSenseNovaStream(
         const lines = buffer.split(/\r?\n/);
         buffer = lines.pop() ?? "";
         for (const line of lines) {
-          if (!line.startsWith("data:")) continue;
-          const data = line.slice(5).trim();
-          if (!data) continue;
-          if (data === "[DONE]") {
-            finished = true;
-            break;
-          }
-          let payload: unknown;
-          try {
-            payload = JSON.parse(data);
-          } catch {
-            continue;
-          }
-          const delta = streamDeltaText(payload);
-          usage = extractUsage(payload) ?? usage;
-          if (!delta) continue;
-          text += delta;
-          options.onDelta?.(delta);
+          consumeLine(line);
+          if (finished) break;
         }
       }
+
+      if (!finished) {
+        buffer += decoder.decode();
+        if (buffer.trim()) consumeLine(buffer);
+      }
+
       if (!text.trim()) {
         return { ok: false, code: "empty_response", model, message: "sensenova stream empty" };
       }
@@ -435,5 +479,6 @@ export async function callServerSenseNovaStream(
   } finally {
     clearTimeout(timer);
     options.signal?.removeEventListener("abort", onExternalAbort);
+    await activeReader?.cancel().catch(() => {});
   }
 }
