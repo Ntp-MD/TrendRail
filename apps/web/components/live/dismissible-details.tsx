@@ -22,6 +22,7 @@ export function DismissibleDetails({
     if (!details) return;
 
     let stopFloating: (() => void) | null = null;
+    let stopDismiss: (() => void) | null = null;
 
     const clearFloating = (panel: HTMLElement | null) => {
       if (!panel) return;
@@ -62,35 +63,6 @@ export function DismissibleDetails({
       panel.dataset.floating = "true";
     };
 
-    const onToggle = () => {
-      stopFloating?.();
-      stopFloating = null;
-
-      const panel = details.querySelector<HTMLElement>(PANEL_SELECTOR);
-      if (!details.open || !panel) {
-        clearFloating(panel);
-        return;
-      }
-
-      placePanel(panel);
-
-      const onResize = () => {
-        details.open = false;
-      };
-      const onScroll = (event: Event) => {
-        const target = event.target;
-        if (target instanceof Node && panel.contains(target)) return;
-        details.open = false;
-      };
-
-      window.addEventListener("resize", onResize);
-      document.addEventListener("scroll", onScroll, true);
-      stopFloating = () => {
-        window.removeEventListener("resize", onResize);
-        document.removeEventListener("scroll", onScroll, true);
-      };
-    };
-
     const onPointerDown = (event: PointerEvent) => {
       const el = detailsRef.current;
       if (el?.open && !el.contains(event.target as Node)) {
@@ -115,16 +87,64 @@ export function DismissibleDetails({
       }
     };
 
+    const startDismiss = () => {
+      document.addEventListener("pointerdown", onPointerDown, true);
+      document.addEventListener("keydown", onKeyDown);
+      document.addEventListener("click", onClick, true);
+      return () => {
+        document.removeEventListener("pointerdown", onPointerDown, true);
+        document.removeEventListener("keydown", onKeyDown);
+        document.removeEventListener("click", onClick, true);
+      };
+    };
+
+    const onToggle = () => {
+      stopFloating?.();
+      stopFloating = null;
+      stopDismiss?.();
+      stopDismiss = null;
+
+      const panel = details.querySelector<HTMLElement>(PANEL_SELECTOR);
+      if (!details.open) {
+        clearFloating(panel);
+        return;
+      }
+
+      stopDismiss = startDismiss();
+      if (!panel) return;
+
+      placePanel(panel);
+
+      // A mobile virtual keyboard only changes the viewport height. Reposition the
+      // panel instead of closing the disclosure and losing the open form.
+      let lastWidth = window.innerWidth;
+      const onResize = () => {
+        if (window.innerWidth === lastWidth) {
+          placePanel(panel);
+          return;
+        }
+        lastWidth = window.innerWidth;
+        details.open = false;
+      };
+      const onScroll = (event: Event) => {
+        const target = event.target;
+        if (target instanceof Node && panel.contains(target)) return;
+        details.open = false;
+      };
+
+      window.addEventListener("resize", onResize);
+      document.addEventListener("scroll", onScroll, true);
+      stopFloating = () => {
+        window.removeEventListener("resize", onResize);
+        document.removeEventListener("scroll", onScroll, true);
+      };
+    };
+
     details.addEventListener("toggle", onToggle);
-    document.addEventListener("pointerdown", onPointerDown, true);
-    document.addEventListener("keydown", onKeyDown);
-    document.addEventListener("click", onClick, true);
     return () => {
       details.removeEventListener("toggle", onToggle);
       stopFloating?.();
-      document.removeEventListener("pointerdown", onPointerDown, true);
-      document.removeEventListener("keydown", onKeyDown);
-      document.removeEventListener("click", onClick, true);
+      stopDismiss?.();
     };
   }, []);
 

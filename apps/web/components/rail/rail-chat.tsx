@@ -117,7 +117,7 @@ function evidenceHref(item: RailEvidenceView): string | undefined {
     item.kind === "workspace" &&
     /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(item.sourceId)
   ) {
-    return `/live/items/${item.sourceId}`;
+    return `/live/items/${item.sourceId}/edit`;
   }
   return sanitizeSafeUrl(item.url);
 }
@@ -314,6 +314,7 @@ export function RailChat({ variant }: { variant: "prod" | "live" }) {
   const [retryIn, setRetryIn] = useState(0);
   const [docked, setDocked] = useState(false);
   const [canDock, setCanDock] = useState(false);
+  const [isMobile, setIsMobile] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [undo, setUndo] = useState<{
     messages: RailMessage[];
@@ -402,6 +403,14 @@ export function RailChat({ variant }: { variant: "prod" | "live" }) {
   useEffect(() => {
     const mq = window.matchMedia("(min-width: 1120px)");
     const update = () => setCanDock(mq.matches);
+    update();
+    mq.addEventListener("change", update);
+    return () => mq.removeEventListener("change", update);
+  }, []);
+
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 1023px)");
+    const update = () => setIsMobile(mq.matches);
     update();
     mq.addEventListener("change", update);
     return () => mq.removeEventListener("change", update);
@@ -507,7 +516,7 @@ export function RailChat({ variant }: { variant: "prod" | "live" }) {
   }, []);
 
   const refreshSession = useCallback(async (): Promise<SessionInfo | null> => {
-    if (variant !== "prod") return null;
+    if (variant !== "prod" || hidden) return null;
     try {
       const response = await fetch("/api/rail/session", {
         headers: { Accept: "application/json" },
@@ -521,7 +530,7 @@ export function RailChat({ variant }: { variant: "prod" | "live" }) {
     } catch {
       return null;
     }
-  }, [applyScope, variant]);
+  }, [applyScope, hidden, variant]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: re-resolve the session on navigation
   useEffect(() => {
@@ -1387,7 +1396,7 @@ export function RailChat({ variant }: { variant: "prod" | "live" }) {
         ref={panelRef}
         className="rail-panel"
         role="dialog"
-        aria-modal="false"
+        aria-modal={open && isMobile}
         aria-labelledby="rail-title"
         data-open={open ? "true" : "false"}
         data-docked={docked && canDock ? "true" : "false"}
