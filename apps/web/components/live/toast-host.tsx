@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useState, useTransition } from "react";
 
 import { restoreItems } from "@/app/live/(shell)/items/actions";
 import { useLang } from "@/components/i18n/language-provider";
@@ -13,7 +13,8 @@ const SHOW_MS = 4200;
 /** Renders one server-action flash message, then clears the one-shot cookie. */
 export function ToastHost({ toast }: { toast: Toast | null }) {
   const [current, setCurrent] = useState<Toast | null>(toast);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
   const [pending, startTransition] = useTransition();
   const lang = useLang();
 
@@ -30,8 +31,12 @@ export function ToastHost({ toast }: { toast: Toast | null }) {
     const ids = current?.action?.ids;
     if (!ids?.length) return;
     startTransition(async () => {
-      await restoreItems(ids);
-      dismiss();
+      try {
+        await restoreItems(ids);
+        dismiss();
+      } catch {
+        // Keep the toast visible so the owner can retry.
+      }
     });
   }, [current, dismiss]);
 
@@ -39,18 +44,32 @@ export function ToastHost({ toast }: { toast: Toast | null }) {
     setCurrent(toast);
     if (!toast) return;
     clearCookie();
-    timer.current = setTimeout(() => setCurrent(null), SHOW_MS);
-    return () => {
-      if (timer.current) clearTimeout(timer.current);
-    };
   }, [toast, clearCookie]);
+
+  useEffect(() => {
+    if (!current || hovered || focused || pending) return;
+    const timer = setTimeout(() => setCurrent(null), SHOW_MS);
+    return () => clearTimeout(timer);
+  }, [current, focused, hovered, pending]);
 
   if (!current) return null;
 
   const actionLabel = current.action ? trToast(lang, current.action.label) : "";
 
   return (
-    <div className={`toast toast-${current.kind}`} role="status" aria-live="polite">
+    <div
+      className={`toast toast-${current.kind}`}
+      role={current.kind === "error" ? "alert" : "status"}
+      aria-live={current.kind === "error" ? "assertive" : "polite"}
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+      onFocus={() => setFocused(true)}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+          setFocused(false);
+        }
+      }}
+    >
       <span className="toast-icon" aria-hidden="true">
         {current.kind === "success" ? "✓" : current.kind === "error" ? "!" : "i"}
       </span>

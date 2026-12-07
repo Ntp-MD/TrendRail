@@ -188,8 +188,25 @@ function JobProgressOverlay({
   const t = useT();
   const [samples, setSamples] = useState<{ progress: number; at: number }[]>([]);
   const lastId = useRef(job.id);
+  const cardRef = useRef<HTMLDivElement>(null);
+  const onCloseRef = useRef(onClose);
 
   const shown = job;
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
+  useEffect(() => {
+    cardRef.current?.focus({ preventScroll: true });
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      onCloseRef.current();
+    };
+    document.addEventListener("keydown", handleEscape);
+    return () => document.removeEventListener("keydown", handleEscape);
+  }, []);
 
   useEffect(() => {
     if (lastId.current !== shown.id) {
@@ -232,87 +249,108 @@ function JobProgressOverlay({
   const discardable = canDiscard(job, workerOnline);
 
   return (
-    <div className="job-overlay" id={id} role="status" aria-live="polite">
-      <div className="job-overlay-head">
-        <span className="job-overlay-mark" aria-hidden="true">
-          <Spinner />
-        </span>
-        <span className="job-overlay-title">
-          <strong>{statusLabel}</strong>
-          <small>{keyword || t("งานเก็บข้อมูล")}</small>
-        </span>
-        <button className="job-overlay-close" type="button" onClick={onClose} aria-label={t("ปิด")}>
-          ✕
-        </button>
-      </div>
+    <div className="job-overlay" id={id} onClick={onClose}>
       <div
-        className="job-overlay-bar"
-        role="progressbar"
-        aria-label={t("ความคืบหน้า")}
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={percent ?? undefined}
-        data-indeterminate={percent === null}
+        ref={cardRef}
+        className="job-overlay-card"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="job-overlay-title"
+        tabIndex={-1}
+        onClick={(event) => event.stopPropagation()}
+        onKeyDown={(event) => {
+          if (event.key === "Escape") {
+            event.stopPropagation();
+            onClose();
+          }
+        }}
       >
-        <span style={percent === null ? undefined : { transform: `scaleX(${percent / 100})` }} />
-      </div>
-      <div className="job-overlay-meta">
-        <span>{percent === null ? t("ไม่สามารถประมาณเวลาได้") : `${percent}%`}</span>
-        <span>
-          {etaSeconds !== null
-            ? trTemplate(lang, "เหลืออีก {time}", { time: formatEta(etaSeconds, lang) })
-            : ""}
-        </span>
-      </div>
-      {waitingForDevice ? (
-        <p className="job-overlay-hint">
-          {t("งานนี้จะเริ่มเมื่ออุปกรณ์ออนไลน์ — เปิดแอป TrendRail Agent ไว้")}
-        </p>
-      ) : null}
-      {runner === "inline-capable" && shown.status === "queued" ? (
-        <p className="job-overlay-hint">{t("เซิร์ฟเวอร์เริ่มงานนี้ได้โดยอัตโนมัติ")}</p>
-      ) : null}
-      {showWorkerHint ? (
-        <p className="job-overlay-hint">
-          {noWorker ? (
-            <>
-              {t("ไม่มี worker")} — {t("งานนี้รันไม่ได้เพราะไม่มี worker")}
-            </>
-          ) : (
-            t("มีสัญญาณจาก worker งานยังรอคิว")
-          )}{" "}
-          {t(
-            shown.kind === "collect"
-              ? "งานนี้ต้องใช้ Python collector worker บนเครื่องเจ้าของ"
-              : "งานนี้ต้องใช้ Node worker และ Python API บนเครื่องเจ้าของ",
-          )}
-        </p>
-      ) : null}
-      {shown.error ? <p className="job-overlay-error">{shown.error}</p> : null}
-      <div className="job-overlay-actions">
-        <Link href={JOBS_HREF} onClick={onClose}>
-          {t("ดูงาน")}
-        </Link>
-        {!preview && allowCancel && canCancel(shown) ? (
-          <form action={cancelActiveJob}>
-            <input type="hidden" name="id" value={shown.id} />
-            <SubmitButton className="btn btn-ghost">{t("ยกเลิก")}</SubmitButton>
-          </form>
+        <div className="job-overlay-head">
+          <span className="job-overlay-mark" aria-hidden="true">
+            <Spinner />
+          </span>
+          <span className="job-overlay-title" aria-live="polite">
+            <strong id="job-overlay-title">{statusLabel}</strong>
+            <small>{keyword || t("งานเก็บข้อมูล")}</small>
+          </span>
+          <button
+            className="job-overlay-close"
+            type="button"
+            onClick={onClose}
+            aria-label={t("ปิด")}
+          >
+            ✕
+          </button>
+        </div>
+        <div
+          className="job-overlay-bar"
+          role="progressbar"
+          aria-label={t("ความคืบหน้า")}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={percent ?? undefined}
+          data-indeterminate={percent === null}
+        >
+          <span style={percent === null ? undefined : { transform: `scaleX(${percent / 100})` }} />
+        </div>
+        <div className="job-overlay-meta">
+          <span>{percent === null ? t("ไม่สามารถประมาณเวลาได้") : `${percent}%`}</span>
+          <span>
+            {etaSeconds !== null
+              ? trTemplate(lang, "เหลืออีก {time}", { time: formatEta(etaSeconds, lang) })
+              : ""}
+          </span>
+        </div>
+        {waitingForDevice ? (
+          <p className="job-overlay-hint">
+            {t("งานนี้จะเริ่มเมื่ออุปกรณ์ออนไลน์ — เปิดแอป TrendRail Agent ไว้")}
+          </p>
         ) : null}
-        {discardable && (preview || allowCancel) ? (
-          preview ? (
-            <button className="btn btn-ghost" type="button" disabled>
-              {t("ทิ้งงาน")}
-            </button>
-          ) : (
-            <form action={discardJob}>
+        {runner === "inline-capable" && shown.status === "queued" ? (
+          <p className="job-overlay-hint">{t("เซิร์ฟเวอร์เริ่มงานนี้ได้โดยอัตโนมัติ")}</p>
+        ) : null}
+        {showWorkerHint ? (
+          <p className="job-overlay-hint">
+            {noWorker ? (
+              <>
+                {t("ไม่มี worker")} — {t("งานนี้รันไม่ได้เพราะไม่มี worker")}
+              </>
+            ) : (
+              t("มีสัญญาณจาก worker งานยังรอคิว")
+            )}{" "}
+            {t(
+              shown.kind === "collect"
+                ? "งานนี้ต้องใช้ Python collector worker บนเครื่องเจ้าของ"
+                : "งานนี้ต้องใช้ Node worker และ Python API บนเครื่องเจ้าของ",
+            )}
+          </p>
+        ) : null}
+        {shown.error ? <p className="job-overlay-error">{shown.error}</p> : null}
+        <div className="job-overlay-actions">
+          <Link href={JOBS_HREF} onClick={onClose}>
+            {t("ดูงาน")}
+          </Link>
+          {!preview && allowCancel && canCancel(shown) ? (
+            <form action={cancelActiveJob}>
               <input type="hidden" name="id" value={shown.id} />
-              <SubmitButton className="btn btn-ghost">{t("ทิ้งงาน")}</SubmitButton>
+              <SubmitButton className="btn btn-ghost">{t("ยกเลิก")}</SubmitButton>
             </form>
-          )
-        ) : null}
+          ) : null}
+          {discardable && (preview || allowCancel) ? (
+            preview ? (
+              <button className="btn btn-ghost" type="button" disabled>
+                {t("ทิ้งงาน")}
+              </button>
+            ) : (
+              <form action={discardJob}>
+                <input type="hidden" name="id" value={shown.id} />
+                <SubmitButton className="btn btn-ghost">{t("ทิ้งงาน")}</SubmitButton>
+              </form>
+            )
+          ) : null}
+        </div>
+        {preview ? <p className="job-overlay-note">{t("คิวตัวอย่าง")}</p> : null}
       </div>
-      {preview ? <p className="job-overlay-note">{t("คิวตัวอย่าง")}</p> : null}
     </div>
   );
 }

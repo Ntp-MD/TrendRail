@@ -28,6 +28,27 @@ type ChatMsg = {
   actionNote?: string;
 };
 
+type LeadChatResponse = {
+  ok?: boolean;
+  reply?: string;
+  detailTh?: string;
+  detailEn?: string;
+  quickLinks?: RailQuickLinkCard[];
+  toolRuns?: RailPlatformToolRun[];
+  dashboardEffects?: string[];
+  brief?: BriefSnapshot | null;
+  todos?: WorkspaceTodo[];
+  personaReadiness?: PersonaReadiness;
+};
+
+async function readJsonResponse<T>(res: Response): Promise<T | null> {
+  try {
+    return (await res.json()) as T;
+  } catch {
+    return null;
+  }
+}
+
 export type LeadStudioProps = {
   lang: Lang;
   supportAvailable: boolean;
@@ -411,6 +432,12 @@ export function LeadStudio({
   const msgListRef = useRef<HTMLDivElement | null>(null);
   const didMountMsgs = useRef(false);
 
+  function openChatPopover() {
+    const el = chatRef.current;
+    if (!el || typeof el.showPopover !== "function") return;
+    if (!el.matches(":popover-open")) el.showPopover();
+  }
+
   useEffect(() => {
     if (!didMountMsgs.current) {
       didMountMsgs.current = true;
@@ -423,7 +450,7 @@ export function LeadStudio({
   }, [messages.length, busy]);
 
   useEffect(() => {
-    const openChat = () => chatRef.current?.showPopover();
+    const openChat = () => openChatPopover();
     const showChat = () => {
       if (window.location.hash === "#raily") openChat();
     };
@@ -458,7 +485,7 @@ export function LeadStudio({
     const trimmed = text.trim();
     if (!trimmed || busy) return;
     setBusy(true);
-    chatRef.current?.showPopover();
+    openChatPopover();
     const userMsg: ChatMsg = { id: `u-${Date.now()}`, role: "user", content: trimmed };
     setMessages((prev) => [...prev, userMsg]);
     setInput("");
@@ -478,18 +505,23 @@ export function LeadStudio({
           pageContext,
         }),
       });
-      const json = (await res.json()) as {
-        ok?: boolean;
-        reply?: string;
-        detailTh?: string;
-        detailEn?: string;
-        quickLinks?: RailQuickLinkCard[];
-        toolRuns?: RailPlatformToolRun[];
-        dashboardEffects?: string[];
-        brief?: BriefSnapshot | null;
-        todos?: WorkspaceTodo[];
-        personaReadiness?: PersonaReadiness;
-      };
+      const json = await readJsonResponse<LeadChatResponse>(res);
+      if (!res.ok || !json || json.ok === false) {
+        const detail = th ? json?.detailTh : json?.detailEn;
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: `err-${Date.now()}`,
+            role: "assistant",
+            content:
+              detail?.trim() ||
+              (th
+                ? "Raily ตอบกลับไม่สำเร็จ กรุณาลองใหม่อีกครั้ง"
+                : "Raily could not complete that request. Please try again."),
+          },
+        ]);
+        return;
+      }
       const replyText =
         json.reply ||
         (th ? json.detailTh : json.detailEn) ||
@@ -588,10 +620,18 @@ export function LeadStudio({
           },
         }),
       });
-      const monJson = (await monRes.json()) as {
+      const monJson = await readJsonResponse<{
         brief?: BriefSnapshot | null;
         todos?: WorkspaceTodo[];
-      };
+      }>(monRes);
+      if (!monRes.ok || !monJson) {
+        setSetupError(
+          th
+            ? "บันทึก Business Persona แล้ว แต่เริ่ม Monitor รอบแรกไม่สำเร็จ — ลองยืนยันอีกครั้ง"
+            : "Business Persona saved, but the first monitor could not start. Try confirming again.",
+        );
+        return;
+      }
       setReadiness("ready");
       setActiveMode("lead");
       if (monJson.brief) setBrief(monJson.brief);
@@ -656,6 +696,11 @@ export function LeadStudio({
   function handleFormSubmit(e: FormEvent) {
     e.preventDefault();
     void sendChat(input);
+  }
+
+  function handlePersonaSubmit(e: FormEvent) {
+    e.preventDefault();
+    void submitPersonaSetup();
   }
 
   const receipt = brief?.scanReceipt;
@@ -741,7 +786,7 @@ export function LeadStudio({
             </svg>
           </button>
         </header>
-        <div className="lead-chat-scroll">
+        <div ref={msgListRef} className="lead-chat-scroll">
           <div className="card-head">
             <div className="cluster cluster-sm">
               <h3>{th ? "ผู้ช่วยธุรกิจ" : "Business Lead"}</h3>
@@ -760,7 +805,7 @@ export function LeadStudio({
           </div>
 
           {activeMode === "onboarding" ? (
-            <div className="lead-onboard-box">
+            <form className="lead-onboard-box" onSubmit={handlePersonaSubmit}>
               <h4>
                 {th
                   ? "ปั้น Business Persona ให้ Raily รู้จักธุรกิจคุณ"
@@ -887,11 +932,10 @@ export function LeadStudio({
 
               <div className="action-row">
                 <button
-                  type="button"
+                  type="submit"
                   className="btn btn-primary btn-sm"
                   aria-busy={busy}
                   disabled={busy || !canSubmitSetup || !canWrite}
-                  onClick={() => void submitPersonaSetup()}
                 >
                   {busy
                     ? th
@@ -909,10 +953,10 @@ export function LeadStudio({
                   </span>
                 ) : null}
               </div>
-            </div>
+            </form>
           ) : null}
 
-          <div ref={msgListRef} className="lead-msg-list" aria-live="polite">
+          <div className="lead-msg-list" aria-live="polite">
             {messages.map((msg) => (
               <div
                 key={msg.id}
@@ -1475,34 +1519,36 @@ export function LeadStudio({
                             ) : null}
                             <EvidenceLinks urls={todo.evidenceUrls} lang={lang} />
                           </div>
-                          <div className="action-row">
-                            {todo.status !== "done" ? (
-                              <button
-                                type="button"
-                                className="btn btn-primary btn-sm"
-                                onClick={() => void toggleTodo(todo.id, "done")}
-                              >
-                                {th ? "เสร็จแล้ว" : "Done"}
-                              </button>
-                            ) : (
-                              <button
-                                type="button"
-                                className="btn btn-ghost btn-sm"
-                                onClick={() => void toggleTodo(todo.id, "pending")}
-                              >
-                                {th ? "ทำต่อ" : "Reopen"}
-                              </button>
-                            )}
-                            {todo.status !== "dismissed" ? (
-                              <button
-                                type="button"
-                                className="btn btn-ghost btn-sm"
-                                onClick={() => void toggleTodo(todo.id, "dismissed")}
-                              >
-                                {th ? "ข้าม" : "Skip"}
-                              </button>
-                            ) : null}
-                          </div>
+                          {canWrite ? (
+                            <div className="action-row">
+                              {todo.status === "done" || todo.status === "dismissed" ? (
+                                <button
+                                  type="button"
+                                  className="btn btn-ghost btn-sm"
+                                  onClick={() => void toggleTodo(todo.id, "pending")}
+                                >
+                                  {th ? "ทำต่อ" : "Reopen"}
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  className="btn btn-primary btn-sm"
+                                  onClick={() => void toggleTodo(todo.id, "done")}
+                                >
+                                  {th ? "เสร็จแล้ว" : "Done"}
+                                </button>
+                              )}
+                              {todo.status !== "dismissed" ? (
+                                <button
+                                  type="button"
+                                  className="btn btn-ghost btn-sm"
+                                  onClick={() => void toggleTodo(todo.id, "dismissed")}
+                                >
+                                  {th ? "ข้าม" : "Skip"}
+                                </button>
+                              ) : null}
+                            </div>
+                          ) : null}
                         </li>
                       );
                     })
