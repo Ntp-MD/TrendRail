@@ -1,10 +1,15 @@
 // Regression coverage for the zero-cost Raily and Overview fixes. The app
 // sources are TypeScript, so each pure helper is extracted from its shipped
-// file and evaluated without a TypeScript toolchain.
+// file and evaluated directly. The LeadStudio render regression transpiles the
+// component in memory and renders it with React's server renderer.
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
+
+const React = require("react");
+const { renderToStaticMarkup } = require("react-dom/server");
+const ts = require("typescript");
 
 const ROOT = path.resolve(__dirname, "..", "..");
 const WEB = path.join(ROOT, "apps", "web");
@@ -151,6 +156,123 @@ const jarvis = evaluate(
 const isSafeRailyHref = evaluate(
   `${jsFunction(leadStudio, "isSafeRailyHref", ["raw"])}; return isSafeRailyHref;`,
 );
+
+/** Transpile and load lead-studio.tsx with its data dependencies stubbed. */
+function loadLeadStudio(source) {
+  const captured = [];
+  const transpiled = ts.transpileModule(source, {
+    compilerOptions: {
+      esModuleInterop: true,
+      jsx: ts.JsxEmit.React,
+      jsxFactory: "__captureCreateElement",
+      jsxFragmentFactory: "__captureFragment",
+      module: ts.ModuleKind.CommonJS,
+      target: ts.ScriptTarget.ES2022,
+    },
+  }).outputText;
+  const captureCreateElement = (type, config, ...children) => {
+    const element = React.createElement(type, config, ...children);
+    captured.push(element);
+    return element;
+  };
+  const react = { ...React, createElement: captureCreateElement };
+  const loaded = { exports: {} };
+  const requireForStudio = (id) => {
+    if (id === "react") return react;
+    if (id === "@/lib/lead/contracts") {
+      return {
+        decodeHtmlText: (text) => text,
+        isSafeQuickLinkUrl: () => true,
+        MONITOR_SOURCES: [],
+      };
+    }
+    if (id === "@/lib/format-date") return { formatDate: (value) => String(value ?? "") };
+    if (id === "@/lib/rail/contracts") return { buildClientPageContext: () => ({}) };
+    throw new Error(`Unexpected LeadStudio dependency: ${id}`);
+  };
+  const runTranspiled = new Function(
+    "require",
+    "module",
+    "exports",
+    "__captureCreateElement",
+    "__captureFragment",
+    transpiled,
+  );
+  runTranspiled(requireForStudio, loaded, loaded.exports, captureCreateElement, React.Fragment);
+  return { LeadStudio: loaded.exports.LeadStudio, captured };
+}
+
+/** Apply React's sibling-key uniqueness rule to the rendered element tree. */
+function findDuplicateKeys(elements) {
+  const duplicates = new Set();
+  const visited = new WeakSet();
+  const checkSiblings = (children) => {
+    const seen = new Set();
+    for (const child of children) {
+      if (!child || typeof child !== "object" || Array.isArray(child) || child.key == null) {
+        continue;
+      }
+      const key = String(child.key);
+      if (seen.has(key)) duplicates.add(key);
+      seen.add(key);
+    }
+  };
+  const visit = (node) => {
+    if (!node || typeof node !== "object" || visited.has(node)) return;
+    visited.add(node);
+    if (Array.isArray(node)) {
+      checkSiblings(node);
+      node.forEach(visit);
+      return;
+    }
+    const children = node.props?.children;
+    if (Array.isArray(children)) {
+      checkSiblings(children);
+      children.forEach(visit);
+    } else {
+      visit(children);
+    }
+  };
+  elements.forEach(visit);
+  return [...duplicates];
+}
+
+function renderToolRunMessage(source, toolRuns) {
+  const { LeadStudio, captured } = loadLeadStudio(source);
+  const errors = [];
+  const originalError = console.error;
+  console.error = (...args) => errors.push(args.map(String).join(" "));
+  let html = "";
+  try {
+    html = renderToStaticMarkup(
+      React.createElement(LeadStudio, {
+        lang: "en",
+        supportAvailable: false,
+        workspaceName: "Acme",
+        profile: null,
+        personaReadiness: "ready",
+        initialBrief: null,
+        initialTodos: [],
+        initialHistory: {
+          messages: [
+            {
+              id: "msg-duplicate-tools",
+              role: "assistant",
+              content: "Added both todos.",
+              payload: { toolRuns },
+            },
+          ],
+        },
+        canWrite: true,
+        chatQuotaLabel: "10 / 10",
+        cronQuotaLabel: "2 / 2",
+      }),
+    );
+  } finally {
+    console.error = originalError;
+  }
+  return { duplicates: findDuplicateKeys(captured), errors, html };
+}
 
 test("decodeHtmlText decodes entities and cleanTruncate ends on a word boundary", () => {
   assert.equal(textHelpers.decodeHtmlText("a&nbsp;&nbsp;b"), "a b");
@@ -325,6 +447,58 @@ test("lead-studio renders only safe Markdown links and the error retry state", (
   assert.match(leadStudio, /el\.scrollTop = Math\.max\(0, node\.offsetTop - 12\);/);
   assert.match(leadStudio, /data-msg-role="assistant"/);
   assert.match(leadStudio, /\}, \[messages\]\);/);
+});
+
+test("lead-studio keys repeated tool runs and quick links by map index", () => {
+  assert.ok(
+    leadStudio.includes("msg.toolRuns.map((run, runIndex) =>"),
+    "tool runs must expose their map index to the key",
+  );
+  assert.ok(
+    leadStudio.includes("key={`${msg.id}-tool-${runIndex}-${run.tool}-${run.href}`}"),
+    "the href tool-run key must include runIndex",
+  );
+  assert.ok(
+    leadStudio.includes("key={`${msg.id}-tool-${runIndex}-${run.tool}-${run.summaryEn}`}"),
+    "the summary tool-run key must include runIndex",
+  );
+  assert.ok(
+    leadStudio.includes("msg.quickLinks.map((ql, qlIndex) =>"),
+    "quick links must expose their map index to the key",
+  );
+  assert.ok(leadStudio.includes("key={`${msg.id}-ql-${qlIndex}-${ql.id}`}"));
+  assert.ok(
+    leadStudio.includes("brief.evidenceGaps.map((gap, gapIndex) =>"),
+    "evidence gaps must expose their map index to the key",
+  );
+  assert.ok(leadStudio.includes("key={`${gapIndex}-${gap.source}:${gap.reason}`}"));
+
+  const toolRuns = [1, 2].map((index) => ({
+    tool: "create_todo",
+    ok: true,
+    titleEn: `Create todo ${index}`,
+    titleTh: `Create todo ${index}`,
+    summaryEn: `Todo ${index} added`,
+    summaryTh: `Todo ${index} added`,
+    href: "/live",
+  }));
+  const rendered = renderToolRunMessage(leadStudio, toolRuns);
+  assert.match(rendered.html, /Create todo 1/);
+  assert.match(rendered.html, /Create todo 2/);
+  assert.deepEqual(rendered.duplicates, [], "two create_todo runs sharing /live need distinct keys");
+  assert.deepEqual(
+    rendered.errors.filter((entry) =>
+      /Encountered two children with the same key|duplicate key/i.test(entry),
+    ),
+    [],
+    "rendering the message must not log duplicate-key console errors",
+  );
+
+  const collided = renderToolRunMessage(leadStudio.replaceAll("${runIndex}-", ""), toolRuns);
+  assert.ok(
+    collided.duplicates.length > 0,
+    "the duplicate-key harness must fail when the map index is removed",
+  );
 });
 
 test("next.config caches fingerprinted fonts and preserves the existing config", async () => {
