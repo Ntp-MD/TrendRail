@@ -14,7 +14,7 @@ import { SubmitButton } from "@/components/submit-button";
 import { REFRESH_VIEW_LIMIT } from "@/lib/collect/refresh-views";
 import { ANALYSIS_PROMPT } from "@/lib/data/analysis-export";
 import { queryItems, type SortKey } from "@/lib/data/items-query";
-import { getSampleMetadata, sourceLabel } from "@/lib/data/live";
+import { getSampleMetadata, SOURCE_LABELS, sourceLabel } from "@/lib/data/live";
 import { resolveScope } from "@/lib/data/scope";
 import { tr, trTemplate } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n-server";
@@ -84,7 +84,7 @@ export default async function ItemsPage({
   const sizeParam = Number(sp.size);
   const pageSize = PAGE_SIZES.includes(sizeParam) ? sizeParam : 25;
 
-  const [data, metadata] = await Promise.all([
+  const [data, metadata, workspaceContext] = await Promise.all([
     queryItems({
       state: "active",
       q,
@@ -102,11 +102,12 @@ export default async function ItemsPage({
     // Keyword/source options come from a narrow sample read (keyword,source only); the
     // table rows come from queryItems, so no full summary or body/metric payload is needed.
     getSampleMetadata({ days }),
+    getWorkspaceContext(),
   ]);
-  const workspaceContext = await getWorkspaceContext();
   const caps = workspaceCapabilities(workspaceContext.workspace, writable);
   const canManageItems = caps.manageItems || (writable && !workspaceContext.enabled);
   const sources = Object.keys(metadata.bySource);
+  const sourceOptions = [...new Set([...Object.keys(SOURCE_LABELS), ...sources])];
   const keywordOptions = [
     ...new Set([
       ...scope.profiles.flatMap((row) => row.keywords ?? []),
@@ -267,7 +268,7 @@ export default async function ItemsPage({
                     <label>
                       <T th="แหล่งข่าว" />
                       <select name="source" defaultValue="youtube">
-                        {sources.map((item) => (
+                        {sourceOptions.map((item) => (
                           <option key={item} value={item}>
                             {sourceLabel(item)}
                           </option>
