@@ -12,6 +12,16 @@ export function formatScore(item: Item): string {
   return score.toLocaleString("en-US") + unit;
 }
 
+function isHttpUrl(value: string | null | undefined): boolean {
+  if (!value) return false;
+  try {
+    const { protocol } = new URL(value);
+    return protocol === "http:" || protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
 export function ItemRows({
   items,
   withSignal = true,
@@ -94,6 +104,7 @@ export function ItemRows({
       <tbody>
         {items.map((item, index) => {
           const band = scoreBand(Number(item.score) || 0);
+          const safeUrl = isHttpUrl(item.url);
           const key = `${item.id ?? `${item.keyword}-${item.canonical_url || item.url}`}-${index}`;
           return (
             <Fragment key={key}>
@@ -119,15 +130,24 @@ export function ItemRows({
                 <td className="col-title" title={item.title}>
                   <div className="row-title-line">
                     {badge?.(item)}
-                    <a
-                      className="row-title"
-                      id={showDetails && item.id ? `item-${item.id}` : undefined}
-                      href={item.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      {item.title}
-                    </a>
+                    {safeUrl ? (
+                      <a
+                        className="row-title"
+                        id={showDetails && item.id ? `item-${item.id}` : undefined}
+                        href={item.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        {item.title}
+                      </a>
+                    ) : (
+                      <span
+                        className="row-title"
+                        id={showDetails && item.id ? `item-${item.id}` : undefined}
+                      >
+                        {item.title}
+                      </span>
+                    )}
                   </div>
                   <div className="row-channel-wrap">
                     {item.author && <span className="row-channel">{item.author}</span>}
@@ -173,14 +193,18 @@ export function ItemRows({
                   </td>
                 )}
                 <td className="col-link">
-                  <a
-                    className="row-open inline-nowrap"
-                    href={item.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    {lang === "th" ? "เปิดต้นฉบับ" : "Open original"}
-                  </a>
+                  {safeUrl ? (
+                    <a
+                      className="row-open inline-nowrap"
+                      href={item.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      {lang === "th" ? "เปิดต้นฉบับ" : "Open original"}
+                    </a>
+                  ) : (
+                    <span className="row-open inline-nowrap">—</span>
+                  )}
                 </td>
                 {actions && <td className="col-actions">{actions(item)}</td>}
               </tr>

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { after } from "next/server";
 
 import { BrandLogo } from "@/components/brand-logo";
 import { ClientActions } from "@/components/summary/client-actions";
@@ -38,9 +39,19 @@ function thaiDate(value: string | null | undefined, lang: Lang): string {
   });
 }
 
+function isHttpUrl(value: string | null | undefined): boolean {
+  if (!value) return false;
+  try {
+    const { protocol } = new URL(value);
+    return protocol === "http:" || protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
 function Unavailable({ lang, expired }: { lang: Lang; expired: boolean }) {
   return (
-    <main className="notice-shell route-share-unavailable">
+    <main className="notice-shell route-share-unavailable" lang={lang}>
       <Link className="notice-brand" href="/">
         <BrandLogo />
       </Link>
@@ -90,7 +101,7 @@ export default async function WorkspaceSharePage({
     return <Unavailable lang={lang} expired={share?.state === "expired"} />;
   }
 
-  await recordShareView(share.id).catch(() => {});
+  after(() => recordShareView(share.id).catch(() => {}));
   const data = await getSummary({
     workspaceId: share.workspaceId,
     keywords: share.keywords.length ? share.keywords : undefined,
@@ -107,7 +118,7 @@ export default async function WorkspaceSharePage({
   }, null);
 
   return (
-    <main className="client-shell share-document">
+    <main className="client-shell share-document" lang={lang}>
       <header className="client-header">
         <div className="client-brand">
           <BrandLogo />
@@ -180,9 +191,13 @@ export default async function WorkspaceSharePage({
             <ol className="client-list">
               {featured.map((item) => (
                 <li key={item.id ?? item.url}>
-                  <a href={item.url} target="_blank" rel="noopener noreferrer">
-                    {item.title}
-                  </a>
+                  {isHttpUrl(item.url) ? (
+                    <a href={item.url} target="_blank" rel="noopener noreferrer">
+                      {item.title}
+                    </a>
+                  ) : (
+                    <span>{item.title}</span>
+                  )}
                   <span className="share-item-meta">
                     <span>{sourceLabel(item.source)}</span>
                     {item.author ? <span>{item.author}</span> : null}
@@ -223,9 +238,13 @@ export default async function WorkspaceSharePage({
               {ideas.length ? (
                 ideas.map((item, index) => (
                   <li key={item.id ?? item.url}>
-                    <a href={item.url} target="_blank" rel="noopener noreferrer">
-                      {item.title}
-                    </a>
+                    {isHttpUrl(item.url) ? (
+                      <a href={item.url} target="_blank" rel="noopener noreferrer">
+                        {item.title}
+                      </a>
+                    ) : (
+                      <span>{item.title}</span>
+                    )}
                     <span className="share-item-meta">
                       <span>{tr(lang, FORMATS[index % FORMATS.length])}</span>
                       <span>{sourceLabel(item.source)}</span>
