@@ -385,9 +385,16 @@ def export_zip(payload: dict) -> bytes:
 def _clean_item(raw, fallback_keyword: str = "") -> dict | None:
     if not isinstance(raw, dict):
         return None
+
+    def is_http_url(value: str) -> bool:
+        try:
+            return urllib.parse.urlsplit(value).scheme.lower() in ("http", "https")
+        except ValueError:
+            return False
+
     url = str(raw.get("url") or "").strip()
     keyword = str(raw.get("keyword") or fallback_keyword).strip()
-    if not url or not keyword:
+    if not url or not keyword or not is_http_url(url):
         return None
 
     def text(key: str, limit: int) -> str:
@@ -412,6 +419,8 @@ def _clean_item(raw, fallback_keyword: str = "") -> dict | None:
     if asset and not (runtime.ASSETS / Path(asset).name).is_file():
         asset = ""
     channel_url = text("channel_url", 300)
+    if channel_url and not is_http_url(channel_url):
+        channel_url = ""
     if not channel_url and source == "tiktok" and text("author", 200):
         channel_url = f"https://www.tiktok.com/@{text('author', 200)}"
     return {
@@ -512,22 +521,68 @@ def import_payload(obj) -> tuple[dict, str | None]:
 
 
 def import_zip(raw: bytes) -> tuple[dict, str | None]:
+    max_entries = 500
+    max_items_json = 10 * 1024 * 1024
+    max_asset = 2 * 1024 * 1024
+    max_total = 50 * 1024 * 1024
     try:
         with zipfile.ZipFile(io.BytesIO(raw)) as z:
-            try:
-                payload = json.loads(z.read("items.json").decode("utf-8"))
-            except KeyError:
-                return {}, "zip is missing items.json"
-            runtime.ASSETS.mkdir(exist_ok=True)
-            for name in z.namelist():
+            infos = z.infolist()
+            if len(infos) > max_entries:
+                return {}, f"bad zip: more than {max_entries} entries"
+            assets_root = runtime.ASSETS.resolve()
+            payload_info = None
+            asset_infos: list[zipfile.ZipInfo] = []
+            total = 0
+            for info in infos:
+                name = info.filename
+                if not name or "\x00" in name or ".." in name or "\\" in name:
+                    return {}, "bad zip: unsafe entry path"
+                total += info.file_size
+                if total > max_total:
+                    return {}, "bad zip: uncompressed content is too large"
+                if name == "items.json":
+                    payload_info = info
+                    continue
                 if not name.startswith("assets/") or not name.lower().endswith(".jpg"):
                     continue
-                if ".." in name or not Path(name).name:
-                    continue
+                if info.file_size > max_asset:
+                    return {}, f"bad zip: asset {name} is too large"
                 target = runtime.ASSETS / Path(name).name
-                if not target.exists():
-                    target.write_bytes(z.read(name))
-    except (zipfile.BadZipFile, OSError, ValueError) as e:
+                try:
+                    target.resolve().relative_to(assets_root)
+                except (OSError, RuntimeError, ValueError):
+                    return {}, f"bad zip: asset {name} escapes the assets directory"
+                asset_infos.append(info)
+            if payload_info is None:
+                return {}, "zip is missing items.json"
+            if payload_info.file_size > max_items_json:
+                return {}, "bad zip: items.json is too large"
+            with z.open(payload_info) as fh:
+                payload_raw = fh.read(max_items_json + 1)
+            if len(payload_raw) > max_items_json:
+                return {}, "bad zip: items.json is too large"
+            payload = json.loads(payload_raw.decode("utf-8"))
+            runtime.ASSETS.mkdir(exist_ok=True)
+            extracted = len(payload_raw)
+            for info in asset_infos:
+                target = runtime.ASSETS / Path(info.filename).name
+                if target.exists():
+                    continue
+                with z.open(info) as fh:
+                    data = fh.read(max_asset + 1)
+                if len(data) > max_asset:
+                    return {}, f"bad zip: asset {info.filename} is too large"
+                extracted += len(data)
+                if extracted > max_total:
+                    return {}, "bad zip: uncompressed content is too large"
+                target.write_bytes(data)
+    except (
+        zipfile.BadZipFile,
+        OSError,
+        RuntimeError,
+        ValueError,
+    ) as e:
         return {}, f"bad zip: {e}"
     return import_payload(payload)
 
