@@ -1,4 +1,5 @@
 import { cookies } from "next/headers";
+import Link from "next/link";
 import { type ReactNode, Suspense } from "react";
 import { T } from "@/components/i18n/language-provider";
 import { LanguageToggle } from "@/components/i18n/language-toggle";
@@ -158,9 +159,13 @@ export default async function LiveLayout({ children }: { children: ReactNode }) 
                 />
               )}
               {isOpenAccess() ? (
-                <span className="workspace-status">
+                <Link
+                  href="/login?preview=1"
+                  className="workspace-status workspace-status-link"
+                  title={tr(lang, "เปิดดูตัวอย่างหน้าเข้าสู่ระบบ")}
+                >
                   <T th="เปิดให้ทุกคน" />
-                </span>
+                </Link>
               ) : null}
             </div>
           </header>

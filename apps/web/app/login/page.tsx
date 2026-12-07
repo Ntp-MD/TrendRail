@@ -28,24 +28,28 @@ export async function generateMetadata() {
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string; next?: string; reset?: string }>;
+  searchParams: Promise<{ error?: string; next?: string; reset?: string; preview?: string }>;
 }) {
-  if (appVariant() !== "prod" || isOpenAccess()) redirect("/live");
+  const { error, next, reset, preview } = await searchParams;
+  const openAccess = isOpenAccess();
+  const uiPreview = (appVariant() !== "prod" || openAccess) && preview === "1";
+  if ((appVariant() !== "prod" || openAccess) && !uiPreview) redirect("/live");
 
-  const { error, next, reset } = await searchParams;
   const target = safeNext(next);
   const googleEnabled = process.env.GOOGLE_LOGIN_ENABLED === "1";
 
   // Old bookmarks such as /login?next=%2Flive should land on the clean /login.
-  if (next && target === DEFAULT_NEXT) {
+  if (!uiPreview && next && target === DEFAULT_NEXT) {
     redirect(loginPath({ error }));
   }
 
-  const supabase = await createSupabaseServerClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if ((user && isWorkspaceInvitePath(target)) || (await canAppAccess(user?.id))) redirect(target);
+  let user: { id: string } | null = null;
+  if (!uiPreview) {
+    const supabase = await createSupabaseServerClient();
+    const { data } = await supabase.auth.getUser();
+    user = data.user;
+    if ((user && isWorkspaceInvitePath(target)) || (await canAppAccess(user?.id))) redirect(target);
+  }
 
   return (
     <main className="login-shell access-spread">
@@ -59,6 +63,12 @@ export default async function LoginPage({
               <T th="เข้าสู่ระบบด้วยรหัสผ่านที่เจ้าของให้" />
             </p>
           </header>
+
+          {uiPreview ? (
+            <div className="login-alert login-alert-ok" role="status">
+              <T th="โหมดตรวจ UI — ระบบเปิดใช้งานแบบ Open access จึงปิดการส่งฟอร์มเข้าสู่ระบบไว้" />
+            </div>
+          ) : null}
 
           {reset ? (
             <div className="login-alert login-alert-ok" role="status">
@@ -82,7 +92,7 @@ export default async function LoginPage({
             </div>
           ) : null}
 
-          <form action={signInWithPassword} className="login-form">
+          <form action={uiPreview ? undefined : signInWithPassword} className="login-form">
             <input type="hidden" name="next" value={target} />
             <label>
               <T th="อีเมล" />
@@ -91,6 +101,7 @@ export default async function LoginPage({
                 type="email"
                 autoComplete="email"
                 placeholder="you@email.com"
+                disabled={uiPreview}
                 required
               />
             </label>
@@ -98,9 +109,9 @@ export default async function LoginPage({
               <label htmlFor="login-password">
                 <T th="รหัสผ่าน" />
               </label>
-              <PasswordInput id="login-password" />
+              <PasswordInput id="login-password" disabled={uiPreview} />
             </div>
-            <SubmitButton pendingTh="กำลังเข้าสู่ระบบ…">
+            <SubmitButton pendingTh="กำลังเข้าสู่ระบบ…" disabled={uiPreview}>
               <T th="เข้าสู่ระบบด้วยรหัสผ่าน" />
             </SubmitButton>
           </form>
@@ -112,9 +123,13 @@ export default async function LoginPage({
                   <T th="หรือ" />
                 </span>
               </div>
-              <form action={signInWithGoogle} className="login-form">
+              <form action={uiPreview ? undefined : signInWithGoogle} className="login-form">
                 <input type="hidden" name="next" value={target} />
-                <SubmitButton className="google-signin-btn" pendingTh="กำลังเชื่อมต่อ Google…">
+                <SubmitButton
+                  className="google-signin-btn"
+                  pendingTh="กำลังเชื่อมต่อ Google…"
+                  disabled={uiPreview}
+                >
                   <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
                     <path
                       fill="#4285F4"
@@ -147,12 +162,16 @@ export default async function LoginPage({
             <summary>
               <T th="ลืมรหัสผ่าน?" />
             </summary>
-            <form action={requestPasswordReset} className="login-form">
+            <form action={uiPreview ? undefined : requestPasswordReset} className="login-form">
               <label>
                 <T th="อีเมล" />
-                <input name="email" type="email" autoComplete="email" required />
+                <input name="email" type="email" autoComplete="email" disabled={uiPreview} required />
               </label>
-              <SubmitButton className="btn btn-ghost" pendingTh="กำลังส่งลิงก์…">
+              <SubmitButton
+                className="btn btn-ghost"
+                pendingTh="กำลังส่งลิงก์…"
+                disabled={uiPreview}
+              >
                 <T th="ส่งลิงก์รีเซ็ตรหัสผ่าน" />
               </SubmitButton>
             </form>
@@ -163,6 +182,11 @@ export default async function LoginPage({
           </p>
 
           <footer className="login-foot-links">
+            {uiPreview ? (
+              <Link className="login-back" href="/live">
+                <T th="กลับไปหน้าภาพรวม" />
+              </Link>
+            ) : null}
             <Link className="login-back" href="/privacy">
               <T th="ความเป็นส่วนตัวและคุกกี้" />
             </Link>
