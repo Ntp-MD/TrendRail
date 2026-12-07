@@ -1790,6 +1790,206 @@
     background: var(--bento-cobalt-soft);
   }
 
+  /* Raily proactive strip, brain trigger, and inline learning feedback. */
+  .bento-proactive-strip {
+    /* Accent text on this surface resolves to the high-contrast brand ink. */
+    --accent: var(--brand-ink);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    min-width: 0;
+    padding: var(--space-4);
+    border: 1px solid var(--bento-subtle-strong);
+    border-radius: var(--bento-radius);
+    background: var(--bento-card);
+    color: var(--bento-ink);
+    box-shadow: var(--bento-card-shadow);
+    overflow-wrap: anywhere;
+  }
+
+  .bento-proactive-strip > div {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    min-width: 0;
+  }
+
+  .bento-proactive-strip h2 {
+    margin: 0;
+    font-size: var(--fs-section);
+    font-weight: 600;
+    line-height: 1.35;
+    color: var(--bento-ink);
+  }
+
+  .bento-proactive-strip ul {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .bento-proactive-strip li {
+    min-width: 0;
+    padding: var(--space-3);
+    border: 1px solid var(--bento-subtle-strong);
+    border-radius: var(--bento-radius-inner);
+    background: var(--bento-subtle);
+  }
+
+  .bento-proactive-strip .bento-inverted-link {
+    color: var(--accent);
+    font-size: var(--fs-xs);
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+
+  .bento-proactive-strip .bento-inverted-link:hover {
+    color: var(--accent);
+    text-decoration-thickness: 2px;
+  }
+
+  .bento-proactive-strip .bento-inverted-link:focus-visible {
+    outline: 2px solid var(--brand);
+    outline-offset: 2px;
+    border-radius: var(--radius-sm);
+  }
+
+  .raily-brain-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-1);
+    flex: 0 1 auto;
+    min-width: 0;
+    min-height: 36px;
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-pill);
+    background: var(--surface);
+    color: var(--ink);
+    font: inherit;
+    font-size: var(--fs-xs);
+    font-weight: 600;
+    line-height: 1.2;
+    white-space: nowrap;
+    cursor: pointer;
+    transition:
+      background-color var(--dur-fast) var(--ease-chronicle),
+      border-color var(--dur-fast) var(--ease-chronicle),
+      color var(--dur-fast) var(--ease-chronicle);
+  }
+
+  .raily-brain-btn:hover {
+    border-color: var(--brand);
+    background: var(--brand-tint);
+    color: var(--brand-ink);
+  }
+
+  .raily-brain-btn:focus-visible {
+    outline: 2px solid var(--brand);
+    outline-offset: 2px;
+  }
+
+  .raily-brain-btn > span:last-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .lead-feedback-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+  }
+
+  .lead-feedback-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 36px;
+    min-height: 36px;
+    padding: var(--space-1) var(--space-2);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-pill);
+    background: var(--surface);
+    color: var(--ink);
+    font-size: var(--fs-meta);
+    line-height: 1;
+    cursor: pointer;
+    transition:
+      background-color var(--dur-fast) var(--ease-chronicle),
+      border-color var(--dur-fast) var(--ease-chronicle),
+      color var(--dur-fast) var(--ease-chronicle),
+      transform var(--dur-fast) var(--ease-spring);
+  }
+
+  .lead-feedback-btn:hover:not(:disabled) {
+    border-color: var(--brand);
+    background: var(--brand-tint);
+  }
+
+  .lead-feedback-btn:active:not(:disabled) {
+    transform: scale(0.96);
+  }
+
+  .lead-feedback-btn:focus-visible {
+    outline: 2px solid var(--brand);
+    outline-offset: 2px;
+  }
+
+  .lead-feedback-btn[aria-pressed="true"] {
+    border-color: var(--brand);
+    background: var(--brand-tint);
+    color: var(--brand-ink);
+  }
+
+  .lead-feedback-btn:disabled {
+    cursor: default;
+    opacity: 0.72;
+  }
+
+  .lead-feedback-form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    min-width: 0;
+    margin: 0;
+    padding: var(--space-2);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-input);
+    background: var(--inset);
+  }
+
+  .lead-msg-pending {
+    border: 1px solid var(--brand-border);
+    animation: raily-pending-pulse 1600ms var(--ease-chronicle) infinite;
+  }
+
+  @keyframes raily-pending-pulse {
+    0%,
+    100% {
+      opacity: 1;
+    }
+
+    50% {
+      opacity: 0.62;
+    }
+  }
+
+  @media (min-width: 1024px) {
+    .bento-proactive-strip ul {
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    }
+  }
+
   @media (max-width: 1120px) {
     .bento-span-5,
     .bento-span-4,
@@ -1829,6 +2029,22 @@
 
     .bento-btn-icon,
     .bento-inverted-link {
+      min-width: 44px;
+      min-height: 44px;
+    }
+
+    .raily-brain-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 44px;
+      min-height: 44px;
+    }
+
+    .lead-feedback-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
       min-width: 44px;
       min-height: 44px;
     }
@@ -1908,11 +2124,17 @@
   .bento-pulse-update-btn,
   .bento-pulse-check-btn,
   .bento-world-card,
-  .bento-world-ask-btn {
+  .bento-world-ask-btn,
+  .raily-brain-btn,
+  .lead-feedback-btn {
     transition: none;
   }
 
   .bento-pulse-beacon {
+    animation: none;
+  }
+
+  .lead-msg-pending {
     animation: none;
   }
 }

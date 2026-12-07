@@ -26,6 +26,8 @@ import {
   BentoNewsTableTile,
   BentoSignalTile,
 } from "@/components/live/overview-workbench";
+import { RailyBrainDrawer } from "@/components/live/raily-brain-drawer";
+import { RailyProactiveStrip } from "@/components/live/raily-proactive-strip";
 import { BentoWorldPulse } from "@/components/live/world-pulse-tile";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -56,6 +58,7 @@ import {
   isSafeQuickLinkUrl,
   type TodoPriority,
 } from "@/lib/lead/contracts";
+import type { ProactiveTrigger } from "@/lib/rail/jarvis-brain-core";
 
 const HORIZON_COPY: Record<
   "now" | "this_week" | "watch",
@@ -442,6 +445,8 @@ export type OverviewBentoProps = Omit<
   keywordsSlot: ReactNode;
   videosSlot: ReactNode;
   worldPulse: WorldPulseSnapshot;
+  proactiveTriggers?: ProactiveTrigger[];
+  brainCounts?: { memories: number; playbooks: number };
   canCollect: boolean;
   itemsHref: string;
   totalItems: number;
@@ -454,6 +459,8 @@ export function OverviewBento({
   keywordsSlot,
   videosSlot,
   worldPulse,
+  proactiveTriggers,
+  brainCounts,
   canCollect,
   itemsHref,
   totalItems,
@@ -469,6 +476,22 @@ export function OverviewBento({
   return (
     <LeadStudio
       {...studioProps}
+      brainTriggerSlot={
+        <RailyBrainDrawer
+          lang={studioProps.lang}
+          canWrite={studioProps.canWrite}
+          initialCounts={brainCounts}
+        />
+      }
+      renderProactiveSlot={({ sendChat }) =>
+        proactiveTriggers && proactiveTriggers.length > 0 ? (
+          <RailyProactiveStrip
+            triggers={proactiveTriggers}
+            lang={studioProps.lang}
+            onAskRaily={(prompt) => void sendChat(prompt)}
+          />
+        ) : null
+      }
       renderTasksTile={(ctx) => (
         <BentoTasksCard ctx={ctx} lang={studioProps.lang} mounted={mounted} />
       )}
