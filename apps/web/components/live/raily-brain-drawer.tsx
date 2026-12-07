@@ -1,6 +1,6 @@
 "use client";
 
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -30,7 +30,7 @@ type BrainResponse = {
   code?: string;
 };
 
-type BrainError = "load" | "save" | null;
+type BrainError = "load" | "save" | "secret" | null;
 
 export type RailyBrainDrawerProps = {
   lang: "th" | "en";
@@ -63,8 +63,13 @@ function isMemoryKind(value: string | null): value is JarvisMemoryKind {
 
 export function RailyBrainDrawer({ lang, canWrite, initialCounts }: RailyBrainDrawerProps) {
   const th = lang === "th";
+  const reopenChatRef = useRef(false);
   const [open, setOpen] = useState(false);
   const [brain, setBrain] = useState<JarvisBrainState | null>(null);
+  const [counts, setCounts] = useState(() => ({
+    memories: initialCounts?.memories ?? 0,
+    playbooks: initialCounts?.playbooks ?? 0,
+  }));
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<BrainError>(null);
@@ -88,7 +93,10 @@ export function RailyBrainDrawer({ lang, canWrite, initialCounts }: RailyBrainDr
         const json = (await res.json().catch(() => null)) as BrainResponse | null;
         const next = readBrainState(json?.brain);
         if (!res.ok || !json?.ok || !next) throw new Error("brain_load_failed");
-        if (!cancelled) setBrain(next);
+        if (!cancelled) {
+          setBrain(next);
+          setCounts({ memories: next.memories.length, playbooks: next.playbooks.length });
+        }
       })
       .catch(() => {
         if (!cancelled) setError("load");
@@ -101,12 +109,48 @@ export function RailyBrainDrawer({ lang, canWrite, initialCounts }: RailyBrainDr
     };
   }, [open]);
 
-  async function applyResponse(res: Response): Promise<boolean> {
+  useEffect(() => {
+    let cancelled = false;
+    const handleBrainUpdated = (event: Event) => {
+      const detail = (
+        event as CustomEvent<{ memories?: number; playbooks?: number; feedback?: number }>
+      ).detail;
+      if (typeof detail?.memories === "number" && typeof detail?.playbooks === "number") {
+        setCounts({ memories: detail.memories, playbooks: detail.playbooks });
+        return;
+      }
+      fetch("/api/lead/brain", {
+        method: "GET",
+        headers: { Accept: "application/json" },
+        cache: "no-store",
+      })
+        .then(async (res) => {
+          const json = (await res.json().catch(() => null)) as BrainResponse | null;
+          const next = readBrainState(json?.brain);
+          if (cancelled || !res.ok || !json?.ok || !next) return;
+          setCounts({ memories: next.memories.length, playbooks: next.playbooks.length });
+        })
+        .catch(() => {
+          /* keep the last known counts */
+        });
+    };
+    window.addEventListener("raily:brain-updated", handleBrainUpdated);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("raily:brain-updated", handleBrainUpdated);
+    };
+  }, []);
+
+  async function applyResponse(res: Response): Promise<"ok" | "fail" | "secret"> {
     const json = (await res.json().catch(() => null)) as BrainResponse | null;
     const next = readBrainState(json?.brain);
-    if (!res.ok || !json?.ok || !next) return false;
-    setBrain(next);
-    return true;
+    if (res.ok && json?.ok && next) {
+      setBrain(next);
+      setCounts({ memories: next.memories.length, playbooks: next.playbooks.length });
+      return "ok";
+    }
+    if (json?.code === "secret_rejected") return "secret";
+    return "fail";
   }
 
   async function submitMemory(event: FormEvent<HTMLFormElement>) {
@@ -121,7 +165,12 @@ export function RailyBrainDrawer({ lang, canWrite, initialCounts }: RailyBrainDr
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "memory", kind: memoryKind, text }),
       });
-      if (!(await applyResponse(res))) throw new Error("brain_save_failed");
+      const result = await applyResponse(res);
+      if (result === "secret") {
+        setError("secret");
+        return;
+      }
+      if (result !== "ok") throw new Error("brain_save_failed");
       setMemoryText("");
     } catch {
       setError("save");
@@ -148,7 +197,12 @@ export function RailyBrainDrawer({ lang, canWrite, initialCounts }: RailyBrainDr
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "playbook", title, triggerKeywords, instructions }),
       });
-      if (!(await applyResponse(res))) throw new Error("brain_save_failed");
+      const result = await applyResponse(res);
+      if (result === "secret") {
+        setError("secret");
+        return;
+      }
+      if (result !== "ok") throw new Error("brain_save_failed");
       setPlaybookTitle("");
       setPlaybookKeywords("");
       setPlaybookInstructions("");
@@ -167,7 +221,12 @@ export function RailyBrainDrawer({ lang, canWrite, initialCounts }: RailyBrainDr
       const res = await fetch(`/api/lead/brain?kind=memory&id=${encodeURIComponent(id)}`, {
         method: "DELETE",
       });
-      if (!(await applyResponse(res))) throw new Error("brain_delete_failed");
+      const result = await applyResponse(res);
+      if (result === "secret") {
+        setError("secret");
+        return;
+      }
+      if (result !== "ok") throw new Error("brain_delete_failed");
     } catch {
       setError("save");
     } finally {
@@ -183,7 +242,12 @@ export function RailyBrainDrawer({ lang, canWrite, initialCounts }: RailyBrainDr
       const res = await fetch(`/api/lead/brain?kind=playbook&id=${encodeURIComponent(id)}`, {
         method: "DELETE",
       });
-      if (!(await applyResponse(res))) throw new Error("brain_delete_failed");
+      const result = await applyResponse(res);
+      if (result === "secret") {
+        setError("secret");
+        return;
+      }
+      if (result !== "ok") throw new Error("brain_delete_failed");
     } catch {
       setError("save");
     } finally {
@@ -191,19 +255,55 @@ export function RailyBrainDrawer({ lang, canWrite, initialCounts }: RailyBrainDr
     }
   }
 
-  const memoryCount = brain?.memories.length ?? initialCounts?.memories ?? 0;
-  const playbookCount = brain?.playbooks.length ?? initialCounts?.playbooks ?? 0;
+  async function deleteFeedback(id: string) {
+    if (!canWrite || saving) return;
+    setSaving(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/lead/brain?kind=feedback&id=${encodeURIComponent(id)}`, {
+        method: "DELETE",
+      });
+      const result = await applyResponse(res);
+      if (result === "secret") {
+        setError("secret");
+        return;
+      }
+      if (result !== "ok") throw new Error("brain_delete_failed");
+    } catch {
+      setError("save");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  function handleOpenChange(nextOpen: boolean) {
+    if (nextOpen && document.getElementById("raily")?.matches(":popover-open")) {
+      reopenChatRef.current = true;
+      document.getElementById("raily")?.hidePopover();
+    } else if (!nextOpen && reopenChatRef.current) {
+      reopenChatRef.current = false;
+      document.getElementById("raily")?.showPopover();
+    }
+    setOpen(nextOpen);
+  }
+
+  const memoryCount = counts.memories;
+  const playbookCount = counts.playbooks;
   const errorText =
     error === "load"
       ? th
         ? "โหลดข้อมูลสมอง Raily ไม่สำเร็จ ลองเปิดใหม่หรือรีเฟรชหน้า"
         : "Could not load the Raily brain. Try reopening or refreshing."
-      : th
-        ? "บันทึกการเปลี่ยนแปลงไม่สำเร็จ ลองใหม่อีกครั้ง"
-        : "Could not save that change. Try again.";
+      : error === "secret"
+        ? th
+          ? "ไม่อนุญาตให้บันทึก API key รหัสผ่าน หรือเลขบัตรในสมอง Raily"
+          : "API keys, passwords, and card numbers cannot be saved in Raily Brain."
+        : th
+          ? "บันทึกการเปลี่ยนแปลงไม่สำเร็จ ลองใหม่อีกครั้ง"
+          : "Could not save that change. Try again.";
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger
         render={
           <button
@@ -247,9 +347,33 @@ export function RailyBrainDrawer({ lang, canWrite, initialCounts }: RailyBrainDr
 
         <Tabs defaultValue="memories">
           <TabsList aria-label={th ? "ส่วนของสมอง Raily" : "Raily Brain sections"}>
-            <TabsTrigger value="memories">{th ? "ความจำ" : "Memories"}</TabsTrigger>
-            <TabsTrigger value="playbooks">{th ? "เพลย์บุ๊ก" : "Playbooks"}</TabsTrigger>
-            <TabsTrigger value="feedback">{th ? "ฟีดแบ็ก" : "Feedback"}</TabsTrigger>
+            <TabsTrigger value="memories">
+              {brain
+                ? th
+                  ? `ความจำ (${brain.memories.length})`
+                  : `Memories (${brain.memories.length})`
+                : th
+                  ? "ความจำ"
+                  : "Memories"}
+            </TabsTrigger>
+            <TabsTrigger value="playbooks">
+              {brain
+                ? th
+                  ? `เพลย์บุ๊ก (${brain.playbooks.length})`
+                  : `Playbooks (${brain.playbooks.length})`
+                : th
+                  ? "เพลย์บุ๊ก"
+                  : "Playbooks"}
+            </TabsTrigger>
+            <TabsTrigger value="feedback">
+              {brain
+                ? th
+                  ? `ฟีดแบ็ก (${brain.feedback.length})`
+                  : `Feedback (${brain.feedback.length})`
+                : th
+                  ? "ฟีดแบ็ก"
+                  : "Feedback"}
+            </TabsTrigger>
           </TabsList>
 
           <TabsContent value="memories">
@@ -278,7 +402,11 @@ export function RailyBrainDrawer({ lang, canWrite, initialCounts }: RailyBrainDr
                       disabled={saving}
                     >
                       <SelectTrigger size="sm" aria-label={th ? "ประเภทความจำ" : "Memory kind"}>
-                        <SelectValue />
+                        <SelectValue>
+                          {th
+                            ? MEMORY_KIND_LABELS[memoryKind].th
+                            : MEMORY_KIND_LABELS[memoryKind].en}
+                        </SelectValue>
                       </SelectTrigger>
                       <SelectContent>
                         {(Object.keys(MEMORY_KIND_LABELS) as JarvisMemoryKind[]).map((kind) => (
@@ -306,7 +434,13 @@ export function RailyBrainDrawer({ lang, canWrite, initialCounts }: RailyBrainDr
                     />
                   </div>
                   <Button type="submit" size="sm" disabled={saving || !memoryText.trim()}>
-                    {th ? "เพิ่มความจำ" : "Add memory"}
+                    {saving
+                      ? th
+                        ? "กำลังบันทึก…"
+                        : "Saving…"
+                      : th
+                        ? "เพิ่มความจำ"
+                        : "Add memory"}
                   </Button>
                 </form>
               ) : null}
@@ -416,7 +550,13 @@ export function RailyBrainDrawer({ lang, canWrite, initialCounts }: RailyBrainDr
                     size="sm"
                     disabled={saving || !playbookTitle.trim() || !playbookInstructions.trim()}
                   >
-                    {th ? "เพิ่มเพลย์บุ๊ก" : "Add playbook"}
+                    {saving
+                      ? th
+                        ? "กำลังบันทึก…"
+                        : "Saving…"
+                      : th
+                        ? "เพิ่มเพลย์บุ๊ก"
+                        : "Add playbook"}
                   </Button>
                 </form>
               ) : (
@@ -491,23 +631,39 @@ export function RailyBrainDrawer({ lang, canWrite, initialCounts }: RailyBrainDr
                       key={example.id}
                       className="flex flex-col gap-1 rounded-xl border border-border p-3"
                     >
-                      <div className="flex items-center gap-2">
-                        <Badge variant={example.rating === "up" ? "secondary" : "destructive"}>
-                          <span aria-hidden="true">{example.rating === "up" ? "👍" : "👎"}</span>
-                          <span className="sr-only">
-                            {example.rating === "up"
-                              ? th
-                                ? "ชอบ"
-                                : "Helpful"
-                              : th
-                                ? "ไม่ชอบ"
-                                : "Not helpful"}
-                          </span>
-                        </Badge>
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <Badge variant={example.rating === "up" ? "secondary" : "destructive"}>
+                            <span aria-hidden="true">{example.rating === "up" ? "👍" : "👎"}</span>
+                            <span className="sr-only">
+                              {example.rating === "up"
+                                ? th
+                                  ? "ชอบ"
+                                  : "Helpful"
+                                : th
+                                  ? "ไม่ชอบ"
+                                  : "Not helpful"}
+                            </span>
+                          </Badge>
+                        </div>
+                        {canWrite ? (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="xs"
+                            disabled={saving}
+                            aria-label={th ? "ลบฟีดแบ็กนี้" : "Delete this feedback"}
+                            onClick={() => void deleteFeedback(example.id)}
+                          >
+                            {th ? "ลบ" : "Delete"}
+                          </Button>
+                        ) : null}
                       </div>
                       <p className="text-sm">{example.message}</p>
                       {example.reply ? (
-                        <p className="text-xs text-muted-foreground">{example.reply}</p>
+                        <p className="text-xs text-muted-foreground">
+                          {example.reply.replace(/\*\*|__|`|^# /gm, "")}
+                        </p>
                       ) : null}
                       {example.note ? (
                         <p className="text-xs text-muted-foreground">{example.note}</p>

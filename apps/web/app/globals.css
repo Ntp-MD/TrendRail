@@ -1858,6 +1858,16 @@
     border-radius: var(--radius-sm);
   }
 
+  .lead-chat-pane .rail-head {
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+
+  .lead-chat-pane .rail-head-title {
+    flex: 1 0 auto;
+    white-space: nowrap;
+  }
+
   .raily-brain-btn {
     display: inline-flex;
     align-items: center;
