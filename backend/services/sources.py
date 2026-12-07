@@ -201,7 +201,9 @@ def _bless_api(method: str, origin: str, path: str, token: str, payload=None):
         method=method,
         headers={"Content-Type": "application/json"} if data else {},
     )
-    with urllib.request.urlopen(request, timeout=runtime.PW_TIMEOUT_MS) as response:
+    with urllib.request.urlopen(
+        request, timeout=max(5.0, runtime.PW_TIMEOUT_MS / 1000.0)
+    ) as response:
         body = response.read().decode()
         return json.loads(body) if body else {}
 
@@ -692,6 +694,8 @@ COLLECTORS = {
 
 
 def save_thumbnail(vid: str) -> bool:
+    if not re.fullmatch(r"[A-Za-z0-9_-]{11}", vid):
+        return False
     dest = runtime.ASSETS / f"{vid}.jpg"
     if dest.exists():
         return True
