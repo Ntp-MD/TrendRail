@@ -171,6 +171,7 @@ async function handleRequest(request: NextRequest, requestId: string) {
     request.method === "GET" &&
     (pathname === "/api/overview/competitor-url/daily" ||
       pathname === "/api/overview/competitor-url/daily/retry" ||
+      pathname === "/api/cron/pulse-collect" ||
       pathname === "/api/cron/daily-monitor/collect" ||
       pathname === "/api/cron/daily-monitor/brief" ||
       pathname === "/api/rail/index")
