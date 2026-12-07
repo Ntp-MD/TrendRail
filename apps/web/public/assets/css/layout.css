@@ -170,6 +170,12 @@
     .main { grid-column: 2; grid-row: 1; }
     body:has(> .app) > .cookie-notice { grid-column: 2; grid-row: 2; }
     body:has(.sidebar-toggle[aria-expanded="false"]) { grid-template-columns: 0 minmax(0, 1fr); }
+    body:has(> .app):has(.rail-panel[data-open="true"][data-docked="true"]) {
+      grid-template-columns: 256px minmax(0, 1fr) calc(min(460px, 38vw) + var(--space-5));
+    }
+    body:has(> .app):has(.sidebar-toggle[aria-expanded="false"]):has(.rail-panel[data-open="true"][data-docked="true"]) {
+      grid-template-columns: 0 minmax(0, 1fr) calc(min(460px, 38vw) + var(--space-5));
+    }
     .app:has(.sidebar-toggle[aria-expanded="false"]) > .sidebar { display: none; }
   }
   @media (min-width: 1024px) and (max-height: 820px) {
@@ -390,6 +396,11 @@
     flex-direction: column;
     gap: 2px;
     animation: workspace-menu-in var(--dur-fast) var(--ease-chronicle);
+  }
+  .workspace-panel {
+    max-height: min(70dvh, 420px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
   }
   .user-menu-head {
     display: flex;
@@ -931,9 +942,88 @@
   .rail-platform-tool-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); font-size: var(--fs-xs); }
   .rail-platform-tool-state { color: var(--sub); }
   .rail-platform-tool a { color: var(--brand-600); font-weight: 500; text-decoration: underline; }
+  .rail-typing {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    font-size: var(--fs-xs);
+    color: var(--sub);
+  }
+  .rail-copy-fallback {
+    display: block;
+    width: 100%;
+    min-height: 6rem;
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-input);
+    background: var(--surface);
+    color: var(--ink);
+    font-family: var(--font-mono);
+    font-size: var(--fs-xs);
+    resize: vertical;
+  }
+  .rail-error {
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-input);
+    background: var(--danger-tint);
+    color: var(--danger);
+    font-size: var(--fs-meta);
+    overflow-wrap: anywhere;
+  }
+  .rail-sources {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--fs-meta);
+    overflow-wrap: anywhere;
+  }
+  .rail-tools, .rail-mode-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    min-width: 0;
+  }
+  .rail-new-reply {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1h);
+    min-height: 32px;
+    padding: var(--space-1) var(--space-2);
+    border-radius: var(--radius-tag);
+    background: var(--brand-tint);
+    color: var(--brand-ink);
+    font-size: var(--fs-xs);
+    font-weight: 500;
+  }
+  .rail-status {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1h);
+    font-size: var(--fs-xs);
+    color: var(--sub);
+  }
+  .rail-streaming-dot {
+    width: 6px;
+    height: 6px;
+    flex: 0 0 6px;
+    border-radius: var(--radius-pill);
+    background: var(--brand);
+    animation: tr-rail-streaming 1.2s var(--ease-chronicle) infinite alternate;
+  }
+  @keyframes tr-rail-streaming {
+    to { opacity: 0.35; }
+  }
 
   @media (min-width: 1024px) and (max-width: 1279px) {
     body:has(> .app):not(:has(.sidebar-toggle[aria-expanded="false"])) { grid-template-columns: 224px minmax(0, 1fr); }
+    body:has(> .app):not(:has(.sidebar-toggle[aria-expanded="false"])):has(.rail-panel[data-open="true"][data-docked="true"]) {
+      grid-template-columns: 224px minmax(0, 1fr) calc(min(460px, 38vw) + var(--space-5));
+    }
     .main-body { padding: var(--space-4); }
     .workspace-search { min-height: 44px; }
     .workspace-search input { min-height: 44px; font-size: 16px; }
@@ -996,6 +1086,9 @@
     .job-chip { min-height: 48px; }
     main summary { min-height: 48px; }
   }
+  @media (max-width: 639px) {
+    .user-menu-trigger .uname, .user-menu-trigger .user-menu-chevron { display: none; }
+  }
   @media (max-width: 479px) {
     .topbar { padding: var(--space-1) var(--space-2); gap: var(--space-2); }
     .topbar-left, .top-actions { gap: var(--space-2); }
@@ -1003,6 +1096,7 @@
   }
   @media (prefers-reduced-motion: reduce) {
     .workspace-panel, .user-menu-panel { animation: none; }
+    .rail-streaming-dot { animation: none; }
     .nav a,
     .nav .locked,
     .mobile-nav-drawer,
