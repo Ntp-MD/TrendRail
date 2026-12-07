@@ -82,7 +82,14 @@
     color: inherit;
     caret-color: var(--brand);
   }
-  button { cursor: pointer; background: transparent; border: 0; }
+  button { background: transparent; border: 0; }
+  button:not(:disabled),
+  select:not(:disabled),
+  summary,
+  label[for],
+  input[type="checkbox"]:not(:disabled),
+  input[type="radio"]:not(:disabled) { cursor: pointer; }
+  :disabled { cursor: not-allowed; }
   textarea { resize: vertical; }
   fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
   legend { padding: 0; }
