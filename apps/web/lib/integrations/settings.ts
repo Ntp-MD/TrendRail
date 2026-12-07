@@ -16,6 +16,15 @@ export type SetupRequestView = {
   resultMessage: string | null;
 };
 
+/** The encryption secret must be configured; trimming keeps stray whitespace out of the key. */
+export function requireEncryptionSecret(): string {
+  const secret = process.env.INTEGRATION_KEY_SECRET?.trim();
+  if (!secret) {
+    throw new Error("INTEGRATION_KEY_SECRET is missing or empty; cannot encrypt integration credentials.");
+  }
+  return secret;
+}
+
 const SETTINGS_COLUMNS = "source_id,enabled,key_hint";
 const REQUEST_COLUMNS = "id,status,result_message";
 
@@ -103,7 +112,7 @@ export async function saveCredential(input: {
       {
         workspace_id: input.workspaceId,
         source_id: input.sourceId,
-        key_ciphertext: encryptSecret(input.key, process.env.INTEGRATION_KEY_SECRET!),
+        key_ciphertext: encryptSecret(input.key, requireEncryptionSecret()),
         key_hint: keyHint(input.key),
         updated_at: new Date().toISOString(),
       },
