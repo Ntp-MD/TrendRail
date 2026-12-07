@@ -852,6 +852,9 @@ export const EN: Record<string, string> = {
   "พิมพ์ / บันทึก PDF": "Print / save PDF",
   // charts
   "จำนวนรายการตามแหล่งข่าว: {count} รายการ": "Items by source: {count} items",
+  "ยังไม่มีรายการที่ให้คะแนน": "No scored items yet.",
+  "การกระจายคะแนนของ {count} รายการที่ให้คะแนน {low} ถึง {high}":
+    "Score distribution of {count} scored items, {low} to {high}",
   // login helpers
   ซ่อนรหัสผ่าน: "Hide password",
   แสดงรหัสผ่าน: "Show password",
@@ -1103,6 +1106,13 @@ export const EN: Record<string, string> = {
   เข้าสู่ระบบ: "Sign in",
   ลิงก์เชิญใช้งานไม่ได้: "This invite can't be used",
   "เข้าร่วม TrendRail": "Join TrendRail",
+  "เข้าร่วม workspace": "Join workspace",
+  เชิญเข้าร่วม: "You're invited to join",
+  ในบทบาท: "as",
+  "ลิงก์นี้ล็อกไว้สำหรับ": "This invite is locked to",
+  "แต่คุณ login ด้วย": "but you are signed in as",
+  "ยอมรับคำเชิญ": "Accept invitation",
+  "กลับหน้าแอป": "Back to app",
   "ลิงก์เชิญนี้ไม่ถูกต้อง หมดอายุ หรือถูกใช้ไปแล้ว": "This invite is invalid, expired, or already used.",
   ไปที่หน้าเข้าสู่ระบบ: "Go to sign in",
   "ส่งลิงก์ยืนยันไปที่ {email} แล้ว กรุณาเปิดอีเมลและกดลิงก์ เพื่อยืนยันตัวตน":
