@@ -11,7 +11,18 @@ import { ItemRows } from "@/components/live/item-rows";
 import { LeadStudio } from "@/components/live/lead-studio";
 import { MarketBrief } from "@/components/live/market-brief";
 import { MarketCheck } from "@/components/live/market-check";
-import { OverviewBrief, OverviewSources, OverviewStory } from "@/components/live/overview-brief";
+import {
+  OverviewBrief,
+  OverviewMetricStrip,
+  OverviewSources,
+  OverviewStory,
+} from "@/components/live/overview-brief";
+import { OverviewControls } from "@/components/live/overview-controls";
+import {
+  OverviewDeepDiveTabs,
+  OverviewPulseTabs,
+  type OverviewTabItem,
+} from "@/components/live/overview-workbench";
 import { ProcessForm } from "@/components/live/process-form";
 import { SubmitButton } from "@/components/submit-button";
 import { isDeviceAgentEnabled } from "@/lib/agent/config";
@@ -162,7 +173,7 @@ export default async function OverviewPage({
   const aiHref = `/api/export/analysis${exportQuery}`;
 
   // SWOT shares the conclusion scope fingerprint; the profile nudge shows when
-  // no profile is saved (generation still works — generic fallback).
+  // no profile is saved (generation still works with a generic fallback).
   const aiScopeKey = conclusionScopeKey({
     keyword: scope.keyword,
     keywords: scope.keywords,
@@ -339,202 +350,119 @@ export default async function OverviewPage({
         "collect.run",
         workspaceContext.workspace?.isOwner ?? false,
       ));
-  const controls = (
-    <div className="overview-command">
-      <section
-        className="overview-collect"
-        id="overview-collect"
-        tabIndex={-1}
-        aria-label={tr(lang, "เก็บข้อมูล")}
-      >
-        <FetchStrip
-          sources={pickerList}
-          profiles={profiles.filter((profile) => canSearchSources(profile.sources, pickerList))}
-          enabled={canCollect}
-          devices={pairedDevices}
-          deviceAgentEnabled={deviceAgentEnabled}
-        />
-      </section>
+  const activeFilterCount = Number(Boolean(scope.keyword)) + Number(Boolean(scope.profile)) + Number(Boolean(days)) + Number(platform !== "all");
 
-      <section
-        className="overview-filters"
-        id="overview-filters"
-        tabIndex={-1}
-        aria-labelledby="overview-filters-title"
-      >
-        <div className="overview-filters-head">
-          <h3 id="overview-filters-title">
-            <T th="ตัวกรองข้อมูล" />
-          </h3>
-          {canExport ? (
-            <div className="overview-tools">
-              <div className="overview-exports">
-                <a className="btn btn-ghost" href={csvHref}>
-                  <T th="ส่งออก CSV" />
-                </a>
-                <a className="btn btn-ghost" href={aiHref}>
-                  <T th="ส่งออกสำหรับ AI" />
-                </a>
-              </div>
-            </div>
-          ) : null}
-        </div>
-        <ContextBar
-          action="/live"
-          scope={scope}
-          keywordOptions={keywordOptions}
-          total={data.total}
-        />
-      </section>
-    </div>
+  const overviewHeading = (
+    <h2 className="visually-hidden">
+      <T th="ภาพรวม" />
+    </h2>
   );
 
-  return (
-    <section className="page active" id="page-overview">
-      <h2 className="visually-hidden">
-        <T th="ภาพรวม" />
-      </h2>
-      <OverviewBrief
-        data={data}
-        sources={sources}
-        itemsHref={itemsHref}
-        termsHref={termsHref}
-        sourcesHref="/live/sources"
-        topReachHref={researchItemsHref(scope.params, { sort: "score", dir: "desc" })}
-        keyword={scope.keyword || scope.profile?.name || tr(lang, "ทุกคีย์เวิร์ด")}
-        period={
-          days ? trTemplate(lang, "{count} วัน", { count: String(days) }) : tr(lang, "ทุกช่วงเวลา")
-        }
-        collect={canCollect}
-        lang={lang}
-      />
-      {!data.total && controls}
-      <LeadStudio
-        supportAvailable={writable}
-        lang={lang}
-        workspaceName={workspaceContext.workspace?.name ?? null}
-        profile={businessProfile}
-        personaReadiness={leadReadiness}
-        initialBrief={leadBriefResult.status === "ok" ? leadBriefResult.value : null}
-        initialTodos={leadTodos}
-        initialHistory={leadHistory}
-        canWrite={canWriteLead}
-        chatQuotaLabel={
-          lang === "th"
-            ? `แชต ${leadChatQuota.used}/${leadChatQuota.limit}`
-            : `Chat ${leadChatQuota.used}/${leadChatQuota.limit}`
-        }
-        cronQuotaLabel={
-          lang === "th"
-            ? `Monitor ${leadCronQuota.used}/${leadCronQuota.limit}`
-            : `Monitor ${leadCronQuota.used}/${leadCronQuota.limit}`
-        }
-      />
-      <div className="overview-lead">
-        <CollectionActivity data={data} lang={lang} itemsHref={itemsHref} />
-        <div className="overview-highlights">
-          <OverviewStory
-            latest={latest[0]}
-            sampled={Boolean(data.sampled)}
-            scoped={Boolean(q || scope.profile || days)}
-            collect={canCollect}
-            lang={lang}
-          />
-          <OverviewSources data={data} sources={sources} lang={lang} />
-        </div>
-      </div>
-      {data.total > 0 && controls}
-      <details className="compact-disclosure overview-evidence-drawer">
-        <summary>{lang === "th" ? "ดูหลักฐานและข้อมูลย้อนหลัง" : "View evidence and history"}</summary>
-        <div className="bottom overview-content">
-          <div className="overview-desk">
-            <div className="card table-panel overview-featured" id="overview-featured">
-              <div className="tbl-head">
-                <h3>
-                  {tr(lang, "รายการเด่น")} ({top.length} / {data.total.toLocaleString("en-US")}
-                  {data.sampled ? ` · ${tr(lang, "ตัวอย่าง")}` : ""})
-                </h3>
-                <nav className="tbl-tabs" aria-label={tr(lang, "รายการเด่น")}>
-                  <Link
-                    href={platformHref("all")}
-                    className={platform === "all" ? "active" : ""}
-                    aria-current={platform === "all" ? "page" : undefined}
-                  >
-                    <T th="ทั้งหมด" />
-                  </Link>
-                  {sources.map(([source]) => (
-                    <Link
-                      key={source}
-                      href={platformHref(source)}
-                      className={platform === source ? "active" : ""}
-                      aria-current={platform === source ? "page" : undefined}
-                    >
-                      {sourceLabel(source)}
-                    </Link>
-                  ))}
-                </nav>
-                <Link
-                  href={researchItemsHref(scope.params, {
-                    source: platform === "all" ? "" : platform,
-                    sort: "score",
-                    dir: "desc",
-                  })}
-                  className="btn btn-ghost btn-sm"
-                >
-                  <T th="ดูทั้งหมด →" />
-                </Link>
-              </div>
-              <div className="tbl-scroll">
-                {top.length ? (
-                  <ItemRows items={top} withSignal={false} lang={lang} />
-                ) : (
-                  <div className="empty">
-                    <T th="ยังไม่มีข้อมูลในขอบเขตนี้ — ลองขยายช่วงเวลาหรือล้างตัวกรอง" />
+  const reachCaption = data.sampled
+    ? trTemplate(lang, "ตัวอย่าง {sample} จาก {total} รายการ", {
+        sample: data.sampleSize.toLocaleString("en-US"),
+        total: data.total.toLocaleString("en-US"),
+      })
+    : trTemplate(lang, "{count}/{total} รายการที่มี reach", {
+        count: String(scores.length),
+        total: String(data.total),
+      });
+
+  const pulseItems: OverviewTabItem[] = [
+    {
+      value: "activity",
+      label: tr(lang, "กิจกรรมการเก็บข้อมูล"),
+      content: <CollectionActivity data={data} lang={lang} itemsHref={itemsHref} />,
+    },
+    ...(scores.length > 0
+      ? [
+          {
+            value: "reach",
+            label: tr(lang, "การกระจายของ Reach"),
+            content: (
+              <div className="overview-reach-panel">
+                <p className="chart-note">
+                  {reachCaption}{" "}
+                  <span>
+                    {low.toLocaleString("en-US")} - {high.toLocaleString("en-US")}
+                  </span>
+                </p>
+                <div className="line-box">
+                  <LineChart values={data.items.map((item) => Number(item.score) || 0)} />
+                </div>
+                <div className="metric-grid">
+                  <div className="m">
+                    <b>{high.toLocaleString("en-US")}</b>
+                    <span>
+                      <T th="Reach สูงสุด" />
+                    </span>
                   </div>
-                )}
+                  <div className="m">
+                    <b>{low.toLocaleString("en-US")}</b>
+                    <span>
+                      <T th="Reach ต่ำสุด" />
+                    </span>
+                  </div>
+                </div>
               </div>
+            ),
+          },
+        ]
+      : []),
+  ];
+
+  const workbenchItems: OverviewTabItem[] = [
+    {
+      value: "featured",
+      label: tr(lang, "รายการเด่น"),
+      count: top.length,
+      content: (
+        <div className="overview-desk">
+          <div className="card table-panel overview-featured" id="overview-featured">
+            <div className="tbl-head">
+              <h3>
+                {tr(lang, "รายการเด่น")} ({top.length} / {data.total.toLocaleString("en-US")}
+                {data.sampled ? ` (${tr(lang, "ตัวอย่าง")})` : ""})
+              </h3>
+              <nav className="tbl-tabs" aria-label={tr(lang, "รายการเด่น")}>
+                <Link
+                  href={platformHref("all")}
+                  className={platform === "all" ? "active" : ""}
+                  aria-current={platform === "all" ? "page" : undefined}
+                >
+                  <T th="ทั้งหมด" />
+                </Link>
+                {sources.map(([source]) => (
+                  <Link
+                    key={source}
+                    href={platformHref(source)}
+                    className={platform === source ? "active" : ""}
+                    aria-current={platform === source ? "page" : undefined}
+                  >
+                    {sourceLabel(source)}
+                  </Link>
+                ))}
+              </nav>
+              <Link
+                href={researchItemsHref(scope.params, {
+                  source: platform === "all" ? "" : platform,
+                  sort: "score",
+                  dir: "desc",
+                })}
+                className="btn btn-ghost btn-sm"
+              >
+                <T th="ดูทั้งหมด" />
+              </Link>
             </div>
-            {workspaceId && (
-              <MarketCheck
-                key={`market-check:${workspaceId}`}
-                workspace={workspaceId}
-                profile={businessProfile}
-                latest={latestMarketBrief}
-                plannedQuestions={canCollect ? marketPlan.questions : []}
-                candidates={canDecideMarket && !marketScopeChanged ? marketCandidates : []}
-                canRun={canCollect}
-                canDecide={canDecideMarket}
-                scopeChanged={marketScopeChanged}
-                targetComplete={Boolean(
-                  competitorTarget(businessProfile, latestMarketBrief?.publicTopic),
-                )}
-                webEnabled={enabledMarketSources.has("gnews")}
-                th={lang === "th"}
-              />
-            )}
-            {workspaceId && pilotTargets && confirmedMarketCompetitors.length > 0 && (
-              <CompetitorUrlPilot
-                key={`competitor-url-pilot:${workspaceId}`}
-                workspaceId={workspaceId}
-                competitors={confirmedMarketCompetitors.map(({ id, name }) => ({ id, name }))}
-                targets={pilotTargets.filter((target) =>
-                  confirmedMarketCompetitors.some(
-                    (competitor) => competitor.id === target.competitorId,
-                  ),
-                )}
-                canRun={canCollect}
-                scheduleAvailable={dailyCompetitorChecksAvailable()}
-                th={lang === "th"}
-              />
-            )}
-            {workspaceId && businessProfile && (
-              <MarketBrief
-                products={businessProfile.products}
-                audience={businessProfile.audience}
-                items={data.items}
-                th={lang === "th"}
-              />
-            )}
+            <div className="tbl-scroll">
+              {top.length ? (
+                <ItemRows items={top} withSignal={false} lang={lang} />
+              ) : (
+                <div className="empty">
+                  <T th="ยังไม่มีข้อมูลในขอบเขตนี้ ลองขยายช่วงเวลาหรือล้างตัวกรอง" />
+                </div>
+              )}
+            </div>
           </div>
           <aside className="side-stack">
             <div className="card">
@@ -543,7 +471,7 @@ export default async function OverviewPage({
                   <T th="คำยอดนิยม" />
                 </h3>
                 <Link href={termsHref} className="btn btn-ghost btn-sm">
-                  <T th="ดูทั้งหมด →" />
+                  <T th="ดูทั้งหมด" />
                 </Link>
               </div>
               <div className="terms">
@@ -569,8 +497,71 @@ export default async function OverviewPage({
             </div>
           </aside>
         </div>
-
-        <GetStartedCard progress={startProgress} />
+      ),
+    },
+    {
+      value: "competitors",
+      label: tr(lang, "คู่แข่งและตลาด"),
+      content: (
+        <>
+          {workspaceId ? (
+            <>
+              <MarketCheck
+                key={`market-check:${workspaceId}`}
+                workspace={workspaceId}
+                profile={businessProfile}
+                latest={latestMarketBrief}
+                plannedQuestions={canCollect ? marketPlan.questions : []}
+                candidates={canDecideMarket && !marketScopeChanged ? marketCandidates : []}
+                canRun={canCollect}
+                canDecide={canDecideMarket}
+                scopeChanged={marketScopeChanged}
+                targetComplete={Boolean(
+                  competitorTarget(businessProfile, latestMarketBrief?.publicTopic),
+                )}
+                webEnabled={enabledMarketSources.has("gnews")}
+                th={lang === "th"}
+              />
+              {pilotTargets && confirmedMarketCompetitors.length > 0 ? (
+                <CompetitorUrlPilot
+                  key={`competitor-url-pilot:${workspaceId}`}
+                  workspaceId={workspaceId}
+                  competitors={confirmedMarketCompetitors.map(({ id, name }) => ({ id, name }))}
+                  targets={pilotTargets.filter((target) =>
+                    confirmedMarketCompetitors.some(
+                      (competitor) => competitor.id === target.competitorId,
+                    ),
+                  )}
+                  canRun={canCollect}
+                  scheduleAvailable={dailyCompetitorChecksAvailable()}
+                  th={lang === "th"}
+                />
+              ) : null}
+              {businessProfile ? (
+                <MarketBrief
+                  products={businessProfile.products}
+                  audience={businessProfile.audience}
+                  items={data.items}
+                  th={lang === "th"}
+                />
+              ) : (
+                <div className="empty">
+                  <T th="ยังไม่มี Business Profile สำหรับ Market Brief" />
+                </div>
+              )}
+            </>
+          ) : (
+            <div className="empty">
+              <T th="ยังไม่มีข้อมูลคู่แข่งในพื้นที่ทำงานนี้" />
+            </div>
+          )}
+        </>
+      ),
+    },
+    {
+      value: "analysis",
+      label: tr(lang, "บทวิเคราะห์"),
+      content: (
         <div className="overview-analysis">
           <div className="card analysis-card">
             <div className="card-head">
@@ -614,45 +605,42 @@ export default async function OverviewPage({
                   </div>
                 ) : null}
                 <p className="analysis-lead">{ai.conclusion.issues[0]}</p>
-                <details className="compact-disclosure">
-                  <summary>{tr(lang, "ดูข้อค้นพบทั้งหมด")}</summary>
-                  <div className="analysis-grid">
-                    <div>
-                      <h4>
-                        <T th="ประเด็นเด่น" />
-                      </h4>
-                      <ul className="latest-list">
-                        {ai.conclusion.issues.map((issue) => (
-                          <li key={issue}>{issue}</li>
-                        ))}
-                      </ul>
-                    </div>
-                    <div>
-                      <h4>
-                        <T th="ความเสี่ยง" />
-                      </h4>
-                      <ul className="latest-list">
-                        {ai.conclusion.risks.map((risk) => (
-                          <li key={risk}>{risk}</li>
-                        ))}
-                      </ul>
-                    </div>
-                    <div>
-                      <h4>
-                        <T th="ทำอะไรต่อ" />
-                      </h4>
-                      <ul className="latest-list">
-                        {ai.conclusion.suggestions.map((suggestion) => (
-                          <li key={suggestion}>{suggestion}</li>
-                        ))}
-                      </ul>
-                    </div>
+                <div className="analysis-grid">
+                  <div>
+                    <h4>
+                      <T th="ประเด็นเด่น" />
+                    </h4>
+                    <ul className="latest-list">
+                      {ai.conclusion.issues.map((issue) => (
+                        <li key={issue}>{issue}</li>
+                      ))}
+                    </ul>
                   </div>
-                </details>
+                  <div>
+                    <h4>
+                      <T th="ความเสี่ยง" />
+                    </h4>
+                    <ul className="latest-list">
+                      {ai.conclusion.risks.map((risk) => (
+                        <li key={risk}>{risk}</li>
+                      ))}
+                    </ul>
+                  </div>
+                  <div>
+                    <h4>
+                      <T th="ทำอะไรต่อ" />
+                    </h4>
+                    <ul className="latest-list">
+                      {ai.conclusion.suggestions.map((suggestion) => (
+                        <li key={suggestion}>{suggestion}</li>
+                      ))}
+                    </ul>
+                  </div>
+                </div>
               </>
             ) : (
               <div className="empty">
-                <T th="ยังไม่มีสรุป AI ในขอบเขตนี้ — กดสร้างสรุปเพื่อเริ่มต้น" />
+                <T th="ยังไม่มีสรุป AI ในขอบเขตนี้ กดสร้างสรุปเพื่อเริ่มต้น" />
               </div>
             )}
           </div>
@@ -693,7 +681,7 @@ export default async function OverviewPage({
             </div>
             {!businessProfile ? (
               <p className="chart-note">
-                <T th="ยังไม่มี Business Profile — " />
+                <T th="ยังไม่มี Business Profile" />{" "}
                 <Link href="/live/settings?section=business">
                   <T th="ไปกรอกใน Settings" />
                 </Link>
@@ -712,103 +700,162 @@ export default async function OverviewPage({
                   </div>
                 ) : null}
                 <p className="analysis-lead">{swot.strengths[0]}</p>
-                <details className="compact-disclosure">
-                  <summary>{tr(lang, "ดู SWOT ทั้งหมด")}</summary>
-                  <div className="analysis-grid">
-                    <div>
-                      <h4>
-                        <T th="จุดแข็ง" />
-                      </h4>
-                      <ul className="latest-list">
-                        {swot.strengths.map((entry) => (
-                          <li key={entry}>{entry}</li>
-                        ))}
-                      </ul>
-                    </div>
-                    <div>
-                      <h4>
-                        <T th="จุดอ่อน" />
-                      </h4>
-                      <ul className="latest-list">
-                        {swot.weaknesses.map((entry) => (
-                          <li key={entry}>{entry}</li>
-                        ))}
-                      </ul>
-                    </div>
-                    <div>
-                      <h4>
-                        <T th="โอกาส" />
-                      </h4>
-                      <ul className="latest-list">
-                        {swot.opportunities.map((entry) => (
-                          <li key={entry}>{entry}</li>
-                        ))}
-                      </ul>
-                    </div>
-                    <div>
-                      <h4>
-                        <T th="อุปสรรค" />
-                      </h4>
-                      <ul className="latest-list">
-                        {swot.threats.map((entry) => (
-                          <li key={entry}>{entry}</li>
-                        ))}
-                      </ul>
-                    </div>
+                <div className="analysis-grid">
+                  <div>
+                    <h4>
+                      <T th="จุดแข็ง" />
+                    </h4>
+                    <ul className="latest-list">
+                      {swot.strengths.map((entry) => (
+                        <li key={entry}>{entry}</li>
+                      ))}
+                    </ul>
                   </div>
-                </details>
+                  <div>
+                    <h4>
+                      <T th="จุดอ่อน" />
+                    </h4>
+                    <ul className="latest-list">
+                      {swot.weaknesses.map((entry) => (
+                        <li key={entry}>{entry}</li>
+                      ))}
+                    </ul>
+                  </div>
+                  <div>
+                    <h4>
+                      <T th="โอกาส" />
+                    </h4>
+                    <ul className="latest-list">
+                      {swot.opportunities.map((entry) => (
+                        <li key={entry}>{entry}</li>
+                      ))}
+                    </ul>
+                  </div>
+                  <div>
+                    <h4>
+                      <T th="อุปสรรค" />
+                    </h4>
+                    <ul className="latest-list">
+                      {swot.threats.map((entry) => (
+                        <li key={entry}>{entry}</li>
+                      ))}
+                    </ul>
+                  </div>
+                </div>
               </>
             ) : (
               <div className="empty">
-                <T th="ยังไม่มี SWOT ในขอบเขตนี้ — กดวิเคราะห์ SWOT เพื่อเริ่มต้น" />
+                <T th="ยังไม่มี SWOT ในขอบเขตนี้ กดวิเคราะห์ SWOT เพื่อเริ่มต้น" />
               </div>
             )}
           </div>
         </div>
-
-        <div className="extra">
-          <div className="card">
-            <div className="card-head">
-              <h3>
-                <T th="การกระจายของ Reach" />
-              </h3>
-              <span className="chart-note">
-                {scores.length
-                  ? data.sampled
-                    ? `${trTemplate(lang, "ตัวอย่าง {sample} จาก {total}", {
-                        sample: data.sampleSize.toLocaleString("en-US"),
-                        total: data.total.toLocaleString("en-US"),
-                      })} · ${low.toLocaleString("en-US")}–${high.toLocaleString("en-US")}`
-                    : `${trTemplate(lang, "{count}/{total} รายการที่มี reach", {
-                        count: String(scores.length),
-                        total: String(data.total),
-                      })} · ${low.toLocaleString("en-US")}–${high.toLocaleString("en-US")}`
-                  : tr(lang, "ยังไม่มีรายการที่มี reach ในขอบเขตนี้")}
-              </span>
-            </div>
-            <div className="line-box">
-              <LineChart values={data.items.map((item) => Number(item.score) || 0)} />
-            </div>
-            {/* One empty message is enough: the chart body already says there are no scored items. */}
-            {scores.length ? (
-              <div className="metric-grid">
-                <div className="m">
-                  <b>{high.toLocaleString("en-US")}</b>
-                  <span>
-                    <T th="Reach สูงสุด" />
-                  </span>
-                </div>
-                <div className="m">
-                  <b>{low.toLocaleString("en-US")}</b>
-                  <span>
-                    <T th="Reach ต่ำสุด" />
-                  </span>
-                </div>
-              </div>
-            ) : null}
+      ),
+    },
+    {
+      value: "sources",
+      label: tr(lang, "แหล่งข่าวและเรื่องราว"),
+      count: sources.length,
+      content: (
+        <>
+          <div className="overview-highlights">
+            <OverviewSources data={data} sources={sources} lang={lang} />
+            <OverviewStory
+              latest={latest[0]}
+              sampled={Boolean(data.sampled)}
+              scoped={Boolean(q || scope.profile || days)}
+              collect={canCollect}
+              lang={lang}
+            />
           </div>
-        </div>
-      </details>
+          {data.total > 0 ? <GetStartedCard progress={startProgress} /> : null}
+        </>
+      ),
+    },
+  ];
+
+  return (
+    <section className="page active" id="page-overview">
+      {overviewHeading}
+      <OverviewBrief
+        keyword={scope.keyword || scope.profile?.name || tr(lang, "ทุกคีย์เวิร์ด")}
+        period={
+          days ? trTemplate(lang, "{count} วัน", { count: String(days) }) : tr(lang, "ทุกช่วงเวลา")
+        }
+        workspaceName={workspaceContext.workspace?.name ?? null}
+        personaReady={leadReadiness === "ready"}
+        controlsSlot={<OverviewControls
+          lang={lang}
+          canCollect={canCollect}
+          canExport={canExport}
+          activeFilterCount={activeFilterCount}
+          csvHref={csvHref}
+          aiHref={aiHref}
+          collectSlot={<FetchStrip
+            sources={pickerList}
+            profiles={profiles.filter((profile) => canSearchSources(profile.sources, pickerList))}
+            enabled={canCollect}
+            devices={pairedDevices}
+            deviceAgentEnabled={deviceAgentEnabled}
+          />}
+          filterSlot={<ContextBar
+            action="/live"
+            scope={scope}
+            keywordOptions={keywordOptions}
+            total={data.total}
+          />}
+        />}
+        lang={lang}
+      />
+      {data.total === 0 ? <GetStartedCard progress={startProgress} /> : null}
+
+      <LeadStudio
+        supportAvailable={writable}
+        lang={lang}
+        workspaceName={workspaceContext.workspace?.name ?? null}
+        profile={businessProfile}
+        personaReadiness={leadReadiness}
+        initialBrief={leadBriefResult.status === "ok" ? leadBriefResult.value : null}
+        initialTodos={leadTodos}
+        initialHistory={leadHistory}
+        canWrite={canWriteLead}
+        chatQuotaLabel={
+          lang === "th"
+            ? `แชต ${leadChatQuota.used}/${leadChatQuota.limit}`
+            : `Chat ${leadChatQuota.used}/${leadChatQuota.limit}`
+        }
+        cronQuotaLabel={
+          lang === "th"
+            ? `Monitor ${leadCronQuota.used}/${leadCronQuota.limit}`
+            : `Monitor ${leadCronQuota.used}/${leadCronQuota.limit}`
+        }
+      />
+
+      <OverviewMetricStrip
+        data={data}
+        sources={sources}
+        itemsHref={itemsHref}
+        termsHref={termsHref}
+        sourcesHref="/live/sources"
+        topReachHref={researchItemsHref(scope.params, { sort: "score", dir: "desc" })}
+        lang={lang}
+      />
+
+      <section className="overview-pulse-section">
+        <OverviewPulseTabs
+          ariaLabel={tr(lang, "สัญญาณภาพรวม")}
+          defaultValue="activity"
+          items={pulseItems}
+        />
+      </section>
+
+      <section className="overview-workbench-section">
+        <OverviewDeepDiveTabs
+          ariaLabel={tr(lang, "เวิร์กเบนช์วิเคราะห์เชิงลึก")}
+          hashTargetMap={{ "#overview-featured": "featured" }} defaultValue="featured"
+          items={workbenchItems}
+        />
+      </section>
     </section>
   );
 }
