@@ -69,14 +69,14 @@ const SAMPLE_INTERVIEW = {
   goal: "เพิ่มยอดขายหลังเลิกเรียน",
 };
 
-test("Overview SWOT card contract: quadrants, action, and profile nudge link", () => {
-  const source = fs.readFileSync(resolveApp("app/live/(shell)/page.tsx"), "utf8");
-  for (const label of ["จุดแข็ง", "จุดอ่อน", "โอกาส", "อุปสรรค"]) {
-    assert.ok(source.includes(label), label);
-  }
-  assert.ok(source.includes("generateSwotAction"));
-  assert.ok(source.includes("getSwot"));
-  assert.ok(source.includes("/live/settings?section=business"));
+test("Overview Business Persona link and SWOT server contract stay wired", () => {
+  const controls = fs.readFileSync(resolveApp("components/live/overview-controls.tsx"), "utf8");
+  const aiActions = fs.readFileSync(resolveApp("lib/ai/actions.ts"), "utf8");
+  const aiStore = fs.readFileSync(resolveApp("lib/ai/store.ts"), "utf8");
+
+  assert.ok(controls.includes("/live/settings?section=business"));
+  assert.ok(aiActions.includes("export async function generateSwotAction"));
+  assert.ok(aiStore.includes("export async function getSwot"));
 });
 
 /** Load generateSwotAction with local-adapter fakes (no Next, no Supabase). */

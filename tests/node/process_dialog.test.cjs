@@ -215,15 +215,15 @@ test("ConfirmForm, ConfirmButton, and ProcessForm share ProcessDialog without du
   );
 });
 
-test("Tier 3 slow flows wire ProcessForm across Overview and Settings", () => {
-  const overview = readWeb("app/live/(shell)/page.tsx");
+test("Tier 3 slow flows wire ProcessForm across Items and Settings", () => {
+  const items = readWeb("app/live/(shell)/items/page.tsx");
   const settings = readWeb("app/live/(shell)/settings/page.tsx");
 
-  assert.match(overview, /<ProcessForm[\s\S]*?regenerateConclusion : generateConclusion/);
-  assert.match(overview, /<ProcessForm[\s\S]*?action=\{generateSwotAction\}/);
+  assert.match(items, /<ProcessForm[\s\S]*?refreshViews/);
   assert.match(settings, /<ProfileCollect\b/);
   assert.match(readWeb("components/live/profile-collect.tsx"), /<ProcessForm[\s\S]*?action=\{collect\}/);
   assert.match(settings, /<ProcessForm[\s\S]*?importItems/);
+  assert.match(readWeb("components/live/sources-health-test.tsx"), /<ProcessForm\b/);
 });
 
 test("Tier 2 missing confirmations and Tier 1 SubmitButton upgrades are wired", () => {
