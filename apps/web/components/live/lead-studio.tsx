@@ -6,6 +6,7 @@ import type { BusinessProfile } from "@/lib/ai/contracts";
 import type { Lang } from "@/lib/i18n";
 import {
   type BriefSnapshot,
+  decodeHtmlText,
   isSafeQuickLinkUrl,
   MONITOR_SOURCES,
   type PersonaReadiness,
@@ -26,7 +27,11 @@ type ChatMsg = {
   quickLinks?: RailQuickLinkCard[];
   toolRuns?: RailPlatformToolRun[];
   actionNote?: string;
+  isError?: boolean;
+  retryPrompt?: string;
 };
+
+type ChatQuota = { used: number; limit: number; remaining: number };
 
 type LeadChatResponse = {
   ok?: boolean;
@@ -39,6 +44,7 @@ type LeadChatResponse = {
   brief?: BriefSnapshot | null;
   todos?: WorkspaceTodo[];
   personaReadiness?: PersonaReadiness;
+  chatQuota?: ChatQuota | null;
 };
 
 async function readJsonResponse<T>(res: Response): Promise<T | null> {
@@ -65,8 +71,17 @@ export type LeadStudioProps = {
 
 type Point = { x: number; y: number };
 
-const RAILY_INLINE = /(\*\*[^*]+\*\*|`[^`]+`)/g;
+const RAILY_INLINE = /(\*\*[^*]+\*\*|`[^`]+`|\[[^\]\n]+\]\([^)\s]+\))/g;
 const RAILY_TABLE_DELIMITER_CELL = /^:?-{3,}:?$/;
+
+function isSafeRailyHref(raw: string): boolean {
+  const href = raw.trim();
+  if (!href) return false;
+  if (/^(?:javascript|data):/i.test(href)) return false;
+  if (href.includes("\\")) return false;
+  if (href.startsWith("//")) return false;
+  return href.startsWith("/") || /^https?:\/\//i.test(href);
+}
 
 function splitRailyTableRow(line: string): string[] | null {
   if (line.length < 2 || !line.startsWith("|") || !line.endsWith("|")) return null;
@@ -97,6 +112,30 @@ function renderRailyInline(text: string, keyPrefix: string): ReactNode[] {
       if (part.length > 2 && part.startsWith("`") && part.endsWith("`")) {
         // biome-ignore lint/suspicious/noArrayIndexKey: static Markdown rendering, content never reorders
         return <code key={`${keyPrefix}-${index}`}>{part.slice(1, -1)}</code>;
+      }
+      const link = /^\[([^\]\n]+)\]\(([^)\s]+)\)$/.exec(part);
+      const href = link?.[2]?.trim();
+      if (link && href && isSafeRailyHref(href)) {
+        if (/^https?:\/\//i.test(href)) {
+          return (
+            // biome-ignore lint/suspicious/noArrayIndexKey: static Markdown rendering, content never reorders
+            <a
+              key={`${keyPrefix}-${index}`}
+              href={href}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="lead-md-link"
+            >
+              {link[1]}
+            </a>
+          );
+        }
+        return (
+          // biome-ignore lint/suspicious/noArrayIndexKey: static Markdown rendering, content never reorders
+          <a key={`${keyPrefix}-${index}`} href={href} className="lead-md-link">
+            {link[1]}
+          </a>
+        );
       }
       return part;
     });
@@ -144,6 +183,23 @@ function RailyMarkdown({ text }: { text: string }) {
     if (!line) {
       flushParagraph();
       flushList();
+      continue;
+    }
+    const heading = /^(#{1,3})\s+(.+)$/.exec(line);
+    if (heading) {
+      flushParagraph();
+      flushList();
+      blocks.push(
+        <p key={`heading-${blocks.length}`} className="lead-md-heading">
+          {renderRailyInline(heading[2]!, `heading-${blocks.length}`)}
+        </p>,
+      );
+      continue;
+    }
+    if (/^(?:-{3,}|\*{3,})$/.test(line)) {
+      flushParagraph();
+      flushList();
+      blocks.push(<hr key={`hr-${blocks.length}`} className="lead-md-hr" />);
       continue;
     }
     const header = splitRailyTableRow(line);
@@ -362,6 +418,7 @@ export function LeadStudio({
   const th = lang === "th";
   const chatRef = useRef<HTMLDivElement>(null);
   const [readiness, setReadiness] = useState<PersonaReadiness>(personaReadiness);
+  const [chatQuota, setChatQuota] = useState<ChatQuota | null>(null);
   const [activeMode, setActiveMode] = useState<"onboarding" | "lead">(
     personaReadiness === "ready" ? "lead" : "onboarding",
   );
@@ -444,10 +501,14 @@ export function LeadStudio({
       return;
     }
     const el = msgListRef.current;
-    if ((messages.length || busy) && el && chatRef.current?.matches(":popover-open")) {
-      el.scrollTop = el.scrollHeight;
-    }
-  }, [messages.length, busy]);
+    const latest = messages[messages.length - 1];
+    if (!el || latest?.role !== "assistant") return;
+    if (!chatRef.current?.matches(":popover-open")) return;
+    const nodes = el.querySelectorAll<HTMLElement>('[data-msg-role="assistant"]');
+    const node = nodes[nodes.length - 1];
+    if (!node) return;
+    el.scrollTop = Math.max(0, node.offsetTop - 12);
+  }, [messages]);
 
   useEffect(() => {
     const openChat = () => openChatPopover();
@@ -506,6 +567,7 @@ export function LeadStudio({
         }),
       });
       const json = await readJsonResponse<LeadChatResponse>(res);
+      if (json?.chatQuota) setChatQuota(json.chatQuota);
       if (!res.ok || !json || json.ok === false) {
         const detail = th ? json?.detailTh : json?.detailEn;
         setMessages((prev) => [
@@ -518,6 +580,8 @@ export function LeadStudio({
               (th
                 ? "Raily ตอบกลับไม่สำเร็จ กรุณาลองใหม่อีกครั้ง"
                 : "Raily could not complete that request. Please try again."),
+            isError: true,
+            retryPrompt: trimmed,
           },
         ]);
         return;
@@ -561,6 +625,8 @@ export function LeadStudio({
           content: th
             ? "เชื่อมต่อแชตไม่สำเร็จ กรุณาลองใหม่อีกครั้ง"
             : "Could not reach Raily right now. Check your connection and try again.",
+          isError: true,
+          retryPrompt: trimmed,
         },
       ]);
     } finally {
@@ -735,6 +801,11 @@ export function LeadStudio({
 
   const prompts = [...QUICK_PROMPTS[lang], ...CHAT_EXAMPLES[lang].map((example) => example.prompt)];
   const canSubmitSetup = products.trim().length > 0 && audience.trim().length > 0;
+  const chatQuotaText = chatQuota
+    ? th
+      ? `แชต ${chatQuota.used}/${chatQuota.limit} · เหลือ ${chatQuota.remaining}`
+      : `Chat ${chatQuota.used}/${chatQuota.limit} · ${chatQuota.remaining} left`
+    : chatQuotaLabel;
 
   return (
     <section className="lead-studio" aria-label="Live Brief">
@@ -961,6 +1032,7 @@ export function LeadStudio({
               <div
                 key={msg.id}
                 className={msg.role === "user" ? "lead-msg lead-msg-user" : "lead-msg lead-msg-ai"}
+                data-msg-role={msg.role}
               >
                 {msg.role === "assistant" ? (
                   <div className="lead-md">
@@ -969,7 +1041,7 @@ export function LeadStudio({
                 ) : (
                   <p>{msg.content}</p>
                 )}
-                {msg.role === "assistant" && msg.content && !busy ? (
+                {msg.role === "assistant" && msg.content && !busy && !msg.isError ? (
                   <div className="action-row">
                     <button
                       type="button"
@@ -1033,6 +1105,18 @@ export function LeadStudio({
                       onClick={() => quoteFollowUp(msg.content)}
                     >
                       {th ? "ถามต่อ" : "Follow up"}
+                    </button>
+                  </div>
+                ) : null}
+                {msg.role === "assistant" && msg.isError ? (
+                  <div className="action-row">
+                    <button
+                      type="button"
+                      className="lead-retry-btn"
+                      disabled={busy}
+                      onClick={() => void sendChat(msg.retryPrompt ?? msg.content)}
+                    >
+                      {th ? "ลองใหม่" : "Retry"}
                     </button>
                   </div>
                 ) : null}
@@ -1205,7 +1289,7 @@ export function LeadStudio({
             </span>
           </div>
           <div className="cluster cluster-sm">
-            <span className="chart-note lead-num">{chatQuotaLabel}</span>
+            <span className="chart-note lead-num">{chatQuotaText}</span>
             <span className="chart-note lead-num">{cronQuotaLabel}</span>
           </div>
         </div>
@@ -1278,8 +1362,8 @@ export function LeadStudio({
                   {formatDate(brief.heroHighlight.observedAt || brief.briefDate, lang)}
                 </time>
               </div>
-              <h3>{brief.heroHighlight.headline}</h3>
-              <p>{brief.heroHighlight.summary}</p>
+              <h3>{decodeHtmlText(brief.heroHighlight.headline)}</h3>
+              <p>{decodeHtmlText(brief.heroHighlight.summary)}</p>
               {receipt && (
                 <div className="lead-receipt">
                   <dl className="lead-receipt-sources">
@@ -1451,8 +1535,10 @@ export function LeadStudio({
                           {item.publishedAt ? ` · ${formatDate(item.publishedAt, lang)}` : ""}
                         </span>
                       </div>
-                      <strong>{item.title}</strong>
-                      <p className="chart-note chart-note-wrap">{item.summary}</p>
+                      <strong>{decodeHtmlText(item.title)}</strong>
+                      <p className="chart-note chart-note-wrap">
+                        {decodeHtmlText(item.summary)}
+                      </p>
                       <div className="action-row">
                         <a
                           href={item.url}
@@ -1469,8 +1555,8 @@ export function LeadStudio({
                           onClick={() =>
                             void sendChat(
                               th
-                                ? `ช่วยสรุปผลกระทบจากข่าว "${item.title}" ต่อธุรกิจของเราหน่อย`
-                                : `How does "${item.title}" affect our business?`,
+                                ? `ช่วยสรุปผลกระทบจากข่าว "${decodeHtmlText(item.title)}" ต่อธุรกิจของเราหน่อย`
+                                : `How does "${decodeHtmlText(item.title)}" affect our business?`,
                             )
                           }
                         >
@@ -1512,10 +1598,12 @@ export function LeadStudio({
                           <div className="lead-todo-body">
                             <div className="cluster cluster-sm">
                               <span className={pBadge.pill}>{th ? pBadge.th : pBadge.en}</span>
-                              <strong>{todo.title}</strong>
+                              <strong>{decodeHtmlText(todo.title)}</strong>
                             </div>
                             {todo.rationale ? (
-                              <p className="chart-note chart-note-wrap">{todo.rationale}</p>
+                              <p className="chart-note chart-note-wrap">
+                                {decodeHtmlText(todo.rationale)}
+                              </p>
                             ) : null}
                             <EvidenceLinks urls={todo.evidenceUrls} lang={lang} />
                           </div>
@@ -1562,8 +1650,10 @@ export function LeadStudio({
                       <li key={sug.id} className="lead-sug-item">
                         <span className={badge.pill}>{th ? badge.th : badge.en}</span>
                         <div className="lead-sug-copy">
-                          <strong>{sug.title}</strong>
-                          <p className="chart-note chart-note-wrap">{sug.rationale}</p>
+                          <strong>{decodeHtmlText(sug.title)}</strong>
+                          <p className="chart-note chart-note-wrap">
+                            {decodeHtmlText(sug.rationale)}
+                          </p>
                           <EvidenceLinks urls={sug.relatedUrls} lang={lang} />
                         </div>
                       </li>

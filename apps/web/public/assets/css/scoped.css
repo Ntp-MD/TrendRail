@@ -78,6 +78,10 @@
     font-family: var(--font-mono);
     font-size: var(--fs-xs);
   }
+  .lead-md-heading { font-size: var(--fs-md); font-weight: 600; color: var(--ink); }
+  .lead-md-hr { border: 0; border-block-start: 1px solid var(--line); inline-size: 100%; }
+  .lead-md-link { color: var(--brand-ink); text-decoration: underline; text-underline-offset: .2em; overflow-wrap: anywhere; }
+  .lead-md-link:hover { color: var(--brand-600); }
   .lead-md-table {
     max-width: 100%;
     overflow-x: auto;
@@ -119,7 +123,33 @@
   .lead-qlink-reason { font-size: var(--fs-xs); color: var(--sub); }
   .lead-qlink-cta { display: inline-flex; align-items: center; gap: var(--space-1); flex-shrink: 0; }
   .lead-prompts { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-  .lead-chat-form { flex: none; padding: var(--space-3); border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+  .lead-chat-form {
+    flex: none;
+    padding: var(--space-3);
+    border-top: 1px solid var(--line);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .lead-retry-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-1);
+    padding: var(--space-1) var(--space-2);
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-input);
+    background: var(--surface);
+    color: var(--brand-ink);
+    font: inherit;
+    font-size: var(--fs-meta);
+    font-weight: 500;
+    cursor: pointer;
+    transition: background-color var(--dur-fast) var(--ease-chronicle), border-color var(--dur-fast) var(--ease-chronicle);
+  }
+  .lead-retry-btn:hover:not(:disabled) { background: var(--brand-tint); border-color: var(--brand-border); }
+  .lead-retry-btn:disabled { cursor: not-allowed; color: var(--faint); }
   .lead-chat-form textarea {
     min-width: 0;
     flex: 1 1 100px;
