@@ -246,16 +246,6 @@ export async function checkCompetitorUrl(
   if (target.error) throw target.error;
   if (!target.data) return null;
 
-  const last = await db
-    .from(observations)
-    .select("*")
-    .eq("workspace_id", workspaceId)
-    .eq("target_id", targetId)
-    .in("status", successful)
-    .order("created_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-  if (last.error) throw last.error;
   const stale = await db
     .from(observations)
     .update({ status: "failed", fetch_outcome: "expired" })
@@ -270,7 +260,6 @@ export async function checkCompetitorUrl(
       workspace_id: workspaceId,
       target_id: targetId,
       idempotency_key: idempotencyKey,
-      previous_observation_id: last.data?.id,
     })
     .select("id")
     .single();
@@ -324,7 +313,20 @@ export async function checkCompetitorUrl(
     if (skipped.error) throw skipped.error;
     return null;
   }
-  const fetched = await fetchPilotPage(current.data.canonical_url);
+  let fetched: Awaited<ReturnType<typeof fetchPilotPage>>;
+  try {
+    fetched = await fetchPilotPage(current.data.canonical_url);
+  } catch {
+    const failed = await db
+      .from(observations)
+      .update({ status: "failed", fetch_outcome: "error" })
+      .eq("workspace_id", workspaceId)
+      .eq("target_id", targetId)
+      .eq("id", claim.data.id)
+      .eq("status", "running");
+    if (failed.error) throw failed.error;
+    return { status: "failed", runId: claim.data.id };
+  }
   const price =
     fetched.status === "ok" ? extractPilotPrice(fetched.body, current.data.offer_label) : fetched;
   const status =
