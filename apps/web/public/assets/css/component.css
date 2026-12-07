@@ -10,7 +10,7 @@
     width: 32px;
     height: 32px;
     flex: 0 0 32px;
-    border-radius: var(--radius-btn);
+    border-radius: var(--radius-nav);
     background: var(--brand);
     color: var(--on-brand);
     display: inline-flex;
@@ -149,7 +149,7 @@
   .btn-ghost {
     background: var(--surface);
     color: var(--ink);
-    border: 1px solid var(--control-line);
+    border: 1px solid var(--line);
   }
   .btn-ghost:hover:not(:disabled) { background: var(--inset); border-color: var(--line-strong); }
   .btn-danger {
@@ -163,7 +163,7 @@
     height: 36px;
     min-height: 36px;
     border-radius: var(--radius-btn);
-    border: 1px solid var(--control-line);
+    border: 1px solid var(--line);
     background: var(--surface);
     color: var(--sub);
     display: inline-flex;
@@ -184,7 +184,7 @@
     min-height: 32px;
     padding: var(--space-1) var(--space-2h);
     border-radius: var(--radius-tag);
-    border: 1px solid var(--control-line);
+    border: 1px solid var(--line);
     background: var(--surface);
     color: var(--ink);
     font-size: var(--fs-xs);
@@ -308,7 +308,7 @@
     min-height: 32px;
     padding: var(--space-1) var(--space-3);
     border-radius: var(--radius-tag);
-    border: 1px solid var(--control-line);
+    border: 1px solid var(--line);
     background: var(--surface);
     color: var(--ink);
     font-size: var(--fs-meta);
@@ -490,12 +490,12 @@
     gap: var(--space-1);
     min-height: 36px;
     padding: var(--space-1);
-    border-radius: var(--radius-inset);
+    border-radius: var(--radius-pill);
     background: var(--inset);
   }
   .tbl-tabs a {
     padding: var(--space-1) var(--space-3);
-    border-radius: var(--radius-nav);
+    border-radius: var(--radius-pill);
     font-size: var(--fs-meta);
     font-weight: 500;
     color: var(--sub);
@@ -881,7 +881,8 @@
   }
   @media (max-width: 1023px) {
     .toast-close, .toast-action { min-width: 48px; min-height: 48px; }
-    .btn, .btn.btn-sm, .icon-btn, .mini-btn, .chip, .job-chip, .tbl-tabs a, input[type="text"], input[type="search"], input[type="email"], input[type="password"], input[type="url"], input[type="number"], input[type="date"], input:not([type]), select, textarea, .check-hit, .compact-disclosure > summary { min-height: 48px; }
+    .btn, .btn.btn-sm, .icon-btn, .mini-btn, .chip, .job-chip, .tbl-tabs a, input[type="text"], input[type="search"], input[type="email"], input[type="password"], input[type="url"], input[type="number"], input[type="date"], input[type="file"], input:not([type]), select, textarea, .check-hit, .compact-disclosure > summary { min-height: 48px; }
+    .pager a, .pager button { min-width: 44px; min-height: 48px; justify-content: center; }
     input[type="text"],
     input[type="search"],
     input[type="email"],
