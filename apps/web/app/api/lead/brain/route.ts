@@ -1,8 +1,10 @@
 import { NextResponse } from "next/server";
 
 import {
+  deleteJarvisFeedback,
   deleteJarvisMemory,
   deleteJarvisPlaybook,
+  JarvisBrainRejectedError,
   readJarvisBrain,
   recordJarvisFeedback,
   saveJarvisMemory,
@@ -151,7 +153,10 @@ export async function POST(request: Request): Promise<Response> {
       ...(correction ? { correction } : {}),
     });
     return json({ ok: true, brain });
-  } catch {
+  } catch (error) {
+    if (error instanceof JarvisBrainRejectedError) {
+      return json({ ok: false, code: error.code }, 400);
+    }
     return json({ ok: false, code: "brain_write_failed" }, 500);
   }
 }
@@ -172,7 +177,7 @@ export async function DELETE(request: Request): Promise<Response> {
   const url = new URL(request.url);
   const kind = url.searchParams.get("kind");
   const id = (url.searchParams.get("id") ?? "").trim();
-  if (kind !== "memory" && kind !== "playbook") {
+  if (kind !== "memory" && kind !== "playbook" && kind !== "feedback") {
     return json({ ok: false, code: "invalid_kind" }, 400);
   }
   if (!id) {
@@ -180,7 +185,14 @@ export async function DELETE(request: Request): Promise<Response> {
   }
 
   try {
-    const brain = kind === "memory" ? await deleteJarvisMemory(id) : await deleteJarvisPlaybook(id);
+    let brain;
+    if (kind === "memory") {
+      brain = await deleteJarvisMemory(id);
+    } else if (kind === "playbook") {
+      brain = await deleteJarvisPlaybook(id);
+    } else {
+      brain = await deleteJarvisFeedback(id);
+    }
     return json({ ok: true, brain });
   } catch {
     return json({ ok: false, code: "brain_write_failed" }, 500);

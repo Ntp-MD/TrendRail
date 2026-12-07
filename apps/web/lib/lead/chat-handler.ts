@@ -412,11 +412,23 @@ export function createLeadChatPostHandler(overrides: Partial<LeadChatDeps> = {})
       })
       .catch(() => null);
 
-    const [freshProfile, freshBrief, freshTodos] = await Promise.all([
+    const [freshProfile, freshBrief, freshTodos, freshBrain] = await Promise.all([
       deps.getBusinessProfile(),
       deps.readLatestBriefSnapshot(),
       deps.listWorkspaceTodos(),
+      jarvis.dashboardEffects.includes("memory_saved") ||
+      jarvis.dashboardEffects.includes("playbook_saved")
+        ? deps.readJarvisBrain().catch(() => brain)
+        : Promise.resolve(brain),
     ]);
+
+    const freshBrainStats = freshBrain
+      ? {
+          memories: freshBrain.memories.length,
+          playbooks: freshBrain.playbooks.length,
+          feedback: freshBrain.feedback.length,
+        }
+      : brainStats;
 
     return NextResponse.json({
       ok: true,
@@ -429,7 +441,7 @@ export function createLeadChatPostHandler(overrides: Partial<LeadChatDeps> = {})
       brief: freshBrief.status === "ok" ? freshBrief.value : null,
       todos: freshTodos,
       chatQuota,
-      brainStats,
+      brainStats: freshBrainStats,
     });
   };
 }
