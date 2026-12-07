@@ -1,21 +1,444 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
+import { Badge } from "@/components/ui/badge";
 import { type Summary, sourceLabel } from "@/lib/data/live";
+import type { TermMomentum } from "@/lib/data/overview-pulse-core";
 import { type Lang, tr, trTemplate } from "@/lib/i18n";
 import type { Item } from "@/lib/types";
 
 import { SourceIcon } from "./source-icon";
 
-type OverviewBriefProps = {
-  keyword: string;
-  period: string;
-  workspaceName?: string | null;
-  personaReady?: boolean;
-  controlsSlot: ReactNode;
-  lang: Lang;
-};
+const STOPWORDS = new Set([
+  "เปิด",
+  "โลก",
+  "กับ",
+  "และ",
+  "ที่",
+  "ใน",
+  "ของ",
+  "ได้",
+  "มี",
+  "เป็น",
+  "จาก",
+  "ให้",
+  "หรือ",
+  "แต่",
+  "ไม่",
+  "ว่า",
+  "นี้",
+  "นั้น",
+  "ซึ่ง",
+  "เพื่อ",
+  "โดย",
+  "ไป",
+  "มา",
+  "แล้ว",
+  "อยู่",
+  "จะ",
+  "ขึ้น",
+  "ลง",
+  "การ",
+  "ความ",
+  "คน",
+  "ปี",
+  "วัน",
+  "เดือน",
+  "the",
+  "and",
+  "for",
+  "with",
+  "from",
+  "that",
+  "this",
+  "more",
+  "new",
+  "how",
+  "why",
+  "what",
+  "when",
+  "who",
+  "are",
+  "was",
+  "were",
+  "has",
+  "have",
+  "had",
+  "your",
+  "about",
+  "into",
+  "after",
+  "over",
+  "out",
+  "not",
+  "but",
+  "all",
+  "can",
+  "its",
+  "our",
+  "their",
+]);
 
+function isMeaningfulKeyword(word: string): boolean {
+  const cleaned = word.trim().toLowerCase();
+  if (cleaned.length < 2) return false;
+  if (/^\d+$/.test(cleaned)) return false;
+  if (STOPWORDS.has(cleaned)) return false;
+  return true;
+}
+
+export function extractYoutubeId(url: string): string | null {
+  try {
+    const parsed = new URL(url);
+    const host = parsed.hostname.replace(/^www\./, "").toLowerCase();
+    if (host === "youtu.be") {
+      const id = parsed.pathname.split("/").filter(Boolean)[0] ?? "";
+      return /^[A-Za-z0-9_-]{11}$/.test(id) ? id : null;
+    }
+    if (host === "youtube.com" || host === "m.youtube.com") {
+      const v = parsed.searchParams.get("v");
+      if (v && /^[A-Za-z0-9_-]{11}$/.test(v)) return v;
+      const parts = parsed.pathname.split("/").filter(Boolean);
+      if ((parts[0] === "shorts" || parts[0] === "embed" || parts[0] === "live") && parts[1]) {
+        return /^[A-Za-z0-9_-]{11}$/.test(parts[1]) ? parts[1] : null;
+      }
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+export function BentoSignalsKpi({
+  data,
+  sources,
+  deltaPct,
+  newItems24h = 0,
+  viewsPerDay = 0,
+  itemsHref,
+  termsHref,
+  sourcesHref,
+  topReachHref,
+  lang,
+}: {
+  data: Summary;
+  sources: [string, number][];
+  deltaPct: number | null;
+  newItems24h?: number;
+  viewsPerDay?: number;
+  itemsHref: string;
+  termsHref: string;
+  sourcesHref: string;
+  topReachHref: string;
+  lang: Lang;
+}) {
+  const th = lang === "th";
+  const number = new Intl.NumberFormat(lang);
+  const compact = new Intl.NumberFormat(lang, {
+    notation: "compact",
+    maximumFractionDigits: 1,
+  });
+  const totalSourcesCount = Math.max(
+    1,
+    sources.reduce((sum, [, count]) => sum + count, 0),
+  );
+  const segColors = ["bento-seg-0", "bento-seg-1", "bento-seg-2", "bento-seg-3"];
+  const dotColors = [
+    "bento-dot-cobalt",
+    "bento-dot-orange",
+    "bento-dot-ink",
+    "bento-dot-muted",
+  ];
+
+  return (
+    <section
+      className="bento-tile bento-span-4 bento-row-1 bento-tile-b"
+      aria-labelledby="bento-signals-title"
+    >
+      <div className="bento-tile-head">
+        <h3 id="bento-signals-title" className="bento-tile-title">
+          {tr(lang, "สัญญาณทั้งหมด")}
+        </h3>
+        {deltaPct !== null ? (
+          <Badge
+            variant="secondary"
+            className={
+              deltaPct > 0
+                ? "bento-delta-up"
+                : deltaPct < 0
+                  ? "bento-delta-down"
+                  : "bento-delta-neutral"
+            }
+          >
+            {deltaPct > 0 ? `+${deltaPct}%` : `${deltaPct}%`}
+          </Badge>
+        ) : data.sampled ? (
+          <Badge variant="secondary" className="bento-delta-neutral">
+            {tr(lang, "ตัวอย่าง")}
+          </Badge>
+        ) : null}
+      </div>
+
+      <div className="flex flex-col gap-3">
+        <div className="bento-kpi-hero-row">
+          <Link href={itemsHref} className="bento-kpi-hero no-underline">
+            {number.format(data.total)}
+          </Link>
+          {newItems24h > 0 ? (
+            <Badge variant="secondary" className="bento-delta-up tabular-nums">
+              {th ? `+${number.format(newItems24h)} วันนี้` : `+${number.format(newItems24h)} today`}
+            </Badge>
+          ) : null}
+        </div>
+
+        {sources.length > 0 ? (
+          <div className="flex flex-col gap-2">
+            <div
+              className="bento-seg-bar"
+              role="img"
+              aria-label={tr(lang, "สัดส่วนตามแหล่งข่าว")}
+            >
+              {sources.slice(0, 4).map(([source, count], index) => {
+                const pct = Math.max(6, Math.round((count / totalSourcesCount) * 100));
+                return (
+                  <span
+                    key={source}
+                    className={`bento-seg-piece ${segColors[index % segColors.length]}`}
+                    style={{ width: `${pct}%` }}
+                    title={`${sourceLabel(source)}: ${number.format(count)} (${pct}%)`}
+                  />
+                );
+              })}
+            </div>
+            <div className="bento-seg-legend">
+              {sources.slice(0, 3).map(([source, count], index) => {
+                const pct = Math.round((count / totalSourcesCount) * 100);
+                return (
+                  <span key={source} className="bento-seg-legend-item">
+                    <span
+                      className={`bento-dot ${dotColors[index % dotColors.length]}`}
+                      aria-hidden="true"
+                    />
+                    <span>
+                      {sourceLabel(source)} {pct}%
+                    </span>
+                  </span>
+                );
+              })}
+            </div>
+          </div>
+        ) : (
+          <p className="text-xs text-[var(--bento-muted)]">
+            {th ? "ยังไม่มีสัญญาณที่เก็บไว้" : "No collected signals yet."}
+          </p>
+        )}
+      </div>
+
+      <div className="bento-kpi-subgrid">
+        <Link href={termsHref} className="bento-kpi-sub">
+          <span>{tr(lang, "คีย์เวิร์ด")}</span>
+          <strong>{number.format(data.keywords)}</strong>
+        </Link>
+        <Link href={sourcesHref} className="bento-kpi-sub">
+          <span>{tr(lang, "แหล่งข่าว")}</span>
+          <strong>{number.format(sources.length)}</strong>
+        </Link>
+        <Link href={topReachHref} className="bento-kpi-sub">
+          <span>{tr(lang, "ยอดวิวรวม")}</span>
+          <strong>{compact.format(data.metrics.views)}</strong>
+          {viewsPerDay > 0 ? (
+            <span className="bento-kpi-velocity tabular-nums">
+              {th ? `${compact.format(viewsPerDay)}/วัน` : `${compact.format(viewsPerDay)}/d`}
+            </span>
+          ) : null}
+        </Link>
+      </div>
+    </section>
+  );
+}
+
+export function BentoTrendingKeywords({
+  topTerms,
+  termMomentum = {},
+  termsHref,
+  itemTermHref,
+  lang,
+}: {
+  topTerms: [string, number][];
+  termMomentum?: Record<string, TermMomentum>;
+  termsHref: string;
+  itemTermHref: (word: string) => string;
+  lang: Lang;
+}) {
+  const th = lang === "th";
+  const filtered = topTerms.filter(([word]) => isMeaningfulKeyword(word)).slice(0, 4);
+  const totalCount = Math.max(
+    1,
+    filtered.reduce((sum, [, count]) => sum + count, 0),
+  );
+  const maxCount = Math.max(1, filtered[0]?.[1] ?? 1);
+  const topTerm = filtered[0];
+
+  return (
+    <section
+      className="bento-tile bento-span-4 bento-tile-h"
+      aria-labelledby="bento-keywords-title"
+    >
+      <div className="bento-tile-head">
+        <h3 id="bento-keywords-title" className="bento-tile-title">
+          {tr(lang, "คำยอดนิยม")}
+        </h3>
+        <Link href={termsHref} className="bento-tile-link">
+          {tr(lang, "ดูทั้งหมด")}
+        </Link>
+      </div>
+
+      {filtered.length > 0 ? (
+        <div className="bento-kw-bars">
+          {filtered.map(([word, count], index) => {
+            const share = Math.round((count / totalCount) * 100);
+            const heightPct = Math.max(36, Math.round((count / maxCount) * 100));
+            const isTop = index === 0;
+            const momentum = termMomentum[word.toLowerCase()];
+            const momentumText = momentum?.isNew
+              ? th
+                ? "ใหม่"
+                : "New"
+              : momentum && momentum.deltaPct !== null && momentum.deltaPct !== 0
+                ? `${momentum.deltaPct > 0 ? "+" : ""}${momentum.deltaPct}%`
+                : null;
+            const momentumTone =
+              momentum?.isNew || (momentum?.deltaPct ?? 0) > 0
+                ? "is-up"
+                : (momentum?.deltaPct ?? 0) < 0
+                  ? "is-down"
+                  : "";
+            return (
+              <Link
+                key={word}
+                prefetch={false}
+                href={itemTermHref(word)}
+                className={`bento-kw-col${isTop ? " is-top" : ""}`}
+                aria-label={trTemplate(lang, "ดูรายการที่มีคำว่า {word}", { word })}
+              >
+                <div
+                  className="bento-kw-bar"
+                  style={{ height: `${heightPct}%` }}
+                >
+                  {isTop && topTerm ? (
+                    <span className="bento-kw-top-pill" title={topTerm[0]}>
+                      {topTerm[0]}
+                    </span>
+                  ) : null}
+                  <span className="bento-kw-pct">{share}%</span>
+                </div>
+                <span className="bento-kw-name" title={word}>
+                  {word}
+                </span>
+                {momentumText ? (
+                  <span className={`bento-kw-delta tabular-nums ${momentumTone}`}>
+                    {momentumText}
+                  </span>
+                ) : null}
+              </Link>
+            );
+          })}
+        </div>
+      ) : (
+        <div className="bento-empty">
+          <p>
+            {th
+              ? "ยังไม่มีคำยอดนิยมที่ผ่านการกรองในขอบเขตนี้"
+              : "No trending keywords in this scope yet."}
+          </p>
+        </div>
+      )}
+    </section>
+  );
+}
+
+export function BentoTopVideos({
+  items,
+  lang,
+}: {
+  items: Item[];
+  lang: Lang;
+}) {
+  const th = lang === "th";
+  const compact = new Intl.NumberFormat(lang, {
+    notation: "compact",
+    maximumFractionDigits: 1,
+  });
+
+  const seen = new Set<string>();
+  const videos: Array<{ item: Item; thumb: string; reach: number }> = [];
+  for (const item of items) {
+    const ytId = extractYoutubeId(item.url);
+    const thumb = ytId
+      ? `https://i.ytimg.com/vi/${ytId}/mqdefault.jpg`
+      : item.asset && /^https?:\/\//i.test(item.asset)
+        ? item.asset
+        : null;
+    if (!thumb) continue;
+    const dedupeKey = ytId ?? item.url;
+    if (seen.has(dedupeKey)) continue;
+    seen.add(dedupeKey);
+    const reach = Number(item.views ?? item.score ?? 0) || 0;
+    videos.push({ item, thumb, reach });
+  }
+
+  videos.sort((a, b) => b.reach - a.reach);
+  const topVideos = videos.slice(0, 6);
+  if (topVideos.length === 0) return null;
+
+  return (
+    <section
+      className="bento-tile bento-span-12 bento-tile-i"
+      aria-labelledby="bento-videos-title"
+    >
+      <div className="bento-tile-head">
+        <h3 id="bento-videos-title" className="bento-tile-title">
+          {th ? "วิดีโอเด่น" : "Top videos"}
+        </h3>
+        <Link href="/live/items?source=youtube" className="bento-tile-link">
+          {th ? `ดูทั้งหมด (${videos.length})` : `View all (${videos.length})`}
+        </Link>
+      </div>
+      <div className="bento-videos-grid">
+        {topVideos.map(({ item, thumb, reach }) => (
+          <a
+            key={item.id ?? item.url}
+            href={item.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="bento-video-card"
+          >
+            <img
+              src={thumb}
+              alt={item.title}
+              width={96}
+              height={54}
+              loading="lazy"
+              className="bento-video-thumb"
+            />
+            <div className="bento-video-meta">
+              <span className="bento-video-title">{item.title}</span>
+              <span className="bento-video-sub">
+                {item.author || sourceLabel(item.source)}
+                {item.keyword ? ` / ${item.keyword}` : ""}
+              </span>
+            </div>
+            {reach > 0 ? (
+              <span className="bento-video-reach">{compact.format(reach)}</span>
+            ) : null}
+          </a>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+/** Legacy exports preserved for compatibility. */
 export function OverviewBrief({
   keyword,
   period,
@@ -23,7 +446,14 @@ export function OverviewBrief({
   personaReady,
   controlsSlot,
   lang,
-}: OverviewBriefProps) {
+}: {
+  keyword: string;
+  period: string;
+  workspaceName?: string | null;
+  personaReady?: boolean;
+  controlsSlot: ReactNode;
+  lang: Lang;
+}) {
   return (
     <header className="overview-header">
       <div className="overview-header-main">
@@ -38,94 +468,6 @@ export function OverviewBrief({
       </div>
       {controlsSlot}
     </header>
-  );
-}
-
-type OverviewMetricStripProps = {
-  data: Summary;
-  sources: [string, number][];
-  itemsHref: string;
-  termsHref: string;
-  sourcesHref: string;
-  topReachHref: string;
-  lang: Lang;
-};
-
-export function OverviewMetricStrip({
-  data,
-  sources,
-  itemsHref,
-  termsHref,
-  sourcesHref,
-  topReachHref,
-  lang,
-}: OverviewMetricStripProps) {
-  const t = (copy: string) => tr(lang, copy);
-  const number = new Intl.NumberFormat(lang);
-  const compact = new Intl.NumberFormat(lang, { notation: "compact", maximumFractionDigits: 1 });
-  const topSource = sources[0]?.[0] ? sourceLabel(sources[0][0]) : null;
-
-  return (
-    <section className="overview-metrics-band">
-      {data.total > 0 ? (
-        <dl className="brief-metrics">
-          <div>
-            <dt>{t("รายการทั้งหมด")}</dt>
-            <dd>
-              <Link
-                href={itemsHref}
-                aria-label={`${t("รายการทั้งหมด")}: ${number.format(data.total)}`}
-              >
-                {number.format(data.total)}
-              </Link>
-            </dd>
-          </div>
-          <div>
-            <dt>{t("คีย์เวิร์ด")}</dt>
-            <dd>
-              <Link
-                href={termsHref}
-                aria-label={`${t("คีย์เวิร์ด")}: ${number.format(data.keywords)}`}
-              >
-                {number.format(data.keywords)}
-              </Link>
-            </dd>
-          </div>
-          <div>
-            <dt>{t("แหล่งข่าว")}</dt>
-            <dd>
-              <Link
-                href={sourcesHref}
-                aria-label={`${t("แหล่งข่าว")}: ${number.format(sources.length)}`}
-              >
-                {number.format(sources.length)}
-              </Link>
-            </dd>
-            {topSource ? (
-              <dd className="brief-metric-note">{`${t("สูงสุด")}: ${topSource}`}</dd>
-            ) : null}
-          </div>
-          <div>
-            <dt>{t("ยอดวิวรวม")}</dt>
-            <dd>
-              <Link
-                href={topReachHref}
-                aria-label={`${t("ยอดวิวรวม")}: ${compact.format(data.metrics.views)}`}
-              >
-                {compact.format(data.metrics.views)}
-              </Link>
-            </dd>
-          </div>
-        </dl>
-      ) : null}
-      {data.sampled ? (
-        <p className="brief-sample">
-          {trTemplate(lang, "สถิติแหล่งข่าว คีย์เวิร์ด และยอดวิวคำนวณจากตัวอย่าง {count} รายการ", {
-            count: number.format(data.sampleSize),
-          })}
-        </p>
-      ) : null}
-    </section>
   );
 }
 
@@ -165,27 +507,12 @@ export function OverviewStory({
               </time>
             )}
           </p>
-          {latest.url && (
-            <a className="brief-action" href={latest.url} target="_blank" rel="noopener noreferrer">
-              {t("เปิดต้นฉบับ")}
-            </a>
-          )}
         </>
       ) : (
-        <>
-          <h3 id="brief-title">{t(scoped ? "ไม่พบรายการที่ตรงกับตัวกรอง" : "ยังไม่มีรายการที่เก็บไว้")}</h3>
-          {scoped ? (
-            <Link className="brief-action" href="/live">
-              {t("ล้างตัวกรอง")}
-            </Link>
-          ) : (
-            collect && (
-              <a className="brief-action" href="#overview-collect">
-                {t("เริ่มเก็บข้อมูล")}
-              </a>
-            )
-          )}
-        </>
+        <h3 id="brief-title">
+          {t(scoped ? "ไม่พบรายการที่ตรงกับตัวกรอง" : "ยังไม่มีรายการที่เก็บไว้")}
+          {collect ? "" : ""}
+        </h3>
       )}
     </article>
   );
@@ -203,7 +530,6 @@ export function OverviewSources({
   if (!sources.length) return null;
   const t = (copy: string) => tr(lang, copy);
   const number = new Intl.NumberFormat(lang);
-  const compact = new Intl.NumberFormat(lang, { notation: "compact", maximumFractionDigits: 1 });
   return (
     <section className="brief-sources" aria-labelledby="brief-sources-title">
       <h3 id="brief-sources-title">{t("จำนวนรายการตามแหล่งข่าว")}</h3>
@@ -221,12 +547,7 @@ export function OverviewSources({
           </li>
         ))}
       </ul>
-      {data.metrics.likes > 0 || data.metrics.plays > 0 ? (
-        <small>
-          {compact.format(data.metrics.plays)} {t("เพลย์")} · {compact.format(data.metrics.likes)}{" "}
-          {t("ไลก์")}
-        </small>
-      ) : null}
+      {data.metrics.likes > 0 ? <small>{number.format(data.metrics.likes)}</small> : null}
     </section>
   );
 }

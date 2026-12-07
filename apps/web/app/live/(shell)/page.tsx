@@ -1,68 +1,59 @@
 import Link from "next/link";
 import { after } from "next/server";
 import { T } from "@/components/i18n/language-provider";
-import { LineChart } from "@/components/live/charts";
-import { CollectionActivity } from "@/components/live/collection-activity";
+import type { BentoDayBucket } from "@/components/live/collection-activity";
 import { CompetitorUrlPilot } from "@/components/live/competitor-url-pilot";
 import { ContextBar } from "@/components/live/context-bar";
 import { FetchStrip } from "@/components/live/fetch-strip";
 import { GetStartedCard } from "@/components/live/get-started";
-import { ItemRows } from "@/components/live/item-rows";
-import { LeadStudio } from "@/components/live/lead-studio";
-import { MarketBrief } from "@/components/live/market-brief";
+import { OverviewBento } from "@/components/live/overview-bento";
 import { MarketCheck } from "@/components/live/market-check";
 import {
-  OverviewBrief,
-  OverviewMetricStrip,
-  OverviewSources,
-  OverviewStory,
+  BentoSignalsKpi,
+  BentoTopVideos,
+  BentoTrendingKeywords,
 } from "@/components/live/overview-brief";
-import { OverviewControls } from "@/components/live/overview-controls";
-import {
-  OverviewDeepDiveTabs,
-  OverviewPulseTabs,
-  type OverviewTabItem,
-} from "@/components/live/overview-workbench";
-import { ProcessForm } from "@/components/live/process-form";
-import { SubmitButton } from "@/components/submit-button";
+import { OverviewControls, type ScopeRangeOption } from "@/components/live/overview-controls";
+import { OverviewPulseBar } from "@/components/live/overview-pulse-bar";
+import type { BentoCalendarDay, BentoNewsRow } from "@/components/live/overview-workbench";
 import { isDeviceAgentEnabled } from "@/lib/agent/config";
 import { listAgentDevices } from "@/lib/agent/device-store";
 import { listDevicesForSession } from "@/lib/agent/devices";
-import { generateConclusion, generateSwotAction, regenerateConclusion } from "@/lib/ai/actions";
-import { formatProvenanceLabel } from "@/lib/ai/contracts";
 import { readBucketQuota } from "@/lib/ai/quota";
-import {
-  type AiOutputMeta,
-  conclusionScopeKey,
-  getBusinessProfile,
-  getConclusion,
-  getSwotWithMeta,
-} from "@/lib/ai/store";
+import { getBusinessProfile } from "@/lib/ai/store";
 import { competitorTarget, discoverMarketCandidates } from "@/lib/analysis/market-candidates";
 import { buildMarketPlan, marketScopeKey } from "@/lib/analysis/market-plan";
 import { readCompetitorUrlTargets } from "@/lib/data/competitor-url-pilot";
 import { readCompetitorsResult } from "@/lib/data/competitors";
-import { isDeviceOnline } from "@/lib/data/jobs";
-import { getSummary, listProfiles, sourceLabel } from "@/lib/data/live";
+import { getSourceStatus } from "@/lib/data/items-query";
+import { getActiveJob, isDeviceOnline } from "@/lib/data/jobs";
+import { getSummary, listProfiles } from "@/lib/data/live";
 import { readLatestMarketBriefRun } from "@/lib/data/market-brief-runs";
 import { readMarketCandidateDecisions } from "@/lib/data/market-decisions";
+import { getWorldPulse } from "@/lib/data/overview-pulse";
+import {
+  computeNextScheduledScan,
+  computePriceWatchSummary,
+  computeRisingTerms,
+  computeWhatChanged,
+} from "@/lib/data/overview-pulse-core";
 import { researchItemsHref } from "@/lib/data/research-links";
 import { resolveScope } from "@/lib/data/scope";
 import { getSearchSources } from "@/lib/data/search-sources";
 import { canSearchSources, isInlineSource } from "@/lib/data/sources";
-import { formatDate } from "@/lib/format-date";
 import { getStartProgress } from "@/lib/get-started";
-import { tr, trTemplate } from "@/lib/i18n";
+import { type Lang, tr } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n-server";
 import { getIntegrationSettings } from "@/lib/integrations/settings";
-import { assessPersonaReadiness } from "@/lib/lead/contracts";
+import { slimFeedbackJob } from "@/lib/job-feedback";
+import { assessPersonaReadiness, type BriefSnapshot, decodeHtmlText } from "@/lib/lead/contracts";
 import {
   listWorkspaceTodos,
   readLatestBriefSnapshot,
   readRailConversationHistory,
   touchWorkspaceActivity,
 } from "@/lib/lead/store";
-import type { Profile } from "@/lib/types";
+import type { Item, Profile } from "@/lib/types";
 import { dailyCompetitorChecksAvailable, isWritable } from "@/lib/variant";
 import { workspaceCapabilities } from "@/lib/workspaces/capabilities";
 import { getWorkspaceContext } from "@/lib/workspaces/context";
@@ -72,26 +63,218 @@ import { activeWorkspaceId } from "@/lib/workspaces/scoped";
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
 
-function formatAiMeta(meta: AiOutputMeta | null, lang: "th" | "en"): string | null {
-  if (!meta) return null;
-  const parts: string[] = [];
-  if (meta.generatedAt) {
-    parts.push(`${tr(lang, "อัปเดตล่าสุด")} ${formatDate(meta.generatedAt, lang)}`);
+const DAY_MS = 86_400_000;
+const BANGKOK_OFFSET_MS = 7 * 3_600_000;
+
+function bangkokDayNumber(ms: number): number {
+  return Math.floor((ms + BANGKOK_OFFSET_MS) / DAY_MS);
+}
+
+function dayNumberToIso(dayNum: number): string {
+  return new Date(dayNum * DAY_MS).toISOString().slice(0, 10);
+}
+
+function bangkokGreeting(lang: Lang, name: string | null): string {
+  const bkkHour = new Date(Date.now() + BANGKOK_OFFSET_MS).getUTCHours();
+  const suffix = name ? `, ${name}` : "";
+  if (lang === "th") {
+    if (bkkHour >= 5 && bkkHour < 12) return `สวัสดีตอนเช้า${suffix}`;
+    if (bkkHour >= 12 && bkkHour < 17) return `สวัสดีตอนบ่าย${suffix}`;
+    return `สวัสดีตอนเย็น${suffix}`;
   }
-  if (typeof meta.itemCount === "number") {
-    parts.push(
-      trTemplate(lang, "จาก {count} รายการ", { count: meta.itemCount.toLocaleString("en-US") }),
-    );
+  if (bkkHour >= 5 && bkkHour < 12) return `Good morning${suffix}`;
+  if (bkkHour >= 12 && bkkHour < 17) return `Good afternoon${suffix}`;
+  return `Good evening${suffix}`;
+}
+
+function bangkokDateLabel(lang: Lang): string {
+  const formatter = new Intl.DateTimeFormat(lang === "th" ? "th-TH" : "en-US", {
+    weekday: "long",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "Asia/Bangkok",
+  });
+  return formatter.format(new Date());
+}
+
+function normalizeUrlKey(raw: string | undefined): string {
+  if (!raw) return "";
+  try {
+    const parsed = new URL(raw.trim());
+    parsed.hash = "";
+    return parsed.toString().replace(/\/$/, "").toLowerCase();
+  } catch {
+    return raw.trim().toLowerCase();
   }
-  if (meta.sources?.length) {
-    parts.push(meta.sources.slice(0, 4).map(sourceLabel).join(", "));
+}
+
+function normalizeTitleKey(raw: string | undefined): string {
+  return decodeHtmlText(raw ?? "")
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function sourceKeyFromLabel(label: string): string {
+  const low = label.toLowerCase();
+  if (low.includes("youtube")) return "youtube";
+  if (low.includes("google news") || low.includes("gnews")) return "gnews";
+  if (low.includes("tiktok")) return "tiktok";
+  if (low.includes("facebook") || low.includes("fb")) return "fb_ads";
+  if (low.includes("reddit")) return "reddit";
+  if (low.includes("web") || low.includes("bing") || low.includes("ddg")) return "web";
+  return "gnews";
+}
+
+function buildDailySeries(items: Item[], lang: Lang): {
+  activityDays: BentoDayBucket[];
+  calendarData: { monthLabel: string; leadingBlanks: number; days: BentoCalendarDay[] };
+  deltaPct: number | null;
+} {
+  const todayNum = bangkokDayNumber(Date.now());
+  const counts = new Map<number, number>();
+  let lastDay = -Infinity;
+
+  let recent7 = 0;
+  let prior7 = 0;
+
+  for (const item of items) {
+    const ms = Date.parse(item.created_at || item.published || "");
+    if (!Number.isFinite(ms)) continue;
+    const dayNum = bangkokDayNumber(ms);
+    counts.set(dayNum, (counts.get(dayNum) ?? 0) + 1);
+    if (dayNum > lastDay) lastDay = dayNum;
+    const ageDays = todayNum - dayNum;
+    if (ageDays >= 0 && ageDays < 7) recent7 += 1;
+    else if (ageDays >= 7 && ageDays < 14) prior7 += 1;
   }
-  if (meta.origin === "fallback") {
-    parts.push(tr(lang, "สรุปอัตโนมัติจากข้อมูลดิบ"));
-  } else if (meta.origin === "fixture") {
-    parts.push(tr(lang, "ข้อมูลตัวอย่าง"));
+
+  const deltaPct = prior7 > 0 ? Math.round(((recent7 - prior7) / prior7) * 100) : null;
+  const endDay = Number.isFinite(lastDay) ? lastDay : todayNum;
+
+  const fullFmt = new Intl.DateTimeFormat(lang === "th" ? "th-TH" : "en-GB", {
+    day: "numeric",
+    month: "short",
+    timeZone: "UTC",
+  });
+  const shortFmt = new Intl.DateTimeFormat(lang === "th" ? "th-TH" : "en-GB", {
+    day: "numeric",
+    month: "numeric",
+    timeZone: "UTC",
+  });
+
+  const activityDays: BentoDayBucket[] = Array.from({ length: 14 }, (_, idx) => {
+    const dayNum = endDay - 13 + idx;
+    const ms = dayNum * DAY_MS;
+    return {
+      key: dayNumberToIso(dayNum),
+      label: fullFmt.format(ms),
+      shortLabel: shortFmt.format(ms),
+      count: counts.get(dayNum) ?? 0,
+    };
+  });
+
+  // Build Bangkok month calendar around the latest active day (or today if empty).
+  const anchorDate = new Date(endDay * DAY_MS);
+  const year = anchorDate.getUTCFullYear();
+  const month = anchorDate.getUTCMonth();
+  const firstOfMonthMs = Date.UTC(year, month, 1);
+  const daysInMonth = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+  const firstDow = new Date(firstOfMonthMs).getUTCDay(); // 0=Sun..6=Sat
+  const leadingBlanks = (firstDow + 6) % 7; // Monday-first
+
+  const monthFmt = new Intl.DateTimeFormat(lang === "th" ? "th-TH" : "en-US", {
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+
+  const todayIso = dayNumberToIso(todayNum);
+  const days: BentoCalendarDay[] = Array.from({ length: daysInMonth }, (_, idx) => {
+    const dayNum = Math.floor(Date.UTC(year, month, idx + 1) / DAY_MS);
+    const key = dayNumberToIso(dayNum);
+    return {
+      key,
+      dayNumber: idx + 1,
+      count: counts.get(dayNum) ?? 0,
+      isToday: key === todayIso,
+    };
+  });
+
+  return {
+    activityDays,
+    calendarData: {
+      monthLabel: monthFmt.format(firstOfMonthMs),
+      leadingBlanks,
+      days,
+    },
+    deltaPct,
+  };
+}
+
+function buildNewsRows(
+  items: Item[],
+  brief: BriefSnapshot | null,
+  competitorNames: string[],
+): BentoNewsRow[] {
+  const heroUrlKey = normalizeUrlKey(brief?.heroHighlight.sourceUrl);
+  const heroTitleKey = normalizeTitleKey(brief?.heroHighlight.headline);
+  const seenUrls = new Set<string>(heroUrlKey ? [heroUrlKey] : []);
+  const seenTitles = new Set<string>(heroTitleKey ? [heroTitleKey] : []);
+  const loweredComps = competitorNames.map((n) => n.trim().toLowerCase()).filter(Boolean);
+
+  const rows: BentoNewsRow[] = [];
+
+  for (const h of brief?.newsHighlights ?? []) {
+    const uKey = normalizeUrlKey(h.url);
+    const tKey = normalizeTitleKey(h.title);
+    if ((uKey && seenUrls.has(uKey)) || (tKey && seenTitles.has(tKey))) continue;
+    if (uKey) seenUrls.add(uKey);
+    if (tKey) seenTitles.add(tKey);
+    const ms = Date.parse(h.publishedAt || brief?.briefDate || "");
+    const dayKey = Number.isFinite(ms) ? dayNumberToIso(bangkokDayNumber(ms)) : "";
+    rows.push({
+      id: `brief-${h.id}`,
+      title: decodeHtmlText(h.title),
+      url: h.url,
+      source: sourceKeyFromLabel(h.sourceLabel),
+      dateIso: h.publishedAt || brief?.briefDate || "",
+      dayKey,
+      category: h.category === "competitor" ? "competitor" : "market",
+      reach: 0,
+    });
   }
-  return parts.length ? parts.join(" · ") : null;
+
+  const sortedItems = [...items].sort(
+    (a, b) =>
+      (Date.parse(b.created_at || b.published || "") || 0) -
+      (Date.parse(a.created_at || a.published || "") || 0),
+  );
+
+  for (const item of sortedItems) {
+    const uKey = normalizeUrlKey(item.url);
+    const tKey = normalizeTitleKey(item.title);
+    if ((uKey && seenUrls.has(uKey)) || (tKey && seenTitles.has(tKey))) continue;
+    if (uKey) seenUrls.add(uKey);
+    if (tKey) seenTitles.add(tKey);
+    const ms = Date.parse(item.created_at || item.published || "");
+    const dayKey = Number.isFinite(ms) ? dayNumberToIso(bangkokDayNumber(ms)) : "";
+    const hay = `${item.title} ${item.keyword} ${item.author ?? ""}`.toLowerCase();
+    const isCompetitor = loweredComps.some((comp) => hay.includes(comp));
+    rows.push({
+      id: `item-${item.id}`,
+      title: decodeHtmlText(item.title),
+      url: item.url,
+      source: item.source,
+      dateIso: item.created_at || item.published || "",
+      dayKey,
+      category: isCompetitor ? "competitor" : "market",
+      reach: Number(item.views ?? item.score ?? 0) || 0,
+    });
+  }
+
+  return rows;
 }
 
 export default async function OverviewPage({
@@ -133,8 +316,6 @@ export default async function OverviewPage({
       profile: sp.profile,
       days: sp.days,
     }),
-    // Search Now lives on the overview only (owner decision 2026-11-16); other pages keep filters.
-    // Profiles table missing: keyword-only search form.
     writable ? listProfiles().catch(() => [] as Profile[]) : Promise.resolve([] as Profile[]),
     getWorkspaceContext(),
     getBusinessProfile(),
@@ -166,23 +347,16 @@ export default async function OverviewPage({
   }
   if (platform !== "all") exportParams.set("source", platform);
   if (days) {
-    exportParams.set("savedSince", new Date(Date.now() - days * 86_400_000).toISOString());
+    exportParams.set("savedSince", new Date(Date.now() - days * DAY_MS).toISOString());
   }
   const exportQuery = exportParams.size ? `?${exportParams}` : "";
   const csvHref = `/api/export/items${exportQuery}`;
   const aiHref = `/api/export/analysis${exportQuery}`;
 
-  // SWOT shares the conclusion scope fingerprint; the profile nudge shows when
-  // no profile is saved (generation still works with a generic fallback).
-  const aiScopeKey = conclusionScopeKey({
-    keyword: scope.keyword,
-    keywords: scope.keywords,
-    days,
-  });
   const pairedDevicesPromise =
     deviceAgentEnabled && writable
       ? listDevicesForSession({
-          list: (workspaceId) => listAgentDevices(workspaceId, false),
+          list: (wsId) => listAgentDevices(wsId, false),
           session: {
             userId: workspaceContext.accountId ?? "",
             workspaceId: workspaceContext.workspace?.workspaceId ?? null,
@@ -199,11 +373,14 @@ export default async function OverviewPage({
 
   // Wave 2: reads scoped to the resolved workspace and research scope.
   const summaryPromise = getSummary({ q, days, keywords: scope.keywords });
+  const compareWindowDays = days > 0 ? days : 7;
   const [
     searchSources,
     data,
-    ai,
-    { swot, meta: swotMeta },
+    previousPeriodData,
+    sourceStatuses,
+    activeJob,
+    worldPulse,
     integrationSettings,
     competitorRecords,
     latestMarketBrief,
@@ -214,8 +391,20 @@ export default async function OverviewPage({
   ] = await Promise.all([
     getSearchSources(workspaceId),
     summaryPromise,
-    getConclusion(aiScopeKey),
-    getSwotWithMeta(aiScopeKey),
+    getSummary({
+      q,
+      days: compareWindowDays,
+      offsetDays: compareWindowDays,
+      keywords: scope.keywords,
+    }).catch(() => null),
+    getSourceStatus().catch(() => ({})),
+    writable ? getActiveJob().catch(() => null) : Promise.resolve(null),
+    getWorldPulse().catch(() => ({
+      fetchedAt: new Date().toISOString(),
+      trends: [],
+      wiki: [],
+      errors: ["world_pulse: unavailable"],
+    })),
     workspaceId ? getIntegrationSettings(workspaceId).catch(() => []) : Promise.resolve([]),
     workspaceId ? readCompetitorsResult() : Promise.resolve({ status: "empty" as const }),
     workspaceId ? readLatestMarketBriefRun(workspaceId) : Promise.resolve(null),
@@ -242,18 +431,9 @@ export default async function OverviewPage({
   const latest = [...data.items].sort(
     (a, b) => (Date.parse(b.created_at || "") || 0) - (Date.parse(a.created_at || "") || 0),
   );
+  const latestAt = latest[0]?.created_at ?? null;
 
-  const top = data.items
-    .filter((item) => platform === "all" || item.source === platform)
-    .sort((a, b) => (Number(b.score) || 0) - (Number(a.score) || 0))
-    .slice(0, 6);
-  const scores = data.items
-    .map((item) => Number(item.score) || 0)
-    .filter((score) => score > 0)
-    .sort((a, b) => b - a);
-  const high = scores[0] ?? 0;
-  const low = scores[scores.length - 1] ?? 0;
-
+  const leadBrief = leadBriefResult.status === "ok" ? leadBriefResult.value : null;
   const leadReadiness = assessPersonaReadiness(businessProfile);
   const canWriteLead =
     writable &&
@@ -263,6 +443,7 @@ export default async function OverviewPage({
         "items.manage",
         workspaceContext.workspace?.isOwner ?? false,
       ));
+
   const enabledMarketSources = new Set(
     integrationSettings.filter((row) => row.enabled).map((row) => row.sourceId),
   );
@@ -319,26 +500,6 @@ export default async function OverviewPage({
         "items.manage",
         workspaceContext.workspace?.isOwner ?? false,
       ));
-  const aiMetaText = formatAiMeta(ai.meta, lang);
-  const swotMetaText = formatAiMeta(swotMeta, lang);
-  const aiProvenance = formatProvenanceLabel(ai.meta, lang);
-  const swotProvenance = formatProvenanceLabel(swotMeta, lang);
-
-  const canSwot =
-    writable &&
-    (!workspaceContext.enabled ||
-      can(
-        workspaceContext.workspace?.role ?? null,
-        "items.manage",
-        workspaceContext.workspace?.isOwner ?? false,
-      ));
-
-  function platformHref(next: string) {
-    const params = new URLSearchParams(scopeParams);
-    if (next !== "all") params.set("platform", next);
-    const query = params.toString();
-    return `/live${query ? `?${query}` : ""}#overview-featured`;
-  }
 
   const caps = workspaceCapabilities(workspaceContext.workspace, writable);
   const canExport = caps.exportData || (writable && !workspaceContext.enabled);
@@ -350,512 +511,253 @@ export default async function OverviewPage({
         "collect.run",
         workspaceContext.workspace?.isOwner ?? false,
       ));
-  const activeFilterCount = Number(Boolean(scope.keyword)) + Number(Boolean(scope.profile)) + Number(Boolean(days)) + Number(platform !== "all");
 
-  const overviewHeading = (
-    <h2 className="visually-hidden">
-      <T th="ภาพรวม" />
-    </h2>
+  const activeFilterCount =
+    Number(Boolean(scope.keyword)) +
+    Number(Boolean(scope.profile)) +
+    Number(Boolean(days)) +
+    Number(platform !== "all");
+
+  function rangeHref(nextDays: number) {
+    const params = new URLSearchParams(scopeParams);
+    if (nextDays > 0) params.set("days", String(nextDays));
+    else params.delete("days");
+    const query = params.toString();
+    return `/live${query ? `?${query}` : ""}`;
+  }
+
+  const rangeOptions: ScopeRangeOption[] = [
+    { days: 7, label: tr(lang, "7 วัน"), href: rangeHref(7), active: days === 7 },
+    { days: 30, label: tr(lang, "30 วัน"), href: rangeHref(30), active: days === 30 },
+    { days: 0, label: tr(lang, "ทั้งหมด"), href: rangeHref(0), active: !days || (days !== 7 && days !== 30) },
+  ];
+
+  const workspaceDisplayName =
+    businessProfile?.business_name || workspaceContext.workspace?.name || "TrendRail";
+  const greeting = bangkokGreeting(lang, workspaceDisplayName);
+  const dateLabel = bangkokDateLabel(lang);
+
+  const chatQuotaLabel =
+    lang === "th"
+      ? `แชต ${leadChatQuota.used}/${leadChatQuota.limit}`
+      : `Chat ${leadChatQuota.used}/${leadChatQuota.limit}`;
+  const cronQuotaLabel = `Monitor ${leadCronQuota.used}/${leadCronQuota.limit}`;
+
+  const { activityDays, calendarData, deltaPct } = buildDailySeries(data.items, lang);
+  const whatChanged = computeWhatChanged(data.items, sourceStatuses);
+  const priceWatchSummary = computePriceWatchSummary(pilotTargets);
+  const termMomentum = computeRisingTerms(data.topTerms, previousPeriodData?.topTerms ?? []);
+  const nextScan = computeNextScheduledScan();
+  const slimActiveJob = slimFeedbackJob(activeJob);
+  const competitorNames = [
+    ...confirmedMarketCompetitors.map((c) => c.name),
+    ...(businessProfile?.competitors ?? "")
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean),
+  ];
+  const newsRows = buildNewsRows(data.items, leadBrief, competitorNames);
+
+  const actionablePilotTargets = (pilotTargets ?? []).filter(
+    (target) =>
+      confirmedMarketCompetitors.some((c) => c.id === target.competitorId) &&
+      (!target.latest ||
+        target.latest.status === "failed" ||
+        target.latest.status === "read_failed"),
+  );
+  const showGetStarted = data.total === 0;
+  const showMarketCandidates = Boolean(
+    workspaceId && canDecideMarket && !marketScopeChanged && marketCandidates.length > 0,
+  );
+  const showPilotActionable = Boolean(workspaceId && actionablePilotTargets.length > 0);
+  const hasActionable = showGetStarted || showMarketCandidates || showPilotActionable;
+
+  const exportLinksSlot = (
+    <>
+      {canExport ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <a href={csvHref} className="btn btn-ghost btn-sm">
+            CSV
+          </a>
+          <a href={aiHref} className="btn btn-ghost btn-sm">
+            AI JSON
+          </a>
+        </div>
+      ) : null}
+    </>
   );
 
-  const reachCaption = data.sampled
-    ? trTemplate(lang, "ตัวอย่าง {sample} จาก {total} รายการ", {
-        sample: data.sampleSize.toLocaleString("en-US"),
-        total: data.total.toLocaleString("en-US"),
-      })
-    : trTemplate(lang, "{count}/{total} รายการที่มี reach", {
-        count: String(scores.length),
-        total: String(data.total),
-      });
+  const headerSlot = (
+    <OverviewControls
+      lang={lang}
+      greeting={greeting}
+      dateLabel={dateLabel}
+      latestAt={latestAt}
+      workspaceName={workspaceDisplayName}
+      personaReady={leadReadiness === "ready"}
+      personaProducts={businessProfile?.products ?? ""}
+      personaAudience={businessProfile?.audience ?? ""}
+      chatQuotaLabel={chatQuotaLabel}
+      cronQuotaLabel={cronQuotaLabel}
+      rangeOptions={rangeOptions}
+      canCollect={canCollect}
+      activeFilterCount={activeFilterCount}
+      exportLinksSlot={canExport ? exportLinksSlot : undefined}
+      collectSlot={
+        <FetchStrip
+          sources={pickerList}
+          profiles={profiles.filter((profile) => canSearchSources(profile.sources, pickerList))}
+          enabled={canCollect}
+          devices={pairedDevices}
+          deviceAgentEnabled={deviceAgentEnabled}
+        />
+      }
+      filterSlot={
+        <ContextBar
+          action="/live"
+          scope={scope}
+          keywordOptions={keywordOptions}
+          total={data.total}
+        />
+      }
+    />
+  );
 
-  const pulseItems: OverviewTabItem[] = [
-    {
-      value: "activity",
-      label: tr(lang, "กิจกรรมการเก็บข้อมูล"),
-      content: <CollectionActivity data={data} lang={lang} itemsHref={itemsHref} />,
-    },
-    ...(scores.length > 0
-      ? [
-          {
-            value: "reach",
-            label: tr(lang, "การกระจายของ Reach"),
-            content: (
-              <div className="overview-reach-panel">
-                <p className="chart-note">
-                  {reachCaption}{" "}
-                  <span>
-                    {low.toLocaleString("en-US")} - {high.toLocaleString("en-US")}
-                  </span>
-                </p>
-                <div className="line-box">
-                  <LineChart values={data.items.map((item) => Number(item.score) || 0)} />
-                </div>
-                <div className="metric-grid">
-                  <div className="m">
-                    <b>{high.toLocaleString("en-US")}</b>
-                    <span>
-                      <T th="Reach สูงสุด" />
-                    </span>
-                  </div>
-                  <div className="m">
-                    <b>{low.toLocaleString("en-US")}</b>
-                    <span>
-                      <T th="Reach ต่ำสุด" />
-                    </span>
-                  </div>
-                </div>
-              </div>
-            ),
-          },
-        ]
-      : []),
-  ];
+  const actionableSlot = hasActionable ? (
+    <div className="bento-actionable-banner">
+      {showGetStarted ? <GetStartedCard progress={startProgress} /> : null}
+      {showMarketCandidates && workspaceId ? (
+        <MarketCheck
+          key={`market-check:${workspaceId}`}
+          workspace={workspaceId}
+          profile={businessProfile}
+          latest={latestMarketBrief}
+          plannedQuestions={canCollect ? marketPlan.questions : []}
+          candidates={marketCandidates}
+          canRun={canCollect}
+          canDecide={canDecideMarket}
+          scopeChanged={marketScopeChanged}
+          targetComplete={Boolean(competitorTarget(businessProfile, latestMarketBrief?.publicTopic))}
+          webEnabled={enabledMarketSources.has("gnews")}
+          th={lang === "th"}
+        />
+      ) : null}
+      {showPilotActionable && workspaceId ? (
+        <CompetitorUrlPilot
+          key={`competitor-url-pilot:${workspaceId}`}
+          workspaceId={workspaceId}
+          competitors={confirmedMarketCompetitors.map(({ id, name }) => ({ id, name }))}
+          targets={actionablePilotTargets}
+          canRun={canCollect}
+          scheduleAvailable={dailyCompetitorChecksAvailable()}
+          th={lang === "th"}
+        />
+      ) : null}
+    </div>
+  ) : undefined;
 
-  const workbenchItems: OverviewTabItem[] = [
-    {
-      value: "featured",
-      label: tr(lang, "รายการเด่น"),
-      count: top.length,
-      content: (
-        <div className="overview-desk">
-          <div className="card table-panel overview-featured" id="overview-featured">
-            <div className="tbl-head">
-              <h3>
-                {tr(lang, "รายการเด่น")} ({top.length} / {data.total.toLocaleString("en-US")}
-                {data.sampled ? ` (${tr(lang, "ตัวอย่าง")})` : ""})
-              </h3>
-              <nav className="tbl-tabs" aria-label={tr(lang, "รายการเด่น")}>
-                <Link
-                  href={platformHref("all")}
-                  className={platform === "all" ? "active" : ""}
-                  aria-current={platform === "all" ? "page" : undefined}
-                >
-                  <T th="ทั้งหมด" />
-                </Link>
-                {sources.map(([source]) => (
-                  <Link
-                    key={source}
-                    href={platformHref(source)}
-                    className={platform === source ? "active" : ""}
-                    aria-current={platform === source ? "page" : undefined}
-                  >
-                    {sourceLabel(source)}
-                  </Link>
-                ))}
-              </nav>
-              <Link
-                href={researchItemsHref(scope.params, {
-                  source: platform === "all" ? "" : platform,
-                  sort: "score",
-                  dir: "desc",
-                })}
-                className="btn btn-ghost btn-sm"
-              >
-                <T th="ดูทั้งหมด" />
-              </Link>
-            </div>
-            <div className="tbl-scroll">
-              {top.length ? (
-                <ItemRows items={top} withSignal={false} lang={lang} />
-              ) : (
-                <div className="empty">
-                  <T th="ยังไม่มีข้อมูลในขอบเขตนี้ ลองขยายช่วงเวลาหรือล้างตัวกรอง" />
-                </div>
-              )}
-            </div>
-          </div>
-          <aside className="side-stack">
-            <div className="card">
-              <div className="card-head">
-                <h3>
-                  <T th="คำยอดนิยม" />
-                </h3>
-                <Link href={termsHref} className="btn btn-ghost btn-sm">
-                  <T th="ดูทั้งหมด" />
-                </Link>
-              </div>
-              <div className="terms">
-                {data.topTerms.length ? (
-                  data.topTerms.map(([word, count]) => (
-                    <Link
-                      prefetch={false}
-                      className="term"
-                      key={word}
-                      href={researchItemsHref(scope.params, { q: word })}
-                      aria-label={trTemplate(lang, "ดูรายการที่มีคำว่า {word}", { word })}
-                    >
-                      {word}
-                      <b>{count}</b>
-                    </Link>
-                  ))
-                ) : (
-                  <div className="empty">
-                    <T th="ยังไม่มีคำที่พบบ่อยในขอบเขตนี้" />
-                  </div>
-                )}
-              </div>
-            </div>
-          </aside>
-        </div>
-      ),
-    },
-    {
-      value: "competitors",
-      label: tr(lang, "คู่แข่งและตลาด"),
-      content: (
-        <>
-          {workspaceId ? (
-            <>
-              <MarketCheck
-                key={`market-check:${workspaceId}`}
-                workspace={workspaceId}
-                profile={businessProfile}
-                latest={latestMarketBrief}
-                plannedQuestions={canCollect ? marketPlan.questions : []}
-                candidates={canDecideMarket && !marketScopeChanged ? marketCandidates : []}
-                canRun={canCollect}
-                canDecide={canDecideMarket}
-                scopeChanged={marketScopeChanged}
-                targetComplete={Boolean(
-                  competitorTarget(businessProfile, latestMarketBrief?.publicTopic),
-                )}
-                webEnabled={enabledMarketSources.has("gnews")}
-                th={lang === "th"}
-              />
-              {pilotTargets && confirmedMarketCompetitors.length > 0 ? (
-                <CompetitorUrlPilot
-                  key={`competitor-url-pilot:${workspaceId}`}
-                  workspaceId={workspaceId}
-                  competitors={confirmedMarketCompetitors.map(({ id, name }) => ({ id, name }))}
-                  targets={pilotTargets.filter((target) =>
-                    confirmedMarketCompetitors.some(
-                      (competitor) => competitor.id === target.competitorId,
-                    ),
-                  )}
-                  canRun={canCollect}
-                  scheduleAvailable={dailyCompetitorChecksAvailable()}
-                  th={lang === "th"}
-                />
-              ) : null}
-              {businessProfile ? (
-                <MarketBrief
-                  products={businessProfile.products}
-                  audience={businessProfile.audience}
-                  items={data.items}
-                  th={lang === "th"}
-                />
-              ) : (
-                <div className="empty">
-                  <T th="ยังไม่มี Business Profile สำหรับ Market Brief" />
-                </div>
-              )}
-            </>
-          ) : (
-            <div className="empty">
-              <T th="ยังไม่มีข้อมูลคู่แข่งในพื้นที่ทำงานนี้" />
-            </div>
-          )}
-        </>
-      ),
-    },
-    {
-      value: "analysis",
-      label: tr(lang, "บทวิเคราะห์"),
-      content: (
-        <div className="overview-analysis">
-          <div className="card analysis-card">
-            <div className="card-head">
-              <h3>
-                <T th="สรุป AI" />
-              </h3>
-              {canSwot ? (
-                <ProcessForm
-                  action={ai.conclusion ? regenerateConclusion : generateConclusion}
-                  title="กำลังสร้างสรุป AI…"
-                  subtitle="กำลังรวบรวมรายการและสรุปประเด็นหลักด้วย AI"
-                >
-                  <small>
-                    {lang === "th" ? "ใช้โควตา AI ของเซิร์ฟเวอร์ 1 ครั้ง" : "Uses one server AI credit."}
-                  </small>
-                  <input type="hidden" name="keyword" value={scope.keyword} />
-                  {scope.profile ? (
-                    <input
-                      type="hidden"
-                      name="profile"
-                      value={String(scope.profile.id ?? scope.profile.name)}
-                    />
-                  ) : null}
-                  <input type="hidden" name="days" value={String(days)} />
-                  <SubmitButton pendingTh="กำลังสร้าง…" className="btn btn-ghost btn-sm">
-                    <T th={ai.conclusion ? "สร้างสรุปใหม่" : "สร้างสรุป"} />
-                  </SubmitButton>
-                </ProcessForm>
-              ) : (
-                <span className="chart-note">
-                  <T th="ต้องเป็น Editor ขึ้นไปจึงจะสร้างสรุป AI ได้" />
-                </span>
-              )}
-            </div>
-            {ai.conclusion ? (
-              <>
-                {aiMetaText || aiProvenance ? (
-                  <div className="cluster cluster-sm analysis-meta">
-                    {aiMetaText ? <p className="chart-note chart-note-wrap">{aiMetaText}</p> : null}
-                    {aiProvenance ? <span className="pill pill-blue">{aiProvenance}</span> : null}
-                  </div>
-                ) : null}
-                <p className="analysis-lead">{ai.conclusion.issues[0]}</p>
-                <div className="analysis-grid">
-                  <div>
-                    <h4>
-                      <T th="ประเด็นเด่น" />
-                    </h4>
-                    <ul className="latest-list">
-                      {ai.conclusion.issues.map((issue) => (
-                        <li key={issue}>{issue}</li>
-                      ))}
-                    </ul>
-                  </div>
-                  <div>
-                    <h4>
-                      <T th="ความเสี่ยง" />
-                    </h4>
-                    <ul className="latest-list">
-                      {ai.conclusion.risks.map((risk) => (
-                        <li key={risk}>{risk}</li>
-                      ))}
-                    </ul>
-                  </div>
-                  <div>
-                    <h4>
-                      <T th="ทำอะไรต่อ" />
-                    </h4>
-                    <ul className="latest-list">
-                      {ai.conclusion.suggestions.map((suggestion) => (
-                        <li key={suggestion}>{suggestion}</li>
-                      ))}
-                    </ul>
-                  </div>
-                </div>
-              </>
-            ) : (
-              <div className="empty">
-                <T th="ยังไม่มีสรุป AI ในขอบเขตนี้ กดสร้างสรุปเพื่อเริ่มต้น" />
-              </div>
-            )}
-          </div>
+  const pulseBarSlot = (
+    <OverviewPulseBar
+      lang={lang}
+      initialLatestAt={latestAt}
+      initialTotalItems={data.total}
+      initialNewItems24h={whatChanged.newItems24h}
+      initialNewAds24h={whatChanged.newAds24h}
+      initialSourceHealth={whatChanged.sourceHealth}
+      initialPriceWatch={priceWatchSummary}
+      initialNextScan={nextScan}
+      initialActiveJob={
+        slimActiveJob
+          ? {
+              id: slimActiveJob.id,
+              status: slimActiveJob.status,
+              keyword: slimActiveJob.payload?.q ?? slimActiveJob.payload?.keyword,
+            }
+          : null
+      }
+      itemsHref={itemsHref}
+    />
+  );
 
-          <div className="card analysis-card">
-            <div className="card-head">
-              <h3>
-                <T th="SWOT" />
-              </h3>
-              {canSwot ? (
-                <ProcessForm
-                  action={generateSwotAction}
-                  title="กำลังวิเคราะห์…"
-                  subtitle="กำลังวิเคราะห์จุดแข็ง จุดอ่อน โอกาส และอุปสรรคจากข้อมูลที่เก็บไว้"
-                >
-                  <small>
-                    {lang === "th" ? "ใช้โควตา AI ของเซิร์ฟเวอร์ 1 ครั้ง" : "Uses one server AI credit."}
-                  </small>
-                  <input type="hidden" name="keyword" value={scope.keyword} />
-                  {scope.profile ? (
-                    <input
-                      type="hidden"
-                      name="profile"
-                      value={String(scope.profile.id ?? scope.profile.name)}
-                    />
-                  ) : null}
-                  <input type="hidden" name="days" value={String(days)} />
-                  <input type="hidden" name="scopeKey" value={aiScopeKey} />
-                  <SubmitButton pendingTh="กำลังวิเคราะห์…" className="btn btn-ghost btn-sm">
-                    <T th={swot ? "วิเคราะห์ SWOT ใหม่" : "วิเคราะห์ SWOT"} />
-                  </SubmitButton>
-                </ProcessForm>
-              ) : (
-                <span className="chart-note">
-                  <T th="ต้องเป็น Editor ขึ้นไปจึงจะวิเคราะห์ SWOT ได้" />
-                </span>
-              )}
-            </div>
-            {!businessProfile ? (
-              <p className="chart-note">
-                <T th="ยังไม่มี Business Profile" />{" "}
-                <Link href="/live/settings?section=business">
-                  <T th="ไปกรอกใน Settings" />
-                </Link>
-              </p>
-            ) : null}
-            {swot ? (
-              <>
-                {swotMetaText || swotProvenance ? (
-                  <div className="cluster cluster-sm analysis-meta">
-                    {swotMetaText ? (
-                      <p className="chart-note chart-note-wrap">{swotMetaText}</p>
-                    ) : null}
-                    {swotProvenance ? (
-                      <span className="pill pill-blue">{swotProvenance}</span>
-                    ) : null}
-                  </div>
-                ) : null}
-                <p className="analysis-lead">{swot.strengths[0]}</p>
-                <div className="analysis-grid">
-                  <div>
-                    <h4>
-                      <T th="จุดแข็ง" />
-                    </h4>
-                    <ul className="latest-list">
-                      {swot.strengths.map((entry) => (
-                        <li key={entry}>{entry}</li>
-                      ))}
-                    </ul>
-                  </div>
-                  <div>
-                    <h4>
-                      <T th="จุดอ่อน" />
-                    </h4>
-                    <ul className="latest-list">
-                      {swot.weaknesses.map((entry) => (
-                        <li key={entry}>{entry}</li>
-                      ))}
-                    </ul>
-                  </div>
-                  <div>
-                    <h4>
-                      <T th="โอกาส" />
-                    </h4>
-                    <ul className="latest-list">
-                      {swot.opportunities.map((entry) => (
-                        <li key={entry}>{entry}</li>
-                      ))}
-                    </ul>
-                  </div>
-                  <div>
-                    <h4>
-                      <T th="อุปสรรค" />
-                    </h4>
-                    <ul className="latest-list">
-                      {swot.threats.map((entry) => (
-                        <li key={entry}>{entry}</li>
-                      ))}
-                    </ul>
-                  </div>
-                </div>
-              </>
-            ) : (
-              <div className="empty">
-                <T th="ยังไม่มี SWOT ในขอบเขตนี้ กดวิเคราะห์ SWOT เพื่อเริ่มต้น" />
-              </div>
-            )}
-          </div>
-        </div>
-      ),
-    },
-    {
-      value: "sources",
-      label: tr(lang, "แหล่งข่าวและเรื่องราว"),
-      count: sources.length,
-      content: (
-        <>
-          <div className="overview-highlights">
-            <OverviewSources data={data} sources={sources} lang={lang} />
-            <OverviewStory
-              latest={latest[0]}
-              sampled={Boolean(data.sampled)}
-              scoped={Boolean(q || scope.profile || days)}
-              collect={canCollect}
-              lang={lang}
-            />
-          </div>
-          {data.total > 0 ? <GetStartedCard progress={startProgress} /> : null}
-        </>
-      ),
-    },
-  ];
+  const signalsKpiSlot = (
+    <BentoSignalsKpi
+      data={data}
+      sources={sources}
+      deltaPct={deltaPct}
+      newItems24h={whatChanged.newItems24h}
+      viewsPerDay={whatChanged.viewsPerDay}
+      itemsHref={itemsHref}
+      termsHref={termsHref}
+      sourcesHref="/live/sources"
+      topReachHref={researchItemsHref(scope.params, { sort: "score", dir: "desc" })}
+      lang={lang}
+    />
+  );
+
+  const keywordsSlot = (
+    <BentoTrendingKeywords
+      topTerms={data.topTerms}
+      termMomentum={termMomentum}
+      termsHref={termsHref}
+      itemTermHref={(word) => researchItemsHref(scope.params, { q: word })}
+      lang={lang}
+    />
+  );
+
+  const videosSlot = <BentoTopVideos items={data.items} lang={lang} />;
+
+  const footerLinksSlot = (
+    <nav className="bento-footer-nav" aria-label={tr(lang, "ภาพรวม")}>
+      <Link href={itemsHref}>
+        <T th="รายการ" />
+      </Link>
+      <Link href={termsHref}>
+        <T th="คำยอดนิยม" />
+      </Link>
+      <Link href="/live/sources">
+        <T th="แหล่งข่าว" />
+      </Link>
+      <Link href="/live/ads">
+        <T th="โฆษณา" />
+      </Link>
+      <Link href="/live/monitor">
+        <T th="ติดตามราคา" />
+      </Link>
+      <Link href="/live/settings">
+        <T th="ตั้งค่า" />
+      </Link>
+    </nav>
+  );
 
   return (
-    <section className="page active" id="page-overview">
-      {overviewHeading}
-      <OverviewBrief
-        keyword={scope.keyword || scope.profile?.name || tr(lang, "ทุกคีย์เวิร์ด")}
-        period={
-          days ? trTemplate(lang, "{count} วัน", { count: String(days) }) : tr(lang, "ทุกช่วงเวลา")
-        }
-        workspaceName={workspaceContext.workspace?.name ?? null}
-        personaReady={leadReadiness === "ready"}
-        controlsSlot={<OverviewControls
-          lang={lang}
-          canCollect={canCollect}
-          canExport={canExport}
-          activeFilterCount={activeFilterCount}
-          csvHref={csvHref}
-          aiHref={aiHref}
-          collectSlot={<FetchStrip
-            sources={pickerList}
-            profiles={profiles.filter((profile) => canSearchSources(profile.sources, pickerList))}
-            enabled={canCollect}
-            devices={pairedDevices}
-            deviceAgentEnabled={deviceAgentEnabled}
-          />}
-          filterSlot={<ContextBar
-            action="/live"
-            scope={scope}
-            keywordOptions={keywordOptions}
-            total={data.total}
-          />}
-        />}
-        lang={lang}
-      />
-      {data.total === 0 ? <GetStartedCard progress={startProgress} /> : null}
-
-      <LeadStudio
+    <section className="page active bento-overview" id="page-overview">
+      <OverviewBento
         supportAvailable={writable}
         lang={lang}
         workspaceName={workspaceContext.workspace?.name ?? null}
         profile={businessProfile}
         personaReadiness={leadReadiness}
-        initialBrief={leadBriefResult.status === "ok" ? leadBriefResult.value : null}
+        initialBrief={leadBrief}
         initialTodos={leadTodos}
         initialHistory={leadHistory}
         canWrite={canWriteLead}
-        chatQuotaLabel={
-          lang === "th"
-            ? `แชต ${leadChatQuota.used}/${leadChatQuota.limit}`
-            : `Chat ${leadChatQuota.used}/${leadChatQuota.limit}`
-        }
-        cronQuotaLabel={
-          lang === "th"
-            ? `Monitor ${leadCronQuota.used}/${leadCronQuota.limit}`
-            : `Monitor ${leadCronQuota.used}/${leadCronQuota.limit}`
-        }
-      />
-
-      <OverviewMetricStrip
-        data={data}
-        sources={sources}
+        chatQuotaLabel={chatQuotaLabel}
+        cronQuotaLabel={cronQuotaLabel}
+        headerSlot={headerSlot}
+        pulseBarSlot={pulseBarSlot}
+        actionableSlot={actionableSlot}
+        signalsKpiSlot={signalsKpiSlot}
+        activityDays={activityDays}
+        calendarData={calendarData}
+        newsRows={newsRows}
+        keywordsSlot={keywordsSlot}
+        videosSlot={videosSlot}
+        worldPulse={worldPulse}
+        footerLinksSlot={footerLinksSlot}
+        canCollect={canCollect}
         itemsHref={itemsHref}
-        termsHref={termsHref}
-        sourcesHref="/live/sources"
-        topReachHref={researchItemsHref(scope.params, { sort: "score", dir: "desc" })}
-        lang={lang}
+        totalItems={data.total}
       />
-
-      <section className="overview-pulse-section">
-        <OverviewPulseTabs
-          ariaLabel={tr(lang, "สัญญาณภาพรวม")}
-          defaultValue="activity"
-          items={pulseItems}
-        />
-      </section>
-
-      <section className="overview-workbench-section">
-        <OverviewDeepDiveTabs
-          ariaLabel={tr(lang, "เวิร์กเบนช์วิเคราะห์เชิงลึก")}
-          hashTargetMap={{ "#overview-featured": "featured" }} defaultValue="featured"
-          items={workbenchItems}
-        />
-      </section>
     </section>
   );
 }

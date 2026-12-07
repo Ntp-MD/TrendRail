@@ -1,8 +1,9 @@
 "use client";
 
-import { type FormEvent, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
 
 import type { BusinessProfile } from "@/lib/ai/contracts";
+import { formatDate } from "@/lib/format-date";
 import type { Lang } from "@/lib/i18n";
 import {
   type BriefSnapshot,
@@ -17,7 +18,6 @@ import {
   type WorkspaceTodo,
 } from "@/lib/lead/contracts";
 import type { RailConversationHistory } from "@/lib/lead/store";
-import { formatDate } from "@/lib/format-date";
 import { buildClientPageContext, type RailPlatformToolRun } from "@/lib/rail/contracts";
 
 type ChatMsg = {
@@ -55,6 +55,16 @@ async function readJsonResponse<T>(res: Response): Promise<T | null> {
   }
 }
 
+export type LeadTasksRenderContext = {
+  todos: WorkspaceTodo[];
+  brief: BriefSnapshot | null;
+  canWrite: boolean;
+  todoError: string | null;
+  confirmedTodoId: string | null;
+  toggleTodo: (todoId: string, nextStatus: TodoStatus) => Promise<void>;
+  sendChat: (text: string) => Promise<void>;
+};
+
 export type LeadStudioProps = {
   lang: Lang;
   supportAvailable: boolean;
@@ -67,9 +77,17 @@ export type LeadStudioProps = {
   canWrite: boolean;
   chatQuotaLabel: string;
   cronQuotaLabel: string;
+  headerSlot?: ReactNode;
+  pulseBarSlot?: ReactNode;
+  actionableSlot?: ReactNode;
+  signalsKpiSlot?: ReactNode;
+  footerLinksSlot?: ReactNode;
+  renderTasksTile?: (ctx: LeadTasksRenderContext) => ReactNode;
+  renderLowerTiles?: (ctx: {
+    brief: BriefSnapshot | null;
+    sendChat: (text: string) => Promise<void>;
+  }) => ReactNode;
 };
-
-type Point = { x: number; y: number };
 
 const RAILY_INLINE = /(\*\*[^*]+\*\*|`[^`]+`|\[[^\]\n]+\]\([^)\s]+\))/g;
 const RAILY_TABLE_DELIMITER_CELL = /^:?-{3,}:?$/;
@@ -277,28 +295,6 @@ function RailyMarkdown({ text }: { text: string }) {
   return <>{blocks}</>;
 }
 
-function EvidenceLinks({ urls, lang }: { urls?: string[]; lang: Lang }) {
-  const sources = [...new Set(urls?.filter(isSafeQuickLinkUrl))];
-  if (!sources.length) return null;
-  return (
-    <div className="action-row">
-      {sources.map((url, index) => (
-        <a
-          key={url}
-          href={url}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="btn btn-ghost btn-sm"
-        >
-          {lang === "th" ? "หลักฐาน" : "Source"} {index + 1} · {new URL(url).hostname}
-        </a>
-      ))}
-    </div>
-  );
-}
-
-const SVG_W = 720;
-const SVG_H = 124;
 const sourceStatusLabels: Record<SourceCheck, Record<Lang, string>> = {
   ok_with_items: { th: "พบรายการ", en: "found items" },
   ok_empty: { th: "ตรวจแล้ว ไม่พบรายการ", en: "checked, no matches" },
@@ -306,6 +302,7 @@ const sourceStatusLabels: Record<SourceCheck, Record<Lang, string>> = {
   blocked_or_error: { th: "ยืนยันผลไม่ได้", en: "could not verify" },
   skipped_unconfigured: { th: "ยังไม่มีคำค้น", en: "no search terms" },
 };
+
 const QUICK_PROMPTS = {
   th: ["สรุปความเคลื่อนไหวคู่แข่งสัปดาห์นี้", "ช่วงนี้ควรทำอะไรก่อนดี", "ขอ Quick Link เช็กแอดคู่แข่ง"],
   en: [
@@ -352,55 +349,11 @@ const CHAT_EXAMPLES = {
   ],
 } as const;
 
-const HORIZON_COPY: Record<
-  "now" | "this_week" | "watch",
-  { th: string; en: string; pill: string }
-> = {
-  now: { th: "ทำตอนนี้", en: "Now", pill: "pill pill-green lead-sug-badge" },
-  this_week: { th: "สัปดาห์นี้", en: "This week", pill: "pill pill-yellow lead-sug-badge" },
-  watch: { th: "จับตาต่อ", en: "Watch", pill: "pill pill-gray lead-sug-badge" },
+const PRIORITY_DOT: Record<TodoPriority, string> = {
+  high: "bento-dot-orange",
+  medium: "bento-dot-amber",
+  low: "bento-dot-muted",
 };
-
-const PRIORITY_COPY: Record<TodoPriority, { th: string; en: string; pill: string }> = {
-  high: { th: "สูง", en: "High", pill: "pill pill-red" },
-  medium: { th: "กลาง", en: "Medium", pill: "pill pill-yellow" },
-  low: { th: "ต่ำ", en: "Low", pill: "pill pill-gray" },
-};
-
-function computeSeriesPoints(
-  values: number[],
-  width: number,
-  height: number,
-  sharedMax: number,
-  padLeft = 36,
-): Point[] {
-  if (values.length === 0) return [];
-  const max = Math.max(1, sharedMax);
-  const padRight = 18;
-  const padY = 16;
-  const usableW = width - padLeft - padRight;
-  const usableH = height - padY * 2;
-  return values.map((val, idx) => ({
-    x: Number(
-      (values.length === 1
-        ? padLeft + usableW / 2
-        : padLeft + (idx / (values.length - 1)) * usableW
-      ).toFixed(1),
-    ),
-    y: Number((padY + usableH - (Math.max(0, val) / max) * usableH).toFixed(1)),
-  }));
-}
-
-function formatPolyline(points: Point[]): string {
-  return points.map((p) => `${p.x},${p.y}`).join(" ");
-}
-
-function formatAreaPolygon(points: Point[], baselineY: number): string {
-  if (points.length === 0) return "";
-  const first = points[0]!;
-  const last = points[points.length - 1]!;
-  return `${first.x},${baselineY} ${formatPolyline(points)} ${last.x},${baselineY}`;
-}
 
 export function LeadStudio({
   lang,
@@ -414,6 +367,13 @@ export function LeadStudio({
   canWrite,
   chatQuotaLabel,
   cronQuotaLabel,
+  headerSlot,
+  pulseBarSlot,
+  actionableSlot,
+  signalsKpiSlot,
+  footerLinksSlot,
+  renderTasksTile,
+  renderLowerTiles,
 }: LeadStudioProps) {
   const th = lang === "th";
   const chatRef = useRef<HTMLDivElement>(null);
@@ -518,8 +478,6 @@ export function LeadStudio({
     showChat();
     window.addEventListener("hashchange", showChat);
     window.addEventListener("raily:open", openChat);
-    // First visit of the day opens the assistant once, so the morning brief has a
-    // place to be asked about without the owner hunting for the button.
     const today = new Date().toISOString().slice(0, 10);
     const key = "trendrail:raily-autoopen";
     let lastOpened = "";
@@ -770,35 +728,6 @@ export function LeadStudio({
   }
 
   const receipt = brief?.scanReceipt;
-  const trend = brief?.trendSeries ?? [];
-  const chart = useMemo(() => {
-    const sharedMax = Math.max(
-      1,
-      ...trend.map((p) => Math.max(p.marketSignals, p.competitorSignals)),
-    );
-    const mPts = computeSeriesPoints(
-      trend.map((p) => p.marketSignals),
-      SVG_W,
-      SVG_H,
-      sharedMax,
-    );
-    const cPts = computeSeriesPoints(
-      trend.map((p) => p.competitorSignals),
-      SVG_W,
-      SVG_H,
-      sharedMax,
-    );
-    return {
-      sharedMax,
-      midVal: sharedMax % 2 === 0 ? sharedMax / 2 : null,
-      marketPoints: formatPolyline(mPts),
-      marketArea: formatAreaPolygon(mPts, SVG_H - 16),
-      compPoints: formatPolyline(cPts),
-      lastMarket: mPts[mPts.length - 1] ?? null,
-      lastComp: cPts[cPts.length - 1] ?? null,
-    };
-  }, [trend]);
-
   const prompts = [...QUICK_PROMPTS[lang], ...CHAT_EXAMPLES[lang].map((example) => example.prompt)];
   const canSubmitSetup = products.trim().length > 0 && audience.trim().length > 0;
   const chatQuotaText = chatQuota
@@ -806,6 +735,127 @@ export function LeadStudio({
       ? `แชต ${chatQuota.used}/${chatQuota.limit} · เหลือ ${chatQuota.remaining}`
       : `Chat ${chatQuota.used}/${chatQuota.limit} · ${chatQuota.remaining} left`
     : chatQuotaLabel;
+
+  const brandLabel = bizName || profile?.business_name || workspaceName || "TrendRail";
+  const doneCount = todos.filter((item) => item.status === "done").length;
+  const totalTodos = todos.length;
+  const ringR = 16;
+  const ringCirc = Number((2 * Math.PI * ringR).toFixed(2));
+  const ringRatio = totalTodos > 0 ? doneCount / totalTodos : 0;
+  const ringOffset = Number((ringCirc * (1 - ringRatio)).toFixed(2));
+  const topTodos = todos.slice(0, 2);
+  const topSuggestion = brief?.suggestions?.[0] ?? null;
+  const topSuggestionUrls = (topSuggestion?.relatedUrls ?? []).filter(isSafeQuickLinkUrl);
+  const heroSourceUrl =
+    brief?.heroHighlight.sourceUrl && isSafeQuickLinkUrl(brief.heroHighlight.sourceUrl)
+      ? brief.heroHighlight.sourceUrl
+      : null;
+
+  const fallbackTasksTile = (
+    <section
+      className="bento-tile bento-tile-inverted bento-span-3 bento-row-1 bento-tile-c"
+      aria-labelledby="bento-tasks-title"
+    >
+      <div className="bento-tile-head">
+        <div>
+          <h3 id="bento-tasks-title" className="bento-tile-title">
+            {th ? "ต้องทำวันนี้" : "Tasks today"}
+          </h3>
+          <p className="bento-inverted-muted">
+            {th ? `เสร็จแล้ว ${doneCount}/${totalTodos}` : `${doneCount}/${totalTodos} done`}
+          </p>
+        </div>
+        <div className="bento-ring-wrap" aria-hidden="true">
+          <svg className="bento-ring-svg" viewBox="0 0 40 40" width="40" height="40">
+            <circle className="bento-ring-track" cx="20" cy="20" r={ringR} />
+            <circle
+              className="bento-ring-progress"
+              cx="20"
+              cy="20"
+              r={ringR}
+              strokeDasharray={ringCirc}
+              strokeDashoffset={ringOffset}
+            />
+          </svg>
+          <span className="bento-ring-text">
+            {doneCount}/{totalTodos}
+          </span>
+        </div>
+      </div>
+
+      {todoError ? (
+        <p className="notice notice-error" role="alert">
+          {todoError}
+        </p>
+      ) : null}
+
+      <div className="bento-task-list">
+        {topTodos.length === 0 ? (
+          <p className="bento-inverted-muted">
+            {th ? "ยังไม่มีรายการงาน สั่ง Raily เพิ่มให้ได้ทันที" : "No To-dos yet. Ask Raily to add some."}
+          </p>
+        ) : (
+          topTodos.map((todo) => {
+            const isDone = todo.status === "done";
+            const isDismissed = todo.status === "dismissed";
+            const firstEvidence = (todo.evidenceUrls ?? []).find(isSafeQuickLinkUrl);
+            return (
+              <div
+                key={todo.id}
+                className={`bento-task-row${isDone || isDismissed ? " is-done" : ""}${
+                  confirmedTodoId === todo.id ? " is-confirmed" : ""
+                }`}
+              >
+                <button
+                  type="button"
+                  role="checkbox"
+                  aria-checked={isDone}
+                  aria-label={decodeHtmlText(todo.title)}
+                  disabled={!canWrite}
+                  className="bento-task-check-fallback"
+                  onClick={() => void toggleTodo(todo.id, isDone ? "pending" : "done")}
+                >
+                  {isDone ? "✓" : ""}
+                </button>
+                <span className={`bento-dot ${PRIORITY_DOT[todo.priority]}`} aria-hidden="true" />
+                <div className="bento-task-copy">
+                  <span className="bento-task-title">{decodeHtmlText(todo.title)}</span>
+                  {firstEvidence ? (
+                    <a
+                      href={firstEvidence}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="bento-task-source"
+                    >
+                      {new URL(firstEvidence).hostname}
+                    </a>
+                  ) : null}
+                </div>
+              </div>
+            );
+          })
+        )}
+      </div>
+
+      {topSuggestion ? (
+        <div className="bento-task-footer">
+          <div className="bento-suggestion-line">
+            <span className="bento-inverted-muted">{decodeHtmlText(topSuggestion.title)}</span>
+            {topSuggestionUrls[0] ? (
+              <a
+                href={topSuggestionUrls[0]}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="bento-inverted-link"
+              >
+                {th ? "หลักฐาน" : "Source"}
+              </a>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
+    </section>
+  );
 
   return (
     <section className="lead-studio" aria-label="Live Brief">
@@ -1061,7 +1111,11 @@ export function LeadStudio({
                       }
                       onClick={() => void copyReply(msg.id, msg.content)}
                     >
-                      <span className="icon-swap" data-state={copiedMsgId === msg.id ? "on" : "off"} aria-hidden="true">
+                      <span
+                        className="icon-swap"
+                        data-state={copiedMsgId === msg.id ? "on" : "off"}
+                        aria-hidden="true"
+                      >
                         <svg
                           className="icon-a"
                           width="14"
@@ -1269,433 +1323,181 @@ export function LeadStudio({
         </form>
       </div>
 
-      <div className="lead-brief-pane" id="lead-brief-pane">
-        <div className="lead-persona-strip">
-          <div className="lead-persona-main">
-            <span className={readiness === "ready" ? "pill pill-green" : "pill pill-yellow"}>
-              {readiness === "ready"
-                ? th
-                  ? "Business Persona พร้อม"
-                  : "Persona active"
-                : th
-                  ? "รอตั้งค่า Persona"
-                  : "Persona pending"}
-            </span>
-            <strong>{bizName || profile?.business_name || workspaceName || "TrendRail"}</strong>
-            <span className="chart-note lead-persona-desc">
-              {products ||
-                profile?.products ||
-                (th ? "ยังไม่ได้ระบุสินค้า/บริการ" : "Products not set yet")}
-            </span>
-          </div>
-        </div>
+      <div className="lead-brief-pane bento-shell" id="lead-brief-pane">
+        {headerSlot}
+        {pulseBarSlot}
+        {actionableSlot}
 
-        {activeMode === "onboarding" ? (
-          <div className="lead-onboard-preview">
-            <div className="card-head">
-              <h3>
-                {th ? "กำลังเตรียม Live Brief ชุดแรกสำหรับธุรกิจคุณ" : "Preparing your first Live Brief"}
-              </h3>
-              <span className="pill pill-yellow">{th ? "รอข้อมูล 3 ข้อ" : "Awaiting setup"}</span>
+        <div className="bento-grid">
+          <article className="bento-tile bento-tile-cobalt bento-span-5 bento-row-1 bento-tile-a">
+            <div className="bento-tile-head">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="bento-hero-kicker">
+                  {brief?.scanReceipt?.runMode === "baseline"
+                    ? th
+                      ? "ภาพรวมครั้งแรก"
+                      : "First baseline"
+                    : th
+                      ? "ผลตรวจวันนี้"
+                      : "Today's brief"}
+                </span>
+                {activeMode === "onboarding" ? (
+                  <button type="button" className="bento-hero-kicker" popoverTarget="raily">
+                    {th ? "ตั้งค่า Business Persona" : "Business Persona setup"}
+                  </button>
+                ) : null}
+              </div>
+              {brief ? (
+                <time
+                  className="bento-hero-meta"
+                  dateTime={brief.heroHighlight.observedAt || brief.briefDate}
+                >
+                  {formatDate(brief.heroHighlight.observedAt || brief.briefDate, lang)}
+                </time>
+              ) : null}
             </div>
-            <p className="chart-note chart-note-wrap">
-              {th
-                ? "ตอบคำถาม 3 ข้อในแชต Raily แล้วระบบจะดึงข่าวคู่แข่ง กราฟตลาด และจัด Suggestion + To-do ชุดแรกมาแสดงตรงนี้ทันที"
-                : "Finish the 3 Persona steps in Raily chat to populate your daily priority, trend chart, and To-do board here."}
-            </p>
-            <div className="action-row">
-              <button type="button" className="btn btn-primary" popoverTarget="raily">
-                {th ? "เปิดแชต Raily" : "Open Raily chat"}
-              </button>
-            </div>
-            <ul className="lead-preview-steps">
-              <li>
-                <span>
-                  {th
-                    ? "สรุปประเด็นสำคัญประจำวัน (Today's Top Priority)"
-                    : "Today's Top Priority brief tailored to your Persona"}
-                </span>
-              </li>
-              <li>
-                <span>
-                  {th
-                    ? "กราฟสัญญาณตลาด vs คู่แข่ง และข่าวคัดกรอง 7 วัน"
-                    : "7-day Market vs Competitor pulse & curated public news"}
-                </span>
-              </li>
-              <li>
-                <span>
-                  {th
-                    ? "คำแนะนำเชิงกลยุทธ์ พร้อมรายการ To-do และ Quick Links"
-                    : "Executive Suggestions, interactive To-dos & auth Quick Links"}
-                </span>
-              </li>
-            </ul>
-          </div>
-        ) : null}
 
-        {brief ? (
-          <>
-            <div className="lead-decision-desk">
-              <article className="lead-hero">
-                <div className="cluster cluster-between">
-                  <span className="lead-edition">
-                    {brief.scanReceipt?.runMode === "baseline"
-                      ? th
-                        ? "ภาพรวมครั้งแรก"
-                        : "First baseline"
-                      : brief.scanReceipt?.runMode === "delta"
-                        ? th
-                          ? "ผลตรวจประจำวัน"
-                          : "Daily check"
-                        : th
-                          ? "ประเด็นสำคัญวันนี้"
-                          : "Today's priority"}
-                  </span>
-                  <time
-                    className="chart-note lead-num"
-                    dateTime={brief.heroHighlight.observedAt || brief.briefDate}
-                  >
-                    {formatDate(brief.heroHighlight.observedAt || brief.briefDate, lang)}
-                  </time>
+            {brief ? (
+              <>
+                <div className="flex flex-col gap-2">
+                  <h3 className="bento-hero-headline">
+                    {decodeHtmlText(brief.heroHighlight.headline)}
+                  </h3>
+                  {decodeHtmlText(brief.heroHighlight.summary)
+                    .replace(/[^\p{L}\p{N}]+/gu, "")
+                    .toLowerCase() !==
+                  decodeHtmlText(brief.heroHighlight.headline)
+                    .replace(/[^\p{L}\p{N}]+/gu, "")
+                    .toLowerCase() ? (
+                    <p className="bento-hero-summary">
+                      {decodeHtmlText(brief.heroHighlight.summary)}
+                    </p>
+                  ) : null}
                 </div>
-                <h3>{decodeHtmlText(brief.heroHighlight.headline)}</h3>
-                <p>{decodeHtmlText(brief.heroHighlight.summary)}</p>
-                {receipt || brief.evidenceGaps?.length ? (
-                  <details className="compact-disclosure lead-scan-details">
-                    <summary>{th ? "ผลการตรวจแหล่งข่าว" : "Scan receipt"}</summary>
-                    {receipt ? (
-                      <div className="lead-receipt">
-                        <dl className="lead-receipt-sources">
-                          {MONITOR_SOURCES.map((source) => (
-                            <div key={source}>
-                              <dt>{source}</dt>
-                              <dd>{sourceStatusLabels[receipt.sources[source]][lang]}</dd>
-                            </div>
-                          ))}
-                        </dl>
-                        <ul className="lead-receipt-counts">
-                          <li>{th ? `เก็บไว้ ${receipt.kept} รายการ` : `${receipt.kept} kept`}</li>
-                          {!!receipt.previouslyCovered && (
-                            <li>
-                              {th
-                                ? `เคยรายงานแล้ว ${receipt.previouslyCovered} รายการ`
-                                : `${receipt.previouslyCovered} already covered`}
-                            </li>
-                          )}
-                          {!!receipt.filteredOut && (
-                            <li>
-                              {th
-                                ? `กรองออก ${receipt.filteredOut} รายการ`
-                                : `${receipt.filteredOut} filtered out`}
-                            </li>
-                          )}
-                        </ul>
-                      </div>
-                    ) : null}
-                    {brief.evidenceGaps?.length ? (
-                      <div className="lead-evidence-gaps">
-                        <h4 className="lead-subhead">
-                          {th
-                            ? `ช่องว่างหลักฐาน ${brief.evidenceGaps.length} รายการ`
-                            : `${brief.evidenceGaps.length} evidence gaps`}
-                        </h4>
-                        <ul>
+
+                <div className="flex flex-col gap-2">
+                  {receipt || brief.evidenceGaps?.length ? (
+                    <details className="bento-receipt-details">
+                      <summary>
+                        {th ? "ผลการตรวจแหล่งข่าว" : "Scan receipt"}
+                        {receipt ? ` · ${receipt.kept}` : ""}
+                      </summary>
+                      {receipt ? (
+                        <div className="bento-receipt-body">
+                          <dl className="bento-receipt-dl">
+                            {MONITOR_SOURCES.map((source) => (
+                              <div key={source}>
+                                <dt>{source}</dt>
+                                <dd>{sourceStatusLabels[receipt.sources[source]][lang]}</dd>
+                              </div>
+                            ))}
+                          </dl>
+                        </div>
+                      ) : null}
+                      {brief.evidenceGaps?.length ? (
+                        <ul className="bento-receipt-gaps">
                           {brief.evidenceGaps.map((gap, gapIndex) => (
                             <li key={`${gapIndex}-${gap.source}:${gap.reason}`}>
                               {gap.source}: {gap.reason}
                             </li>
                           ))}
                         </ul>
-                      </div>
-                    ) : null}
-                  </details>
-                ) : null}
-                <div className="action-row">
-                  <button
-                    type="button"
-                    className="btn btn-primary btn-sm"
-                    disabled={busy}
-                    onClick={() => void sendChat(brief.heroHighlight.followUpPrompt)}
-                  >
-                    {th ? "ถาม Raily เจาะลึก" : "Ask Raily to dig deeper"}
-                  </button>
-                  {brief.heroHighlight.sourceUrl ? (
-                    <a
-                      href={brief.heroHighlight.sourceUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="btn btn-ghost btn-sm"
-                    >
-                      {brief.heroHighlight.sourceLabel || (th ? "ดูแหล่งข่าว" : "Source")}
-                    </a>
+                      ) : null}
+                    </details>
                   ) : null}
-                </div>
-              </article>
 
-              <section className="lead-actions-card" aria-labelledby="lead-actions-title">
-                <div className="card-head">
-                  <h3 id="lead-actions-title">{th ? "สิ่งที่ควรทำต่อ" : "What to do next"}</h3>
+                  <div className="bento-hero-actions">
+                    <button
+                      type="button"
+                      className="bento-hero-cta"
+                      disabled={busy}
+                      onClick={() => void sendChat(brief.heroHighlight.followUpPrompt)}
+                    >
+                      {th ? "เจาะลึกกับ Raily" : "Ask Raily"}
+                    </button>
+                    {heroSourceUrl ? (
+                      <a
+                        href={heroSourceUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="bento-hero-source-link"
+                      >
+                        <span>
+                          {brief.heroHighlight.sourceLabel || (th ? "แหล่งข่าว" : "Source")}
+                        </span>
+                      </a>
+                    ) : null}
+                  </div>
                 </div>
-                <h4 className="lead-subhead">{th ? "รายการงาน" : "To-dos"}</h4>
-                {todoError ? (
-                  <p className="notice notice-error" role="alert">
-                    {todoError}
-                  </p>
-                ) : null}
-                <ul className="lead-todo-list">
-                  {todos.length === 0 ? (
-                    <li className="empty">
-                      {th
-                        ? "ยังไม่มีรายการงาน สั่ง Raily เพิ่มให้ได้ทันที"
-                        : "No To-dos yet. Ask Raily to add some."}
-                    </li>
-                  ) : (
-                    todos.map((todo) => {
-                      const pBadge = PRIORITY_COPY[todo.priority];
-                      return (
-                        <li
-                          key={todo.id}
-                          className={`lead-todo-item${todo.status === "done" ? " is-done" : ""}${
-                            confirmedTodoId === todo.id ? " is-confirmed" : ""
-                          }`}
-                        >
-                          <div className="lead-todo-body">
-                            <div className="cluster cluster-sm">
-                              <span className={pBadge.pill}>{th ? pBadge.th : pBadge.en}</span>
-                              <strong>{decodeHtmlText(todo.title)}</strong>
-                            </div>
-                            {todo.rationale ? (
-                              <p className="chart-note chart-note-wrap">
-                                {decodeHtmlText(todo.rationale)}
-                              </p>
-                            ) : null}
-                            <EvidenceLinks urls={todo.evidenceUrls} lang={lang} />
-                          </div>
-                          {canWrite ? (
-                            <div className="action-row">
-                              {todo.status === "done" || todo.status === "dismissed" ? (
-                                <button
-                                  type="button"
-                                  className="btn btn-ghost btn-sm"
-                                  onClick={() => void toggleTodo(todo.id, "pending")}
-                                >
-                                  {th ? "ทำต่อ" : "Reopen"}
-                                </button>
-                              ) : (
-                                <button
-                                  type="button"
-                                  className="btn btn-primary btn-sm"
-                                  onClick={() => void toggleTodo(todo.id, "done")}
-                                >
-                                  {th ? "เสร็จแล้ว" : "Done"}
-                                </button>
-                              )}
-                              {todo.status !== "dismissed" ? (
-                                <button
-                                  type="button"
-                                  className="btn btn-ghost btn-sm"
-                                  onClick={() => void toggleTodo(todo.id, "dismissed")}
-                                >
-                                  {th ? "ข้าม" : "Skip"}
-                                </button>
-                              ) : null}
-                            </div>
-                          ) : null}
-                        </li>
-                      );
-                    })
-                  )}
-                </ul>
-                <h4 className="lead-subhead">{th ? "คำแนะนำจาก Raily" : "Raily suggestions"}</h4>
-                <ul className="lead-sug-list">
-                  {brief.suggestions.slice(0, 3).map((sug) => {
-                    const badge = HORIZON_COPY[sug.horizon];
-                    return (
-                      <li key={sug.id} className="lead-sug-item">
-                        <span className={badge.pill}>{th ? badge.th : badge.en}</span>
-                        <div className="lead-sug-copy">
-                          <strong>{decodeHtmlText(sug.title)}</strong>
-                          <p className="chart-note chart-note-wrap">
-                            {decodeHtmlText(sug.rationale)}
-                          </p>
-                          <EvidenceLinks urls={sug.relatedUrls} lang={lang} />
-                        </div>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </section>
-            </div>
-
-            <div className="lead-intel-band">
-              <section className="lead-pulse-card" aria-labelledby="lead-pulse-title">
-                <div className="card-head">
-                  <h3 id="lead-pulse-title">
-                    {th ? "สัญญาณตลาดและคู่แข่ง" : "Market and competitor signals"}
+              </>
+            ) : (
+              <>
+                <div className="flex flex-col gap-2">
+                  <h3 className="bento-hero-headline">
+                    {readiness === "ready"
+                      ? th
+                        ? `พร้อมสรุปความเคลื่อนไหวสำหรับ ${brandLabel}`
+                        : `Ready to brief ${brandLabel}`
+                      : th
+                        ? "ปั้น Business Persona เพื่อรับผลตรวจทุกวัน"
+                        : "Set up Business Persona for daily briefs"}
                   </h3>
-                  <div className="cluster cluster-md">
-                    <span className="lead-legend-item">
-                      <span className="lead-swatch-market" aria-hidden="true" />
-                      <span>{th ? "ตลาด" : "Market"}</span>
-                    </span>
-                    <span className="lead-legend-item">
-                      <span className="lead-swatch-comp" aria-hidden="true" />
-                      <span>{th ? "คู่แข่ง" : "Competitor"}</span>
-                    </span>
-                  </div>
-                </div>
-                {trend.length > 0 ? (
-                  <div className="lead-pulse-wrap">
-                    <svg
-                      className="lead-pulse-svg"
-                      viewBox={`0 0 ${SVG_W} ${SVG_H}`}
-                      role="img"
-                      aria-label={
-                        th ? "กราฟความเคลื่อนไหวตลาดและคู่แข่ง" : "Market and competitor trend chart"
-                      }
-                    >
-                      <line className="lead-grid-line" x1="36" y1="16" x2={SVG_W - 18} y2="16" />
-                      <line className="lead-grid-line" x1="36" y1="62" x2={SVG_W - 18} y2="62" />
-                      <line className="lead-grid-line" x1="36" y1="108" x2={SVG_W - 18} y2="108" />
-                      <text className="lead-axis-y" x="4" y="20">
-                        {chart.sharedMax}
-                      </text>
-                      <text className="lead-axis-y" x="4" y="66">
-                        {chart.midVal}
-                      </text>
-                      <text className="lead-axis-y" x="4" y="112">
-                        0
-                      </text>
-                      <polygon className="lead-area-market" points={chart.marketArea} />
-                      <polyline className="lead-line-market" points={chart.marketPoints} />
-                      <polyline className="lead-line-comp" points={chart.compPoints} />
-                      {chart.lastMarket ? (
-                        <circle
-                          className="lead-dot-market"
-                          cx={chart.lastMarket.x}
-                          cy={chart.lastMarket.y}
-                          r="3.5"
-                        />
-                      ) : null}
-                      {chart.lastComp ? (
-                        <circle
-                          className="lead-dot-comp"
-                          cx={chart.lastComp.x}
-                          cy={chart.lastComp.y}
-                          r="3.5"
-                        />
-                      ) : null}
-                    </svg>
-                    <div className="lead-pulse-axis">
-                      {trend.map((pt) => (
-                        <span key={pt.label}>{pt.label}</span>
-                      ))}
-                    </div>
-                    <ul
-                      className="visually-hidden"
-                      aria-label={th ? "ข้อมูลกราฟรายวัน" : "Daily chart data"}
-                    >
-                      {trend.map((point) => (
-                        <li key={point.label}>
-                          {point.label}: {th ? "ตลาด" : "Market"} {point.marketSignals},{" "}
-                          {th ? "คู่แข่ง" : "Competitor"} {point.competitorSignals}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                ) : (
-                  <p className="chart-note chart-note-wrap">
+                  <p className="bento-hero-summary">
                     {th
-                      ? "ยังไม่มีสัญญาณตลาดพอจะวาดกราฟในรอบนี้"
-                      : "No market signals to chart in this scan yet."}
+                      ? "คุยกับ Raily หรือกดเก็บข้อมูลเพื่อดึงสัญญาณตลาดและคู่แข่งล่าสุดขึ้นบอร์ดนี้"
+                      : "Chat with Raily or collect signals to populate your daily priority brief here."}
                   </p>
-                )}
-              </section>
-
-              <section className="lead-news-card" aria-labelledby="lead-news-title">
-                <div className="card-head">
-                  <h3 id="lead-news-title">
-                    {th ? "ข่าวที่เกี่ยวข้องกับธุรกิจ" : "Business and competitor news"}
-                  </h3>
                 </div>
-                {brief.newsHighlights.length ? (
-                  <ul className="lead-news-list">
-                    {brief.newsHighlights.slice(0, 3).map((item) => (
-                      <li key={item.id} className="lead-news-item">
-                        <div className="lead-news-meta">
-                          <span
-                            className={
-                              item.category === "competitor"
-                                ? "pill lead-pill-accent"
-                                : "pill pill-gray"
-                            }
-                          >
-                            {item.category === "competitor"
-                              ? th
-                                ? "คู่แข่ง"
-                                : "Competitor"
-                              : th
-                                ? "ตลาด"
-                                : "Market"}
-                          </span>
-                          <span className="chart-note lead-num">{item.sourceLabel}</span>
-                          {item.deltaTag === "UPDATED" ? (
-                            <span className="chart-note lead-num">
-                              {th ? "มีข้อมูลเปลี่ยนแปลง" : "Updated"}
-                            </span>
-                          ) : null}
-                          {item.publishedAt ? (
-                            <span className="chart-note lead-num">
-                              {formatDate(item.publishedAt, lang)}
-                            </span>
-                          ) : null}
-                        </div>
-                        <strong>{decodeHtmlText(item.title)}</strong>
-                        <p className="chart-note chart-note-wrap">
-                          {decodeHtmlText(item.summary)}
-                        </p>
-                        <div className="action-row">
-                          <a
-                            href={item.url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="btn btn-ghost btn-sm"
-                          >
-                            {th ? "เปิดข่าว" : "Open news"}
-                          </a>
-                          <button
-                            type="button"
-                            className="btn btn-ghost btn-sm"
-                            disabled={busy}
-                            onClick={() =>
-                              void sendChat(
-                                th
-                                  ? `ช่วยสรุปผลกระทบจากข่าว "${decodeHtmlText(item.title)}" ต่อธุรกิจของเราหน่อย`
-                                  : `How does "${decodeHtmlText(item.title)}" affect our business?`,
-                              )
-                            }
-                          >
-                            {th ? "ถาม Raily" : "Ask Raily"}
-                          </button>
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p className="chart-note chart-note-wrap">
-                    {th ? "ยังไม่มีข่าวที่ตรงกับธุรกิจในรอบนี้" : "No business news in this scan yet."}
-                  </p>
-                )}
-              </section>
-            </div>
-          </>
-        ) : null}
+                <div className="bento-hero-actions">
+                  <button type="button" className="bento-hero-cta" popoverTarget="raily">
+                    {th ? "เปิดแชต Raily" : "Open Raily chat"}
+                  </button>
+                </div>
+              </>
+            )}
+          </article>
 
-        <div className="lead-status-footer">
-          <span className="chart-note lead-num">{chatQuotaText}</span>
-          <span className="chart-note lead-num">{cronQuotaLabel}</span>
+          {signalsKpiSlot}
+
+          {renderTasksTile
+            ? renderTasksTile({
+                todos,
+                brief,
+                canWrite,
+                todoError,
+                confirmedTodoId,
+                toggleTodo,
+                sendChat,
+              })
+            : fallbackTasksTile}
+
+          {renderLowerTiles ? (
+            renderLowerTiles({ brief, sendChat })
+          ) : brief?.newsHighlights?.length ? (
+            <section className="bento-tile bento-span-12" aria-labelledby="lead-news-title">
+              <h3 id="lead-news-title" className="bento-tile-title">
+                {th ? "ข่าวที่เกี่ยวข้องกับธุรกิจ" : "Business and competitor news"}
+              </h3>
+              <ul className="lead-news-list">
+                {brief.newsHighlights.slice(0, 3).map((item) => (
+                  <li key={item.id} className="lead-news-item">
+                    <strong>{decodeHtmlText(item.title)}</strong>
+                    <p className="chart-note chart-note-wrap">{decodeHtmlText(item.summary)}</p>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
         </div>
+
+        <footer className="bento-footer">
+          <div className="bento-footer-meta">
+            <span>{brandLabel}</span>
+            <span>{chatQuotaText}</span>
+            <span>{cronQuotaLabel}</span>
+          </div>
+          {footerLinksSlot}
+        </footer>
       </div>
     </section>
   );

@@ -1,4 +1,4 @@
-import { sourceLabel } from "@/lib/data/live";
+import { sourceLabel } from "@/lib/data/sources";
 import { type Lang, tr, trTemplate } from "@/lib/i18n";
 
 // Source bar color tokens.
@@ -131,5 +131,172 @@ export function LineChart({ values, lang = "en" }: { values: number[]; lang?: La
         ))}
       </div>
     </>
+  );
+}
+
+export type SignalSeriesPoint = {
+  label: string;
+  value: number;
+};
+
+function smoothPath(points: Array<{ x: number; y: number }>): string {
+  if (points.length === 0) return "";
+  if (points.length === 1) return `M ${points[0].x.toFixed(1)} ${points[0].y.toFixed(1)}`;
+  let d = `M ${points[0].x.toFixed(1)} ${points[0].y.toFixed(1)}`;
+  for (let i = 0; i < points.length - 1; i += 1) {
+    const p0 = points[Math.max(0, i - 1)];
+    const p1 = points[i];
+    const p2 = points[i + 1];
+    const p3 = points[Math.min(points.length - 1, i + 2)];
+    const cp1x = p1.x + (p2.x - p0.x) / 6;
+    const cp1y = p1.y + (p2.y - p0.y) / 6;
+    const cp2x = p2.x - (p3.x - p1.x) / 6;
+    const cp2y = p2.y - (p3.y - p1.y) / 6;
+    d += ` C ${cp1x.toFixed(1)} ${cp1y.toFixed(1)}, ${cp2x.toFixed(1)} ${cp2y.toFixed(1)}, ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`;
+  }
+  return d;
+}
+
+export function BentoSignalSvg({
+  points,
+  activeIndex,
+  onSelectIndex,
+  variant = "market",
+  ariaLabel,
+}: {
+  points: SignalSeriesPoint[];
+  activeIndex: number;
+  onSelectIndex?: (index: number) => void;
+  variant?: "market" | "competitor";
+  ariaLabel: string;
+}) {
+  const W = 380;
+  const H = 150;
+  const PL = 28;
+  const PR = 14;
+  const PT = 28;
+  const PB = 24;
+  const plotW = W - PL - PR;
+  const plotH = H - PT - PB;
+  const maxVal = Math.max(2, ...points.map((pt) => pt.value));
+  const coords = points.map((pt, index) => {
+    const x =
+      points.length === 1
+        ? PL + plotW / 2
+        : PL + (index / Math.max(1, points.length - 1)) * plotW;
+    const y = PT + plotH - (pt.value / maxVal) * plotH;
+    return { ...pt, x, y };
+  });
+  const lineD = smoothPath(coords);
+  const first = coords[0];
+  const last = coords[coords.length - 1];
+  const areaD =
+    first && last
+      ? `${lineD} L ${last.x.toFixed(1)} ${(PT + plotH).toFixed(1)} L ${first.x.toFixed(1)} ${(PT + plotH).toFixed(1)} Z`
+      : "";
+  const clamped = Math.min(Math.max(0, activeIndex), Math.max(0, coords.length - 1));
+  const active = coords[clamped];
+  const pillText = active ? `${active.label}: ${active.value}` : "";
+  const pillW = Math.max(66, pillText.length * 6.5 + 16);
+  const pillX = active
+    ? Math.min(Math.max(PL, active.x - pillW / 2), W - PR - pillW)
+    : PL;
+
+  return (
+    <svg
+      className="bento-signal-svg"
+      viewBox={`0 0 ${W} ${H}`}
+      role="img"
+      aria-label={ariaLabel}
+    >
+      {[0, 0.5, 1].map((ratio) => {
+        const y = PT + plotH * ratio;
+        const val = Math.round(maxVal * (1 - ratio));
+        return (
+          <g key={ratio}>
+            <line className="bento-signal-grid" x1={PL} y1={y} x2={W - PR} y2={y} />
+            <text className="bento-signal-axis" x={PL - 6} y={y + 4} textAnchor="end">
+              {val}
+            </text>
+          </g>
+        );
+      })}
+      {areaD ? (
+        <path
+          className={
+            variant === "competitor" ? "bento-signal-area-comp" : "bento-signal-area-market"
+          }
+          d={areaD}
+        />
+      ) : null}
+      {lineD ? (
+        <path
+          className={
+            variant === "competitor" ? "bento-signal-line-comp" : "bento-signal-line-market"
+          }
+          d={lineD}
+        />
+      ) : null}
+      {active ? (
+        <>
+          <line
+            className="bento-signal-crosshair"
+            x1={active.x}
+            y1={PT}
+            x2={active.x}
+            y2={PT + plotH}
+          />
+          <circle
+            cx={active.x}
+            cy={active.y}
+            r="5"
+            fill={variant === "competitor" ? "var(--bento-orange)" : "var(--bento-cobalt)"}
+            stroke="var(--bento-card)"
+            strokeWidth="2.5"
+          />
+          <rect
+            x={pillX}
+            y={4}
+            width={pillW}
+            height={20}
+            rx={10}
+            fill="var(--bento-pill-bg)"
+          />
+          <text
+            x={pillX + pillW / 2}
+            y={17.5}
+            textAnchor="middle"
+            fontSize="10.5"
+            fontWeight="600"
+            fill="var(--bento-pill-fg)"
+          >
+            {pillText}
+          </text>
+        </>
+      ) : null}
+      {coords.map((pt, index) => (
+        <g key={`${pt.label}-${index}`}>
+          <text
+            className="bento-signal-axis"
+            x={pt.x}
+            y={H - 4}
+            textAnchor="middle"
+          >
+            {pt.label}
+          </text>
+          {onSelectIndex ? (
+            <rect
+              x={pt.x - Math.max(14, plotW / Math.max(2, coords.length * 2))}
+              y={PT}
+              width={Math.max(28, plotW / Math.max(1, coords.length))}
+              height={plotH}
+              fill="transparent"
+              onMouseEnter={() => onSelectIndex(index)}
+              onClick={() => onSelectIndex(index)}
+            />
+          ) : null}
+        </g>
+      ))}
+    </svg>
   );
 }
