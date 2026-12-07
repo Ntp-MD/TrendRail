@@ -170,8 +170,8 @@ export default async function PrivacyPage() {
           <div>
             <p>
               {t(
-                "เราใช้เฉพาะคุกกี้ที่จำเป็น (“strictly necessary”) สำหรับการเข้าสู่ระบบและความปลอดภัย ไม่มีคุกกี้เพื่อการวิเคราะห์ โฆษณา หรือติดตามพฤติกรรมข้ามเว็บไซต์",
-                "We use only strictly necessary cookies for sign-in and security. We do not use cookies for analytics, advertising, or cross-site behavior tracking.",
+                "เราใช้เฉพาะคุกกี้ที่จำเป็น (“strictly necessary”) สำหรับการเข้าสู่ระบบ ความปลอดภัย และการจดจำการตั้งค่าของคุณ ได้แก่ คุกกี้บันทึกการรับทราบประกาศ ภาษา ธีม และพื้นที่ทำงาน ไม่มีคุกกี้เพื่อการวิเคราะห์ โฆษณา หรือติดตามพฤติกรรมข้ามเว็บไซต์",
+                "We use only strictly necessary cookies for sign-in, security, and remembering your preferences: the notice acknowledgment, language, theme, and workspace cookies listed below. We do not use cookies for analytics, advertising, or cross-site behavior tracking.",
               )}
             </p>
             <section
@@ -216,18 +216,61 @@ export default async function PrivacyPage() {
                     <td>{t("จำเป็น", "Essential")}</td>
                     <td>{t("อายุสั้น ระหว่างขั้นตอนเข้าสู่ระบบ", "Short-lived, only during sign-in")}</td>
                   </tr>
+                  <tr>
+                    <td>
+                      <code>trendrail-cookie-notice-v1</code>
+                    </td>
+                    <td>
+                      {t(
+                        "บันทึกว่าคุณรับทราบประกาศคุกกี้แล้ว",
+                        "Records that you acknowledged this cookie notice",
+                      )}
+                    </td>
+                    <td>{t("จำเป็น", "Essential")}</td>
+                    <td>{t("จนกว่าจะหมดอายุหรือถูกล้าง", "Until expiry or deletion")}</td>
+                  </tr>
+                  <tr>
+                    <td>
+                      <code>trendrail-lang</code>
+                    </td>
+                    <td>
+                      {t("จดจำภาษาที่คุณเลือก", "Remembers your selected language")}
+                    </td>
+                    <td>{t("จำเป็น", "Essential")}</td>
+                    <td>{t("จนกว่าจะเปลี่ยนภาษาหรือถูกล้าง", "Until changed or deleted")}</td>
+                  </tr>
+                  <tr>
+                    <td>
+                      <code>trendrail-theme</code>
+                    </td>
+                    <td>
+                      {t("จดจำธีมที่คุณเลือก", "Remembers your selected theme")}
+                    </td>
+                    <td>{t("จำเป็น", "Essential")}</td>
+                    <td>{t("จนกว่าจะเปลี่ยนธีมหรือถูกล้าง", "Until changed or deleted")}</td>
+                  </tr>
+                  <tr>
+                    <td>
+                      <code>trendrail-workspace</code>
+                    </td>
+                    <td>
+                      {t("จดจำพื้นที่ทำงานที่คุณเลือก", "Remembers your selected workspace")}
+                    </td>
+                    <td>{t("จำเป็น", "Essential")}</td>
+                    <td>{t("จนกว่าจะเปลี่ยนพื้นที่ทำงานหรือถูกล้าง", "Until changed or deleted")}</td>
+                  </tr>
                 </tbody>
               </table>
             </section>
             <p>
               {t(
-                "เราเก็บการรับทราบประกาศคุกกี้ไว้ใน ",
-                "We store your acknowledgment of this cookie notice in the browser’s ",
+                "เราเก็บการรับทราบประกาศคุกกี้และการตั้งค่าของคุณไว้ในคุกกี้ที่ระบุข้างต้น แอปอาจใช้ ",
+                "We store your cookie notice acknowledgment and preferences in the cookies listed above. The app may use the browser’s ",
               )}
               <code>localStorage</code>
               {t(
-                " ของเบราว์เซอร์ ซึ่งไม่ใช่คุกกี้และไม่ถูกส่งไปยังเซิร์ฟเวอร์",
-                ". It is not a cookie and is not sent to the server.",
+                " ของเบราว์เซอร์เป็นแหล่งสำรองเมื่อคุกกี้ไม่พร้อมใช้งาน ข้อมูลใน localStorage ไม่ใช่คุกกี้และไม่ถูกส่งไปพร้อมคำขอ HTTP โดยอัตโนมัติ",
+                " as a fallback when cookies are unavailable. Data in localStorage is not a cookie and is not automatically sent with HTTP requests.",
               )}
             </p>
           </div>

@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 import {
   revokeAgentDevice,
   setAgentDevicePaused,
@@ -111,7 +113,7 @@ export function AgentDevices({
           </p>
           <p className="account-note">{tr(lang, PAIR_HELP)}</p>
           <p className="account-note">
-            <a href="/join/device">{tr(lang, "จับคู่อุปกรณ์ใหม่")}</a>
+            <Link href="/join/device">{tr(lang, "จับคู่อุปกรณ์ใหม่")}</Link>
           </p>
         </div>
       ) : (
@@ -126,7 +128,7 @@ export function AgentDevices({
                 aria-labelledby={`device-label-${device.id}`}
               >
                 <header className="t">
-                  <h4 id={`device-label-${device.id}`}>{device.label}</h4>
+                  <h3 id={`device-label-${device.id}`}>{device.label}</h3>
                   <span className={`pill ${PHASE_PILL[phase]}`}>
                     {tr(lang, PHASE_LABEL[phase])}
                   </span>
@@ -213,7 +215,7 @@ export function AgentDevices({
 
       {enabled && devices.length ? (
         <p className="src-detail src-note">
-          {tr(lang, PAIR_HELP)} <a href="/join/device">{tr(lang, "จับคู่อุปกรณ์ใหม่")}</a>
+          {tr(lang, PAIR_HELP)} <Link href="/join/device">{tr(lang, "จับคู่อุปกรณ์ใหม่")}</Link>
         </p>
       ) : null}
 

@@ -30,7 +30,7 @@ export function RailMemorySettings({
   return (
     <section className="card stack" id="rail-memory-settings" aria-labelledby="rail-memory-title">
       <div className="card-head">
-        <h3 id="rail-memory-title">{text("ความจำของ Rail", "Rail memory")}</h3>
+        <h2 id="rail-memory-title">{text("ความจำของ Rail", "Rail memory")}</h2>
         <span className="pill pill-gray">
           {preview
             ? text("ตัวอย่าง", "Preview")
