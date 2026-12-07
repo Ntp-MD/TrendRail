@@ -146,7 +146,7 @@ test("variables.css and globals.css keep Light and Dark token parity", () => {
     ["--shell", "--sidebar"],
     ["--ink", "--foreground"],
   ];
-  const expectedBrand = { Light: "#1e3a5f", Dark: "#7eb0ec" };
+  const expectedBrand = { Light: "#3b4bf5", Dark: "#7c8cff" };
 
   for (const [scheme, variablesTokens, globalsTokens] of [
     [

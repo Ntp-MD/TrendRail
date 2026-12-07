@@ -469,6 +469,66 @@
     gap: var(--space-4);
     min-width: 0;
   }
+  .overview-sheet-content .overview-sheet-body {
+    padding: var(--space-5);
+    overflow-y: auto;
+    flex: 1 1 auto;
+  }
+  .overview-sheet-content .fetch-strip {
+    gap: var(--space-4);
+  }
+  .overview-sheet-content .fetch-heading:not(:has(a)) {
+    display: none;
+  }
+  .overview-sheet-content .fetch-heading > h3,
+  .overview-sheet-content .fetch-heading > span {
+    display: none;
+  }
+  .overview-sheet-content .fetch-main {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-4);
+    align-items: end;
+  }
+  .overview-sheet-content .fetch-main > .field {
+    flex: none;
+    width: 100%;
+  }
+  .overview-sheet-content .fetch-main > .field:has(#profileSel),
+  .overview-sheet-content .fetch-main > .field.grow,
+  .overview-sheet-content .fetch-main > .field:has(.src-pop),
+  .overview-sheet-content .fetch-main > .field:has(.profile-source-list),
+  .overview-sheet-content .fetch-main > .src-note,
+  .overview-sheet-content .fetch-main > .status {
+    grid-column: 1 / -1;
+  }
+  .overview-sheet-content .fetch-main :is(input[type="text"], select) {
+    min-height: 40px;
+  }
+  .overview-sheet-content .src-pop {
+    width: 100%;
+  }
+  .overview-sheet-content .src-pop > summary {
+    width: 100%;
+    min-height: 40px;
+    justify-content: space-between;
+    border-radius: var(--radius-input);
+  }
+  .overview-sheet-content .fetch-btn {
+    grid-column: 1 / -1;
+    width: 100%;
+    min-height: 44px;
+    font-weight: 600;
+  }
+  .overview-sheet-body .context-bar {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-3);
+  }
+  .overview-sheet-body .context-bar > label {
+    width: 100%;
+  }
   .overview-sheet-exports {
     display: flex;
     flex-wrap: wrap;
