@@ -53,6 +53,8 @@ import {
   readRailConversationHistory,
   touchWorkspaceActivity,
 } from "@/lib/lead/store";
+import { readJarvisBrain } from "@/lib/rail/jarvis-brain";
+import { buildProactiveTriggers } from "@/lib/rail/jarvis-brain-core";
 import type { Item, Profile } from "@/lib/types";
 import { dailyCompetitorChecksAvailable, isWritable } from "@/lib/variant";
 import { workspaceCapabilities } from "@/lib/workspaces/capabilities";
@@ -381,6 +383,7 @@ export default async function OverviewPage({
     sourceStatuses,
     activeJob,
     worldPulse,
+    jarvisBrain,
     integrationSettings,
     competitorRecords,
     latestMarketBrief,
@@ -405,6 +408,7 @@ export default async function OverviewPage({
       wiki: [],
       errors: ["world_pulse: unavailable"],
     })),
+    workspaceId ? readJarvisBrain().catch(() => null) : Promise.resolve(null),
     workspaceId ? getIntegrationSettings(workspaceId).catch(() => []) : Promise.resolve([]),
     workspaceId ? readCompetitorsResult() : Promise.resolve({ status: "empty" as const }),
     workspaceId ? readLatestMarketBriefRun(workspaceId) : Promise.resolve(null),
@@ -545,6 +549,14 @@ export default async function OverviewPage({
 
   const { activityDays, calendarData, deltaPct } = buildDailySeries(data.items, lang);
   const whatChanged = computeWhatChanged(data.items, sourceStatuses);
+  const proactiveTriggers = buildProactiveTriggers({
+    worldPulse,
+    priceWatchTargets: pilotTargets,
+    newItems24h: whatChanged.newItems24h,
+    staleSources: whatChanged.sourceHealth.stale,
+    profile: businessProfile,
+    lang,
+  });
   const priceWatchSummary = computePriceWatchSummary(pilotTargets);
   const termMomentum = computeRisingTerms(data.topTerms, previousPeriodData?.topTerms ?? []);
   const nextScan = computeNextScheduledScan();
@@ -753,6 +765,15 @@ export default async function OverviewPage({
         keywordsSlot={keywordsSlot}
         videosSlot={videosSlot}
         worldPulse={worldPulse}
+        proactiveTriggers={proactiveTriggers}
+        brainCounts={
+          jarvisBrain
+            ? {
+                memories: jarvisBrain.memories.length,
+                playbooks: jarvisBrain.playbooks.length,
+              }
+            : undefined
+        }
         footerLinksSlot={footerLinksSlot}
         canCollect={canCollect}
         itemsHref={itemsHref}

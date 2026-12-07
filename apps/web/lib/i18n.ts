@@ -1316,6 +1316,51 @@ export const EN: Record<string, string> = {
     "UI preview mode — sign-in submission is disabled while Open access is active.",
   เปิดดูตัวอย่างหน้าเข้าสู่ระบบ: "Open login UI preview",
   "งานที่ Raily ทำบนแดชบอร์ด": "Work Raily did on the dashboard",
+  // Raily Brain drawer & proactive strip
+  "สิ่งที่ Raily เห็นน่าจับตา": "What Raily noticed",
+  สำคัญสูง: "High priority",
+  น่าจับตา: "Worth a look",
+  "ให้ Raily จัดการ": "Ask Raily",
+  หลักฐาน: "Evidence",
+  ความชอบ: "Preference",
+  ข้อเท็จจริง: "Fact",
+  การตัดสินใจ: "Decision",
+  "โหลดข้อมูลสมอง Raily ไม่สำเร็จ ลองเปิดใหม่หรือรีเฟรชหน้า":
+    "Could not load the Raily brain. Try reopening or refreshing.",
+  "บันทึกการเปลี่ยนแปลงไม่สำเร็จ ลองใหม่อีกครั้ง": "Could not save that change. Try again.",
+  "สมอง Raily": "Raily Brain",
+  "ความจำ เพลย์บุ๊ก และฟีดแบ็กที่ Raily ใช้เรียนรู้วิธีทำงานของคุณ":
+    "The memories, playbooks, and feedback Raily learns from.",
+  "กำลังโหลดสมอง Raily…": "Loading the Raily brain…",
+  "ส่วนของสมอง Raily": "Raily Brain sections",
+  ความจำ: "Memories",
+  เพลย์บุ๊ก: "Playbooks",
+  ฟีดแบ็ก: "Feedback",
+  "ความจำของเจ้าของ": "Owner memories",
+  "คุณดูข้อมูลได้อย่างเดียว บทบาทนี้ไม่มีสิทธิ์แก้ไข":
+    "You have view-only access, so edits are disabled.",
+  "ประเภทความจำ": "Memory kind",
+  "เพิ่มความจำใหม่": "New memory",
+  "เช่น ชอบคำตอบสั้น ๆ ที่มีตัวเลข": "e.g. Prefers short answers with numbers",
+  "เพิ่มความจำ": "Add memory",
+  "ยังไม่มีความจำที่บันทึกไว้": "No memories saved yet.",
+  "เพลย์บุ๊กการทำงาน": "Working playbooks",
+  "ชื่อเพลย์บุ๊ก": "Playbook title",
+  "เช่น ตรวจโปรคู่แข่งรายสัปดาห์": "e.g. Weekly competitor promo check",
+  "คำกระตุ้น (คั่นด้วย ,)": "Trigger keywords (comma separated)",
+  "เช่น โปร, ส่วนลด, คู่แข่ง": "e.g. promo, discount, competitor",
+  วิธีทำงาน: "Instructions",
+  "อธิบายขั้นตอนและรูปแบบคำตอบที่ต้องการ":
+    "Describe the steps and the reply format you want.",
+  "เพิ่มเพลย์บุ๊ก": "Add playbook",
+  "คุณดูเพลย์บุ๊กได้อย่างเดียว บทบาทนี้ไม่มีสิทธิ์แก้ไข":
+    "You can review playbooks, but this role cannot edit them.",
+  "ยังไม่มีเพลย์บุ๊กที่บันทึกไว้": "No playbooks saved yet.",
+  "ฟีดแบ็กที่ใช้เรียนรู้": "Learning feedback",
+  ชอบ: "Helpful",
+  ไม่ชอบ: "Not helpful",
+  "ยังไม่มีฟีดแบ็ก ใช้ปุ่ม 👍 หรือ 👎 ในแชตเพื่อสอน Raily":
+    "No feedback yet. Use 👍 or 👎 in chat to teach Raily.",
 };
 
 /** Thai translations for English flashToast keys and action labels emitted by server actions. */
