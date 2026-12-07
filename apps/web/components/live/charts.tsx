@@ -44,10 +44,10 @@ export function Bars({ share, lang = "en" }: { share: [string, number][]; lang?:
   );
 }
 
-export function LineChart({ values }: { values: number[] }) {
+export function LineChart({ values, lang = "en" }: { values: number[]; lang?: Lang }) {
   const scored = values.filter((value) => value > 0).sort((a, b) => b - a);
   if (!scored.length) {
-    return <div className="empty">No scored items yet.</div>;
+    return <div className="empty">{tr(lang, "ยังไม่มีรายการที่ให้คะแนน")}</div>;
   }
 
   const W = 760;
@@ -63,13 +63,25 @@ export function LineChart({ values }: { values: number[] }) {
   const span = high - low || 1;
   const compact = (value: number) =>
     new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 }).format(value);
+  const singleX = PL + plotW / 2;
+  const singleY = PT + plotH / 2;
   const points = scored
     .map((value, index) => {
+      if (scored.length === 1) return `${singleX.toFixed(1)},${singleY.toFixed(1)}`;
       const x = PL + (index * plotW) / Math.max(1, scored.length - 1);
       const y = PT + (1 - (value - low) / span) * plotH;
       return `${x.toFixed(1)},${y.toFixed(1)}`;
     })
     .join(" ");
+  const ariaLabel = trTemplate(
+    lang,
+    "การกระจายคะแนนของ {count} รายการที่ให้คะแนน {low} ถึง {high}",
+    {
+      count: String(scored.length),
+      low: compact(low),
+      high: compact(high),
+    },
+  );
   const yTicks = [
     { key: "high", value: high },
     { key: "mid", value: (high + low) / 2 },
@@ -87,7 +99,7 @@ export function LineChart({ values }: { values: number[] }) {
         className="chart-svg"
         viewBox={`0 0 ${W} ${H}`}
         role="img"
-        aria-label={`Score distribution of ${scored.length} scored items, ${low} to ${high}`}
+        aria-label={ariaLabel}
       >
         {yTicks.map((tick, index) => {
           const y = PT + (plotH * index) / 2;
@@ -100,11 +112,18 @@ export function LineChart({ values }: { values: number[] }) {
             </g>
           );
         })}
-        <polygon
-          className="chart-area"
-          points={`${PL},${PT + plotH} ${points} ${PL + plotW},${PT + plotH}`}
-        />
-        <polyline className="chart-line" points={points} />
+        {scored.length >= 2 && (
+          <>
+            <polygon
+              className="chart-area"
+              points={`${PL},${PT + plotH} ${points} ${PL + plotW},${PT + plotH}`}
+            />
+            <polyline className="chart-line" points={points} />
+          </>
+        )}
+        {scored.length === 1 && (
+          <circle className="chart-dot" cx={singleX} cy={singleY} r={5} fill="currentColor" />
+        )}
       </svg>
       <div className="chart-xaxis" aria-hidden="true">
         {xTicks.map((tick) => (
