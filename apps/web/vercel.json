@@ -9,6 +9,10 @@
       "schedule": "0 4 * * *"
     },
     {
+      "path": "/api/cron/pulse-collect",
+      "schedule": "0 6 * * *"
+    },
+    {
       "path": "/api/cron/daily-monitor/collect",
       "schedule": "30 22 * * *"
     },
