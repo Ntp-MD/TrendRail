@@ -13,13 +13,39 @@ function text(form: FormData, key: string): string {
   return String(form.get(key) ?? "").trim();
 }
 
+const MAX_URL_LENGTH = 2048;
+
+function assertHttpUrl(value: string, field: string): void {
+  if (value.length > MAX_URL_LENGTH) {
+    throw new Error(`${field} must be 2048 characters or fewer`);
+  }
+  let parsed: URL;
+  try {
+    parsed = new URL(value);
+  } catch {
+    throw new Error(`${field} must be an absolute URL`);
+  }
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+    throw new Error(`${field} must use http or https`);
+  }
+  if (parsed.username || parsed.password) {
+    throw new Error(`${field} must not include credentials`);
+  }
+}
+
 export async function createItem(form: FormData): Promise<void> {
   assertWritable();
   await requireWorkspacePermission("items.manage");
   const keyword = text(form, "keyword");
   const url = text(form, "url");
+  const canonicalUrl = text(form, "canonical_url") || url;
+  const channelUrl = text(form, "channel_url");
   const title = text(form, "title");
   if (!keyword || !url || !title) throw new Error("keyword, url and title are required");
+
+  assertHttpUrl(url, "url");
+  assertHttpUrl(canonicalUrl, "canonical_url");
+  if (channelUrl) assertHttpUrl(channelUrl, "channel_url");
 
   const scope = await writeScope();
   const { error } = await supabaseAdmin()
@@ -31,7 +57,8 @@ export async function createItem(form: FormData): Promise<void> {
         keyword,
         source: text(form, "source") || "youtube",
         url,
-        canonical_url: url,
+        canonical_url: canonicalUrl,
+        ...(channelUrl ? { channel_url: channelUrl } : {}),
         title,
         body: text(form, "body"),
         author: text(form, "author"),
