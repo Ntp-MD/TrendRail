@@ -1,0 +1,379 @@
+// Regression coverage for the zero-cost Raily and Overview fixes. The app
+// sources are TypeScript, so each pure helper is extracted from its shipped
+// file and evaluated without a TypeScript toolchain.
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const test = require("node:test");
+
+const ROOT = path.resolve(__dirname, "..", "..");
+const WEB = path.join(ROOT, "apps", "web");
+
+const contracts = readWeb("lib/lead/contracts.ts");
+const monitor = readWeb("lib/lead/monitor.ts");
+const chatHandler = readWeb("lib/lead/chat-handler.ts");
+const jarvisLoop = readWeb("lib/rail/jarvis-loop.ts");
+const leadStudio = readWeb("components/live/lead-studio.tsx");
+
+function readWeb(rel) {
+  return fs.readFileSync(path.join(WEB, rel), "utf8");
+}
+
+function skipQuoted(source, start) {
+  const quote = source[start];
+  let index = start + 1;
+  while (index < source.length) {
+    if (source[index] === "\\") {
+      index += 2;
+      continue;
+    }
+    if (source[index] === quote) return index;
+    index += 1;
+  }
+  throw new Error(`Unterminated string at ${start}`);
+}
+
+function matchingParen(source, openIndex) {
+  let depth = 0;
+  for (let index = openIndex; index < source.length; index += 1) {
+    const char = source[index];
+    if (char === '"' || char === "'" || char === "`") {
+      index = skipQuoted(source, index);
+      continue;
+    }
+    if (char === "(") depth += 1;
+    if (char === ")") {
+      depth -= 1;
+      if (depth === 0) return index;
+    }
+  }
+  throw new Error(`Unbalanced parentheses at ${openIndex}`);
+}
+
+function functionInfo(source, name) {
+  const match = new RegExp(
+    `^(?:export\\s+)?(?:async\\s+)?function\\s+${name}\\b`,
+    "m",
+  ).exec(source);
+  if (!match) throw new Error(`Could not find function ${name}`);
+  const start = match.index;
+  const closeParen = matchingParen(source, source.indexOf("(", start));
+  const bodyOpen = source.indexOf("{", closeParen);
+  const bodyClose = source.indexOf("\n}", bodyOpen);
+  if (bodyOpen < 0 || bodyClose < 0) throw new Error(`Could not find body of ${name}`);
+  return { start, bodyOpen, bodyClose: bodyClose + 2 };
+}
+
+/** Rebuild a declaration with a plain JavaScript parameter list. */
+function jsFunction(source, name, params) {
+  const info = functionInfo(source, name);
+  const declaration = source.slice(info.start, info.bodyOpen);
+  const isAsync = /^(?:export\s+)?async\s+function/.test(declaration);
+  const body = source.slice(info.bodyOpen, info.bodyClose);
+  return `${isAsync ? "async " : ""}function ${name}(${params.join(", ")}) ${body}`;
+}
+
+function constText(source, name, terminator) {
+  const match = new RegExp(`^(?:export\\s+)?const\\s+${name}\\b`, "m").exec(source);
+  if (!match) throw new Error(`Could not find const ${name}`);
+  const end = source.indexOf(terminator, match.index);
+  if (end < 0) throw new Error(`Could not find end of const ${name}`);
+  return source.slice(match.index, end + terminator.length);
+}
+
+function statementConst(source, name) {
+  const match = new RegExp(`^(?:export\\s+)?const\\s+${name}\\b`, "m").exec(source);
+  if (!match) throw new Error(`Could not find const ${name}`);
+  let cursor = match.index;
+  while (cursor < source.length) {
+    const lineEnd = source.indexOf("\n", cursor);
+    const line = source.slice(cursor, lineEnd < 0 ? source.length : lineEnd);
+    if (line.trimEnd().endsWith(";")) {
+      return source.slice(match.index, lineEnd < 0 ? source.length : lineEnd);
+    }
+    if (lineEnd < 0) break;
+    cursor = lineEnd + 1;
+  }
+  throw new Error(`Could not find end of const ${name}`);
+}
+
+/** Strip the small TypeScript surface used by the extracted helpers. */
+function stripTypes(code) {
+  return code
+    .replace(/\b(const|let|var)\s+([A-Za-z_$][\w$]*)\s*:\s*[^=;\n]+(?==)/g, "$1 $2 ")
+    .replace(/new\s+(Set|Map)\s*<[^>\n]*>\s*\(/g, "new $1(")
+    .replace(/\s+as\s+\{[^{}\n]*\}/g, "")
+    .replace(/\s+as\s+[A-Za-z_$][\w$]*(?:<[^>\n]*>)?(?:\[\])?/g, "")
+    .replace(/([A-Za-z0-9_$)\]])(!)(?=\s*[.;,\]])/g, "$1")
+    .replace(/^export\s+/gm, "");
+}
+
+function evaluate(code) {
+  return new Function(stripTypes(code))();
+}
+
+const textHelpers = evaluate(
+  [
+    statementConst(contracts, "RESIDUAL_HTML_TAG_RE"),
+    statementConst(contracts, "HTML_ENTITY_RE"),
+    jsFunction(contracts, "decodeHtmlEntity", ["entity"]),
+    jsFunction(contracts, "decodeHtmlText", ["raw"]),
+    jsFunction(contracts, "cleanTruncate", ["text", "maxLen"]),
+    "return { decodeHtmlText, cleanTruncate };",
+  ].join("\n"),
+);
+
+const quickLinks = evaluate(
+  [
+    jsFunction(contracts, "isSafeQuickLinkUrl", ["raw"]),
+    constText(contracts, "QUICK_LINK_TEMPLATES", "\n};"),
+    jsFunction(contracts, "buildAuthQuickLink", ["input"]),
+    constText(monitor, "CHANNEL_TRIGGERS", "\n];"),
+    jsFunction(monitor, "suggestAuthQuickLinksForContext", ["input"]),
+    "return { buildAuthQuickLink, suggestAuthQuickLinksForContext };",
+  ].join("\n"),
+);
+
+const jarvis = evaluate(
+  [
+    statementConst(jarvisLoop, "TOOL_TAG_RE"),
+    statementConst(jarvisLoop, "WRITE_TAG_RE"),
+    constText(jarvisLoop, "PERSISTENCE_TOOLS", "\n]);"),
+    jsFunction(jarvisLoop, "parseJarvisToolCalls", ["text"]),
+    jsFunction(jarvisLoop, "stripJarvisToolTags", ["text"]),
+    jsFunction(jarvisLoop, "extractWriteEnvelope", ["text"]),
+    jsFunction(jarvisLoop, "summarizeCompletedToolRuns", ["toolRuns", "lang"]),
+    jsFunction(jarvisLoop, "runJarvisTurn", ["input"]),
+    "return { runJarvisTurn };",
+  ].join("\n"),
+);
+
+const isSafeRailyHref = evaluate(
+  `${jsFunction(leadStudio, "isSafeRailyHref", ["raw"])}; return isSafeRailyHref;`,
+);
+
+test("decodeHtmlText decodes entities and cleanTruncate ends on a word boundary", () => {
+  assert.equal(textHelpers.decodeHtmlText("a&nbsp;&nbsp;b"), "a b");
+  assert.equal(textHelpers.decodeHtmlText("&amp;"), "&");
+  assert.equal(textHelpers.decodeHtmlText("&quot;quoted&quot;"), '"quoted"');
+  assert.equal(textHelpers.decodeHtmlText("it&#39;s"), "it's");
+  assert.equal(textHelpers.decodeHtmlText("price &#x20AC;5"), "price €5");
+  assert.equal(textHelpers.decodeHtmlText("<b>bold</b><br>next"), "bold next");
+  assert.equal(textHelpers.decodeHtmlText("a\u00a0\u00a0b"), "a b");
+  assert.equal(textHelpers.decodeHtmlText("&nbsp; spaced &nbsp;"), "spaced");
+  assert.equal(textHelpers.decodeHtmlText("a\u00a0\u00a0b").includes("\u00a0"), false);
+
+  assert.equal(textHelpers.cleanTruncate("short", 10), "short");
+  assert.equal(textHelpers.cleanTruncate("alpha beta gamma", 12), "alpha beta…");
+  assert.equal(textHelpers.cleanTruncate("<b>alpha&nbsp;&nbsp;beta</b> gamma", 12), "alpha beta…");
+  assert.equal(textHelpers.cleanTruncate("alpha beta gamma", 12).endsWith("…"), true);
+  assert.equal(textHelpers.cleanTruncate("alpha beta gamma", 12).includes("gam"), false);
+});
+
+test("suggestAuthQuickLinksForContext filters saved channels to the matched trigger", () => {
+  const saved = [
+    { kind: "analytics", url: "https://analytics.example.com/reports", label: "Analytics" },
+    { kind: "instagram", url: "https://instagram.com/unrelated", label: "Instagram" },
+  ];
+
+  const meta = quickLinks.suggestAuthQuickLinksForContext({
+    message: "Please open Meta Ads for me",
+    publicPersona: null,
+    authChannels: saved,
+    uncertain: true,
+  });
+  assert.deepEqual(meta.map((card) => card.channelKind), ["meta_ads"]);
+  assert.equal(meta[0].url.startsWith("https://www.facebook.com/ads/library/"), true);
+  assert.equal(meta.some((card) => card.url.includes("analytics.example.com")), false);
+  assert.equal(meta.some((card) => card.url.includes("instagram.com/unrelated")), false);
+
+  const line = quickLinks.suggestAuthQuickLinksForContext({
+    message: "ช่วยเปิด LINE OA ให้ดูหน่อย",
+    publicPersona: null,
+    authChannels: saved,
+    uncertain: true,
+  });
+  assert.deepEqual(line.map((card) => card.channelKind), ["line_oa"]);
+  assert.equal(line[0].url, "https://manager.line.biz/");
+  assert.equal(line.some((card) => card.url.includes("analytics.example.com")), false);
+
+  const both = quickLinks.suggestAuthQuickLinksForContext({
+    message: "Show Meta Ads and LINE OA",
+    publicPersona: null,
+    authChannels: saved,
+    uncertain: true,
+  });
+  assert.deepEqual(both.map((card) => card.channelKind), ["meta_ads", "line_oa"]);
+
+  const savedMeta = [
+    { kind: "meta_ads", url: "https://business.facebook.com/adsmanager", label: "My ads" },
+  ];
+  const custom = quickLinks.suggestAuthQuickLinksForContext({
+    message: "Meta Ads",
+    publicPersona: null,
+    authChannels: savedMeta,
+    uncertain: true,
+  });
+  assert.equal(custom[0].url, "https://business.facebook.com/adsmanager");
+
+  const fallback = quickLinks.suggestAuthQuickLinksForContext({
+    message: "I need help getting access",
+    publicPersona: null,
+    authChannels: saved,
+    uncertain: true,
+  });
+  assert.equal(fallback.some((card) => card.channelKind === "analytics"), true);
+});
+
+test("runJarvisTurn skips Round 2 when the budget left is under 5 seconds", async () => {
+  let roundOneCalls = 0;
+  let roundTwoCalls = 0;
+  const toolRun = {
+    tool: "search_items",
+    ok: true,
+    titleEn: "Search items",
+    titleTh: "ค้นหารายการ",
+    summaryEn: "Found two matching items",
+    summaryTh: "พบสองรายการ",
+    dashboardEffect: "none",
+  };
+
+  const result = await jarvis.runJarvisTurn({
+    callModelStream: async () => {
+      roundOneCalls += 1;
+      if (roundOneCalls === 1) {
+        return {
+          ok: true,
+          text: '<raily-tool>{"tool":"search_items","args":{"query":"x"}}</raily-tool>',
+        };
+      }
+      roundTwoCalls += 1;
+      return { ok: true, text: "Round 2 should have been skipped" };
+    },
+    executeTool: async () => ({ run: toolRun, llmPayload: { ok: true, items: [] } }),
+    messages: [],
+    toolContext: {
+      workspaceId: "ws",
+      ownerId: "owner",
+      accountId: "account",
+      role: "owner",
+      lang: "en",
+    },
+    enableTools: true,
+    totalBudgetMs: 4_900,
+  });
+
+  assert.equal(result.ok, true);
+  assert.equal(roundOneCalls, 1);
+  assert.equal(roundTwoCalls, 0);
+  assert.equal(result.toolRuns.length, 1);
+  assert.deepEqual(result.dashboardEffects, []);
+  assert.match(result.text, /Completed tool runs/);
+  assert.match(result.text, /Search items: done — Found two matching items/);
+});
+
+test("chat-handler keeps the 44s Raily budget and quota reporting on every path", () => {
+  const jarvisCall = chatHandler.slice(chatHandler.indexOf("const jarvis = await runJarvisTurn({"));
+  assert.ok(jarvisCall.length > 0, "chat-handler must call runJarvisTurn");
+  const budgetAt = jarvisCall.indexOf("totalBudgetMs: 44_000");
+  assert.ok(budgetAt > 0 && budgetAt < 1_200, "Raily turn must pass totalBudgetMs: 44_000");
+
+  assert.match(chatHandler, /const wantsAuthLinks = AUTH_LINK_INTENT_RE\.test\(message\);/);
+  assert.doesNotMatch(chatHandler, /AUTH_LINK_INTENT_RE\.test\(cleanReply\)/);
+
+  const fallback = chatHandler.slice(
+    chatHandler.indexOf("if (!jarvis.ok) {"),
+    chatHandler.indexOf("const cleanReply ="),
+  );
+  assert.match(fallback, /if \(chatQuotaReserved\) \{/);
+  assert.match(fallback, /refundBucketQuota\("chat", session\.workspaceId\)/);
+  assert.match(fallback, /used:\s*chatQuota\.used - 1/);
+  assert.match(fallback, /remaining:\s*chatQuota\.remaining \+ 1/);
+  assert.match(fallback, /chatQuota,/);
+
+  const success = chatHandler.slice(chatHandler.indexOf("const cleanReply ="));
+  assert.match(success, /chatQuota,/);
+
+  const returnedQuota = chatHandler.match(/chatQuota,/g) ?? [];
+  assert.ok(returnedQuota.length >= 3, "quota-exhausted responses must also return chatQuota");
+});
+
+test("lead-studio renders only safe Markdown links and the error retry state", () => {
+  assert.equal(isSafeRailyHref("https://example.com/path"), true);
+  assert.equal(isSafeRailyHref("/live"), true);
+  assert.equal(isSafeRailyHref("javascript:alert(1)"), false);
+  assert.equal(isSafeRailyHref("data:text/html,<script>alert(1)</script>"), false);
+  assert.equal(isSafeRailyHref("//evil.example/path"), false);
+
+  assert.match(leadStudio, /isSafeRailyHref\(href\)/);
+  assert.match(leadStudio, /className="lead-md-link"/);
+  assert.match(leadStudio, /target="_blank"/);
+  assert.match(leadStudio, /className="lead-md-heading"/);
+  assert.match(leadStudio, /className="lead-md-hr"/);
+
+  assert.match(
+    leadStudio,
+    /msg\.role === "assistant" && msg\.content && !busy && !msg\.isError/,
+  );
+  assert.match(leadStudio, /className="lead-retry-btn"/);
+  assert.match(leadStudio, /msg\.isError \? \(/);
+
+  assert.match(leadStudio, /decodeHtmlText\(brief\.heroHighlight\.headline\)/);
+  assert.match(leadStudio, /decodeHtmlText\(item\.title\)/);
+  assert.ok((leadStudio.match(/decodeHtmlText\(/g) ?? []).length >= 6);
+
+  assert.match(leadStudio, /el\.scrollTop = Math\.max\(0, node\.offsetTop - 12\);/);
+  assert.match(leadStudio, /data-msg-role="assistant"/);
+  assert.match(leadStudio, /\}, \[messages\]\);/);
+});
+
+test("next.config caches fingerprinted fonts and preserves the existing config", async () => {
+  const config = new Function(
+    readWeb("next.config.ts")
+      .replace(/^import type[^\n]*\n/m, "")
+      .replace(/const nextConfig:\s*NextConfig\s*=/, "const nextConfig =")
+      .replace(/export default nextConfig;/, "return nextConfig;"),
+  )();
+
+  assert.equal(config.poweredByHeader, false);
+  assert.equal(config.devIndicators, false);
+  assert.equal(config.reactStrictMode, true);
+  assert.equal(config.agentRules, false);
+  assert.deepEqual(config.experimental, { useTypeScriptCli: false, workerThreads: true });
+  assert.deepEqual(config.allowedDevOrigins, ["127.0.0.1"]);
+  assert.equal([".next", ".next-local-prod"].includes(config.distDir), true);
+
+  const headers = await config.headers();
+  const security = headers.find((entry) => entry.source === "/:path*");
+  assert.ok(security, "the /:path* security header entry must remain");
+  assert.deepEqual(
+    Object.fromEntries(security.headers.map(({ key, value }) => [key, value])),
+    {
+      "Strict-Transport-Security": "max-age=63072000; includeSubDomains; preload",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY",
+      "Referrer-Policy": "no-referrer",
+      "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+      "Content-Security-Policy":
+        "frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
+    },
+  );
+
+  const fonts = headers.find((entry) => entry.source === "/assets/fonts/:path*");
+  assert.ok(fonts, "font assets must have their own header entry");
+  assert.deepEqual(fonts.headers, [
+    { key: "Cache-Control", value: "public, max-age=31536000, immutable" },
+  ]);
+
+  assert.deepEqual(await config.redirects(), [
+    { source: "/live/analysis", destination: "/live#raily", permanent: false },
+    { source: "/live/ideas", destination: "/live#raily", permanent: false },
+    { source: "/live/plan", destination: "/live#raily", permanent: false },
+    { source: "/dashboard-live.html", destination: "/live", permanent: false },
+    { source: "/dashboard.html", destination: "/live", permanent: false },
+    { source: "/app/dashboard.html", destination: "/live", permanent: false },
+  ]);
+  assert.deepEqual(await config.rewrites(), {
+    beforeFiles: [{ source: "/", destination: "/live" }],
+  });
+});
