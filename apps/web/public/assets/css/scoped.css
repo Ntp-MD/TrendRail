@@ -504,6 +504,7 @@
   .row-title { font-weight: 500; color: var(--ink); }
   .row-title:hover { color: var(--brand-600); text-decoration: underline; }
   .row-channel { font-size: var(--fs-xs); color: var(--sub); }
+  .per-page { display: inline-flex; align-items: center; gap: var(--space-2); }
   .item-details > summary {
     list-style: none;
     display: inline-flex;
@@ -600,8 +601,27 @@
   .perm-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: var(--space-2); }
   .perm-option { display: inline-flex; align-items: center; gap: var(--space-2); font-size: var(--fs-meta); }
   .queue-source-list { display: flex; flex-direction: column; gap: var(--space-2); }
-  .queue-source { display: grid; grid-template-columns: minmax(90px, 140px) minmax(0, 1fr) auto; align-items: center; gap: var(--space-2); }
-  .queue-source-bar { height: 8px; border-radius: var(--radius-pill); background: var(--brand); }
+  .queue-source {
+    display: grid;
+    grid-template-columns: minmax(90px, 140px) minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--space-2);
+    min-width: 0;
+  }
+  .queue-source-bar {
+    display: block;
+    height: 8px;
+    min-width: 0;
+    overflow: hidden;
+    border-radius: var(--radius-pill);
+    background: var(--inset);
+  }
+  .queue-source-bar > i, .queue-source-bar > span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--brand);
+  }
   .job-expand { display: inline-flex; align-items: center; gap: var(--space-1); font-weight: 500; color: var(--ink); }
   .job-expand[aria-expanded="true"] svg { transform: rotate(90deg); }
   .queue-keyword { display: block; padding-block: var(--space-1); font-size: var(--fs-xs); color: var(--sub); }
@@ -817,9 +837,11 @@
   @media (max-width: 639px) {
     .activity-chart { overflow-x: auto; overscroll-behavior-inline: contain; }
     .activity-chart li { flex: 0 0 44px; min-width: 44px; }
-    .brief-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .brief-metrics > div:nth-child(odd) { border-inline-start: 0; }
-    .brief-metrics > div:nth-child(n + 3) { border-block-start: 1px solid var(--line); }
+    .brief-metrics { grid-template-columns: minmax(0, 1fr); }
+    .brief-metrics > div + div {
+      border-inline-start: 0;
+      border-block-start: 1px solid var(--line);
+    }
     .lead-hero h3 { font-size: var(--fs-page); }
   }
 }
