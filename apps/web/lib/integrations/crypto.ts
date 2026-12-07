@@ -29,7 +29,12 @@ export function decryptSecret(ciphertext: string, secret: string): string {
   const iv = Buffer.from(parts[1], "base64");
   const tag = Buffer.from(parts[2], "base64");
   const data = Buffer.from(parts[3], "base64");
-  const decipher = createDecipheriv("aes-256-gcm", deriveKey(secret), iv);
+  if (iv.length !== IV_BYTES || tag.length !== 16) {
+    throw new Error("Invalid encrypted secret envelope");
+  }
+  const decipher = createDecipheriv("aes-256-gcm", deriveKey(secret), iv, {
+    authTagLength: 16,
+  });
   decipher.setAuthTag(tag);
   return Buffer.concat([decipher.update(data), decipher.final()]).toString("utf8");
 }

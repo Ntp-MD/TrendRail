@@ -67,7 +67,7 @@ const HEADER = [
 export function csvCell(value: unknown): string {
   const text = String(value ?? "").replace(/\r\n|\r|\n/g, " ");
   // Keep spreadsheet apps from evaluating text as a formula.
-  const safe = /^[=+\-@\t]/.test(text) ? `'${text}` : text;
+  const safe = /^[\s\u0000-\u001f]*[=+\-@|]/.test(text) ? `'${text}` : text;
   return `"${safe.replace(/"/g, '""')}"`;
 }
 
