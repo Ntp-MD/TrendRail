@@ -79,6 +79,7 @@ export type LeadStudioProps = {
   cronQuotaLabel: string;
   headerSlot?: ReactNode;
   pulseBarSlot?: ReactNode;
+  brainTriggerSlot?: ReactNode;
   actionableSlot?: ReactNode;
   signalsKpiSlot?: ReactNode;
   footerLinksSlot?: ReactNode;
@@ -87,6 +88,7 @@ export type LeadStudioProps = {
     brief: BriefSnapshot | null;
     sendChat: (text: string) => Promise<void>;
   }) => ReactNode;
+  renderProactiveSlot?: (ctx: { sendChat: (text: string) => Promise<void> }) => ReactNode;
 };
 
 const RAILY_INLINE = /(\*\*[^*]+\*\*|`[^`]+`|\[[^\]\n]+\]\([^)\s]+\))/g;
@@ -369,11 +371,13 @@ export function LeadStudio({
   cronQuotaLabel,
   headerSlot,
   pulseBarSlot,
+  brainTriggerSlot,
   actionableSlot,
   signalsKpiSlot,
   footerLinksSlot,
   renderTasksTile,
   renderLowerTiles,
+  renderProactiveSlot,
 }: LeadStudioProps) {
   const th = lang === "th";
   const chatRef = useRef<HTMLDivElement>(null);
@@ -421,6 +425,11 @@ export function LeadStudio({
   const [websiteUrl, setWebsiteUrl] = useState(profile?.website_url || "");
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
+  const [feedbackOpenId, setFeedbackOpenId] = useState<string | null>(null);
+  const [feedbackCorrection, setFeedbackCorrection] = useState("");
+  const [feedbackSavingId, setFeedbackSavingId] = useState<string | null>(null);
+  const [feedbackSaved, setFeedbackSaved] = useState<Record<string, "up" | "down">>({});
+  const [feedbackError, setFeedbackError] = useState<{ id: string; text: string } | null>(null);
   const [copiedMsgId, setCopiedMsgId] = useState<string | null>(null);
   const [setupError, setSetupError] = useState<string | null>(null);
   const [todoError, setTodoError] = useState<string | null>(null);
@@ -444,6 +453,51 @@ export function LeadStudio({
     const snippet = text.trim().replace(/\s+/g, " ").slice(0, 120);
     if (!snippet) return;
     setInput((prev) => (prev.trim() ? prev : `${th ? "เรื่องนี้" : "About this"}: "${snippet}" `));
+  }
+
+  function promptForMessage(index: number): string {
+    for (let cursor = index - 1; cursor >= 0; cursor -= 1) {
+      const candidate = messages[cursor];
+      if (candidate?.role === "user") return candidate.content.trim();
+    }
+    return messages[index]?.content.trim().slice(0, 800) ?? "";
+  }
+
+  async function submitFeedback(
+    msg: ChatMsg,
+    rating: "up" | "down",
+    prompt: string,
+    correction: string,
+  ) {
+    if (feedbackSavingId) return;
+    setFeedbackError(null);
+    setFeedbackSavingId(msg.id);
+    try {
+      const res = await fetch("/api/lead/brain", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "feedback",
+          rating,
+          prompt: prompt.trim() || msg.content.trim().slice(0, 800),
+          replyExcerpt: msg.content.trim().slice(0, 1000),
+          correction: correction.trim(),
+        }),
+      });
+      if (!res.ok) throw new Error("Feedback save failed");
+      setFeedbackSaved((prev) => ({ ...prev, [msg.id]: rating }));
+      setFeedbackOpenId(null);
+      setFeedbackCorrection("");
+    } catch {
+      setFeedbackError({
+        id: msg.id,
+        text: th
+          ? "บันทึกฟีดแบ็กไม่สำเร็จ ลองใหม่อีกครั้ง"
+          : "Could not save feedback. Please try again.",
+      });
+    } finally {
+      setFeedbackSavingId(null);
+    }
   }
 
   const msgListRef = useRef<HTMLDivElement | null>(null);
@@ -875,6 +929,7 @@ export function LeadStudio({
           <h2 id="lead-chat-title" className="rail-head-title">
             Raily
           </h2>
+          {brainTriggerSlot}
           {supportAvailable && (
             <button
               type="button"
@@ -1078,7 +1133,7 @@ export function LeadStudio({
           ) : null}
 
           <div className="lead-msg-list" aria-live="polite">
-            {messages.map((msg) => (
+            {messages.map((msg, msgIndex) => (
               <div
                 key={msg.id}
                 className={msg.role === "user" ? "lead-msg lead-msg-user" : "lead-msg lead-msg-ai"}
@@ -1160,6 +1215,89 @@ export function LeadStudio({
                     >
                       {th ? "ถามต่อ" : "Follow up"}
                     </button>
+                  </div>
+                ) : null}
+                {msg.role === "assistant" &&
+                msg.content &&
+                !msg.isError &&
+                msg.id !== "raily-welcome" ? (
+                  <div className="action-row lead-feedback-row flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm lead-feedback-btn"
+                      aria-label={th ? "คำตอบนี้มีประโยชน์" : "This reply was helpful"}
+                      aria-pressed={feedbackSaved[msg.id] === "up"}
+                      disabled={feedbackSavingId !== null || feedbackSaved[msg.id] === "up"}
+                      onClick={() => {
+                        setFeedbackOpenId((prev) => (prev === msg.id ? null : prev));
+                        void submitFeedback(msg, "up", promptForMessage(msgIndex), "");
+                      }}
+                    >
+                      <span aria-hidden="true">👍</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm lead-feedback-btn"
+                      aria-label={th ? "คำตอบนี้ยังไม่ถูกต้อง" : "This reply needs a correction"}
+                      aria-pressed={feedbackSaved[msg.id] === "down"}
+                      disabled={feedbackSavingId !== null || feedbackSaved[msg.id] === "down"}
+                      onClick={() => {
+                        setFeedbackError(null);
+                        setFeedbackCorrection("");
+                        setFeedbackOpenId((prev) => (prev === msg.id ? null : msg.id));
+                      }}
+                    >
+                      <span aria-hidden="true">👎</span>
+                    </button>
+                    {feedbackOpenId === msg.id ? (
+                      <form
+                        className="lead-feedback-form flex flex-wrap items-center gap-2"
+                        onSubmit={(event) => {
+                          event.preventDefault();
+                          void submitFeedback(
+                            msg,
+                            "down",
+                            promptForMessage(msgIndex),
+                            feedbackCorrection,
+                          );
+                        }}
+                      >
+                        <label className="visually-hidden" htmlFor={`lead-feedback-${msg.id}`}>
+                          {th ? "วิธีตอบที่ถูกต้อง" : "The correction for this reply"}
+                        </label>
+                        <input
+                          id={`lead-feedback-${msg.id}`}
+                          name="correction"
+                          type="text"
+                          autoComplete="off"
+                          maxLength={400}
+                          value={feedbackCorrection}
+                          onChange={(event) => setFeedbackCorrection(event.target.value)}
+                          disabled={feedbackSavingId !== null}
+                          className="h-8 w-full max-w-xs rounded-lg border border-input bg-transparent px-2 text-sm"
+                          placeholder={
+                            th ? "บอก Raily ว่าควรตอบอย่างไร" : "Tell Raily what to say instead"
+                          }
+                        />
+                        <button
+                          type="submit"
+                          className="btn btn-primary btn-sm"
+                          disabled={feedbackSavingId !== null}
+                        >
+                          {th ? "สอน Raily" : "Teach Raily"}
+                        </button>
+                      </form>
+                    ) : null}
+                    {feedbackSaved[msg.id] ? (
+                      <span className="pill pill-green" role="status">
+                        {th ? "Raily จำไว้แล้ว" : "Saved for learning"}
+                      </span>
+                    ) : null}
+                    {feedbackError?.id === msg.id ? (
+                      <p className="notice notice-error" role="alert">
+                        {feedbackError.text}
+                      </p>
+                    ) : null}
                   </div>
                 ) : null}
                 {msg.role === "assistant" && msg.isError ? (
@@ -1266,8 +1404,8 @@ export function LeadStudio({
               </div>
             ))}
             {busy ? (
-              <div className="lead-msg lead-msg-ai lead-msg-pending" aria-live="polite">
-                <p>{th ? "Raily กำลังวิเคราะห์…" : "Raily is analyzing…"}</p>
+              <div role="status" className="lead-msg lead-msg-ai lead-msg-pending">
+                <p>{th ? "Raily กำลังคิดและเรียกเครื่องมือ…" : "Raily is thinking and running tools…"}</p>
               </div>
             ) : null}
           </div>
@@ -1326,6 +1464,7 @@ export function LeadStudio({
       <div className="lead-brief-pane bento-shell" id="lead-brief-pane">
         {headerSlot}
         {pulseBarSlot}
+        {renderProactiveSlot ? renderProactiveSlot({ sendChat }) : null}
         {actionableSlot}
 
         <div className="bento-grid">

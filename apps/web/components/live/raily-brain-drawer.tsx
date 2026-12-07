@@ -1,0 +1,531 @@
+"use client";
+
+import { type FormEvent, useEffect, useState } from "react";
+
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Textarea } from "@/components/ui/textarea";
+import type { JarvisBrainState, JarvisMemoryKind } from "@/lib/rail/jarvis-brain-core";
+
+type BrainResponse = {
+  ok?: boolean;
+  brain?: unknown;
+  code?: string;
+};
+
+type BrainError = "load" | "save" | null;
+
+export type RailyBrainDrawerProps = {
+  lang: "th" | "en";
+  canWrite: boolean;
+  initialCounts?: { memories: number; playbooks: number };
+};
+
+const MEMORY_KIND_LABELS: Record<JarvisMemoryKind, { th: string; en: string }> = {
+  preference: { th: "ความชอบ", en: "Preference" },
+  fact: { th: "ข้อเท็จจริง", en: "Fact" },
+  decision: { th: "การตัดสินใจ", en: "Decision" },
+};
+
+function readBrainState(value: unknown): JarvisBrainState | null {
+  if (!value || typeof value !== "object") return null;
+  const candidate = value as Partial<JarvisBrainState>;
+  if (
+    !Array.isArray(candidate.memories) ||
+    !Array.isArray(candidate.playbooks) ||
+    !Array.isArray(candidate.feedback)
+  ) {
+    return null;
+  }
+  return candidate as JarvisBrainState;
+}
+
+function isMemoryKind(value: string | null): value is JarvisMemoryKind {
+  return value === "preference" || value === "fact" || value === "decision";
+}
+
+export function RailyBrainDrawer({ lang, canWrite, initialCounts }: RailyBrainDrawerProps) {
+  const th = lang === "th";
+  const [open, setOpen] = useState(false);
+  const [brain, setBrain] = useState<JarvisBrainState | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<BrainError>(null);
+  const [memoryKind, setMemoryKind] = useState<JarvisMemoryKind>("fact");
+  const [memoryText, setMemoryText] = useState("");
+  const [playbookTitle, setPlaybookTitle] = useState("");
+  const [playbookKeywords, setPlaybookKeywords] = useState("");
+  const [playbookInstructions, setPlaybookInstructions] = useState("");
+
+  useEffect(() => {
+    if (!open) return;
+    let cancelled = false;
+    setLoading(true);
+    setError(null);
+    fetch("/api/lead/brain", {
+      method: "GET",
+      headers: { Accept: "application/json" },
+      cache: "no-store",
+    })
+      .then(async (res) => {
+        const json = (await res.json().catch(() => null)) as BrainResponse | null;
+        const next = readBrainState(json?.brain);
+        if (!res.ok || !json?.ok || !next) throw new Error("brain_load_failed");
+        if (!cancelled) setBrain(next);
+      })
+      .catch(() => {
+        if (!cancelled) setError("load");
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [open]);
+
+  async function applyResponse(res: Response): Promise<boolean> {
+    const json = (await res.json().catch(() => null)) as BrainResponse | null;
+    const next = readBrainState(json?.brain);
+    if (!res.ok || !json?.ok || !next) return false;
+    setBrain(next);
+    return true;
+  }
+
+  async function submitMemory(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const text = memoryText.trim();
+    if (!text || !canWrite || saving) return;
+    setSaving(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/lead/brain", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "memory", kind: memoryKind, text }),
+      });
+      if (!(await applyResponse(res))) throw new Error("brain_save_failed");
+      setMemoryText("");
+    } catch {
+      setError("save");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function submitPlaybook(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const title = playbookTitle.trim();
+    const instructions = playbookInstructions.trim();
+    if (!title || !instructions || !canWrite || saving) return;
+    const triggerKeywords = playbookKeywords
+      .split(",")
+      .map((keyword) => keyword.trim())
+      .filter(Boolean)
+      .slice(0, 20);
+    setSaving(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/lead/brain", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "playbook", title, triggerKeywords, instructions }),
+      });
+      if (!(await applyResponse(res))) throw new Error("brain_save_failed");
+      setPlaybookTitle("");
+      setPlaybookKeywords("");
+      setPlaybookInstructions("");
+    } catch {
+      setError("save");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function deleteMemory(id: string) {
+    if (!canWrite || saving) return;
+    setSaving(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/lead/brain?kind=memory&id=${encodeURIComponent(id)}`, {
+        method: "DELETE",
+      });
+      if (!(await applyResponse(res))) throw new Error("brain_delete_failed");
+    } catch {
+      setError("save");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function deletePlaybook(id: string) {
+    if (!canWrite || saving) return;
+    setSaving(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/lead/brain?kind=playbook&id=${encodeURIComponent(id)}`, {
+        method: "DELETE",
+      });
+      if (!(await applyResponse(res))) throw new Error("brain_delete_failed");
+    } catch {
+      setError("save");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const memoryCount = brain?.memories.length ?? initialCounts?.memories ?? 0;
+  const playbookCount = brain?.playbooks.length ?? initialCounts?.playbooks ?? 0;
+  const errorText =
+    error === "load"
+      ? th
+        ? "โหลดข้อมูลสมอง Raily ไม่สำเร็จ ลองเปิดใหม่หรือรีเฟรชหน้า"
+        : "Could not load the Raily brain. Try reopening or refreshing."
+      : th
+        ? "บันทึกการเปลี่ยนแปลงไม่สำเร็จ ลองใหม่อีกครั้ง"
+        : "Could not save that change. Try again.";
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger
+        render={
+          <button
+            type="button"
+            className="raily-brain-btn"
+            aria-label={
+              th
+                ? `เปิดสมอง Raily: ความจำ ${memoryCount} รายการ เพลย์บุ๊ก ${playbookCount} รายการ`
+                : `Open Raily Brain: ${memoryCount} memories, ${playbookCount} playbooks`
+            }
+          >
+            <span aria-hidden="true">🧠</span>
+            <span>
+              {th
+                ? `ความจำ ${memoryCount} · เพลย์บุ๊ก ${playbookCount}`
+                : `${memoryCount} memories · ${playbookCount} playbooks`}
+            </span>
+          </button>
+        }
+      />
+      <DialogContent className="sm:max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>{th ? "สมอง Raily" : "Raily Brain"}</DialogTitle>
+          <DialogDescription>
+            {th
+              ? "ความจำ เพลย์บุ๊ก และฟีดแบ็กที่ Raily ใช้เรียนรู้วิธีทำงานของคุณ"
+              : "The memories, playbooks, and feedback Raily learns from."}
+          </DialogDescription>
+        </DialogHeader>
+
+        {error ? (
+          <p className="notice notice-error" role="alert">
+            {errorText}
+          </p>
+        ) : null}
+        {loading ? (
+          <p className="text-sm text-muted-foreground" role="status">
+            {th ? "กำลังโหลดสมอง Raily…" : "Loading the Raily brain…"}
+          </p>
+        ) : null}
+
+        <Tabs defaultValue="memories">
+          <TabsList aria-label={th ? "ส่วนของสมอง Raily" : "Raily Brain sections"}>
+            <TabsTrigger value="memories">{th ? "ความจำ" : "Memories"}</TabsTrigger>
+            <TabsTrigger value="playbooks">{th ? "เพลย์บุ๊ก" : "Playbooks"}</TabsTrigger>
+            <TabsTrigger value="feedback">{th ? "ฟีดแบ็ก" : "Feedback"}</TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="memories">
+            <section className="flex flex-col gap-3" aria-labelledby="raily-brain-memories-title">
+              <h3 id="raily-brain-memories-title" className="text-sm font-semibold">
+                {th ? "ความจำของเจ้าของ" : "Owner memories"}
+              </h3>
+              {!canWrite ? (
+                <p className="chart-note chart-note-wrap">
+                  {th
+                    ? "คุณดูข้อมูลได้อย่างเดียว บทบาทนี้ไม่มีสิทธิ์แก้ไข"
+                    : "You have view-only access, so edits are disabled."}
+                </p>
+              ) : null}
+              {canWrite ? (
+                <form
+                  className="flex flex-col gap-2 rounded-xl border border-border p-3"
+                  onSubmit={submitMemory}
+                >
+                  <div className="flex flex-col gap-2 sm:flex-row">
+                    <Select
+                      value={memoryKind}
+                      onValueChange={(next) => {
+                        if (isMemoryKind(next)) setMemoryKind(next);
+                      }}
+                      disabled={saving}
+                    >
+                      <SelectTrigger size="sm" aria-label={th ? "ประเภทความจำ" : "Memory kind"}>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {(Object.keys(MEMORY_KIND_LABELS) as JarvisMemoryKind[]).map((kind) => (
+                          <SelectItem key={kind} value={kind}>
+                            {th ? MEMORY_KIND_LABELS[kind].th : MEMORY_KIND_LABELS[kind].en}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <label className="sr-only" htmlFor="raily-brain-memory-text">
+                      {th ? "เพิ่มความจำใหม่" : "New memory"}
+                    </label>
+                    <Input
+                      id="raily-brain-memory-text"
+                      name="memory"
+                      type="text"
+                      autoComplete="off"
+                      maxLength={600}
+                      value={memoryText}
+                      onChange={(event) => setMemoryText(event.target.value)}
+                      placeholder={
+                        th ? "เช่น ชอบคำตอบสั้น ๆ ที่มีตัวเลข" : "e.g. Prefers short answers with numbers"
+                      }
+                      disabled={saving}
+                    />
+                  </div>
+                  <Button type="submit" size="sm" disabled={saving || !memoryText.trim()}>
+                    {th ? "เพิ่มความจำ" : "Add memory"}
+                  </Button>
+                </form>
+              ) : null}
+              {brain && brain.memories.length > 0 ? (
+                <ul className="flex flex-col gap-2">
+                  {brain.memories.map((memory) => (
+                    <li
+                      key={memory.id}
+                      className="flex items-start justify-between gap-2 rounded-xl border border-border p-3"
+                    >
+                      <div className="flex min-w-0 flex-col gap-1">
+                        <Badge variant="secondary">
+                          {th
+                            ? MEMORY_KIND_LABELS[memory.kind].th
+                            : MEMORY_KIND_LABELS[memory.kind].en}
+                        </Badge>
+                        <p className="text-sm">{memory.text}</p>
+                      </div>
+                      {canWrite ? (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="xs"
+                          disabled={saving}
+                          aria-label={
+                            th ? `ลบความจำ: ${memory.text}` : `Delete memory: ${memory.text}`
+                          }
+                          onClick={() => void deleteMemory(memory.id)}
+                        >
+                          {th ? "ลบ" : "Delete"}
+                        </Button>
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  {th ? "ยังไม่มีความจำที่บันทึกไว้" : "No memories saved yet."}
+                </p>
+              )}
+            </section>
+          </TabsContent>
+
+          <TabsContent value="playbooks">
+            <section className="flex flex-col gap-3" aria-labelledby="raily-brain-playbooks-title">
+              <h3 id="raily-brain-playbooks-title" className="text-sm font-semibold">
+                {th ? "เพลย์บุ๊กการทำงาน" : "Working playbooks"}
+              </h3>
+              {canWrite ? (
+                <form
+                  className="flex flex-col gap-2 rounded-xl border border-border p-3"
+                  onSubmit={submitPlaybook}
+                >
+                  <label className="text-xs font-medium" htmlFor="raily-brain-playbook-title">
+                    {th ? "ชื่อเพลย์บุ๊ก" : "Playbook title"}
+                  </label>
+                  <Input
+                    id="raily-brain-playbook-title"
+                    name="title"
+                    type="text"
+                    required
+                    autoComplete="off"
+                    maxLength={120}
+                    value={playbookTitle}
+                    onChange={(event) => setPlaybookTitle(event.target.value)}
+                    placeholder={
+                      th ? "เช่น ตรวจโปรคู่แข่งรายสัปดาห์" : "e.g. Weekly competitor promo check"
+                    }
+                    disabled={saving}
+                  />
+                  <label className="text-xs font-medium" htmlFor="raily-brain-playbook-keywords">
+                    {th ? "คำกระตุ้น (คั่นด้วย ,)" : "Trigger keywords (comma separated)"}
+                  </label>
+                  <Input
+                    id="raily-brain-playbook-keywords"
+                    name="triggerKeywords"
+                    type="text"
+                    autoComplete="off"
+                    value={playbookKeywords}
+                    onChange={(event) => setPlaybookKeywords(event.target.value)}
+                    placeholder={th ? "เช่น โปร, ส่วนลด, คู่แข่ง" : "e.g. promo, discount, competitor"}
+                    disabled={saving}
+                  />
+                  <label
+                    className="text-xs font-medium"
+                    htmlFor="raily-brain-playbook-instructions"
+                  >
+                    {th ? "วิธีทำงาน" : "Instructions"}
+                  </label>
+                  <Textarea
+                    id="raily-brain-playbook-instructions"
+                    name="instructions"
+                    rows={3}
+                    required
+                    maxLength={2000}
+                    value={playbookInstructions}
+                    onChange={(event) => setPlaybookInstructions(event.target.value)}
+                    placeholder={
+                      th
+                        ? "อธิบายขั้นตอนและรูปแบบคำตอบที่ต้องการ"
+                        : "Describe the steps and the reply format you want."
+                    }
+                    disabled={saving}
+                  />
+                  <Button
+                    type="submit"
+                    size="sm"
+                    disabled={saving || !playbookTitle.trim() || !playbookInstructions.trim()}
+                  >
+                    {th ? "เพิ่มเพลย์บุ๊ก" : "Add playbook"}
+                  </Button>
+                </form>
+              ) : (
+                <p className="chart-note chart-note-wrap">
+                  {th
+                    ? "คุณดูเพลย์บุ๊กได้อย่างเดียว บทบาทนี้ไม่มีสิทธิ์แก้ไข"
+                    : "You can review playbooks, but this role cannot edit them."}
+                </p>
+              )}
+              {brain && brain.playbooks.length > 0 ? (
+                <ul className="flex flex-col gap-2">
+                  {brain.playbooks.map((playbook) => (
+                    <li
+                      key={playbook.id}
+                      className="flex flex-col gap-2 rounded-xl border border-border p-3"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex flex-col gap-1">
+                          <strong className="text-sm">
+                            {th ? playbook.titleTh : playbook.titleEn}
+                          </strong>
+                          <p className="text-xs text-muted-foreground">
+                            {th ? playbook.instructionsTh : playbook.instructionsEn}
+                          </p>
+                        </div>
+                        {canWrite ? (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="xs"
+                            disabled={saving}
+                            aria-label={
+                              th
+                                ? `ลบเพลย์บุ๊ก: ${playbook.titleTh}`
+                                : `Delete playbook: ${playbook.titleEn}`
+                            }
+                            onClick={() => void deletePlaybook(playbook.id)}
+                          >
+                            {th ? "ลบ" : "Delete"}
+                          </Button>
+                        ) : null}
+                      </div>
+                      {playbook.triggerKeywords.length > 0 ? (
+                        <div className="flex flex-wrap gap-1">
+                          {playbook.triggerKeywords.map((keyword) => (
+                            <Badge key={keyword} variant="outline">
+                              {keyword}
+                            </Badge>
+                          ))}
+                        </div>
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  {th ? "ยังไม่มีเพลย์บุ๊กที่บันทึกไว้" : "No playbooks saved yet."}
+                </p>
+              )}
+            </section>
+          </TabsContent>
+
+          <TabsContent value="feedback">
+            <section className="flex flex-col gap-3" aria-labelledby="raily-brain-feedback-title">
+              <h3 id="raily-brain-feedback-title" className="text-sm font-semibold">
+                {th ? "ฟีดแบ็กที่ใช้เรียนรู้" : "Learning feedback"}
+              </h3>
+              {brain && brain.feedback.length > 0 ? (
+                <ul className="flex flex-col gap-2">
+                  {brain.feedback.map((example) => (
+                    <li
+                      key={example.id}
+                      className="flex flex-col gap-1 rounded-xl border border-border p-3"
+                    >
+                      <div className="flex items-center gap-2">
+                        <Badge variant={example.rating === "up" ? "secondary" : "destructive"}>
+                          <span aria-hidden="true">{example.rating === "up" ? "👍" : "👎"}</span>
+                          <span className="sr-only">
+                            {example.rating === "up"
+                              ? th
+                                ? "ชอบ"
+                                : "Helpful"
+                              : th
+                                ? "ไม่ชอบ"
+                                : "Not helpful"}
+                          </span>
+                        </Badge>
+                      </div>
+                      <p className="text-sm">{example.message}</p>
+                      {example.reply ? (
+                        <p className="text-xs text-muted-foreground">{example.reply}</p>
+                      ) : null}
+                      {example.note ? (
+                        <p className="text-xs text-muted-foreground">{example.note}</p>
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  {th
+                    ? "ยังไม่มีฟีดแบ็ก ใช้ปุ่ม 👍 หรือ 👎 ในแชตเพื่อสอน Raily"
+                    : "No feedback yet. Use 👍 or 👎 in chat to teach Raily."}
+                </p>
+              )}
+            </section>
+          </TabsContent>
+        </Tabs>
+      </DialogContent>
+    </Dialog>
+  );
+}
