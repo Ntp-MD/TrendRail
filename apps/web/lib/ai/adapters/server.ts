@@ -72,6 +72,8 @@ export async function callServerLlm(
     maxOutputTokens?: number;
     timeoutMs?: number;
     model?: string;
+    responseMimeType?: string | null;
+    signal?: AbortSignal;
   } = {},
 ): Promise<ServerLlmCallResult> {
   const provider = activeServerLlmProvider();
@@ -121,7 +123,11 @@ export async function callServerLlmStream(
 ): Promise<ServerLlmStreamResult> {
   const provider = activeServerLlmProvider();
   if (provider === "gemini") {
-    const res = await callServerLlm(messagesToPrompt(messages), options);
+    const res = await callServerLlm(messagesToPrompt(messages), {
+      ...options,
+      responseMimeType: null,
+      signal: options.signal,
+    });
     if (res.ok) options.onDelta?.(res.text);
     return { ...res, provider: "gemini" };
   }

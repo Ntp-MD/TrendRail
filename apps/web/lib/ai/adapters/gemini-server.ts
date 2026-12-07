@@ -26,6 +26,12 @@ function endpointForModel(model: string): string {
   return `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
 }
 
+function isAbortOrTimeoutError(error: unknown): boolean {
+  if (typeof error !== "object" || error === null) return false;
+  const name = (error as { name?: unknown }).name;
+  return name === "AbortError" || name === "TimeoutError";
+}
+
 function extractCandidateText(payload: unknown): string | null {
   if (!payload || typeof payload !== "object") return null;
   const candidates = (payload as { candidates?: unknown }).candidates;
@@ -44,6 +50,8 @@ function extractCandidateText(payload: unknown): string | null {
  * Shared server-only Google Gemini REST adapter for Owner mode.
  * Reads GEMINI_API_KEY/GEMINI_MODEL exclusively from server env, authenticates via
  * X-goog-api-key header (never query string), and retries transient 429/503/network errors once.
+ * `responseMimeType` defaults to JSON for existing callers; pass null for natural prose.
+ * A caller `signal` is combined with the per-attempt timeout, and aborts/timeouts are not retried.
  */
 export async function callServerGemini(
   prompt: string,
@@ -52,6 +60,8 @@ export async function callServerGemini(
     maxOutputTokens?: number;
     timeoutMs?: number;
     model?: string;
+    responseMimeType?: string | null;
+    signal?: AbortSignal;
   } = {},
 ): Promise<GeminiCallResult> {
   const model = options.model?.trim() || serverGeminiModel();
@@ -65,10 +75,12 @@ export async function callServerGemini(
     };
   }
 
+  const responseMimeType =
+    options.responseMimeType === undefined ? "application/json" : options.responseMimeType;
   const body = {
     contents: [{ role: "user", parts: [{ text: prompt }] }],
     generationConfig: {
-      responseMimeType: "application/json",
+      ...(responseMimeType === null ? {} : { responseMimeType }),
       temperature: options.temperature ?? 0.4,
       maxOutputTokens: options.maxOutputTokens ?? 1024,
     },
@@ -83,13 +95,20 @@ export async function callServerGemini(
   };
 
   for (let attempt = 0; attempt < 2; attempt += 1) {
+    if (options.signal?.aborted) {
+      return { ok: false, code: "network_error", model, message: "gemini request aborted" };
+    }
+
     let response: Response;
     try {
+      const timeoutSignal = AbortSignal.timeout(timeoutMs);
       response = await fetch(endpointForModel(model), {
         method: "POST",
         headers: { "Content-Type": "application/json", "X-goog-api-key": apiKey },
         body: JSON.stringify(body),
-        signal: AbortSignal.timeout(timeoutMs),
+        signal: options.signal
+          ? AbortSignal.any([options.signal, timeoutSignal])
+          : timeoutSignal,
       });
     } catch (error) {
       lastFailure = {
@@ -98,6 +117,7 @@ export async function callServerGemini(
         model,
         message: error instanceof Error ? error.message : "gemini network error",
       };
+      if (options.signal?.aborted || isAbortOrTimeoutError(error)) return lastFailure;
       continue;
     }
 
