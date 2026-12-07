@@ -35,7 +35,11 @@ import { collectPublicSignalsForPersona } from "@/lib/lead/monitor";
 import { createWorkspaceTodo, upsertBriefSnapshot } from "@/lib/lead/store";
 import { sanitizeContextText } from "@/lib/rail/context-snapshot";
 import type { RailPlatformToolRun } from "@/lib/rail/contracts";
-import { saveJarvisMemory, saveJarvisPlaybook } from "@/lib/rail/jarvis-brain";
+import {
+  JarvisBrainRejectedError,
+  saveJarvisMemory,
+  saveJarvisPlaybook,
+} from "@/lib/rail/jarvis-brain";
 
 export type PlatformToolContext = {
   workspaceId: string;
@@ -411,7 +415,14 @@ registerPlatformTool({
           href,
         },
       };
-    } catch {
+    } catch (error) {
+      if (error instanceof JarvisBrainRejectedError && error.code === "secret_rejected") {
+        return makeFailureRun(
+          this,
+          "บันทึกความจำไม่สำเร็จ — ตรวจพบข้อมูลที่อาจเป็นความลับ (เช่น API key หรือรหัสผ่าน) จึงไม่บันทึก",
+          "Could not save the memory — it contains secret-like data (such as an API key or password), so it was rejected.",
+        );
+      }
       return makeFailureRun(
         this,
         "บันทึกความจำไม่สำเร็จ — ข้อมูลอาจถูกปฏิเสธหรือระบบยังไม่พร้อม",
@@ -457,7 +468,8 @@ registerPlatformTool({
       const saved = playbooks.find(
         (playbook) => playbook.titleEn === title || playbook.titleTh === title,
       );
-      const href = "/live/settings?section=brain";      return {
+      const href = "/live/settings?section=brain";
+      return {
         run: {
           tool: this.name,
           titleTh: this.titleTh,
@@ -477,7 +489,14 @@ registerPlatformTool({
           href,
         },
       };
-    } catch {
+    } catch (error) {
+      if (error instanceof JarvisBrainRejectedError && error.code === "secret_rejected") {
+        return makeFailureRun(
+          this,
+          "บันทึกเพลย์บุ๊กไม่สำเร็จ — ตรวจพบข้อมูลที่อาจเป็นความลับ (เช่น API key หรือรหัสผ่าน) จึงไม่บันทึก",
+          "Could not save the playbook — it contains secret-like data (such as an API key or password), so it was rejected.",
+        );
+      }
       return makeFailureRun(
         this,
         "บันทึกเพลย์บุ๊กไม่สำเร็จ — ข้อมูลอาจถูกปฏิเสธหรือระบบยังไม่พร้อม",

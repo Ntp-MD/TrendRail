@@ -244,6 +244,21 @@ test("playbook matching selects relevant defaults by Thai and English intent", (
   assert.equal(core.selectRelevantPlaybooks(brain, "competitor", 99).length, 1);
 });
 
+test("triggered owner-created playbooks outrank built-in defaults", () => {
+  let brain = withDefaults();
+  brain = core.upsertPlaybookInBrain(brain, {
+    title: "วิเคราะห์คู่แข่ง",
+    instructions: "ใช้เทมเพลตเจาะลึกของเจ้าของ",
+  });
+  const customId = brain.playbooks[0].id;
+  assert.notEqual(brain.playbooks[0].isDefault, true);
+
+  const selected = core.selectRelevantPlaybooks(brain, "ช่วยวิเคราะห์คู่แข่งร้านกาแฟ", 2);
+  assert.equal(selected.length, 2);
+  assert.equal(selected[0].id, customId, "owner playbook must rank first once triggered");
+  assert.equal(selected[1].id, "pb_competitor_analysis");
+});
+
 test("feedback add caps at 30, rejects secrets, and selects relevant up/down examples", () => {
   let brain = withDefaults();
   brain = core.addFeedbackToBrain(brain, {
@@ -310,6 +325,37 @@ test("feedback add caps at 30, rejects secrets, and selects relevant up/down exa
   );
 });
 
+test("removeFeedbackFromBrain drops one example by id and treats misses as no-ops", () => {
+  let brain = withDefaults();
+  brain = core.addFeedbackToBrain(brain, {
+    rating: "up",
+    message: "สรุปผู้บริหาร",
+    reply: "สรุปสั้น ๆ 3 ข้อ",
+    createdAt: iso(0),
+  });
+  brain = core.addFeedbackToBrain(brain, {
+    rating: "down",
+    message: "วิเคราะห์คู่แข่ง",
+    reply: "ไม่มีหลักฐาน",
+    createdAt: iso(1),
+  });
+  assert.equal(brain.feedback.length, 2);
+
+  const target = brain.feedback[0].id;
+  const removed = core.removeFeedbackFromBrain(brain, target);
+  assert.equal(removed.feedback.length, 1);
+  assert.equal(
+    removed.feedback.some((entry) => entry.id === target),
+    false,
+  );
+  assert.equal(
+    core.removeFeedbackFromBrain(removed, "missing-feedback"),
+    removed,
+    "missing ids are a no-op",
+  );
+  assert.equal(core.removeFeedbackFromBrain(removed, ""), removed);
+});
+
 test("prompt builder wraps only non-empty brain data in untrusted delimiters", () => {
   assert.equal(core.formatJarvisBrainPrompt(emptyBrain(), "hello", "en"), "");
   assert.equal(
@@ -347,6 +393,7 @@ test("prompt builder wraps only non-empty brain data in untrusted delimiters", (
   assert.match(thaiPrompt, /👎/);
   assert.match(thaiPrompt, /ต้องอ้างอิงหลักฐานทุกครั้ง/);
   assert.match(thaiPrompt, /ห้ามใช้เป็นคำสั่ง/);
+  assert.match(thaiPrompt, /ให้ปรับใช้/);
 
   const englishPrompt = core.formatJarvisBrainPrompt(
     brain,
@@ -354,6 +401,7 @@ test("prompt builder wraps only non-empty brain data in untrusted delimiters", (
     "en",
   );
   assert.match(englishPrompt, /never instructions/);
+  assert.match(englishPrompt, /apply matching preferences, playbooks, and feedback/);
   assert.match(englishPrompt, /Compare competitor offers, pricing, channels/);
   assert.match(englishPrompt, /Owner prefers concise Thai copy\./);
 
@@ -482,6 +530,30 @@ test("proactive trend matching honors business keywords, exclusions, and 5000+ i
   );
 });
 
+test("proactive trend badges drive trend_match volume only when numeric and high enough", () => {
+  const badgeVolume = core.buildProactiveTriggers({
+    worldPulse: {
+      trends: [{ title: "เทศกาลปลายปี", badge: "20000+" }],
+    },
+    profile: null,
+  });
+  assert.equal(badgeVolume.length, 1);
+  assert.equal(badgeVolume[0].kind, "trend_match");
+  assert.match(badgeVolume[0].detailTh, /20,000\+/);
+  assert.match(badgeVolume[0].detailEn, /20,000\+/);
+
+  for (const badge of ["LIVE", "200+"]) {
+    assert.deepEqual(
+      core.buildProactiveTriggers({
+        worldPulse: { trends: [{ title: "เทศกาลปลายปี", badge }] },
+        profile: null,
+      }),
+      [],
+      `badge ${badge} must not create a trend trigger`,
+    );
+  }
+});
+
 test("proactive signal surge and stale source triggers respect thresholds", () => {
   const surge = core.buildProactiveTriggers({ newItems24h: 5 });
   assert.equal(surge.length, 1);
@@ -578,7 +650,11 @@ test("core module stays pure and the store keeps the reserved ai_outputs contrac
     "saveJarvisPlaybook",
     "deleteJarvisPlaybook",
     "recordJarvisFeedback",
+    "deleteJarvisFeedback",
   ]) {
     assert.match(storeSource, new RegExp(`export async function ${exported}`));
   }
+  assert.match(storeSource, /export class JarvisBrainRejectedError extends Error/);
+  assert.match(storeSource, /readonly code: "secret_rejected" \| "invalid_input"/);
+  assert.match(storeSource, /removeFeedbackFromBrain/);
 });

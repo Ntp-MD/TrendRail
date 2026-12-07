@@ -12,6 +12,7 @@ import {
   containsBrainSecret,
   createDefaultJarvisBrain,
   normalizeJarvisBrainState,
+  removeFeedbackFromBrain,
   removeMemoryFromBrain,
   removePlaybookFromBrain,
   upsertPlaybookInBrain,
@@ -22,6 +23,17 @@ import { activeWorkspaceId, writeScope } from "@/lib/workspaces/scoped";
 /** Existing ai_outputs row shape: one brain per workspace, no migration needed. */
 export const JARVIS_BRAIN_KIND = "profile" as const;
 export const JARVIS_BRAIN_SCOPE_KEY = "raily:jarvis-brain" as const;
+
+/** A rejected brain write that callers can map to a 400 without leaking content. */
+export class JarvisBrainRejectedError extends Error {
+  readonly code: "secret_rejected" | "invalid_input";
+
+  constructor(code: "secret_rejected" | "invalid_input", message: string) {
+    super(message);
+    this.name = "JarvisBrainRejectedError";
+    this.code = code;
+  }
+}
 
 export type {
   JarvisBrainState,
@@ -74,9 +86,11 @@ export async function readJarvisBrain(): Promise<JarvisBrainState> {
 
 async function writeJarvisBrain(state: JarvisBrainState): Promise<JarvisBrainState> {
   const normalized = normalizeJarvisBrainState(state);
-  if (!normalized) throw new Error("jarvis brain invalid");
+  if (!normalized) {
+    throw new JarvisBrainRejectedError("invalid_input", "jarvis brain invalid");
+  }
   if (!assertNoSecretsInPayload(normalized).ok) {
-    throw new Error("jarvis brain rejected: secret payload");
+    throw new JarvisBrainRejectedError("secret_rejected", "jarvis brain rejected: secret payload");
   }
   const scope = await writeScope();
   if (!scope.workspaceId) throw new Error("workspace context missing");
@@ -94,8 +108,11 @@ async function writeJarvisBrain(state: JarvisBrainState): Promise<JarvisBrainSta
 }
 
 export async function saveJarvisMemory(input: JarvisMemorySaveInput): Promise<JarvisBrainState> {
-  if (!input || typeof input.text !== "string" || containsBrainSecret(input.text)) {
-    throw new Error("jarvis memory rejected");
+  if (!input || typeof input.text !== "string") {
+    throw new JarvisBrainRejectedError("invalid_input", "jarvis memory invalid");
+  }
+  if (containsBrainSecret(input.text)) {
+    throw new JarvisBrainRejectedError("secret_rejected", "jarvis memory rejected: secret");
   }
   const brain = await readJarvisBrain();
   const next = addMemoryToBrain(brain, {
@@ -103,7 +120,9 @@ export async function saveJarvisMemory(input: JarvisMemorySaveInput): Promise<Ja
     ...(input.kind ? { kind: input.kind } : {}),
     ...(input.id ? { id: input.id } : {}),
   });
-  if (next === brain) throw new Error("jarvis memory rejected");
+  if (next === brain) {
+    throw new JarvisBrainRejectedError("invalid_input", "jarvis memory rejected: no change");
+  }
   return writeJarvisBrain(next);
 }
 
@@ -117,7 +136,9 @@ export async function deleteJarvisMemory(id: string): Promise<JarvisBrainState> 
 }
 
 export async function saveJarvisPlaybook(input: JarvisPlaybookInput): Promise<JarvisBrainState> {
-  if (!input || typeof input !== "object") throw new Error("jarvis playbook rejected");
+  if (!input || typeof input !== "object") {
+    throw new JarvisBrainRejectedError("invalid_input", "jarvis playbook invalid");
+  }
   const combined = [
     input.title,
     input.titleTh,
@@ -129,10 +150,14 @@ export async function saveJarvisPlaybook(input: JarvisPlaybookInput): Promise<Ja
   ]
     .filter((value): value is string => typeof value === "string")
     .join(" ");
-  if (containsBrainSecret(combined)) throw new Error("jarvis playbook rejected");
+  if (containsBrainSecret(combined)) {
+    throw new JarvisBrainRejectedError("secret_rejected", "jarvis playbook rejected: secret");
+  }
   const brain = await readJarvisBrain();
   const next = upsertPlaybookInBrain(brain, input);
-  if (next === brain) throw new Error("jarvis playbook rejected");
+  if (next === brain) {
+    throw new JarvisBrainRejectedError("invalid_input", "jarvis playbook rejected: no change");
+  }
   return writeJarvisBrain(next);
 }
 
@@ -149,13 +174,13 @@ export async function recordJarvisFeedback(
   input: JarvisFeedbackSaveInput,
 ): Promise<JarvisBrainState> {
   if (!input || (input.rating !== "up" && input.rating !== "down")) {
-    throw new Error("jarvis feedback rejected");
+    throw new JarvisBrainRejectedError("invalid_input", "jarvis feedback invalid");
   }
   const message = input.message ?? input.question ?? "";
   const reply = input.reply ?? input.response ?? input.answer ?? "";
   const note = input.note ?? input.correction;
   if (containsBrainSecret([message, reply, note ?? ""].join(" "))) {
-    throw new Error("jarvis feedback rejected");
+    throw new JarvisBrainRejectedError("secret_rejected", "jarvis feedback rejected: secret");
   }
   const brain = await readJarvisBrain();
   const next = addFeedbackToBrain(brain, {
@@ -164,6 +189,17 @@ export async function recordJarvisFeedback(
     reply,
     ...(note ? { note } : {}),
   });
-  if (next === brain) throw new Error("jarvis feedback rejected");
+  if (next === brain) {
+    throw new JarvisBrainRejectedError("invalid_input", "jarvis feedback rejected: no change");
+  }
+  return writeJarvisBrain(next);
+}
+
+export async function deleteJarvisFeedback(id: string): Promise<JarvisBrainState> {
+  const key = typeof id === "string" ? id.trim() : "";
+  if (!key) return readJarvisBrain();
+  const brain = await readJarvisBrain();
+  const next = removeFeedbackFromBrain(brain, key);
+  if (next === brain) return brain;
   return writeJarvisBrain(next);
 }
