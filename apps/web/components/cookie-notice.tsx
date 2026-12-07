@@ -46,7 +46,7 @@ export function CookieNotice({ initialVisible = false }: { initialVisible?: bool
           </svg>
         </span>
         <div>
-          <h2 className="cookie-title">{t("คุกกี้ที่จำเป็น")}</h2>
+          <p className="cookie-title">{t("คุกกี้ที่จำเป็น")}</p>
         </div>
       </div>
       <p className="cookie-copy">

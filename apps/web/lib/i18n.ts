@@ -56,7 +56,7 @@ export const EN: Record<string, string> = {
   ตั้งค่ารหัสผ่านสำหรับเข้าสู่ระบบบัญชีนี้: "Manage password sign-in for this account.",
   โปรไฟล์คีย์เวิร์ดที่ใช้เก็บข้อมูลซ้ำเป็นประจำ: "Saved keyword profiles used for recurring collection.",
   สรุปสัญญาณตลาด_และงาน: "Live market signals, next actions, and Raily workspace chat.",
-  สรุปสัญญาณตลาด: "สรุปสัญญาณตลาด",
+  สรุปสัญญาณตลาด: "Market signal summary",
   "สรุปสัญญาณตลาด งานที่ควรทำต่อ และคุยกับ Raily ในพื้นที่ทำงานเดียว":
     "Live market signals, next actions, and Raily workspace chat.",
   "ค้นหา กรอง และจัดการรายการที่เก็บจากทุกแหล่งข้อมูล":
@@ -1272,6 +1272,33 @@ export const EN: Record<string, string> = {
   "สรุปส่งต่อ 3 บรรทัด": "3-line handoff summary",
   คัดลอกสรุป: "Copy summary",
   ส่งต่อเจ้าหน้าที่: "Escalation",
+  // dashboard findings, device status, quota, and Raily evidence
+  ดูข้อค้นพบทั้งหมด: "View all findings",
+  "ดู SWOT ทั้งหมด": "View all SWOT",
+  "เช่น ผู้หญิงวัยทำงาน อายุ 25-35 ปี ที่อาศัยในกรุงเทพฯ":
+    "e.g. working women aged 25-35 living in Bangkok",
+  "เช่น ประเทศไทย หรือ กรุงเทพฯ และปริมณฑล": "e.g. Thailand, or Bangkok and its surrounding area",
+  "คั่นด้วยเครื่องหมายจุลภาค เช่น casino, gambling, enterprise software — สัญญาณที่ตรงคำเหล่านี้จะไม่ขึ้น Live Brief":
+    "Comma-separated, e.g. casino, gambling, enterprise software. Signals matching these words will not appear in Live Brief.",
+  กำลังทำงานบนอุปกรณ์: "Running on device",
+  เสร็จแล้วบนอุปกรณ์: "Done on device",
+  ผิดพลาดบนอุปกรณ์: "Failed on device",
+  ไม่จำกัด: "Unlimited",
+  "เพดาน (MB — เว้นว่าง = ไม่จำกัด)": "Cap (MB, leave blank for unlimited)",
+  "เช่น 100": "e.g. 100",
+  บันทึกโควตา: "Save quota",
+  เพดานปัจจุบัน: "Current cap",
+  "เฉพาะเจ้าของ workspace เปลี่ยนได้": "Only the workspace owner can change this",
+  ลองใหม่: "Retry",
+  ตรวจสอบจากหลักฐานแล้ว: "Verified against evidence",
+  ยังยืนยันไม่ครบ: "Not fully verified",
+  จดจำความต้องการแล้ว: "Requirement remembered",
+  หลักฐานที่ใช้: "Evidence used",
+  อ้างอิงคำตอบ: "Answer citations",
+  การอ่านข้อมูลแบบไม่แก้ไข: "Read-only data access",
+  อ่านได้: "Readable",
+  อ่านไม่ได้: "Unreadable",
+  "งานที่ Raily ทำบนแดชบอร์ด": "Work Raily did on the dashboard",
 };
 
 /** Thai translations for English flashToast keys and action labels emitted by server actions. */
