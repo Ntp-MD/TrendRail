@@ -1,8 +1,8 @@
 # Design System
 
-## Design direction: Chronicle Monochrome Zinc
+## Design direction: Kyoto Indigo
 
-TrendRail uses the Chronicle Monochrome Zinc two-plane workspace system with Light mode as the default (`:root`) and server-rendered cookie persistence (`trendrail-theme`) into Chronicle Dark (`:root[data-theme="dark"]`) toggled from the topbar. The palette pairs a neutral zinc shell with a near-black brand in Light mode and a near-white brand in Dark mode; saturated color stays reserved for semantic status and source identity.
+TrendRail uses the Kyoto Indigo two-plane workspace system with Light mode as the default (`:root`) and server-rendered cookie persistence (`trendrail-theme`) into Kyoto Indigo Dark (`:root[data-theme="dark"]`) toggled from the topbar. Light mode pairs Washi Paper surfaces with Deep Aizome Japanese Indigo brand ink, while Dark mode layers Deep Ink Night surfaces with Soft Indigo accents; saturated color stays reserved for semantic status and source identity.
 
 On desktop (`>= 1024px`), a sticky sidebar sits beside a full-bleed `<main>` canvas with a sticky `56px` utility header. The sidebar is `256px` from `1280px` up and narrows to `224px` between `1024px` and `1279px`, preserving content width on smaller laptops. The content caps at `90rem`, leaving wider side gutters on large screens. One workspace palette supports different page compositions, with a distinct reading area for the brief, ruled lists for comparison and recovery, a form workspace for editing, and a document layout for shared reports.
 
@@ -27,37 +27,37 @@ Hard rules enforced by [AGENTS.md](../AGENTS.md) and `tests/node/html_css_archit
 
 Primary brand and emphasis:
 
-- **Brand:** `--brand: #18181B` Light / `--brand: #FAFAFA` Dark — primary button fills, active filter and Raily chips, user chat bubbles, usage bars, and focus carets.
-- **Brand hover:** `--brand-hover: #27272A` Light / `#E4E4E7` Dark — hover fill for primary buttons and the Raily launcher pill.
-- **Brand 400 and Brand 600:** `--brand-400: #3F3F46` and `--brand-600: #18181B` Light; `#D4D4D8` and `#FAFAFA` Dark — wordmark accents and inline action links.
-- **Brand tint and Brand ink:** `--brand-tint: #F4F4F5` on `--brand-ink: #18181B` Light; `#27272A` on `#FAFAFA` Dark — soft badge washes, running job chips, and active monitor triggers.
-- **On brand:** `--on-brand: #FAFAFA` Light / `#18181B` Dark — text ink on solid brand fills.
-- **Inverse:** `--inverse: #18181B` Light / `#FAFAFA` Dark with `--on-inverse: #FAFAFA` Light / `#18181B` Dark — inverted controls and high-contrast marks.
-- **Brand border, ring, and selection:** `--brand-border: rgb(24 24 27 / 0.12)` Light / `rgb(250 250 250 / 0.14)` Dark, `--brand-ring: rgb(24 24 27 / 0.10)` Light / `rgb(250 250 250 / 0.14)` Dark, and `--selection: rgb(24 24 27 / 0.14)` Light / `rgb(250 250 250 / 0.18)` Dark — field outlines, focus halos, and text selection.
-- **Auth panel:** `--auth-panel: #09090B` Light / `#121215` Dark with `--auth-panel-fg: #FAFAFA`, `--auth-panel-sub: #A1A1AA`, `--auth-panel-accent: #FAFAFA`, and `--auth-panel-live: #22C55E` — sticky bulk-selection bar and optional auth split showcase panel.
+- **Brand:** `--brand: #1E3A5F` Light / `--brand: #7EB0EC` Dark — primary button fills, active filter and Raily chips, user chat bubbles, usage bars, and focus carets.
+- **Brand hover:** `--brand-hover: #162D4A` Light / `#95BFF0` Dark — hover fill for primary buttons and the Raily launcher pill.
+- **Brand 400 and Brand 600:** `--brand-400: #3B6294` and `--brand-600: #162D4A` Light; `#A4C7F2` and `#5B93D6` Dark — wordmark accents and inline action links.
+- **Brand tint and Brand ink:** `--brand-tint: #EFF4FA` on `--brand-ink: #1E3A5F` Light; `#142338` on `#7EB0EC` Dark — soft badge washes, running job chips, and active monitor triggers.
+- **On brand:** `--on-brand: #FAF9F5` Light / `#071324` Dark — text ink on solid brand fills.
+- **Inverse:** `--inverse: #121821` Light / `#F1F4F8` Dark with `--on-inverse: #FAF9F5` Light / `#0A0E14` Dark — inverted controls and high-contrast marks.
+- **Brand border, ring, and selection:** `--brand-border: rgb(30 58 95 / 0.18)` Light / `rgb(126 176 236 / 0.24)` Dark, `--brand-ring: rgb(30 58 95 / 0.16)` Light / `rgb(126 176 236 / 0.24)` Dark, and `--selection: rgb(30 58 95 / 0.16)` Light / `rgb(126 176 236 / 0.24)` Dark — field outlines, focus halos, and text selection.
+- **Auth panel:** `--auth-panel: #0A0E14` Light / `#111822` Dark with `--auth-panel-fg: #F1F4F8`, `--auth-panel-sub: #94A4BA`, `--auth-panel-accent: #7EB0EC`, and `--auth-panel-live: #34D399` — sticky bulk-selection bar and optional auth split showcase panel.
 
 Secondary and chart series:
 
-- **Chart greys:** `--chart-1: #18181B`, `--chart-2: #52525B`, `--chart-3: #71717A`, `--chart-4: #A1A1AA`, and `--chart-5: #D4D4D8` in Light; `--chart-1: #FAFAFA`, `--chart-2: #D4D4D8`, `--chart-3: #A1A1AA`, `--chart-4: #71717A`, and `--chart-5: #52525B` in Dark — ordered chart series and competitor pulse curves. Area fills use `--chart-area: rgb(24 24 27 / 0.08)` Light and `rgb(250 250 250 / 0.10)` Dark.
+- **Chart indigos:** `--chart-1: #1E3A5F`, `--chart-2: #3B6294`, `--chart-3: #6B87AB`, `--chart-4: #9DB2CC`, and `--chart-5: #CBD4DF` in Light; `--chart-1: #7EB0EC`, `--chart-2: #5B93D6`, `--chart-3: #94A5BC`, `--chart-4: #637794`, and `--chart-5: #3D4F69` in Dark — ordered chart series and competitor pulse curves. Area fills use `--chart-area: rgb(30 58 95 / 0.10)` Light and `rgb(126 176 236 / 0.14)` Dark.
 
 Neutral surfaces, borders, and inks:
 
-- **Shell:** `--shell: #FAFAFA` Light / `--shell: #09090B` Dark — document ground and sticky sidebar rail.
-- **Sidebar accent:** `--sidebar-accent: #F4F4F5` Light / `#27272A` Dark — active sidebar link fill.
-- **Canvas:** `--canvas: #FFFFFF` Light / `--canvas: #09090B` Dark — `<main>` workspace background; the sticky topbar overlays at `80%` opacity in Light and `85%` in Dark with `blur(12px)`.
-- **Surface:** `--surface: #FFFFFF` Light / `--surface: #121215` Dark — cards, form inputs, ghost buttons, search bar, and active segmented tabs.
-- **Popover:** `--popover: #FFFFFF` Light / `#18181B` Dark — raised dropdowns, mobile drawers, toasts, and dialogs.
-- **Inset and Secondary:** `--inset: #F4F4F5` and `--secondary: #F4F4F5` Light; `#27272A` for both Dark — recessed KPI and quote tiles, segmented tab tracks, row hovers, and skeleton midpoints.
-- **Hairlines and control lines:** `--line: #E4E4E7` and `--line-strong: #71717A` Light; `#27272A` and `#85858E` Dark — `1px` structural dividers and stronger input/control borders. `--control-line` is `#8A8A93` Light / `#6E6E77` Dark.
-- **Ink, Sub, and Faint:** `--ink: #09090B`, `--sub: #52525B`, and `--faint: #686870` Light; `--ink: #FAFAFA`, `--sub: #A1A1AA`, and `--faint: #94949D` Dark — maintaining WCAG AA (`>= 4.5:1`) contrast in both themes without CSS inversion filters.
+- **Shell:** `--shell: #FAF9F5` Light / `--shell: #0A0E14` Dark — document ground and sticky sidebar rail.
+- **Sidebar accent:** `--sidebar-accent: #F1EFE8` Light / `#1A2332` Dark — active sidebar link fill.
+- **Canvas:** `--canvas: #FFFFFF` Light / `--canvas: #0A0E14` Dark — `<main>` workspace background; the sticky topbar overlays via `--topbar-bg: rgb(250 249 245 / 0.84)` at `84%` opacity in Light and `rgb(10 14 20 / 0.86)` at `86%` opacity in Dark with `blur(12px)`.
+- **Surface:** `--surface: #FFFFFF` Light / `--surface: #111822` Dark — cards, form inputs, ghost buttons, search bar, and active segmented tabs.
+- **Popover:** `--popover: #FFFFFF` Light / `#182130` Dark — raised dropdowns, mobile drawers, toasts, and dialogs.
+- **Inset and Secondary:** `--inset: #F3F1EB` and `--secondary: #F1EFE8` Light; `#1C2738` for both Dark — recessed KPI and quote tiles, segmented tab tracks, row hovers, and skeleton midpoints.
+- **Hairlines and control lines:** `--line: #E4E2DA` and `--line-strong: #697383` Light; `#223044` and `#7C8DA6` Dark — `1px` structural dividers and stronger input/control borders. `--control-line` is `#828B99` Light / `#74859E` Dark.
+- **Ink, Sub, and Faint:** `--ink: #121821`, `--sub: #4C5666`, and `--faint: #5E6878` Light; `--ink: #F1F4F8`, `--sub: #A3B2C7`, and `--faint: #94A5BC` Dark — maintaining WCAG AA (`>= 4.5:1`) contrast in both themes without CSS inversion filters.
 
 Semantic and channel accents:
 
-- **Success:** `--success: #15803D` on `--success-tint: #F0FDF4` Light / `#4ADE80` on `#052E16` Dark.
-- **Danger:** `--danger: #B91C1C` on `--danger-tint: #FEF2F2` Light / `#F87171` on `#2F1418` Dark.
-- **Warning:** `--warning: #92400E` on `--warning-tint: #FEFCE8` Light / `#FACC15` on `#2C210E` Dark.
-- **Info:** `--info: #1D4ED8` on `--info-tint: #EFF6FF` Light / `#60A5FA` on `#0F2433` Dark.
-- **Source indicators:** Google News and TikTok use `--src-gnews` and `--src-tiktok` (`#18181B` Light / `#FAFAFA` Dark), YouTube uses `--src-youtube` (`#DC2626` Light / `#F87171` Dark), and Facebook and Meta Ads use `--src-facebook` and `--src-fbads` (`#2563EB` Light / `#93C5FD` Dark). TikTok Ads uses `--src-ttads` (`#18181B` Light / `#FAFAFA` Dark).
+- **Success:** `--success: #15803D` on `--success-tint: #F0FDF4` Light / `#4ADE80` on `#06291A` Dark.
+- **Danger:** `--danger: #B91C1C` on `--danger-tint: #FEF2F2` Light / `#F87171` on `#2E1419` Dark.
+- **Warning:** `--warning: #92400E` on `--warning-tint: #FEFCE8` Light / `#FACC15` on `#2B210E` Dark.
+- **Info:** `--info: #1E40AF` on `--info-tint: #EFF6FF` Light / `#7EB0EC` on `#12233A` Dark.
+- **Source indicators:** Google News and TikTok use `--src-gnews` and `--src-tiktok` (`#121821` Light / `#F1F4F8` Dark), YouTube uses `--src-youtube` (`#DC2626` Light / `#F87171` Dark), and Facebook and Meta Ads use `--src-facebook` and `--src-fbads` (`#1E40AF` Light / `#93C5FD` Dark). TikTok Ads uses `--src-ttads` (`#121821` Light / `#F1F4F8` Dark).
 
 ## Typography and hierarchy
 
