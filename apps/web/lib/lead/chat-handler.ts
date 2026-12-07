@@ -228,8 +228,14 @@ export function createLeadChatPostHandler(overrides: Partial<LeadChatDeps> = {})
       .catch(() => null);
 
     let chatQuotaReserved = false;
+    let chatQuota: { used: number; limit: number; remaining: number } | null = null;
     try {
       const quota = await deps.reserveBucketQuota("chat", session.workspaceId);
+      chatQuota = {
+        used: quota.used,
+        limit: quota.limit,
+        remaining: quota.remaining,
+      };
       if (!quota.allowed) {
         return NextResponse.json(
           {
@@ -238,6 +244,7 @@ export function createLeadChatPostHandler(overrides: Partial<LeadChatDeps> = {})
             detailTh: "โควตาแชตของเดือนนี้ครบแล้ว — คุณยังดู Live Brief และกด Quick Link ได้ตามปกติ",
             detailEn:
               "Monthly chat quota reached — your Live Brief and Quick Links remain available.",
+            chatQuota,
           },
           { status: 429 },
         );
@@ -281,12 +288,24 @@ export function createLeadChatPostHandler(overrides: Partial<LeadChatDeps> = {})
       maxRounds: 2,
       temperature: 0.55,
       maxOutputTokens: 1400,
-      timeoutMs: 35_000,
+      totalBudgetMs: 44_000,
+      timeoutMs: 24_000,
     });
 
     if (!jarvis.ok) {
       if (chatQuotaReserved) {
-        await deps.refundBucketQuota("chat", session.workspaceId).catch(() => {});
+        try {
+          await deps.refundBucketQuota("chat", session.workspaceId);
+          if (chatQuota) {
+            chatQuota = {
+              used: chatQuota.used - 1,
+              limit: chatQuota.limit,
+              remaining: chatQuota.remaining + 1,
+            };
+          }
+        } catch {
+          // Keep the reserved quota when the refund cannot be recorded.
+        }
       }
       const quickLinks = AUTH_LINK_INTENT_RE.test(message)
         ? suggestAuthQuickLinksForContext({
@@ -314,6 +333,7 @@ export function createLeadChatPostHandler(overrides: Partial<LeadChatDeps> = {})
         personaReadiness: readiness,
         brief: brief.status === "ok" ? brief.value : null,
         todos,
+        chatQuota,
       });
     }
 
@@ -340,13 +360,13 @@ export function createLeadChatPostHandler(overrides: Partial<LeadChatDeps> = {})
       if (execRes) writeResults.push(execRes);
     }
 
-    const wantsAuthLinks = AUTH_LINK_INTENT_RE.test(`${message} ${cleanReply}`);
+    const wantsAuthLinks = AUTH_LINK_INTENT_RE.test(message);
     const uncertain = /ต้องล็อกอิน|ไม่สามารถเข้าถึง|cannot access|requires? auth/i.test(
       `${message} ${cleanReply}`,
     );
     const quickLinks = wantsAuthLinks
       ? suggestAuthQuickLinksForContext({
-          message: `${message} ${cleanReply}`,
+          message,
           publicPersona,
           authChannels: profile?.auth_channels,
           uncertain,
@@ -381,6 +401,7 @@ export function createLeadChatPostHandler(overrides: Partial<LeadChatDeps> = {})
       personaReadiness: assessPersonaReadiness(freshProfile),
       brief: freshBrief.status === "ok" ? freshBrief.value : null,
       todos: freshTodos,
+      chatQuota,
     });
   };
 }
