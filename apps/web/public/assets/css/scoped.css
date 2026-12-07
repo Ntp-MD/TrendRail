@@ -1,4 +1,5 @@
-/* Route- and feature-scoped rules inside @layer scoped. Never redefine top-level shared semantic classes. */
+/* Hallmark · shape: app screen · redesign: full · theme: Kyoto Indigo (by request) · posture: restrained */
+/* Critique: Customer-first Decision Desk and tabbed workbench inside TrendRail's locked Kyoto Indigo design system. */
 @layer scoped {
   /* The brief stays in the document. Its chat uses the shared floating panel. */
   .lead-studio, .lead-brief-pane { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
@@ -289,7 +290,7 @@
   .collection-activity { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; padding: var(--space-5); }
   .activity-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
   .activity-period { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); }
-  .activity-heading h2 { font-size: var(--fs-lg); }
+  .activity-heading h2 { font-size: var(--fs-lg); text-wrap: balance; }
   .brief-sources h3 { font-size: var(--fs-section); }
   .activity-period, .activity-stats dt, .activity-day, .brief-kicker { color: var(--sub); font-size: var(--fs-meta); }
   .activity-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); }
@@ -1082,7 +1083,7 @@
   .activity-chart .activity-column i { width: 100%; border-radius: var(--radius-sm); background: var(--chart-3); }
   .activity-chart .activity-pick[aria-pressed="true"] i, .activity-chart .activity-pick:hover i { background: var(--brand); }
   .activity-chart .activity-pick[aria-pressed="true"] .activity-column { outline: 2px solid var(--brand); outline-offset: -2px; }
-  .activity-stats > div:first-child dd { color: var(--brand-ink); font-size: clamp(1.7rem, 3vw, 2.6rem); line-height: 1.15; }
+  .activity-stats > div:first-child dd { color: var(--brand-ink); font-size: clamp(1.7rem, 3vw, 2.6rem); line-height: 1.15; font-variant-numeric: tabular-nums; }
   .term-rank-grid .term-rank:first-child { grid-column: 1 / -1; background: var(--brand-tint); border: 1px solid var(--brand-border); border-radius: var(--radius-inset); padding: var(--space-4); }
   .term-rank:first-child .term-rank-word, .term-rank:first-child .term-rank-count { font-size: var(--fs-page); color: var(--brand-ink); }
   .term-rank-grid .term-rank { grid-template-columns: auto minmax(0, 1fr) auto auto; }
@@ -2184,9 +2185,12 @@
     }
     .policy-document .legal-card { font-size: var(--fs-body); }
   }
+  .lead-retry-btn:active:not(:disabled), .overview-trigger-btn:active:not(:disabled), .overview-tab-trigger:active:not(:disabled) { transform: scale(0.98); }
   @media print {
     .share-document .client-header { align-items: start; }
     .share-document .client-report { grid-template-columns: minmax(0, 1fr); }
     .share-document .client-list li, .share-document .client-term { break-inside: avoid; }
   }
 }
+
+@media (prefers-reduced-motion: reduce) { .lead-retry-btn, .overview-trigger-btn, .overview-tab-trigger { transition: none; } }
