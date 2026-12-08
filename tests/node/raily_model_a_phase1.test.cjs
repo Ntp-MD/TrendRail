@@ -302,13 +302,17 @@ test("lead/store and split quota buckets fail-closed / degrade in prod", async (
 
   // 3. Split chat vs cron quotas reserve/refund independently and fail closed without workspace
   const counters = new Map();
+  let quotaReadResult = {
+    data: null,
+    error: { code: "42P01", message: "does not exist" },
+  };
   const quotaDb = {
     from: () => ({
       select: () => ({
         eq: () => ({
           eq: () => ({
             eq: () => ({
-              maybeSingle: async () => ({ data: null, error: { code: "42P01", message: "does not exist" } }),
+              maybeSingle: async () => quotaReadResult,
             }),
           }),
         }),
@@ -345,6 +349,15 @@ test("lead/store and split quota buckets fail-closed / degrade in prod", async (
   const d = new Date("2026-12-03T00:00:00Z");
   const readFallback = await quotaMod.readBucketQuota("chat", "ws-1", d);
   assert.equal(readFallback.used, 0);
+  // Display reads must not report an unreadable usage table as verified zero.
+  await assert.rejects(
+    () => quotaMod.readBucketQuotaForDisplay("chat", "ws-1", d),
+    /bucket quota read/,
+  );
+  quotaReadResult = { data: null, error: null };
+  const readVerifiedZero = await quotaMod.readBucketQuotaForDisplay("chat", "ws-1", d);
+  assert.equal(readVerifiedZero.used, 0);
+  assert.equal(readVerifiedZero.remaining, readVerifiedZero.limit);
   const c1 = await quotaMod.reserveBucketQuota("chat", "ws-1", d);
   const r1 = await quotaMod.reserveBucketQuota("cron", "ws-1", d);
   assert.equal(c1.allowed, true);

@@ -19,7 +19,7 @@ import type { BentoCalendarDay, BentoNewsRow } from "@/components/live/overview-
 import { isDeviceAgentEnabled } from "@/lib/agent/config";
 import { listAgentDevices } from "@/lib/agent/device-store";
 import { listDevicesForSession } from "@/lib/agent/devices";
-import { readBucketQuota } from "@/lib/ai/quota";
+import { readBucketQuotaForDisplay as readBucketQuota } from "@/lib/ai/quota";
 import { getBusinessProfile } from "@/lib/ai/store";
 import { competitorTarget, discoverMarketCandidates } from "@/lib/analysis/market-candidates";
 import { buildMarketPlan, marketScopeKey } from "@/lib/analysis/market-plan";

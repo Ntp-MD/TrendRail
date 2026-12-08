@@ -170,11 +170,16 @@ function buildBucketStatus(
   };
 }
 
-/** Read monthly bucket usage (chat or cron) for a workspace; safe if table is not yet migrated. */
-export async function readBucketQuota(
+/**
+ * Shared bucket usage read. Legacy callers tolerate a missing usage table and treat it
+ * as zero; display reads must surface that same error so a failed query never renders
+ * as a verified zero.
+ */
+async function readBucketUsage(
   bucket: AiQuotaBucket,
-  workspaceId?: string,
-  date: Date = new Date(),
+  workspaceId: string | undefined,
+  date: Date,
+  options: { tolerateMissingTable: boolean },
 ): Promise<BucketQuotaStatus> {
   const period = usagePeriodKey(date);
   const limit = bucketMonthlyLimit(bucket);
@@ -192,13 +197,36 @@ export async function readBucketQuota(
 
   if (error) {
     const msg = error.message.toLowerCase();
-    if (error.code === "42P01" || error.code === "PGRST205" || msg.includes("does not exist")) {
+    const missingTable =
+      error.code === "42P01" || error.code === "PGRST205" || msg.includes("does not exist");
+    if (missingTable && options.tolerateMissingTable) {
       return buildBucketStatus(bucket, targetWs, 0, period, limit);
     }
     throw new Error(`bucket quota read: ${error.message}`);
   }
   const used = Number((data as { used?: unknown } | null)?.used) || 0;
   return buildBucketStatus(bucket, targetWs, used, period, limit);
+}
+
+/** Read monthly bucket usage (chat or cron) for a workspace; safe if table is not yet migrated. */
+export async function readBucketQuota(
+  bucket: AiQuotaBucket,
+  workspaceId?: string,
+  date: Date = new Date(),
+): Promise<BucketQuotaStatus> {
+  return readBucketUsage(bucket, workspaceId, date, { tolerateMissingTable: true });
+}
+
+/**
+ * Display-only strict read: any usage query error (including a missing table) throws so
+ * labels can report usage as unavailable. A successful read with no row is verified zero.
+ */
+export async function readBucketQuotaForDisplay(
+  bucket: AiQuotaBucket,
+  workspaceId?: string,
+  date: Date = new Date(),
+): Promise<BucketQuotaStatus> {
+  return readBucketUsage(bucket, workspaceId, date, { tolerateMissingTable: false });
 }
 
 /** Atomically reserve 1 run in public.reserve_workspace_ai_quota (fail-closed on missing workspace). */
