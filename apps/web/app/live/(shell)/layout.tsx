@@ -19,7 +19,7 @@ import { UserMenu } from "@/components/live/user-menu";
 import { WorkspaceSearch } from "@/components/live/workspace-search";
 import { WorkspaceSwitcher } from "@/components/live/workspace-switcher";
 import { getVerifiedUser } from "@/lib/auth/verified-user";
-import { type Counts, getCounts } from "@/lib/data/counts";
+import { readCountsResult } from "@/lib/data/counts";
 import { latestItemAt } from "@/lib/data/freshness";
 import { getWorkspaceUsage } from "@/lib/data/usage";
 import { getStartProgress } from "@/lib/get-started";
@@ -33,8 +33,6 @@ import { workspaceSlotState } from "@/lib/workspaces/limits";
 
 export const dynamic = "force-dynamic";
 
-const ZERO_COUNTS: Counts = { items: 0, sources: 0, archive: 0, ads: 0 };
-
 export default async function LiveLayout({ children }: { children: ReactNode }) {
   const variant = appVariant();
   const writable = isWritable();
@@ -45,7 +43,9 @@ export default async function LiveLayout({ children }: { children: ReactNode }) 
   // one batch: streaming them into the topbar after first paint re-wrapped its action row on
   // phones and pushed the page down (layout shift), so the shell renders complete instead.
   // The verified user is the same per-request read used by workspace context and Settings.
-  const countsPromise = getCounts().catch(() => ZERO_COUNTS);
+  // Counts keep their read status so a failed or unavailable read never renders as zero
+  // badges; navigation and onboarding still render during those states.
+  const countsPromise = readCountsResult();
   const [toast, workspaceContext, counts, latestAt, usage, startProgress, lang, user, cookieStore] =
     await Promise.all([
       readToast(),
@@ -53,7 +53,9 @@ export default async function LiveLayout({ children }: { children: ReactNode }) 
       countsPromise,
       latestItemAt().catch(() => null),
       getWorkspaceUsage().catch(() => null),
-      countsPromise.then((value) => getStartProgress(value.items > 0)),
+      countsPromise.then((result) =>
+        getStartProgress(result.status === "ok" && result.value.items > 0),
+      ),
       getLang(),
       variant === "prod" ? getVerifiedUser() : Promise.resolve(null),
       cookies(),

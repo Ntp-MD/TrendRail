@@ -6,6 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { type ReactNode, useEffect, useState } from "react";
 import { BrandLogo } from "@/components/brand-logo";
 import { useLang, useT } from "@/components/i18n/language-provider";
+import type { CountsRead } from "@/lib/data/counts";
 import { RELEASE_DATE, RELEASE_VERSION } from "@/lib/release";
 import { resolveSettingsSection } from "@/lib/settings-section";
 import { QueueBadge, useShowMonitor } from "./queue-activity";
@@ -141,11 +142,14 @@ export function Sidebar({
   showMonitor: showMonitorProp = false,
   canViewQueue,
 }: {
-  counts: { items: number; sources: number; archive: number; ads: number };
+  counts: CountsRead;
   writable?: boolean;
   showMonitor?: boolean;
   canViewQueue?: boolean;
 }) {
+  // Successful reads render numeric badges, including exact zero. Failed or
+  // unavailable reads keep every link and simply omit the badge.
+  const countsValue = counts.status === "ok" ? counts.value : null;
   const contextShowMonitor = useShowMonitor();
   const showMonitor = showMonitorProp || contextShowMonitor;
   // Queue discovery follows collect.run, not deployment variant. Defaults to
@@ -206,7 +210,7 @@ export function Sidebar({
                   key={item.href}
                   item={item}
                   current={active(path, item.href)}
-                  badge={item.href === "/live/items" ? counts.items : undefined}
+                  badge={item.href === "/live/items" ? countsValue?.items : undefined}
                   query={scopeQuery}
                 />
               ))}
@@ -221,11 +225,11 @@ export function Sidebar({
                   key={item.href}
                   item={item}
                   current={collectionCurrent(item.href)}
-                  badge={item.href === "/live/sources" ? counts.sources : undefined}
+                  badge={item.href === "/live/sources" ? countsValue?.sources : undefined}
                 />
               ))}
             </div>
-            <NavLink item={ADS} current={active(path, ADS.href)} badge={counts.ads} />
+            <NavLink item={ADS} current={active(path, ADS.href)} badge={countsValue?.ads} />
             <div className="stack stack-xs">
               <span className="nav-label">{t("คลัง")}</span>
               {LIBRARY.map((item) => (
@@ -233,7 +237,7 @@ export function Sidebar({
                   key={item.href}
                   item={item}
                   current={active(path, item.href)}
-                  badge={item.href === "/live/archive" ? counts.archive : undefined}
+                  badge={item.href === "/live/archive" ? countsValue?.archive : undefined}
                 />
               ))}
             </div>

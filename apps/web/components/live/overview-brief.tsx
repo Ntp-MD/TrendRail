@@ -142,6 +142,13 @@ export function BentoSignalsKpi({
     1,
     sources.reduce((sum, [, count]) => sum + count, 0),
   );
+  // Tooltip, segment width and legend all use this one share so a small source
+  // is never inflated or reduced to exactly zero.
+  const sourceShare = (count: number) => count / totalSourcesCount;
+  const sourceShareLabel = (count: number) => {
+    const pct = sourceShare(count) * 100;
+    return pct > 0 && pct < 1 ? "<1%" : `${Math.round(pct)}%`;
+  };
   const segColors = ["bento-seg-0", "bento-seg-1", "bento-seg-2", "bento-seg-3"];
   const dotColors = ["bento-dot-cobalt", "bento-dot-orange", "bento-dot-ink", "bento-dot-muted"];
 
@@ -164,46 +171,88 @@ export function BentoSignalsKpi({
                   ? "bento-delta-down"
                   : "bento-delta-neutral"
             }
+            title={
+              data.sampled
+                ? th
+                  ? `การเปลี่ยนแปลง 7 วันล่าสุดเทียบ 7 วันก่อน จากตัวอย่าง ${number.format(data.sampleSize)} รายการ`
+                  : `Change over the last 7 days vs the prior 7 days, from a sample of ${number.format(data.sampleSize)} items`
+                : th
+                  ? "การเปลี่ยนแปลง 7 วันล่าสุดเทียบ 7 วันก่อน"
+                  : "Change over the last 7 days vs the prior 7 days"
+            }
           >
+            {data.sampled ? (th ? "ตัวอย่าง " : "Sample ") : ""}
             {deltaPct > 0 ? `+${deltaPct}%` : `${deltaPct}%`}
           </Badge>
         ) : data.sampled ? (
           <Badge variant="secondary" className="bento-delta-neutral">
-            {tr(lang, "ตัวอย่าง")}
+            {th ? "ตัวอย่าง" : "Sample"}
           </Badge>
         ) : null}
       </div>
 
       <div className="flex flex-col gap-3">
-        <div className="bento-kpi-hero-row">
-          <Link href={itemsHref} className="bento-kpi-hero no-underline">
-            {number.format(data.total)}
-          </Link>
-          {newItems24h > 0 ? (
-            <Badge variant="secondary" className="bento-delta-up tabular-nums">
-              {th ? `+${number.format(newItems24h)} วันนี้` : `+${number.format(newItems24h)} today`}
-            </Badge>
+        <div className="flex flex-col gap-1">
+          <div className="bento-kpi-hero-row">
+            <Link
+              href={itemsHref}
+              className="bento-kpi-hero no-underline"
+              aria-label={`${th ? "รายการที่ใช้งานอยู่ ยอดรวมจริงในขอบเขตนี้" : "Active items, exact total in this scope"}: ${number.format(data.total)}`}
+            >
+              {number.format(data.total)}
+            </Link>
+            {!data.sampled && newItems24h > 0 ? (
+              <Badge
+                variant="secondary"
+                className="bento-delta-up tabular-nums"
+                title={th ? "รายการใหม่ในช่วง 24 ชั่วโมงล่าสุด" : "New items in the last 24 hours"}
+              >
+                {th
+                  ? `+${number.format(newItems24h)} ใน 24 ชม.`
+                  : `+${number.format(newItems24h)} in 24h`}
+              </Badge>
+            ) : null}
+          </div>
+          <p className="text-xs text-[var(--bento-muted)]">
+            {th
+              ? "รายการที่ใช้งานอยู่ · ยอดรวมจริงในขอบเขตนี้"
+              : "Active items · exact total in this scope"}
+          </p>
+          {data.sampled ? (
+            <p className="text-xs text-[var(--bento-muted)]">
+              {trTemplate(lang, "สถิติแหล่งข่าว คีย์เวิร์ด และยอดวิวคำนวณจากตัวอย่าง {count} รายการ", {
+                count: number.format(data.sampleSize),
+              })}
+            </p>
           ) : null}
         </div>
 
         {sources.length > 0 ? (
           <div className="flex flex-col gap-2">
-            <div className="bento-seg-bar" role="img" aria-label={tr(lang, "สัดส่วนตามแหล่งข่าว")}>
+            <div
+              className="bento-seg-bar"
+              role="img"
+              aria-label={
+                data.sampled
+                  ? th
+                    ? "สัดส่วนตามแหล่งข่าวจากตัวอย่าง"
+                    : "Source shares in the sample"
+                  : tr(lang, "สัดส่วนตามแหล่งข่าว")
+              }
+            >
               {sources.slice(0, 4).map(([source, count], index) => {
-                const pct = Math.max(6, Math.round((count / totalSourcesCount) * 100));
                 return (
                   <span
                     key={source}
                     className={`bento-seg-piece ${segColors[index % segColors.length]}`}
-                    style={{ width: `${pct}%` }}
-                    title={`${sourceLabel(source)}: ${number.format(count)} (${pct}%)`}
+                    style={{ width: `${sourceShare(count) * 100}%` }}
+                    title={`${sourceLabel(source)}: ${number.format(count)} (${sourceShareLabel(count)})`}
                   />
                 );
               })}
             </div>
             <div className="bento-seg-legend">
               {sources.slice(0, 3).map(([source, count], index) => {
-                const pct = Math.round((count / totalSourcesCount) * 100);
                 return (
                   <span key={source} className="bento-seg-legend-item">
                     <span
@@ -211,7 +260,7 @@ export function BentoSignalsKpi({
                       aria-hidden="true"
                     />
                     <span>
-                      {sourceLabel(source)} {pct}%
+                      {sourceLabel(source)} {sourceShareLabel(count)}
                     </span>
                   </span>
                 );
