@@ -185,6 +185,11 @@ export function computeRisingTerms(
   return result;
 }
 
+/**
+ * Healthy means the latest run succeeded with a valid timestamp that is neither stale
+ * nor in the future. A fresh successful zero-result run still counts as healthy;
+ * stale history stays visible through the separate stale count.
+ */
 export function summarizeSourceHealth(
   statuses: Record<string, SourceStatus>,
   nowMs = Date.now(),
@@ -194,7 +199,9 @@ export function summarizeSourceHealth(
   let stale = 0;
   for (const status of entries) {
     const h = sourceHealth(status, nowMs);
-    if (h.state === "ok" || h.state === "empty") ok += 1;
+    const atMs = Date.parse(status?.at ?? "");
+    const freshValidAt = Number.isFinite(atMs) && atMs <= nowMs && !h.stale;
+    if (status?.ok === true && freshValidAt) ok += 1;
     if (h.stale) stale += 1;
   }
   return { ok, total: entries.length, stale };

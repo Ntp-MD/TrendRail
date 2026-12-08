@@ -1,40 +1,61 @@
 import type { WorkspaceUsage } from "@/lib/data/usage-format";
 import { formatBytes, usageShare } from "@/lib/data/usage-format";
 import type { Lang } from "@/lib/i18n";
-import { tr } from "@/lib/i18n";
 
-/**
- * Bar fill basis: owner cap when set, otherwise share of all app tables.
- * The usage read happens with the rest of the shell data so the topbar renders at its
- * final width on first paint; this component only formats the result.
- */
-function barShare(usage: WorkspaceUsage): number {
-  if (usage.maxBytes !== null) return usageShare(usage.bytes, usage.maxBytes);
-  return usageShare(usage.bytes, usage.total);
+/** Only a finite, non-negative byte count is displayable. A verified zero is valid. */
+function validBytes(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0;
 }
 
-/** "3.6 MB / 100 MB" with a cap, plain "40 MB" without one. */
-function barLabel(usage: WorkspaceUsage): string {
-  if (usage.maxBytes !== null)
-    return `${formatBytes(usage.bytes)} / ${formatBytes(usage.maxBytes)}`;
-  return formatBytes(usage.bytes);
+/** The owner cap is the only valid progress denominator; null or invalid means unlimited. */
+function validQuota(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value) && value > 0;
 }
 
 /**
- * Topbar data-usage bar: this workspace's bytes vs the owner-set cap
- * (or vs all app tables when uncapped).
- * Null-safe: renders nothing when the workspace or RPC is unavailable,
- * so it never breaks navigation or page content.
+ * Topbar data-usage bar: the workspace's prorated database estimate.
+ * The estimate never scales against the shared app-table total; only a valid owner-set
+ * cap gets a progress bar. Invalid or unavailable numbers render nothing.
  */
 export function UsageBar({ usage, lang }: { usage: WorkspaceUsage | null; lang: Lang }) {
-  if (!usage || usage.total <= 0) return null;
-  const share = barShare(usage);
+  if (!usage || !validBytes(usage.bytes)) return null;
+  const bytes = usage.bytes;
+  const maxBytes = usage.maxBytes;
+  const quota = validQuota(maxBytes) ? maxBytes : null;
+  const share = quota === null ? 0 : usageShare(bytes, quota);
+  const estimated = formatBytes(bytes);
+  const cap = quota === null ? null : formatBytes(quota);
+  const copy =
+    lang === "th"
+      ? {
+          title:
+            cap === null
+              ? "พื้นที่ฐานข้อมูลโดยประมาณของ workspace นี้"
+              : "พื้นที่ฐานข้อมูลโดยประมาณของ workspace นี้ เทียบกับโควตาที่เจ้าของกำหนด",
+          label: cap === null ? `ใช้ประมาณ ${estimated}` : `ใช้ประมาณ ${estimated} จากโควตา ${cap}`,
+        }
+      : {
+          title:
+            cap === null
+              ? "Estimated database footprint for this workspace"
+              : "Estimated database footprint for this workspace against the owner-set quota",
+          label:
+            cap === null
+              ? `Estimated ${estimated} used`
+              : `Estimated ${estimated} used of ${cap} quota`,
+        };
+
   return (
-    <span className="usage-bar" title={tr(lang, "ข้อมูลที่ใช้ใน workspace นี้")}>
-      <span className="usage-track" aria-hidden="true">
-        <span className="usage-fill" style={{ transform: `scaleX(${(share / 100).toFixed(3)})` }} />
-      </span>
-      <span className="usage-label">{barLabel(usage)}</span>
+    <span className="usage-bar" title={copy.title}>
+      {quota === null ? null : (
+        <span className="usage-track" aria-hidden="true">
+          <span
+            className="usage-fill"
+            style={{ transform: `scaleX(${(share / 100).toFixed(3)})` }}
+          />
+        </span>
+      )}
+      <span className="usage-label">{copy.label}</span>
     </span>
   );
 }
