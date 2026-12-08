@@ -2,6 +2,7 @@
 
 ## UI, HTML & CSS Architecture
 
+- **Primary UI skill:** Read [Polish UI Craft (PUC)](.agents/skills/polish-ui-craft/SKILL.md) first for UI design, implementation, polish, and audits. Include this path in every DSH spec for UI work. Use other UI skills only when the task specifically calls for their guidance.
 - **Global stylesheets:** Mount shared stylesheets (tokens, base, components, layout) only in the root application layout. Never add them to individual pages or nested route layouts, as client-side navigation can unmount them and cause layout shifts.
 - **Cascade layers:** Follow `@layer reset, components, layout, scoped;`:
   - Shared semantic classes belong in the `components` layer.
