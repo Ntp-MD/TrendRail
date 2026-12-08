@@ -10,9 +10,10 @@ description: >-
   screen, Pagination, Badges, Empty state), 5 structural spacing rules (8/16/24
   scale, proximity grouping, single leading margin, equal 4-side padding, 48px
   touch targets), 9 ergonomics/interaction rules (<400ms Doherty response,
-  masks, focus staging), content overflow/data resilience, exhaustive hidden/triggered
-  panel discovery (modals, drawers, popovers, nested overlays, breakpoint-only menus,
-  inactive tabs, inline disclosures), and full-spectrum viewport audits.
+  masks, focus staging), anti-slop visual/layout/data restraint guardrails,
+  content overflow/data resilience, exhaustive hidden/triggered panel discovery
+  (modals, drawers, popovers, nested overlays, breakpoint-only menus, inactive
+  tabs, inline disclosures), and full-spectrum viewport audits.
 ---
 
 # Universal UI/UX & Component Craft
@@ -46,10 +47,9 @@ This skill sets an **ergonomic and legibility floor**, never a cookie-cutter ski
 
 Move through these six stages in order when building new surfaces or diagnosing and polishing existing ones:
 
-### Stage 1: Information & Visual Hierarchy
+### Stage 1: Information, Visual Hierarchy & Anti-Slop Restraint
 
-Structure what matters above the fold, group related concepts by proximity rather than boxes, enforce one clear focal point per region, keep color meaningful, and design for accessibility first.
-Consult [Design Principles](./references/principles.md) for all 14 universal UI and visual hierarchy principles.
+Structure what matters above the fold, group related concepts by proximity rather than boxes, enforce one clear focal point per region, keep color meaningful, and design for accessibility first. Consult [Design Principles](./references/principles.md) for all 14 universal UI and visual hierarchy principles, and [Anti-Slop Guardrails](./references/anti-slop-guardrails.md) to eliminate generic AI defaults (blanket gradients/glass/glow, starter 4-KPI dashboard templates, decorative emoji/eyebrow pills/pulsing dots, dead controls, fabricated metrics, and endless idle loops) while preserving intentional brand character.
 
 ### Stage 2: Component Selection & Pattern Craft (20 Core UI Components)
 
@@ -115,4 +115,5 @@ This skill stays universal across frameworks and codebases. Always pair it clean
 - Do overlays never clip, respond in `< 400ms`, trap and restore focus cleanly, and degrade gracefully under `prefers-reduced-motion: reduce`?
 - Were *every* hidden and trigger-revealed panel (including mobile-only overflow menus, inactive tabs, inline expanders, URL/role-gated panels, and Depth >= 2 nested overlays) discovered, opened across desktop and mobile, hit-tested (`elementFromPoint`) against Top-Layer conflicts, tested in light/dark themes and every locale, and explicitly accounted for in the audit report?
 - Do **Skeleton screen**, **Empty state**, **Toast notification**, error, and extreme-data stress states preserve layout stability and look as crafted as the happy path?
+- Does the UI pass [Anti-Slop Guardrails](./references/anti-slop-guardrails.md) (token-driven restraint, honest workflow-first layout, working controls, no decorative emoji/pulsing dots/redundant pills, and real or honestly empty data)?
 - Is the creative voice distinct and intentional while upholding the ergonomic floor?
