@@ -23,6 +23,7 @@
 ## Engineering & Documentation Standards
 
 - **Efficiency:** Make the smallest correct change. Reuse existing modules, tokens, and data first.
+- **Live metrics:** Use system records for user-facing numbers and statuses. Label estimates and sampled figures, keep demo data in explicitly marked previews, and distinguish unavailable values from confirmed zeroes.
 - **Normalization:** Keep one source of truth per fact. Generate shared runtime/schema constants from a single spec; never hand-maintain parallel lists.
 - **Performance:** Reserve layout and media boxes for stable first paint, prefer server rendering over client work, and run browser checks in an isolated headless session.
 - **Clean code:** Name by purpose, keep one responsibility per function, remove dead paths, and avoid speculative abstraction.
