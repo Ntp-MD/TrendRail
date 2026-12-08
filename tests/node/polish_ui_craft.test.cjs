@@ -1,5 +1,6 @@
 // UI craft regression suite: Thai rhythm, shared surface padding, swap/toggle
-// affordances, floating disclosures, table overflow fades, and shell i18n wiring.
+// affordances, floating disclosures, table overflow fades, shell i18n wiring,
+// reduced-motion guards, mobile input ergonomics, and image alt text.
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -25,6 +26,86 @@ function ruleBody(source, selector) {
     if (selectors.includes(selector)) return match[2];
   }
   return null;
+}
+
+/** Return the contents of the first CSS block whose header matches `header`. */
+function cssBlock(source, header) {
+  const start = source.indexOf(header);
+  if (start < 0) return null;
+  const open = source.indexOf("{", start + header.length);
+  if (open < 0) return null;
+  let depth = 0;
+  for (let index = open; index < source.length; index += 1) {
+    if (source[index] === "{") depth += 1;
+    else if (source[index] === "}") {
+      depth -= 1;
+      if (depth === 0) return source.slice(open + 1, index);
+    }
+  }
+  return null;
+}
+
+/** Recursively collect files whose names end with `extension`. */
+function walkFiles(dir, extension) {
+  return fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const file = path.join(dir, entry.name);
+    if (entry.isDirectory()) return walkFiles(file, extension);
+    return entry.name.endsWith(extension) ? [file] : [];
+  });
+}
+
+const TSX_ROOTS = ["app", "components"].map((dir) => path.join(WEB, dir));
+
+function tsxFiles() {
+  return TSX_ROOTS.flatMap((root) => walkFiles(root, ".tsx")).map((file) => ({
+    file: path.relative(ROOT, file).replaceAll("\\", "/"),
+    source: fs.readFileSync(file, "utf8"),
+  }));
+}
+
+/** Return every opening JSX tag named `name`, including multiline props and nested braces. */
+function jsxTags(source, name) {
+  const tags = [];
+  for (const match of source.matchAll(new RegExp(`<${name}\\b`, "g"))) {
+    let depth = 0;
+    let quote = null;
+    for (let index = match.index + match[0].length; index < source.length; index += 1) {
+      const char = source[index];
+      if (quote) {
+        if (char === quote && source[index - 1] !== "\\") quote = null;
+      } else if (char === '"' || char === "'" || char === "`") {
+        quote = char;
+      } else if (char === "{") {
+        depth += 1;
+      } else if (char === "}") {
+        depth -= 1;
+      } else if (char === ">" && depth === 0) {
+        tags.push(source.slice(match.index, index + 1));
+        break;
+      }
+    }
+  }
+  return tags;
+}
+
+/** Return the text inside the braces starting at `open`, honoring nested braces and strings. */
+function bracedContent(source, open) {
+  let depth = 0;
+  let quote = null;
+  for (let index = open; index < source.length; index += 1) {
+    const char = source[index];
+    if (quote) {
+      if (char === quote && source[index - 1] !== "\\") quote = null;
+    } else if (char === '"' || char === "'" || char === "`") {
+      quote = char;
+    } else if (char === "{") {
+      depth += 1;
+    } else if (char === "}") {
+      depth -= 1;
+      if (depth === 0) return source.slice(open + 1, index);
+    }
+  }
+  return "";
 }
 
 test("Thai root raises tight line-height to 1.4", () => {
@@ -193,4 +274,71 @@ test("shell mounts TableScrollFade beside the toast host and localizes workspace
   assert.doesNotMatch(layout, /No workspace access/);
   assert.match(layout, /title=\{tr\(lang, "ไม่มีสิทธิ์เข้าถึงพื้นที่ทำงาน"\)\}/);
   assert.match(layout, /\{tr\(lang, "ไม่มีสิทธิ์เข้าถึงพื้นที่ทำงาน"\)\}/);
+});
+
+test("shared stylesheets define reduced-motion guards", () => {
+  for (const file of ["base.css", "component.css", "layout.css"]) {
+    const block = cssBlock(readCss(file), "@media (prefers-reduced-motion: reduce)");
+    assert.ok(block, `${file} must declare @media (prefers-reduced-motion: reduce)`);
+    assert.match(block, /animation(?:-duration)?\s*:/, `${file} must suppress animation`);
+    assert.match(block, /transition(?:-duration)?\s*:/, `${file} must suppress transitions`);
+  }
+});
+
+test("mobile inputs stay 16px and paste handlers never block pasting", () => {
+  const componentMobile = cssBlock(readCss("component.css"), "@media (max-width: 1023px)");
+  assert.ok(componentMobile, "component.css must keep its mobile breakpoint");
+  assert.match(
+    componentMobile,
+    /(?:input|select|textarea)[^{}]*\{[^}]*font-size:\s*16px/,
+    "component.css mobile text controls must keep font-size: 16px",
+  );
+
+  const layoutMobile = cssBlock(readCss("layout.css"), "@media (max-width: 1023px)");
+  assert.ok(layoutMobile, "layout.css must keep its mobile breakpoint");
+  assert.match(
+    layoutMobile,
+    /\.workspace-search input[^{}]*\{[^}]*font-size:\s*16px/,
+    "layout.css workspace search must keep font-size: 16px on mobile",
+  );
+
+  for (const { file, source } of tsxFiles()) {
+    for (const match of source.matchAll(/\bonPaste\s*=\s*\{/g)) {
+      const handler = bracedContent(source, match.index + match[0].length - 1);
+      assert.doesNotMatch(
+        handler,
+        /\bpreventDefault\s*\(/,
+        `${file} must not block pasting from an onPaste handler`,
+      );
+    }
+  }
+});
+
+test("scroll surfaces contain overscroll and metrics keep tabular numerals", () => {
+  for (const file of ["component.css", "layout.css", "scoped.css"]) {
+    assert.match(
+      readCss(file),
+      /overscroll-behavior(?:-(?:inline|block))?:\s*contain\b/,
+      `${file} must contain overscroll in its scroll surfaces`,
+    );
+  }
+
+  const component = readCss("component.css");
+  for (const selector of [".tnum", ".col-metric"]) {
+    const body = ruleBody(component, selector);
+    assert.ok(body, `component.css must define ${selector}`);
+    assert.match(
+      body,
+      /font-variant-numeric:\s*tabular-nums\b/,
+      `${selector} must keep tabular-nums metrics`,
+    );
+  }
+});
+
+test("every img element declares alt text", () => {
+  for (const { file, source } of tsxFiles()) {
+    for (const tag of jsxTags(source, "img")) {
+      assert.match(tag, /\salt\s*=/, `${file} must declare alt on <img>: ${tag.split("\n")[0]}`);
+    }
+  }
 });
