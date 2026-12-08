@@ -21,7 +21,7 @@ import { readBusinessProfileResult } from "@/lib/ai/store";
 import { isOwner } from "@/lib/auth/owner";
 import { getVerifiedUser } from "@/lib/auth/verified-user";
 import { listCompetitors } from "@/lib/data/competitors";
-import { getCounts } from "@/lib/data/counts";
+import { readCountsResult } from "@/lib/data/counts";
 import { deviceWaitReason, getQueueHealth, listRecentJobs, type RecentJob } from "@/lib/data/jobs";
 import { getSampleMetadata, listProfiles, sourceLabel } from "@/lib/data/live";
 import { tr, trTemplate } from "@/lib/i18n";
@@ -125,7 +125,7 @@ export default async function SettingsPage({
   // shared profiles reader and the narrow sample metadata instead of a full summary.
   const needsProfiles = isFallback || section === "profiles";
   const needsSources = isFallback || section === "data";
-  const [profiles, metadata, counts, verified, profileResult, brainQuota, competitors] =
+  const [profiles, metadata, countsResult, verified, profileResult, brainQuota, competitors] =
     await Promise.all([
       needsProfiles
         ? listProfiles().catch(() => [])
@@ -133,12 +133,14 @@ export default async function SettingsPage({
       needsSources
         ? getSampleMetadata()
         : Promise.resolve(null as Awaited<ReturnType<typeof getSampleMetadata>> | null),
-      isFallback || section === "data" ? getCounts() : Promise.resolve(null),
+      isFallback || section === "data" ? readCountsResult() : Promise.resolve(null),
       getVerifiedUser(),
       showsBusiness ? readBusinessProfileResult() : Promise.resolve(null),
       showsBrain ? readQuota().catch((): null => null) : Promise.resolve(null),
       showsBrain ? listCompetitors().catch(() => []) : Promise.resolve([]),
     ]);
+  // Only an ok read contributes numbers; otherwise the links keep the empty-value dash.
+  const counts = countsResult?.status === "ok" ? countsResult.value : null;
   const workspaceContext =
     showsWorkspace ||
     section === "data" ||

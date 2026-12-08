@@ -1,18 +1,20 @@
 import Link from "next/link";
 import { T } from "@/components/i18n/language-provider";
-import { getCounts } from "@/lib/data/counts";
+import { readCountsResult } from "@/lib/data/counts";
 import { tr } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n-server";
 
 export const dynamic = "force-dynamic";
 
 export default async function MonitorPage() {
-  const [lang, counts] = await Promise.all([getLang(), getCounts()]);
+  const [lang, countsResult] = await Promise.all([getLang(), readCountsResult()]);
+  // Only an ok read contributes numbers; otherwise the links keep the empty-value dash.
+  const counts = countsResult.status === "ok" ? countsResult.value : null;
   const destinations = [
-    { label: "รายการที่ใช้งานอยู่", value: counts.items, href: "/live/items" },
-    { label: "คลังเก็บ", value: counts.archive, href: "/live/archive" },
-    { label: "โฆษณา", value: counts.ads, href: "/live/ads" },
-    { label: "แหล่งข่าว", value: counts.sources, href: "/live/sources" },
+    { label: "รายการที่ใช้งานอยู่", value: counts?.items, href: "/live/items" },
+    { label: "คลังเก็บ", value: counts?.archive, href: "/live/archive" },
+    { label: "โฆษณา", value: counts?.ads, href: "/live/ads" },
+    { label: "แหล่งข่าว", value: counts?.sources, href: "/live/sources" },
   ];
   return (
     <section className="page active" id="page-monitor">
@@ -43,7 +45,7 @@ export default async function MonitorPage() {
               <li key={href}>
                 <Link href={href}>
                   <span>{tr(lang, label)}</span>
-                  <b>{value.toLocaleString(lang)}</b>
+                  <b>{value?.toLocaleString(lang) ?? "—"}</b>
                 </Link>
               </li>
             ))}
