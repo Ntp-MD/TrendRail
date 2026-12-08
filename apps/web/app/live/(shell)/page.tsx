@@ -292,7 +292,7 @@ export default async function OverviewPage({
     keyword?: string;
     profile?: string;
     days?: string;
-    platform?: string;
+    platform?: string | string[];
     error?: string;
     "get-started"?: string;
   }>;
@@ -300,7 +300,12 @@ export default async function OverviewPage({
   const sp = await searchParams;
   const writable = isWritable();
   const deviceAgentEnabled = isDeviceAgentEnabled();
-  const platform = sp.platform ?? "all";
+  const platformParam = Array.isArray(sp.platform) ? sp.platform[0] : sp.platform;
+  const platform = (typeof platformParam === "string" ? platformParam.trim() : "") || "all";
+  const platformKey = platform.toLowerCase();
+  // Keep the selected platform on keyword results; only the Google News aliases collapse.
+  const platformItemsSource =
+    platformKey === "all" ? "" : platformKey === "google_news" ? "gnews" : platformKey;
 
   // Wave 1: request- and workspace-level reads that do not depend on the scope.
   const [
@@ -729,7 +734,13 @@ export default async function OverviewPage({
       topTerms={data.topTerms}
       termMomentum={termMomentum}
       termsHref={termsHref}
-      itemTermHref={(word) => researchItemsHref(scope.params, { q: word })}
+      itemTermHref={(word) =>
+        researchItemsHref(scope.params, { q: word, source: platformItemsSource })
+      }
+      mediaItems={data.items}
+      platform={platform}
+      sampled={data.sampled}
+      sampleSize={data.sampleSize}
       lang={lang}
     />
   );

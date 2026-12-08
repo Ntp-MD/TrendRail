@@ -4,9 +4,18 @@ import type { ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
 import { type Summary, sourceLabel } from "@/lib/data/live";
 import type { TermMomentum } from "@/lib/data/overview-pulse-core";
+import { termCounts } from "@/lib/data/top-terms";
 import { type Lang, tr, trTemplate } from "@/lib/i18n";
+import { decodeHtmlText, isSafeQuickLinkUrl } from "@/lib/lead/contracts";
 import type { Item } from "@/lib/types";
 
+import {
+  RelatedMediaBars,
+  type RelatedMediaGroup,
+  type RelatedMediaGroupKey,
+  type RelatedMediaItem,
+  type RelatedMediaTerm,
+} from "./overview-related-media";
 import { SourceIcon } from "./source-icon";
 
 const STOPWORDS = new Set([
@@ -85,6 +94,144 @@ function isMeaningfulKeyword(word: string): boolean {
   if (/^\d+$/.test(cleaned)) return false;
   if (STOPWORDS.has(cleaned)) return false;
   return true;
+}
+
+const RELATED_MEDIA_GROUPS: RelatedMediaGroupKey[] = ["videos", "news", "ads"];
+
+const RELATED_MEDIA_SOURCE_GROUP = new Map<string, RelatedMediaGroupKey>([
+  ["youtube", "videos"],
+  ["gnews", "news"],
+  ["fbads", "ads"],
+  ["ttads", "ads"],
+]);
+
+/** Overview `platform` links name an indexed source; only the Google News aliases are interchangeable. */
+const RELATED_MEDIA_PLATFORM_SOURCES = new Map<string, string[]>([
+  ["youtube", ["youtube"]],
+  ["gnews", ["gnews"]],
+  ["google_news", ["gnews"]],
+  ["fbads", ["fbads"]],
+  ["ttads", ["ttads"]],
+]);
+
+function safeMediaUrl(raw: string | undefined | null): string | null {
+  if (!raw || !isSafeQuickLinkUrl(raw)) return null;
+  return raw.trim();
+}
+
+function mediaUrlKey(url: string): string {
+  const videoId = extractYoutubeId(url);
+  if (videoId) return `youtube:${videoId}`;
+  const parsed = new URL(url);
+  parsed.hash = "";
+  parsed.pathname = parsed.pathname.replace(/\/+$/, "");
+  return parsed.toString();
+}
+
+function youtubeThumbnail(item: Item, source: string): string | null {
+  if (source !== "youtube") return null;
+  const id = extractYoutubeId(item.url);
+  return id ? `https://i.ytimg.com/vi/${id}/mqdefault.jpg` : null;
+}
+
+function mediaMetric(item: Item): RelatedMediaItem["metric"] {
+  const value = item.views;
+  if (typeof value !== "number" || !Number.isFinite(value) || value < 0) return null;
+  if (item.metric === "views") return { kind: "views", value: Math.round(value) };
+  if (item.metric === "plays") return { kind: "plays", value: Math.round(value) };
+  if (item.metric === "likes") return { kind: "likes", value: Math.round(value) };
+  return null;
+}
+
+function buildRelatedMedia(
+  terms: string[],
+  items: Item[],
+  platform: string | undefined,
+): Record<string, RelatedMediaGroup[]> {
+  const platformKey = (platform ?? "").trim().toLowerCase();
+  const platformSources =
+    !platformKey || platformKey === "all"
+      ? null
+      : (RELATED_MEDIA_PLATFORM_SOURCES.get(platformKey) ?? []);
+  if (!terms.length || !items.length || (platformSources && platformSources.length === 0))
+    return {};
+
+  type Candidate = {
+    group: RelatedMediaGroupKey;
+    source: string;
+    url: string;
+    urlKey: string;
+    item: Item;
+    publishedAt: string;
+    sortMs: number;
+    tokens: Set<string>;
+  };
+
+  const candidates: Candidate[] = [];
+  for (const item of items) {
+    const rawSource = String(item.source ?? "").toLowerCase();
+    const source = rawSource === "google_news" ? "gnews" : rawSource;
+    const group = RELATED_MEDIA_SOURCE_GROUP.get(source);
+    if (!group) continue;
+    if (platformSources && !platformSources.includes(source)) continue;
+    const url = safeMediaUrl(item.url);
+    if (!url) continue;
+    const publishedMs = Date.parse(item.published);
+    const createdMs = Date.parse(item.created_at);
+    const sortMs = Number.isFinite(publishedMs) ? publishedMs : createdMs;
+    candidates.push({
+      group,
+      source,
+      url,
+      urlKey: mediaUrlKey(url),
+      item,
+      publishedAt: Number.isFinite(publishedMs) ? new Date(publishedMs).toISOString() : "",
+      sortMs: Number.isFinite(sortMs) ? sortMs : 0,
+      // Same title + body token rules as Top keywords; the body and collector keyword
+      // stay server-side and are never serialized to the client.
+      tokens: new Set(
+        termCounts([{ title: item.title, body: `${item.body ?? ""} ${item.keyword ?? ""}` }]).keys(),
+      ),
+    });
+  }
+  candidates.sort((a, b) => b.sortMs - a.sortMs);
+
+  const byTerm: Record<string, RelatedMediaGroup[]> = {};
+  for (const word of terms) {
+    const needle = word.trim().toLowerCase();
+    if (!needle) continue;
+    const buckets: Record<RelatedMediaGroupKey, RelatedMediaItem[]> = {
+      videos: [],
+      news: [],
+      ads: [],
+    };
+    const seen: Record<RelatedMediaGroupKey, Set<string>> = {
+      videos: new Set(),
+      news: new Set(),
+      ads: new Set(),
+    };
+    for (const candidate of candidates) {
+      if (buckets[candidate.group].length >= 5) continue;
+      if (!candidate.tokens.has(needle)) continue;
+      if (seen[candidate.group].has(candidate.urlKey)) continue;
+      seen[candidate.group].add(candidate.urlKey);
+      buckets[candidate.group].push({
+        url: candidate.url,
+        title: decodeHtmlText(candidate.item.title).trim() || sourceLabel(candidate.source),
+        publisher:
+          decodeHtmlText(candidate.item.author ?? "").trim() || sourceLabel(candidate.source),
+        publishedAt: candidate.publishedAt,
+        metric: mediaMetric(candidate.item),
+        thumbnail: youtubeThumbnail(candidate.item, candidate.source),
+        source: candidate.source,
+      });
+    }
+    byTerm[word] = RELATED_MEDIA_GROUPS.filter((key) => buckets[key].length > 0).map((key) => ({
+      key,
+      items: buckets[key],
+    }));
+  }
+  return byTerm;
 }
 
 export function extractYoutubeId(url: string): string | null {
@@ -302,12 +449,20 @@ export function BentoTrendingKeywords({
   termMomentum = {},
   termsHref,
   itemTermHref,
+  mediaItems = [],
+  platform,
+  sampled = false,
+  sampleSize = 0,
   lang,
 }: {
   topTerms: [string, number][];
   termMomentum?: Record<string, TermMomentum>;
   termsHref: string;
   itemTermHref: (word: string) => string;
+  mediaItems?: Item[];
+  platform?: string;
+  sampled?: boolean;
+  sampleSize?: number;
   lang: Lang;
 }) {
   const th = lang === "th";
@@ -317,7 +472,39 @@ export function BentoTrendingKeywords({
     filtered.reduce((sum, [, count]) => sum + count, 0),
   );
   const maxCount = Math.max(1, filtered[0]?.[1] ?? 1);
-  const topTerm = filtered[0];
+  const platformKey = (platform ?? "").trim().toLowerCase();
+  const related = buildRelatedMedia(
+    filtered.map(([word]) => word),
+    mediaItems,
+    platformKey,
+  );
+  const platformFiltered = Boolean(platformKey && platformKey !== "all");
+  const clientTerms: RelatedMediaTerm[] = filtered.map(([word, count], index) => {
+    const momentum = termMomentum[word.toLowerCase()];
+    const momentumText = momentum?.isNew
+      ? th
+        ? "ใหม่"
+        : "New"
+      : momentum && momentum.deltaPct !== null && momentum.deltaPct !== 0
+        ? `${momentum.deltaPct > 0 ? "+" : ""}${momentum.deltaPct}%`
+        : null;
+    const momentumTone =
+      momentum?.isNew || (momentum?.deltaPct ?? 0) > 0
+        ? "is-up"
+        : (momentum?.deltaPct ?? 0) < 0
+          ? "is-down"
+          : "";
+    return {
+      word,
+      href: itemTermHref(word),
+      share: Math.round((count / totalCount) * 100),
+      heightPct: Math.max(36, Math.round((count / maxCount) * 100)),
+      isTop: index === 0,
+      momentumText,
+      momentumTone,
+      groups: related[word] ?? [],
+    };
+  });
 
   return (
     <section
@@ -334,53 +521,13 @@ export function BentoTrendingKeywords({
       </div>
 
       {filtered.length > 0 ? (
-        <div className="bento-kw-bars">
-          {filtered.map(([word, count], index) => {
-            const share = Math.round((count / totalCount) * 100);
-            const heightPct = Math.max(36, Math.round((count / maxCount) * 100));
-            const isTop = index === 0;
-            const momentum = termMomentum[word.toLowerCase()];
-            const momentumText = momentum?.isNew
-              ? th
-                ? "ใหม่"
-                : "New"
-              : momentum && momentum.deltaPct !== null && momentum.deltaPct !== 0
-                ? `${momentum.deltaPct > 0 ? "+" : ""}${momentum.deltaPct}%`
-                : null;
-            const momentumTone =
-              momentum?.isNew || (momentum?.deltaPct ?? 0) > 0
-                ? "is-up"
-                : (momentum?.deltaPct ?? 0) < 0
-                  ? "is-down"
-                  : "";
-            return (
-              <Link
-                key={word}
-                prefetch={false}
-                href={itemTermHref(word)}
-                className={`bento-kw-col${isTop ? " is-top" : ""}`}
-                aria-label={trTemplate(lang, "ดูรายการที่มีคำว่า {word}", { word })}
-              >
-                <div className="bento-kw-bar" style={{ height: `${heightPct}%` }}>
-                  {isTop && topTerm ? (
-                    <span className="bento-kw-top-pill" title={topTerm[0]}>
-                      {topTerm[0]}
-                    </span>
-                  ) : null}
-                  <span className="bento-kw-pct">{share}%</span>
-                </div>
-                <span className="bento-kw-name" title={word}>
-                  {word}
-                </span>
-                {momentumText ? (
-                  <span className={`bento-kw-delta tabular-nums ${momentumTone}`}>
-                    {momentumText}
-                  </span>
-                ) : null}
-              </Link>
-            );
-          })}
-        </div>
+        <RelatedMediaBars
+          terms={clientTerms}
+          lang={lang}
+          sampled={sampled}
+          sampleSize={sampleSize}
+          platformFiltered={platformFiltered}
+        />
       ) : (
         <div className="bento-empty">
           <p>
