@@ -9,13 +9,19 @@
       "!apps/web/public/**",
       "!apps/web/next-env.d.ts",
       "!apps/web/app/icon.svg",
-      "!apps/worker/dist/**"
+      "!apps/worker/dist/**",
+      "!apps/web/.impeccable/**"
     ]
   },
   "formatter": {
     "indentStyle": "space",
     "indentWidth": 2,
     "lineWidth": 100
+  },
+  "css": {
+    "parser": {
+      "tailwindDirectives": true
+    }
   },
   "javascript": {
     "formatter": {

@@ -1,2 +1,4 @@
+* text=auto eol=lf
+
 # Git hooks must keep LF endings; Windows CRLF breaks sh.
 .githooks/* text eol=lf
