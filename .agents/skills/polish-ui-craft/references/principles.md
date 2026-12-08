@@ -69,7 +69,8 @@ Reference for [SKILL.md](../SKILL.md). Apply these 14 intent-based principles wh
 
 ## 12. Craft in the Details
 - **Align Optically:** Center glyphs, arrows, and caps visually with adjacent copy instead of trusting unadjusted bounding rectangles.
-- **Enforce Crisp Rendering:** Keep strokes harmonious, hairlines sharp on high-DPI and standard screens, and corner radii concentric across nested shells.
+- **Enforce Crisp Rendering:** Keep strokes harmonious, hairlines sharp on high-DPI and standard screens, and corner radii concentric across nested shells (`innerRadius = max(0, outerRadius - padding)`).
+- **Smooth Corner Continuity (G² Superellipses / Squircles):** Standard CSS `border-radius` joins a straight line directly to a circular arc, creating an abrupt curvature jump (`0` to `1/R`) that the eye and light reflections catch on prominent rounded cards, sheets, dialogs, and icons. Where soft rounding fits the brand direction, progressively enhance larger rounded surfaces (`>= 12px` radius) with CSS `corner-shape: squircle` while keeping `border-radius` as the universal fallback; skip superellipses on deliberate sharp, chamfered, or brutalist designs.
 - **Balance Typography:** Wrap headlines cleanly without lonely orphan words, handle multi-script diacritics without clipping, and clamp narrative blurbs smoothly.
 - **Complete All States & Extremes:** Verify every component across empty, single, dense, ultra-long-string, extreme-number, offline, and error paths.
 
