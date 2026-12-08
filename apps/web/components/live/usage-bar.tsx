@@ -1,7 +1,7 @@
 import type { WorkspaceUsage } from "@/lib/data/usage-format";
 import { formatBytes, usageShare } from "@/lib/data/usage-format";
-import { tr } from "@/lib/i18n";
 import type { Lang } from "@/lib/i18n";
+import { tr } from "@/lib/i18n";
 
 /**
  * Bar fill basis: owner cap when set, otherwise share of all app tables.

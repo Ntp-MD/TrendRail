@@ -1,11 +1,11 @@
 import "server-only";
 
-import { supabaseAdmin } from "@/lib/supabase/server";
 import {
   type AiQuotaBucket,
   DEFAULT_CHAT_MONTHLY_LIMIT,
   DEFAULT_CRON_MONTHLY_LIMIT,
 } from "@/lib/lead/contracts";
+import { supabaseAdmin } from "@/lib/supabase/server";
 import { activeWorkspaceId, requireActorId } from "@/lib/workspaces/scoped";
 
 /** Default monthly per-user free-trial LLM budget for Owner mode. */

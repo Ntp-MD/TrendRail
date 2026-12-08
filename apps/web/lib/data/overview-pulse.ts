@@ -84,9 +84,7 @@ export async function getWorldPulse(forceRefresh = false): Promise<WorldPulseSna
       .then((snapshot) => {
         // Cache for 15 minutes when at least one source succeeded; 2 minutes on full failure.
         const ttl =
-          snapshot.trends.length > 0 || snapshot.wiki.length > 0
-            ? WORLD_PULSE_TTL_MS
-            : 2 * 60_000;
+          snapshot.trends.length > 0 || snapshot.wiki.length > 0 ? WORLD_PULSE_TTL_MS : 2 * 60_000;
         cachedPulse = { expiresAt: Date.now() + ttl, snapshot };
         return snapshot;
       })

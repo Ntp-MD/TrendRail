@@ -46,41 +46,41 @@ export function ItemSelectionBar({
       </span>
       <div className="bulk-bar bulk-bar-live" ref={ref} hidden={!count}>
         <strong>{trTemplate(lang, "เลือก {count} รายการในหน้านี้", vars)}</strong>
-      <button type="button" className="btn btn-ghost" onClick={clear}>
-        {t("ล้างการเลือก")}
-      </button>
-      <SubmitButton
-        className="btn btn-ghost"
-        pendingTh="กำลังดำเนินการ…"
-        disabled={preview || !count}
-      >
-        {t("เก็บเข้าคลัง")}
-      </SubmitButton>
-      <ConfirmButton
-        formAction={remove}
-        className="btn btn-ghost"
-        disabled={!count}
-        previewOnly={preview}
-        title={trTemplate(lang, "ย้าย {count} รายการไปถังขยะ?", vars)}
-        message={t("กู้คืนรายการจากถังขยะได้ภายใน 7 วัน")}
-        confirmLabel={t("ย้ายไปถังขยะ")}
-      >
-        {t("ลบที่เลือก")}
-      </ConfirmButton>
-      <input
-        name="to_keyword"
-        placeholder={t("ย้ายไป keyword…")}
-        aria-label={t("ย้ายไป keyword…")}
-        disabled={preview}
-      />
-      <SubmitButton
-        className="btn btn-ghost"
-        pendingTh="กำลังย้าย…"
-        formAction={move}
-        disabled={preview || !count}
-      >
-        {t("ย้าย")}
-      </SubmitButton>
+        <button type="button" className="btn btn-ghost" onClick={clear}>
+          {t("ล้างการเลือก")}
+        </button>
+        <SubmitButton
+          className="btn btn-ghost"
+          pendingTh="กำลังดำเนินการ…"
+          disabled={preview || !count}
+        >
+          {t("เก็บเข้าคลัง")}
+        </SubmitButton>
+        <ConfirmButton
+          formAction={remove}
+          className="btn btn-ghost"
+          disabled={!count}
+          previewOnly={preview}
+          title={trTemplate(lang, "ย้าย {count} รายการไปถังขยะ?", vars)}
+          message={t("กู้คืนรายการจากถังขยะได้ภายใน 7 วัน")}
+          confirmLabel={t("ย้ายไปถังขยะ")}
+        >
+          {t("ลบที่เลือก")}
+        </ConfirmButton>
+        <input
+          name="to_keyword"
+          placeholder={t("ย้ายไป keyword…")}
+          aria-label={t("ย้ายไป keyword…")}
+          disabled={preview}
+        />
+        <SubmitButton
+          className="btn btn-ghost"
+          pendingTh="กำลังย้าย…"
+          formAction={move}
+          disabled={preview || !count}
+        >
+          {t("ย้าย")}
+        </SubmitButton>
       </div>
     </>
   );

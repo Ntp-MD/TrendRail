@@ -4,8 +4,8 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import { useT } from "@/components/i18n/language-provider";
 import {
-  type ActionOutcome,
   executeProcessAction,
+  type FormAction,
   ProcessDialog,
   type ProcessPhase,
 } from "./process-dialog";
@@ -33,7 +33,7 @@ export function ConfirmButton({
   previewOnly = false,
 }: {
   /** Server action for a `formAction` submit button (per-row delete inside a shared form). */
-  formAction?: (formData: FormData) => void | Promise<ActionOutcome>;
+  formAction?: FormAction;
   children: ReactNode;
   title: string;
   message?: string;

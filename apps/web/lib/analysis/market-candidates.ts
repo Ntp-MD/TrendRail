@@ -99,7 +99,6 @@ function evidencePhrases(value: string): string[] {
   );
 }
 
-
 /**
  * An 'and' starts a second sale only when the tail names a target buyer and a target area
  * that the head does not. head/tail are raw text, so normalize them with words() the same
@@ -108,7 +107,12 @@ function evidencePhrases(value: string): string[] {
  * and the area stays attached to the offer.
  */
 /** Service names that, when they head the clause after 'and', signal a second, different service. */
-const SERVICE_TERMS = new RegExp(" (?:" + "seo|ppc|sem|payroll|accounting|bookkeeping|hosting|consulting|branding|copywriting|translation|web design|web development|content marketing|email marketing|social media marketing|video production|photography|adwords|\u0e42\u0e06\u0e29\u0e13\u0e32|\u0e17\u0e33\u0e40\u0e27\u0e47\u0e1a|\u0e2d\u0e2d\u0e01\u0e41\u0e1a\u0e1a\u0e40\u0e27\u0e47\u0e1a|\u0e1a\u0e31\u0e0d\u0e0a\u0e35|\u0e23\u0e31\u0e1a\u0e17\u0e33\u0e1a\u0e31\u0e0d\u0e0a\u0e35|\u0e42\u0e2e\u0e2a\u0e15\u0e34\u0e49\u0e07|\u0e17\u0e35\u0e48\u0e1b\u0e23\u0e36\u0e01\u0e29\u0e32|\u0e01\u0e32\u0e23\u0e15\u0e25\u0e32\u0e14\u0e2d\u0e2d\u0e19\u0e44\u0e25\u0e19\u0e4c|\u0e04\u0e2d\u0e19\u0e40\u0e17\u0e19\u0e15\u0e4c" + ") ", "iu");
+const SERVICE_TERMS = new RegExp(
+  " (?:" +
+    "seo|ppc|sem|payroll|accounting|bookkeeping|hosting|consulting|branding|copywriting|translation|web design|web development|content marketing|email marketing|social media marketing|video production|photography|adwords|\u0e42\u0e06\u0e29\u0e13\u0e32|\u0e17\u0e33\u0e40\u0e27\u0e47\u0e1a|\u0e2d\u0e2d\u0e01\u0e41\u0e1a\u0e1a\u0e40\u0e27\u0e47\u0e1a|\u0e1a\u0e31\u0e0d\u0e0a\u0e35|\u0e23\u0e31\u0e1a\u0e17\u0e33\u0e1a\u0e31\u0e0d\u0e0a\u0e35|\u0e42\u0e2e\u0e2a\u0e15\u0e34\u0e49\u0e07|\u0e17\u0e35\u0e48\u0e1b\u0e23\u0e36\u0e01\u0e29\u0e32|\u0e01\u0e32\u0e23\u0e15\u0e25\u0e32\u0e14\u0e2d\u0e2d\u0e19\u0e44\u0e25\u0e19\u0e4c|\u0e04\u0e2d\u0e19\u0e40\u0e17\u0e19\u0e15\u0e4c" +
+    ") ",
+  "iu",
+);
 
 /**
  * An 'and' starts a second sale only when the tail leads with a different service from the
@@ -116,10 +120,10 @@ const SERVICE_TERMS = new RegExp(" (?:" + "seo|ppc|sem|payroll|accounting|bookke
  * buyer list of the same service ("campaign management and reporting", "SMEs and
  * e-commerce businesses") it stays whole so its buyer and area remain attached to the offer.
  */
-function splitsTwoOffers(head: string, tail: string, dimensions: string[][]): boolean {
+function splitsTwoOffers(tail: string, dimensions: string[][]): boolean {
   const tailTerms = ` ${words(tail)} `;
-  const headTerms = ` ${words(head)} `;
-  const tailOtherService = SERVICE_TERMS.test(tailTerms) && !dimensions[0].some((phrase) => tailTerms.includes(phrase));
+  const tailOtherService =
+    SERVICE_TERMS.test(tailTerms) && !dimensions[0].some((phrase) => tailTerms.includes(phrase));
   return tailOtherService;
 }
 
@@ -145,7 +149,8 @@ function offerMatch(finding: MarketSourcePage, dimensions: string[][]) {
   // Read the buyer and area from the selling clause that names the requested offer.
   // A later clause may be selling something different to those same buyers.
   function clauseSplit(text: string) {
-    const separator = /[,;]|\b(?:but|while|and)\b(?! medium (?:businesses|enterprises))|\u0e41\u0e15\u0e48|\u0e43\u0e19\u0e02\u0e13\u0e30\u0e17\u0e35\u0e48/iu;
+    const separator =
+      /[,;]|\b(?:but|while|and)\b(?! medium (?:businesses|enterprises))|\u0e41\u0e15\u0e48|\u0e43\u0e19\u0e02\u0e13\u0e30\u0e17\u0e35\u0e48/iu;
     const parts: string[] = [];
     let rest = text;
     let scanFrom = 0;
@@ -159,7 +164,7 @@ function offerMatch(finding: MarketSourcePage, dimensions: string[][]) {
       const head = rest.slice(0, at);
       const tail = rest.slice(at + found[0].length);
       const isAnd = found[0].trim().toLowerCase() === "and";
-      if (isAnd && !splitsTwoOffers(head, tail, dimensions)) {
+      if (isAnd && !splitsTwoOffers(tail, dimensions)) {
         scanFrom = at + found[0].length;
         continue;
       }

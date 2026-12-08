@@ -70,11 +70,41 @@ const SCHEDULE_SLOTS: Array<{
   labelTh: string;
   labelEn: string;
 }> = [
-  { hourUtc: 2, minuteUtc: 0, kind: "price_watch", labelTh: "รอบเช็กราคาคู่แข่ง", labelEn: "Competitor price check" },
-  { hourUtc: 4, minuteUtc: 0, kind: "price_watch", labelTh: "รอบตรวจราคาคู่แข่งซ้ำ", labelEn: "Price check retry" },
-  { hourUtc: 6, minuteUtc: 0, kind: "pulse", labelTh: "รอบดึงเทรนด์ฟรีกลางวัน", labelEn: "Midday free trend pulse" },
-  { hourUtc: 22, minuteUtc: 30, kind: "daily_monitor", labelTh: "รอบสแกนตลาดประจำวัน", labelEn: "Daily market scan" },
-  { hourUtc: 23, minuteUtc: 0, kind: "daily_brief", labelTh: "รอบสรุปข่าวประจำวัน", labelEn: "Daily brief" },
+  {
+    hourUtc: 2,
+    minuteUtc: 0,
+    kind: "price_watch",
+    labelTh: "รอบเช็กราคาคู่แข่ง",
+    labelEn: "Competitor price check",
+  },
+  {
+    hourUtc: 4,
+    minuteUtc: 0,
+    kind: "price_watch",
+    labelTh: "รอบตรวจราคาคู่แข่งซ้ำ",
+    labelEn: "Price check retry",
+  },
+  {
+    hourUtc: 6,
+    minuteUtc: 0,
+    kind: "pulse",
+    labelTh: "รอบดึงเทรนด์ฟรีกลางวัน",
+    labelEn: "Midday free trend pulse",
+  },
+  {
+    hourUtc: 22,
+    minuteUtc: 30,
+    kind: "daily_monitor",
+    labelTh: "รอบสแกนตลาดประจำวัน",
+    labelEn: "Daily market scan",
+  },
+  {
+    hourUtc: 23,
+    minuteUtc: 0,
+    kind: "daily_brief",
+    labelTh: "รอบสรุปข่าวประจำวัน",
+    labelEn: "Daily brief",
+  },
 ];
 
 export function computeNextScheduledScan(nowMs = Date.now()): NextScanInfo {

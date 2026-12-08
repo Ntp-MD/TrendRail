@@ -57,7 +57,12 @@ export function SubmitButton({
     >
       <span className="btn-submit-stack">
         <span className={busy ? "btn-submit-idle is-hidden" : "btn-submit-idle"}>{children}</span>
-        {busy ? <span className="btn-submit-busy"><Spinner />{t(pendingTh)}</span> : null}
+        {busy ? (
+          <span className="btn-submit-busy">
+            <Spinner />
+            {t(pendingTh)}
+          </span>
+        ) : null}
       </span>
     </button>
   );

@@ -227,7 +227,7 @@ export function sanitizePageContext(raw: unknown): RailPageContext | null {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
   const record = raw as Record<string, unknown>;
   const pathRaw = cleanPageField(record.path, 160);
-  if (!pathRaw || !pathRaw.startsWith("/")) return null;
+  if (!pathRaw?.startsWith("/")) return null;
   const itemRaw = cleanPageField(record.itemId, 64);
   const itemId = itemRaw && /^[A-Za-z0-9_-]{1,64}$/.test(itemRaw) ? itemRaw : undefined;
   const keyword = cleanPageField(record.keyword);

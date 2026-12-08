@@ -46,27 +46,18 @@ export default async function LiveLayout({ children }: { children: ReactNode }) 
   // phones and pushed the page down (layout shift), so the shell renders complete instead.
   // The verified user is the same per-request read used by workspace context and Settings.
   const countsPromise = getCounts().catch(() => ZERO_COUNTS);
-  const [
-    toast,
-    workspaceContext,
-    counts,
-    latestAt,
-    usage,
-    startProgress,
-    lang,
-    user,
-    cookieStore,
-  ] = await Promise.all([
-    readToast(),
-    getWorkspaceContext(),
-    countsPromise,
-    latestItemAt().catch(() => null),
-    getWorkspaceUsage().catch(() => null),
-    countsPromise.then((value) => getStartProgress(value.items > 0)),
-    getLang(),
-    variant === "prod" ? getVerifiedUser() : Promise.resolve(null),
-    cookies(),
-  ]);
+  const [toast, workspaceContext, counts, latestAt, usage, startProgress, lang, user, cookieStore] =
+    await Promise.all([
+      readToast(),
+      getWorkspaceContext(),
+      countsPromise,
+      latestItemAt().catch(() => null),
+      getWorkspaceUsage().catch(() => null),
+      countsPromise.then((value) => getStartProgress(value.items > 0)),
+      getLang(),
+      variant === "prod" ? getVerifiedUser() : Promise.resolve(null),
+      cookies(),
+    ]);
 
   let accountName = "";
   let accountEmail = "";
@@ -141,10 +132,7 @@ export default async function LiveLayout({ children }: { children: ReactNode }) 
               <WorkspaceSearch lang={lang} />
               {workspaceSwitcher ? <WorkspaceSwitcher {...workspaceSwitcher} /> : null}
               {workspaceContext.enabled && !workspaceContext.workspace ? (
-                <span
-                  className="workspace-status"
-                  title={tr(lang, "ไม่มีสิทธิ์เข้าถึงพื้นที่ทำงาน")}
-                >
+                <span className="workspace-status" title={tr(lang, "ไม่มีสิทธิ์เข้าถึงพื้นที่ทำงาน")}>
                   {tr(lang, "ไม่มีสิทธิ์เข้าถึงพื้นที่ทำงาน")}
                 </span>
               ) : null}

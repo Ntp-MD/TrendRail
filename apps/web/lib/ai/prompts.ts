@@ -6,18 +6,6 @@
  */
 
 import {
-  type AnalysisAssistDraft,
-  type AnalysisAssistInput,
-  type AnalysisAssistRow,
-  sanitizeAnalysisAssist,
-} from "@/lib/analysis/assist";
-import {
-  ANALYSIS_FORMAT,
-  ANALYSIS_VERSION,
-  type AnalysisDocument,
-  validateDocument,
-} from "@/lib/analysis/document";
-import {
   assertNoSecretsInPayload,
   type BusinessProfile,
   type CompetitorRecord,
@@ -33,6 +21,18 @@ import {
   type SwotInput,
   stripJsonFences,
 } from "@/lib/ai/contracts";
+import {
+  type AnalysisAssistDraft,
+  type AnalysisAssistInput,
+  type AnalysisAssistRow,
+  sanitizeAnalysisAssist,
+} from "@/lib/analysis/assist";
+import {
+  ANALYSIS_FORMAT,
+  ANALYSIS_VERSION,
+  type AnalysisDocument,
+  validateDocument,
+} from "@/lib/analysis/document";
 
 const MAX_ITEMS = 12;
 const MAX_TERMS = 12;
@@ -277,7 +277,10 @@ export function parseCopyPasteResult(
 ): CopyPasteParseResult {
   const t = (th: string, en: string) => (lang === "en" ? en : th);
   if (typeof raw !== "string" || !raw.trim()) {
-    return { ok: false, error: t("วางผลลัพธ์ JSON ก่อนตรวจสอบ", "Paste JSON output before previewing.") };
+    return {
+      ok: false,
+      error: t("วางผลลัพธ์ JSON ก่อนตรวจสอบ", "Paste JSON output before previewing."),
+    };
   }
   const cleaned = stripJsonFences(raw);
   let parsed: unknown;
@@ -292,7 +295,10 @@ export function parseCopyPasteResult(
   if (!assertNoSecretsInPayload(parsed).ok) {
     return {
       ok: false,
-      error: t("ไม่อนุญาตให้นำเข้าข้อมูลลับหรือ API key", "Secrets or API keys are not allowed in imports."),
+      error: t(
+        "ไม่อนุญาตให้นำเข้าข้อมูลลับหรือ API key",
+        "Secrets or API keys are not allowed in imports.",
+      ),
     };
   }
 
@@ -311,13 +317,20 @@ export function parseCopyPasteResult(
     if (errors.length) {
       return {
         ok: false,
-        error: t(`เอกสารการวิเคราะห์ไม่สมบูรณ์: ${errors[0]}`, `Invalid analysis document: ${errors[0]}`),
+        error: t(
+          `เอกสารการวิเคราะห์ไม่สมบูรณ์: ${errors[0]}`,
+          `Invalid analysis document: ${errors[0]}`,
+        ),
       };
     }
     const validDoc = doc as AnalysisDocument;
     return {
       ok: true,
-      rows: validDoc.rows.map((r) => ({ snapshotId: r.snapshotId, offer: r.offer, terms: r.terms })),
+      rows: validDoc.rows.map((r) => ({
+        snapshotId: r.snapshotId,
+        offer: r.offer,
+        terms: r.terms,
+      })),
       findings: validDoc.findings,
       coverageGaps: validDoc.gaps,
       warnings: [],

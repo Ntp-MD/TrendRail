@@ -6,8 +6,8 @@ import { CompetitorUrlPilot } from "@/components/live/competitor-url-pilot";
 import { ContextBar } from "@/components/live/context-bar";
 import { FetchStrip } from "@/components/live/fetch-strip";
 import { GetStartedCard } from "@/components/live/get-started";
-import { OverviewBento } from "@/components/live/overview-bento";
 import { MarketCheck } from "@/components/live/market-check";
+import { OverviewBento } from "@/components/live/overview-bento";
 import {
   BentoSignalsKpi,
   BentoTopVideos,
@@ -129,7 +129,10 @@ function sourceKeyFromLabel(label: string): string {
   return "gnews";
 }
 
-function buildDailySeries(items: Item[], lang: Lang): {
+function buildDailySeries(
+  items: Item[],
+  lang: Lang,
+): {
   activityDays: BentoDayBucket[];
   calendarData: { monthLabel: string; leadingBlanks: number; days: BentoCalendarDay[] };
   deltaPct: number | null;
@@ -533,7 +536,12 @@ export default async function OverviewPage({
   const rangeOptions: ScopeRangeOption[] = [
     { days: 7, label: tr(lang, "7 วัน"), href: rangeHref(7), active: days === 7 },
     { days: 30, label: tr(lang, "30 วัน"), href: rangeHref(30), active: days === 30 },
-    { days: 0, label: tr(lang, "ทั้งหมด"), href: rangeHref(0), active: !days || (days !== 7 && days !== 30) },
+    {
+      days: 0,
+      label: tr(lang, "ทั้งหมด"),
+      href: rangeHref(0),
+      active: !days || (days !== 7 && days !== 30),
+    },
   ];
 
   const workspaceDisplayName =
@@ -649,7 +657,9 @@ export default async function OverviewPage({
           canRun={canCollect}
           canDecide={canDecideMarket}
           scopeChanged={marketScopeChanged}
-          targetComplete={Boolean(competitorTarget(businessProfile, latestMarketBrief?.publicTopic))}
+          targetComplete={Boolean(
+            competitorTarget(businessProfile, latestMarketBrief?.publicTopic),
+          )}
           webEnabled={enabledMarketSources.has("gnews")}
           th={lang === "th"}
         />

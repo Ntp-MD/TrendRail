@@ -1,8 +1,8 @@
 "use client";
 
+import { ExternalLink, MessageSquare, MoreHorizontal, X } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { ExternalLink, MessageSquare, MoreHorizontal, X } from "lucide-react";
 
 import { BentoSignalSvg } from "@/components/live/charts";
 import { SourceIcon } from "@/components/live/source-icon";
@@ -14,12 +14,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableRow,
-} from "@/components/ui/table";
+import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { sourceLabel } from "@/lib/data/sources";
 import { formatDate } from "@/lib/format-date";
@@ -51,10 +46,7 @@ export function BentoSignalTile({
       })),
     [trend, series],
   );
-  const nonZeroCount = useMemo(
-    () => points.filter((pt) => pt.value > 0).length,
-    [points],
-  );
+  const nonZeroCount = useMemo(() => points.filter((pt) => pt.value > 0).length, [points]);
   const defaultIdx = useMemo(() => {
     let best = Math.max(0, points.length - 1);
     let bestVal = -1;
@@ -91,7 +83,10 @@ export function BentoSignalTile({
             }
           }}
         >
-          <TabsList className="bento-pill-tabs h-auto overflow-y-hidden p-1" aria-label={th ? "เลือกชุดสัญญาณ" : "Signal series"}>
+          <TabsList
+            className="bento-pill-tabs h-auto overflow-y-hidden p-1"
+            aria-label={th ? "เลือกชุดสัญญาณ" : "Signal series"}
+          >
             <TabsTrigger value="market" className="bento-pill-tab">
               {th ? "ตลาด" : "Market"}
             </TabsTrigger>
@@ -109,17 +104,11 @@ export function BentoSignalTile({
             activeIndex={clampedIndex}
             onSelectIndex={setActiveIndex}
             variant={series}
-            ariaLabel={
-              th ? "กราฟสัญญาณตลาดและคู่แข่ง" : "Market and competitor signal chart"
-            }
+            ariaLabel={th ? "กราฟสัญญาณตลาดและคู่แข่ง" : "Market and competitor signal chart"}
           />
           <div className="sr-only">
             {points.map((pt, idx) => (
-              <button
-                key={`${pt.label}-${idx}`}
-                type="button"
-                onClick={() => setActiveIndex(idx)}
-              >
+              <button key={pt.label} type="button" onClick={() => setActiveIndex(idx)}>
                 {`${pt.label}: ${pt.value}`}
               </button>
             ))}
@@ -176,13 +165,30 @@ export function BentoCalendarTile({
   lang: Lang;
 }) {
   const th = lang === "th";
-  const activeCount = useMemo(
-    () => days.filter((day) => day.count > 0).length,
-    [days],
-  );
+  const activeCount = useMemo(() => days.filter((day) => day.count > 0).length, [days]);
   const weekdays = th
-    ? ["จ", "อ", "พ", "พฤ", "ศ", "ส", "อา"]
-    : ["M", "T", "W", "T", "F", "S", "S"];
+    ? [
+        { key: "mon", label: "จ" },
+        { key: "tue", label: "อ" },
+        { key: "wed", label: "พ" },
+        { key: "thu", label: "พฤ" },
+        { key: "fri", label: "ศ" },
+        { key: "sat", label: "ส" },
+        { key: "sun", label: "อา" },
+      ]
+    : [
+        { key: "mon", label: "M" },
+        { key: "tue", label: "T" },
+        { key: "wed", label: "W" },
+        { key: "thu", label: "T" },
+        { key: "fri", label: "F" },
+        { key: "sat", label: "S" },
+        { key: "sun", label: "S" },
+      ];
+  const blankSlots = Array.from(
+    { length: leadingBlanks },
+    (_, slot) => `${monthLabel}-blank-${slot}`,
+  );
 
   return (
     <section
@@ -216,14 +222,14 @@ export function BentoCalendarTile({
         ) : null}
       </div>
 
-      <div className="bento-calendar-grid" role="grid" aria-label={monthLabel}>
-        {weekdays.map((dow, index) => (
-          <span key={`${dow}-${index}`} className="bento-cal-dow">
-            {dow}
+      <div className="bento-calendar-grid">
+        {weekdays.map((weekday) => (
+          <span key={weekday.key} className="bento-cal-dow">
+            {weekday.label}
           </span>
         ))}
-        {Array.from({ length: leadingBlanks }).map((_, idx) => (
-          <span key={`blank-${idx}`} className="bento-cal-day is-blank" aria-hidden="true" />
+        {blankSlots.map((slot) => (
+          <span key={slot} className="bento-cal-day is-blank" aria-hidden="true" />
         ))}
         {days.map((day) => {
           const hasData = day.count > 0;
@@ -233,7 +239,7 @@ export function BentoCalendarTile({
               <span
                 key={day.key}
                 className={`bento-cal-day${day.isToday ? " is-today" : ""}`}
-                aria-label={`${day.key}: 0`}
+                title={`${day.key}: 0`}
               >
                 {day.dayNumber}
               </span>
@@ -245,16 +251,8 @@ export function BentoCalendarTile({
               type="button"
               className={`bento-cal-day has-data${day.isToday ? " is-today" : ""}${isSelected ? " is-selected" : ""}`}
               aria-pressed={isSelected}
-              aria-label={
-                th
-                  ? `${day.key}: ${day.count} รายการ`
-                  : `${day.key}: ${day.count} items`
-              }
-              title={
-                th
-                  ? `${day.key}: ${day.count} รายการ`
-                  : `${day.key}: ${day.count} items`
-              }
+              aria-label={th ? `${day.key}: ${day.count} รายการ` : `${day.key}: ${day.count} items`}
+              title={th ? `${day.key}: ${day.count} รายการ` : `${day.key}: ${day.count} items`}
               onClick={() => onSelectDay(isSelected ? null : day.key)}
             >
               {day.dayNumber}
@@ -410,9 +408,7 @@ export function BentoNewsTableTile({
                       >
                         <span
                           className={`bento-dot ${
-                            row.category === "competitor"
-                              ? "bento-dot-orange"
-                              : "bento-dot-cobalt"
+                            row.category === "competitor" ? "bento-dot-orange" : "bento-dot-cobalt"
                           }`}
                           aria-hidden="true"
                         />

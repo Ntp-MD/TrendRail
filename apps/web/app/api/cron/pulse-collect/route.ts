@@ -58,10 +58,7 @@ export async function GET(request: Request): Promise<Response> {
     );
   }
 
-  const [trendsRes, wikiRes] = await Promise.all([
-    collectGoogleTrends("*"),
-    collectWikipedia("*"),
-  ]);
+  const [trendsRes, wikiRes] = await Promise.all([collectGoogleTrends("*"), collectWikipedia("*")]);
 
   let totalAdded = 0;
   let errorCount = trendsRes.errors.length + wikiRes.errors.length;

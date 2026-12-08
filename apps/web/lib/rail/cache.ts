@@ -217,7 +217,12 @@ export function matchStaticInquiry(
   }
   if (HOURS_RE.test(text)) return "hours_support";
   if (DATA_SOURCES_RE.test(text)) return "data_sources";
-  if (PRICING_ACCESS_RE.test(text) && (/trendrail|raily|เทรนด์เรล|เรลลี่/i.test(text) || /invite.only|สมัครสมาชิก|ลิงก์เชิญ|เชิญเข้าใช้|sign ?up|create an account/i.test(text))) return "pricing_access";
+  if (
+    PRICING_ACCESS_RE.test(text) &&
+    (/trendrail|raily|เทรนด์เรล|เรลลี่/i.test(text) ||
+      /invite.only|สมัครสมาชิก|ลิงก์เชิญ|เชิญเข้าใช้|sign ?up|create an account/i.test(text))
+  )
+    return "pricing_access";
   if (FAQ_RE.test(text)) return "faq";
   return null;
 }

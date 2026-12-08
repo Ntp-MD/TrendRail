@@ -370,9 +370,7 @@ export async function callServerSenseNovaStream(
           code: "network_error",
           model,
           message:
-            error instanceof Error
-              ? redactSecrets(error.message, keys)
-              : "sensenova stream error",
+            error instanceof Error ? redactSecrets(error.message, keys) : "sensenova stream error",
         };
         if (isTimeoutError(error) || options.signal?.aborted || !hasBackup) return lastFailure;
         continue;

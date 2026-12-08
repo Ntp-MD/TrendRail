@@ -165,13 +165,15 @@ export default async function LoginPage({
             <form action={uiPreview ? undefined : requestPasswordReset} className="login-form">
               <label>
                 <T th="อีเมล" />
-                <input name="email" type="email" autoComplete="email" disabled={uiPreview} required />
+                <input
+                  name="email"
+                  type="email"
+                  autoComplete="email"
+                  disabled={uiPreview}
+                  required
+                />
               </label>
-              <SubmitButton
-                className="btn btn-ghost"
-                pendingTh="กำลังส่งลิงก์…"
-                disabled={uiPreview}
-              >
+              <SubmitButton className="btn btn-ghost" pendingTh="กำลังส่งลิงก์…" disabled={uiPreview}>
                 <T th="ส่งลิงก์รีเซ็ตรหัสผ่าน" />
               </SubmitButton>
             </form>

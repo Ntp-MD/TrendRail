@@ -339,8 +339,9 @@ export async function collectGoogleTrends(q: string): Promise<CollectResult> {
     const pub = (block.match(/<pubDate>([\s\S]*?)<\/pubDate>/i)?.[1] ?? "").trim();
     const published = pub && !Number.isNaN(Date.parse(pub)) ? new Date(pub).toISOString() : "";
     const traffic = decodeXml(
-      block.match(/<(?:[a-z0-9_-]+:)?approx_traffic>([\s\S]*?)<\/(?:[a-z0-9_-]+:)?approx_traffic>/i)?.[1] ??
-        "",
+      block.match(
+        /<(?:[a-z0-9_-]+:)?approx_traffic>([\s\S]*?)<\/(?:[a-z0-9_-]+:)?approx_traffic>/i,
+      )?.[1] ?? "",
     ).trim();
     const params = new URLSearchParams({ geo: "TH", q: title });
     items.push({
@@ -384,7 +385,9 @@ export async function collectWikipedia(q: string): Promise<CollectResult> {
   } catch (error) {
     return { items: [], errors: [`wikipedia: ${error instanceof Error ? error.message : error}`] };
   }
-  let payload: { items?: Array<{ articles?: Array<{ article?: unknown; views?: unknown; rank?: unknown }> }> };
+  let payload: {
+    items?: Array<{ articles?: Array<{ article?: unknown; views?: unknown; rank?: unknown }> }>;
+  };
   try {
     payload = JSON.parse(raw);
   } catch {
@@ -398,7 +401,12 @@ export async function collectWikipedia(q: string): Promise<CollectResult> {
   const items: CollectedItem[] = [];
   for (const article of articles) {
     const slug = typeof article?.article === "string" ? article.article : "";
-    if (!slug || WIKI_SKIP_SLUGS.has(slug) || slug.startsWith("พิเศษ:") || slug.startsWith("Special:")) {
+    if (
+      !slug ||
+      WIKI_SKIP_SLUGS.has(slug) ||
+      slug.startsWith("พิเศษ:") ||
+      slug.startsWith("Special:")
+    ) {
       continue;
     }
     const title = slug.replace(/_/g, " ").trim();

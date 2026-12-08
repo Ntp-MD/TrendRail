@@ -5,8 +5,8 @@ import { useFormStatus } from "react-dom";
 
 import { useT } from "@/components/i18n/language-provider";
 import {
-  type ActionOutcome,
   executeProcessAction,
+  type FormAction,
   ProcessDialog,
   type ProcessPhase,
 } from "./process-dialog";
@@ -47,7 +47,7 @@ export function ConfirmForm({
   className,
   hidden = false,
 }: {
-  action: (formData: FormData) => void | Promise<ActionOutcome>;
+  action: FormAction;
   children: ReactNode;
   title: string;
   message?: string;

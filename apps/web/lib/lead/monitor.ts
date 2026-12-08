@@ -508,8 +508,7 @@ export async function synthesizeBriefSnapshot(input: {
             if (!title) throw new Error("Missing task title");
             return {
               title,
-              rationale:
-                typeof t.rationale === "string" ? cleanTruncate(t.rationale, 500) : "",
+              rationale: typeof t.rationale === "string" ? cleanTruncate(t.rationale, 500) : "",
               priority: (["high", "medium", "low"].includes(String(t.priority))
                 ? String(t.priority)
                 : "medium") as TodoPriority,

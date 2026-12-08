@@ -16,7 +16,9 @@ type KnowledgeRow = {
   metadata?: unknown;
 };
 
-type RpcResult = { ok: true; evidence: RailEvidence[] } | { ok: false; code: "unauthorized" | "unavailable" | "invalid" };
+type RpcResult =
+  | { ok: true; evidence: RailEvidence[] }
+  | { ok: false; code: "unauthorized" | "unavailable" | "invalid" };
 
 const KINDS = new Set<RailEvidenceKind>(["product", "workspace", "web", "memory"]);
 
@@ -88,7 +90,9 @@ export async function searchRailWorkspaceKnowledge(input: {
     if (input.signal) request = request.abortSignal(input.signal);
     const { data, error } = await request;
     if (error) return failure(error);
-    const evidence = (Array.isArray(data) ? data : []).map(mapRow).filter((row): row is RailEvidence => row !== null);
+    const evidence = (Array.isArray(data) ? data : [])
+      .map(mapRow)
+      .filter((row): row is RailEvidence => row !== null);
     return { ok: true, evidence };
   } catch {
     return { ok: false, code: "unavailable" };

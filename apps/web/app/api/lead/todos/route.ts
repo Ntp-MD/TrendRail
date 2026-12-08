@@ -45,10 +45,7 @@ export async function GET(): Promise<Response> {
       { status: 403, headers: NO_STORE },
     );
   }
-  return NextResponse.json(
-    { ok: true, todos: await listWorkspaceTodos() },
-    { headers: NO_STORE },
-  );
+  return NextResponse.json({ ok: true, todos: await listWorkspaceTodos() }, { headers: NO_STORE });
 }
 
 export async function POST(request: Request): Promise<Response> {
@@ -127,8 +124,7 @@ export async function PATCH(request: Request): Promise<Response> {
       { status: 400, headers: NO_STORE },
     );
   }
-  const feedbackNote =
-    typeof body.feedbackNote === "string" ? body.feedbackNote.trim() : undefined;
+  const feedbackNote = typeof body.feedbackNote === "string" ? body.feedbackNote.trim() : undefined;
   if (feedbackNote !== undefined && feedbackNote.length > 500) {
     return NextResponse.json(
       { ok: false, code: "invalid_feedback_note" },

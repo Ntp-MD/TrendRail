@@ -23,7 +23,7 @@ export function RailMemorySettings({
   preview: boolean;
   lang: "th" | "en";
   onEnabledChange: (form: FormData) => void | Promise<void>;
-  onClear: () => void | Promise<void>;
+  onClear: () => Promise<void>;
 }) {
   const text = (th: string, en: string) => (lang === "th" ? th : en);
   if (!canManage && !preview) return null;

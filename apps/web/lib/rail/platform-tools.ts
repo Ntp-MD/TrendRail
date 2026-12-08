@@ -16,7 +16,7 @@ import {
   saveCompetitorUrlTarget,
   setCompetitorUrlDailyCheck,
 } from "@/lib/data/competitor-url-pilot";
-import { addCompetitor, listCompetitors } from "@/lib/data/competitors";
+import { addCompetitor } from "@/lib/data/competitors";
 import { queryItems } from "@/lib/data/items-query";
 import { getWorldPulse } from "@/lib/data/overview-pulse";
 import { topTerms } from "@/lib/data/top-terms";
@@ -384,11 +384,7 @@ registerPlatformTool({
         ? args.kind
         : undefined;
     if (!text) {
-      return makeFailureRun(
-        this,
-        "กรุณาระบุความจำที่ต้องการให้จำ",
-        "Memory text is required.",
-      );
+      return makeFailureRun(this, "กรุณาระบุความจำที่ต้องการให้จำ", "Memory text is required.");
     }
     try {
       const brain = await saveJarvisMemory({
@@ -438,8 +434,7 @@ registerPlatformTool({
   titleEn: "Save owner playbook",
   description:
     "Save or update a reusable Raily Playbook with a title, trigger keywords, and step-by-step instructions the owner teaches.",
-  parametersSpec:
-    '{"title":"string","triggerKeywords":["string"],"instructions":"string"}',
+  parametersSpec: '{"title":"string","triggerKeywords":["string"],"instructions":"string"}',
   requiresWrite: true,
   async execute(args) {
     const title = cleanText(args.title, 120);
@@ -860,9 +855,7 @@ registerPlatformTool({
         const price = check?.observation?.value ?? null;
         if (check && price !== null) {
           armed = Boolean(
-            await setCompetitorUrlDailyCheck(ctx.workspaceId, target.id, true).catch(
-              () => null,
-            ),
+            await setCompetitorUrlDailyCheck(ctx.workspaceId, target.id, true).catch(() => null),
           );
         }
         return {

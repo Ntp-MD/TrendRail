@@ -1,6 +1,5 @@
 "use client";
 
-import { type ReactNode, useEffect, useState } from "react";
 import {
   Check,
   ExternalLink,
@@ -9,6 +8,7 @@ import {
   RotateCcw,
   SkipForward,
 } from "lucide-react";
+import { type ReactNode, useEffect, useState } from "react";
 
 import {
   BentoCollectionActivity,
@@ -45,19 +45,10 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import type { WorldPulseSnapshot } from "@/lib/data/overview-pulse-core";
 import type { Lang } from "@/lib/i18n";
-import {
-  decodeHtmlText,
-  isSafeQuickLinkUrl,
-  type TodoPriority,
-} from "@/lib/lead/contracts";
+import { decodeHtmlText, isSafeQuickLinkUrl, type TodoPriority } from "@/lib/lead/contracts";
 import type { ProactiveTrigger } from "@/lib/rail/jarvis-brain-core";
 
 const HORIZON_COPY: Record<
@@ -122,8 +113,7 @@ function BentoTaskCheckbox({
   return (
     <button
       type="button"
-      role="checkbox"
-      aria-checked={checked}
+      aria-pressed={checked}
       aria-label={label}
       disabled={disabled}
       onClick={() => onToggle(!checked)}
@@ -172,7 +162,13 @@ function BentoTasksCard({
         </div>
 
         <div className="bento-ring-wrap" aria-hidden="true">
-          <svg className="bento-ring-svg" viewBox="0 0 40 40" width="40" height="40">
+          <svg
+            className="bento-ring-svg"
+            viewBox="0 0 40 40"
+            width="40"
+            height="40"
+            aria-hidden="true"
+          >
             <circle className="bento-ring-track" cx="20" cy="20" r={ringR} />
             <circle
               className="bento-ring-progress"
@@ -260,9 +256,7 @@ function BentoTasksCard({
                         ) : (
                           <Check className="size-3.5" aria-hidden="true" />
                         )}
-                        <span>
-                          {isDone ? (th ? "ทำต่อ" : "Reopen") : th ? "เสร็จแล้ว" : "Done"}
-                        </span>
+                        <span>{isDone ? (th ? "ทำต่อ" : "Reopen") : th ? "เสร็จแล้ว" : "Done"}</span>
                       </DropdownMenuItem>
                       {!isDismissed ? (
                         <DropdownMenuItem onClick={() => void toggleTodo(todo.id, "dismissed")}>
@@ -365,9 +359,7 @@ function BentoTasksCard({
                               />
                               <div className="flex flex-col gap-1">
                                 <div className="flex flex-wrap items-center gap-1.5">
-                                  <span className={pBadge.pill}>
-                                    {th ? pBadge.th : pBadge.en}
-                                  </span>
+                                  <span className={pBadge.pill}>{th ? pBadge.th : pBadge.en}</span>
                                   <strong className="text-sm">{decodeHtmlText(todo.title)}</strong>
                                 </div>
                                 {todo.rationale ? (
@@ -431,10 +423,7 @@ function BentoTasksCard({
   );
 }
 
-export type OverviewBentoProps = Omit<
-  LeadStudioProps,
-  "renderTasksTile" | "renderLowerTiles"
-> & {
+export type OverviewBentoProps = Omit<LeadStudioProps, "renderTasksTile" | "renderLowerTiles"> & {
   activityDays: BentoDayBucket[];
   calendarData: {
     monthLabel: string;

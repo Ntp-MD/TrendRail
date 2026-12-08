@@ -20,7 +20,9 @@ export type SetupRequestView = {
 export function requireEncryptionSecret(): string {
   const secret = process.env.INTEGRATION_KEY_SECRET?.trim();
   if (!secret) {
-    throw new Error("INTEGRATION_KEY_SECRET is missing or empty; cannot encrypt integration credentials.");
+    throw new Error(
+      "INTEGRATION_KEY_SECRET is missing or empty; cannot encrypt integration credentials.",
+    );
   }
   return secret;
 }

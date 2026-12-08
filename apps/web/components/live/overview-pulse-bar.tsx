@@ -1,9 +1,9 @@
 "use client";
 
+import { Activity, Clock, Radio, RefreshCw, Tag } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Activity, Clock, Radio, RefreshCw, Tag } from "lucide-react";
 
 import {
   formatCountdown,
@@ -103,7 +103,8 @@ export function OverviewPulseBar({
         setMinutesLeft(data.nextScan.minutesUntil);
       }
 
-      const incomingTotal = typeof data.totalItems === "number" ? data.totalItems : baselineTotalRef.current;
+      const incomingTotal =
+        typeof data.totalItems === "number" ? data.totalItems : baselineTotalRef.current;
       const delta = Math.max(0, incomingTotal - baselineTotalRef.current);
       const prevMs = baselineLatestRef.current ? Date.parse(baselineLatestRef.current) : 0;
       const nextMs = data.latestAt ? Date.parse(data.latestAt) : 0;
@@ -171,10 +172,7 @@ export function OverviewPulseBar({
           </span>
         )}
 
-        <span
-          className="bento-pulse-chip"
-          title={th ? nextScan.labelTh : nextScan.labelEn}
-        >
+        <span className="bento-pulse-chip" title={th ? nextScan.labelTh : nextScan.labelEn}>
           <Clock className="size-3.5 shrink-0" aria-hidden="true" />
           <span className="tabular-nums">
             {th ? `รอบถัดไปใน ${countdownText}` : `Next scan in ${countdownText}`}
@@ -184,9 +182,7 @@ export function OverviewPulseBar({
         <Link href={recentItemsHref} className="bento-pulse-chip is-link">
           <Activity className="size-3.5 shrink-0" aria-hidden="true" />
           <span className="tabular-nums">
-            {th
-              ? `24 ชม.: +${initialNewItems24h} สัญญาณ`
-              : `24h: +${initialNewItems24h} signals`}
+            {th ? `24 ชม.: +${initialNewItems24h} สัญญาณ` : `24h: +${initialNewItems24h} signals`}
           </span>
         </Link>
 

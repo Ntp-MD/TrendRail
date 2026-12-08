@@ -44,8 +44,7 @@ function isSafePublicText(value: string): boolean {
   return !PRIVATE_BUSINESS_TERM_RE.test(trimmed);
 }
 
-const RESIDUAL_HTML_TAG_RE =
-  /<\/?(?:br|b|strong|i|em|u|p|div|span|ul|ol|li|h[1-6])\b[^>]*>/gi;
+const RESIDUAL_HTML_TAG_RE = /<\/?(?:br|b|strong|i|em|u|p|div|span|ul|ol|li|h[1-6])\b[^>]*>/gi;
 const HTML_ENTITY_RE = /&(?:nbsp|amp|lt|gt|quot|apos|#39|#\d{1,7}|#x[0-9a-f]{1,6});/gi;
 
 function decodeHtmlEntity(entity: string): string {

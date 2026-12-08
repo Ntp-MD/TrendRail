@@ -202,7 +202,11 @@ export function MarketCheck({
             "Use details you are comfortable sending to public search sources.",
           )}
         </p>
-        <button className="btn btn-primary" type="submit" disabled={pending || !requestKey || running}>
+        <button
+          className="btn btn-primary"
+          type="submit"
+          disabled={pending || !requestKey || running}
+        >
           {pending
             ? label("กำลังตรวจสอบ", "Checking…")
             : running

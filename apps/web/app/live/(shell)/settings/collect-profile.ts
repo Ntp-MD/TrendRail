@@ -52,7 +52,8 @@ export async function collectProfile(id: string, keyword: string): Promise<Profi
   const enabled = new Set(settings.filter((row) => row.enabled).map((row) => row.sourceId));
   const wildcard = keyword.trim() === "*";
   const selected = supported.filter(
-    (source) => requested.includes(source) && enabled.has(source) && (!wildcard || ranked.has(source)),
+    (source) =>
+      requested.includes(source) && enabled.has(source) && (!wildcard || ranked.has(source)),
   );
   const result: ProfileCollection = {
     added: 0,

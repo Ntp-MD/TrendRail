@@ -67,7 +67,7 @@ const HEADER = [
 export function csvCell(value: unknown): string {
   const text = String(value ?? "").replace(/\r\n|\r|\n/g, " ");
   // Keep spreadsheet apps from evaluating text as a formula.
-  const safe = /^[\s\u0000-\u001f]*[=+\-@|]/.test(text) ? `'${text}` : text;
+  const safe = /^[\s\p{Cc}]*[=+\-@|]/u.test(text) ? `'${text}` : text;
   return `"${safe.replace(/"/g, '""')}"`;
 }
 
@@ -232,7 +232,17 @@ export async function collectAnalysisRows(
 }
 
 export function itemRowsCsv(items: readonly Item[]): string {
-  const columns = ["keyword", "source", "title", "author", "url", "score", "metric", "published", "created_at"] as const;
-  const rows = items.map(item => columns.map(column => csvCell(item[column])).join(","));
+  const columns = [
+    "keyword",
+    "source",
+    "title",
+    "author",
+    "url",
+    "score",
+    "metric",
+    "published",
+    "created_at",
+  ] as const;
+  const rows = items.map((item) => columns.map((column) => csvCell(item[column])).join(","));
   return `\uFEFF${[columns.join(","), ...rows].join("\r\n")}`;
 }

@@ -233,9 +233,7 @@ export default async function PrivacyPage() {
                     <td>
                       <code>trendrail-lang</code>
                     </td>
-                    <td>
-                      {t("จดจำภาษาที่คุณเลือก", "Remembers your selected language")}
-                    </td>
+                    <td>{t("จดจำภาษาที่คุณเลือก", "Remembers your selected language")}</td>
                     <td>{t("จำเป็น", "Essential")}</td>
                     <td>{t("จนกว่าจะเปลี่ยนภาษาหรือถูกล้าง", "Until changed or deleted")}</td>
                   </tr>
@@ -243,9 +241,7 @@ export default async function PrivacyPage() {
                     <td>
                       <code>trendrail-theme</code>
                     </td>
-                    <td>
-                      {t("จดจำธีมที่คุณเลือก", "Remembers your selected theme")}
-                    </td>
+                    <td>{t("จดจำธีมที่คุณเลือก", "Remembers your selected theme")}</td>
                     <td>{t("จำเป็น", "Essential")}</td>
                     <td>{t("จนกว่าจะเปลี่ยนธีมหรือถูกล้าง", "Until changed or deleted")}</td>
                   </tr>
@@ -253,9 +249,7 @@ export default async function PrivacyPage() {
                     <td>
                       <code>trendrail-workspace</code>
                     </td>
-                    <td>
-                      {t("จดจำพื้นที่ทำงานที่คุณเลือก", "Remembers your selected workspace")}
-                    </td>
+                    <td>{t("จดจำพื้นที่ทำงานที่คุณเลือก", "Remembers your selected workspace")}</td>
                     <td>{t("จำเป็น", "Essential")}</td>
                     <td>{t("จนกว่าจะเปลี่ยนพื้นที่ทำงานหรือถูกล้าง", "Until changed or deleted")}</td>
                   </tr>

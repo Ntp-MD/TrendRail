@@ -1,7 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
 import Link from "next/link";
+import { useMemo, useState } from "react";
 
 import {
   Select,
@@ -58,10 +58,7 @@ export function BentoCollectionActivity({
     return null;
   }, [visibleDays, maxCount]);
 
-  const total = useMemo(
-    () => visibleDays.reduce((sum, day) => sum + day.count, 0),
-    [visibleDays],
-  );
+  const total = useMemo(() => visibleDays.reduce((sum, day) => sum + day.count, 0), [visibleDays]);
 
   const number = new Intl.NumberFormat(lang);
 
@@ -92,9 +89,7 @@ export function BentoCollectionActivity({
             className="rounded-full border-[var(--bento-subtle-strong)] bg-[var(--bento-subtle)] text-xs text-[var(--bento-ink)]"
             aria-label={th ? "ช่วงวันกิจกรรม" : "Activity window"}
           >
-            <SelectValue>
-              {th ? `${period} วัน` : `${period} days`}
-            </SelectValue>
+            <SelectValue>{th ? `${period} วัน` : `${period} days`}</SelectValue>
           </SelectTrigger>
           <SelectContent align="end">
             <SelectItem value="7">{th ? "7 วัน" : "7 days"}</SelectItem>
@@ -105,20 +100,14 @@ export function BentoCollectionActivity({
       </div>
 
       {visibleDays.length > 0 && maxCount > 0 ? (
-        <div
-          className="bento-capsule-chart"
-          role="group"
-          aria-label={tr(lang, "กิจกรรมการเก็บข้อมูล")}
-        >
+        <fieldset className="bento-capsule-chart" aria-label={tr(lang, "กิจกรรมการเก็บข้อมูล")}>
           {visibleDays.map((day) => {
             const isPeak = day.key === peakDayKey;
             const isEmpty = day.count === 0;
             const isSelected = selectedDay === day.key;
             const showPill =
               !isEmpty &&
-              (hoveredKey === day.key ||
-                isSelected ||
-                (!hoveredKey && !selectedDay && isPeak));
+              (hoveredKey === day.key || isSelected || (!hoveredKey && !selectedDay && isPeak));
             const heightPct = isEmpty
               ? 36
               : Math.max(24, Math.round((day.count / Math.max(1, maxCount)) * 100));
@@ -146,9 +135,7 @@ export function BentoCollectionActivity({
                       onClick={() => onSelectDay(isSelected ? null : day.key)}
                     >
                       {showPill ? (
-                        <span className="bento-value-pill">
-                          {number.format(day.count)}
-                        </span>
+                        <span className="bento-value-pill">{number.format(day.count)}</span>
                       ) : null}
                     </button>
                   )}
@@ -157,13 +144,11 @@ export function BentoCollectionActivity({
               </div>
             );
           })}
-        </div>
+        </fieldset>
       ) : (
         <div className="bento-empty">
           <p>
-            {th
-              ? "ยังไม่มีข้อมูลรายวันที่เก็บในช่วงนี้"
-              : "No dated collection activity in this window yet."}
+            {th ? "ยังไม่มีข้อมูลรายวันที่เก็บในช่วงนี้" : "No dated collection activity in this window yet."}
           </p>
         </div>
       )}

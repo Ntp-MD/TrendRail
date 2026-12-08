@@ -143,12 +143,7 @@ export function BentoSignalsKpi({
     sources.reduce((sum, [, count]) => sum + count, 0),
   );
   const segColors = ["bento-seg-0", "bento-seg-1", "bento-seg-2", "bento-seg-3"];
-  const dotColors = [
-    "bento-dot-cobalt",
-    "bento-dot-orange",
-    "bento-dot-ink",
-    "bento-dot-muted",
-  ];
+  const dotColors = ["bento-dot-cobalt", "bento-dot-orange", "bento-dot-ink", "bento-dot-muted"];
 
   return (
     <section
@@ -193,11 +188,7 @@ export function BentoSignalsKpi({
 
         {sources.length > 0 ? (
           <div className="flex flex-col gap-2">
-            <div
-              className="bento-seg-bar"
-              role="img"
-              aria-label={tr(lang, "สัดส่วนตามแหล่งข่าว")}
-            >
+            <div className="bento-seg-bar" role="img" aria-label={tr(lang, "สัดส่วนตามแหล่งข่าว")}>
               {sources.slice(0, 4).map(([source, count], index) => {
                 const pct = Math.max(6, Math.round((count / totalSourcesCount) * 100));
                 return (
@@ -321,10 +312,7 @@ export function BentoTrendingKeywords({
                 className={`bento-kw-col${isTop ? " is-top" : ""}`}
                 aria-label={trTemplate(lang, "ดูรายการที่มีคำว่า {word}", { word })}
               >
-                <div
-                  className="bento-kw-bar"
-                  style={{ height: `${heightPct}%` }}
-                >
+                <div className="bento-kw-bar" style={{ height: `${heightPct}%` }}>
                   {isTop && topTerm ? (
                     <span className="bento-kw-top-pill" title={topTerm[0]}>
                       {topTerm[0]}
@@ -347,9 +335,7 @@ export function BentoTrendingKeywords({
       ) : (
         <div className="bento-empty">
           <p>
-            {th
-              ? "ยังไม่มีคำยอดนิยมที่ผ่านการกรองในขอบเขตนี้"
-              : "No trending keywords in this scope yet."}
+            {th ? "ยังไม่มีคำยอดนิยมที่ผ่านการกรองในขอบเขตนี้" : "No trending keywords in this scope yet."}
           </p>
         </div>
       )}
@@ -357,13 +343,7 @@ export function BentoTrendingKeywords({
   );
 }
 
-export function BentoTopVideos({
-  items,
-  lang,
-}: {
-  items: Item[];
-  lang: Lang;
-}) {
+export function BentoTopVideos({ items, lang }: { items: Item[]; lang: Lang }) {
   const th = lang === "th";
   const compact = new Intl.NumberFormat(lang, {
     notation: "compact",
@@ -392,10 +372,7 @@ export function BentoTopVideos({
   if (topVideos.length === 0) return null;
 
   return (
-    <section
-      className="bento-tile bento-span-12 bento-tile-i"
-      aria-labelledby="bento-videos-title"
-    >
+    <section className="bento-tile bento-span-12 bento-tile-i" aria-labelledby="bento-videos-title">
       <div className="bento-tile-head">
         <h3 id="bento-videos-title" className="bento-tile-title">
           {th ? "วิดีโอเด่น" : "Top videos"}
@@ -413,6 +390,7 @@ export function BentoTopVideos({
             rel="noopener noreferrer"
             className="bento-video-card"
           >
+            {/* biome-ignore lint/performance/noImgElement: external YouTube thumbnails are not covered by next.config image domains */}
             <img
               src={thumb}
               alt={item.title}
@@ -428,9 +406,7 @@ export function BentoTopVideos({
                 {item.keyword ? ` / ${item.keyword}` : ""}
               </span>
             </div>
-            {reach > 0 ? (
-              <span className="bento-video-reach">{compact.format(reach)}</span>
-            ) : null}
+            {reach > 0 ? <span className="bento-video-reach">{compact.format(reach)}</span> : null}
           </a>
         ))}
       </div>

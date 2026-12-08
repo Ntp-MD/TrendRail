@@ -64,7 +64,9 @@ export async function queryItems({
   includeBody = false,
   workspaceId: explicitWorkspaceId,
 }: ItemQuery): Promise<{ items: Item[]; total: number; page: number; pages: number }> {
-  let query = supabaseAdmin().from(itemsTable()).select(includeBody ? `${ITEM_LIST_COLUMNS},body` : ITEM_LIST_COLUMNS, { count: "exact" });
+  let query = supabaseAdmin()
+    .from(itemsTable())
+    .select(includeBody ? `${ITEM_LIST_COLUMNS},body` : ITEM_LIST_COLUMNS, { count: "exact" });
   const workspaceId =
     explicitWorkspaceId === undefined ? await activeWorkspaceId() : explicitWorkspaceId;
 

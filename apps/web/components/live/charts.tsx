@@ -73,15 +73,11 @@ export function LineChart({ values, lang = "en" }: { values: number[]; lang?: La
       return `${x.toFixed(1)},${y.toFixed(1)}`;
     })
     .join(" ");
-  const ariaLabel = trTemplate(
-    lang,
-    "การกระจายคะแนนของ {count} รายการที่ให้คะแนน {low} ถึง {high}",
-    {
-      count: String(scored.length),
-      low: compact(low),
-      high: compact(high),
-    },
-  );
+  const ariaLabel = trTemplate(lang, "การกระจายคะแนนของ {count} รายการที่ให้คะแนน {low} ถึง {high}", {
+    count: String(scored.length),
+    low: compact(low),
+    high: compact(high),
+  });
   const yTicks = [
     { key: "high", value: high },
     { key: "mid", value: (high + low) / 2 },
@@ -95,12 +91,7 @@ export function LineChart({ values, lang = "en" }: { values: number[]; lang?: La
 
   return (
     <>
-      <svg
-        className="chart-svg"
-        viewBox={`0 0 ${W} ${H}`}
-        role="img"
-        aria-label={ariaLabel}
-      >
+      <svg className="chart-svg" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={ariaLabel}>
         {yTicks.map((tick, index) => {
           const y = PT + (plotH * index) / 2;
           return (
@@ -181,9 +172,7 @@ export function BentoSignalSvg({
   const maxVal = Math.max(2, ...points.map((pt) => pt.value));
   const coords = points.map((pt, index) => {
     const x =
-      points.length === 1
-        ? PL + plotW / 2
-        : PL + (index / Math.max(1, points.length - 1)) * plotW;
+      points.length === 1 ? PL + plotW / 2 : PL + (index / Math.max(1, points.length - 1)) * plotW;
     const y = PT + plotH - (pt.value / maxVal) * plotH;
     return { ...pt, x, y };
   });
@@ -198,17 +187,10 @@ export function BentoSignalSvg({
   const active = coords[clamped];
   const pillText = active ? `${active.label}: ${active.value}` : "";
   const pillW = Math.max(66, pillText.length * 6.5 + 16);
-  const pillX = active
-    ? Math.min(Math.max(PL, active.x - pillW / 2), W - PR - pillW)
-    : PL;
+  const pillX = active ? Math.min(Math.max(PL, active.x - pillW / 2), W - PR - pillW) : PL;
 
   return (
-    <svg
-      className="bento-signal-svg"
-      viewBox={`0 0 ${W} ${H}`}
-      role="img"
-      aria-label={ariaLabel}
-    >
+    <svg className="bento-signal-svg" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={ariaLabel}>
       {[0, 0.5, 1].map((ratio) => {
         const y = PT + plotH * ratio;
         const val = Math.round(maxVal * (1 - ratio));
@@ -254,14 +236,7 @@ export function BentoSignalSvg({
             stroke="var(--bento-card)"
             strokeWidth="2.5"
           />
-          <rect
-            x={pillX}
-            y={4}
-            width={pillW}
-            height={20}
-            rx={10}
-            fill="var(--bento-pill-bg)"
-          />
+          <rect x={pillX} y={4} width={pillW} height={20} rx={10} fill="var(--bento-pill-bg)" />
           <text
             x={pillX + pillW / 2}
             y={17.5}
@@ -275,13 +250,8 @@ export function BentoSignalSvg({
         </>
       ) : null}
       {coords.map((pt, index) => (
-        <g key={`${pt.label}-${index}`}>
-          <text
-            className="bento-signal-axis"
-            x={pt.x}
-            y={H - 4}
-            textAnchor="middle"
-          >
+        <g key={pt.label}>
+          <text className="bento-signal-axis" x={pt.x} y={H - 4} textAnchor="middle">
             {pt.label}
           </text>
           {onSelectIndex ? (
@@ -291,8 +261,8 @@ export function BentoSignalSvg({
               width={Math.max(28, plotW / Math.max(1, coords.length))}
               height={plotH}
               fill="transparent"
-              onMouseEnter={() => onSelectIndex(index)}
-              onClick={() => onSelectIndex(index)}
+              onPointerEnter={() => onSelectIndex(index)}
+              onPointerUp={() => onSelectIndex(index)}
             />
           ) : null}
         </g>

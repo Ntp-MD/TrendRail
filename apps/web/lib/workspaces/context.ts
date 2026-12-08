@@ -106,18 +106,16 @@ async function fetchMemberships(userId: string): Promise<WorkspaceMembership[]> 
  * workspace scope, so every visitor shares it. Cached per request. Null when the
  * owner has no workspace yet — callers fall back to owner-id scope or guest mode.
  */
-export const getOpenWorkspace = cache(
-  async (): Promise<WorkspaceMembership | null> => {
-    try {
-      const ownerId = process.env.SUPABASE_USER_ID;
-      if (!ownerId || appVariant() !== "prod" || !isOpenAccess()) return null;
-      const memberships = await fetchMemberships(ownerId);
-      return selectMembership(memberships, null);
-    } catch {
-      return null;
-    }
-  },
-);
+export const getOpenWorkspace = cache(async (): Promise<WorkspaceMembership | null> => {
+  try {
+    const ownerId = process.env.SUPABASE_USER_ID;
+    if (!ownerId || appVariant() !== "prod" || !isOpenAccess()) return null;
+    const memberships = await fetchMemberships(ownerId);
+    return selectMembership(memberships, null);
+  } catch {
+    return null;
+  }
+});
 
 /**
  * Workspace id for every scoped data query/write. Throws when the flag is on but the

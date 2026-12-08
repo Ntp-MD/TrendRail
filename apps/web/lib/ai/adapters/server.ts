@@ -102,7 +102,9 @@ export type ServerLlmStreamResult =
     };
 
 function messagesToPrompt(messages: ServerLlmChatMessage[]): string {
-  return messages.map((message) => `${message.role.toUpperCase()}: ${message.content}`).join("\n\n");
+  return messages
+    .map((message) => `${message.role.toUpperCase()}: ${message.content}`)
+    .join("\n\n");
 }
 
 /**

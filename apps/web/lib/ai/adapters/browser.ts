@@ -5,18 +5,19 @@
  * NO silent fallback to Owner mode or Owner quota, and keys are never echoed in errors.
  */
 
-import { type AnalysisAssistDraft, type AnalysisAssistInput, sanitizeAnalysisAssist } from "@/lib/analysis/assist";
+import { type ClientApiProvider, DEFAULT_CLIENT_MODELS } from "@/lib/ai/browser-storage";
 import {
   type BrainProvenance,
   type BrowserAiErrorCode,
   PROMPT_VERSION,
   stripJsonFences,
 } from "@/lib/ai/contracts";
-import {
-  type ClientApiProvider,
-  DEFAULT_CLIENT_MODELS,
-} from "@/lib/ai/browser-storage";
 import { promptForAnalysisAssist } from "@/lib/ai/prompts";
+import {
+  type AnalysisAssistDraft,
+  type AnalysisAssistInput,
+  sanitizeAnalysisAssist,
+} from "@/lib/analysis/assist";
 
 export type BrowserProviderCallConfig = {
   provider: ClientApiProvider;
@@ -108,7 +109,8 @@ export async function callBrowserProvider(
   const fetchFn = options?.fetchImpl ?? globalThis.fetch;
   const timeoutMs = options?.timeoutMs ?? 20_000;
   const origin =
-    config.origin ?? (typeof window !== "undefined" ? window.location.origin : "https://trendrail.vercel.app");
+    config.origin ??
+    (typeof window !== "undefined" ? window.location.origin : "https://trendrail.vercel.app");
 
   const url =
     provider === "gemini"
@@ -144,7 +146,10 @@ export async function callBrowserProvider(
       method: "POST",
       headers,
       body: JSON.stringify(body),
-      signal: typeof AbortSignal !== "undefined" && "timeout" in AbortSignal ? AbortSignal.timeout(timeoutMs) : undefined,
+      signal:
+        typeof AbortSignal !== "undefined" && "timeout" in AbortSignal
+          ? AbortSignal.timeout(timeoutMs)
+          : undefined,
     });
   } catch (error) {
     const rawMsg = error instanceof Error ? error.message : "network or CORS failure";
@@ -252,18 +257,14 @@ export async function testBrowserConnection(
   | { ok: true; provider: ClientApiProvider; model: string }
   | { ok: false; code: BrowserAiErrorCode; message: string }
 > {
-  const res = await callBrowserProvider(
-    config,
-    'Return valid JSON only: {"ok":true}',
-    options,
-  );
+  const res = await callBrowserProvider(config, 'Return valid JSON only: {"ok":true}', options);
   if (!res.ok) return { ok: false, code: res.code, message: res.message };
   try {
     const parsed = JSON.parse(stripJsonFences(res.text)) as { ok?: unknown };
     if (parsed && typeof parsed === "object" && parsed.ok === true) {
       return { ok: true, provider: res.provider, model: res.model };
     }
-    return { ok: false, code: "unparseable", message: "คำตอบทดสอบไม่ใช่ {\"ok\":true}" };
+    return { ok: false, code: "unparseable", message: 'คำตอบทดสอบไม่ใช่ {"ok":true}' };
   } catch {
     return { ok: false, code: "unparseable", message: "คำตอบทดสอบไม่ใช่ JSON" };
   }

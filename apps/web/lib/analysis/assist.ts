@@ -24,13 +24,33 @@ const PRICE_RE = /(\d[\d,]*(?:\.\d+)?\s*(?:บาท|baht|thb|฿|%))/gi;
 const OFFER_PHRASE_RE =
   /(ซื้อ\s*\d+\s*แถม\s*\d+|buy\s*\d+\s*get\s*\d+|ลด\s*\d+%?|ส่วนลด\s*[^,.;\n]{1,30}|ส่งฟรี|free\s+\w+|ทดลองฟรี|free trial)/gi;
 const TERM_PATTERNS: Array<{ pattern: RegExp; th: string; en: string }> = [
-  { pattern: /(จันทร์-ศุกร์|mon(?:day)?\s*[-–]\s*fri(?:day)?|weekday)/i, th: "วันธรรมดา", en: "Weekday" },
-  { pattern: /(ก่อน\s*\d{1,2}[:.]\d{2}|before\s+\d{1,2}:\d{2}|\d{1,2}[:.]\d{2}\s*-\s*\d{1,2}[:.]\d{2})/i, th: "จำกัดช่วงเวลา", en: "Time window" },
-  { pattern: /(\d+\s*(?:คน|ท่าน)ขึ้นไป|groups?\s+of\s+\d+|สมาชิก|member|ลูกค้าใหม่)/i, th: "เงื่อนไขกลุ่ม/สมาชิก", en: "Group or member condition" },
-  { pattern: /(ไม่รวมวันหยุด|ไม่สามารถใช้ร่วม|no combining|separate menu)/i, th: "มีเงื่อนไขยกเว้น", en: "Exclusions apply" },
+  {
+    pattern: /(จันทร์-ศุกร์|mon(?:day)?\s*[-–]\s*fri(?:day)?|weekday)/i,
+    th: "วันธรรมดา",
+    en: "Weekday",
+  },
+  {
+    pattern:
+      /(ก่อน\s*\d{1,2}[:.]\d{2}|before\s+\d{1,2}:\d{2}|\d{1,2}[:.]\d{2}\s*-\s*\d{1,2}[:.]\d{2})/i,
+    th: "จำกัดช่วงเวลา",
+    en: "Time window",
+  },
+  {
+    pattern: /(\d+\s*(?:คน|ท่าน)ขึ้นไป|groups?\s+of\s+\d+|สมาชิก|member|ลูกค้าใหม่)/i,
+    th: "เงื่อนไขกลุ่ม/สมาชิก",
+    en: "Group or member condition",
+  },
+  {
+    pattern: /(ไม่รวมวันหยุด|ไม่สามารถใช้ร่วม|no combining|separate menu)/i,
+    th: "มีเงื่อนไขยกเว้น",
+    en: "Exclusions apply",
+  },
 ];
 
-function extractOfferAndTerms(excerpt: string, lang: "th" | "en"): { offer: string; terms: string[] } {
+function extractOfferAndTerms(
+  excerpt: string,
+  lang: "th" | "en",
+): { offer: string; terms: string[] } {
   const prices = [...excerpt.matchAll(PRICE_RE)].map((m) => m[1].trim());
   const promos = [...excerpt.matchAll(OFFER_PHRASE_RE)].map((m) => m[1].trim());
   const offerParts = [...new Set([...prices, ...promos])].slice(0, 3);
@@ -60,7 +80,11 @@ export function sanitizeAnalysisAssist(
     const text = typeof f.text === "string" ? f.text.trim() : "";
     if (!text) continue;
     const rawIds = Array.isArray(f.snapshotIds) ? f.snapshotIds : [];
-    const snapshotIds = [...new Set(rawIds.filter((id): id is string => typeof id === "string" && validSnapshotIds.has(id)))];
+    const snapshotIds = [
+      ...new Set(
+        rawIds.filter((id): id is string => typeof id === "string" && validSnapshotIds.has(id)),
+      ),
+    ];
     if (!snapshotIds.length) continue;
     findings.push({
       id: `ai-f${findings.length + 1}`,

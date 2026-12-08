@@ -1,7 +1,7 @@
 import "server-only";
 
 import { getQuotaBytes } from "@/lib/ai/store";
-import { type WorkspaceUsage } from "@/lib/data/usage-format";
+import type { WorkspaceUsage } from "@/lib/data/usage-format";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { activeWorkspaceId } from "@/lib/workspaces/scoped";
 

@@ -100,7 +100,7 @@ function summarizeCompletedToolRuns(
   const lines = toolRuns.map((run) => {
     const title = (isEn ? run.titleEn : run.titleTh) || run.tool;
     const summary = (isEn ? run.summaryEn : run.summaryTh) || "";
-    const status = run.ok ? (isEn ? "done" : "สำเร็จ") : (isEn ? "failed" : "ไม่สำเร็จ");
+    const status = run.ok ? (isEn ? "done" : "สำเร็จ") : isEn ? "failed" : "ไม่สำเร็จ";
     return `- ${title}: ${status}${summary ? ` — ${summary}` : ""}`;
   });
   return isEn

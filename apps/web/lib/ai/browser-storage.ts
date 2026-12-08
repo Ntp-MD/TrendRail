@@ -87,7 +87,9 @@ export function readBrainConfig(stores?: {
   if (rawPrefs) {
     try {
       const parsed = JSON.parse(rawPrefs) as Partial<BrowserBrainPrefs>;
-      const provider = isClientApiProvider(parsed.provider) ? parsed.provider : DEFAULT_PREFS.provider;
+      const provider = isClientApiProvider(parsed.provider)
+        ? parsed.provider
+        : DEFAULT_PREFS.provider;
       const mode = isBrainMode(parsed.mode) ? parsed.mode : DEFAULT_PREFS.mode;
       const model =
         typeof parsed.model === "string" && parsed.model.trim()
@@ -187,10 +189,7 @@ export function clearBrowserApiKey(stores?: {
 function toBase64Url(bytes: Uint8Array): string {
   let binary = "";
   for (const b of bytes) binary += String.fromCharCode(b);
-  const encoded =
-    typeof btoa === "function"
-      ? btoa(binary)
-      : Buffer.from(bytes).toString("base64");
+  const encoded = typeof btoa === "function" ? btoa(binary) : Buffer.from(bytes).toString("base64");
   return encoded.replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 

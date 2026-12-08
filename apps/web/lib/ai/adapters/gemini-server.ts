@@ -106,9 +106,7 @@ export async function callServerGemini(
         method: "POST",
         headers: { "Content-Type": "application/json", "X-goog-api-key": apiKey },
         body: JSON.stringify(body),
-        signal: options.signal
-          ? AbortSignal.any([options.signal, timeoutSignal])
-          : timeoutSignal,
+        signal: options.signal ? AbortSignal.any([options.signal, timeoutSignal]) : timeoutSignal,
       });
     } catch (error) {
       lastFailure = {

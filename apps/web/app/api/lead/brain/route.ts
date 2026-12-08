@@ -5,6 +5,7 @@ import {
   deleteJarvisMemory,
   deleteJarvisPlaybook,
   JarvisBrainRejectedError,
+  type JarvisBrainState,
   readJarvisBrain,
   recordJarvisFeedback,
   saveJarvisMemory,
@@ -185,7 +186,7 @@ export async function DELETE(request: Request): Promise<Response> {
   }
 
   try {
-    let brain;
+    let brain: JarvisBrainState;
     if (kind === "memory") {
       brain = await deleteJarvisMemory(id);
     } else if (kind === "playbook") {

@@ -548,10 +548,7 @@ export type JarvisFeedbackDraft = {
   createdAt?: string;
 };
 
-export function removeFeedbackFromBrain(
-  brain: JarvisBrainState,
-  id: string,
-): JarvisBrainState {
+export function removeFeedbackFromBrain(brain: JarvisBrainState, id: string): JarvisBrainState {
   const target = normalizeId(id);
   if (!target) return brain;
   const feedback = brain.feedback.filter((example) => example.id !== target);

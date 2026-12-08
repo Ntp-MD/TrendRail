@@ -77,8 +77,7 @@ export async function enqueueFetch(
     if (!deviceId) return { field: "deviceId", message: "เลือกอุปกรณ์ก่อนค้นหา" };
     const scope = await writeScope();
     try {
-      const actorId =
-        typeof requireActorId === "function" ? await requireActorId() : scope.ownerId;
+      const actorId = typeof requireActorId === "function" ? await requireActorId() : scope.ownerId;
       await assertDeviceForSession(
         deviceId,
         {

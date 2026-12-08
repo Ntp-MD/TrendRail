@@ -1,8 +1,8 @@
 "use client";
 
+import { ArrowUpRight, Flame, Globe2, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
-import { ArrowUpRight, Flame, Globe2, Sparkles } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -63,10 +63,7 @@ export function BentoWorldPulse({
         </div>
 
         <div className="bento-world-controls">
-          <Tabs
-            value={tab}
-            onValueChange={(next) => setTab(next === "wiki" ? "wiki" : "trends")}
-          >
+          <Tabs value={tab} onValueChange={(next) => setTab(next === "wiki" ? "wiki" : "trends")}>
             <TabsList className="bento-pill-tabs">
               <TabsTrigger value="trends" className="bento-pill-tab">
                 <span>Google Trends TH</span>

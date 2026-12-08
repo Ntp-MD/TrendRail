@@ -210,17 +210,11 @@ export async function changeWorkspaceMemberRole(form: FormData): Promise<void> {
   }
   if (!context.workspace.isOwner) {
     const allowed = new Set<string>(context.workspace.permissions);
-    const targetPermissions = Array.isArray(targetRole?.permissions)
-      ? targetRole.permissions
-      : [];
+    const targetPermissions = Array.isArray(targetRole?.permissions) ? targetRole.permissions : [];
     const nextPermissions = Array.isArray(nextRole.permissions) ? nextRole.permissions : [];
     // Neither the member's current role nor the new role may exceed the actor's
     // permissions; otherwise members.manage would allow privilege escalation.
-    if (
-      [...targetPermissions, ...nextPermissions].some(
-        (permission) => !allowed.has(permission),
-      )
-    ) {
+    if ([...targetPermissions, ...nextPermissions].some((permission) => !allowed.has(permission))) {
       throw new Error("permission denied: role exceeds your permissions");
     }
   }

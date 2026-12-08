@@ -6,18 +6,12 @@ const NO_STORE_HEADERS = { "Cache-Control": "private, no-store" };
 
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   if (!isWritable()) {
-    return Response.json(
-      { error: "read_only" },
-      { status: 403, headers: NO_STORE_HEADERS },
-    );
+    return Response.json({ error: "read_only" }, { status: 403, headers: NO_STORE_HEADERS });
   }
 
   const { id } = await params;
   if (!/^\d+$/.test(id)) {
-    return Response.json(
-      { error: "invalid_job_id" },
-      { status: 400, headers: NO_STORE_HEADERS },
-    );
+    return Response.json({ error: "invalid_job_id" }, { status: 400, headers: NO_STORE_HEADERS });
   }
 
   try {
@@ -28,9 +22,6 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     );
   } catch (err) {
     console.error("Failed to load job", id, err);
-    return Response.json(
-      { error: "job_unavailable" },
-      { status: 500, headers: NO_STORE_HEADERS },
-    );
+    return Response.json({ error: "job_unavailable" }, { status: 500, headers: NO_STORE_HEADERS });
   }
 }

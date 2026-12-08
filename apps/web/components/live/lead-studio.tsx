@@ -1,6 +1,6 @@
 "use client";
 
-import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
+import { type FormEvent, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 
 import type { BusinessProfile } from "@/lib/ai/contracts";
 import { formatDate } from "@/lib/format-date";
@@ -139,8 +139,8 @@ function renderRailyInline(text: string, keyPrefix: string): ReactNode[] {
       if (link && href && isSafeRailyHref(href)) {
         if (/^https?:\/\//i.test(href)) {
           return (
-            // biome-ignore lint/suspicious/noArrayIndexKey: static Markdown rendering, content never reorders
             <a
+              // biome-ignore lint/suspicious/noArrayIndexKey: static Markdown rendering, content never reorders
               key={`${keyPrefix}-${index}`}
               href={href}
               target="_blank"
@@ -172,9 +172,7 @@ function RailyMarkdown({ text }: { text: string }) {
     const value = paragraph.join(" ").trim();
     paragraph = [];
     if (!value) return;
-    blocks.push(
-      <p key={`p-${blocks.length}`}>{renderRailyInline(value, `p-${blocks.length}`)}</p>,
-    );
+    blocks.push(<p key={`p-${blocks.length}`}>{renderRailyInline(value, `p-${blocks.length}`)}</p>);
   }
 
   function flushList() {
@@ -507,9 +505,7 @@ export function LeadStudio({
     } catch {
       setFeedbackError({
         id: msg.id,
-        text: th
-          ? "บันทึกฟีดแบ็กไม่สำเร็จ ลองใหม่อีกครั้ง"
-          : "Could not save feedback. Please try again.",
+        text: th ? "บันทึกฟีดแบ็กไม่สำเร็จ ลองใหม่อีกครั้ง" : "Could not save feedback. Please try again.",
       });
     } finally {
       setFeedbackSavingId(null);
@@ -519,11 +515,11 @@ export function LeadStudio({
   const msgListRef = useRef<HTMLDivElement | null>(null);
   const didMountMsgs = useRef(false);
 
-  function openChatPopover() {
+  const openChatPopover = useCallback(() => {
     const el = chatRef.current;
     if (!el || typeof el.showPopover !== "function") return;
     if (!el.matches(":popover-open")) el.showPopover();
-  }
+  }, []);
 
   useEffect(() => {
     if (!didMountMsgs.current) {
@@ -568,7 +564,7 @@ export function LeadStudio({
       window.removeEventListener("hashchange", showChat);
       window.removeEventListener("raily:open", openChat);
     };
-  }, []);
+  }, [openChatPopover]);
 
   async function sendChat(text: string) {
     const trimmed = text.trim();
@@ -844,7 +840,13 @@ export function LeadStudio({
           </p>
         </div>
         <div className="bento-ring-wrap" aria-hidden="true">
-          <svg className="bento-ring-svg" viewBox="0 0 40 40" width="40" height="40">
+          <svg
+            className="bento-ring-svg"
+            viewBox="0 0 40 40"
+            width="40"
+            height="40"
+            aria-hidden="true"
+          >
             <circle className="bento-ring-track" cx="20" cy="20" r={ringR} />
             <circle
               className="bento-ring-progress"
@@ -886,8 +888,7 @@ export function LeadStudio({
               >
                 <button
                   type="button"
-                  role="checkbox"
-                  aria-checked={isDone}
+                  aria-pressed={isDone}
                   aria-label={decodeHtmlText(todo.title)}
                   disabled={!canWrite}
                   className="bento-task-check-fallback"
@@ -1346,10 +1347,10 @@ export function LeadStudio({
                 {msg.actionNote ? <span className="pill pill-green">{msg.actionNote}</span> : null}
                 {msg.toolRuns?.length ? (
                   <div className="lead-qlink-list">
-                    {msg.toolRuns.map((run, runIndex) =>
+                    {msg.toolRuns.map((run) =>
                       run.href ? (
                         <a
-                          key={`${msg.id}-tool-${runIndex}-${run.tool}-${run.href}`}
+                          key={`${msg.id}-tool-${run.tool}-${run.href}-${run.summaryEn}`}
                           href={run.href}
                           className="lead-qlink-card"
                         >
@@ -1367,7 +1368,7 @@ export function LeadStudio({
                         </a>
                       ) : (
                         <div
-                          key={`${msg.id}-tool-${runIndex}-${run.tool}-${run.summaryEn}`}
+                          key={`${msg.id}-tool-${run.tool}-${run.summaryEn}`}
                           className="lead-qlink-card"
                         >
                           <span className="lead-qlink-copy">
@@ -1388,9 +1389,9 @@ export function LeadStudio({
                 ) : null}
                 {msg.quickLinks?.length ? (
                   <div className="lead-qlink-list">
-                    {msg.quickLinks.map((ql, qlIndex) => (
+                    {msg.quickLinks.map((ql) => (
                       <a
-                        key={`${msg.id}-ql-${qlIndex}-${ql.id}`}
+                        key={`${msg.id}-ql-${ql.id}`}
                         href={ql.url}
                         target="_blank"
                         rel="noopener noreferrer"
@@ -1467,11 +1468,7 @@ export function LeadStudio({
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={(event) => {
-              if (
-                event.key !== "Enter" ||
-                event.shiftKey ||
-                event.nativeEvent.isComposing
-              ) {
+              if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) {
                 return;
               }
               event.preventDefault();
@@ -1566,8 +1563,8 @@ export function LeadStudio({
                       ) : null}
                       {brief.evidenceGaps?.length ? (
                         <ul className="bento-receipt-gaps">
-                          {brief.evidenceGaps.map((gap, gapIndex) => (
-                            <li key={`${gapIndex}-${gap.source}:${gap.reason}`}>
+                          {brief.evidenceGaps.map((gap) => (
+                            <li key={`${gap.source}:${gap.reason}`}>
                               {gap.source}: {gap.reason}
                             </li>
                           ))}

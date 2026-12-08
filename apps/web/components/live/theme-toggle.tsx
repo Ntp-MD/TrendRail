@@ -16,6 +16,7 @@ export function ThemeToggle({ initiallyDark }: { initiallyDark: boolean }) {
     document.documentElement.dataset.theme = next ? "dark" : "light";
     document.documentElement.classList.toggle("dark", next);
     try {
+      // biome-ignore lint/suspicious/noDocumentCookie: client-written cookie lets the server shell render the saved theme on the next request
       document.cookie = `${THEME_COOKIE}=${next ? "dark" : "light"}; Path=/; Max-Age=31536000; SameSite=Lax`;
     } catch {
       // The current page still reflects the choice when persistence is unavailable.

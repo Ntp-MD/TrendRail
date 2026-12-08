@@ -434,13 +434,7 @@ export function RailyBrainDrawer({ lang, canWrite, initialCounts }: RailyBrainDr
                     />
                   </div>
                   <Button type="submit" size="sm" disabled={saving || !memoryText.trim()}>
-                    {saving
-                      ? th
-                        ? "กำลังบันทึก…"
-                        : "Saving…"
-                      : th
-                        ? "เพิ่มความจำ"
-                        : "Add memory"}
+                    {saving ? (th ? "กำลังบันทึก…" : "Saving…") : th ? "เพิ่มความจำ" : "Add memory"}
                   </Button>
                 </form>
               ) : null}
@@ -550,13 +544,7 @@ export function RailyBrainDrawer({ lang, canWrite, initialCounts }: RailyBrainDr
                     size="sm"
                     disabled={saving || !playbookTitle.trim() || !playbookInstructions.trim()}
                   >
-                    {saving
-                      ? th
-                        ? "กำลังบันทึก…"
-                        : "Saving…"
-                      : th
-                        ? "เพิ่มเพลย์บุ๊ก"
-                        : "Add playbook"}
+                    {saving ? (th ? "กำลังบันทึก…" : "Saving…") : th ? "เพิ่มเพลย์บุ๊ก" : "Add playbook"}
                   </Button>
                 </form>
               ) : (

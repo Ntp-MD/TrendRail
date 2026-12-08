@@ -116,7 +116,7 @@ export const EN: Record<string, string> = {
   รายละเอียดบัญชี: "Account details",
   "บัญชีตัวอย่าง · สำหรับสาธิตเท่านั้น": "Sample account · demo only",
   มุมมองสาธารณะ: "Public view",
-  "ไม่มีสิทธิ์เข้าถึงพื้นที่ทำงาน": "No workspace access",
+  ไม่มีสิทธิ์เข้าถึงพื้นที่ทำงาน: "No workspace access",
   ซ่อนแถบข้าง: "Collapse sidebar",
   แสดงแถบข้าง: "Expand sidebar",
   ภาพรวม: "Overview",
@@ -197,8 +197,7 @@ export const EN: Record<string, string> = {
   ยังไม่บันทึก: "Not saved",
   ชื่อธุรกิจ: "Business name",
   "คู่แข่ง (ไม่บังคับ)": "Competitors (optional)",
-  "หัวข้อที่ยกเว้น (ไม่บังคับ)":
-    "Excluded topics (optional)",
+  "หัวข้อที่ยกเว้น (ไม่บังคับ)": "Excluded topics (optional)",
   โทนเสียง: "Tone",
   "ทางการ (Formal)": "Formal",
   "กันเอง (Casual)": "Casual",
@@ -852,7 +851,7 @@ export const EN: Record<string, string> = {
   "พิมพ์ / บันทึก PDF": "Print / save PDF",
   // charts
   "จำนวนรายการตามแหล่งข่าว: {count} รายการ": "Items by source: {count} items",
-  "ยังไม่มีรายการที่ให้คะแนน": "No scored items yet.",
+  ยังไม่มีรายการที่ให้คะแนน: "No scored items yet.",
   "การกระจายคะแนนของ {count} รายการที่ให้คะแนน {low} ถึง {high}":
     "Score distribution of {count} scored items, {low} to {high}",
   // login helpers
@@ -1109,10 +1108,10 @@ export const EN: Record<string, string> = {
   "เข้าร่วม workspace": "Join workspace",
   เชิญเข้าร่วม: "You're invited to join",
   ในบทบาท: "as",
-  "ลิงก์นี้ล็อกไว้สำหรับ": "This invite is locked to",
+  ลิงก์นี้ล็อกไว้สำหรับ: "This invite is locked to",
   "แต่คุณ login ด้วย": "but you are signed in as",
-  "ยอมรับคำเชิญ": "Accept invitation",
-  "กลับหน้าแอป": "Back to app",
+  ยอมรับคำเชิญ: "Accept invitation",
+  กลับหน้าแอป: "Back to app",
   "ลิงก์เชิญนี้ไม่ถูกต้อง หมดอายุ หรือถูกใช้ไปแล้ว": "This invite is invalid, expired, or already used.",
   ไปที่หน้าเข้าสู่ระบบ: "Go to sign in",
   "ส่งลิงก์ยืนยันไปที่ {email} แล้ว กรุณาเปิดอีเมลและกดลิงก์ เพื่อยืนยันตัวตน":
@@ -1285,8 +1284,7 @@ export const EN: Record<string, string> = {
   // dashboard findings, device status, quota, and Raily evidence
   ดูข้อค้นพบทั้งหมด: "View all findings",
   "ดู SWOT ทั้งหมด": "View all SWOT",
-  "เช่น ผู้หญิงวัยทำงาน อายุ 25-35 ปี ที่อาศัยในกรุงเทพฯ":
-    "e.g. working women aged 25-35 living in Bangkok",
+  "เช่น ผู้หญิงวัยทำงาน อายุ 25-35 ปี ที่อาศัยในกรุงเทพฯ": "e.g. working women aged 25-35 living in Bangkok",
   "เช่น ประเทศไทย หรือ กรุงเทพฯ และปริมณฑล": "e.g. Thailand, or Bangkok and its surrounding area",
   "คั่นด้วยเครื่องหมายจุลภาค เช่น casino, gambling, enterprise software — สัญญาณที่ตรงคำเหล่านี้จะไม่ขึ้น Live Brief":
     "Comma-separated, e.g. casino, gambling, enterprise software. Signals matching these words will not appear in Live Brief.",
@@ -1336,27 +1334,25 @@ export const EN: Record<string, string> = {
   ความจำ: "Memories",
   เพลย์บุ๊ก: "Playbooks",
   ฟีดแบ็ก: "Feedback",
-  "ความจำของเจ้าของ": "Owner memories",
-  "คุณดูข้อมูลได้อย่างเดียว บทบาทนี้ไม่มีสิทธิ์แก้ไข":
-    "You have view-only access, so edits are disabled.",
-  "ประเภทความจำ": "Memory kind",
-  "เพิ่มความจำใหม่": "New memory",
+  ความจำของเจ้าของ: "Owner memories",
+  "คุณดูข้อมูลได้อย่างเดียว บทบาทนี้ไม่มีสิทธิ์แก้ไข": "You have view-only access, so edits are disabled.",
+  ประเภทความจำ: "Memory kind",
+  เพิ่มความจำใหม่: "New memory",
   "เช่น ชอบคำตอบสั้น ๆ ที่มีตัวเลข": "e.g. Prefers short answers with numbers",
-  "เพิ่มความจำ": "Add memory",
-  "ยังไม่มีความจำที่บันทึกไว้": "No memories saved yet.",
-  "เพลย์บุ๊กการทำงาน": "Working playbooks",
-  "ชื่อเพลย์บุ๊ก": "Playbook title",
+  เพิ่มความจำ: "Add memory",
+  ยังไม่มีความจำที่บันทึกไว้: "No memories saved yet.",
+  เพลย์บุ๊กการทำงาน: "Working playbooks",
+  ชื่อเพลย์บุ๊ก: "Playbook title",
   "เช่น ตรวจโปรคู่แข่งรายสัปดาห์": "e.g. Weekly competitor promo check",
   "คำกระตุ้น (คั่นด้วย ,)": "Trigger keywords (comma separated)",
   "เช่น โปร, ส่วนลด, คู่แข่ง": "e.g. promo, discount, competitor",
   วิธีทำงาน: "Instructions",
-  "อธิบายขั้นตอนและรูปแบบคำตอบที่ต้องการ":
-    "Describe the steps and the reply format you want.",
-  "เพิ่มเพลย์บุ๊ก": "Add playbook",
+  อธิบายขั้นตอนและรูปแบบคำตอบที่ต้องการ: "Describe the steps and the reply format you want.",
+  เพิ่มเพลย์บุ๊ก: "Add playbook",
   "คุณดูเพลย์บุ๊กได้อย่างเดียว บทบาทนี้ไม่มีสิทธิ์แก้ไข":
     "You can review playbooks, but this role cannot edit them.",
-  "ยังไม่มีเพลย์บุ๊กที่บันทึกไว้": "No playbooks saved yet.",
-  "ฟีดแบ็กที่ใช้เรียนรู้": "Learning feedback",
+  ยังไม่มีเพลย์บุ๊กที่บันทึกไว้: "No playbooks saved yet.",
+  ฟีดแบ็กที่ใช้เรียนรู้: "Learning feedback",
   ชอบ: "Helpful",
   ไม่ชอบ: "Not helpful",
   "ยังไม่มีฟีดแบ็ก ใช้ปุ่ม 👍 หรือ 👎 ในแชตเพื่อสอน Raily":

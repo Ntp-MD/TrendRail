@@ -33,14 +33,14 @@ import {
   type PlanStepResult,
   type PlanStrategy,
   PROFILE_BUDGET,
-  type SummarizeInput,
-  type SummarizeItem,
-  type SwotInput,
-  type SwotSource,
   parseConclusion,
   parseContent,
   parsePlanStep,
   parseSwot,
+  type SummarizeInput,
+  type SummarizeItem,
+  type SwotInput,
+  type SwotSource,
   stripJsonFences,
 } from "@/lib/ai/contracts";
 import {
@@ -567,7 +567,8 @@ export async function draftAnalysisWithSource(input: AnalysisAssistInput): Promi
       parsed = null;
     }
     const sanitized = sanitizeAnalysisAssist(parsed, validIds);
-    if (sanitized) return { draft: sanitized, source: "llm", provider: res.provider, model: res.model };
+    if (sanitized)
+      return { draft: sanitized, source: "llm", provider: res.provider, model: res.model };
     return {
       draft: fallbackAnalysisDraft(input),
       source: "fallback",

@@ -9,7 +9,10 @@ import { ConfirmSuccess } from "./confirm-success";
 
 export type ProcessPhase = "confirm" | "working" | "done" | "error";
 
-export type ActionOutcome = void | { ok?: boolean; error?: string };
+export type ActionOutcome = { ok?: boolean; error?: string };
+
+/** A server action is always async; `void` covers actions that only revalidate. */
+export type FormAction = (formData: FormData) => Promise<ActionOutcome> | Promise<void>;
 
 export type ProcessActionResult =
   | "done"
@@ -35,7 +38,7 @@ export function isNextRedirectError(error: unknown): boolean {
  * so callers never show a false completion card over an error redirect.
  */
 export async function executeProcessAction(
-  action: (formData: FormData) => void | Promise<ActionOutcome>,
+  action: FormAction,
   formData: FormData,
 ): Promise<ProcessActionResult> {
   const beforeUrl = typeof window !== "undefined" ? window.location.href : "";

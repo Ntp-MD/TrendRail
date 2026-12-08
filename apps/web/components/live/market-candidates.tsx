@@ -52,7 +52,8 @@ function CandidateForm({
               <p>
                 <a href={candidate.corroboration.url}>{candidate.corroboration.title}</a>
                 {" · "}
-                {label("ตรวจเมื่อ", "Checked")} {formatDate(candidate.corroboration.observedAt, th ? "th" : "en")}
+                {label("ตรวจเมื่อ", "Checked")}{" "}
+                {formatDate(candidate.corroboration.observedAt, th ? "th" : "en")}
               </p>
               <blockquote>{candidate.corroboration.body}</blockquote>
             </div>
@@ -70,7 +71,13 @@ function CandidateForm({
       </p>
       <form action={run} className="action-row">
         <input type="hidden" name="finding_id" value={candidate.findingId} />
-        <button className="btn btn-primary" type="submit" name="decision" value="confirmed" disabled={pending}>
+        <button
+          className="btn btn-primary"
+          type="submit"
+          name="decision"
+          value="confirmed"
+          disabled={pending}
+        >
           {label("ยืนยันคู่แข่ง", "Confirm competitor")}
         </button>
         <button

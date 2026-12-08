@@ -1,14 +1,9 @@
 "use client";
 
+import { MessageSquare, MoreHorizontal, SlidersHorizontal, UserCheck } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
 import type { ReactNode } from "react";
-import {
-  MessageSquare,
-  MoreHorizontal,
-  SlidersHorizontal,
-  UserCheck,
-} from "lucide-react";
+import { useState } from "react";
 
 import { Freshness } from "@/components/live/freshness";
 import { Badge } from "@/components/ui/badge";
@@ -99,10 +94,7 @@ export function OverviewControls({
       </div>
 
       <div className="bento-header-actions">
-        <nav
-          className="bento-scope-pills"
-          aria-label={th ? "ช่วงเวลาข้อมูล" : "Time scope"}
-        >
+        <nav className="bento-scope-pills" aria-label={th ? "ช่วงเวลาข้อมูล" : "Time scope"}>
           {rangeOptions.map((option) => (
             <Link
               key={option.days}
@@ -149,8 +141,7 @@ export function OverviewControls({
                 </Badge>
               </PopoverTitle>
               <PopoverDescription>
-                {personaProducts ||
-                  (th ? "ยังไม่ได้ระบุสินค้าและบริการ" : "Products not configured yet.")}
+                {personaProducts || (th ? "ยังไม่ได้ระบุสินค้าและบริการ" : "Products not configured yet.")}
               </PopoverDescription>
             </PopoverHeader>
             {personaAudience ? (
@@ -205,9 +196,7 @@ export function OverviewControls({
           </PopoverTrigger>
           <PopoverContent align="end" className="w-80 sm:w-96">
             <PopoverHeader>
-              <PopoverTitle>
-                {th ? "ตัวกรองและส่งออก" : "Filters & export"}
-              </PopoverTitle>
+              <PopoverTitle>{th ? "ตัวกรองและส่งออก" : "Filters & export"}</PopoverTitle>
               <PopoverDescription>
                 {th
                   ? "กรองตามโปรไฟล์ คีย์เวิร์ด ช่วงเวลา และส่งออกข้อมูล"

@@ -19,6 +19,7 @@ export function ToastHost({ toast }: { toast: Toast | null }) {
   const lang = useLang();
 
   const clearCookie = useCallback(() => {
+    // biome-ignore lint/suspicious/noDocumentCookie: clears the one-shot flash cookie after the server rendered it
     document.cookie = `${TOAST_COOKIE}=; Max-Age=0; path=/`;
   }, []);
 
@@ -57,6 +58,7 @@ export function ToastHost({ toast }: { toast: Toast | null }) {
   const actionLabel = current.action ? trToast(lang, current.action.label) : "";
 
   return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: hover/focus pauses the auto-dismiss timer; the toast is a live region, not an interactive control
     <div
       className={`toast toast-${current.kind}`}
       role={current.kind === "error" ? "alert" : "status"}
@@ -85,12 +87,7 @@ export function ToastHost({ toast }: { toast: Toast | null }) {
           {pending ? <Spinner /> : actionLabel}
         </button>
       ) : null}
-      <button
-        className="toast-close"
-        type="button"
-        onClick={dismiss}
-        aria-label={tr(lang, "ปิด")}
-      >
+      <button className="toast-close" type="button" onClick={dismiss} aria-label={tr(lang, "ปิด")}>
         ×
       </button>
     </div>

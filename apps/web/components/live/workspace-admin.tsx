@@ -97,25 +97,23 @@ export async function WorkspaceAdmin({
     "",
   );
   const [roles, members, invites, owned, shares, accountInvites] = await Promise.all([
-        showWorkspace
-          ? listWorkspaceRoles(workspace.workspaceId)
-          : Promise.resolve([] as Awaited<ReturnType<typeof listWorkspaceRoles>>),
-        showWorkspace
-          ? listWorkspaceMembers(workspace.workspaceId)
-          : Promise.resolve([] as Awaited<ReturnType<typeof listWorkspaceMembers>>),
-        showWorkspace
-          ? listPendingWorkspaceInvites(workspace.workspaceId)
-          : Promise.resolve([] as Awaited<ReturnType<typeof listPendingWorkspaceInvites>>),
-        showWorkspace && accountId
-          ? listAccountWorkspaces(accountId)
-          : Promise.resolve([] as Awaited<ReturnType<typeof listAccountWorkspaces>>),
-        showShare && canManageShares
-          ? listWorkspaceShares(workspace.workspaceId)
-          : Promise.resolve([]),
-        showWorkspace && platformOwner
-          ? listAccountInvites()
-          : Promise.resolve([] as Awaited<ReturnType<typeof listAccountInvites>>),
-      ]);
+    showWorkspace
+      ? listWorkspaceRoles(workspace.workspaceId)
+      : Promise.resolve([] as Awaited<ReturnType<typeof listWorkspaceRoles>>),
+    showWorkspace
+      ? listWorkspaceMembers(workspace.workspaceId)
+      : Promise.resolve([] as Awaited<ReturnType<typeof listWorkspaceMembers>>),
+    showWorkspace
+      ? listPendingWorkspaceInvites(workspace.workspaceId)
+      : Promise.resolve([] as Awaited<ReturnType<typeof listPendingWorkspaceInvites>>),
+    showWorkspace && accountId
+      ? listAccountWorkspaces(accountId)
+      : Promise.resolve([] as Awaited<ReturnType<typeof listAccountWorkspaces>>),
+    showShare && canManageShares ? listWorkspaceShares(workspace.workspaceId) : Promise.resolve([]),
+    showWorkspace && platformOwner
+      ? listAccountInvites()
+      : Promise.resolve([] as Awaited<ReturnType<typeof listAccountInvites>>),
+  ]);
   const canManageMembers = workspace.isOwner || workspace.permissions.includes("members.manage");
   const slots = workspaceSlotState({
     owned: memberships.filter((membership) => membership.isOwner).length,
@@ -492,10 +490,7 @@ export async function WorkspaceAdmin({
                       <ConfirmForm
                         action={revokeWorkspaceInvite}
                         title={tr(lang, "ยกเลิกคำเชิญ")}
-                        message={tr(
-                          lang,
-                          "ลิงก์คำเชิญนี้จะหยุดทำงานทันทีและไม่สามารถนำกลับมาใช้ได้อีก",
-                        )}
+                        message={tr(lang, "ลิงก์คำเชิญนี้จะหยุดทำงานทันทีและไม่สามารถนำกลับมาใช้ได้อีก")}
                         confirmLabel={tr(lang, "เพิกถอน")}
                       >
                         <input type="hidden" name="id" value={invite.id} />
@@ -728,7 +723,6 @@ export async function WorkspaceAdmin({
               ) : null}
               <p className="chart-note chart-note-wrap">
                 <T th="สร้างใหม่ทีละคน: ผู้รับเปิดลิงก์ → กรอกอีเมล → กด magic link ยืนยัน → ตั้งรหัสผ่าน → ได้ workspace ว่างของตัวเอง" />{" "}
-                {" "}
                 · <Link href="/login">{tr(lang, "ไปหน้า login")}</Link>
               </p>
             </div>

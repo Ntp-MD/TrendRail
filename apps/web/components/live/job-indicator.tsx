@@ -249,7 +249,8 @@ function JobProgressOverlay({
   const discardable = canDiscard(job, workerOnline);
 
   return (
-    <div className="job-overlay" id={id} onClick={onClose}>
+    // biome-ignore lint/a11y/noStaticElementInteractions: backdrop click-to-close; the dialog has its own close button
+    <div className="job-overlay" id={id} role="presentation" onClick={onClose}>
       <div
         ref={cardRef}
         className="job-overlay-card"

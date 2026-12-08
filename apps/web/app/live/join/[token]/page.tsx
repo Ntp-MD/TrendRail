@@ -43,9 +43,7 @@ export default async function JoinWorkspacePage({
         </header>
         <div className="invite-body">
           {invalid ? (
-            <p className="client-empty">
-              {tr(lang, "ลิงก์เชิญนี้ไม่ถูกต้อง หมดอายุ หรือถูกใช้ไปแล้ว")}
-            </p>
+            <p className="client-empty">{tr(lang, "ลิงก์เชิญนี้ไม่ถูกต้อง หมดอายุ หรือถูกใช้ไปแล้ว")}</p>
           ) : (
             <>
               <p className="invite-workspace-detail">
@@ -54,8 +52,7 @@ export default async function JoinWorkspacePage({
               </p>
               {emailMismatch ? (
                 <p className="login-alert login-alert-err" role="alert">
-                  {tr(lang, "ลิงก์นี้ล็อกไว้สำหรับ")} {invite.email}{" "}
-                  {tr(lang, "แต่คุณ login ด้วย")} {email}
+                  {tr(lang, "ลิงก์นี้ล็อกไว้สำหรับ")} {invite.email} {tr(lang, "แต่คุณ login ด้วย")} {email}
                 </p>
               ) : (
                 <form action={acceptInviteFromLink}>
