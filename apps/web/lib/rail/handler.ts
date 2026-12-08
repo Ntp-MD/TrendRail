@@ -6,15 +6,19 @@ import { callServerLlm, callServerLlmStream } from "@/lib/ai/adapters/server";
 import { resolveStaticInquiry, StaticInquiryCache, type StaticInquiryHit } from "@/lib/rail/cache";
 import type { readRailWorkspaceSnapshot } from "@/lib/rail/context-snapshot";
 import {
-  detectMessageLanguage,
   encodeSseEvent,
   isRailPause,
   type RailAction,
   type RailChatEvent,
   type RailEvidenceView,
+  type RailPlatformToolRun,
+  type RailReplyLanguage,
   type RailTurn,
+  type RailWebSource,
+  resolveReplyLanguage,
   scopeKey,
   validateChatRequest,
+  validateReplyLanguage,
 } from "@/lib/rail/contracts";
 import {
   analyzeEscalation,
@@ -78,6 +82,31 @@ const STATUS_COPY = {
     textEn: "Preparing 3-line support summary",
   },
 } as const;
+
+const REPLY_LANGUAGE_FALLBACK: Record<RailReplyLanguage, string> = {
+  th: "ขออภัย ฉันไม่สามารถสร้างคำตอบที่ตรงกับภาษาที่เลือกได้ในตอนนี้ ลองอีกครั้งค่ะ",
+  en: "Sorry, I couldn’t produce a reply in the selected language right now. Please try again.",
+};
+
+const DRAFT_LANGUAGE_FALLBACK: Record<RailReplyLanguage, string> = {
+  th: "ฉันไม่สามารถแสดงร่างข้อความนี้ได้เนื่องจากไม่ตรงกับภาษาที่เลือกค่ะ",
+  en: "I couldn’t show that draft because it did not match the selected language.",
+};
+
+const DRAFT_SAFETY_FALLBACK: Record<RailReplyLanguage, string> = {
+  th: "ฉันไม่สามารถแสดงร่างข้อความนี้ได้เนื่องจากไม่ผ่านการตรวจสอบความปลอดภัย",
+  en: "I could not release that draft because it did not pass safety checks.",
+};
+
+const CLARIFICATION_LANGUAGE_FALLBACK: Record<RailReplyLanguage, string> = {
+  th: "ช่วยพิมพ์คำถามอีกครั้งพร้อมรายละเอียดที่ชัดขึ้น แล้วฉันจะช่วยตอบค่ะ",
+  en: "Please rephrase the question with a little more detail so I can help.",
+};
+
+const UNSAFE_REPLY_FALLBACK: Record<RailReplyLanguage, string> = {
+  th: "ฉันไม่สามารถยืนยันคำตอบที่ปลอดภัยจากหลักฐานที่มีอยู่ได้ในตอนนี้",
+  en: "I could not verify a safe answer from the available evidence right now.",
+};
 
 export type SupportChatDeps = {
   appVariant: typeof appVariant;
@@ -262,6 +291,40 @@ function toEvidenceView(evidence: RailEvidence): RailEvidenceView {
   };
 }
 
+function evidenceReplyNames(evidence: readonly RailEvidence[]): string[] {
+  return evidence.flatMap((item) => [item.title, item.content, item.sourceId]);
+}
+
+function sourceReplyNames(sources: readonly RailWebSource[]): string[] {
+  return sources.flatMap((source) => [
+    source.title,
+    source.domain,
+    source.excerpt ?? "",
+    source.url,
+  ]);
+}
+
+function toolReplyNames(runs: readonly RailPlatformToolRun[]): string[] {
+  return runs.flatMap((run) => [
+    run.titleTh,
+    run.titleEn,
+    run.summaryTh,
+    run.summaryEn,
+    run.href ?? "",
+  ]);
+}
+
+/** Localized, app-authored outcome used when model prose cannot be released. */
+function localizedToolOutcome(
+  runs: readonly RailPlatformToolRun[],
+  lang: RailReplyLanguage,
+): string {
+  const summaries = runs
+    .map((run) => (lang === "th" ? run.summaryTh : run.summaryEn))
+    .filter((summary) => summary.trim().length > 0);
+  return summaries.length ? summaries.join("\n") : REPLY_LANGUAGE_FALLBACK[lang];
+}
+
 export type RailPrivatePreparation = {
   evidence: RailEvidence[];
   toolEvents: Array<{ tool: RailToolName; ok: boolean; evidenceIds: string[]; code?: string }>;
@@ -374,8 +437,8 @@ export function createSupportChatHandler(
         : null;
     const effectiveMessage =
       approvalQuestion ?? (publicPhrase ? previousQuestion?.content : undefined) ?? checked.message;
-    const requestedLang = (payload as { lang?: unknown }).lang === "th" ? "th" : "en";
-    const lang = detectMessageLanguage(effectiveMessage) ?? requestedLang;
+    const requestedLang = (payload as { lang?: unknown }).lang;
+    const lang = resolveReplyLanguage(effectiveMessage, requestedLang);
     const ip = clientIpKey(request.headers);
     const limiter = member ? memberLimiter : guestLimiter;
     const burstKey = member ? `member:${session.accountId}` : `ip:${ip}`;
@@ -578,16 +641,26 @@ export function createSupportChatHandler(
             ]);
 
             const screened = screenOutgoingReply(result.text);
-            const fallback = result.toolRuns.length
-              ? result.toolRuns
-                  .map((run) => (lang === "th" ? run.summaryTh : run.summaryEn))
-                  .join("\n")
-              : lang === "th"
-                ? "ทำตามคำขอนี้แล้ว แต่โมเดลไม่ได้ส่งคำอธิบายกลับมา — ดูรายละเอียดบนแดชบอร์ดได้เลยค่ะ"
-                : "I completed the request but the model returned no explanation — check the dashboard for details.";
+            const fallback = localizedToolOutcome(result.toolRuns, lang);
+            let replyText = fallback;
+            if (screened.ok) {
+              const check = validateReplyLanguage(screened.text, lang, {
+                request: activeMessage,
+                history: checked.history as RailTurn[],
+                evidence: [
+                  ...toolReplyNames(result.toolRuns),
+                  ...(checked.pageContext
+                    ? Object.values(checked.pageContext).filter(
+                        (value): value is string => typeof value === "string",
+                      )
+                    : []),
+                ],
+              });
+              if (check.ok) replyText = screened.text;
+            }
             send({
               type: "delta",
-              text: `${mixedPrefix}${screened.ok ? screened.text : fallback}`,
+              text: `${mixedPrefix}${replyText}`,
             });
             if (effects.size) send({ type: "dashboard_sync", effects: [...effects] });
             send({ type: "done" });
@@ -901,7 +974,16 @@ export function createSupportChatHandler(
                 }
               }
               if (decision.clarification && !needsWeb) {
-                sendText(decision.clarification);
+                const screenedClarification = screenOutgoingReply(decision.clarification);
+                let clarification = CLARIFICATION_LANGUAGE_FALLBACK[lang];
+                if (screenedClarification.ok) {
+                  const check = validateReplyLanguage(screenedClarification.text, lang, {
+                    request: activeMessage,
+                    history: checked.history as RailTurn[],
+                  });
+                  if (check.ok) clarification = screenedClarification.text;
+                }
+                sendText(clarification);
                 send({ type: "done" });
                 return;
               }
@@ -1002,15 +1084,18 @@ export function createSupportChatHandler(
             return;
           }
 
-          const bufferForSafety =
-            writing || Boolean(searchQuery) || mixedPrefix.length > 0 || privateEvidence.length > 0;
+          // Buffer the complete reply so safety and language checks see the whole text,
+          // even when the provider would otherwise split a leaked word across chunks.
           const modelStartedAt = Date.now();
+          let streamedModelText = "";
           const result = await deps.callModelStream(messages, {
             temperature: 0.45,
             reasoningEffort: reasoningEffortForMessage(activeMessage),
             timeoutMs: searchQuery ? 28_000 : 40_000,
             signal: request.signal,
-            onDelta: bufferForSafety ? undefined : (text) => send({ type: "delta", text }),
+            onDelta: (text) => {
+              streamedModelText += text;
+            },
           });
 
           if (!result.ok) {
@@ -1031,6 +1116,8 @@ export function createSupportChatHandler(
             return;
           }
 
+          const completedModelText = result.text.trim() ? result.text : streamedModelText;
+
           await Promise.allSettled([
             deps.recordUsage({
               workspaceId: session.workspaceId ?? undefined,
@@ -1043,9 +1130,26 @@ export function createSupportChatHandler(
             }),
           ]);
 
+          const replyContext = {
+            request: activeMessage,
+            history: checked.history as RailTurn[],
+            evidence: [
+              ...evidenceReplyNames(privateEvidence),
+              ...sourceReplyNames(screenedSources),
+            ],
+          };
+          const screened = screenOutgoingReply(completedModelText);
+          const replyLanguageOk =
+            screened.ok && validateReplyLanguage(screened.text, lang, replyContext).ok;
+
           if (searchQuery || privateEvidence.length) {
             if (request.signal.aborted) return;
-            const screened = screenOutgoingReply(result.text);
+            if (!writing && screened.ok && !replyLanguageOk) {
+              send({ type: "verification", status: "abstained" });
+              sendText(REPLY_LANGUAGE_FALLBACK[lang]);
+              send({ type: "done" });
+              return;
+            }
             const evidence: RailEvidence[] = [
               ...privateEvidence,
               ...screenedSources.map((source, index) => ({
@@ -1097,42 +1201,61 @@ export function createSupportChatHandler(
           }
 
           if (writing) {
-            const copyMatch = /<copy>([\s\S]*?)<\/copy>/i.exec(result.text);
-            const copy = (copyMatch?.[1] ?? result.text).trim();
-            const wrapper = copyMatch ? result.text.replace(copyMatch[0], "").trim() : "";
-            const screenedWrapper = wrapper ? screenOutgoingReply(wrapper) : null;
-            const screenedCopy = copy ? screenOutgoingReply(copy) : null;
+            const copyMatch = /<copy>([\s\S]*?)<\/copy>/i.exec(completedModelText);
+            const copy = (copyMatch?.[1] ?? completedModelText).trim();
+            const wrapper = copyMatch ? completedModelText.replace(copyMatch[0], "").trim() : "";
+            let wrapperText: string | null = null;
+            let wrapperBlocked: "safety" | "language" | null = null;
+            if (wrapper) {
+              const checkedWrapper = screenOutgoingReply(wrapper);
+              if (!checkedWrapper.ok) {
+                wrapperBlocked = "safety";
+              } else if (!validateReplyLanguage(checkedWrapper.text, lang, replyContext).ok) {
+                wrapperBlocked = "language";
+              } else {
+                wrapperText = checkedWrapper.text;
+              }
+            }
+            let copyText: string | null = null;
+            let copyBlocked: "safety" | "language" | null = null;
+            if (copy) {
+              const checkedCopy = screenOutgoingReply(copy);
+              if (!checkedCopy.ok) {
+                copyBlocked = "safety";
+              } else if (!validateReplyLanguage(checkedCopy.text, lang, replyContext).ok) {
+                copyBlocked = "language";
+              } else {
+                copyText = checkedCopy.text;
+              }
+            }
             if (mixedPrefix) send({ type: "delta", text: mixedPrefix.trimEnd() });
-            if (screenedWrapper?.ok) send({ type: "delta", text: screenedWrapper.text });
-            if (screenedCopy?.ok) {
+            if (wrapperText) send({ type: "delta", text: wrapperText });
+            if (copyText) {
               send({
                 type: "draft",
-                text: screenedCopy.text,
+                text: copyText,
                 titleTh: "ข้อความที่ร่างให้",
                 titleEn: "Drafted copy",
               });
-            } else if (!screenedWrapper?.ok && !mixedPrefix) {
+            } else if (!wrapperText) {
               send({
                 type: "delta",
                 text:
-                  lang === "th"
-                    ? "ฉันไม่สามารถแสดงร่างข้อความนี้ได้เนื่องจากไม่ผ่านการตรวจสอบความปลอดภัย"
-                    : "I could not release that draft because it did not pass safety checks.",
+                  wrapperBlocked === "safety" || copyBlocked === "safety"
+                    ? DRAFT_SAFETY_FALLBACK[lang]
+                    : REPLY_LANGUAGE_FALLBACK[lang],
               });
-            }
-          } else if (bufferForSafety) {
-            const screened = screenOutgoingReply(result.text);
-            if (screened.ok) {
-              send({ type: "delta", text: `${mixedPrefix}${screened.text}` });
+            } else if (copyBlocked === "language") {
+              send({ type: "delta", text: DRAFT_LANGUAGE_FALLBACK[lang] });
             } else {
-              send({
-                type: "delta",
-                text:
-                  lang === "th"
-                    ? "ฉันไม่สามารถยืนยันคำตอบที่ปลอดภัยจากหลักฐานที่มีอยู่ได้ในตอนนี้"
-                    : "I could not verify a safe answer from the available evidence right now.",
-              });
+              send({ type: "delta", text: DRAFT_SAFETY_FALLBACK[lang] });
             }
+          } else if (!screened.ok) {
+            send({ type: "delta", text: UNSAFE_REPLY_FALLBACK[lang] });
+          } else if (!replyLanguageOk) {
+            send({ type: "delta", text: `${mixedPrefix}${REPLY_LANGUAGE_FALLBACK[lang]}` });
+          } else {
+            send({ type: "delta", text: `${mixedPrefix}${screened.text}` });
           }
 
           if (partialWorkspaceEvidence && !searchQuery && canProposePublicSearch) {

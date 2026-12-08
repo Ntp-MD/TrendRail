@@ -555,3 +555,363 @@ test("planner timeout on a current fact yields a retry and no answer", async () 
     assert.equal(events.at(-1).type, "done");
   }
 });
+
+test("reply language resolution keeps short Thai instructions, explicit English, and the fallback", () => {
+  assert.equal(contracts.detectMessageLanguage("ช่วยดู YouTube Analytics dashboard"), "th");
+  assert.equal(contracts.resolveReplyLanguage("ช่วยดู YouTube Analytics dashboard", "en"), "th");
+  assert.equal(contracts.resolveReplyLanguage("ร้านนี้มีเมนูภาษาอังกฤษไหม", "en"), "th");
+  assert.equal(contracts.resolveReplyLanguage("What is the plan?", "th"), "en");
+  assert.equal(contracts.resolveReplyLanguage("123", "th"), "th");
+  assert.equal(contracts.resolveReplyLanguage("123"), "en");
+  assert.equal(contracts.resolveReplyLanguage("ช่วยตอบเป็นภาษาอังกฤษด้วย", "th"), "en");
+  assert.equal(contracts.resolveReplyLanguage("Please reply in Thai.", "en"), "th");
+});
+
+test("reply validation keeps supplied names and rejects arbitrary foreign prose", () => {
+  assert.equal(
+    contracts.validateReplyLanguage("รายงานจาก 비교 랩 กล่าวว่า", "th", {
+      evidence: ["비교 랩"],
+    }).ok,
+    true,
+  );
+  assert.equal(contracts.validateReplyLanguage('"비교"', "th").ok, false);
+  assert.equal(contracts.validateReplyLanguage("ช่วยดู 比較", "th").ok, false);
+  assert.equal(
+    contracts.validateReplyLanguage("좋은 아침", "th", {
+      request: "แปล good morning เป็นภาษาเกาหลี",
+    }).ok,
+    true,
+  );
+  assert.equal(
+    contracts.validateReplyLanguage("Here is the translation: 좋은 아침", "th", {
+      request: "แปล good morning เป็นภาษาเกาหลี",
+    }).ok,
+    true,
+  );
+  assert.equal(
+    contracts.validateReplyLanguage('Here is the quote: "비교 랩"', "th", {
+      request: "ขอยกมาอ้างจากแหล่งข่าว",
+      evidence: ["비교 랩"],
+    }).ok,
+    true,
+  );
+  assert.equal(
+    contracts.validateReplyLanguage("The source สยามคิทเช่น reported it.", "en", {
+      evidence: ["สยามคิทเช่น"],
+    }).ok,
+    true,
+  );
+  assert.equal(contracts.validateReplyLanguage("The source สยามคิทเช่น reported it.", "en").ok, false);
+  assert.equal(
+    contracts.validateReplyLanguage("The lunch is in Siam Kitchen", "th", {
+      request: "Siam Kitchen lunch",
+    }).ok,
+    false,
+  );
+  assert.equal(
+    contracts.validateReplyLanguage("The best lunch offer is at สยามคิทเช่น today", "th", {
+      request: "สยามคิทเช่น",
+    }).ok,
+    false,
+  );
+  assert.equal(
+    contracts.validateReplyLanguage("https://trendrail.app/live/items", "th").ok,
+    true,
+  );
+});
+
+test("Thai with Latin entity names is answered in Thai and an English reply is replaced", async () => {
+  const good = harness({
+    callModelStream: async () => ({
+      ok: true,
+      text: "ช่วยดู YouTube Analytics dashboard ให้แล้วค่ะ",
+      model: "mock",
+    }),
+  });
+  const goodResponse = await good.handler(
+    makeRequest({
+      message: "ช่วยดู YouTube Analytics dashboard",
+      history: [],
+      lang: "en",
+      mode: "global",
+    }),
+  );
+  assert.match(goodResponse.headers.get("content-type"), /text\/event-stream/);
+  const goodEvents = await readEvents(goodResponse);
+  assert.match(deltaText(goodEvents), /YouTube Analytics dashboard/);
+  assert.equal(goodEvents.at(-1).type, "done");
+
+  const bad = harness({
+    callModelStream: async () => ({
+      ok: true,
+      text: "I checked the YouTube Analytics dashboard for you.",
+      model: "mock",
+    }),
+  });
+  const badEvents = await readEvents(
+    await bad.handler(
+      makeRequest({
+        message: "ช่วยดู YouTube Analytics dashboard",
+        history: [],
+        lang: "en",
+        mode: "global",
+      }),
+    ),
+  );
+  assert.doesNotMatch(deltaText(badEvents), /I checked/);
+  assert.match(deltaText(badEvents), /ขออภัย/);
+});
+
+test("an explicit English request overrides Thai input and a Thai reply is replaced", async () => {
+  const good = harness({
+    callModelStream: async () => ({ ok: true, text: "The shop looks good.", model: "mock" }),
+  });
+  const goodEvents = await readEvents(
+    await good.handler(
+      makeRequest({
+        message: "ช่วยตอบเป็นภาษาอังกฤษ: ร้านนี้เป็นอย่างไร",
+        history: [],
+        lang: "th",
+        mode: "global",
+      }),
+    ),
+  );
+  assert.match(deltaText(goodEvents), /The shop looks good/);
+
+  const bad = harness({
+    callModelStream: async () => ({ ok: true, text: "ร้านนี้ดูดีค่ะ", model: "mock" }),
+  });
+  const badEvents = await readEvents(
+    await bad.handler(
+      makeRequest({
+        message: "ช่วยตอบเป็นภาษาอังกฤษ: ร้านนี้เป็นอย่างไร",
+        history: [],
+        lang: "th",
+        mode: "global",
+      }),
+    ),
+  );
+  assert.doesNotMatch(deltaText(badEvents), /ร้านนี้ดูดี/);
+  assert.match(deltaText(badEvents), /Sorry/);
+});
+
+test("a whole Thai reply to an English request is blocked with an English fallback", async () => {
+  const ctx = harness({
+    callModelStream: async () => ({
+      ok: true,
+      text: "นี่คือคำตอบภาษาไทยที่ยาวพอสมควร",
+      model: "mock",
+    }),
+  });
+  const events = await readEvents(
+    await ctx.handler(
+      makeRequest({
+        message: "Tell me about TrendRail.",
+        history: [],
+        lang: "en",
+        mode: "global",
+      }),
+    ),
+  );
+  const text = deltaText(events);
+  assert.doesNotMatch(text, /[\u0E00-\u0E7F]/);
+  assert.match(text, /Sorry/);
+});
+
+test("leaked Korean and split provider chunks never reach the SSE stream", async () => {
+  let receivedOnDelta;
+  const ctx = harness({
+    callModelStream: async (_messages, options) => {
+      receivedOnDelta = options.onDelta;
+      options.onDelta?.("ช่วยเ ");
+      options.onDelta?.("비교สองรายการ");
+      return { ok: true, text: "", model: "mock" };
+    },
+  });
+  const response = await ctx.handler(
+    makeRequest({ message: "ช่วยดูรายงานให้หน่อย", history: [], lang: "th", mode: "global" }),
+  );
+  const raw = await response.text();
+  assert.equal(typeof receivedOnDelta, "function");
+  assert.equal(/[\uAC00-\uD7AF]/.test(raw), false);
+  const events = contracts.parseSseChunk(raw).events;
+  assert.match(deltaText(events), /ขออภัย/);
+  assert.equal(events.at(-1).type, "done");
+});
+
+test("evidence with a legitimate foreign title survives in a Thai answer", async () => {
+  const title = "비교 랩";
+  const ctx = harness({
+    prepareKnowledge: async () => ({
+      evidence: [
+        {
+          id: "W:item-1",
+          kind: "workspace",
+          sourceId: "item-1",
+          title,
+          content: "รายงานลูกค้า",
+          checkedAt: new Date().toISOString(),
+          workspaceId: "ws-1",
+        },
+      ],
+      toolEvents: [{ tool: "search_workspace_records", ok: true, evidenceIds: ["W:item-1"] }],
+    }),
+    callModel: async (prompt) => {
+      if (prompt.includes("DRAFT ANSWER:")) {
+        return {
+          ok: true,
+          text: JSON.stringify({
+            ok: true,
+            citations: [{ claim: "รายงานลูกค้า", evidenceIds: ["W:item-1"] }],
+          }),
+          model: "mock",
+        };
+      }
+      return {
+        ok: true,
+        text: JSON.stringify({ needsWeb: false, publicQuery: null, clarification: null }),
+        model: "mock",
+      };
+    },
+    callModelStream: async () => ({
+      ok: true,
+      text: `รายงานจาก ${title} กล่าวถึงลูกค้า`,
+      model: "mock",
+    }),
+  });
+  const events = await readEvents(
+    await ctx.handler(
+      makeRequest({
+        message: "ช่วยสรุปข่าวที่เก็บไว้",
+        history: [],
+        lang: "th",
+        mode: "workspace",
+      }),
+    ),
+  );
+  assert.match(deltaText(events), /비교 랩/);
+  assert.equal(events.some((event) => event.type === "verification"), true);
+});
+
+test("draft prose is checked without losing the draft event semantics", async () => {
+  const good = harness({
+    callModelStream: async () => ({
+      ok: true,
+      text: "<copy>โปรโมชันพิเศษ</copy>นี่คือร่างค่ะ",
+      model: "mock",
+    }),
+  });
+  const goodEvents = await readEvents(
+    await good.handler(
+      makeRequest({
+        message: "เขียนแคปชันโปรโมชันให้หน่อย",
+        history: [],
+        lang: "th",
+        mode: "global",
+      }),
+    ),
+  );
+  const draft = goodEvents.find((event) => event.type === "draft");
+  assert.equal(draft?.text, "โปรโมชันพิเศษ");
+
+  const bad = harness({
+    callModelStream: async () => ({
+      ok: true,
+      text: "<copy>비교</copy>นี่คือร่างค่ะ",
+      model: "mock",
+    }),
+  });
+  const badEvents = await readEvents(
+    await bad.handler(
+      makeRequest({
+        message: "เขียนแคปชันโปรโมชันให้หน่อย",
+        history: [],
+        lang: "th",
+        mode: "global",
+      }),
+    ),
+  );
+  assert.equal(badEvents.some((event) => event.type === "draft"), false);
+  assert.equal(/[\uAC00-\uD7AF]/.test(JSON.stringify(badEvents)), false);
+  assert.match(deltaText(badEvents), /ไม่สามารถแสดงร่างข้อความ/);
+});
+
+test("a wrong-language generated clarification is replaced before it is sent", async () => {
+  const ctx = harness({
+    callModel: async () => ({
+      ok: true,
+      text: JSON.stringify({
+        needsWeb: false,
+        publicQuery: null,
+        clarification: "비교할 내용을 알려주세요",
+      }),
+      model: "mock",
+    }),
+  });
+  const events = await readEvents(
+    await ctx.handler(
+      makeRequest({ message: "Tell me a joke?", history: [], lang: "en", mode: "global" }),
+    ),
+  );
+  assert.equal(/[\uAC00-\uD7AF]/.test(JSON.stringify(events)), false);
+  assert.equal(ctx.modelStreamCalls.length, 0);
+  assert.match(deltaText(events), /rephrase the question/);
+  assert.equal(events.at(-1).type, "done");
+});
+
+test("open chat keeps a completed write and its events when the reply is rejected", async () => {
+  let modelRounds = 0;
+  let toolCalls = 0;
+  const ctx = harness({
+    resolveOwnerId: async () => "owner-1",
+    loadContextSnapshot: async () => null,
+    callModelStream: async () => {
+      modelRounds += 1;
+      if (modelRounds === 1) {
+        return {
+          ok: true,
+          text: '<raily-tool>{"tool":"create_todo","args":{"title":"Follow up"}}</raily-tool>',
+          model: "mock",
+        };
+      }
+      return { ok: true, text: "สร้างรายการแล้ว 비 교", model: "mock" };
+    },
+    executeTool: async (name) => {
+      toolCalls += 1;
+      return {
+        run: {
+          tool: name,
+          titleTh: "สร้างรายการ",
+          titleEn: "Create to-do",
+          ok: true,
+          summaryTh: "สร้างรายการแล้ว",
+          summaryEn: "To-do created",
+          dashboardEffect: "todos_updated",
+        },
+        llmPayload: { ok: true, id: "todo-1" },
+      };
+    },
+  });
+  const response = await ctx.handler(
+    makeRequest({
+      message: "สร้างรายการติดตามผลให้หน่อย",
+      history: [],
+      lang: "th",
+      mode: "global",
+      openChat: true,
+      pageContext: { path: "/live" },
+    }),
+  );
+  assert.match(response.headers.get("content-type"), /text\/event-stream/);
+  const events = await readEvents(response);
+  assert.equal(toolCalls, 1);
+  assert.equal(modelRounds, 2);
+  assert.equal(events.filter((event) => event.type === "platform_tool").length, 1);
+  assert.deepEqual(
+    events.find((event) => event.type === "dashboard_sync")?.effects,
+    ["todos_updated"],
+  );
+  assert.equal(/[\uAC00-\uD7AF]/.test(JSON.stringify(events)), false);
+  assert.match(deltaText(events), /สร้างรายการแล้ว/);
+  assert.equal(events.at(-1).type, "done");
+});

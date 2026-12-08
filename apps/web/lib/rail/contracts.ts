@@ -473,15 +473,225 @@ export function parseSseChunk(buffer: string): { events: RailChatEvent[]; rest: 
   return { events, rest };
 }
 
-const THAI_PATTERN = /[\u0E00-\u0E7F]/;
+export type RailReplyLanguage = "th" | "en";
 
-export function detectMessageLanguage(text: string): "th" | "en" | null {
-  const thai = (text.match(/[\u0E00-\u0E7F]/g) ?? []).length;
-  const latin = (text.match(/[A-Za-z]/g) ?? []).length;
-  if (thai > 0 && thai >= latin / 3) return "th";
-  if (latin > 0) return "en";
-  if (THAI_PATTERN.test(text)) return "th";
+const THAI_RUN_RE = /(?:\p{Script=Thai}\p{M}*)+/gu;
+const LATIN_RUN_RE = /(?:\p{Script=Latin}\p{M}*)+/gu;
+const URL_OR_ROUTE_RE =
+  /\b(?:https?:\/\/|www\.)\S+|\b[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}\b|(?<![\p{L}\p{N}])\/[\w-]+(?:\/[\w-]+)*/giu;
+
+const THAI_LANGUAGE_REQUEST_VERBS =
+  "(?:ตอบ|อธิบาย|เขียน|แปล|พิมพ์|พูด|สื่อสาร|สรุป|ร่าง|ใช้)(?:กลับ|มา|ให้)?(?:เป็น|ด้วย)?\\s*";
+const THAI_TRANSLATION_VERBS = "(?:แปล|เขียน|พิมพ์|พูด|ตอบ|อธิบาย|สื่อสาร|สรุป|ร่าง)";
+
+function thaiLanguageTargetPattern(thaiName: string): string {
+  return `${THAI_LANGUAGE_REQUEST_VERBS}${thaiName}|${thaiName}(?:ล้วน|เท่านั้น)|${THAI_TRANSLATION_VERBS}[^.!?\\n]{0,80}?(?:เป็น|ด้วย)\\s*${thaiName}`;
+}
+
+const REPLY_LANGUAGE_TARGETS: ReadonlyArray<{ pattern: RegExp; lang: RailReplyLanguage }> = [
+  {
+    pattern:
+      /\b(?:in|into|to)\s+English\b|\bEnglish\s+(?:only|please)\b|\b(?:answer|reply|respond|write|speak|say|translate|draft|talk|communicate|use)\b[^.!?\n]{0,40}\bEnglish\b/gi,
+    lang: "en",
+  },
+  {
+    pattern:
+      /\b(?:in|into|to)\s+Thai\b|\bThai\s+(?:only|please)\b|\b(?:answer|reply|respond|speak|say|translate)\s+(?:in\s+)?Thai\b|\buse\s+Thai\b/gi,
+    lang: "th",
+  },
+  {
+    pattern: new RegExp(thaiLanguageTargetPattern("ภาษาอังกฤษ"), "g"),
+    lang: "en",
+  },
+  {
+    pattern: new RegExp(thaiLanguageTargetPattern("ภาษาไทย"), "g"),
+    lang: "th",
+  },
+];
+
+const QUOTATION_REQUEST_RE = /\b(?:quote|quotation|verbatim|cite)\b|ยกมา|อ้างคำพูด|คำพูด|ทับศัพท์/i;
+
+function foreignTargetPattern(englishName: string, thaiName: string): RegExp {
+  return new RegExp(
+    `\\b(?:in|into|to)\\s+${englishName}\\b|${thaiLanguageTargetPattern(thaiName)}`,
+    "i",
+  );
+}
+
+const FOREIGN_REPLY_TARGETS: ReadonlyArray<{ pattern: RegExp; script: RegExp }> = [
+  {
+    pattern: foreignTargetPattern("Korean", "ภาษาเกาหลี"),
+    script: /\p{Script=Hangul}/u,
+  },
+  {
+    pattern: foreignTargetPattern("Japanese", "ภาษาญี่ปุ่น"),
+    script: /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u,
+  },
+  {
+    pattern: foreignTargetPattern("Chinese", "ภาษาจีน"),
+    script: /\p{Script=Han}/u,
+  },
+  {
+    pattern: foreignTargetPattern("Russian", "ภาษารัสเซีย"),
+    script: /\p{Script=Cyrillic}/u,
+  },
+  {
+    pattern: foreignTargetPattern("Hebrew", "ภาษาฮีบรู"),
+    script: /\p{Script=Hebrew}/u,
+  },
+  {
+    pattern: foreignTargetPattern("Arabic", "ภาษาอาหรับ"),
+    script: /\p{Script=Arabic}/u,
+  },
+];
+
+const UNIVERSAL_REPLY_NAMES = new Set([
+  "ai",
+  "api",
+  "copy",
+  "csv",
+  "eur",
+  "gmv",
+  "json",
+  "kpi",
+  "ok",
+  "pdf",
+  "raily",
+  "roi",
+  "seo",
+  "thb",
+  "trendrail",
+  "url",
+  "usd",
+]);
+
+function requestedReplyLanguage(text: string): RailReplyLanguage | null {
+  let best: { index: number; lang: RailReplyLanguage } | null = null;
+  for (const target of REPLY_LANGUAGE_TARGETS) {
+    for (const match of text.matchAll(target.pattern)) {
+      if (typeof match.index !== "number") continue;
+      if (!best || match.index > best.index) best = { index: match.index, lang: target.lang };
+    }
+  }
+  return best?.lang ?? null;
+}
+
+/**
+ * Deterministic resolution for the normal request path: honor a language explicitly
+ * requested in the message, then trust the script the user wrote, and only then fall
+ * back to the client's selected language. Thai stays Thai even when the instruction is
+ * short and the rest of the message is a Latin product or entity name.
+ */
+export function resolveReplyLanguage(message: string, requested?: unknown): RailReplyLanguage {
+  const fallback: RailReplyLanguage = requested === "th" ? "th" : "en";
+  return requestedReplyLanguage(message) ?? detectMessageLanguage(message) ?? fallback;
+}
+
+export function detectMessageLanguage(text: string): RailReplyLanguage | null {
+  if ((text.match(THAI_RUN_RE) ?? []).length > 0) return "th";
+  if ((text.match(LATIN_RUN_RE) ?? []).length > 0) return "en";
   return null;
+}
+
+export type RailReplyLanguageContext = {
+  request?: string;
+  history?: readonly RailTurn[];
+  evidence?: readonly string[];
+};
+
+export type RailReplyLanguageCheck =
+  | { ok: true }
+  | { ok: false; reason: "wrong_language" | "foreign_script" };
+
+function runs(text: string, pattern: RegExp): string[] {
+  return text.match(pattern) ?? [];
+}
+
+/** Letter runs outside Thai and Latin, e.g. leaked Han, Kana, Hangul, Cyrillic or Hebrew. */
+function foreignScriptRuns(text: string): string[] {
+  const remainder = text.replace(/(?:[\p{Script=Thai}\p{Script=Latin}]\p{M}*)+/gu, " ");
+  return remainder.match(/\p{L}[\p{L}\p{M}]*/gu) ?? [];
+}
+
+function stripUrlsAndRoutes(text: string): string {
+  return text.replace(URL_OR_ROUTE_RE, " ");
+}
+
+function explicitForeignScript(text: string, run: string): boolean {
+  return FOREIGN_REPLY_TARGETS.some(
+    (target) => target.pattern.test(text) && target.script.test(run),
+  );
+}
+
+/**
+ * Validates completed, model-authored prose before it reaches the conversation.
+ * Rejects a whole reply in the wrong supported language and foreign-script leakage,
+ * while keeping exact names supplied in the request, history, or evidence. Quoted
+ * model prose is not trusted merely because it is quoted.
+ */
+export function validateReplyLanguage(
+  text: string,
+  lang: RailReplyLanguage,
+  context: RailReplyLanguageContext = {},
+): RailReplyLanguageCheck {
+  const request = context.request ?? "";
+  const sources = [
+    request,
+    ...(context.history ?? []).map((turn) => turn.content),
+    ...(context.evidence ?? []),
+  ]
+    .filter(Boolean)
+    .join("\n")
+    .normalize("NFC");
+  const thaiNames = new Set(runs(sources, THAI_RUN_RE));
+  const latinNames = new Set(runs(sources, LATIN_RUN_RE).map((run) => run.toLowerCase()));
+  const foreignNames = new Set(foreignScriptRuns(sources));
+
+  const content = stripUrlsAndRoutes(text.normalize("NFC"));
+  const thaiRuns = runs(content, THAI_RUN_RE);
+  const latinRuns = runs(content, LATIN_RUN_RE);
+  const foreignRuns = foreignScriptRuns(content);
+
+  for (const run of foreignRuns) {
+    if (foreignNames.has(run) || explicitForeignScript(request, run)) continue;
+    return { ok: false, reason: "foreign_script" };
+  }
+
+  const targetedForeign = foreignRuns.some((run) => explicitForeignScript(request, run));
+  const quotedForeign =
+    QUOTATION_REQUEST_RE.test(request) && foreignRuns.some((run) => foreignNames.has(run));
+  if (targetedForeign || quotedForeign) return { ok: true };
+
+  const unexpectedLatinRuns = latinRuns.filter(
+    (run) => !latinNames.has(run.toLowerCase()) && !UNIVERSAL_REPLY_NAMES.has(run.toLowerCase()),
+  );
+
+  if (lang === "th") {
+    if (thaiRuns.length === 0) {
+      return unexpectedLatinRuns.length === 0
+        ? { ok: true }
+        : { ok: false, reason: "wrong_language" };
+    }
+    const thaiCharacters = thaiRuns.reduce((total, run) => total + run.length, 0);
+    const unexpectedLatinCharacters = unexpectedLatinRuns.reduce(
+      (total, run) => total + run.length,
+      0,
+    );
+    if (unexpectedLatinRuns.length >= 6 && unexpectedLatinCharacters > thaiCharacters) {
+      return { ok: false, reason: "wrong_language" };
+    }
+    return { ok: true };
+  }
+
+  if (latinRuns.length > 0) {
+    return thaiRuns.every((run) => thaiNames.has(run))
+      ? { ok: true }
+      : { ok: false, reason: "foreign_script" };
+  }
+  if (thaiRuns.length === 0) return { ok: true };
+  return thaiRuns.every((run) => thaiNames.has(run))
+    ? { ok: true }
+    : { ok: false, reason: "wrong_language" };
 }
 
 export function firstLine(text: string, max = 140): string {
