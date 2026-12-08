@@ -210,12 +210,36 @@ test("summary projects the fields its consumers read, including share links", as
   }
 });
 
-test("summary skips the sample query for an empty workspace and stops at an exact page boundary", async () => {
+test("summary keeps a verified exact total at zero and the page boundary", async () => {
   for (const count of [0, PAGE_SIZE]) {
     const { live, captures } = loadWithRows(count, "ws-1");
     const summary = await live.getSummary({});
     assert.equal(summary.total, count);
     assert.equal(summary.items.length, count);
+    assert.equal(summary.sampleSize, count);
+    assert.equal(summary.sampled, false);
     assert.equal(captures.ranges.length, count / PAGE_SIZE);
+  }
+});
+
+test("summary reports an exact total above the sample ceiling as sampled", async () => {
+  process.env.APP_VARIANT = "prod";
+  const exactCount = SAMPLE_SIZE + 250;
+  const { live, captures } = loadWithRows(exactCount, "ws-1");
+  const summary = await live.getSummary({});
+  assert.equal(summary.total, exactCount);
+  assert.equal(summary.items.length, SAMPLE_SIZE);
+  assert.equal(summary.sampleSize, SAMPLE_SIZE);
+  assert.equal(summary.sampled, true);
+  assert.equal(captures.ranges.length, SAMPLE_SIZE / PAGE_SIZE);
+});
+
+test("summary treats a null or missing exact count as a count failure", async () => {
+  process.env.APP_VARIANT = "prod";
+  for (const missingCount of [null, undefined]) {
+    const { live, captures } = loadWithRows(missingCount, "ws-1");
+    await assert.rejects(live.getSummary({}), /items count: exact count unavailable/);
+    // The count failure stops the read before any sample rows could stand in as the total.
+    assert.equal(captures.ranges.length, 0);
   }
 });
