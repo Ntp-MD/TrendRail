@@ -25,6 +25,7 @@ import { competitorTarget, discoverMarketCandidates } from "@/lib/analysis/marke
 import { buildMarketPlan, marketScopeKey } from "@/lib/analysis/market-plan";
 import { readCompetitorUrlTargets } from "@/lib/data/competitor-url-pilot";
 import { readCompetitorsResult } from "@/lib/data/competitors";
+import { latestItemAt } from "@/lib/data/freshness";
 import { getSourceStatus } from "@/lib/data/items-query";
 import { getActiveJob, isDeviceOnline } from "@/lib/data/jobs";
 import { getSummary, listProfiles } from "@/lib/data/live";
@@ -32,10 +33,10 @@ import { readLatestMarketBriefRun } from "@/lib/data/market-brief-runs";
 import { readMarketCandidateDecisions } from "@/lib/data/market-decisions";
 import { getWorldPulse } from "@/lib/data/overview-pulse";
 import {
-  computeNextScheduledScan,
   computePriceWatchSummary,
   computeRisingTerms,
   computeWhatChanged,
+  type SourceHealthSummary,
 } from "@/lib/data/overview-pulse-core";
 import { researchItemsHref } from "@/lib/data/research-links";
 import { resolveScope } from "@/lib/data/scope";
@@ -67,6 +68,7 @@ export const maxDuration = 300;
 
 const DAY_MS = 86_400_000;
 const BANGKOK_OFFSET_MS = 7 * 3_600_000;
+const EMPTY_SOURCE_HEALTH: SourceHealthSummary = { ok: 0, total: 0, stale: 0 };
 
 function bangkokDayNumber(ms: number): number {
   return Math.floor((ms + BANGKOK_OFFSET_MS) / DAY_MS);
@@ -327,8 +329,8 @@ export default async function OverviewPage({
     readLatestBriefSnapshot(),
     listWorkspaceTodos(),
     readRailConversationHistory(30),
-    readBucketQuota("chat").catch(() => ({ used: 0, limit: 150, remaining: 150 })),
-    readBucketQuota("cron").catch(() => ({ used: 0, limit: 60, remaining: 60 })),
+    readBucketQuota("chat").catch(() => null),
+    readBucketQuota("cron").catch(() => null),
   ]);
 
   // Activity tracking is a write; defer it so GET rendering never waits on the DB.
@@ -394,6 +396,7 @@ export default async function OverviewPage({
     marketDecisions,
     pairedDevices,
     startProgress,
+    workspaceLatestAt,
   ] = await Promise.all([
     getSearchSources(workspaceId),
     summaryPromise,
@@ -419,6 +422,7 @@ export default async function OverviewPage({
     workspaceId ? readMarketCandidateDecisions(workspaceId) : Promise.resolve(new Map()),
     pairedDevicesPromise,
     summaryPromise.then((summary) => getStartProgress(summary.total > 0)),
+    workspaceId ? latestItemAt().catch(() => undefined) : Promise.resolve(undefined),
   ]);
 
   const pickerList = deviceAgentEnabled
@@ -549,11 +553,18 @@ export default async function OverviewPage({
   const greeting = bangkokGreeting(lang, workspaceDisplayName);
   const dateLabel = bangkokDateLabel(lang);
 
-  const chatQuotaLabel =
-    lang === "th"
+  const chatQuotaLabel = leadChatQuota
+    ? lang === "th"
       ? `แชต ${leadChatQuota.used}/${leadChatQuota.limit}`
-      : `Chat ${leadChatQuota.used}/${leadChatQuota.limit}`;
-  const cronQuotaLabel = `Monitor ${leadCronQuota.used}/${leadCronQuota.limit}`;
+      : `Chat ${leadChatQuota.used}/${leadChatQuota.limit}`
+    : lang === "th"
+      ? "แชต: ไม่พร้อมใช้งาน"
+      : "Chat: unavailable";
+  const cronQuotaLabel = leadCronQuota
+    ? `Monitor ${leadCronQuota.used}/${leadCronQuota.limit}`
+    : lang === "th"
+      ? "มอนิเตอร์: ไม่พร้อมใช้งาน"
+      : "Monitor: unavailable";
 
   const { activityDays, calendarData, deltaPct } = buildDailySeries(data.items, lang);
   const whatChanged = computeWhatChanged(data.items, sourceStatuses);
@@ -567,7 +578,6 @@ export default async function OverviewPage({
   });
   const priceWatchSummary = computePriceWatchSummary(pilotTargets);
   const termMomentum = computeRisingTerms(data.topTerms, previousPeriodData?.topTerms ?? []);
-  const nextScan = computeNextScheduledScan();
   const slimActiveJob = slimFeedbackJob(activeJob);
   const competitorNames = [
     ...confirmedMarketCompetitors.map((c) => c.name),
@@ -680,16 +690,14 @@ export default async function OverviewPage({
 
   const pulseBarSlot = (
     <OverviewPulseBar
+      key={workspaceId ?? "no-workspace"}
       lang={lang}
-      initialLatestAt={latestAt}
-      initialTotalItems={data.total}
-      initialNewItems24h={whatChanged.newItems24h}
-      initialNewAds24h={whatChanged.newAds24h}
-      initialSourceHealth={whatChanged.sourceHealth}
+      workspaceId={workspaceId}
+      initialLatestAt={workspaceLatestAt}
+      initialSourceHealth={workspaceId ? whatChanged.sourceHealth : EMPTY_SOURCE_HEALTH}
       initialPriceWatch={priceWatchSummary}
-      initialNextScan={nextScan}
       initialActiveJob={
-        slimActiveJob
+        workspaceId && slimActiveJob
           ? {
               id: slimActiveJob.id,
               status: slimActiveJob.status,

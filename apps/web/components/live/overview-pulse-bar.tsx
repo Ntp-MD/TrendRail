@@ -1,16 +1,11 @@
 "use client";
 
-import { Activity, Clock, Radio, RefreshCw, Tag } from "lucide-react";
+import { Activity, Radio, RefreshCw, Tag } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import {
-  formatCountdown,
-  type NextScanInfo,
-  type PriceWatchSummary,
-  type SourceHealthSummary,
-} from "@/lib/data/overview-pulse-core";
+import type { PriceWatchSummary, SourceHealthSummary } from "@/lib/data/overview-pulse-core";
 import type { Lang } from "@/lib/i18n";
 
 type ActiveJobBrief = {
@@ -23,107 +18,208 @@ type ActiveJobBrief = {
 type PulseApiResponse = {
   checkedAt?: string;
   latestAt?: string | null;
-  totalItems?: number;
+  newItems24h?: number;
+  newAds24h?: number;
   activeJob?: ActiveJobBrief;
   sourceHealth?: SourceHealthSummary;
-  nextScan?: NextScanInfo;
 };
 
 export type OverviewPulseBarProps = {
   lang: Lang;
-  initialLatestAt: string | null;
-  initialTotalItems: number;
-  initialNewItems24h: number;
-  initialNewAds24h: number;
+  workspaceId: string | null;
+  /** Workspace-wide latest saved timestamp; undefined when the initial read failed. */
+  initialLatestAt?: string | null;
   initialSourceHealth: SourceHealthSummary;
   initialPriceWatch: PriceWatchSummary;
-  initialNextScan: NextScanInfo;
   initialActiveJob: ActiveJobBrief;
   itemsHref: string;
 };
 
 const POLL_INTERVAL_MS = 60_000;
 
+type LatestBaseline = {
+  at: string | null | undefined;
+  verified: boolean;
+};
+
+function readCount(value: unknown): number | null {
+  return typeof value === "number" && Number.isInteger(value) && value >= 0 ? value : null;
+}
+
+function parseLatest(value: string | null): number | null {
+  if (value === null) return 0;
+  const ms = Date.parse(value);
+  if (!Number.isFinite(ms) || ms > Date.now()) return null;
+  return ms;
+}
+
+function readBaseline(value: string | null | undefined): LatestBaseline {
+  if (value === undefined) return { at: undefined, verified: false };
+  return parseLatest(value) === null
+    ? { at: undefined, verified: false }
+    : { at: value, verified: true };
+}
+
+function countLabel(count: number | null, lang: Lang, kind: "signals" | "ads"): string {
+  const th = lang === "th";
+  if (count === null) {
+    if (kind === "signals") return th ? "24 ชม.: ไม่ทราบจำนวน" : "24h: unknown";
+    return th ? "โฆษณาใหม่ ไม่ทราบจำนวน" : "New ads unknown";
+  }
+  if (kind === "signals") return th ? `24 ชม.: +${count} สัญญาณ` : `24h: +${count} signals`;
+  return th ? `โฆษณาใหม่ +${count}` : `New ads +${count}`;
+}
+
 export function OverviewPulseBar({
   lang,
+  workspaceId,
   initialLatestAt,
-  initialTotalItems,
-  initialNewItems24h,
-  initialNewAds24h,
   initialSourceHealth,
   initialPriceWatch,
-  initialNextScan,
   initialActiveJob,
   itemsHref,
 }: OverviewPulseBarProps) {
   const th = lang === "th";
   const router = useRouter();
+  const workspaceKey = workspaceId ?? "";
   const [activeJob, setActiveJob] = useState<ActiveJobBrief>(initialActiveJob);
   const [sourceHealth, setSourceHealth] = useState<SourceHealthSummary>(initialSourceHealth);
-  const [nextScan, setNextScan] = useState<NextScanInfo>(initialNextScan);
-  const [minutesLeft, setMinutesLeft] = useState<number>(initialNextScan.minutesUntil);
-  const [freshDelta, setFreshDelta] = useState<number>(0);
+  const [newItems24h, setNewItems24h] = useState<number | null>(null);
+  const [newAds24h, setNewAds24h] = useState<number | null>(null);
   const [hasNewerTimestamp, setHasNewerTimestamp] = useState<boolean>(false);
   const [checking, setChecking] = useState<boolean>(false);
   const [justChecked, setJustChecked] = useState<boolean>(false);
   const lastCheckAtRef = useRef<number>(Date.now());
-  const baselineTotalRef = useRef<number>(initialTotalItems);
-  const baselineLatestRef = useRef<string | null>(initialLatestAt);
+  const baselineRef = useRef<LatestBaseline>(readBaseline(initialLatestAt));
+  const workspaceKeyRef = useRef<string>(workspaceKey);
+  const requestSeqRef = useRef<number>(0);
+  const appliedSeqRef = useRef<number>(0);
+  const manualRequestRef = useRef<number>(0);
+  const justCheckedTimerRef = useRef<number | null>(null);
 
-  useEffect(() => {
-    baselineTotalRef.current = initialTotalItems;
-    baselineLatestRef.current = initialLatestAt;
-    setFreshDelta(0);
-    setHasNewerTimestamp(false);
-  }, [initialTotalItems, initialLatestAt]);
-
-  useEffect(() => {
-    const tick = () => {
-      const targetMs = Date.parse(nextScan.nextAtIso);
-      if (!Number.isFinite(targetMs)) return;
-      const diffMins = Math.max(1, Math.round((targetMs - Date.now()) / 60_000));
-      setMinutesLeft(diffMins);
-    };
-    tick();
-    const timer = window.setInterval(tick, 60_000);
-    return () => window.clearInterval(timer);
-  }, [nextScan.nextAtIso]);
-
-  const pollPulse = useCallback(async (manual = false) => {
-    if (manual) setChecking(true);
-    try {
-      const res = await fetch("/api/overview/pulse", { cache: "no-store" });
-      if (!res.ok) return;
-      const data = (await res.json()) as PulseApiResponse;
-      lastCheckAtRef.current = Date.now();
-      if (data.activeJob !== undefined) setActiveJob(data.activeJob ?? null);
-      if (data.sourceHealth) setSourceHealth(data.sourceHealth);
-      if (data.nextScan) {
-        setNextScan(data.nextScan);
-        setMinutesLeft(data.nextScan.minutesUntil);
-      }
-
-      const incomingTotal =
-        typeof data.totalItems === "number" ? data.totalItems : baselineTotalRef.current;
-      const delta = Math.max(0, incomingTotal - baselineTotalRef.current);
-      const prevMs = baselineLatestRef.current ? Date.parse(baselineLatestRef.current) : 0;
-      const nextMs = data.latestAt ? Date.parse(data.latestAt) : 0;
-      const newer = Number.isFinite(nextMs) && nextMs > prevMs;
-
-      if (delta > 0) setFreshDelta(delta);
-      if (newer) setHasNewerTimestamp(true);
-      if (manual && delta === 0 && !newer) {
-        setJustChecked(true);
-        window.setTimeout(() => setJustChecked(false), 2500);
-      }
-    } catch {
-      // Fail silently on transient network glitches; next poll retries automatically.
-    } finally {
-      if (manual) setChecking(false);
+  const clearJustCheckedTimer = useCallback(() => {
+    if (justCheckedTimerRef.current !== null) {
+      window.clearTimeout(justCheckedTimerRef.current);
+      justCheckedTimerRef.current = null;
     }
   }, []);
 
   useEffect(() => {
+    baselineRef.current = readBaseline(initialLatestAt);
+    setHasNewerTimestamp(false);
+    setJustChecked(false);
+  }, [initialLatestAt]);
+
+  const pollPulse = useCallback(
+    async (manual = false) => {
+      const expectedWorkspaceId = workspaceKeyRef.current;
+      if (!expectedWorkspaceId) return;
+      const requestId = ++requestSeqRef.current;
+      const isStale = () =>
+        expectedWorkspaceId !== workspaceKeyRef.current || requestId <= appliedSeqRef.current;
+
+      if (manual) {
+        manualRequestRef.current = requestId;
+        clearJustCheckedTimer();
+        setChecking(true);
+        setJustChecked(false);
+      }
+
+      try {
+        const res = await fetch(
+          `/api/overview/pulse?workspaceId=${encodeURIComponent(expectedWorkspaceId)}`,
+          { cache: "no-store" },
+        );
+        if (isStale()) return;
+        if (!res.ok) {
+          appliedSeqRef.current = requestId;
+          clearJustCheckedTimer();
+          setJustChecked(false);
+          setNewItems24h(null);
+          setNewAds24h(null);
+          return;
+        }
+
+        const data = (await res.json()) as PulseApiResponse;
+        if (isStale()) return;
+        appliedSeqRef.current = requestId;
+        lastCheckAtRef.current = Date.now();
+
+        setNewItems24h(readCount(data.newItems24h));
+        setNewAds24h(readCount(data.newAds24h));
+        if (data.activeJob !== undefined) setActiveJob(data.activeJob ?? null);
+        if (data.sourceHealth) setSourceHealth(data.sourceHealth);
+
+        let latestVerified = false;
+        let newer = false;
+        if (data.latestAt !== undefined) {
+          const nextMs = parseLatest(data.latestAt);
+          if (nextMs !== null) {
+            const baseline = baselineRef.current;
+            if (!baseline.verified) {
+              baselineRef.current = { at: data.latestAt, verified: true };
+            } else {
+              const previousMs = baseline.at === undefined ? null : parseLatest(baseline.at);
+              if (previousMs !== null && nextMs >= previousMs) {
+                latestVerified = true;
+                if (nextMs > previousMs) {
+                  newer = true;
+                  setHasNewerTimestamp(true);
+                }
+              }
+            }
+          }
+        }
+
+        if (!latestVerified) {
+          clearJustCheckedTimer();
+          setJustChecked(false);
+        }
+
+        if (manual && latestVerified && !newer) {
+          setJustChecked(true);
+          clearJustCheckedTimer();
+          justCheckedTimerRef.current = window.setTimeout(() => {
+            justCheckedTimerRef.current = null;
+            setJustChecked(false);
+          }, 2500);
+        }
+      } catch {
+        if (!isStale()) {
+          appliedSeqRef.current = requestId;
+          clearJustCheckedTimer();
+          setJustChecked(false);
+          setNewItems24h(null);
+          setNewAds24h(null);
+        }
+      } finally {
+        if (manual && manualRequestRef.current === requestId) setChecking(false);
+      }
+    },
+    [clearJustCheckedTimer],
+  );
+
+  useEffect(() => {
+    if (workspaceKeyRef.current === workspaceKey) return;
+    workspaceKeyRef.current = workspaceKey;
+    requestSeqRef.current += 1;
+    appliedSeqRef.current = requestSeqRef.current;
+    manualRequestRef.current = 0;
+    clearJustCheckedTimer();
+    baselineRef.current = readBaseline(initialLatestAt);
+    lastCheckAtRef.current = Date.now();
+    setActiveJob(initialActiveJob);
+    setSourceHealth(initialSourceHealth);
+    setNewItems24h(null);
+    setNewAds24h(null);
+    setHasNewerTimestamp(false);
+    setChecking(false);
+    setJustChecked(false);
+  }, [workspaceKey, initialLatestAt, initialActiveJob, initialSourceHealth, clearJustCheckedTimer]);
+
+  useEffect(() => {
+    if (!workspaceId) return;
+    void pollPulse(false);
     const timer = window.setInterval(() => {
       if (document.visibilityState === "visible") {
         void pollPulse(false);
@@ -139,15 +235,13 @@ export function OverviewPulseBar({
     return () => {
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", onVisibility);
+      clearJustCheckedTimer();
     };
-  }, [pollPulse]);
+  }, [workspaceId, pollPulse, clearJustCheckedTimer]);
 
   const isRunning = activeJob?.status === "running" || activeJob?.status === "queued";
   const activeKeyword =
     activeJob?.keyword ?? activeJob?.payload?.q ?? activeJob?.payload?.keyword ?? "";
-  const hasUpdates = freshDelta > 0 || hasNewerTimestamp;
-  const countdownText = formatCountdown(minutesLeft, lang);
-
   const recentItemsHref = `${itemsHref}${itemsHref.includes("?") ? "&" : "?"}sort=created_at&dir=desc`;
 
   return (
@@ -172,18 +266,9 @@ export function OverviewPulseBar({
           </span>
         )}
 
-        <span className="bento-pulse-chip" title={th ? nextScan.labelTh : nextScan.labelEn}>
-          <Clock className="size-3.5 shrink-0" aria-hidden="true" />
-          <span className="tabular-nums">
-            {th ? `รอบถัดไปใน ${countdownText}` : `Next scan in ${countdownText}`}
-          </span>
-        </span>
-
         <Link href={recentItemsHref} className="bento-pulse-chip is-link">
           <Activity className="size-3.5 shrink-0" aria-hidden="true" />
-          <span className="tabular-nums">
-            {th ? `24 ชม.: +${initialNewItems24h} สัญญาณ` : `24h: +${initialNewItems24h} signals`}
-          </span>
+          <span className="tabular-nums">{countLabel(newItems24h, lang, "signals")}</span>
         </Link>
 
         {sourceHealth.total > 0 ? (
@@ -223,36 +308,23 @@ export function OverviewPulseBar({
           </Link>
         ) : null}
 
-        {initialNewAds24h > 0 ? (
-          <Link href="/live/ads" className="bento-pulse-chip is-link">
-            <span className="tabular-nums">
-              {th ? `โฆษณาใหม่ +${initialNewAds24h}` : `New ads +${initialNewAds24h}`}
-            </span>
-          </Link>
-        ) : null}
+        <Link href="/live/ads" className="bento-pulse-chip is-link">
+          <span className="tabular-nums">{countLabel(newAds24h, lang, "ads")}</span>
+        </Link>
       </div>
 
       <div className="bento-pulse-actions">
-        {hasUpdates ? (
+        {hasNewerTimestamp ? (
           <button
             type="button"
             className="bento-pulse-update-btn"
             onClick={() => {
-              setFreshDelta(0);
               setHasNewerTimestamp(false);
               router.refresh();
             }}
           >
             <RefreshCw className="size-3.5 shrink-0" aria-hidden="true" />
-            <span className="tabular-nums">
-              {freshDelta > 0
-                ? th
-                  ? `มี +${freshDelta} สัญญาณใหม่ · อัปเดต`
-                  : `+${freshDelta} new signals · Refresh`
-                : th
-                  ? "มีข้อมูลใหม่ · อัปเดต"
-                  : "New updates · Refresh"}
-            </span>
+            <span>{th ? "มีข้อมูลใหม่ · อัปเดต" : "New updates · Refresh"}</span>
           </button>
         ) : (
           <button
