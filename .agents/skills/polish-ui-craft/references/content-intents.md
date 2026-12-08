@@ -13,6 +13,7 @@ Reference for [SKILL.md](../SKILL.md). Apply these display intents across text, 
 - **Copy fidelity:** Ensure copy triggers always copy the complete underlying string rather than truncated display text.
 - **Ambiguous glyphs:** Render codes and tabular IDs in clear fonts that separate look-alike characters cleanly (`0`/`O`, `1`/`l`/`I`).
 - **Multi-script & Thai diacritic clearance:** Give buttons, labels, **Badges**, **Chips**, headings, and dense lines sufficient line-height (`>= 1.35–1.5`) and overflow safety so upper/lower vowel marks, tone marks, and tall ascenders never clip.
+- **Comfortable reading measure and minimum sizing:** Constrain long-form prose, descriptions, and help copy to a readable line length (`55–75ch`) so text never stretches unreadably across wide `1440px–2560px` viewports. Keep body copy at `>= 14–16px`, keep mobile form inputs at `>= 16px` to prevent iOS auto-zoom on focus, and preserve unmistakable size/weight separation across `h1 -> h2 -> h3 -> body`.
 - **Balanced heading wraps:** Prevent lonely orphan words and awkward single-word drops on prominent headings and subheads.
 
 ## 2. Numbers & Metrics
@@ -81,5 +82,6 @@ Reference for [SKILL.md](../SKILL.md). Apply these display intents across text, 
 ## 11. Visual Finish & State Polish
 - **Optical alignment:** Nudge asymmetric icons, badges, and leading text edges so visual weight feels centered rather than mathematically off-balance.
 - **Subtle translucent hairlines & tonal separation:** Separate adjacent surfaces smoothly across light and dark modes without muddy mid-gray borders or heavy fake drop shadows.
+- **Dark-mode visual comfort & nested contrast:** Avoid harsh pure white (`#FFFFFF`) text on pure black (`#000000`) glare; pair soft high-contrast foreground ink with deliberate elevated dark surface steps, and verify muted labels, links, and borders still pass `>= 4.5:1` text contrast and `>= 3:1` UI contrast on every nested card, dialog, and inverted surface.
 - **Accessible badge & control contrast:** Pair tinted backgrounds with `>= 4.5:1` foreground contrast in both light and dark modes across **Badges**, **Chips**, **Segmented control** pills, and alerts.
 - **Honest disabled states:** De-emphasize unavailable controls clearly and explain *why* cleanly nearby when disabling key actions (**Empty state**, permission locks, boundary buttons in **Stepper** or **Pagination**).

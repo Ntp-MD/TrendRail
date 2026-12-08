@@ -11,7 +11,9 @@ description: >-
   scale, proximity grouping, single leading margin, equal 4-side padding, 48px
   touch targets), 9 ergonomics/interaction rules (<400ms Doherty response,
   masks, focus staging), anti-slop visual/layout/data restraint guardrails,
-  content overflow/data resilience, exhaustive hidden/triggered panel discovery
+  forms/validation, data tables, search/combobox/command palettes, AI streaming
+  and chat surface craft, typography measure and dark-mode contrast, content
+  overflow/data resilience, exhaustive hidden/triggered panel discovery
   (modals, drawers, popovers, nested overlays, breakpoint-only menus, inactive
   tabs, inline disclosures), and full-spectrum viewport audits.
 ---
@@ -43,6 +45,16 @@ This skill sets an **ergonomic and legibility floor**, never a cookie-cutter ski
 4. Reach for proven ergonomic conventions first unless a bespoke pattern demonstrably improves speed or delight.
 5. Hide secondary complexity behind progressive disclosure without hiding essential active context.
 
+## Task-Based Reference Routing (Load Only What Fits)
+
+To keep context focused, read this `SKILL.md` first and open only the reference files matching the active task rather than loading every guide on a small fix:
+
+- **New page, dashboard, or redesign:** Read [Design Principles](./references/principles.md), [Anti-Slop Guardrails](./references/anti-slop-guardrails.md), [Spacing Craft](./references/spacing-craft.md), and [Component Craft](./references/component-craft.md).
+- **Forms, settings, data tables, search, or `Cmd/Ctrl+K`:** Read [Forms, Data Tables, and Search Craft](./references/forms-tables-search.md) plus [Spacing Craft](./references/spacing-craft.md) and [Content Display Intents](./references/content-intents.md).
+- **AI assistant, chat drawer, or streaming workspace:** Read [AI, Streaming, and Chat Surface Craft](./references/ai-chat-craft.md) plus [Hidden Panels & Triggered Surfaces Audit](./references/hidden-panels-audit.md) and [Interaction Craft](./references/interaction-craft.md).
+- **Micro-interactions, motion, overlays, or responsiveness fixes:** Read [Interaction Craft](./references/interaction-craft.md), [Component Craft](./references/component-craft.md), and [Content Display Intents](./references/content-intents.md).
+- **Full UI, responsive, or hidden-panel audit:** Read [Hidden Panels & Triggered Surfaces Audit](./references/hidden-panels-audit.md), [Anti-Slop Guardrails](./references/anti-slop-guardrails.md), and [Content Display Intents](./references/content-intents.md).
+
 ## Ordered 6-Stage Craft Pipeline
 
 Move through these six stages in order when building new surfaces or diagnosing and polishing existing ones:
@@ -60,6 +72,7 @@ Pick the exact UI grammar that matches the interaction's commitment level, cardi
 - **Input Controls & Choice Architecture:** **Toggle switch** (instant `role="switch"` binary state with `< 400ms` optimistic feedback), **Segmented control** (2–5 visible peer choices), **Chips** (tactile filter, choice, or removable tag tokens), **Range slider** (bounded numeric/dual-handle tuning with live readout and full keyboard steps), **Stepper** (both 3–6 stage *Process stepper* workflows and discrete `-` / value / `+` *Numeric stepper* counters).
 - **Browsing & Collection Pacing:** **Carousel** (scroll-snap horizontal spotlight with visible edge cues and accessible Prev/Next controls), **Pagination** (URL-synced, accessible chunked table/catalog navigation).
 - **Status, Feedback & System States:** **Badges** (passive high-contrast count/status metadata), **Toast notification** (`aria-live` non-blocking outcome confirmation with optional Undo), **Skeleton screen** (layout-matched loading geometry for waits `> 300ms`), **Empty state** (clear explanation plus one actionable recovery path for zero, filtered, error, or no-access states).
+- **Composite Workflows & Streaming Surfaces:** Consult [Forms, Data Tables, and Search Craft](./references/forms-tables-search.md) for form validation, mobile input ergonomics (`>= 16px`, `inputMode`), sortable/selectable tables, and debounced search/combobox/`Cmd+K` flows. Consult [AI, Streaming, and Chat Surface Craft](./references/ai-chat-craft.md) for AI tool-execution transparency, non-fighting sticky-bottom auto-scroll, clean Markdown/code rendering, Stop/Retry controls, and chat-to-modal Top Layer coordination.
 
 ### Stage 3: Spatial Rhythm & Layout Craft (5 Rules)
 
@@ -87,7 +100,7 @@ Consult [Interaction Craft](./references/interaction-craft.md) for timing target
 
 ### Stage 5: Content Resilience & Display Fixes
 
-Consult [Content Display Intents](./references/content-intents.md) whenever long strings break flex/grid containers, tabular numbers jitter, **Badges** or **Chips** crush icons, sticky table headers disappear, charts tangle, dates lack context, or hover states lock out touch users. Ensure multi-script line-heights (`>= 1.35–1.5` for Thai diacritics and tall glyphs) never clip upper or lower marks inside buttons, badges, or inputs.
+Consult [Content Display Intents](./references/content-intents.md) whenever long strings break flex/grid containers, tabular numbers jitter, **Badges** or **Chips** crush icons, sticky table headers disappear, charts tangle, dates lack context, or hover states lock out touch users. Keep long-form copy within a comfortable `55–75ch` reading measure, keep mobile inputs `>= 16px` to prevent iOS auto-zoom, enforce multi-script line-heights (`>= 1.35–1.5` for Thai diacritics and tall glyphs), and verify dark-mode comfort and muted contrast across nested surfaces.
 
 ### Stage 6: Full-Spectrum Verification & Resilience Audit
 
@@ -115,5 +128,6 @@ This skill stays universal across frameworks and codebases. Always pair it clean
 - Do overlays never clip, respond in `< 400ms`, trap and restore focus cleanly, and degrade gracefully under `prefers-reduced-motion: reduce`?
 - Were *every* hidden and trigger-revealed panel (including mobile-only overflow menus, inactive tabs, inline expanders, URL/role-gated panels, and Depth >= 2 nested overlays) discovered, opened across desktop and mobile, hit-tested (`elementFromPoint`) against Top-Layer conflicts, tested in light/dark themes and every locale, and explicitly accounted for in the audit report?
 - Do **Skeleton screen**, **Empty state**, **Toast notification**, error, and extreme-data stress states preserve layout stability and look as crafted as the happy path?
+- Do forms, data tables, search/combobox flows, and any AI/streaming chat surfaces uphold [Forms, Data Tables, and Search Craft](./references/forms-tables-search.md) and [AI, Streaming, and Chat Surface Craft](./references/ai-chat-craft.md) (inline bound errors, `>= 16px` mobile inputs, non-fighting streaming scroll, Stop/Retry, and clean Markdown)?
 - Does the UI pass [Anti-Slop Guardrails](./references/anti-slop-guardrails.md) (token-driven restraint, honest workflow-first layout, working controls, no decorative emoji/pulsing dots/redundant pills, and real or honestly empty data)?
 - Is the creative voice distinct and intentional while upholding the ergonomic floor?
