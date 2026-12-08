@@ -639,7 +639,6 @@
   .bento-seg-piece {
     height: 100%;
     border-radius: var(--radius-pill);
-    min-width: 8px;
   }
 
   .bento-seg-0 {

@@ -69,10 +69,12 @@ export async function getSummary(scope: SummaryScope = {}): Promise<Summary> {
   if (workspaceId) countQuery = countQuery.eq("workspace_id", workspaceId);
 
   const { count, error: countError } = await countQuery;
-  if (countError) throw new Error(`items count: ${countError.message}`);
+  if (countError || typeof count !== "number") {
+    throw new Error(`items count: ${countError?.message ?? "exact count unavailable"}`);
+  }
 
   const items: Item[] = [];
-  const sampleLimit = Math.min(count ?? SAMPLE_SIZE, SAMPLE_SIZE);
+  const sampleLimit = Math.min(count, SAMPLE_SIZE);
   for (let from = 0; from < sampleLimit; from += SUMMARY_PAGE_SIZE) {
     const to = Math.min(from + SUMMARY_PAGE_SIZE, sampleLimit) - 1;
     let sampleQuery = db
@@ -115,14 +117,14 @@ export async function getSummary(scope: SummaryScope = {}): Promise<Summary> {
 
   return {
     q,
-    total: count ?? items.length,
+    total: count,
     scopeDays: days,
     items,
     bySource,
     keywords: keywords.size,
     metrics,
     sampleSize: items.length,
-    sampled: (count ?? items.length) > items.length,
+    sampled: count > items.length,
     topTerms: topTerms(items, scope.topTermsLimit ?? 12),
   };
 }
