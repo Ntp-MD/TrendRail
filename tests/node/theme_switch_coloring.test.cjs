@@ -20,9 +20,13 @@ function readCss(name) {
 }
 
 // Return the full text of the first block whose opening brace follows `header`.
+// Biome may break comma-separated selectors across lines, so allow flexible
+// whitespace within the header and before its opening brace.
 function cssBlock(css, header) {
-  const start = css.indexOf(`${header} {`);
-  assert.ok(start >= 0, `missing ${header} block`);
+  const selector = header.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s*");
+  const match = new RegExp(`${selector}\\s*\\{`).exec(css);
+  assert.ok(match, `missing ${header} block`);
+  const start = match.index;
   let depth = 0;
   for (let i = css.indexOf("{", start); i < css.length; i += 1) {
     if (css[i] === "{") depth += 1;

@@ -1347,10 +1347,11 @@ export function LeadStudio({
                 {msg.actionNote ? <span className="pill pill-green">{msg.actionNote}</span> : null}
                 {msg.toolRuns?.length ? (
                   <div className="lead-qlink-list">
-                    {msg.toolRuns.map((run) =>
+                    {msg.toolRuns.map((run, runIndex) =>
                       run.href ? (
                         <a
-                          key={`${msg.id}-tool-${run.tool}-${run.href}-${run.summaryEn}`}
+                          // biome-ignore lint/suspicious/noArrayIndexKey: immutable message tool-run list may repeat an identical run, so index disambiguates the React key
+                          key={`${msg.id}-tool-${runIndex}-${run.tool}-${run.href}`}
                           href={run.href}
                           className="lead-qlink-card"
                         >
@@ -1368,7 +1369,8 @@ export function LeadStudio({
                         </a>
                       ) : (
                         <div
-                          key={`${msg.id}-tool-${run.tool}-${run.summaryEn}`}
+                          // biome-ignore lint/suspicious/noArrayIndexKey: immutable message tool-run list may repeat an identical run, so index disambiguates the React key
+                          key={`${msg.id}-tool-${runIndex}-${run.tool}-${run.summaryEn}`}
                           className="lead-qlink-card"
                         >
                           <span className="lead-qlink-copy">
@@ -1389,9 +1391,10 @@ export function LeadStudio({
                 ) : null}
                 {msg.quickLinks?.length ? (
                   <div className="lead-qlink-list">
-                    {msg.quickLinks.map((ql) => (
+                    {msg.quickLinks.map((ql, qlIndex) => (
                       <a
-                        key={`${msg.id}-ql-${ql.id}`}
+                        // biome-ignore lint/suspicious/noArrayIndexKey: immutable message quick-link list may repeat an identical link, so index disambiguates the React key
+                        key={`${msg.id}-ql-${qlIndex}-${ql.id}`}
                         href={ql.url}
                         target="_blank"
                         rel="noopener noreferrer"
@@ -1563,8 +1566,11 @@ export function LeadStudio({
                       ) : null}
                       {brief.evidenceGaps?.length ? (
                         <ul className="bento-receipt-gaps">
-                          {brief.evidenceGaps.map((gap) => (
-                            <li key={`${gap.source}:${gap.reason}`}>
+                          {brief.evidenceGaps.map((gap, gapIndex) => (
+                            <li
+                              // biome-ignore lint/suspicious/noArrayIndexKey: immutable snapshot evidence-gap list may repeat an identical gap, so index disambiguates the React key
+                              key={`${gapIndex}-${gap.source}:${gap.reason}`}
+                            >
                               {gap.source}: {gap.reason}
                             </li>
                           ))}
