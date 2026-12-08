@@ -98,8 +98,11 @@ test("layout resolves computed progress before paint and passes it to the dialog
   );
   // The shell awaits the optional reads so the topbar keeps its final height on first paint;
   // a separate streamed boundary for the checklist caused a mobile layout shift.
-  assert.match(src, /countsPromise = getCounts\(\)\.catch\(\(\) => ZERO_COUNTS\)/);
-  assert.match(src, /getStartProgress\(value\.items > 0\)/);
+  assert.match(src, /countsPromise = readCountsResult\(\)/);
+  assert.match(
+    src,
+    /getStartProgress\(result\.status === "ok" && result\.value\.items > 0\)/,
+  );
   assert.match(src, /<GetStartedButton progress=\{startProgress\} \/>/);
   assert.match(
     src,

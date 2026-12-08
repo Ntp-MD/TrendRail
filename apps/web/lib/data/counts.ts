@@ -13,18 +13,24 @@ export type CountsRead =
   | { status: "empty" }
   | { status: "error" };
 
-/** Typed shell counts: a failed query is not reported as zero collected records. */
-export async function readCountsResult(): Promise<CountsRead> {
+type CountsState = { enabledSources: number; result: CountsRead };
+
+/**
+ * One read shared by the typed shell contract and the legacy count shim. The
+ * enabled-source count is known before the exact item counts, so it survives an
+ * unavailable count read for callers that still consume plain counts.
+ */
+async function readCountsState(): Promise<CountsState> {
+  let enabledSources = 0;
   try {
     const workspaceId = await activeWorkspaceId();
-    if (!workspaceId) return { status: "empty" };
-    let enabledSources: number;
+    if (!workspaceId) return { enabledSources, result: { status: "empty" } };
     try {
       enabledSources = (await getEffectiveIntegrationSettings(workspaceId)).filter(
         (row) => row.enabled,
       ).length;
     } catch {
-      return { status: "error" };
+      return { enabledSources: 0, result: { status: "error" } };
     }
 
     const db = supabaseAdmin();
@@ -50,26 +56,52 @@ export async function readCountsResult(): Promise<CountsRead> {
       adsQuery = adsQuery.eq("workspace_id", workspaceId);
     }
     const [items, archive, ads] = await Promise.all([itemsQuery, archiveQuery, adsQuery]);
-    if (items.error || archive.error || ads.error) return { status: "error" };
+    const itemsCount = items.count;
+    const archiveCount = archive.count;
+    const adsCount = ads.count;
+    if (
+      items.error ||
+      archive.error ||
+      ads.error ||
+      typeof itemsCount !== "number" ||
+      typeof archiveCount !== "number" ||
+      typeof adsCount !== "number"
+    ) {
+      return { enabledSources, result: { status: "error" } };
+    }
     return {
-      status: "ok",
-      value: {
-        items: items.count ?? 0,
-        archive: archive.count ?? 0,
-        ads: ads.count ?? 0,
-        sources: enabledSources,
+      enabledSources,
+      result: {
+        status: "ok",
+        value: {
+          items: itemsCount,
+          archive: archiveCount,
+          ads: adsCount,
+          sources: enabledSources,
+        },
       },
     };
   } catch {
-    return { status: "error" };
+    return { enabledSources, result: { status: "error" } };
   }
 }
 
 /**
- * Sidebar/shell counts, cached per RSC render so Settings and the shared layout reuse one
- * batch instead of issuing two. No arguments: one cache entry per request.
+ * Typed shell counts: a failed query or an absent/null exact count is not
+ * reported as zero collected records.
+ */
+export async function readCountsResult(): Promise<CountsRead> {
+  return (await readCountsState()).result;
+}
+
+/**
+ * Legacy plain-count shim for Settings, Monitor, and older callers, cached per RSC
+ * render. It keeps the Promise<Counts> shape and the independently known enabled-source
+ * count; unavailable item counts still fall back to zero here.
  */
 export const getCounts = cache(async (): Promise<Counts> => {
-  const result = await readCountsResult();
-  return result.status === "ok" ? result.value : { items: 0, sources: 0, archive: 0, ads: 0 };
+  const { enabledSources, result } = await readCountsState();
+  return result.status === "ok"
+    ? result.value
+    : { items: 0, sources: enabledSources, archive: 0, ads: 0 };
 });
