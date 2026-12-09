@@ -14,11 +14,14 @@ const STALE_MS = 48 * 60 * 60 * 1000;
 function relative(at: string, lang: Lang, now = Date.now()): string {
   const then = Date.parse(at);
   if (!Number.isFinite(then) || then > now) return "";
-  const minutes = Math.round((now - then) / 60_000);
+  const elapsedMs = now - then;
+  const minutes = Math.floor(elapsedMs / 60_000);
   if (minutes < 60) return trTemplate(lang, "{minutes} นาทีที่แล้ว", { minutes: String(minutes) });
-  const hours = Math.round(minutes / 60);
+  const hours = Math.floor(elapsedMs / 3_600_000);
   if (hours < 48) return trTemplate(lang, "{hours} ชั่วโมงที่แล้ว", { hours: String(hours) });
-  return trTemplate(lang, "{days} วันที่แล้ว", { days: String(Math.round(hours / 24)) });
+  return trTemplate(lang, "{days} วันที่แล้ว", {
+    days: String(Math.floor(elapsedMs / 86_400_000)),
+  });
 }
 
 /**
