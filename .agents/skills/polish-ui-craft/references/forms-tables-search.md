@@ -12,6 +12,10 @@ Reference for [SKILL.md](../SKILL.md). Forms, data tables, and live search or co
 - **Prevent iOS auto-zoom:** Keep text input, textarea, and select font sizes at `>= 16px` on mobile/touch viewports so iOS Safari never hijacks the viewport with unexpected zoom on focus.
 - **Never block paste:** Allow pasting into every field, including verification codes, URLs, passwords, and formatted IDs, normalizing harmless whitespace on submit rather than rejecting valid input.
 
+### Focus and Joined Controls
+
+- **Joined-control focus audit:** Exercise keyboard and pointer focus on both parts of an input joined with an attached control, such as a password field with a show/hide button. Each part must expose a visible indicator, and input focus must render one continuous rounded perimeter without a seam gap, stray stroke, doubled outline, or toggle collision. Cover public auth forms across every reachable state with synthetic input, including forced-colors rendering.
+
 ### Validation Timing and Recovery
 
 - **Reward early, punish late:** Never flash red validation errors on the very first keystroke before the user finishes entering a field. Validate on `blur` or `submit`, then clear the error immediately on `input`/`change` as soon as the value becomes valid.

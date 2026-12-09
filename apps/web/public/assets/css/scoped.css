@@ -1914,6 +1914,25 @@
     background: var(--surface);
   }
   .access-spread .password-toggle:hover { color: var(--brand-ink); }
+  @supports selector(:has(*)) {
+    /* One outline owns input focus; keep the joined borders neutral so focus never doubles. */
+    .access-spread .password-field:has(input:focus-visible) {
+      border-radius: var(--radius-input);
+      outline: 2px solid var(--brand);
+      outline-offset: 2px;
+    }
+    .access-spread .password-field:has(input:focus-visible) input {
+      outline: none;
+      box-shadow: none;
+      border-color: var(--control-line);
+    }
+    /* Keep the toggle's keyboard ring inside its own half, clear of the shared seam. */
+    .access-spread .password-toggle:focus-visible { outline-offset: -2px; }
+    @media (forced-colors: active) {
+      .access-spread .password-field:has(input:focus-visible),
+      .access-spread .password-toggle:focus-visible { outline-color: Highlight; }
+    }
+  }
   .access-spread .google-signin-btn {
     width: 100%;
     min-height: 44px;
