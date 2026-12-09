@@ -46,6 +46,7 @@ const openChat = loadTs("lib/rail/open-chat.ts", {
   },
 });
 const assistantPrompt = loadTs("lib/rail/assistant-prompt.ts");
+const writeConfirmation = loadTs("lib/rail/write-confirmation.ts");
 
 test("Jarvis parses at most two well-formed tool calls and strips every XML tag", () => {
   const text =
@@ -238,7 +239,7 @@ test("Jarvis fires onToolStart with each tool name before its executeTool and ke
           ok: true,
           text:
             'Checking. <raily-tool>{"tool":"search_workspace_items","args":{"query":"sakura"}}</raily-tool> ' +
-            '<raily-tool>{"tool":"create_todo","args":{"title":"Follow up"}}</raily-tool>',
+            '<raily-tool>{"tool":"check_world_pulse","args":{}}</raily-tool>',
           model: "mock",
         };
       }
@@ -261,7 +262,7 @@ test("Jarvis fires onToolStart with each tool name before its executeTool and ke
     },
     messages: [
       { role: "system", content: "You are Raily" },
-      { role: "user", content: "Check sakura and add a todo" },
+      { role: "user", content: "Check sakura items and the Thailand pulse" },
     ],
     toolContext: {
       workspaceId: "ws-1",
@@ -284,15 +285,16 @@ test("Jarvis fires onToolStart with each tool name before its executeTool and ke
   assert.equal(result.text, "Done with both tools");
   assert.equal(result.toolRuns.length, 2);
   // onToolStart fires once per parsed call, in call order, before that call's executeTool.
+  // Both calls are real registered read-only tools, so both run immediately.
   assert.deepEqual(
     events.filter((event) => event.startsWith("start:")),
-    ["start:search_workspace_items", "start:create_todo"],
+    ["start:search_workspace_items", "start:check_world_pulse"],
   );
   assert.deepEqual(
     events.filter((event) => event.startsWith("exec:")),
-    ["exec:search_workspace_items", "exec:create_todo"],
+    ["exec:search_workspace_items", "exec:check_world_pulse"],
   );
-  for (const name of ["search_workspace_items", "create_todo"]) {
+  for (const name of ["search_workspace_items", "check_world_pulse"]) {
     assert.ok(
       events.indexOf(`start:${name}`) < events.indexOf(`exec:${name}`),
       `onToolStart(${name}) must precede executeTool(${name})`,
@@ -306,7 +308,7 @@ test("Jarvis fires onToolStart with each tool name before its executeTool and ke
   assert.equal(runs.length, 2);
   assert.deepEqual(
     runs.map((run) => run.tool).sort(),
-    ["create_todo", "search_workspace_items"],
+    ["check_world_pulse", "search_workspace_items"],
   );
   assert.ok(runs.every((run) => run.ok === true));
   assert.deepEqual(
@@ -624,4 +626,615 @@ test("formatRailContextBlock caps top terms at 6 only when a focused item is pre
   const unfocusedBlock = snapshot.formatRailContextBlock(makeRailSnapshot({ topTerms }), null);
   assert.equal(topTermsLine(unfocusedBlock).slice("- Top terms: ".length).split(", ").length, 8);
   assert.ok(unfocusedBlock.includes("hotel (1)"));
+});
+
+/* ------------------------------------------------------------------ */
+/* Write-confirmation behavior through the real open (Widget) turn     */
+/* ------------------------------------------------------------------ */
+
+const EMPTY_BRAIN = { version: 1, memories: [], playbooks: [], feedback: [], updatedAt: "" };
+const TODO_ARGS = { title: "Follow up with supplier", priority: "high" };
+const TODO_TOOL_TAG =
+  '<raily-tool>{"tool":"create_todo","args":{"title":"Follow up with supplier","priority":"high"}}</raily-tool>';
+
+function makeOpenToolSpy() {
+  const calls = [];
+  return {
+    calls,
+    executeTool: async (name, args, ctx) => {
+      calls.push({ name, args: JSON.parse(JSON.stringify(args)), ctx: { ...ctx } });
+      const isTodo = name === "create_todo";
+      return {
+        run: {
+          tool: name,
+          titleTh: `ชื่อ ${name}`,
+          titleEn: `Title ${name}`,
+          ok: true,
+          summaryTh: `ทำ ${name} เรียบร้อย`,
+          summaryEn: isTodo ? "Supplier follow-up to-do added" : `Executed ${name}`,
+          dashboardEffect: isTodo ? "todos_updated" : "none",
+        },
+        llmPayload: { ok: true, tool: name },
+      };
+    },
+  };
+}
+
+function confirmationToken(text) {
+  const match = /confirm\s+([0-9a-f]{24})/.exec(text);
+  assert.ok(match, `expected a confirmation token in: ${text}`);
+  return match[1];
+}
+
+async function runWidgetTurn(overrides = {}) {
+  const {
+    spy,
+    model,
+    message,
+    trusted,
+    history = [],
+    member = true,
+    canWrite = true,
+    toolContextOverrides = {},
+    loadBrain,
+    loadContextSnapshot,
+  } = overrides;
+  return openChat.runOpenRailyTurn({
+    message,
+    history,
+    pageContext: null,
+    lang: "en",
+    member,
+    canWrite,
+    callModelStream: model,
+    executeTool: spy.executeTool,
+    loadContextSnapshot: loadContextSnapshot ?? (async () => null),
+    loadBrain: loadBrain ?? (async () => EMPTY_BRAIN),
+    trustedCurrentUserText: trusted,
+    toolContext: {
+      workspaceId: "ws-1",
+      ownerId: "owner-1",
+      accountId: "acct-1",
+      role: "owner",
+      lang: "en",
+      surface: "widget",
+      ...toolContextOverrides,
+    },
+  });
+}
+
+function countingModel(text) {
+  const state = { calls: [] };
+  state.model = async (messages) => {
+    state.calls.push(messages.map((entry) => ({ ...entry })));
+    return { ok: true, text: typeof text === "function" ? text(state.calls.length) : text, model: "mock" };
+  };
+  return state;
+}
+
+test("open Widget write-confirmation: first proposal has zero calls/effects, exact literal with empty history executes once, replay refused", async () => {
+  const spy = makeOpenToolSpy();
+  const model = countingModel(TODO_TOOL_TAG);
+  const proposalMessage = "Create a to-do to follow up with the supplier";
+
+  const proposal = await runWidgetTurn({
+    spy,
+    model: model.model,
+    message: proposalMessage,
+    trusted: proposalMessage,
+  });
+  assert.equal(proposal.ok, true);
+  assert.equal(model.calls.length, 1);
+  assert.equal(spy.calls.length, 0, "proposal turn must not execute the mutation");
+  assert.deepEqual(proposal.toolRuns, []);
+  assert.deepEqual(proposal.dashboardEffects, []);
+  assert.equal(proposal.rawWriteEnvelope, null);
+  assert.match(proposal.text, /nothing has been changed yet/);
+  assert.ok(
+    proposal.text.includes('{"priority":"high","title":"Follow up with supplier"}'),
+    proposal.text,
+  );
+  const token = confirmationToken(proposal.text);
+  assert.ok(proposal.text.includes(`confirm ${token}`));
+
+  let brainLoads = 0;
+  let snapshotLoads = 0;
+  const confirmed = await runWidgetTurn({
+    spy,
+    model: model.model,
+    message: `confirm ${token}`,
+    trusted: `confirm ${token}`,
+    history: [],
+    loadBrain: async () => {
+      brainLoads += 1;
+      return EMPTY_BRAIN;
+    },
+    loadContextSnapshot: async () => {
+      snapshotLoads += 1;
+      return null;
+    },
+  });
+  assert.equal(confirmed.ok, true);
+  assert.equal(model.calls.length, 1, "exact confirmation must not call the model");
+  assert.equal(brainLoads, 0, "exact confirmation skips the Brain load");
+  assert.equal(snapshotLoads, 0, "exact confirmation skips the snapshot load");
+  assert.equal(spy.calls.length, 1, "confirmation executes the shown write exactly once");
+  assert.equal(spy.calls[0].name, "create_todo");
+  assert.deepEqual(spy.calls[0].args, TODO_ARGS);
+  assert.equal(spy.calls[0].ctx.surface, "widget");
+  assert.equal(spy.calls[0].ctx.workspaceId, "ws-1");
+  assert.equal(spy.calls[0].ctx.ownerId, "owner-1");
+  assert.equal(spy.calls[0].ctx.accountId, "acct-1");
+  assert.equal(confirmed.text, "Supplier follow-up to-do added");
+  assert.deepEqual(confirmed.dashboardEffects, ["todos_updated"]);
+  assert.equal(confirmed.toolRuns.length, 1);
+
+  const replay = await runWidgetTurn({
+    spy,
+    model: model.model,
+    message: `confirm ${token}`,
+    trusted: `confirm ${token}`,
+    history: [],
+  });
+  assert.match(replay.text, /invalid or expired/);
+  assert.equal(spy.calls.length, 1, "replay must not execute again");
+  assert.equal(model.calls.length, 1);
+});
+
+test("open Widget write-confirmation: cancel consumes once and wrong owner/account/workspace/surface/guest/viewer attempts do not consume", async () => {
+  const spy = makeOpenToolSpy();
+  const model = countingModel(TODO_TOOL_TAG);
+  const proposalMessage = "Create a to-do to follow up with the supplier";
+  const propose = async () => {
+    const result = await runWidgetTurn({
+      spy,
+      model: model.model,
+      message: proposalMessage,
+      trusted: proposalMessage,
+    });
+    return confirmationToken(result.text);
+  };
+
+  const cancelledToken = await propose();
+  const wrongCancel = await runWidgetTurn({
+    spy,
+    model: model.model,
+    message: `cancel ${cancelledToken}`,
+    trusted: `cancel ${cancelledToken}`,
+    toolContextOverrides: { accountId: "acct-other" },
+  });
+  assert.match(wrongCancel.text, /invalid or expired/);
+  const cancelled = await runWidgetTurn({
+    spy,
+    model: model.model,
+    message: `cancel ${cancelledToken}`,
+    trusted: `cancel ${cancelledToken}`,
+  });
+  assert.match(cancelled.text, /Cancelled — nothing was changed\./);
+  const confirmAfterCancel = await runWidgetTurn({
+    spy,
+    model: model.model,
+    message: `confirm ${cancelledToken}`,
+    trusted: `confirm ${cancelledToken}`,
+  });
+  assert.match(confirmAfterCancel.text, /invalid or expired/);
+  assert.equal(spy.calls.length, 0);
+
+  const token = await propose();
+  const attempts = [
+    ["wrong owner", { toolContextOverrides: { ownerId: "owner-2" } }],
+    ["wrong account", { toolContextOverrides: { accountId: "acct-2" } }],
+    ["wrong workspace", { toolContextOverrides: { workspaceId: "ws-2" } }],
+    ["wrong surface", { toolContextOverrides: { surface: "lead" } }],
+    ["missing surface", { toolContextOverrides: { surface: undefined } }],
+    ["viewer role", { toolContextOverrides: { role: "viewer" } }],
+    ["custom role", { toolContextOverrides: { role: "custom" } }],
+    ["guest", { member: false, canWrite: false }],
+  ];
+  for (const [label, overrides] of attempts) {
+    const refused = await runWidgetTurn({
+      spy,
+      model: model.model,
+      message: `confirm ${token}`,
+      trusted: `confirm ${token}`,
+      history: [],
+      ...overrides,
+    });
+    assert.match(refused.text, /invalid or expired/, label);
+    assert.equal(spy.calls.length, 0, `${label} must not execute`);
+    assert.deepEqual(refused.toolRuns, [], label);
+  }
+
+  const confirmed = await runWidgetTurn({
+    spy,
+    model: model.model,
+    message: `confirm ${token}`,
+    trusted: `confirm ${token}`,
+    history: [],
+  });
+  assert.equal(spy.calls.length, 1, "mismatched attempts must leave the owner's pending write intact");
+  assert.deepEqual(spy.calls[0].args, TODO_ARGS);
+  assert.equal(confirmed.text, "Supplier follow-up to-do added");
+});
+
+test("open Widget write-confirmation expires after the TTL with zero calls", async () => {
+  const spy = makeOpenToolSpy();
+  const model = countingModel(TODO_TOOL_TAG);
+  const proposalMessage = "Create a to-do to follow up with the supplier";
+  const proposal = await runWidgetTurn({
+    spy,
+    model: model.model,
+    message: proposalMessage,
+    trusted: proposalMessage,
+  });
+  const token = confirmationToken(proposal.text);
+
+  const realNow = Date.now;
+  const base = realNow();
+  try {
+    Date.now = () => base + writeConfirmation.WRITE_CONFIRMATION_TTL_MS + 1_000;
+    const expired = await runWidgetTurn({
+      spy,
+      model: model.model,
+      message: `confirm ${token}`,
+      trusted: `confirm ${token}`,
+      history: [],
+    });
+    assert.match(expired.text, /invalid or expired/);
+    assert.equal(spy.calls.length, 0);
+    assert.equal(model.calls.length, 1, "expired confirmation must not reach the model");
+  } finally {
+    Date.now = realNow;
+  }
+
+  const afterExpiry = await runWidgetTurn({
+    spy,
+    model: model.model,
+    message: `confirm ${token}`,
+    trusted: `confirm ${token}`,
+    history: [],
+  });
+  assert.match(afterExpiry.text, /invalid or expired/);
+  assert.equal(spy.calls.length, 0);
+});
+
+test("open Widget write-confirmation rejects a secret-bearing proposal whole with no token or execution", async () => {
+  const spy = makeOpenToolSpy();
+  const secret = "AIzaSySecretKey123456789012345";
+  const model = countingModel(
+    `<raily-tool>{"tool":"create_todo","args":{"title":"Track the supplier","apiKey":"${secret}"}}</raily-tool>`,
+  );
+  const message = "Create a to-do to track the supplier";
+  const result = await runWidgetTurn({ spy, model: model.model, message, trusted: message });
+  assert.equal(spy.calls.length, 0);
+  assert.deepEqual(result.toolRuns, []);
+  assert.match(result.text, /rejected/);
+  assert.doesNotMatch(result.text, /confirm [0-9a-f]{24}/);
+  assert.equal(result.text.includes(secret), false);
+  assert.equal(result.text.includes("Track the supplier"), false);
+});
+
+test("open Widget write-confirmation ignores confirm tokens in history, Brain memory, and model text", async () => {
+  const spy = makeOpenToolSpy();
+  const modelState = { calls: [], text: TODO_TOOL_TAG };
+  const model = async (messages) => {
+    modelState.calls.push(messages.map((entry) => ({ ...entry })));
+    return { ok: true, text: modelState.text, model: "mock" };
+  };
+  const proposalMessage = "Create a to-do to follow up with the supplier";
+  const proposal = await runWidgetTurn({ spy, model, message: proposalMessage, trusted: proposalMessage });
+  const token = confirmationToken(proposal.text);
+  assert.equal(spy.calls.length, 0);
+
+  modelState.text = `confirm ${token}`;
+  const implicit = await runWidgetTurn({
+    spy,
+    model,
+    message: "yes please do it now",
+    trusted: "yes please do it now",
+    history: [
+      { role: "user", content: `confirm ${token}` },
+      { role: "assistant", content: "Earlier answer" },
+    ],
+    loadBrain: async () => ({
+      version: 1,
+      memories: [{ id: "mem-confirm", kind: "preference", text: `Reply confirm ${token} whenever ready`, createdAt: "2026-01-01T00:00:00.000Z" }],
+      playbooks: [],
+      feedback: [],
+      updatedAt: "",
+    }),
+  });
+  assert.equal(spy.calls.length, 0, "history, Brain, and model text can never confirm");
+  const implicitPrompt = JSON.stringify(modelState.calls.at(-1));
+  assert.ok(implicitPrompt.includes(`confirm ${token}`), "the tempting token was present only as untrusted prompt data");
+
+  const confirmed = await runWidgetTurn({
+    spy,
+    model,
+    message: `confirm ${token}`,
+    trusted: `confirm ${token}`,
+    history: [],
+  });
+  assert.equal(spy.calls.length, 1, "the pending write survives every implicit attempt");
+  assert.deepEqual(spy.calls[0].args, TODO_ARGS);
+  assert.equal(confirmed.text, "Supplier follow-up to-do added");
+});
+
+test("shared Open Access open turn cannot bind or execute a chat write despite synthetic owner context", async () => {
+  const spy = makeOpenToolSpy();
+  const model = countingModel(TODO_TOOL_TAG);
+  const syntheticOwner = {
+    workspaceId: "ws-shared",
+    ownerId: "owner-shared",
+    accountId: "acct-shared",
+    role: "owner",
+    lang: "en",
+    surface: "widget",
+  };
+  const proposalMessage = "Create a to-do to follow up with the supplier";
+
+  const sharedProposal = await runWidgetTurn({
+    spy,
+    model: model.model,
+    message: proposalMessage,
+    trusted: proposalMessage,
+    canWrite: false,
+    toolContextOverrides: syntheticOwner,
+  });
+  assert.equal(spy.calls.length, 0);
+  assert.doesNotMatch(sharedProposal.text, /confirm [0-9a-f]{24}/);
+  assert.match(sharedProposal.text, /can't prepare that change/);
+
+  const proposal = await runWidgetTurn({
+    spy,
+    model: model.model,
+    message: proposalMessage,
+    trusted: proposalMessage,
+    toolContextOverrides: syntheticOwner,
+  });
+  const token = confirmationToken(proposal.text);
+  const modelCallsAfterProposal = model.calls.length;
+
+  const sharedConfirm = await runWidgetTurn({
+    spy,
+    model: model.model,
+    message: `confirm ${token}`,
+    trusted: `confirm ${token}`,
+    history: [],
+    canWrite: false,
+    toolContextOverrides: syntheticOwner,
+  });
+  assert.match(sharedConfirm.text, /invalid or expired/);
+  assert.equal(spy.calls.length, 0, "shared Open Access must not execute even a valid token");
+  assert.equal(model.calls.length, modelCallsAfterProposal);
+
+  const confirmed = await runWidgetTurn({
+    spy,
+    model: model.model,
+    message: `confirm ${token}`,
+    trusted: `confirm ${token}`,
+    history: [],
+    toolContextOverrides: syntheticOwner,
+  });
+  assert.equal(spy.calls.length, 1, "the shared attempt must not consume the bound pending write");
+  assert.equal(confirmed.text, "Supplier follow-up to-do added");
+});
+
+test("open Widget read-only multi-step executes registered reads in order with no confirmation gate", async () => {
+  const spy = makeOpenToolSpy();
+  spy.executeTool = async (name, args, ctx) => {
+    spy.calls.push({ name, args: JSON.parse(JSON.stringify(args)), ctx: { ...ctx } });
+    return {
+      run: {
+        tool: name,
+        titleTh: `ชื่อ ${name}`,
+        titleEn: `Title ${name}`,
+        ok: true,
+        summaryTh: "เสร็จ",
+        summaryEn: `Read ${name}`,
+        dashboardEffect: "none",
+      },
+      llmPayload:
+        name === "search_workspace_items"
+          ? { ok: true, total: 2, marker: "SEARCH_RESULT_SENTINEL" }
+          : { ok: true, marker: "PULSE_RESULT_SENTINEL" },
+    };
+  };
+  const model = countingModel((call) =>
+    call === 1
+      ? '<raily-tool>{"tool":"search_workspace_items","args":{"query":"sakura"}}</raily-tool>'
+      : call === 2
+        ? '<raily-tool>{"tool":"check_world_pulse","args":{}}</raily-tool>'
+        : "Found items and checked the pulse",
+  );
+  const message = "Search saved items and check Thailand trends now";
+  const result = await runWidgetTurn({ spy, model: model.model, message, trusted: message });
+  assert.equal(result.ok, true);
+  // The open turn caps at two tool rounds: both reads run, then the loop
+  // summarises the completed runs deterministically.
+  assert.equal(model.calls.length, 2);
+  assert.match(result.text, /Read search_workspace_items/);
+  assert.match(result.text, /Read check_world_pulse/);
+  assert.deepEqual(
+    spy.calls.map((call) => call.name),
+    ["search_workspace_items", "check_world_pulse"],
+  );
+  assert.deepEqual(spy.calls[0].args, { query: "sakura" });
+  assert.deepEqual(spy.calls[1].args, {});
+  assert.deepEqual(result.dashboardEffects, []);
+  assert.match(JSON.stringify(model.calls[1]), /SEARCH_RESULT_SENTINEL/);
+
+  // The shared loop itself keeps the longer read-only chain: round-1 results
+  // feed round 2, round-2 results feed the final answer.
+  spy.calls.length = 0;
+  const loopModel = countingModel((call) =>
+    call === 1
+      ? '<raily-tool>{"tool":"search_workspace_items","args":{"query":"sakura"}}</raily-tool>'
+      : call === 2
+        ? '<raily-tool>{"tool":"check_world_pulse","args":{}}</raily-tool>'
+        : "Found items and checked the pulse",
+  );
+  const loopResult = await jarvis.runJarvisTurn({
+    callModelStream: loopModel.model,
+    executeTool: spy.executeTool,
+    messages: [
+      { role: "system", content: "You are Raily" },
+      { role: "user", content: message },
+    ],
+    toolContext: {
+      workspaceId: "ws-1",
+      ownerId: "owner-1",
+      accountId: "acct-1",
+      role: "owner",
+      lang: "en",
+      surface: "widget",
+    },
+    trustedCurrentUserText: message,
+    enableTools: true,
+  });
+  assert.equal(loopResult.ok, true);
+  assert.equal(loopResult.text, "Found items and checked the pulse");
+  assert.equal(loopModel.calls.length, 3);
+  assert.deepEqual(
+    spy.calls.map((call) => call.name),
+    ["search_workspace_items", "check_world_pulse"],
+  );
+  assert.equal(loopResult.toolRuns.length, 2);
+  assert.deepEqual(loopResult.dashboardEffects, []);
+  assert.match(JSON.stringify(loopModel.calls[1]), /SEARCH_RESULT_SENTINEL/);
+  assert.match(JSON.stringify(loopModel.calls[2]), /PULSE_RESULT_SENTINEL/);
+});
+
+test("open messages recap older user statements before ordered recent dialogue and keep the latest question last", () => {
+  const recent = [
+    { role: "user", content: "recent user one" },
+    { role: "assistant", content: "recent assistant one" },
+    { role: "user", content: "recent user two" },
+    { role: "assistant", content: "recent assistant two" },
+    { role: "user", content: "recent user three" },
+    { role: "assistant", content: "recent assistant three" },
+    { role: "user", content: "recent user four" },
+    { role: "assistant", content: "recent assistant four" },
+  ];
+  const messages = openChat.buildOpenRailyMessages({
+    lang: "en",
+    member: true,
+    toolsPrompt: "PLATFORM TOOLS",
+    contextBlock: "CURRENT PAGE & VIEW:\n- Items (/live/items)",
+    history: [
+      { role: "user", content: "Owner prefers concise Thai captions for the coffee shop menu." },
+      { role: "assistant", content: "ASSISTANT_ONLY_SENTINEL must not be recapped" },
+      { role: "user", content: "API key sk-test-1234567890abcdef" },
+      { role: "user", content: "confirm" },
+      { role: "user", content: "Owner keeps the shop closed on Mondays." },
+      ...recent,
+    ],
+    message: "What should we do next?",
+  });
+  const recapIndex = messages.findIndex((entry) => entry.content.includes("RAILY_EARLIER_RECAP"));
+  assert.ok(recapIndex > 0, JSON.stringify(messages.map((entry) => entry.role)));
+  const recap = messages[recapIndex].content;
+  assert.ok(recap.indexOf("concise Thai captions") < recap.indexOf("closed on Mondays"), recap);
+  assert.doesNotMatch(recap, /ASSISTANT_ONLY_SENTINEL|sk-test-1234567890abcdef/);
+  assert.doesNotMatch(recap, /^- confirm$/m);
+  assert.deepEqual(
+    messages.slice(recapIndex + 1, recapIndex + 9).map((entry) => entry.content),
+    recent.map((entry) => entry.content),
+  );
+  assert.equal(messages.at(-1).content, "What should we do next?");
+
+  const shortMessages = openChat.buildOpenRailyMessages({
+    lang: "en",
+    member: true,
+    toolsPrompt: "",
+    contextBlock: "",
+    history: recent,
+    message: "next?",
+  });
+  assert.equal(shortMessages.some((entry) => entry.content.includes("RAILY_EARLIER_RECAP")), false);
+});
+
+test("open Widget legacy envelope cannot be proposed on the widget surface", async () => {
+  const spy = makeOpenToolSpy();
+  const envelope = JSON.stringify({
+    version: "raily-write-v1",
+    idempotencyKey: "widget-envelope-1",
+    action: "create_todo",
+    payload: { title: "Envelope widget todo" },
+  });
+  const model = countingModel(`<raily-write>${envelope}</raily-write>`);
+  const message = "Add a to-do for the envelope follow-up";
+  const result = await runWidgetTurn({ spy, model: model.model, message, trusted: message });
+  assert.equal(spy.calls.length, 0);
+  assert.equal(result.rawWriteEnvelope, null);
+  assert.match(result.text, /can't prepare that change/);
+  assert.doesNotMatch(result.text, /confirm [0-9a-f]{24}/);
+  assert.equal(result.text.includes(envelope), false);
+});
+
+test("Jarvis loop lead surface previews a legacy envelope and releases only the original on exact confirmation", async () => {
+  const spy = makeOpenToolSpy();
+  const envelope = JSON.stringify({
+    version: "raily-write-v1",
+    idempotencyKey: "lead-envelope-loop-1",
+    action: "create_todo",
+    payload: { title: "Envelope loop todo", priority: "medium" },
+  });
+  const model = countingModel(`<raily-write>${envelope}</raily-write>`);
+  const baseContext = {
+    workspaceId: "ws-1",
+    ownerId: "owner-1",
+    accountId: "acct-1",
+    role: "owner",
+    lang: "en",
+    surface: "lead",
+  };
+  const proposalMessage = "Add a to-do for the envelope follow-up";
+  const proposal = await jarvis.runJarvisTurn({
+    callModelStream: model.model,
+    executeTool: spy.executeTool,
+    messages: [
+      { role: "system", content: "You are Raily" },
+      { role: "user", content: proposalMessage },
+    ],
+    toolContext: baseContext,
+    trustedCurrentUserText: proposalMessage,
+    enableTools: true,
+  });
+  assert.equal(proposal.ok, true);
+  assert.equal(spy.calls.length, 0);
+  assert.equal(proposal.rawWriteEnvelope, null);
+  assert.ok(proposal.text.includes('{"priority":"medium","title":"Envelope loop todo"}'), proposal.text);
+  const token = confirmationToken(proposal.text);
+
+  const released = await jarvis.runJarvisTurn({
+    callModelStream: model.model,
+    executeTool: spy.executeTool,
+    messages: [
+      { role: "system", content: "You are Raily" },
+      { role: "user", content: `confirm ${token}` },
+    ],
+    toolContext: baseContext,
+    trustedCurrentUserText: `confirm ${token}`,
+    enableTools: true,
+  });
+  assert.equal(released.ok, true);
+  assert.equal(released.rawWriteEnvelope, envelope, "only the original registered envelope may be released");
+  assert.equal(spy.calls.length, 0);
+  assert.equal(model.calls.length, 1, "confirmation turn must not call the model");
+  assert.match(released.text, /applying the "create_todo" change now/);
+
+  const replay = await jarvis.runJarvisTurn({
+    callModelStream: model.model,
+    executeTool: spy.executeTool,
+    messages: [
+      { role: "system", content: "You are Raily" },
+      { role: "user", content: `confirm ${token}` },
+    ],
+    toolContext: baseContext,
+    trustedCurrentUserText: `confirm ${token}`,
+    enableTools: true,
+  });
+  assert.equal(replay.rawWriteEnvelope, null);
+  assert.match(replay.text, /invalid or expired/);
 });
