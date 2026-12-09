@@ -23,7 +23,6 @@ import {
   updateWorkspaceTodoStatus,
   upsertBriefSnapshot,
 } from "@/lib/lead/store";
-import { writeRailMemory } from "@/lib/rail/memory";
 
 export type RailWriteContext = {
   workspaceId: string;
@@ -301,13 +300,6 @@ export async function executeRailWriteAction(
               .slice(0, 1000);
             await saveBusinessProfile({ ...existing, internal_notes: nextNotes });
           }
-          await writeRailMemory({
-            workspaceId: context.workspaceId,
-            accountId: context.accountId,
-            kind: "preference",
-            content: note,
-            confirmed: true,
-          }).catch(() => null);
           return { ok: true, savedNote: true };
         }
       }
