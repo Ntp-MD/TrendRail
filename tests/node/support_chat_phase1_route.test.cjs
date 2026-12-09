@@ -383,7 +383,7 @@ const OPEN_CONTEXT = {
   pendingTodos: [],
 };
 
-test("open chat feeds page and workspace context into a Jarvis tool turn", async () => {
+test("open chat explicit workspace search feeds page and workspace context into a Jarvis tool turn", async () => {
   const toolCalls = [];
   const streamCalls = [];
   const { handler } = makeHarness({
@@ -393,15 +393,17 @@ test("open chat feeds page and workspace context into a Jarvis tool turn", async
     },
     executeTool: async (name, args, ctx) => {
       toolCalls.push({ name, args, ctx });
+      // Production search_workspace_items is read-only: requiresWrite=false
+      // and dashboardEffect "none" — a search never saves items.
       return {
         run: {
           tool: name,
           titleTh: "ค้นคลังข้อมูลพื้นที่ทำงาน",
           titleEn: "Search workspace items",
           ok: true,
-          summaryTh: "พบ 3 รายการ",
-          summaryEn: "Found 3 items",
-          dashboardEffect: "items_saved",
+          summaryTh: "พบ 3 รายการในคลัง",
+          summaryEn: "Found 3 matching items",
+          dashboardEffect: "none",
           href: "/live/items?keyword=sakura",
         },
         llmPayload: { ok: true, total: 3 },
@@ -420,7 +422,7 @@ test("open chat feeds page and workspace context into a Jarvis tool turn", async
       assert.match(prompt, /Sakura Cafe/);
       assert.match(prompt, /PLATFORM TOOLS/);
       assert.match(prompt, /CURRENT PAGE & VIEW/);
-      return { ok: true, text: "พบ 3 รายการที่เกี่ยวข้องและบันทึกให้แล้ว", model: "mock" };
+      return { ok: true, text: "พบ 3 รายการที่เกี่ยวข้องในคลังพื้นที่ทำงาน", model: "mock" };
     },
   });
 
@@ -428,7 +430,9 @@ test("open chat feeds page and workspace context into a Jarvis tool turn", async
     await handler(
       makeRequest(
         {
-          message: "ข่าวร้านกาแฟล่าสุดมีอะไร",
+          // Explicit workspace-search action (a general latest-news question
+          // is factual under hybrid routing and must not invoke this tool).
+          message: "ค้นหารายการที่บันทึกไว้ในพื้นที่ทำงานเรื่อง sakura",
           history: [],
           lang: "th",
           openChat: true,
@@ -444,17 +448,19 @@ test("open chat feeds page and workspace context into a Jarvis tool turn", async
   assert.equal(toolCalls[0].ctx.workspaceId, "ws-1");
   assert.equal(streamCalls.length, 2);
   assert.ok(events.some((event) => event.type === "platform_tool" && event.run.ok));
-  assert.ok(
-    events.some(
-      (event) => event.type === "dashboard_sync" && event.effects.includes("items_saved"),
-    ),
+  assert.equal(
+    events.find((event) => event.type === "platform_tool")?.run.dashboardEffect,
+    "none",
+    "read-only workspace search must not claim a dashboard write",
   );
+  assert.equal(events.some((event) => event.type === "dashboard_sync"), false);
   const delta = events
     .filter((event) => event.type === "delta")
     .map((event) => event.text)
     .join("");
   assert.match(delta, /พบ 3 รายการที่เกี่ยวข้อง/);
   assert.doesNotMatch(delta, /raily-tool/);
+  assert.doesNotMatch(delta, /บันทึกให้แล้ว|saved/);
 });
 
 test("guest open chat answers general questions without workspace tools", async () => {

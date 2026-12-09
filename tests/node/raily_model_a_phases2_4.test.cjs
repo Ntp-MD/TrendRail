@@ -53,6 +53,16 @@ function realResolveReplyLanguage(message, requested) {
   return realResolveReplyLanguageCache(message, requested);
 }
 
+// The Lead handler now calls the real screenEvidence directly (no production
+// typeof fallbacks); the safety-mocked harness supplies the real function.
+let realScreenEvidenceCache = null;
+function realScreenEvidence(evidence) {
+  if (!realScreenEvidenceCache) {
+    realScreenEvidenceCache = loadTsx(path.join(WEB, "lib/rail/safety.ts")).screenEvidence;
+  }
+  return realScreenEvidenceCache(evidence);
+}
+
 test("Phase 4 SQL migration enforces cascade delete, service-role-only daily_monitor_runs, and atomic batch RPC", () => {
   const sql = fs.readFileSync(CRON_MIGRATION, "utf8");
   assert.match(sql, /create table if not exists public\.daily_monitor_runs/);
@@ -1453,14 +1463,16 @@ test("unverified action claims get an honesty footnote, verified runs do not", a
 
   running.text = "เช็คราคาครบ 3 รายแล้ว บันทึกลง Price Monitor เรียบร้อย สถานะ confirmed";
   running.tools = 0;
-  const claimed = await post("เช็คราคาคู่แข่ง 3 รายนี้แล้วลง Price Monitor");
+  // Explicit save workflow: routes to the action/Jarvis loop (a bare price
+  // check is a factual lookup under the shared hybrid routing).
+  const claimed = await post("บันทึกผลเช็คราคาคู่แข่ง 3 รายนี้ลง Price Monitor");
   assert.equal(claimed.ok, true);
   assert.match(claimed.reply, /ยังไม่ได้เรียกเครื่องมือตรวจจริง/);
   assert.deepEqual(claimed.writeResults, []);
 
   running.text = "เช็คราคาครบ 3 รายแล้ว บันทึกลง Price Monitor เรียบร้อย";
   running.tools = 1;
-  const evidenced = await post("เช็คราคาคู่แข่ง 3 รายนี้แล้วลง Price Monitor");
+  const evidenced = await post("บันทึกผลเช็คราคาคู่แข่ง 3 รายนี้ลง Price Monitor");
   assert.doesNotMatch(evidenced.reply, /ยังไม่ได้เรียกเครื่องมือตรวจจริง/);
 
   running.text = "สัปดาห์นี้ควรโฟกัส SME ครับ";
@@ -1581,7 +1593,9 @@ test("Lead chat sends shared-base system prompt with context and Brain before hi
       }),
     ).then((r) => (r && typeof r.json === "function" ? r.json() : r.__json));
 
-  const question = "What should we focus on this week?";
+  // Explicit action turn: keeps the Jarvis tool-loop assertions (owner gets
+  // tools, viewer does not) under the shared hybrid routing.
+  const question = "Add a to-do to follow up with the supplier";
 
   currentRole = "owner";
   const ownerBody = await post(question);
@@ -1860,6 +1874,12 @@ function makeLeadSafetyHandler(options = {}) {
     writeCalls: [],
     contextInputs: [],
     languageChecks: [],
+    modelStreamCalls: [],
+    prepareCalls: [],
+    factReads: [],
+    verifierCalls: [],
+    toolExecCalls: [],
+    brainReads: 0,
     verdict: options.verdict ?? { kind: "allow" },
     screenOk: options.screenOk ?? true,
     languageOk: options.languageOk ?? true,
@@ -1884,6 +1904,7 @@ function makeLeadSafetyHandler(options = {}) {
       },
       screenOutgoingReply: (text) =>
         state.screenOk ? { ok: true, text: text.trim() } : { ok: false },
+      screenEvidence: (evidence) => realScreenEvidence(evidence),
     },
     "@/lib/ai/quota": {
       reserveBucketQuota: async () => ({ allowed: true, used: 1, limit: 150, remaining: 149 }),
@@ -1946,8 +1967,40 @@ function makeLeadSafetyHandler(options = {}) {
       role: options.role ?? "owner",
     }),
     resolveOwnerId: async () => "a-1",
-    callModelStream: async () => ({}),
-    executeTool: async () => ({}),
+    callModelStream: async (...args) => {
+      state.modelStreamCalls.push(args);
+      if (options.callModelStream) return options.callModelStream(...args);
+      return { ok: true, text: options.draftText ?? "ok reply", model: "mock" };
+    },
+    callModel: async (...args) => {
+      state.verifierCalls.push(args);
+      if (options.callModel) return options.callModel(...args);
+      return {
+        ok: true,
+        text: JSON.stringify(
+          options.verifierResult ?? {
+            ok: true,
+            citations: [{ claim: "ok reply", evidenceIds: ["W:item-1"] }],
+          },
+        ),
+        model: "mock",
+      };
+    },
+    knowledgeEnabled: options.knowledgeEnabled ?? (() => true),
+    prepareKnowledge: async (...args) => {
+      state.prepareCalls.push(args);
+      if (options.prepareKnowledge) return options.prepareKnowledge(...args);
+      return { evidence: options.evidence ?? [], toolEvents: [] };
+    },
+    readFacts: async (...args) => {
+      state.factReads.push(args);
+      if (options.readFacts) return options.readFacts(...args);
+      return { workspaceName: null };
+    },
+    executeTool: async (...args) => {
+      state.toolExecCalls.push(args);
+      return {};
+    },
     loadContextSnapshot: async (input) => {
       state.contextInputs.push(input);
       return null;
@@ -1985,7 +2038,10 @@ function makeLeadSafetyHandler(options = {}) {
       state.writeCalls.push(args);
       return { ok: true };
     },
-    readJarvisBrain: async () => null,
+    readJarvisBrain: async () => {
+      state.brainReads += 1;
+      return options.brain ?? null;
+    },
   });
   return { handler, state };
 }
@@ -2016,7 +2072,9 @@ test("Lead chat safety refuse returns refusal without model, append, or quota re
 });
 
 test("Lead chat safety mixed flows only safePrompt onward and prefixes returned reply with boundary", async () => {
-  const safePrompt = "Tell me about coffee pricing in Bangkok";
+  // Conversation-turn safePrompt: under hybrid routing a pricing question is
+  // factual and would take the verified-evidence path instead of Jarvis.
+  const safePrompt = "Tell me a short story about a coffee shop in Bangkok";
   const { handler, state } = makeLeadSafetyHandler({
     verdict: {
       kind: "mixed",
@@ -2034,7 +2092,8 @@ test("Lead chat safety mixed flows only safePrompt onward and prefixes returned 
   assert.ok(res.body.reply.includes("Here is the safe answer."));
   const userAppend = state.appended.find((m) => m.role === "user");
   assert.equal(userAppend.content, safePrompt);
-  assert.equal(state.contextInputs[0].message, safePrompt);
+  // Conversation turns never force a workspace snapshot load.
+  assert.equal(state.contextInputs.length, 0);
   const finalUser = state.jarvisCalls[0].messages.at(-1);
   assert.equal(finalUser.role, "user");
   assert.equal(finalUser.content, safePrompt);
@@ -2217,7 +2276,9 @@ test("Lead chat secret-bearing Jarvis envelope skips execution silently, clean e
     },
   });
 
-  const res = await postLead(handler, { message: "What should we focus on?", lang: "en" });
+  // Action turn: legacy envelopes execute only there; factual/conversation
+  // turns run with tools and envelopes disabled.
+  const res = await postLead(handler, { message: "Add a to-do to follow up with the supplier", lang: "en" });
   assert.equal(res.status, 200);
   assert.equal(res.body.ok, true);
   assert.equal(res.body.reply, "ok reply");
@@ -2237,7 +2298,7 @@ test("Lead chat secret-bearing Jarvis envelope skips execution silently, clean e
     dashboardEffects: [],
     rawWriteEnvelope: cleanEnvelope,
   };
-  const clean = await postLead(handler, { message: "What should we focus on?", lang: "en" });
+  const clean = await postLead(handler, { message: "Add a to-do to follow up with the supplier", lang: "en" });
   assert.equal(clean.status, 200);
   assert.equal(state.writeCalls.length, 1);
   assert.deepEqual(state.writeCalls[0][0], cleanEnvelope);
@@ -2468,7 +2529,8 @@ test("Lead chat greeting plus substantive follow-up takes the normal path with h
   assert.deepEqual(state.languageChecks[0].ctx.history, seededHistory);
   assert.deepEqual(state.languageChecks[0].ctx.evidence, []);
   assert.equal(state.jarvisCalls[0].toolContext.lang, "en");
-  assert.equal(state.jarvisCalls[0].enableTools, true);
+  // Mixed-greeting advice is a conversation turn: tools stay disabled.
+  assert.equal(state.jarvisCalls[0].enableTools, false);
   assert.match(state.jarvisCalls[0].messages[0].content, /Reply language: English/);
   // Prior persisted turns precede the current user turn in the model stack.
   assert.deepEqual(
@@ -2955,4 +3017,195 @@ test("publish_dashboard_brief reuses the single grounding query for the empty-hi
   assert.equal(upserts.length, 1);
   assert.equal(upserts[0].snapshot.newsHighlights.length, 1);
   assert.equal(upserts[0].snapshot.newsHighlights[0].url, "https://workspace.example/plan");
+});
+
+const LEAD_EVIDENCE = {
+  id: "W:item-1",
+  kind: "workspace",
+  sourceId: "item-1",
+  title: "Saved workspace item",
+  url: "https://workspace.example/item-1",
+  content: "Lunch set 199 baht saved record",
+  publishedAt: "2026-12-03",
+  checkedAt: new Date().toISOString(),
+  workspaceId: "ws-1",
+};
+
+// The pre-existing public Lead response shape: no verification/citations keys.
+const LEAD_RESPONSE_KEYS = [
+  "brainStats",
+  "brief",
+  "chatQuota",
+  "dashboardEffects",
+  "ok",
+  "personaReadiness",
+  "quickLinks",
+  "reply",
+  "todos",
+  "toolRuns",
+  "writeResults",
+];
+function assertLeadResponseKeys(body) {
+  assert.deepEqual(Object.keys(body).sort(), LEAD_RESPONSE_KEYS);
+}
+
+test("Lead hybrid general chat uses Brain and ordered history without snapshot, retrieval, or tools", async () => {
+  const brain = {
+    version: 1,
+    memories: [
+      { id: "mem-1", kind: "fact", text: "Owner prefers morning summaries", createdAt: "2026-01-01T00:00:00Z" },
+    ],
+    playbooks: [],
+    feedback: [],
+    updatedAt: "2026-01-01T00:00:00Z",
+  };
+  const { handler, state } = makeLeadSafetyHandler({
+    brain,
+    persistedHistory: [
+      { role: "user", content: "PRIOR_USER_SENTINEL" },
+      { role: "assistant", content: "PRIOR_ASSISTANT_SENTINEL" },
+    ],
+    jarvisResult: {
+      ok: true,
+      text: "คิดราคาเมนูจากต้นทุนและกำไรที่ตั้งไว้ก่อนค่ะ",
+      toolRuns: [],
+      dashboardEffects: [],
+    },
+  });
+  const message = "ช่วยแนะนำวิธีคิดราคาเมนูใหม่";
+  const res = await postLead(handler, { message, lang: "th" });
+  assert.equal(res.status, 200);
+  assert.equal(res.body.ok, true);
+  assertLeadResponseKeys(res.body);
+  assert.match(res.body.reply, /คิดราคาเมนูจากต้นทุน/);
+  assert.equal(state.contextInputs.length, 0, "general chat must not force a snapshot load");
+  assert.equal(state.prepareCalls.length, 0, "general chat must not retrieve workspace evidence");
+  assert.equal(state.factReads.length, 0);
+  assert.equal(state.verifierCalls.length, 0);
+  assert.equal(state.toolExecCalls.length, 0);
+  assert.equal(state.writeCalls.length, 0);
+  assert.equal(state.jarvisCalls.length, 1);
+  assert.equal(state.jarvisCalls[0].enableTools, false);
+  assert.ok(state.brainReads >= 1, "general chat uses the authorized Brain");
+  const messages = state.jarvisCalls[0].messages;
+  assert.doesNotMatch(messages[0].content, /PLATFORM TOOLS|raily-tool|remember_preference/);
+  const brainIndex = messages.findIndex((m) => /Owner prefers morning summaries/.test(m.content));
+  assert.ok(brainIndex > 0, "Brain block must be present");
+  assert.deepEqual(
+    messages.slice(brainIndex + 1, brainIndex + 3).map((m) => m.content),
+    ["PRIOR_USER_SENTINEL", "PRIOR_ASSISTANT_SENTINEL"],
+  );
+  assert.equal(messages.at(-1).content, message);
+  assert.equal(state.reserveCalls, 1);
+});
+
+test("Lead hybrid mixed greeting factual turn prepends a localized opener and returns verified scoped facts", async () => {
+  const draft =
+    "รายการที่บันทึกไว้คือชุดอาหารกลางวันราคา 199 บาทค่ะ [W:item-1] [W:unknown-9] https://evil.example/phish";
+  const { handler, state } = makeLeadSafetyHandler({
+    evidence: [LEAD_EVIDENCE],
+    jarvisResult: { ok: true, text: draft, toolRuns: [], dashboardEffects: [] },
+    verifierResult: { ok: true, citations: [{ claim: draft, evidenceIds: ["W:item-1"] }] },
+  });
+  const message = "สวัสดีครับ รายการที่เราบันทึกไว้มีอะไรบ้าง";
+  const res = await postLead(handler, { message, lang: "th" });
+  assert.equal(res.status, 200);
+  assert.equal(res.body.ok, true);
+  assertLeadResponseKeys(res.body);
+  assert.ok(res.body.reply.startsWith("สวัสดีค่ะ\n"), res.body.reply);
+  assert.ok(res.body.reply.includes("ราคา 199 บาท"), res.body.reply);
+  // Visible references come from accepted evidence/verifier mapping only:
+  // the model's unknown marker and invented URL never surface.
+  assert.ok(res.body.reply.includes("[W:item-1]"), res.body.reply);
+  assert.ok(res.body.reply.includes("Saved workspace item"), res.body.reply);
+  assert.ok(res.body.reply.includes(LEAD_EVIDENCE.url), res.body.reply);
+  assert.doesNotMatch(res.body.reply, /unknown-9|evil\.example/);
+  assert.equal(state.prepareCalls.length, 1);
+  assert.equal(state.prepareCalls[0][0].scope.workspaceId, "ws-1");
+  assert.equal(state.prepareCalls[0][0].message, message);
+  assert.equal(state.contextInputs.length, 0, "factual turns use scoped evidence, not a snapshot");
+  assert.equal(state.jarvisCalls.length, 1, "factual draft uses the shared Jarvis loop");
+  assert.equal(state.jarvisCalls[0].enableTools, false, "factual turns disable platform tools");
+  assert.equal(state.toolExecCalls.length, 0);
+  assert.equal(state.writeCalls.length, 0);
+  assert.equal(state.modelStreamCalls.length, 0, "jarvis-loop is mocked at the module boundary");
+  assert.equal(state.verifierCalls.length, 1);
+  assert.match(state.verifierCalls[0][0], /DRAFT ANSWER:/);
+  const draftPrompt = JSON.stringify(state.jarvisCalls[0].messages);
+  assert.match(draftPrompt, /Factual Turn:/);
+  assert.match(draftPrompt, /cite it inline as \[evidence-id\]/);
+  assert.match(draftPrompt, /W:item-1/);
+  assert.match(draftPrompt, /199 baht/);
+  const assistantAppend = state.appended.find((m) => m.role === "assistant");
+  assert.ok(assistantAppend.content.startsWith("สวัสดีค่ะ\nรายการ"), assistantAppend.content);
+  assert.ok(assistantAppend.content.includes("[W:item-1]"));
+  assert.ok(assistantAppend.content.includes(LEAD_EVIDENCE.url));
+  assert.doesNotMatch(assistantAppend.content, /unknown-9|evil\.example/);
+  assert.equal(state.reserveCalls, 1);
+});
+
+test("Lead hybrid scope-denied factual turn abstains before synthesis with zero model, tool, or write calls", async () => {
+  const deniedEvidence = {
+    ...LEAD_EVIDENCE,
+    id: "W:other-1",
+    workspaceId: "ws-other",
+    content: "Other workspace secret record",
+  };
+  const { handler, state } = makeLeadSafetyHandler({
+    prepareKnowledge: async () => ({
+      evidence: [deniedEvidence],
+      toolEvents: [
+        { tool: "search_workspace_records", ok: false, evidenceIds: ["W:other-1"], code: "unauthorized" },
+      ],
+      scopeDenied: true,
+    }),
+  });
+  const res = await postLead(handler, {
+    message: "สวัสดีครับ รายการที่เราบันทึกไว้มีอะไรบ้าง",
+    lang: "th",
+  });
+  assert.equal(res.status, 200);
+  assert.equal(res.body.ok, true);
+  assert.match(res.body.reply, /สวัสดีค่ะ/);
+  assert.match(res.body.reply, /ไม่มีสิทธิ์อ่านข้อมูลนี้/);
+  assertLeadResponseKeys(res.body);
+  assert.doesNotMatch(res.body.reply, /Other workspace secret|W:other-1/);
+  assert.deepEqual(res.body.toolRuns, []);
+  assert.deepEqual(res.body.writeResults, []);
+  assert.equal(state.modelStreamCalls.length, 0, "denied evidence must never reach the model");
+  assert.equal(state.verifierCalls.length, 0);
+  assert.equal(state.jarvisCalls.length, 0);
+  assert.equal(state.toolExecCalls.length, 0);
+  assert.equal(state.writeCalls.length, 0);
+  assert.equal(state.reserveCalls, 0);
+  assert.equal(state.contextInputs.length, 0);
+});
+
+test("Lead hybrid verifier refusal withholds the draft and abstains with zero tool or write calls", async () => {
+  const draft = "The saved lunch set costs 999 baht.";
+  const { handler, state } = makeLeadSafetyHandler({
+    evidence: [LEAD_EVIDENCE],
+    jarvisResult: { ok: true, text: draft, toolRuns: [], dashboardEffects: [] },
+    callModel: async () => ({
+      ok: true,
+      text: JSON.stringify({ ok: true, citations: [{ claim: draft, evidenceIds: ["unknown"] }] }),
+      model: "mock",
+    }),
+  });
+  const res = await postLead(handler, { message: "What saved records do we have?", lang: "en" });
+  assert.equal(res.status, 200);
+  assert.equal(res.body.ok, true);
+  assert.match(res.body.reply, /do not contain enough evidence to verify/);
+  assertLeadResponseKeys(res.body);
+  assert.doesNotMatch(res.body.reply, /999 baht|W:item-1|Saved workspace item/);
+  assert.deepEqual(res.body.toolRuns, []);
+  assert.deepEqual(res.body.writeResults, []);
+  assert.equal(state.jarvisCalls.length, 1, "draft is composed on the shared loop, then withheld by the verifier");
+  assert.equal(state.jarvisCalls[0].enableTools, false);
+  assert.equal(state.modelStreamCalls.length, 0);
+  assert.equal(state.verifierCalls.length, 1);
+  assert.equal(state.toolExecCalls.length, 0);
+  assert.equal(state.writeCalls.length, 0);
+  const assistantAppend = state.appended.find((m) => m.role === "assistant");
+  assert.doesNotMatch(assistantAppend.content, /999 baht/);
 });

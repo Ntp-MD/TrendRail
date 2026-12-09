@@ -126,6 +126,15 @@ test("hybrid turns: small talk, generic advice, and ordinary creative stay conve
     ],
     // Generic Thai pricing advice (contains ใหม่) needs no lookup.
     ["ช่วยแนะนำวิธีคิดราคาเมนูใหม่", []],
+    // Mixed greeting + generic weekly focus advice stays conversational,
+    // even after a greeting turn (no fact fetch, no tools).
+    [
+      "สวัสดีครับ สัปดาห์นี้ควรโฟกัสอะไร โปรดตอบเป็นภาษาอังกฤษ",
+      [
+        { role: "user", content: "สวัสดี" },
+        { role: "assistant", content: "สวัสดีค่ะ วันนี้อยากคุยเรื่องอะไรดีคะ?" },
+      ],
+    ],
     // Ordinary creative requests stay conversational.
     ["Write a caption for our lunch promo.", []],
     ["ช่วยเขียนแคปชันโปรโมชันให้หน่อย", []],

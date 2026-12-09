@@ -412,9 +412,10 @@ const RAIL_WORKSPACE_SEARCH_TH =
 const RAIL_TODO_ACTION_EN =
   /^(?:please\s+|kindly\s+)?(?:(?:can|could)\s+you\s+)?(?:add|create|make)\s+(?:a\s+|an\s+|the\s+)?(?:to[- ]?do|task|reminder)\b/i;
 const RAIL_TODO_ACTION_TH = /^(?:ช่วย|กรุณา)?(?:สร้าง|เพิ่ม)\s*(?:รายการ|งาน|ทูดู|to[- ]?do|task)/;
-// Generic Thai how-to advice ("แนะนำวิธีคิดราคา…"). Checked only after concrete
-// workspace clauses above, so advice grounded in saved figures stays factual.
-const RAIL_GENERIC_ADVICE_TH = /แนะนำวิธี|วิธี(?:คิดราคา|ตั้งราคา|กำหนดราคา)/;
+// Generic Thai how-to/focus advice ("แนะนำวิธีคิดราคา…", "ควรโฟกัสอะไร").
+// Checked only after concrete workspace clauses above, so advice grounded in
+// saved figures stays factual.
+const RAIL_GENERIC_ADVICE_TH = /แนะนำวิธี|วิธี(?:คิดราคา|ตั้งราคา|กำหนดราคา)|ควรโฟกัสอะไร/;
 const RAIL_CREATIVE =
   /^(?:please\s+|kindly\s+)?(?:write|draft|compose|create|rewrite|translate|shorten)\b/i;
 const RAIL_CREATIVE_TH = /^(?:ช่วย|กรุณา)?(?:เขียน|ร่าง|แต่ง|แปล|ย่อ)/;
@@ -610,6 +611,7 @@ export function routeRailTurn(input: {
     RAIL_HYPO.test(rest) ||
     RAIL_HYPO_TH.test(rest) ||
     RAIL_ADVICE.test(input.message) ||
+    RAIL_GENERIC_ADVICE_TH.test(input.message) ||
     asksForPracticalGuidance(input.message) ||
     isGoalOrPredictionQuestion(input.message) ||
     isConversationArithmeticQuestion(input.message, arithmeticHistory);
