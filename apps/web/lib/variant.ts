@@ -1,9 +1,21 @@
 import "server-only";
 
-import { appVariant, isOpenAccess } from "./variant-core";
+import { headers } from "next/headers";
+
+import { appVariant, isOpenAccess, openAccessHostAllowed } from "./variant-core";
 
 export type { AppVariant } from "./variant-core";
-export { appVariant, isOpenAccess };
+export { appVariant, isOpenAccess, openAccessHostAllowed };
+
+export async function isOpenAccessForRequest(): Promise<boolean> {
+  if (!isOpenAccess()) return false;
+  try {
+    const requestHeaders = await headers();
+    return openAccessHostAllowed(requestHeaders.get("host"));
+  } catch {
+    return false;
+  }
+}
 
 export function isWritable(): boolean {
   return appVariant() === "prod";

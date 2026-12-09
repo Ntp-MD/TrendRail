@@ -85,6 +85,9 @@ const config = [
   "ALLOW_INVITED_USERS",
   "INVITED_EMAILS",
   "OPEN_ACCESS",
+  "VERCEL_ENV",
+  "NEXT_PUBLIC_APP_URL",
+  "OPEN_ACCESS_ALLOWED_HOSTS",
   "WORKSPACES_ENABLED",
   "GOOGLE_LOGIN_ENABLED",
 ];
@@ -664,4 +667,84 @@ test("cancelJob is blocked on read-only deployments", async () => {
   const form = new FormData();
   form.set("id", "12");
   await assert.rejects(cancelJob(form), /Read-only deployment/);
+});
+
+test("open access env guards disable production and public deployments", () => {
+  const keys = ["OPEN_ACCESS", "VERCEL_ENV", "NEXT_PUBLIC_APP_URL"];
+  const saved = Object.fromEntries(keys.map((key) => [key, process.env[key]]));
+  try {
+    delete process.env.VERCEL_ENV;
+    delete process.env.NEXT_PUBLIC_APP_URL;
+    process.env.OPEN_ACCESS = "1";
+    assert.equal(variantCore.isOpenAccess(), true, "unset NEXT_PUBLIC_APP_URL keeps enabled");
+
+    process.env.NEXT_PUBLIC_APP_URL = "   ";
+    assert.equal(variantCore.isOpenAccess(), true, "blank NEXT_PUBLIC_APP_URL keeps enabled");
+
+    process.env.VERCEL_ENV = "production";
+    delete process.env.NEXT_PUBLIC_APP_URL;
+    assert.equal(variantCore.isOpenAccess(), false, "VERCEL_ENV=production disables");
+
+    delete process.env.VERCEL_ENV;
+    process.env.NEXT_PUBLIC_APP_URL = "https://example.com";
+    assert.equal(variantCore.isOpenAccess(), false, "public NEXT_PUBLIC_APP_URL disables");
+
+    process.env.NEXT_PUBLIC_APP_URL = "not a url";
+    assert.equal(variantCore.isOpenAccess(), false, "unparseable NEXT_PUBLIC_APP_URL disables");
+
+    for (const url of ["http://localhost:3000", "http://127.0.0.1:3000", "http://[::1]:3000"]) {
+      process.env.NEXT_PUBLIC_APP_URL = url;
+      assert.equal(variantCore.isOpenAccess(), true, url);
+    }
+
+    delete process.env.NEXT_PUBLIC_APP_URL;
+    delete process.env.OPEN_ACCESS;
+    assert.equal(variantCore.isOpenAccess(), false, "without OPEN_ACCESS=1 stays disabled");
+  } finally {
+    for (const key of keys) {
+      if (saved[key] === undefined) delete process.env[key];
+      else process.env[key] = saved[key];
+    }
+  }
+});
+
+test("openAccessHostAllowed fails closed outside the allowlist", () => {
+  const keys = ["OPEN_ACCESS_ALLOWED_HOSTS"];
+  const saved = Object.fromEntries(keys.map((key) => [key, process.env[key]]));
+  try {
+    delete process.env.OPEN_ACCESS_ALLOWED_HOSTS;
+    assert.equal(variantCore.openAccessHostAllowed(null), false);
+    assert.equal(variantCore.openAccessHostAllowed(undefined), false);
+    assert.equal(variantCore.openAccessHostAllowed(""), false);
+    assert.equal(variantCore.openAccessHostAllowed("   "), false);
+    assert.equal(variantCore.openAccessHostAllowed("example.com"), false);
+    assert.equal(variantCore.openAccessHostAllowed("example.com:3000"), false);
+    assert.equal(variantCore.openAccessHostAllowed("localhost:3000"), true);
+    assert.equal(variantCore.openAccessHostAllowed("LOCALHOST:3000"), true);
+    assert.equal(variantCore.openAccessHostAllowed("127.0.0.1:3000"), true);
+    assert.equal(variantCore.openAccessHostAllowed("[::1]:3000"), true);
+    assert.equal(variantCore.openAccessHostAllowed("[::1]"), true);
+
+    assert.equal(
+      variantCore.openAccessHostAllowed("Dev.Example.Test:3000", "dev.example.test:8443"),
+      true,
+      "listed host matches with port and mixed case",
+    );
+    assert.equal(
+      variantCore.openAccessHostAllowed("dev.example.test:3000", "DEV.EXAMPLE.TEST"),
+      true,
+      "listed host matches regardless of case",
+    );
+    assert.equal(variantCore.openAccessHostAllowed("other.example.test:3000", "dev.example.test"), false);
+    assert.equal(variantCore.openAccessHostAllowed("example.com", " , ,"), false);
+
+    process.env.OPEN_ACCESS_ALLOWED_HOSTS = "Listed.Example.Test:8080";
+    assert.equal(variantCore.openAccessHostAllowed("listed.example.test:3000"), true);
+    assert.equal(variantCore.openAccessHostAllowed("unlisted.example.test:3000"), false);
+  } finally {
+    for (const key of keys) {
+      if (saved[key] === undefined) delete process.env[key];
+      else process.env[key] = saved[key];
+    }
+  }
 });
