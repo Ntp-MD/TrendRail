@@ -2,12 +2,19 @@
  * Source registry for the UI.
  *
  * Two pipelines exist in the backend and must stay explicit:
- * - LEGACY_FETCH_SOURCES: the five collectors behind Search Now (`backend/services/sources.py`).
+ * - LEGACY_FETCH_SOURCES: the collectors behind Search Now (`backend/services/sources.py`).
  * - COLLECTOR_SOURCES: the collector framework (`backend/collectors/registry.py`), run from
  *   Settings -> Collect / the Python worker. GDELT is blocked by the provider (429) and GNews
  *   is also available through the collector framework.
  * `facebook` / `manual` exist in the items schema and imports, but have no fetch collector.
  */
+
+/**
+ * Bing's public RSS feed is wired for local development only. Production keeps the retired
+ * Agent Reach entry, so the picker, saved profiles and scheduled paths see the same source
+ * list they did before this feature.
+ */
+export const WEB_SEARCH_DEV_ONLY = process.env.NODE_ENV === "development";
 
 export type FetchSourceKey =
   | "youtube"
@@ -119,12 +126,15 @@ export const SOURCE_ROADMAP: RoadmapSource[] = [
   {
     id: "web",
     name: "Web search",
-    status: "removed",
+    status: WEB_SEARCH_DEV_ONLY ? "fetch" : "removed",
     platform: "news",
-    note: "Removed 2026-12-04: Agent Reach endpoint deleted",
+    note: WEB_SEARCH_DEV_ONLY
+      ? "Search Now · development only · Bing public RSS"
+      : "Removed 2026-12-04: Agent Reach endpoint deleted",
     req: "none",
-    runMode: "collector",
+    runMode: WEB_SEARCH_DEV_ONLY ? "inline" : "collector",
     setup: "none",
+    ...(WEB_SEARCH_DEV_ONLY ? { detail: "ค้นหาหน้าเว็บสาธารณะด้วย Bing RSS (เฉพาะโหมดพัฒนา)" } : {}),
   },
   {
     id: "tiktok",
