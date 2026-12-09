@@ -41,6 +41,18 @@ function loadTsx(filename, mocks = {}) {
   return loaded.exports;
 }
 
+// Partial "@/lib/rail/contracts" mocks must use the real reply-language
+// resolver: the Lead handler feeds its result into safety, escalation,
+// the system prompt, and the reply-language check, so stubbing it would
+// hide the Overview greeting/language behavior under test.
+let realResolveReplyLanguageCache = null;
+function realResolveReplyLanguage(message, requested) {
+  if (!realResolveReplyLanguageCache) {
+    realResolveReplyLanguageCache = loadTsx(path.join(WEB, "lib/rail/contracts.ts")).resolveReplyLanguage;
+  }
+  return realResolveReplyLanguageCache(message, requested);
+}
+
 test("Phase 4 SQL migration enforces cascade delete, service-role-only daily_monitor_runs, and atomic batch RPC", () => {
   const sql = fs.readFileSync(CRON_MIGRATION, "utf8");
   assert.match(sql, /create table if not exists public\.daily_monitor_runs/);
@@ -1407,7 +1419,7 @@ test("unverified action claims get an honesty footnote, verified runs do not", a
     },
     "@/lib/rail/session": { resolveRailSession: async () => ({}) },
     "@/lib/rail/context-snapshot": { formatRailContextBlock: () => "", readRailWorkspaceSnapshot: async () => null, sanitizeContextText: (s) => s },
-    "@/lib/rail/contracts": { sanitizePageContext: (s) => s, validateReplyLanguage: () => ({ ok: true }) },
+    "@/lib/rail/contracts": { sanitizePageContext: (s) => s, validateReplyLanguage: () => ({ ok: true }), resolveReplyLanguage: realResolveReplyLanguage },
     "@/lib/rail/platform-tools": { executePlatformTool: async () => ({}), formatPlatformToolsPrompt: () => "" },
     "@/lib/variant": { appVariant: () => "prod" },
     "@/lib/workspaces/scoped": {},
@@ -1518,7 +1530,7 @@ test("Lead chat sends shared-base system prompt with context and Brain before hi
       readRailWorkspaceSnapshot: async () => null,
       sanitizeContextText: (s) => s,
     },
-    "@/lib/rail/contracts": { sanitizePageContext: (s) => s, validateReplyLanguage: () => ({ ok: true }) },
+    "@/lib/rail/contracts": { sanitizePageContext: (s) => s, validateReplyLanguage: () => ({ ok: true }), resolveReplyLanguage: realResolveReplyLanguage },
     "@/lib/rail/platform-tools": {
       executePlatformTool: async () => ({}),
       formatPlatformToolsPrompt: () => toolsSentinel,
@@ -1681,7 +1693,7 @@ function makeLeadTransportHandler({ runJarvisTurn, reserveBucketQuota }) {
       readRailWorkspaceSnapshot: async () => null,
       sanitizeContextText: (s) => s,
     },
-    "@/lib/rail/contracts": { sanitizePageContext: (s) => s, validateReplyLanguage: () => ({ ok: true }) },
+    "@/lib/rail/contracts": { sanitizePageContext: (s) => s, validateReplyLanguage: () => ({ ok: true }), resolveReplyLanguage: realResolveReplyLanguage },
     "@/lib/rail/platform-tools": {
       executePlatformTool: async () => ({}),
       formatPlatformToolsPrompt: () => "",
@@ -1836,6 +1848,12 @@ const LEAD_SAFE_FALLBACK_EN =
 function makeLeadSafetyHandler(options = {}) {
   const state = {
     appended: [],
+    // Scoped persisted history for this workspace member: seeded via
+    // options.persistedHistory and grown by every append below, mirroring
+    // the real store the handler reads before safety/escalation.
+    persistedHistory: (options.persistedHistory ?? []).map((m) => ({ role: m.role, content: m.content })),
+    historyReads: [],
+    safetyCalls: [],
     jarvisCalls: [],
     reserveCalls: 0,
     refundCalls: 0,
@@ -1860,7 +1878,10 @@ function makeLeadSafetyHandler(options = {}) {
       },
     },
     "@/lib/rail/safety": {
-      assessRailRequest: async () => state.verdict,
+      assessRailRequest: async (args) => {
+        state.safetyCalls.push(args);
+        return state.verdict;
+      },
       screenOutgoingReply: (text) =>
         state.screenOk ? { ok: true, text: text.trim() } : { ok: false },
     },
@@ -1875,7 +1896,9 @@ function makeLeadSafetyHandler(options = {}) {
       appendRailConversationMessage: async () => ({}),
       listWorkspaceTodos: async () => [],
       readLatestBriefSnapshot: async () => ({ status: "empty" }),
-      readRailConversationHistory: async () => ({ messages: [] }),
+      readRailConversationHistory: async () => ({
+        messages: state.persistedHistory.map((m) => ({ ...m })),
+      }),
       touchWorkspaceActivity: async () => ({}),
     },
     "@/lib/rail/session": { resolveRailSession: async () => ({}) },
@@ -1886,6 +1909,7 @@ function makeLeadSafetyHandler(options = {}) {
     },
     "@/lib/rail/contracts": {
       sanitizePageContext: (s) => s,
+      resolveReplyLanguage: realResolveReplyLanguage,
       sanitizeSafeUrl: (raw, allowMailto = false) => {
         if (typeof raw !== "string") return undefined;
         const trimmed = raw.trim();
@@ -1932,14 +1956,18 @@ function makeLeadSafetyHandler(options = {}) {
     readCompetitorsResult: async () => ({ status: "ok", value: [] }),
     readLatestBriefSnapshot: async () => ({ status: "empty" }),
     listWorkspaceTodos: async () => [],
-    readRailConversationHistory: async () => ({
-      conversationId: "conv-1",
-      mode: "lead",
-      messages: [],
-      quickLinks: [],
-    }),
+    readRailConversationHistory: async (limit) => {
+      state.historyReads.push(limit);
+      return {
+        conversationId: "conv-1",
+        mode: "lead",
+        messages: state.persistedHistory.map((m) => ({ ...m })),
+        quickLinks: [],
+      };
+    },
     appendRailConversationMessage: async (msg) => {
       state.appended.push(msg);
+      state.persistedHistory.push({ role: msg.role, content: msg.content });
       return {};
     },
     touchWorkspaceActivity: async () => ({}),
@@ -2256,6 +2284,207 @@ test("Lead chat escalation returns handoff with three summary lines and no model
   assert.equal(state.reserveCalls, 0);
   assert.equal(state.contextInputs.length, 0);
   assert.equal(state.writeCalls.length, 0);
+});
+
+test("Lead chat member third hi after two persisted hi turns returns English greeting without quota, model, or tools", async () => {
+  const englishGreeting = "Hi there! What would you like to talk about?";
+  const seededHistory = [
+    { role: "user", content: "hi" },
+    { role: "assistant", content: englishGreeting },
+    { role: "user", content: "hi" },
+    { role: "assistant", content: englishGreeting },
+  ];
+  const { handler, state } = makeLeadSafetyHandler({ persistedHistory: seededHistory });
+
+  const res = await postLead(handler, { message: "hi", lang: "en" });
+  assert.equal(res.status, 200);
+  assert.equal(res.body.ok, true);
+  assert.equal(res.body.reply, englishGreeting);
+  assert.equal(res.body.handoff, undefined);
+  assert.deepEqual(res.body.toolRuns, []);
+  assert.deepEqual(res.body.dashboardEffects, []);
+  assert.deepEqual(res.body.quickLinks, []);
+  assert.deepEqual(res.body.writeResults, []);
+  assert.equal(res.body.chatQuota, null);
+  assert.equal(res.body.personaReadiness, "missing");
+  // The persisted member history is read before safety, and reaches it intact.
+  assert.deepEqual(state.historyReads, [16]);
+  assert.equal(state.safetyCalls.length, 1);
+  assert.equal(state.safetyCalls[0].message, "hi");
+  assert.equal(state.safetyCalls[0].lang, "en");
+  assert.deepEqual(state.safetyCalls[0].history, seededHistory);
+  // A repeated pure greeting is not a loop: no quota, model, tools, or writes.
+  assert.equal(state.reserveCalls, 0);
+  assert.equal(state.refundCalls, 0);
+  assert.equal(state.jarvisCalls.length, 0);
+  assert.equal(state.writeCalls.length, 0);
+  assert.equal(state.contextInputs.length, 0);
+  assert.equal(state.languageChecks.length, 0);
+  // Both turns persist in order, scoped to this workspace member.
+  assert.equal(state.appended.length, 2);
+  assert.equal(state.appended[0].role, "user");
+  assert.equal(state.appended[0].content, "hi");
+  assert.equal(state.appended[0].workspaceId, "ws-1");
+  assert.equal(state.appended[0].accountId, "a-1");
+  assert.equal(state.appended[0].mode, "onboarding");
+  assert.equal(state.appended[1].role, "assistant");
+  assert.equal(state.appended[1].content, englishGreeting);
+  assert.equal(state.appended[1].workspaceId, "ws-1");
+  assert.equal(state.appended[1].accountId, "a-1");
+  assert.equal(state.appended[1].mode, "onboarding");
+  assert.deepEqual(state.appended[1].payload, { quickLinks: [], writeResults: [], toolRuns: [] });
+  assert.deepEqual(state.persistedHistory.slice(-2), [
+    { role: "user", content: "hi" },
+    { role: "assistant", content: englishGreeting },
+  ]);
+});
+
+test("Lead chat Thai salutation in English UI returns Thai greeting locally without quota or model", async () => {
+  const thaiGreeting = "สวัสดีค่ะ วันนี้อยากคุยเรื่องอะไรดีคะ?";
+  const seededHistory = [
+    { role: "user", content: "hi" },
+    { role: "assistant", content: "Hi there! What would you like to talk about?" },
+  ];
+  const { handler, state } = makeLeadSafetyHandler({ persistedHistory: seededHistory });
+
+  const res = await postLead(handler, { message: "สวัสดี", lang: "en" });
+  assert.equal(res.status, 200);
+  assert.equal(res.body.ok, true);
+  assert.equal(res.body.reply, thaiGreeting);
+  assert.doesNotMatch(res.body.reply, /Hi there/);
+  assert.equal(res.body.handoff, undefined);
+  assert.equal(res.body.chatQuota, null);
+  // The real resolver trusts the Thai script over the English UI language.
+  assert.equal(state.safetyCalls.length, 1);
+  assert.equal(state.safetyCalls[0].lang, "th");
+  assert.deepEqual(state.safetyCalls[0].history, seededHistory);
+  assert.equal(state.reserveCalls, 0);
+  assert.equal(state.jarvisCalls.length, 0);
+  assert.equal(state.writeCalls.length, 0);
+  assert.equal(state.contextInputs.length, 0);
+  assert.equal(state.appended.length, 2);
+  assert.equal(state.appended[0].role, "user");
+  assert.equal(state.appended[0].content, "สวัสดี");
+  assert.equal(state.appended[0].workspaceId, "ws-1");
+  assert.equal(state.appended[0].accountId, "a-1");
+  assert.equal(state.appended[1].role, "assistant");
+  assert.equal(state.appended[1].content, thaiGreeting);
+  assert.equal(state.appended[1].workspaceId, "ws-1");
+  assert.equal(state.appended[1].accountId, "a-1");
+});
+
+test("Lead chat meaningful repeated question still escalates as a repetitive loop without model, quota, or appends", async () => {
+  const question = "What should we focus on this week?";
+  const answer = "Start with the competitor price check.";
+  const { handler, state } = makeLeadSafetyHandler({
+    persistedHistory: [
+      { role: "user", content: question },
+      { role: "assistant", content: answer },
+      { role: "user", content: question },
+      { role: "assistant", content: answer },
+    ],
+  });
+
+  const res = await postLead(handler, { message: question, lang: "en" });
+  assert.equal(res.status, 200);
+  assert.equal(res.body.ok, true);
+  assert.ok(res.body.handoff);
+  assert.equal(res.body.handoff.reason, "repetitive_loop");
+  assert.equal(res.body.handoff.summaryLines.length, 3);
+  assert.ok(res.body.handoff.summaryLines[0].includes(question));
+  for (const line of res.body.handoff.summaryLines) {
+    assert.ok(res.body.reply.includes(line), line);
+  }
+  assert.equal(res.body.chatQuota, null);
+  assert.deepEqual(res.body.toolRuns, []);
+  assert.deepEqual(res.body.writeResults, []);
+  assert.equal(state.reserveCalls, 0);
+  assert.equal(state.jarvisCalls.length, 0);
+  assert.equal(state.appended.length, 0);
+  assert.equal(state.writeCalls.length, 0);
+  assert.equal(state.contextInputs.length, 0);
+});
+
+test("Lead chat explicit support request still escalates on the allow path without model, quota, or appends", async () => {
+  const request = "I want to speak to a human agent please";
+  const { handler, state } = makeLeadSafetyHandler({
+    persistedHistory: [
+      { role: "user", content: "hi" },
+      { role: "assistant", content: "Hi there! What would you like to talk about?" },
+    ],
+  });
+
+  const res = await postLead(handler, { message: request, lang: "en" });
+  assert.equal(res.status, 200);
+  assert.equal(res.body.ok, true);
+  assert.ok(res.body.handoff);
+  assert.equal(res.body.handoff.reason, "explicit_agent_request");
+  assert.equal(res.body.handoff.summaryLines.length, 3);
+  assert.ok(res.body.handoff.summaryLines[0].includes(request));
+  for (const line of res.body.handoff.summaryLines) {
+    assert.ok(res.body.reply.includes(line), line);
+  }
+  assert.equal(res.body.chatQuota, null);
+  assert.deepEqual(res.body.toolRuns, []);
+  assert.deepEqual(res.body.writeResults, []);
+  assert.equal(state.reserveCalls, 0);
+  assert.equal(state.jarvisCalls.length, 0);
+  assert.equal(state.appended.length, 0);
+  assert.equal(state.writeCalls.length, 0);
+  assert.equal(state.contextInputs.length, 0);
+});
+
+test("Lead chat greeting plus substantive follow-up takes the normal path with history and explicit English over Thai UI", async () => {
+  const thaiGreeting = "สวัสดีค่ะ วันนี้อยากคุยเรื่องอะไรดีคะ?";
+  const seededHistory = [
+    { role: "user", content: "สวัสดี" },
+    { role: "assistant", content: thaiGreeting },
+  ];
+  const answer = "This week, focus on the competitor price check first.";
+  const { handler, state } = makeLeadSafetyHandler({
+    persistedHistory: seededHistory,
+    jarvisResult: { ok: true, text: answer, toolRuns: [], dashboardEffects: [] },
+  });
+  const message = "สวัสดีครับ สัปดาห์นี้ควรโฟกัสอะไร โปรดตอบเป็นภาษาอังกฤษ";
+
+  const res = await postLead(handler, { message, lang: "th" });
+  assert.equal(res.status, 200);
+  assert.equal(res.body.ok, true);
+  assert.equal(res.body.reply, answer);
+  assert.equal(res.body.handoff, undefined);
+  assert.deepEqual(res.body.writeResults, []);
+  // Not a pure greeting: quota is reserved and the model runs once.
+  assert.equal(state.reserveCalls, 1);
+  assert.equal(state.jarvisCalls.length, 1);
+  assert.equal(state.writeCalls.length, 0);
+  // The explicit English instruction wins over the Thai script and Thai UI.
+  assert.equal(state.safetyCalls.length, 1);
+  assert.equal(state.safetyCalls[0].lang, "en");
+  assert.deepEqual(state.safetyCalls[0].history, seededHistory);
+  assert.equal(state.languageChecks.length, 1);
+  assert.equal(state.languageChecks[0].text, answer);
+  assert.equal(state.languageChecks[0].lang, "en");
+  assert.equal(state.languageChecks[0].ctx.request, message);
+  assert.deepEqual(state.languageChecks[0].ctx.history, seededHistory);
+  assert.deepEqual(state.languageChecks[0].ctx.evidence, []);
+  assert.equal(state.jarvisCalls[0].toolContext.lang, "en");
+  assert.equal(state.jarvisCalls[0].enableTools, true);
+  assert.match(state.jarvisCalls[0].messages[0].content, /Reply language: English/);
+  // Prior persisted turns precede the current user turn in the model stack.
+  assert.deepEqual(
+    state.jarvisCalls[0].messages.slice(1).map((m) => ({ role: m.role, content: m.content })),
+    [...seededHistory, { role: "user", content: message }],
+  );
+  // Normal-path persistence: user turn first, then the screened assistant reply.
+  assert.equal(state.appended.length, 2);
+  assert.equal(state.appended[0].role, "user");
+  assert.equal(state.appended[0].content, message);
+  assert.equal(state.appended[0].workspaceId, "ws-1");
+  assert.equal(state.appended[0].accountId, "a-1");
+  assert.equal(state.appended[1].role, "assistant");
+  assert.equal(state.appended[1].content, answer);
+  assert.equal(state.appended[1].workspaceId, "ws-1");
+  assert.equal(state.appended[1].accountId, "a-1");
 });
 
 test("Lead chat fails closed with 503 quota_unavailable on prod when quota reserve throws, and falls back on live", async () => {
