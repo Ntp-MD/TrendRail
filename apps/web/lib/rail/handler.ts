@@ -26,6 +26,7 @@ import {
   buildHandoffPayload,
   buildThreeLineSummary,
 } from "@/lib/rail/escalation";
+import type { readJarvisBrain } from "@/lib/rail/jarvis-brain";
 import { railKnowledgeEnabled } from "@/lib/rail/knowledge-config";
 import { createRailKnowledgeRuntime } from "@/lib/rail/knowledge-runtime";
 import type { RailEvidence, RailRetrievalScope, RailToolName } from "@/lib/rail/knowledge-types";
@@ -126,6 +127,7 @@ export type SupportChatDeps = {
   }) => Promise<RailPrivatePreparation>;
   readFacts: typeof readWorkspaceFacts;
   loadContextSnapshot: typeof readRailWorkspaceSnapshot;
+  loadBrain: typeof readJarvisBrain;
   executeTool: typeof executePlatformTool;
   resolveOwnerId: () => Promise<string | null>;
   approvalSigningKey?: () => string | undefined;
@@ -348,6 +350,8 @@ export function createSupportChatHandler(
     readFacts: readWorkspaceFacts,
     loadContextSnapshot: (input) =>
       import("@/lib/rail/context-snapshot").then((mod) => mod.readRailWorkspaceSnapshot(input)),
+    loadBrain: () =>
+      import("@/lib/rail/jarvis-brain").then((mod) => mod.readJarvisBrain()),
     executeTool: (name, args, ctx, customRegistry) =>
       import("@/lib/rail/platform-tools").then((mod) =>
         mod.executePlatformTool(name, args, ctx, customRegistry),
@@ -594,6 +598,7 @@ export function createSupportChatHandler(
               callModelStream: deps.callModelStream,
               executeTool: deps.executeTool,
               loadContextSnapshot: deps.loadContextSnapshot,
+              loadBrain: deps.loadBrain,
               toolContext: {
                 workspaceId: session.workspaceId ?? "",
                 ownerId,
