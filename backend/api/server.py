@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 import time
 import urllib.error
 import urllib.parse
@@ -55,6 +56,13 @@ SIMPLE_CONTENT_TYPES = {"application/x-www-form-urlencoded", "multipart/form-dat
 JSON_MAX_BODY = 1_048_576
 IMPORT_MAX_BODY = 20 * 1024 * 1024
 LOOPBACK_HOSTS = {"127.0.0.1", "localhost", "::1"}
+LOCAL_BROWSER_COLLECTION_ENV = "TRENDRAIL_LOCAL_BROWSER_COLLECTION"
+LOCAL_BIND_HOST = "127.0.0.1"
+
+
+def local_browser_collection_enabled() -> bool:
+    """Local Ads workflow opt-in: loopback-only bind without startup maintenance."""
+    return (os.environ.get(LOCAL_BROWSER_COLLECTION_ENV) or "").strip() == "1"
 
 
 def _is_loopback_host(host: str) -> bool:
@@ -638,8 +646,14 @@ class Handler(BaseHTTPRequestHandler):
 
 def main() -> None:
     ensure_data()
-    migrate_items()
-    purge_trash()  # 2.5 auto-purge expired trash on server start
-    server = ThreadingHTTPServer((HOST, PORT), Handler)
-    print(f"social-tracker API on http://{HOST}:{PORT}")
+    if local_browser_collection_enabled():
+        # The local Ads workflow must not migrate items or purge trash: those startup
+        # writes would modify the configured records through the storage adapter.
+        host = LOCAL_BIND_HOST
+    else:
+        host = HOST
+        migrate_items()
+        purge_trash()  # 2.5 auto-purge expired trash on server start
+    server = ThreadingHTTPServer((host, PORT), Handler)
+    print(f"social-tracker API on http://{host}:{PORT}")
     server.serve_forever()
