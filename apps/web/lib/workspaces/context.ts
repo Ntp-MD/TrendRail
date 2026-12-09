@@ -4,7 +4,7 @@ import { cookies } from "next/headers";
 import { cache } from "react";
 
 import { getVerifiedUser } from "@/lib/auth/verified-user";
-import { appVariant, isOpenAccess } from "@/lib/variant";
+import { appVariant, isOpenAccess, isOpenAccessForRequest } from "@/lib/variant";
 import type { WorkspacePermission } from "@/lib/workspaces/permissions";
 import {
   selectMembership,
@@ -109,7 +109,7 @@ async function fetchMemberships(userId: string): Promise<WorkspaceMembership[]> 
 export const getOpenWorkspace = cache(async (): Promise<WorkspaceMembership | null> => {
   try {
     const ownerId = process.env.SUPABASE_USER_ID;
-    if (!ownerId || appVariant() !== "prod" || !isOpenAccess()) return null;
+    if (!ownerId || appVariant() !== "prod" || !(await isOpenAccessForRequest())) return null;
     const memberships = await fetchMemberships(ownerId);
     return selectMembership(memberships, null);
   } catch {

@@ -116,7 +116,7 @@ test("verified user verifies identity in prod", async () => {
   const { getVerifiedUser } = load("apps/web/lib/auth/verified-user.ts", {
     "server-only": {},
     react: { cache: (fn) => fn },
-    "@/lib/variant": { appVariant: () => "prod", isOpenAccess: () => openAccess },
+    "@/lib/variant": { appVariant: () => "prod", isOpenAccess: () => openAccess, isOpenAccessForRequest: async () => openAccess },
     "@/lib/supabase/ssr": {
       createSupabaseServerClient: async () => {
         clients += 1;
@@ -151,7 +151,7 @@ test("open access serves every visitor as the shared owner without Supabase", as
   const { getVerifiedUser } = load("apps/web/lib/auth/verified-user.ts", {
     "server-only": {},
     react: { cache: (fn) => fn },
-    "@/lib/variant": { appVariant: () => "prod", isOpenAccess: () => true },
+    "@/lib/variant": { appVariant: () => "prod", isOpenAccess: () => true, isOpenAccessForRequest: async () => true },
     "@/lib/supabase/ssr": {
       createSupabaseServerClient: async () => {
         clients += 1;
@@ -168,6 +168,24 @@ test("open access serves every visitor as the shared owner without Supabase", as
   delete process.env.OPEN_ACCESS;
 });
 
+test("host-denied open access does not grant the shared owner", async () => {
+  process.env.APP_VARIANT = "prod";
+  process.env.OPEN_ACCESS = "1";
+  process.env.SUPABASE_USER_ID = "owner-id";
+  const { getVerifiedUser } = load("apps/web/lib/auth/verified-user.ts", {
+    "server-only": {},
+    react: { cache: (fn) => fn },
+    "@/lib/variant": { appVariant: () => "prod", isOpenAccess: () => true, isOpenAccessForRequest: async () => false },
+    "@/lib/supabase/ssr": {
+      createSupabaseServerClient: async () => {
+        return { auth: { getUser: async () => ({ data: { user: null } }) } };
+      },
+    },
+  });
+  assert.deepEqual(await getVerifiedUser(), { id: null, email: "", name: "" });
+  delete process.env.OPEN_ACCESS;
+});
+
 test("mockup password update stops before creating an auth client", async () => {
   let clients = 0;
   const { updateOwnPassword } = load("apps/web/app/live/(shell)/settings/actions.ts", {
@@ -178,7 +196,7 @@ test("mockup password update stops before creating an auth client", async () => 
     "@/lib/supabase/server": {},
     "@/lib/supabase/ssr": { createSupabaseServerClient: () => { clients += 1; } },
     "@/lib/toast": {},
-    "@/lib/variant": { assertWritable: () => { throw new Error("Read-only deployment"); } },
+    "@/lib/variant": { assertWritable: () => { throw new Error("Read-only deployment"); }, isOpenAccessForRequest: async () => false },
     "@/lib/workspaces/scoped": {},
   });
   const form = new FormData();
@@ -198,7 +216,7 @@ test("workspace admin reads workspace data and renders content", async () => {
     "@/components/submit-button": { SubmitButton: () => null },
     "@/lib/i18n": { tr: (_lang, value) => value, trTemplate: (_lang, value) => value },
     "@/lib/i18n-server": { getLang: async () => "en" },
-    "@/lib/variant": {},
+    "@/lib/variant": { isOpenAccessForRequest: async () => false },
     "@/lib/workspaces/invites": { listAccountInvites: async () => [] },
     "@/lib/workspaces/limits": { workspaceSlotState: () => ({ canCreateOwned: true, owned: 1, ownedRemaining: 2, summary: "sample" }) },
     "@/lib/workspaces/members": {
@@ -453,7 +471,7 @@ test("Google sign-in is disabled unless explicitly enabled", async () => {
     "@/lib/auth/owner": owner,
     "@/lib/variant-core": variantCore,
     "@/lib/supabase/ssr": { createSupabaseServerClient: async () => ({ auth: {} }) },
-    "@/lib/variant": { appVariant: () => "prod" },
+    "@/lib/variant": { appVariant: () => "prod", isOpenAccessForRequest: async () => false },
   });
   delete process.env.GOOGLE_LOGIN_ENABLED;
   const form = new FormData();
@@ -488,7 +506,7 @@ test("Google sign-in starts the PKCE flow with a safe callback", async () => {
     "@/lib/auth/owner": owner,
     "@/lib/variant-core": variantCore,
     "@/lib/supabase/ssr": { createSupabaseServerClient: async () => ({ auth }) },
-    "@/lib/variant": { appVariant: () => "prod" },
+    "@/lib/variant": { appVariant: () => "prod", isOpenAccessForRequest: async () => false },
   });
   const form = new FormData();
   form.set("next", "/live/items?q=test");
@@ -525,7 +543,7 @@ test("password sign-in rejects non-owner accounts and clears the session", async
     "@/lib/auth/owner": owner,
     "@/lib/variant-core": variantCore,
     "@/lib/supabase/ssr": { createSupabaseServerClient: async () => ({ auth }) },
-    "@/lib/variant": { appVariant: () => "prod" },
+    "@/lib/variant": { appVariant: () => "prod", isOpenAccessForRequest: async () => false },
   });
   const form = new FormData();
   form.set("email", "owner@example.test");
@@ -582,7 +600,7 @@ test("cancelJob requests cancellation for the owner's active job", async () => {
         },
       }),
     },
-    "@/lib/variant": { assertWritable: () => {} },
+    "@/lib/variant": { assertWritable: () => {}, isOpenAccessForRequest: async () => false },
   });
   const form = new FormData();
   form.set("id", "12");
@@ -625,7 +643,7 @@ test("cancelJob rejects invalid ids before touching the database", async () => {
         },
       }),
     },
-    "@/lib/variant": { assertWritable: () => {} },
+    "@/lib/variant": { assertWritable: () => {}, isOpenAccessForRequest: async () => false },
   });
   const form = new FormData();
   form.set("id", "not-a-number");
@@ -662,6 +680,7 @@ test("cancelJob is blocked on read-only deployments", async () => {
       assertWritable: () => {
         throw new Error("Read-only deployment: writes are disabled");
       },
+      isOpenAccessForRequest: async () => false,
     },
   });
   const form = new FormData();
