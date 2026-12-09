@@ -2077,3 +2077,181 @@ test("Lead chat escalation returns handoff with three summary lines and no model
   assert.equal(state.contextInputs.length, 0);
   assert.equal(state.writeCalls.length, 0);
 });
+
+test("Jarvis loop seeds turn evidence from user messages and carries round-1 payload evidence into round 2", async () => {
+  const recordedCtxs = [];
+  let executeCalls = 0;
+  const executeTool = async (name, _args, ctx) => {
+    executeCalls += 1;
+    recordedCtxs.push({
+      name,
+      turnEvidenceUrls: ctx.turnEvidenceUrls ? [...ctx.turnEvidenceUrls] : ctx.turnEvidenceUrls,
+      turnEvidenceNumbers: ctx.turnEvidenceNumbers
+        ? [...ctx.turnEvidenceNumbers]
+        : ctx.turnEvidenceNumbers,
+    });
+    const isFirst = executeCalls === 1;
+    return {
+      run: {
+        tool: name,
+        titleTh: `ชื่อ ${name}`,
+        titleEn: `Title ${name}`,
+        ok: true,
+        summaryTh: "เสร็จ",
+        summaryEn: "Done",
+        dashboardEffect: "none",
+      },
+      llmPayload: isFirst
+        ? {
+            ok: true,
+            url: "https://evidence.example/pricing",
+            price: 2499,
+            excerpt: "THB 1,799 / month",
+          }
+        : { ok: true },
+    };
+  };
+  const jarvis = loadTsx(path.join(WEB, "lib/rail/jarvis-loop.ts"), {
+    "@/lib/rail/platform-tools": { executePlatformTool: executeTool },
+  });
+
+  let round = 0;
+  const result = await jarvis.runJarvisTurn({
+    callModelStream: async () => {
+      round += 1;
+      if (round === 1) {
+        return {
+          ok: true,
+          text: '<raily-tool>{"tool":"search_workspace_items","args":{"query":"sakura"}}</raily-tool>',
+          model: "mock",
+        };
+      }
+      if (round === 2) {
+        return {
+          ok: true,
+          text: '<raily-tool>{"tool":"check_competitor_price","args":{"competitorName":"Rival","url":"https://evidence.example/pricing"}}</raily-tool>',
+          model: "mock",
+        };
+      }
+      return { ok: true, text: "Done checking", model: "mock" };
+    },
+    executeTool,
+    messages: [
+      { role: "system", content: "System prompt https://system.example/should-not-seed" },
+      {
+        role: "user",
+        content: "Check https://prompt.example/pricing. Our budget is ฿999 and the rival charges 1,299 บาท.",
+      },
+    ],
+    toolContext: {
+      workspaceId: "ws-1",
+      ownerId: "o-1",
+      accountId: "a-1",
+      role: "owner",
+      lang: "en",
+    },
+    enableTools: true,
+  });
+
+  assert.equal(result.ok, true);
+  assert.equal(result.text, "Done checking");
+  assert.equal(recordedCtxs.length, 2);
+  // Round 1 sees only the seeded user evidence (trailing "." stripped from the prompt URL).
+  assert.ok(recordedCtxs[0].turnEvidenceUrls.includes("https://prompt.example/pricing"));
+  assert.equal(recordedCtxs[0].turnEvidenceUrls.includes("https://evidence.example/pricing"), false);
+  assert.equal(recordedCtxs[0].turnEvidenceUrls.includes("https://system.example/should-not-seed"), false);
+  assert.ok(recordedCtxs[0].turnEvidenceNumbers.includes(999));
+  assert.ok(recordedCtxs[0].turnEvidenceNumbers.includes(1299));
+  // Round 2 additionally sees the round-1 payload evidence: its URL, numeric price, and THB excerpt amount.
+  assert.ok(recordedCtxs[1].turnEvidenceUrls.includes("https://prompt.example/pricing"));
+  assert.ok(recordedCtxs[1].turnEvidenceUrls.includes("https://evidence.example/pricing"));
+  assert.ok(recordedCtxs[1].turnEvidenceNumbers.includes(999));
+  assert.ok(recordedCtxs[1].turnEvidenceNumbers.includes(1299));
+  assert.ok(recordedCtxs[1].turnEvidenceNumbers.includes(2499));
+  assert.ok(recordedCtxs[1].turnEvidenceNumbers.includes(1799));
+});
+
+test("turn-evidence origin enforcement gates check_competitor_price and filters add_competitor URLs", async () => {
+  const savedCompetitors = [];
+  const savedTargets = [];
+  let checkCalls = 0;
+  const chat = loadTsx(path.join(WEB, "lib/rail/platform-tools.ts"), {
+    "@/lib/rail/url-safety": {
+      assertPublicHttpUrl: async (raw) => ({ ok: true, url: raw }),
+      isPrivateOrReservedIp: () => false,
+    },
+    "@/lib/data/competitor-url-pilot": {
+      saveCompetitorUrlTarget: async (_ws, _acc, input) => {
+        savedTargets.push(input);
+        return { targetId: "t-1" };
+      },
+      checkCompetitorUrl: async () => {
+        checkCalls += 1;
+        return {
+          status: "baseline",
+          runId: "r1",
+          observation: { value: 499, excerpt: "THB 499", checkedAt: "2026-12-06T01:00:00Z", url: "https://evidence.example/pricing" },
+        };
+      },
+      readCompetitorUrlTargets: async () => [],
+      setCompetitorUrlDailyCheck: async () => null,
+    },
+    "@/lib/data/competitors": {
+      addCompetitor: async (input) => {
+        savedCompetitors.push(input);
+        return { id: `c-${savedCompetitors.length}`, name: input.name, urls: input.urls };
+      },
+      listCompetitors: async () => [],
+    },
+  });
+  const ctx = {
+    workspaceId: "ws-1",
+    ownerId: "o-1",
+    accountId: "a-1",
+    role: "owner",
+    lang: "th",
+    turnEvidenceUrls: ["https://evidence.example/pricing/"],
+    turnEvidenceNumbers: [499],
+  };
+
+  const offEvidence = await chat.executePlatformTool(
+    "check_competitor_price",
+    { competitorName: "Rival", url: "https://off.example/pricing" },
+    ctx,
+  );
+  assert.equal(offEvidence.run.ok, false);
+  assert.match(offEvidence.run.summaryEn, /This URL did not come from your message, workspace data, or this turn's tool results, so nothing was saved or checked\./);
+  assert.match(offEvidence.run.summaryTh, /ไม่ได้มาจากข้อความของคุณ/);
+  assert.equal(savedCompetitors.length, 0);
+  assert.equal(savedTargets.length, 0);
+  assert.equal(checkCalls, 0);
+
+  // The evidence URL (modulo one trailing slash) proceeds past the origin check.
+  const onEvidence = await chat.executePlatformTool(
+    "check_competitor_price",
+    { competitorName: "Rival", url: "https://evidence.example/pricing" },
+    ctx,
+  );
+  assert.equal(onEvidence.run.ok, true);
+  assert.equal(savedCompetitors.length, 1);
+  assert.equal(savedTargets.length, 1);
+  assert.equal(checkCalls, 1);
+
+  const mixed = await chat.executePlatformTool(
+    "add_competitor",
+    { name: "Rival", urls: ["https://evidence.example/pricing", "https://off.example/pricing"] },
+    ctx,
+  );
+  assert.equal(mixed.run.ok, true);
+  assert.equal(savedCompetitors.length, 2);
+  assert.deepEqual(savedCompetitors[1].urls, ["https://evidence.example/pricing"]);
+
+  const allOffEvidence = await chat.executePlatformTool(
+    "add_competitor",
+    { name: "Other", urls: ["https://off.example/only"] },
+    ctx,
+  );
+  assert.equal(allOffEvidence.run.ok, false);
+  assert.match(allOffEvidence.run.summaryEn, /did not come from your message/);
+  assert.equal(savedCompetitors.length, 2);
+});

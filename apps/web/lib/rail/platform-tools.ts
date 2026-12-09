@@ -49,6 +49,8 @@ export type PlatformToolContext = {
   role: "owner" | "admin" | "editor" | "viewer" | "custom";
   lang: "th" | "en";
   signal?: AbortSignal;
+  turnEvidenceUrls?: readonly string[];
+  turnEvidenceNumbers?: readonly number[];
 };
 
 export type PlatformToolExecutionOutput = {
@@ -73,6 +75,10 @@ const SSRF_BLOCKED_SUMMARY_TH =
   "URL นี้ไม่ปลอดภัยให้เซิร์ฟเวอร์ดึงข้อมูล (อาจชี้ไปยังเครือข่ายภายใน) จึงไม่ได้บันทึกหรือตรวจสอบอะไรเลย";
 const SSRF_BLOCKED_SUMMARY_EN =
   "This URL is not safe for the server to fetch (it may point to an internal network), so nothing was saved or checked.";
+const ORIGIN_BLOCKED_SUMMARY_TH =
+  "URL นี้ไม่ได้มาจากข้อความของคุณ ข้อมูลในพื้นที่ทำงาน หรือผลลัพธ์เครื่องมือในรอบนี้ จึงไม่ได้บันทึกหรือตรวจสอบอะไรเลย";
+const ORIGIN_BLOCKED_SUMMARY_EN =
+  "This URL did not come from your message, workspace data, or this turn's tool results, so nothing was saved or checked.";
 const TOOL_TIMEOUT_MS = 12_000;
 const SOURCE_TIMEOUT_MS = 9_000;
 const INLINE_COLLECTORS = new Set(["gnews", "youtube", "google_trends", "wikipedia"]);
@@ -161,6 +167,16 @@ export function formatPlatformToolsPrompt(canWrite: boolean): string {
     "Verify-then-claim: never state that you checked a live page, saved anything, published a brief, created a to-do, confirmed a price, or changed the dashboard unless that exact tool result appears in this turn's TOOL_RESULTS. A plan or an offer to do it is not a completed action.",
     ...lines,
   ].join("\n");
+}
+
+function trimOneTrailingSlash(url: string): string {
+  return url.endsWith("/") ? url.slice(0, -1) : url;
+}
+
+function urlIsOnEvidence(url: string, evidenceUrls: readonly string[] | undefined): boolean {
+  if (evidenceUrls === undefined) return true;
+  const normalized = trimOneTrailingSlash(url);
+  return evidenceUrls.some((evidence) => trimOneTrailingSlash(evidence) === normalized);
 }
 
 function makeFailureRun(
@@ -787,6 +803,9 @@ registerPlatformTool({
     if (!urlSafetyOk) {
       return makeFailureRun(this, SSRF_BLOCKED_SUMMARY_TH, SSRF_BLOCKED_SUMMARY_EN);
     }
+    if (ctx.turnEvidenceUrls !== undefined && !urlIsOnEvidence(url, ctx.turnEvidenceUrls)) {
+      return makeFailureRun(this, ORIGIN_BLOCKED_SUMMARY_TH, ORIGIN_BLOCKED_SUMMARY_EN);
+    }
 
     const competitor = await addCompetitor({
       name: competitorName,
@@ -942,7 +961,7 @@ registerPlatformTool({
   description: "Save or update a confirmed competitor entry in the workspace.",
   parametersSpec: '{"name":"string","urls":["https://..."],"category":"string","notes":"string"}',
   requiresWrite: true,
-  async execute(args) {
+  async execute(args, ctx) {
     const name = cleanText(args.name, 120);
     if (!name) {
       return makeFailureRun(this, "กรุณาระบุชื่อคู่แข่ง", "Competitor name is required.");
@@ -963,8 +982,15 @@ registerPlatformTool({
         }
       }),
     );
-    const urls = checkedUrls.filter((u): u is string => u !== null);
+    const ssrfPassedUrls = checkedUrls.filter((u): u is string => u !== null);
+    const urls =
+      ctx.turnEvidenceUrls !== undefined
+        ? ssrfPassedUrls.filter((u) => urlIsOnEvidence(u, ctx.turnEvidenceUrls))
+        : ssrfPassedUrls;
     if (suppliedUrls.length > 0 && urls.length === 0) {
+      if (ssrfPassedUrls.length > 0) {
+        return makeFailureRun(this, ORIGIN_BLOCKED_SUMMARY_TH, ORIGIN_BLOCKED_SUMMARY_EN);
+      }
       return makeFailureRun(this, SSRF_BLOCKED_SUMMARY_TH, SSRF_BLOCKED_SUMMARY_EN);
     }
     const record = await addCompetitor({

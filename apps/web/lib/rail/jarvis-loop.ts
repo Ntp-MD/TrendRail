@@ -46,6 +46,9 @@ const PERSISTENCE_TOOLS = new Set([
   "save_playbook",
 ]);
 
+type EvidenceTextCollector = (text: string) => void;
+type EvidencePayloadWalker = (value: unknown) => void;
+
 /** Extract up to 3 well-formed <raily-tool> calls from a model response. */
 export function parseJarvisToolCalls(text: string): ParsedToolCall[] {
   const calls: ParsedToolCall[] = [];
@@ -141,6 +144,52 @@ export async function runJarvisTurn(input: {
   let messages = input.messages;
   let rawWriteEnvelope: string | null = null;
   let usage: SenseNovaUsage | null = null;
+  const evidenceUrls: Set<string> = new Set();
+  const evidenceNumbers: Set<number> = new Set();
+  let evidenceVisitedNodes = 0;
+  const collectEvidenceFromText: EvidenceTextCollector = (text) => {
+    if (typeof text !== "string" || !text) return;
+    for (const match of text.matchAll(/https?:\/\/[^\s"'<>]+/gi)) {
+      const url = match[0].replace(/[\.,;:!?]+$/, "");
+      if (url) evidenceUrls.add(url);
+    }
+    for (const match of text.matchAll(/(?:฿|\$|THB)\s*(\d[\d,]*(?:\.\d+)?)/gi)) {
+      const amount = Number((match[1] ?? "").replace(/,/g, ""));
+      if (Number.isFinite(amount)) evidenceNumbers.add(amount);
+    }
+    for (const match of text.matchAll(/(\d[\d,]*(?:\.\d+)?)\s*(?:บาท|THB)/gi)) {
+      const amount = Number((match[1] ?? "").replace(/,/g, ""));
+      if (Number.isFinite(amount)) evidenceNumbers.add(amount);
+    }
+  };
+  const collectEvidenceFromPayload: EvidencePayloadWalker = (value) => {
+    if (evidenceVisitedNodes >= 500) return;
+    evidenceVisitedNodes += 1;
+    if (typeof value === "string") {
+      collectEvidenceFromText(value);
+      return;
+    }
+    if (typeof value === "number") {
+      if (Number.isFinite(value)) evidenceNumbers.add(value);
+      return;
+    }
+    if (Array.isArray(value)) {
+      for (const item of value) {
+        if (evidenceVisitedNodes >= 500) break;
+        collectEvidenceFromPayload(item);
+      }
+      return;
+    }
+    if (value && typeof value === "object") {
+      for (const child of Object.values(value)) {
+        if (evidenceVisitedNodes >= 500) break;
+        collectEvidenceFromPayload(child);
+      }
+    }
+  };
+  for (const message of input.messages) {
+    if (message.role === "user") collectEvidenceFromText(message.content);
+  }
 
   for (let round = 1; round <= maxRounds; round += 1) {
     let remaining = deadline - Date.now();
@@ -210,13 +259,27 @@ export async function runJarvisTurn(input: {
     const outputs = await Promise.all(
       callsToRun.map(async (call) => {
         input.onToolStart?.(call.tool);
-        const out = await execTool(call.tool, call.args, input.toolContext, input.customRegistry);
+        const out = await execTool(
+          call.tool,
+          call.args,
+          {
+            ...input.toolContext,
+            turnEvidenceUrls: [...evidenceUrls],
+            turnEvidenceNumbers: [...evidenceNumbers],
+          },
+          input.customRegistry,
+        );
         toolRuns.push(out.run);
         if (out.run.dashboardEffect !== "none") effectsSet.add(out.run.dashboardEffect);
         input.onToolRun?.(out.run);
         return { tool: call.tool, ok: out.run.ok, result: out.llmPayload };
       }),
     );
+
+    evidenceVisitedNodes = 0;
+    for (const output of outputs) {
+      collectEvidenceFromPayload(output.result);
+    }
 
     remaining = deadline - Date.now();
     if (remaining < 5_000) {
