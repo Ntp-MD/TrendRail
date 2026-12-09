@@ -4,7 +4,7 @@ import { itemsTable } from "@/lib/data/read-tables";
 import { buildWorkspaceCards, type RailTopic, readWorkspaceFacts } from "@/lib/rail/readers";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { createSupabaseServerClient } from "@/lib/supabase/ssr";
-import { isOpenAccess } from "@/lib/variant";
+import { isOpenAccessForRequest } from "@/lib/variant";
 import type { RailEvidence } from "./knowledge-types";
 
 export type WorkspaceRecord = {
@@ -46,8 +46,8 @@ function cleanFilters(filters: ToolFilters | undefined): ToolFilters {
 }
 
 /** Open access has no member session, so workspace tool reads must use the admin client. */
-function workspaceClient() {
-  return isOpenAccess() ? supabaseAdmin() : createSupabaseServerClient();
+async function workspaceClient() {
+  return (await isOpenAccessForRequest()) ? supabaseAdmin() : createSupabaseServerClient();
 }
 
 function mapRecord(row: Record<string, unknown>): WorkspaceRecord {

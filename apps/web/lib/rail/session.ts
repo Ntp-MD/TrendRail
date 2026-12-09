@@ -2,8 +2,7 @@ import "server-only";
 
 import { getVerifiedUser } from "@/lib/auth/verified-user";
 import type { RailKnowledgeRole } from "@/lib/rail/knowledge-types";
-import { appVariant } from "@/lib/variant";
-import { isOpenAccess } from "@/lib/variant-core";
+import { appVariant, isOpenAccessForRequest } from "@/lib/variant";
 import { getOpenWorkspace, getWorkspaceContext } from "@/lib/workspaces/context";
 
 export type RailSession = {
@@ -33,7 +32,7 @@ export async function resolveRailSession(): Promise<RailSession> {
   }
   // Open access: every visitor shares the owner's member session, so Raily and Lead
   // keep full access to the shared workspace instead of dropping to public help.
-  if (appVariant() === "prod" && isOpenAccess()) {
+  if (appVariant() === "prod" && (await isOpenAccessForRequest())) {
     const workspace = await getOpenWorkspace().catch(() => null);
     if (workspace) {
       return {

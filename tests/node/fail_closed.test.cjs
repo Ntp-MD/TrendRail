@@ -61,7 +61,7 @@ function withSupabase(variant, env, fn) {
           return {};
         },
       },
-      "@/lib/variant": { appVariant: () => variant },
+      "@/lib/variant": { appVariant: () => variant, isOpenAccessForRequest: async () => false },
     });
     return fn(exports, () => created);
   });
@@ -120,7 +120,7 @@ test("prod uses the service-role key", () => {
 test("prod cannot disable workspaces with the env flag", () => {
   const context = withEnv({ WORKSPACES_ENABLED: "0" }, () =>
     load("apps/web/lib/workspaces/context.ts", {
-      "@/lib/variant": { appVariant: () => "prod", isOpenAccess: () => false },
+      "@/lib/variant": { appVariant: () => "prod", isOpenAccess: () => false, isOpenAccessForRequest: async () => false },
       "next/headers": { cookies: async () => ({ get: () => undefined }) },
       react: { cache: (fn) => fn },
       "@/lib/auth/verified-user": { getVerifiedUser: async () => ({ id: null }) },
@@ -133,7 +133,7 @@ test("prod cannot disable workspaces with the env flag", () => {
 test("open access disables workspaces in prod", () => {
   const context = withEnv({ OPEN_ACCESS: "1" }, () =>
     load("apps/web/lib/workspaces/context.ts", {
-      "@/lib/variant": { appVariant: () => "prod", isOpenAccess: () => true },
+      "@/lib/variant": { appVariant: () => "prod", isOpenAccess: () => true, isOpenAccessForRequest: async () => true },
       "next/headers": { cookies: async () => ({ get: () => undefined }) },
       react: { cache: (fn) => fn },
       "@/lib/auth/verified-user": { getVerifiedUser: async () => ({ id: "owner-id" }) },
@@ -172,7 +172,7 @@ test("live health stays green without touching Supabase", async () => {
         throw new Error("service role forbidden in live");
       },
     },
-    "@/lib/variant": { appVariant: () => "live" },
+    "@/lib/variant": { appVariant: () => "live", isOpenAccessForRequest: async () => false },
   });
   const response = await route.GET();
   const data = await response.json();
