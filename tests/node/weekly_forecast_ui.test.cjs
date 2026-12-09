@@ -205,30 +205,40 @@ test("a fully uncovered week guesses no holidays and lists no sources", async ()
   assert.doesNotMatch(html, /Sources:/);
 });
 
-test("unavailable English state is pending-only: Monday mornings, no days or weather", async () => {
+test("unavailable English state says unavailable and check back later, with no Monday promise or ready content", async () => {
   const { html, calls } = await renderCard({ status: "unavailable" }, { lang: "en" });
 
   assert.deepEqual(calls, [WS]);
   assert.match(html, /Weekly forecast/);
-  assert.match(html, /not ready yet/);
-  assert.match(html, /Monday mornings \(Asia\/Bangkok\)/);
+  assert.match(html, /This week's forecast is unavailable/);
+  assert.match(html, /Please check back later/);
+  // The same unavailable result can mean an in-flight claim, a read error, or
+  // invalid data, so no weekday, timing, or specific cause is promised.
+  assert.doesNotMatch(html, /Monday/i);
   assert.doesNotMatch(html, /<li[\s>]/);
   assert.doesNotMatch(html, /<time/);
   assert.doesNotMatch(html, /weather/i);
   assert.doesNotMatch(html, /<button[\s>]/);
+  // No ready-only content: no recommendation, attribution, sources, or generated time.
+  assert.doesNotMatch(html, /Prepare Songkran content in advance|AI-generated recommendation|Calendar-based recommendation/);
+  assert.doesNotMatch(html, /Sources:|Generated/);
   // No zero placeholders standing in for missing forecast values.
   assert.doesNotMatch(html, />\s*0\s*</);
 });
 
-test("unavailable Thai state mirrors the pending message without English leakage", async () => {
+test("unavailable Thai state mirrors the unavailable message without a Monday promise or English leakage", async () => {
   const { html } = await renderCard({ status: "unavailable" }, { lang: "th" });
 
   assert.match(html, /พยากรณ์รายสัปดาห์/);
-  assert.match(html, /พยากรณ์สัปดาห์นี้ยังไม่พร้อม/);
-  assert.match(html, /เช้าวันจันทร์/);
-  assert.doesNotMatch(html, /Monday|Weekly forecast|weather/i);
+  assert.match(html, /พยากรณ์สัปดาห์นี้ยังไม่พร้อมใช้งาน/);
+  assert.match(html, /โปรดกลับมาตรวจสอบอีกครั้งภายหลัง/);
+  assert.doesNotMatch(html, /เช้าวันจันทร์|วันจันทร์/);
+  assert.doesNotMatch(html, /Monday|Weekly forecast|weather|unavailable|check back later/i);
   assert.doesNotMatch(html, /<li[\s>]/);
   assert.doesNotMatch(html, /<time/);
+  // No ready-only content in Thai either.
+  assert.doesNotMatch(html, /เตรียมเนื้อหาสงกรานต์ล่วงหน้า|คำแนะนำที่สร้างโดย AI|คำแนะนำจากปฏิทิน/);
+  assert.doesNotMatch(html, /แหล่งข้อมูล:|สร้างเมื่อ/);
 });
 
 test("blank workspace renders nothing and never calls the forecast service", async () => {
@@ -278,8 +288,9 @@ test("Overview wires the card once, for the verified workspace, in Suspense", ()
   assert.match(cardSrc, /getOrCreateWeeklyForecast\(workspaceId\)/);
   assert.doesNotMatch(cardSrc, /callServerLlm|fetch\(|onClick|<button/);
   assert.doesNotMatch(cardSrc, /open-meteo|weatherapi|generativelanguage|@google\/generative-ai/i);
-  // Recurring availability is never promised at an exact time.
-  assert.match(cardSrc, /Monday mornings/);
+  // Unavailable copy never promises a weekday or an exact time: the same
+  // result can mean an in-flight claim, a read error, or invalid data.
+  assert.doesNotMatch(cardSrc, /Monday mornings|เช้าวันจันทร์/);
   assert.doesNotMatch(cardSrc, /\b\d{1,2}:\d{2}\b/);
   // Card primitives are reused rather than a hand-rolled surface.
   assert.match(cardSrc, /from "@\/components\/ui\/card"/);

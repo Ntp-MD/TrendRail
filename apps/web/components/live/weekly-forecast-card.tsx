@@ -146,14 +146,10 @@ export async function WeeklyForecastCard({
       <ForecastCardShell lang={lang} description={copy(lang, "สัปดาห์นี้", "This week")}>
         <div className="flex min-w-0 flex-col gap-2">
           <p className="leading-relaxed break-words">
-            {copy(lang, "พยากรณ์สัปดาห์นี้ยังไม่พร้อม", "This week's forecast is not ready yet.")}
+            {copy(lang, "พยากรณ์สัปดาห์นี้ยังไม่พร้อมใช้งาน", "This week's forecast is unavailable.")}
           </p>
           <p className="leading-relaxed break-words text-muted-foreground">
-            {copy(
-              lang,
-              "พยากรณ์รายสัปดาห์จัดทำในเช้าวันจันทร์ (เวลาเอเชีย/กรุงเทพฯ) โปรดกลับมาตรวจสอบอีกครั้งภายหลัง",
-              "New weekly forecasts are prepared on Monday mornings (Asia/Bangkok). Please check back later.",
-            )}
+            {copy(lang, "โปรดกลับมาตรวจสอบอีกครั้งภายหลัง", "Please check back later.")}
           </p>
         </div>
       </ForecastCardShell>
