@@ -463,3 +463,177 @@ test("open-chat tool call yields running_tool status before final delta and plat
 
   assert.equal(events.at(-1).type, "done");
 });
+
+const HONESTY_FOOTNOTE_EN =
+  "Note: I did not run a live tool check this turn — treat the above as a plan. Say “do it now” and I will invoke the tools.";
+const HONESTY_FOOTNOTE_TH =
+  "หมายเหตุ: รอบนี้ผมยังไม่ได้เรียกเครื่องมือตรวจจริง ข้อความข้างบนเป็นแค่แผน — สั่งว่า “ลงมือเช็คเลย” แล้วผมจะเรียกเครื่องมือให้ดู";
+
+function handlerDeltaText(events) {
+  return events
+    .filter((event) => event.type === "delta")
+    .map((event) => event.text)
+    .join("");
+}
+
+function claimingModelStream(reply, calls = []) {
+  return async (messages, options) => {
+    calls.push(messages);
+    options?.onDelta?.(reply);
+    return {
+      ok: true,
+      text: reply,
+      model: "mock",
+      usage: { promptTokens: 10, completionTokens: 5, totalTokens: 15 },
+    };
+  };
+}
+
+test("open-chat unverified save/check claim with zero tool runs gets the English honesty footnote", async () => {
+  const reply = "I checked the lunch price and saved it to your records.";
+  const streamCalls = [];
+  const { handler } = makeHandlerHarness({
+    callModelStream: claimingModelStream(reply, streamCalls),
+  });
+  const events = await readHandlerEvents(
+    await handler(
+      makeOpenChatRequest({
+        message: "Please check the lunch price and save it to my records",
+        history: [],
+        lang: "en",
+        openChat: true,
+      }),
+    ),
+  );
+  assert.equal(streamCalls.length, 1);
+  const delta = handlerDeltaText(events);
+  assert.ok(delta.includes(`${reply}\n\n${HONESTY_FOOTNOTE_EN}`));
+  assert.equal(delta.includes(HONESTY_FOOTNOTE_TH), false);
+  assert.equal(events.at(-1).type, "done");
+});
+
+test("open-chat unverified save/check claim with zero tool runs gets the Thai honesty footnote", async () => {
+  const reply = "บันทึกแล้ว และเช็คแล้วค่ะ";
+  const streamCalls = [];
+  const { handler } = makeHandlerHarness({
+    callModelStream: claimingModelStream(reply, streamCalls),
+  });
+  const events = await readHandlerEvents(
+    await handler(
+      makeOpenChatRequest({
+        message: "ช่วยเช็กราคาและบันทึกให้หน่อย",
+        history: [],
+        lang: "th",
+        openChat: true,
+      }),
+    ),
+  );
+  assert.equal(streamCalls.length, 1);
+  const delta = handlerDeltaText(events);
+  assert.ok(delta.includes(`${reply}\n\n${HONESTY_FOOTNOTE_TH}`));
+  assert.equal(delta.includes(HONESTY_FOOTNOTE_EN), false);
+  assert.equal(events.at(-1).type, "done");
+});
+
+test("open-chat save/check claim backed by a tool run gets no honesty footnote", async () => {
+  const reply = "I checked the lunch price and saved it to your records.";
+  let round = 0;
+  const executedTools = [];
+  const { handler } = makeHandlerHarness({
+    callModelStream: async (messages, options) => {
+      round += 1;
+      if (round === 1) {
+        const firstReply =
+          'Checking. <raily-tool>{"tool":"search_workspace_items","args":{"query":"sakura"}}</raily-tool>';
+        options?.onDelta?.(firstReply);
+        return { ok: true, text: firstReply, model: "mock" };
+      }
+      options?.onDelta?.(reply);
+      return {
+        ok: true,
+        text: reply,
+        model: "mock",
+        usage: { promptTokens: 10, completionTokens: 5, totalTokens: 15 },
+      };
+    },
+    executeTool: async (name, args) => {
+      executedTools.push({ name, args });
+      return {
+        run: {
+          tool: name,
+          titleTh: "ค้นคลังข้อมูล",
+          titleEn: "Search items",
+          ok: true,
+          summaryTh: "พบ 2 รายการ",
+          summaryEn: "Found 2 items",
+          dashboardEffect: "none",
+          href: "/live/items",
+        },
+        llmPayload: { ok: true, total: 2 },
+      };
+    },
+  });
+  const events = await readHandlerEvents(
+    await handler(
+      makeOpenChatRequest({
+        message: "Please check the lunch price and save it to my records",
+        history: [],
+        lang: "en",
+        openChat: true,
+      }),
+    ),
+  );
+  assert.deepEqual(executedTools, [{ name: "search_workspace_items", args: { query: "sakura" } }]);
+  assert.equal(round, 2);
+  const delta = handlerDeltaText(events);
+  assert.ok(delta.includes(reply));
+  assert.equal(delta.includes(HONESTY_FOOTNOTE_EN), false);
+  assert.equal(delta.includes(HONESTY_FOOTNOTE_TH), false);
+  assert.equal(events.at(-1).type, "done");
+});
+
+test("open-chat non-action message claiming nothing gets no honesty footnote", async () => {
+  const reply = "Hello, happy to help.";
+  const streamCalls = [];
+  const { handler } = makeHandlerHarness({
+    callModelStream: claimingModelStream(reply, streamCalls),
+  });
+  const events = await readHandlerEvents(
+    await handler(
+      makeOpenChatRequest({
+        message: "Say hello to the team",
+        history: [],
+        lang: "en",
+        openChat: true,
+      }),
+    ),
+  );
+  assert.equal(streamCalls.length, 1);
+  const delta = handlerDeltaText(events);
+  assert.equal(delta, reply);
+  assert.equal(delta.includes(HONESTY_FOOTNOTE_EN), false);
+  assert.equal(delta.includes(HONESTY_FOOTNOTE_TH), false);
+  assert.equal(events.at(-1).type, "done");
+});
+
+test("legacy unbacked save/check claim gets the honesty footnote", async () => {
+  const reply = "Checked and saved — all confirmed.";
+  const streamCalls = [];
+  const { handler } = makeHandlerHarness({
+    callModelStream: claimingModelStream(reply, streamCalls),
+  });
+  const events = await readHandlerEvents(
+    await handler(
+      makeOpenChatRequest({
+        message: "Please check this and confirm when done",
+        history: [],
+        lang: "en",
+      }),
+    ),
+  );
+  assert.equal(streamCalls.length, 1);
+  const delta = handlerDeltaText(events);
+  assert.ok(delta.includes(`${reply}\n\n${HONESTY_FOOTNOTE_EN}`));
+  assert.equal(delta.includes(HONESTY_FOOTNOTE_TH), false);
+  assert.equal(events.at(-1).type, "done");
+});

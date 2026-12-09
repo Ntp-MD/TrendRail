@@ -110,6 +110,19 @@ const UNSAFE_REPLY_FALLBACK: Record<RailReplyLanguage, string> = {
   en: "I could not verify a safe answer from the available evidence right now.",
 };
 
+/** User is asking Raily to DO something via platform tools (check/save/publish/verify). */
+const ACTION_TOOL_INTENT_RE =
+  /(เช็ก|เช็ค|ตรวจ|บันทึกลง|บันทึก|อัปเดต|เผยแพร่|สร้าง.*brief|ลง .*monitor|ยืนยันราคา|check|save|publish|verify|confirm|price)/i;
+
+/** Reply claims a completed external check or persisted change. */
+const ACTION_CLAIM_RE =
+  /(บันทึก.*แล้ว|เช็ก.*แล้ว|เช็ค.*แล้ว|ตรวจ.*แล้ว|ยืนยัน.*แล้ว|อัปเดต.*แล้ว|เผยแพร่.*แล้ว|ลง .*แล้ว|confirmed|saved|checked|verified|published|updated)/i;
+
+const HONESTY_FOOTNOTE_TH =
+  "หมายเหตุ: รอบนี้ผมยังไม่ได้เรียกเครื่องมือตรวจจริง ข้อความข้างบนเป็นแค่แผน — สั่งว่า “ลงมือเช็คเลย” แล้วผมจะเรียกเครื่องมือให้ดู";
+const HONESTY_FOOTNOTE_EN =
+  "Note: I did not run a live tool check this turn — treat the above as a plan. Say “do it now” and I will invoke the tools.";
+
 export type SupportChatDeps = {
   appVariant: typeof appVariant;
   resolveSession: typeof resolveRailSession;
@@ -747,7 +760,17 @@ export function createSupportChatHandler(
                     : []),
                 ],
               });
-              if (check.ok) replyText = screened.text;
+              if (check.ok) {
+                replyText = screened.text;
+                if (
+                  replyText === screened.text &&
+                  result.toolRuns.length === 0 &&
+                  ACTION_TOOL_INTENT_RE.test(activeMessage) &&
+                  ACTION_CLAIM_RE.test(replyText)
+                ) {
+                  replyText = `${replyText}\n\n${lang === "th" ? HONESTY_FOOTNOTE_TH : HONESTY_FOOTNOTE_EN}`;
+                }
+              }
             }
             send({
               type: "delta",
@@ -1346,7 +1369,15 @@ export function createSupportChatHandler(
           } else if (!replyLanguageOk) {
             send({ type: "delta", text: `${mixedPrefix}${REPLY_LANGUAGE_FALLBACK[lang]}` });
           } else {
-            send({ type: "delta", text: `${mixedPrefix}${screened.text}` });
+            const unbackedClaim =
+              !searchQuery &&
+              !privateEvidence.length &&
+              ACTION_TOOL_INTENT_RE.test(activeMessage) &&
+              ACTION_CLAIM_RE.test(screened.text);
+            const finalText = unbackedClaim
+              ? `${screened.text}\n\n${lang === "th" ? HONESTY_FOOTNOTE_TH : HONESTY_FOOTNOTE_EN}`
+              : screened.text;
+            send({ type: "delta", text: `${mixedPrefix}${finalText}` });
           }
 
           if (partialWorkspaceEvidence && !searchQuery && canProposePublicSearch) {
