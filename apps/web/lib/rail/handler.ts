@@ -575,7 +575,6 @@ export function createSupportChatHandler(
               reason: escalation.reason,
               message: activeMessage,
               history: checked.history as RailTurn[],
-              workspaceName: null,
               lang,
             });
             const handoff = buildHandoffPayload({

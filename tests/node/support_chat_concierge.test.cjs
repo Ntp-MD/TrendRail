@@ -139,12 +139,11 @@ test("sentiment, account lockout, and repetitive loop trigger 3-line summary and
     reason: "account_or_access",
     message: "Locked out\nof workspace",
     history: [{ role: "user", content: "hi" }],
-    workspaceName: "Sakura House",
     lang: "en",
   });
   assert.equal(summary.length, 3);
   for (const line of summary) assert.ok(!line.includes("\n"));
-  assert.match(summary[0], /Sakura House/);
+  for (const line of summary) assert.ok(!line.includes("[Workspace:"));
 
   await withEnv(
     {

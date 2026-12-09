@@ -149,11 +149,10 @@ export function buildThreeLineSummary(input: {
   workspaceName?: string | null;
   lang: "th" | "en";
 }): [string, string, string] {
-  const ws = input.workspaceName ? ` [Workspace: ${input.workspaceName}]` : "";
   const line1 = cleanLine(
     input.lang === "th"
-      ? `1) ประเด็นล่าสุด: ${input.message}${ws}`
-      : `1) User inquiry: ${input.message}${ws}`,
+      ? `1) ประเด็นล่าสุด: ${input.message}`
+      : `1) User inquiry: ${input.message}`,
   );
 
   const userTurns = input.history.filter((turn) => turn.role === "user").length + 1;
