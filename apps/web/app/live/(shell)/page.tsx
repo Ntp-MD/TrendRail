@@ -430,9 +430,14 @@ export default async function OverviewPage({
     workspaceId ? latestItemAt().catch(() => undefined) : Promise.resolve(undefined),
   ]);
 
+  // Local browser ad sources join the server picker only when the dev-only gate is on;
+  // `getSearchSources` has already checked the per-source enable switch.
+  const localBrowserSources = new Set(searchSources.localBrowserSources);
   const pickerList = deviceAgentEnabled
     ? searchSources.pickerList
-    : searchSources.pickerList.filter((source) => isInlineSource(source.key));
+    : searchSources.pickerList.filter(
+        (source) => isInlineSource(source.key) || localBrowserSources.has(source.key),
+      );
 
   const sources = Object.entries(data.bySource).sort((a, b) => b[1] - a[1]);
   const keywordOptions = [
