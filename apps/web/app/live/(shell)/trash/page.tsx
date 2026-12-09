@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 
 import { ConfirmForm } from "@/components/live/confirm-form";
 import { ItemRows } from "@/components/live/item-rows";
@@ -26,11 +27,23 @@ export default async function TrashPage({
   const lang = await getLang();
   const requestedPage = Number(sp.page);
   const page = Number.isSafeInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1;
+  const rangeStart = (page - 1) * PAGE_SIZE;
+  if (
+    page > 1 &&
+    (!Number.isSafeInteger(rangeStart) || !Number.isSafeInteger(rangeStart + PAGE_SIZE - 1))
+  ) {
+    redirect("/live/trash");
+  }
   const writable = isWritable();
   const [data, workspaceContext] = await Promise.all([
-    queryItems({ state: "trash", page, pageSize: PAGE_SIZE }),
+    queryItems({ state: "trash", page, pageSize: PAGE_SIZE }).catch((error: unknown) => {
+      const cause = (error as { cause?: { code?: unknown } } | null)?.cause;
+      if (page > 1 && cause?.code === "PGRST103") redirect("/live/trash");
+      throw error;
+    }),
     getWorkspaceContext(),
   ]);
+  if (page > 1 && page > data.pages) redirect("/live/trash");
   const caps = workspaceCapabilities(workspaceContext.workspace, writable);
   const canManage = caps.manageItems || (writable && !workspaceContext.enabled);
   return (

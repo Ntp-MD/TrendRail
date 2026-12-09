@@ -1,14 +1,18 @@
 // All Items sort default and the Archive delete form regression.
+// Also covers Archive/Trash stale-page recovery on the actual page components.
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
+const Module = require("node:module");
 const path = require("node:path");
 const test = require("node:test");
+const ts = require("typescript");
 const { loadTsModule } = require("./load-ts.cjs");
 
 const ROOT = path.resolve(__dirname, "..", "..");
 const WEB = path.join(ROOT, "apps/web");
 const ITEMS_PAGE = path.join(WEB, "app/live/(shell)/items/page.tsx");
 const ARCHIVE_PAGE = path.join(WEB, "app/live/(shell)/archive/page.tsx");
+const TRASH_PAGE = path.join(WEB, "app/live/(shell)/trash/page.tsx");
 const ITEMS_QUERY = path.join(WEB, "lib/data/items-query.ts");
 const CONFIRM_FORM = path.join(WEB, "components/live/confirm-form.tsx");
 
@@ -222,4 +226,154 @@ test("queryItems preserves unrelated backend errors as cause instead of masking 
     assert.notEqual(error.cause?.code, "PGRST103");
     return true;
   });
+});
+
+// --- Trash actual page recovery (synthetic queryItems, redirect throws) ---
+function loadTrashPage(queryItems) {
+  const compiled = ts.transpileModule(fs.readFileSync(TRASH_PAGE, "utf8"), {
+    compilerOptions: {
+      module: ts.ModuleKind.CommonJS,
+      target: ts.ScriptTarget.ES2022,
+      jsx: ts.JsxEmit.ReactJSX,
+    },
+  }).outputText;
+  const mocks = {
+    "next/link": { __esModule: true, default: () => null },
+    "next/navigation": {
+      redirect: (url) => {
+        throw { __redirect: url };
+      },
+    },
+    "@/components/live/confirm-form": { ConfirmForm: () => null },
+    "@/components/live/item-rows": { ItemRows: () => null },
+    "@/components/live/source-mix": { SourceMix: () => null, sourcesOnPage: () => ({}) },
+    "@/components/submit-button": { SubmitButton: () => null },
+    "@/lib/data/items-query": { queryItems },
+    "@/lib/i18n": {
+      tr: (_lang, th) => th,
+      trTemplate: (_lang, tpl, vars = {}) =>
+        Object.entries(vars).reduce((acc, [k, v]) => acc.replace(`{${k}}`, String(v)), tpl),
+    },
+    "@/lib/i18n-server": { getLang: async () => "en" },
+    "@/lib/variant": { isWritable: () => true },
+    "@/lib/workspaces/capabilities": { workspaceCapabilities: () => ({ manageItems: true }) },
+    "@/lib/workspaces/context": {
+      getWorkspaceContext: async () => ({ workspace: {}, enabled: false }),
+    },
+    "../items/actions": { purgeItem: async () => {}, restoreItem: async () => {} },
+  };
+  const loaded = new Module(TRASH_PAGE, module);
+  loaded.filename = TRASH_PAGE;
+  loaded.paths = module.paths;
+  loaded.require = (id) => (Object.hasOwn(mocks, id) ? mocks[id] : require(id));
+  loaded._compile(compiled, TRASH_PAGE);
+  return loaded.exports.default;
+}
+
+function runTrash(queryItems, page) {
+  return loadTrashPage(queryItems)({
+    searchParams: Promise.resolve(page === undefined ? {} : { page: String(page) }),
+  });
+}
+
+async function outcomeOf(promise) {
+  return promise.then(
+    () => null,
+    (error) => error,
+  );
+}
+
+function wrappedError(code, message) {
+  const cause = { code, message };
+  return new Error(`items: ${message}`, { cause });
+}
+
+test("TrashPage redirects stale success pages to canonical /live/trash", async () => {
+  const cases = [
+    // Shrunk to one remaining page.
+    { page: 3, result: { items: [], total: 40, page: 3, pages: 1 } },
+    // Shrunk but still multi-page: canonical page 1, not the last page.
+    { page: 5, result: { items: [], total: 150, page: 5, pages: 3 } },
+  ];
+  for (const fixture of cases) {
+    const calls = [];
+    const queryItems = async (args) => {
+      calls.push(args);
+      return fixture.result;
+    };
+    const error = await outcomeOf(runTrash(queryItems, fixture.page));
+    assert.equal(error?.__redirect, "/live/trash", `page ${fixture.page}`);
+    assert.deepEqual(calls, [{ state: "trash", page: fixture.page, pageSize: 50 }]);
+  }
+});
+
+test("TrashPage keeps a valid later page and an empty first page without redirecting", async () => {
+  const cases = [
+    { page: 2, result: { items: [{ id: "a" }], total: 120, page: 2, pages: 3 } },
+    { page: undefined, result: { items: [], total: 0, page: 1, pages: 1 } },
+    { page: 1, result: { items: [], total: 0, page: 1, pages: 1 } },
+  ];
+  for (const fixture of cases) {
+    const calls = [];
+    const queryItems = async (args) => {
+      calls.push(args);
+      return fixture.result;
+    };
+    const result = await runTrash(queryItems, fixture.page);
+    assert.ok(result, `page ${fixture.page} should render, not redirect to itself`);
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].state, "trash");
+    assert.equal(calls[0].pageSize, 50);
+  }
+});
+
+test("TrashPage rejects an unsafe range before querying", async () => {
+  const calls = [];
+  const queryItems = async (args) => {
+    calls.push(args);
+    return { items: [], total: 0, page: 1, pages: 1 };
+  };
+  const page = Math.floor(Number.MAX_SAFE_INTEGER / 50) + 2;
+  assert.equal(Number.isSafeInteger(page), true);
+  assert.equal(Number.isSafeInteger((page - 1) * 50), false);
+  const error = await outcomeOf(runTrash(queryItems, page));
+  assert.equal(error?.__redirect, "/live/trash");
+  assert.deepEqual(calls, [], "no items query for an unsafe range");
+});
+
+test("TrashPage recovers wrapped PGRST103 above page 1 and propagates other errors", async () => {
+  // Wrapped PGRST103 (as queryItems throws) above page 1 recovers.
+  const pgrst = wrappedError("PGRST103", "Invalid range requested");
+  let error = await outcomeOf(
+    runTrash(
+      async () => {
+        throw pgrst;
+      },
+      3,
+    ),
+  );
+  assert.equal(error?.__redirect, "/live/trash");
+
+  // Unrelated errors propagate unchanged above page 1.
+  const unrelated = wrappedError("42501", "permission denied for table items");
+  error = await outcomeOf(
+    runTrash(
+      async () => {
+        throw unrelated;
+      },
+      2,
+    ),
+  );
+  assert.equal(error, unrelated);
+
+  // PGRST103 on page 1 propagates instead of redirecting to itself.
+  error = await outcomeOf(
+    runTrash(
+      async () => {
+        throw pgrst;
+      },
+      1,
+    ),
+  );
+  assert.equal(error, pgrst);
 });
