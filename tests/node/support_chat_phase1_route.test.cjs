@@ -65,6 +65,12 @@ function makeHarness(overrides = {}) {
       reserveBucketQuota: async () => ({ allowed: true, used: 1, limit: 150, remaining: 149 }),
       refundBucketQuota: async () => ({}),
     },
+    "@/lib/rail/guest-quota": {
+      reserveGuestQuota: async () => true,
+      hashGuestIp: (ip) => "hashed:" + ip,
+      guestQuotaDay: () => "2026-12-09",
+      GUEST_DAILY_QUOTA_LIMIT: 100,
+    },
   });
 
   const handler = createSupportChatHandler({

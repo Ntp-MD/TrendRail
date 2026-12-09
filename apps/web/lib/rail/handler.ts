@@ -27,6 +27,7 @@ import {
   buildHandoffPayload,
   buildThreeLineSummary,
 } from "@/lib/rail/escalation";
+import { guestQuotaDay, hashGuestIp, reserveGuestQuota } from "@/lib/rail/guest-quota";
 import type { readJarvisBrain } from "@/lib/rail/jarvis-brain";
 import { railKnowledgeEnabled } from "@/lib/rail/knowledge-config";
 import { createRailKnowledgeRuntime } from "@/lib/rail/knowledge-runtime";
@@ -133,6 +134,7 @@ export type SupportChatDeps = {
   recordUsage: typeof recordRailUsage;
   reserveBucketQuota: typeof reserveBucketQuota;
   refundBucketQuota: typeof refundBucketQuota;
+  reserveGuestQuota: typeof reserveGuestQuota;
   screenRequest?: RailSafetyScreener;
   knowledgeEnabled: typeof railKnowledgeEnabled;
   prepareKnowledge: (input: {
@@ -270,6 +272,11 @@ const QUOTA_UNAVAILABLE = {
   detailEn: "Chat quota checking is temporarily unavailable — please try again shortly.",
 };
 
+const GUEST_QUOTA_EXHAUSTED = {
+  detailTh: "โควตารายวันสำหรับผู้เยี่ยมชมครบแล้ว — โปรดลองอีกครั้งในวันพรุ่งนี้ค่ะ",
+  detailEn: "Daily guest quota reached — please try again tomorrow.",
+};
+
 function workspaceGapText(
   gap: "denied" | "unavailable" | "empty" | "insufficient",
   lang: "th" | "en",
@@ -374,6 +381,7 @@ export function createSupportChatHandler(
     recordUsage: recordRailUsage,
     reserveBucketQuota,
     refundBucketQuota,
+    reserveGuestQuota,
     knowledgeEnabled: railKnowledgeEnabled,
     prepareKnowledge: (input) => knowledgeRuntime.prepare(input),
     readFacts: readWorkspaceFacts,
@@ -528,18 +536,35 @@ export function createSupportChatHandler(
 
         let quotaReserved = false;
         let quotaCompleted = false;
-        const ensureMemberQuota = async (): Promise<boolean> => {
-          if (!member || quotaReserved) return true;
-          let reservation: Awaited<ReturnType<typeof deps.reserveBucketQuota>>;
+        const ensureWidgetQuota = async (): Promise<boolean> => {
+          if (quotaReserved) return true;
+          if (member) {
+            let reservation: Awaited<ReturnType<typeof deps.reserveBucketQuota>>;
+            try {
+              reservation = await deps.reserveBucketQuota("chat", session.workspaceId ?? undefined);
+            } catch {
+              send({ type: "error", code: "quota_unavailable", ...QUOTA_UNAVAILABLE });
+              send({ type: "done" });
+              return false;
+            }
+            if (!reservation.allowed) {
+              send({ type: "error", code: "quota_exhausted", ...QUOTA_EXHAUSTED });
+              send({ type: "done" });
+              return false;
+            }
+            quotaReserved = true;
+            return true;
+          }
+          let allowed: boolean;
           try {
-            reservation = await deps.reserveBucketQuota("chat", session.workspaceId ?? undefined);
+            allowed = await deps.reserveGuestQuota(hashGuestIp(ip), guestQuotaDay());
           } catch {
             send({ type: "error", code: "quota_unavailable", ...QUOTA_UNAVAILABLE });
             send({ type: "done" });
             return false;
           }
-          if (!reservation.allowed) {
-            send({ type: "error", code: "quota_exhausted", ...QUOTA_EXHAUSTED });
+          if (!allowed) {
+            send({ type: "error", code: "quota_exhausted", ...GUEST_QUOTA_EXHAUSTED });
             send({ type: "done" });
             return false;
           }
@@ -706,7 +731,7 @@ export function createSupportChatHandler(
               }
             }
 
-            if (!(await ensureMemberQuota())) return;
+            if (!(await ensureWidgetQuota())) return;
 
             const effects = new Set<string>();
             send({
@@ -1098,7 +1123,7 @@ export function createSupportChatHandler(
               !needsWeb &&
               (currentFacts || (intent.kind === "general" && /\?/.test(activeMessage)))
             ) {
-              if (!(await ensureMemberQuota())) return;
+              if (!(await ensureWidgetQuota())) return;
               const decision = await decidePublicSearchWithModel(
                 { message: activeMessage, history: checked.history, lang },
                 deps.callModel,
@@ -1240,7 +1265,7 @@ export function createSupportChatHandler(
 
           // Buffer the complete reply so safety and language checks see the whole text,
           // even when the provider would otherwise split a leaked word across chunks.
-          if (!(await ensureMemberQuota())) return;
+          if (!(await ensureWidgetQuota())) return;
 
           const modelStartedAt = Date.now();
           let streamedModelText = "";
@@ -1445,7 +1470,7 @@ export function createSupportChatHandler(
         } finally {
           request.signal.removeEventListener("abort", abort);
           inFlight.release(flightKey);
-          if (quotaReserved && !quotaCompleted) {
+          if (member && quotaReserved && !quotaCompleted) {
             await deps
               .refundBucketQuota("chat", session.workspaceId ?? undefined)
               .catch(() => null);
