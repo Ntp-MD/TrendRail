@@ -9,6 +9,7 @@ import {
   type CollectedItem,
   collectGnews,
   collectGoogleTrends,
+  collectWeb,
   collectWikipedia,
   collectYoutube,
 } from "./sources";
@@ -18,8 +19,8 @@ import {
  *
  * The job is created `queued` and the user is redirected immediately (Model B). This then
  * claims the row atomically (`status = queued` -> `running` with a lease), collects the
- * stdlib sources (YouTube, GNews) inline, writes items, and updates the job status so the
- * existing `?job=<id>` polling sees queued -> running -> done.
+ * inline sources (YouTube, GNews, plus dev-only Web search) inline, writes items, and
+ * updates the job status so the existing `?job=<id>` polling sees queued -> running -> done.
  *
  * Playwright sources (tiktok/fbads/ttads) cannot run here — no browser in a serverless
  * function. If any were selected they are written back into the payload and the job is
@@ -46,6 +47,8 @@ export type InlineFetchScope = {
   executionTarget?: "server" | "device" | "hosted";
 };
 
+// Wildcard profile runs stay on ranked feeds. `web` is deliberately excluded so a scheduled
+// profile cannot spend a Bing query implicitly; only an explicit Search Now keyword reaches it.
 const RANKED_INLINE_SOURCES = new Set(["google_trends", "wikipedia"]);
 export const HOSTED_FETCH_STEP_LIMIT = 6;
 
@@ -203,7 +206,7 @@ export async function runInlineFetch(scope: InlineFetchScope): Promise<void> {
             source === "gnews"
               ? await collectGnews(entry.keyword, scope.maxAgeDays)
               : source === "web"
-                ? { items: [], errors: ["web: source removed"] }
+                ? await collectWeb(entry.keyword, scope.maxAgeDays)
                 : source === "google_trends"
                   ? await collectGoogleTrends(entry.keyword)
                   : source === "wikipedia"

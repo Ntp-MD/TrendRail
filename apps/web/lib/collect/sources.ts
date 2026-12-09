@@ -311,6 +311,140 @@ function decodeXml(text: string): string {
     });
 }
 
+/** Bing's public RSS endpoint. Fixed origin: the query is the only user-controlled input. */
+const BING_RSS_URL = "https://www.bing.com/search";
+const BING_ACCEPT_LANGUAGE = "en-US,en;q=0.9";
+const WEB_ITEM_LIMIT = 10;
+const WEB_QUERY_LIMIT = 256;
+
+const BLOCKED_HOST_SUFFIXES = [
+  ".localhost",
+  ".local",
+  ".internal",
+  ".lan",
+  ".home.arpa",
+  ".test",
+  ".invalid",
+  ".example",
+  ".onion",
+];
+
+/** True for a canonical IPv4 literal that is public and routable. */
+function isPublicIpv4(host: string): boolean {
+  const parts = host.split(".");
+  if (parts.length !== 4) return false;
+  const octets = parts.map((part) => (/^\d{1,3}$/.test(part) ? Number(part) : Number.NaN));
+  if (octets.some((value) => !Number.isInteger(value) || value < 0 || value > 255)) return false;
+  const [a, b, c] = octets;
+  return !(
+    a === 0 ||
+    a === 10 ||
+    a === 127 ||
+    a >= 224 ||
+    (a === 100 && b >= 64 && b <= 127) ||
+    (a === 169 && b === 254) ||
+    (a === 172 && b >= 16 && b <= 31) ||
+    (a === 192 && (b === 0 || b === 88 || b === 168)) ||
+    (a === 198 && (b === 18 || b === 19 || b === 51)) ||
+    (a === 203 && b === 0 && c === 113)
+  );
+}
+
+/** Normalize one returned link, rejecting non-HTTP(S), credentialed and non-public hosts. */
+function publicHttpUrl(raw: string): string | null {
+  let parsed: URL;
+  try {
+    parsed = new URL(raw);
+  } catch {
+    return null;
+  }
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return null;
+  if (parsed.username || parsed.password) return null;
+  const host = parsed.hostname.replace(/\.$/, "").toLowerCase();
+  if (!host || host.includes(":")) return null; // IPv6 literals are not used by this feed.
+  if (host === "localhost" || BLOCKED_HOST_SUFFIXES.some((suffix) => host.endsWith(suffix))) {
+    return null;
+  }
+  if (/^[\d.]+$/.test(host)) return isPublicIpv4(host) ? parsed.toString() : null;
+  if (!host.includes(".")) return null;
+  return parsed.toString();
+}
+
+/**
+ * Bing public RSS search, dev-only in the source registry. The feed is localized for the
+ * request, so a `pubDate` that JavaScript cannot parse stays empty rather than becoming a
+ * fabricated collection date. A valid feed with no items is not an upstream error.
+ */
+export async function collectWeb(q: string, maxAgeDays = 0): Promise<CollectResult> {
+  const query = q.trim();
+  if (!query) return { items: [], errors: ["web: empty keyword"] };
+  if (query.length > WEB_QUERY_LIMIT) return { items: [], errors: ["web: keyword too long"] };
+
+  const params = new URLSearchParams({
+    q: query,
+    format: "rss",
+    count: String(WEB_ITEM_LIMIT),
+  });
+  let xml: string;
+  try {
+    xml = await httpGet(`${BING_RSS_URL}?${params.toString()}`, {
+      Accept: "application/rss+xml, application/xml;q=0.9, text/xml;q=0.8",
+      "Accept-Language": BING_ACCEPT_LANGUAGE,
+    });
+  } catch (error) {
+    return { items: [], errors: [`web: ${error instanceof Error ? error.message : error}`] };
+  }
+
+  if (!/<rss[\s>]/i.test(xml) || !/<channel[\s>]/i.test(xml) || !/<\/rss>/i.test(xml)) {
+    return { items: [], errors: ["web: invalid RSS response"] };
+  }
+
+  const cutoff = cutoffIso(maxAgeDays);
+  const items: CollectedItem[] = [];
+  const seen = new Set<string>();
+  for (const block of xml.split(/<item[\s>]/i).slice(1)) {
+    const title = decodeXml(
+      block.match(/<title>(?:<!\[CDATA\[)?([\s\S]*?)(?:\]\]>)?<\/title>/i)?.[1] ?? "",
+    )
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, 500);
+    const rawLink = (
+      block.match(/<link>(?:<!\[CDATA\[)?([\s\S]*?)(?:\]\]>)?<\/link>/i)?.[1] ?? ""
+    ).trim();
+    if (!title || !rawLink) continue;
+    const link = publicHttpUrl(decodeXml(rawLink));
+    if (!link || seen.has(link)) continue;
+
+    const pub = (block.match(/<pubDate>([\s\S]*?)<\/pubDate>/i)?.[1] ?? "").trim();
+    const published = pub && !Number.isNaN(Date.parse(pub)) ? new Date(pub).toISOString() : "";
+    if (olderThan(published, cutoff)) continue;
+
+    const rawDescription =
+      block.match(/<description>(?:<!\[CDATA\[)?([\s\S]*?)(?:\]\]>)?<\/description>/i)?.[1] ?? "";
+    const parsed = new URL(link);
+    seen.add(link);
+    items.push({
+      url: link,
+      title,
+      body: cleanRssSnippet(rawDescription).slice(0, 500),
+      source: "web",
+      keyword: q,
+      author: parsed.hostname.replace(/^www\./, ""),
+      channel_url: parsed.origin,
+      score: 0,
+      views: null,
+      metric: "none",
+      created: pub,
+      published,
+      created_at: nowIso(),
+      asset: null,
+    });
+    if (items.length >= WEB_ITEM_LIMIT) break;
+  }
+  return { items, errors: [] };
+}
+
 const WIKI_SKIP_SLUGS = new Set(["หน้าหลัก", "Main_Page", "-"]);
 
 export async function collectGoogleTrends(q: string): Promise<CollectResult> {
