@@ -40,6 +40,7 @@ import {
   saveJarvisMemory,
   saveJarvisPlaybook,
 } from "@/lib/rail/jarvis-brain";
+import { assertPublicHttpUrl } from "@/lib/rail/url-safety";
 
 export type PlatformToolContext = {
   workspaceId: string;
@@ -68,6 +69,10 @@ export type PlatformToolDefinition = {
   ) => Promise<PlatformToolExecutionOutput>;
 };
 
+const SSRF_BLOCKED_SUMMARY_TH =
+  "URL นี้ไม่ปลอดภัยให้เซิร์ฟเวอร์ดึงข้อมูล (อาจชี้ไปยังเครือข่ายภายใน) จึงไม่ได้บันทึกหรือตรวจสอบอะไรเลย";
+const SSRF_BLOCKED_SUMMARY_EN =
+  "This URL is not safe for the server to fetch (it may point to an internal network), so nothing was saved or checked.";
 const TOOL_TIMEOUT_MS = 12_000;
 const SOURCE_TIMEOUT_MS = 9_000;
 const INLINE_COLLECTORS = new Set(["gnews", "youtube", "google_trends", "wikipedia"]);
@@ -773,6 +778,15 @@ registerPlatformTool({
         "Valid competitorName and public http(s) url are required.",
       );
     }
+    let urlSafetyOk = false;
+    try {
+      urlSafetyOk = (await assertPublicHttpUrl(url)).ok;
+    } catch {
+      urlSafetyOk = false;
+    }
+    if (!urlSafetyOk) {
+      return makeFailureRun(this, SSRF_BLOCKED_SUMMARY_TH, SSRF_BLOCKED_SUMMARY_EN);
+    }
 
     const competitor = await addCompetitor({
       name: competitorName,
@@ -846,6 +860,24 @@ registerPlatformTool({
     }
     const checks = await Promise.all(
       targets.map(async (target) => {
+        let urlSafetyOk = false;
+        try {
+          urlSafetyOk = (await assertPublicHttpUrl(target.url)).ok;
+        } catch {
+          urlSafetyOk = false;
+        }
+        if (!urlSafetyOk) {
+          return {
+            targetId: target.id,
+            url: target.url,
+            offerLabel: target.offerLabel,
+            status: "blocked_ssrf",
+            price: null,
+            excerpt: "",
+            checkedAt: null,
+            dailyWatch: false,
+          };
+        }
         const check = await checkCompetitorUrl(
           ctx.workspaceId,
           target.id,
@@ -915,11 +947,26 @@ registerPlatformTool({
     if (!name) {
       return makeFailureRun(this, "กรุณาระบุชื่อคู่แข่ง", "Competitor name is required.");
     }
-    const urls = Array.isArray(args.urls)
+    const suppliedUrls = Array.isArray(args.urls)
       ? args.urls
-          .filter((u): u is string => typeof u === "string" && isSafeQuickLinkUrl(u.trim()))
+          .filter((u): u is string => typeof u === "string")
           .map((u) => u.trim())
+          .filter(Boolean)
       : [];
+    const candidates = suppliedUrls.filter((u) => isSafeQuickLinkUrl(u));
+    const checkedUrls = await Promise.all(
+      candidates.map(async (candidate) => {
+        try {
+          return (await assertPublicHttpUrl(candidate)).ok ? candidate : null;
+        } catch {
+          return null;
+        }
+      }),
+    );
+    const urls = checkedUrls.filter((u): u is string => u !== null);
+    if (suppliedUrls.length > 0 && urls.length === 0) {
+      return makeFailureRun(this, SSRF_BLOCKED_SUMMARY_TH, SSRF_BLOCKED_SUMMARY_EN);
+    }
     const record = await addCompetitor({
       name,
       urls,

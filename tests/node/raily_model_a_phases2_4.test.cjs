@@ -917,6 +917,10 @@ test("persona relevance ranking leads with competitor and topic matches, drops n
 
 test("sweep_competitor_prices checks saved URLs, arms watch only on real prices, and never invents", async () => {
   const chat = loadTsx(path.join(WEB, "lib/rail/platform-tools.ts"), {
+    "@/lib/rail/url-safety": {
+      assertPublicHttpUrl: async (raw) => ({ ok: true, url: raw }),
+      isPrivateOrReservedIp: () => false,
+    },
     "@/lib/data/competitor-url-pilot": {
       readCompetitorUrlTargets: async () => [
         { id: "t-1", competitorId: "c-1", url: "https://brandwatch.example/pricing", offerLabel: "Brandwatch pricing", dailyCheckEnabled: false },
@@ -950,6 +954,10 @@ test("sweep_competitor_prices checks saved URLs, arms watch only on real prices,
 
 test("sweep_competitor_prices refuses to claim a check when the workspace has no saved URLs", async () => {
   const chat = loadTsx(path.join(WEB, "lib/rail/platform-tools.ts"), {
+    "@/lib/rail/url-safety": {
+      assertPublicHttpUrl: async (raw) => ({ ok: true, url: raw }),
+      isPrivateOrReservedIp: () => false,
+    },
     "@/lib/data/competitor-url-pilot": {
       readCompetitorUrlTargets: async () => [],
       checkCompetitorUrl: async () => { throw new Error("must not run"); },
@@ -966,6 +974,233 @@ test("sweep_competitor_prices refuses to claim a check when the workspace has no
   assert.equal(out.run.ok, false);
   assert.equal(out.run.dashboardEffect, "none");
   assert.match(out.run.summaryTh, /ยังไม่มี URL คู่แข่งที่เซฟไว้/);
+});
+
+test("url-safety allows public resolutions and blocks private, failed, and literal destinations", async () => {
+  const { assertPublicHttpUrl, isPrivateOrReservedIp } = loadTsx(
+    path.join(WEB, "lib/rail/url-safety.ts"),
+  );
+
+  assert.equal(isPrivateOrReservedIp("8.8.8.8"), false);
+  assert.equal(isPrivateOrReservedIp("127.0.0.1"), true);
+  assert.equal(isPrivateOrReservedIp("10.0.0.5"), true);
+  assert.equal(isPrivateOrReservedIp("172.16.0.1"), true);
+  assert.equal(isPrivateOrReservedIp("172.32.0.1"), false);
+  assert.equal(isPrivateOrReservedIp("192.168.1.1"), true);
+  assert.equal(isPrivateOrReservedIp("169.254.169.254"), true);
+  assert.equal(isPrivateOrReservedIp("100.64.0.1"), true);
+  assert.equal(isPrivateOrReservedIp("198.18.0.1"), true);
+  assert.equal(isPrivateOrReservedIp("224.0.0.1"), true);
+  assert.equal(isPrivateOrReservedIp("::1"), true);
+  assert.equal(isPrivateOrReservedIp("fe80::1"), true);
+  assert.equal(isPrivateOrReservedIp("::ffff:127.0.0.1"), true);
+  assert.equal(isPrivateOrReservedIp("::ffff:8.8.8.8"), false);
+  assert.equal(isPrivateOrReservedIp("2001:db8::1"), true);
+
+  const publicLookup = async () => [{ address: "93.184.216.34", family: 4 }];
+  assert.deepEqual(await assertPublicHttpUrl("https://example.com/pricing", publicLookup), {
+    ok: true,
+    url: "https://example.com/pricing",
+  });
+
+  assert.deepEqual(
+    await assertPublicHttpUrl("https://example.com/pricing", async () => [
+      { address: "93.184.216.34", family: 4 },
+      { address: "10.0.0.5", family: 4 },
+    ]),
+    { ok: false, reason: "resolves_private" },
+  );
+
+  assert.deepEqual(
+    await assertPublicHttpUrl("https://example.com/pricing", async () => {
+      throw new Error("getaddrinfo ENOTFOUND example.com");
+    }),
+    { ok: false, reason: "dns_failed" },
+  );
+
+  assert.deepEqual(
+    await assertPublicHttpUrl("https://example.com/pricing", async () => []),
+    { ok: false, reason: "dns_failed" },
+  );
+
+  let dnsCalls = 0;
+  const countingLookup = async () => {
+    dnsCalls += 1;
+    return [{ address: "93.184.216.34", family: 4 }];
+  };
+
+  for (const raw of [
+    "http://localhost/admin",
+    "http://app.localhost/admin",
+    "http://printer.local/",
+    "http://service.internal/",
+    "http://intranet/",
+  ]) {
+    assert.deepEqual(
+      await assertPublicHttpUrl(raw, countingLookup),
+      { ok: false, reason: "blocked_host" },
+      raw,
+    );
+  }
+  assert.equal(dnsCalls, 0, "blocked hosts must be rejected before DNS");
+
+  for (const raw of [
+    "http://127.0.0.1/",
+    "http://10.0.0.5/",
+    "http://172.16.0.1/",
+    "http://192.168.1.1/",
+    "http://169.254.169.254/latest/meta-data/",
+    "http://[::1]/",
+    "http://[fe80::1]/",
+  ]) {
+    assert.deepEqual(
+      await assertPublicHttpUrl(raw, countingLookup),
+      { ok: false, reason: "blocked_host" },
+      raw,
+    );
+  }
+  assert.equal(dnsCalls, 0, "private IP literals must be rejected before DNS");
+
+  const publicLiteral = await assertPublicHttpUrl("http://8.8.8.8/", countingLookup);
+  assert.equal(publicLiteral.ok, true);
+
+  assert.deepEqual(await assertPublicHttpUrl("ftp://example.com/file", publicLookup), {
+    ok: false,
+    reason: "invalid_url",
+  });
+  assert.deepEqual(
+    await assertPublicHttpUrl("https://user:pass@example.com/", publicLookup),
+    { ok: false, reason: "invalid_url" },
+  );
+});
+
+test("check_competitor_price with a blocked SSRF URL saves and checks nothing", async () => {
+  const savedCompetitors = [];
+  const savedTargets = [];
+  let checkCalls = 0;
+  const chat = loadTsx(path.join(WEB, "lib/rail/platform-tools.ts"), {
+    "@/lib/rail/url-safety": {
+      assertPublicHttpUrl: async () => ({ ok: false, reason: "blocked_host" }),
+      isPrivateOrReservedIp: () => true,
+    },
+    "@/lib/data/competitor-url-pilot": {
+      saveCompetitorUrlTarget: async (_ws, _acc, input) => {
+        savedTargets.push(input);
+        return { targetId: "t-1" };
+      },
+      checkCompetitorUrl: async () => {
+        checkCalls += 1;
+        return null;
+      },
+      readCompetitorUrlTargets: async () => [],
+      setCompetitorUrlDailyCheck: async () => null,
+    },
+    "@/lib/data/competitors": {
+      addCompetitor: async (input) => {
+        savedCompetitors.push(input);
+        return { id: "c-1", name: input.name, urls: input.urls };
+      },
+      listCompetitors: async () => [],
+    },
+  });
+  const ctx = { workspaceId: "ws-1", ownerId: "o-1", accountId: "a-1", role: "owner", lang: "th" };
+  const out = await chat.executePlatformTool(
+    "check_competitor_price",
+    { competitorName: "Evil Corp", url: "https://evil.example/pricing" },
+    ctx,
+  );
+  assert.equal(out.run.ok, false);
+  assert.match(out.run.summaryEn, /not safe for the server to fetch/);
+  assert.match(out.run.summaryTh, /ไม่ปลอดภัยให้เซิร์ฟเวอร์ดึงข้อมูล/);
+  assert.equal(savedCompetitors.length, 0);
+  assert.equal(savedTargets.length, 0);
+  assert.equal(checkCalls, 0);
+});
+
+test("add_competitor with every URL blocked saves nothing, while a no-URL call still saves", async () => {
+  const savedCompetitors = [];
+  const chat = loadTsx(path.join(WEB, "lib/rail/platform-tools.ts"), {
+    "@/lib/rail/url-safety": {
+      assertPublicHttpUrl: async () => ({ ok: false, reason: "resolves_private" }),
+      isPrivateOrReservedIp: () => true,
+    },
+    "@/lib/data/competitor-url-pilot": {
+      saveCompetitorUrlTarget: async () => { throw new Error("must not save"); },
+      checkCompetitorUrl: async () => { throw new Error("must not check"); },
+      readCompetitorUrlTargets: async () => [],
+      setCompetitorUrlDailyCheck: async () => null,
+    },
+    "@/lib/data/competitors": {
+      addCompetitor: async (input) => {
+        savedCompetitors.push(input);
+        return { id: `c-${savedCompetitors.length}`, name: input.name, urls: input.urls };
+      },
+      listCompetitors: async () => [],
+    },
+  });
+  const ctx = { workspaceId: "ws-1", ownerId: "o-1", accountId: "a-1", role: "owner", lang: "en" };
+
+  const blocked = await chat.executePlatformTool(
+    "add_competitor",
+    { name: "Evil Corp", urls: ["https://evil.example/pricing"] },
+    ctx,
+  );
+  assert.equal(blocked.run.ok, false);
+  assert.match(blocked.run.summaryEn, /not safe for the server to fetch/);
+  assert.match(blocked.run.summaryTh, /ไม่ปลอดภัยให้เซิร์ฟเวอร์ดึงข้อมูล/);
+  assert.equal(savedCompetitors.length, 0);
+
+  const noUrl = await chat.executePlatformTool("add_competitor", { name: "Plain Corp" }, ctx);
+  assert.equal(noUrl.run.ok, true);
+  assert.equal(savedCompetitors.length, 1);
+  assert.deepEqual(savedCompetitors[0].urls, []);
+});
+
+test("sweep_competitor_prices marks blocked targets blocked_ssrf and never fetches or arms them", async () => {
+  const checkedTargets = [];
+  const armedTargets = [];
+  const chat = loadTsx(path.join(WEB, "lib/rail/platform-tools.ts"), {
+    "@/lib/rail/url-safety": {
+      assertPublicHttpUrl: async (raw) =>
+        raw.includes("blocked.example")
+          ? { ok: false, reason: "resolves_private" }
+          : { ok: true, url: raw },
+      isPrivateOrReservedIp: () => false,
+    },
+    "@/lib/data/competitor-url-pilot": {
+      readCompetitorUrlTargets: async () => [
+        { id: "t-blocked", competitorId: "c-1", url: "https://blocked.example/pricing", offerLabel: "Blocked pricing", dailyCheckEnabled: false },
+        { id: "t-ok", competitorId: "c-2", url: "https://shop.example/pricing", offerLabel: "Shop pricing", dailyCheckEnabled: false },
+      ],
+      checkCompetitorUrl: async (_ws, targetId) => {
+        checkedTargets.push(targetId);
+        return {
+          status: "baseline",
+          runId: "r1",
+          observation: { value: 499, excerpt: "THB 499", checkedAt: "2026-12-06T01:00:00Z", url: "https://shop.example/pricing" },
+        };
+      },
+      setCompetitorUrlDailyCheck: async (_ws, targetId, enabled) => {
+        armedTargets.push(targetId);
+        return { enabled };
+      },
+      saveCompetitorUrlTarget: async () => { throw new Error("must not save"); },
+    },
+    "@/lib/data/competitors": {
+      addCompetitor: async () => { throw new Error("must not add"); },
+      listCompetitors: async () => [],
+    },
+  });
+  const ctx = { workspaceId: "ws-1", ownerId: "o-1", accountId: "a-1", role: "owner", lang: "th" };
+  const out = await chat.executePlatformTool("sweep_competitor_prices", { maxTargets: 2 }, ctx);
+  assert.equal(out.llmPayload.results[0].status, "blocked_ssrf");
+  assert.equal(out.llmPayload.results[0].price, null);
+  assert.equal(out.llmPayload.results[0].excerpt, "");
+  assert.equal(out.llmPayload.results[0].dailyWatch, false);
+  assert.deepEqual(checkedTargets, ["t-ok"]);
+  assert.deepEqual(armedTargets, ["t-ok"]);
+  assert.equal(out.llmPayload.results[1].status, "baseline");
+  assert.equal(out.llmPayload.pricedCount, 1);
 });
 
 test("unverified action claims get an honesty footnote, verified runs do not", async () => {
