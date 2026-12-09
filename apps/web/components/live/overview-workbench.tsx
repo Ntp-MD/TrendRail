@@ -467,9 +467,13 @@ export function BentoNewsTableTile({
         <div className="bento-empty">
           <p>
             {selectedDay
-              ? th
-                ? `ไม่มีรายการที่เก็บในวันที่ ${selectedDay}`
-                : `No items collected on ${selectedDay}.`
+              ? sourceTab === "all"
+                ? th
+                  ? `ไม่มีรายการที่ตรงกับมุมมองนี้สำหรับวันที่ ${selectedDay}`
+                  : `No items match this view for ${selectedDay}.`
+                : th
+                  ? `ไม่มีรายการจาก ${sourceLabel(sourceTab)} ที่ตรงกับมุมมองนี้สำหรับวันที่ ${selectedDay}`
+                  : `No items from ${sourceLabel(sourceTab)} match this view for ${selectedDay}.`
               : th
                 ? "ยังไม่มีข่าวหรือรายการในขอบเขตนี้"
                 : "No news or items in this selection yet."}
