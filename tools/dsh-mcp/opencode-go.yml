@@ -19,3 +19,10 @@
             contextWindow: 1048576
             maxTokens: 270000
             input: [text, image]
+            reasoningEfforts:
+              minimal: minimal
+              low: low
+              medium: medium
+              high: high
+              xhigh: xhigh
+              max: max
