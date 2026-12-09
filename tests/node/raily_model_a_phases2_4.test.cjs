@@ -1476,6 +1476,20 @@ function makeLeadSafetyHandler(options = {}) {
     },
     "@/lib/rail/contracts": {
       sanitizePageContext: (s) => s,
+      sanitizeSafeUrl: (raw, allowMailto = false) => {
+        if (typeof raw !== "string") return undefined;
+        const trimmed = raw.trim();
+        if (!trimmed || trimmed.length > 500) return undefined;
+        if (allowMailto && /^mailto:[^\s@]+@[^\s@]+\.[^\s@]+$/i.test(trimmed)) return trimmed;
+        try {
+          const parsed = new URL(trimmed);
+          return parsed.protocol === "http:" || parsed.protocol === "https:"
+            ? parsed.toString()
+            : undefined;
+        } catch {
+          return undefined;
+        }
+      },
       validateReplyLanguage: (text, lang, ctx) => {
         state.languageChecks.push({ text, lang, ctx });
         return state.languageOk ? { ok: true } : { ok: false, reason: "wrong_language" };
@@ -1495,7 +1509,7 @@ function makeLeadSafetyHandler(options = {}) {
       mode: "member",
       workspaceId: "ws-1",
       accountId: "a-1",
-      role: "owner",
+      role: options.role ?? "owner",
     }),
     resolveOwnerId: async () => "a-1",
     callModelStream: async () => ({}),
@@ -1670,4 +1684,161 @@ test("Lead chat language failure returns safe fallback without envelope executio
   assert.deepEqual(res.body.chatQuota, { used: 1, limit: 150, remaining: 149 });
   assert.equal(res.body.brief, null);
   assert.deepEqual(res.body.todos, []);
+});
+
+test("Lead chat viewer direct writeAction returns synthetic unauthorized without execution", async () => {
+  const { handler, state } = makeLeadSafetyHandler({ role: "viewer" });
+
+  const res = await postLead(handler, {
+    lang: "en",
+    writeAction: {
+      version: "raily-write-v1",
+      idempotencyKey: "k-viewer-direct",
+      action: "create_todo",
+      payload: { title: "Must not run" },
+    },
+  });
+  assert.equal(res.status, 403);
+  assert.equal(res.body.ok, false);
+  assert.equal(res.body.writeResults.length, 1);
+  const result = res.body.writeResults[0];
+  assert.equal(result.ok, false);
+  assert.equal(result.action, "create_todo");
+  assert.equal(result.code, "unauthorized");
+  assert.equal(result.messageTh, "สิทธิ์ Viewer ไม่สามารถบันทึกหรือแก้ไขข้อมูลได้");
+  assert.equal(result.messageEn, "Viewer role cannot modify workspace data.");
+  assert.deepEqual(res.body.toolRuns, []);
+  assert.deepEqual(res.body.dashboardEffects, []);
+  assert.equal(res.body.personaReadiness, "missing");
+  assert.equal(res.body.brief, null);
+  assert.deepEqual(res.body.todos, []);
+  assert.deepEqual(res.body.brainStats, { memories: 0, playbooks: 0, feedback: 0 });
+  assert.equal(state.writeCalls.length, 0);
+  assert.equal(state.jarvisCalls.length, 0);
+  assert.equal(state.appended.length, 0);
+  assert.equal(state.reserveCalls, 0);
+
+  const noAction = await postLead(handler, {
+    lang: "en",
+    writeAction: { payload: { title: "Still must not run" } },
+  });
+  assert.equal(noAction.status, 403);
+  assert.equal(noAction.body.writeResults[0].action, "save_brief_note");
+  assert.equal(noAction.body.writeResults[0].code, "unauthorized");
+  assert.equal(state.writeCalls.length, 0);
+});
+
+test("Lead chat secret-bearing direct writeAction returns synthetic secret_payload without execution", async () => {
+  const { handler, state } = makeLeadSafetyHandler({ role: "owner" });
+
+  const res = await postLead(handler, {
+    lang: "en",
+    writeAction: {
+      version: "raily-write-v1",
+      idempotencyKey: "k-secret-direct",
+      action: "save_brief_note",
+      payload: { note: "ok", apiKey: "AIzaSySecretKey123456789012345" },
+    },
+  });
+  assert.equal(res.status, 400);
+  assert.equal(res.body.ok, false);
+  assert.equal(res.body.writeResults.length, 1);
+  const result = res.body.writeResults[0];
+  assert.equal(result.ok, false);
+  assert.equal(result.action, "save_brief_note");
+  assert.equal(result.code, "secret_payload");
+  assert.ok(result.messageTh);
+  assert.ok(result.messageEn);
+  assert.deepEqual(res.body.toolRuns, []);
+  assert.deepEqual(res.body.dashboardEffects, []);
+  assert.equal(res.body.personaReadiness, "missing");
+  assert.equal(res.body.brief, null);
+  assert.deepEqual(res.body.todos, []);
+  assert.equal(state.writeCalls.length, 0);
+  assert.equal(state.jarvisCalls.length, 0);
+});
+
+test("Lead chat secret-bearing Jarvis envelope skips execution silently, clean envelope still executes", async () => {
+  const { handler, state } = makeLeadSafetyHandler({
+    jarvisResult: {
+      ok: true,
+      text: "ok reply",
+      toolRuns: [],
+      dashboardEffects: [],
+      rawWriteEnvelope: {
+        version: "raily-write-v1",
+        idempotencyKey: "k-secret-jarvis",
+        action: "create_todo",
+        payload: { title: "Must not run", apiKey: "AIzaSySecretKey123456789012345" },
+      },
+    },
+  });
+
+  const res = await postLead(handler, { message: "What should we focus on?", lang: "en" });
+  assert.equal(res.status, 200);
+  assert.equal(res.body.ok, true);
+  assert.equal(res.body.reply, "ok reply");
+  assert.deepEqual(res.body.writeResults, []);
+  assert.equal(state.writeCalls.length, 0);
+
+  const cleanEnvelope = {
+    version: "raily-write-v1",
+    idempotencyKey: "k-clean-jarvis",
+    action: "create_todo",
+    payload: { title: "Clean todo" },
+  };
+  state.jarvisResult = {
+    ok: true,
+    text: "ok reply",
+    toolRuns: [],
+    dashboardEffects: [],
+    rawWriteEnvelope: cleanEnvelope,
+  };
+  const clean = await postLead(handler, { message: "What should we focus on?", lang: "en" });
+  assert.equal(clean.status, 200);
+  assert.equal(state.writeCalls.length, 1);
+  assert.deepEqual(state.writeCalls[0][0], cleanEnvelope);
+  assert.deepEqual(clean.body.writeResults, [{ ok: true }]);
+});
+
+test("Lead chat escalation returns handoff with three summary lines and no model, append, reserve, or context load", async () => {
+  const safePrompt = "I want to speak to a human agent please";
+  const { handler, state } = makeLeadSafetyHandler({
+    verdict: {
+      kind: "mixed",
+      boundaryTh: "BOUNDARY_TH",
+      boundaryEn: "BOUNDARY_EN",
+      safePrompt,
+    },
+  });
+
+  const res = await postLead(handler, { message: "original frustrated request", lang: "en" });
+  assert.equal(res.status, 200);
+  assert.equal(res.body.ok, true);
+  assert.ok(res.body.handoff);
+  assert.equal(res.body.handoff.reason, "explicit_agent_request");
+  assert.equal(res.body.handoff.summaryLines.length, 3);
+  for (const line of res.body.handoff.summaryLines) {
+    assert.ok(res.body.reply.includes(line), line);
+  }
+  assert.equal(
+    res.body.reply,
+    `BOUNDARY_EN\n\nCopy the summary below to share it with support.\n${res.body.handoff.summaryLines.join("\n")}`,
+  );
+  assert.doesNotMatch(res.body.reply, /\[Workspace:/);
+  assert.ok(res.body.handoff.summaryLines[0].includes(safePrompt));
+  assert.deepEqual(res.body.toolRuns, []);
+  assert.deepEqual(res.body.dashboardEffects, []);
+  assert.deepEqual(res.body.quickLinks, []);
+  assert.deepEqual(res.body.writeResults, []);
+  assert.equal(res.body.personaReadiness, "missing");
+  assert.equal(res.body.brief, null);
+  assert.deepEqual(res.body.todos, []);
+  assert.equal(res.body.chatQuota, null);
+  assert.deepEqual(res.body.brainStats, { memories: 0, playbooks: 0, feedback: 0 });
+  assert.equal(state.jarvisCalls.length, 0);
+  assert.equal(state.appended.length, 0);
+  assert.equal(state.reserveCalls, 0);
+  assert.equal(state.contextInputs.length, 0);
+  assert.equal(state.writeCalls.length, 0);
 });

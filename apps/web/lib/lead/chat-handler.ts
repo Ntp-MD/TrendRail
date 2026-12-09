@@ -3,10 +3,11 @@ import "server-only";
 import { NextResponse } from "next/server";
 
 import { callServerLlmStream, type ServerLlmChatMessage } from "@/lib/ai/adapters/server";
+import { assertNoSecretsInPayload } from "@/lib/ai/contracts";
 import { refundBucketQuota, reserveBucketQuota } from "@/lib/ai/quota";
 import { getBusinessProfile } from "@/lib/ai/store";
 import { readCompetitorsResult } from "@/lib/data/competitors";
-import { executeRailWriteAction } from "@/lib/lead/actions";
+import { executeRailWriteAction, type RailWriteExecResult } from "@/lib/lead/actions";
 import {
   assessPersonaReadiness,
   buildAuthQuickLink,
@@ -32,6 +33,12 @@ import {
   sanitizePageContext,
   validateReplyLanguage,
 } from "@/lib/rail/contracts";
+import {
+  analyzeEscalation,
+  buildEscalationReply,
+  buildHandoffPayload,
+  buildThreeLineSummary,
+} from "@/lib/rail/escalation";
 import { readJarvisBrain } from "@/lib/rail/jarvis-brain";
 import { formatJarvisBrainPrompt } from "@/lib/rail/jarvis-brain-core";
 import { runJarvisTurn } from "@/lib/rail/jarvis-loop";
@@ -219,12 +226,42 @@ export function createLeadChatPostHandler(overrides: Partial<LeadChatDeps> = {})
       await deps.touchWorkspaceActivity(session.workspaceId);
 
       if (body.writeAction) {
-        const execRes = await deps.executeRailWriteAction(body.writeAction, {
-          workspaceId: session.workspaceId,
-          accountId: session.accountId,
-          role: session.role ?? "viewer",
-          lang,
-        });
+        const directRole = session.role ?? "viewer";
+        const rawEnvelopeAction =
+          body.writeAction &&
+          typeof body.writeAction === "object" &&
+          !Array.isArray(body.writeAction)
+            ? (body.writeAction as { action?: unknown }).action
+            : undefined;
+        const envelopeAction =
+          typeof rawEnvelopeAction === "string" && rawEnvelopeAction.trim()
+            ? rawEnvelopeAction
+            : "save_brief_note";
+        let execRes: RailWriteExecResult;
+        if (directRole === "viewer") {
+          execRes = {
+            ok: false,
+            action: envelopeAction as RailWriteExecResult["action"],
+            code: "unauthorized",
+            messageTh: "สิทธิ์ Viewer ไม่สามารถบันทึกหรือแก้ไขข้อมูลได้",
+            messageEn: "Viewer role cannot modify workspace data.",
+          };
+        } else if (!assertNoSecretsInPayload(body.writeAction).ok) {
+          execRes = {
+            ok: false,
+            action: envelopeAction as RailWriteExecResult["action"],
+            code: "secret_payload",
+            messageTh: "ข้อมูลมีข้อมูลลับที่ไม่สามารถบันทึกได้",
+            messageEn: "Payload contains secret data and cannot be saved.",
+          };
+        } else {
+          execRes = await deps.executeRailWriteAction(body.writeAction, {
+            workspaceId: session.workspaceId,
+            accountId: session.accountId,
+            role: directRole,
+            lang,
+          });
+        }
         const [profile, brief, todos] = await Promise.all([
           deps.getBusinessProfile(),
           deps.readLatestBriefSnapshot(),
@@ -299,6 +336,36 @@ export function createLeadChatPostHandler(overrides: Partial<LeadChatDeps> = {})
         safety.kind === "mixed" ? `${lang === "th" ? safety.boundaryTh : safety.boundaryEn}\n\n` : "";
       if (safety.kind === "mixed") {
         message = safety.safePrompt;
+      }
+
+      const escalation = analyzeEscalation(message, priorTurns);
+      if (escalation.shouldEscalate && escalation.reason) {
+        const summaryLines = buildThreeLineSummary({
+          reason: escalation.reason,
+          message,
+          history: priorTurns,
+          workspaceName: null,
+          lang,
+        });
+        const handoff = buildHandoffPayload({
+          reason: escalation.reason,
+          summaryLines,
+        });
+        const escalationReply = buildEscalationReply(handoff, lang);
+        return NextResponse.json({
+          ok: true,
+          reply: `${mixedPrefix}${escalationReply.text}\n${summaryLines.join("\n")}`,
+          handoff,
+          toolRuns: [],
+          dashboardEffects: [],
+          quickLinks: [],
+          writeResults: [],
+          personaReadiness: readiness,
+          brief: brief.status === "ok" ? brief.value : null,
+          todos,
+          chatQuota: null,
+          brainStats,
+        });
       }
 
       const contextSnapshot = await deps
@@ -499,7 +566,11 @@ export function createLeadChatPostHandler(overrides: Partial<LeadChatDeps> = {})
         ? `${mixedPrefix}${cleanReply}\n\n${lang === "th" ? HONESTY_FOOTNOTE_TH : HONESTY_FOOTNOTE_EN}`
         : `${mixedPrefix}${cleanReply}`;
       const writeResults = [];
-      if (jarvis.rawWriteEnvelope && canWrite) {
+      if (
+        jarvis.rawWriteEnvelope &&
+        canWrite &&
+        assertNoSecretsInPayload(jarvis.rawWriteEnvelope).ok
+      ) {
         const execRes = await deps
           .executeRailWriteAction(jarvis.rawWriteEnvelope, {
             workspaceId: session.workspaceId,
