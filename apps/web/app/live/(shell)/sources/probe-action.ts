@@ -5,9 +5,11 @@ import { revalidatePath } from "next/cache";
 import {
   collectGnews,
   collectGoogleTrends,
+  collectWeb,
   collectWikipedia,
   collectYoutube,
 } from "@/lib/collect/sources";
+import { WEB_SEARCH_DEV_ONLY } from "@/lib/data/sources";
 import { getIntegrationSettings } from "@/lib/integrations/settings";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { assertWritable } from "@/lib/variant";
@@ -25,7 +27,7 @@ export type SourceProbeResult = {
   skipped: string[];
 };
 
-const PROBEABLE_SOURCES = ["youtube", "gnews", "google_trends", "wikipedia"] as const;
+const PROBEABLE_SOURCES = ["youtube", "gnews", "web", "google_trends", "wikipedia"] as const;
 type ProbeableSource = (typeof PROBEABLE_SOURCES)[number];
 
 const PROBE_RUNNERS: Record<
@@ -34,9 +36,15 @@ const PROBE_RUNNERS: Record<
 > = {
   youtube: () => collectYoutube("news", 7),
   gnews: () => collectGnews("news", 7),
+  web: () => collectWeb("news"),
   google_trends: () => collectGoogleTrends("*"),
   wikipedia: () => collectWikipedia("*"),
 };
+
+/** Web search is wired only behind the local development gate. */
+function probeableInRuntime(source: ProbeableSource): boolean {
+  return source !== "web" || WEB_SEARCH_DEV_ONLY;
+}
 
 /** Run a read-only upstream check for one inline source without touching items or jobs. */
 async function probeSource(source: ProbeableSource): Promise<SourceProbeEntry> {
@@ -73,9 +81,11 @@ export async function testEnabledSources(): Promise<SourceProbeResult> {
 
   const settings = await getIntegrationSettings(scope.workspaceId);
   const enabledIds = new Set(settings.filter((row) => row.enabled).map((row) => row.sourceId));
-  const targets = PROBEABLE_SOURCES.filter((source) => enabledIds.has(source));
+  const targets = PROBEABLE_SOURCES.filter(
+    (source) => enabledIds.has(source) && probeableInRuntime(source),
+  );
   const skipped = [...enabledIds].filter(
-    (id) => !PROBEABLE_SOURCES.some((source) => source === id),
+    (id) => !PROBEABLE_SOURCES.some((source) => source === id && probeableInRuntime(source)),
   );
 
   const checked = await Promise.all(targets.map((source) => probeSource(source)));
