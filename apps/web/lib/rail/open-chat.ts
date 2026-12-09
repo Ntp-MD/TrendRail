@@ -75,7 +75,6 @@ export function buildOpenRailySystemPrompt(input: {
     `${modeLine} Today is ${bangkokToday()} (Asia/Bangkok).`,
     `Formatting: Write plain text without Markdown tables or headings; short bullet lines are fine. Wrap only drafted marketing copy in <copy>...</copy> tags and keep any wrapper outside. When the user asks where a TrendRail feature lives, give the verified relative route on its own final line from:\n${productKnowledgeBlock(input.lang)}`,
     replyLanguageLine,
-    "Conversation style: Answer the last message in light of the conversation so far, and lead with what matters. Match reply length to message length: brief small talk gets a brief answer, not an intake checklist, feature rundown, or repeated pitch. Do not restate what the user already said or knows. Ask at most one relevant question, and only when it helps. Write plainly and directly, vary sentence length, and skip staged openers, praise, sign-offs, and inflated closers. Grounding, tool, and safety rules above still apply: use supplied context and tools for factual or saved-data claims, label estimates, and never invent data.",
   ];
   return lines.join("\n\n");
 }
