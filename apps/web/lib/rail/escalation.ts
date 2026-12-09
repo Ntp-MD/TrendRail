@@ -146,7 +146,6 @@ export function buildThreeLineSummary(input: {
   reason: RailEscalationReason;
   message: string;
   history: readonly RailTurn[];
-  workspaceName?: string | null;
   lang: "th" | "en";
 }): [string, string, string] {
   const line1 = cleanLine(

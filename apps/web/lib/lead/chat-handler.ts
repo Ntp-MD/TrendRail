@@ -344,7 +344,6 @@ export function createLeadChatPostHandler(overrides: Partial<LeadChatDeps> = {})
           reason: escalation.reason,
           message,
           history: priorTurns,
-          workspaceName: null,
           lang,
         });
         const handoff = buildHandoffPayload({
