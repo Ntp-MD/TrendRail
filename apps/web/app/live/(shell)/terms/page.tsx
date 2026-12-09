@@ -81,11 +81,20 @@ export default async function TermsPage({
     const count = row.count.toLocaleString(lang);
     const unit = lang === "th" ? "ครั้ง" : "mentions";
     const destination = trTemplate(lang, "ดูรายการที่มีคำว่า {word}", { word: row.word });
+    const statusLabel =
+      comparable && STATUS_LABEL[row.status] ? tr(lang, STATUS_LABEL[row.status]) : null;
+    const showComparison = index === 0 && comparable && row.previous > 0;
+    const comparison = showComparison
+      ? `${lang === "th" ? "ช่วงก่อน" : "Previous period"} ${row.previous.toLocaleString(lang)}, ${delta.format(row.count - row.previous)}`
+      : null;
+    const label = [`${destination}. ${count} ${unit}`, comparison, statusLabel]
+      .filter(Boolean)
+      .join(". ");
     return (
       <Link
         prefetch={false}
         href={researchItemsHref(scope.params, { q: row.word })}
-        aria-label={`${destination}. ${count} ${unit}`}
+        aria-label={label}
         className="term-rank"
         key={row.word}
         title={
@@ -110,7 +119,7 @@ export default async function TermsPage({
             </small>
           )}
           <span className="term-rank-word">{row.word}</span>
-          {index === 0 && comparable && row.previous > 0 && (
+          {showComparison && (
             <small className="term-previous">
               <span>
                 {lang === "th" ? "ช่วงก่อน" : "Previous period"} {row.previous.toLocaleString(lang)}
@@ -122,9 +131,7 @@ export default async function TermsPage({
             <span style={{ width: `${Math.round((row.count / maxCount) * 100)}%` }} />
           </span>
         </span>
-        {comparable && STATUS_LABEL[row.status] ? (
-          <span className={`trend-badge ${row.status}`}>{tr(lang, STATUS_LABEL[row.status])}</span>
-        ) : null}
+        {statusLabel ? <span className={`trend-badge ${row.status}`}>{statusLabel}</span> : null}
         <b className="term-rank-count">
           {count}
           {index === 0 && <small>{unit}</small>}
