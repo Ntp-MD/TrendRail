@@ -75,8 +75,8 @@ export const STATIC_FAQ_ENTRIES: Record<
 > = {
   pricing_access: {
     category: "pricing_access",
-    th: "ผู้ช่วยแชต Raily และระบบค้นหาเว็บสาธารณะใช้งานได้ฟรี ไม่คิดโควตาข้อความ ส่วนตัวคอนโซล TrendRail เปิดให้เข้าใช้งานผ่านลิงก์เชิญจากเจ้าของพื้นที่ทำงานค่ะ ✨\n• การเชิญและสร้างบัญชีใหม่ทำผ่านคำเชิญที่ออกให้รายอีเมลโดยไม่มีแพ็กเกจคิดค่าบริการสาธารณะในขั้นเบต้า\n• ผู้เยี่ยมชมถามข้อมูลฟีเจอร์ ค้นหาเว็บ หรือร่างคอนเทนต์ได้ทันทีโดยไม่ต้องสมัครก่อน",
-    en: "Raily chat and public web search are free with zero per-message quota, while TrendRail workspace access is invite-only during beta. ✨\n• Team workspaces are provisioned through owner-issued email invites during beta.\n• Guests can still explore TrendRail features, draft copy, or run public web lookups immediately.",
+    th: "พื้นที่ทำงาน TrendRail เข้าใช้งานผ่านลิงก์เชิญจากเจ้าของพื้นที่ทำงานเท่านั้นในช่วงเบต้าค่ะ ✨\n• สมาชิกแชตในพื้นที่ทำงานใช้โควตารายเดือนของพื้นที่ทำงาน\n• ผู้เยี่ยมชมสำรวจฟีเจอร์และร่างคอนเทนต์ได้โดยไม่ต้องสมัครก่อน",
+    en: "TrendRail workspace access is invite-only during beta. ✨\n• Member chat uses the workspace monthly quota.\n• Guests can explore features and draft content without signing up.",
     actions: [
       {
         kind: "follow_up",

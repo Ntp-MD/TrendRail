@@ -255,3 +255,135 @@ test("customer-facing chat uses Raily branding and zero e-commerce or webhook ar
   assert.equal(i18n.tr("en", "พิมพ์คำถามถึง Raily"), "Message Raily");
   assert.equal(contracts.sanitizeSafeUrl("javascript:alert(1)"), undefined);
 });
+
+test("pricing FAQ no longer claims free public web search or zero quota", () => {
+  const entry = cacheMod.STATIC_FAQ_ENTRIES.pricing_access;
+  assert.doesNotMatch(entry.en, /free|zero per-message|public web search/i);
+  assert.doesNotMatch(entry.th, /ฟรี|ไม่คิดโควตา|ค้นหาเว็บสาธารณะ/);
+  assert.match(entry.en, /invite-only during beta/);
+  assert.match(entry.en, /workspace monthly quota/);
+  assert.match(entry.en, /Guests can explore features and draft content/);
+  assert.match(entry.th, /ลิงก์เชิญจากเจ้าของพื้นที่ทำงานเท่านั้นในช่วงเบต้า/);
+  assert.match(entry.th, /โควตารายเดือนของพื้นที่ทำงาน/);
+  assert.match(entry.th, /ผู้เยี่ยมชมสำรวจฟีเจอร์และร่างคอนเทนต์ได้/);
+});
+
+const openMemberSession = {
+  mode: "member",
+  signedIn: true,
+  accountId: "acct-1",
+  workspaceId: "ws-1",
+  workspaceName: "Test Workspace",
+  role: "owner",
+};
+
+function makeHandlerHarness(overrides = {}) {
+  const modelStreamCalls = [];
+  const usageCalls = [];
+  const { createSupportChatHandler } = loadTs(path.join(web, "lib/rail/handler.ts"), {
+    "next/server": {
+      NextResponse: {
+        json: (data, init = {}) =>
+          new Response(JSON.stringify(data), {
+            status: init.status ?? 200,
+            headers: { "Content-Type": "application/json", ...(init.headers ?? {}) },
+          }),
+      },
+    },
+  });
+  const handler = createSupportChatHandler({
+    appVariant: () => "prod",
+    resolveSession: async () => openMemberSession,
+    searchWeb: async () => ({ status: "error" }),
+    callModel: async () => ({
+      ok: true,
+      text: JSON.stringify({ needsWeb: false, publicQuery: null, clarification: null }),
+      model: "mock",
+    }),
+    callModelStream: async (messages, options) => {
+      modelStreamCalls.push(messages);
+      const reply = "Mock open-chat reply.";
+      options?.onDelta?.(reply);
+      return {
+        ok: true,
+        text: reply,
+        model: "mock",
+        usage: { promptTokens: 10, completionTokens: 5, totalTokens: 15 },
+      };
+    },
+    recordUsage: async (input) => {
+      usageCalls.push(input);
+    },
+    knowledgeEnabled: () => true,
+    prepareKnowledge: async () => ({ evidence: [], toolEvents: [] }),
+    readFacts: async () => ({}),
+    resolveOwnerId: async () => "acct-1",
+    loadContextSnapshot: async () => null,
+    loadBrain: async () => ({ version: 1, memories: [], playbooks: [], feedback: [], updatedAt: "" }),
+    executeTool: async () => {
+      throw new Error("no tool expected");
+    },
+    approvalSigningKey: () => "test-approval-key",
+    ...overrides,
+  });
+  return { handler, modelStreamCalls, usageCalls };
+}
+
+async function readHandlerEvents(response) {
+  return contracts.parseSseChunk(await response.text()).events;
+}
+
+function makeOpenChatRequest(body) {
+  return new Request("https://trendrail.example/api/support-chat", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+test("open-chat navigation question is answered without calling the model stream", async () => {
+  const { handler, modelStreamCalls, usageCalls } = makeHandlerHarness();
+  const events = await readHandlerEvents(
+    await handler(
+      makeOpenChatRequest({
+        message: "Where do I change workspace competitors?",
+        history: [],
+        lang: "en",
+        openChat: true,
+      }),
+    ),
+  );
+  assert.equal(modelStreamCalls.length, 0);
+  assert.equal(usageCalls.length, 0);
+  const delta = events
+    .filter((event) => event.type === "delta")
+    .map((event) => event.text)
+    .join("");
+  assert.match(delta, /Workspace competitors/);
+  const action = events
+    .find((event) => event.type === "actions")
+    ?.actions.find((item) => item.kind === "link");
+  assert.equal(action?.href, "/live/settings?section=brain#workspace-competitors");
+  assert.equal(events.at(-1).type, "done");
+});
+
+test("open-chat compound action-verb message still falls through to the model", async () => {
+  const { handler, modelStreamCalls } = makeHandlerHarness();
+  const events = await readHandlerEvents(
+    await handler(
+      makeOpenChatRequest({
+        message: "Please check the lunch price and save it to my records",
+        history: [],
+        lang: "en",
+        openChat: true,
+      }),
+    ),
+  );
+  assert.equal(modelStreamCalls.length, 1);
+  const delta = events
+    .filter((event) => event.type === "delta")
+    .map((event) => event.text)
+    .join("");
+  assert.match(delta, /Mock open-chat reply/);
+  assert.equal(events.at(-1).type, "done");
+});

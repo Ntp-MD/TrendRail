@@ -577,6 +577,86 @@ export function createSupportChatHandler(
           }
 
           if (checked.openChat) {
+            // Guarded fast-path: identical verified guidance as the legacy stages,
+            // without a model call, only for short non-actionable questions.
+            const openIntent = classifyRailIntent(activeMessage);
+            const openNavigation = navigationFastPathReply(activeMessage);
+            const openWriting = looksLikeWriting(activeMessage);
+            const openPrivate = isPrivateAccountOrWorkspaceQuestion(activeMessage);
+            const hasActionVerb =
+              /\b(check|save|create|add|update|sweep|record|search|publish)\b|เช็ค|บันทึก|สร้าง|เพิ่ม|อัปเดต|กวาด|ค้นหา|เผยแพร่/i.test(
+                activeMessage,
+              );
+            const hasUrl = /http:\/\/|https:\/\/|www\./i.test(activeMessage);
+            if (
+              activeMessage.length <= 80 &&
+              !hasUrl &&
+              !hasActionVerb &&
+              !openWriting &&
+              !openPrivate &&
+              openIntent.kind !== "web"
+            ) {
+              if (openNavigation && isNavigationIntent(activeMessage)) {
+                if (openNavigation.dest.id === "monitor") {
+                  const monitor = productKnowledgeReply("What is Price Monitor?", lang);
+                  if (monitor) {
+                    send({ type: "delta", text: `${mixedPrefix}${monitor.text}` });
+                    send({ type: "done" });
+                    return;
+                  }
+                }
+                const href = openNavigation.dest.section
+                  ? `/live/settings?section=${openNavigation.dest.section}${openNavigation.dest.hash ? `#${openNavigation.dest.hash}` : ""}`
+                  : `${openNavigation.dest.path}${openNavigation.dest.hash ? `#${openNavigation.dest.hash}` : ""}`;
+                send({
+                  type: "delta",
+                  text: `${mixedPrefix}${lang === "th" ? openNavigation.textTh : openNavigation.textEn}`,
+                });
+                send({
+                  type: "actions",
+                  actions: [
+                    {
+                      kind: "link",
+                      labelTh: `เปิด ${openNavigation.dest.labelTh}`,
+                      labelEn: `Open ${openNavigation.dest.labelEn}`,
+                      href,
+                    },
+                  ],
+                });
+                send({ type: "done" });
+                return;
+              }
+
+              const staticHit = resolveStaticInquiry(activeMessage, lang, staticInquiryCache);
+              if (staticHit) {
+                send({ type: "cache_hit", key: staticHit.cacheKey, category: staticHit.category });
+                send({ type: "delta", text: `${mixedPrefix}${staticHit.text}` });
+                if (staticHit.actions.length) send({ type: "actions", actions: staticHit.actions });
+                send({ type: "done" });
+                return;
+              }
+
+              const product = productKnowledgeReply(activeMessage, lang);
+              if (product) {
+                const cacheKey = `product:${lang}:${product.href}`;
+                send({ type: "cache_hit", key: cacheKey, category: "product_knowledge" });
+                send({ type: "delta", text: `${mixedPrefix}${product.text}` });
+                send({
+                  type: "actions",
+                  actions: [
+                    {
+                      kind: "link",
+                      labelTh: "เปิดหน้าที่เกี่ยวข้อง",
+                      labelEn: "Open the related page",
+                      href: product.href,
+                    },
+                  ],
+                });
+                send({ type: "done" });
+                return;
+              }
+            }
+
             const effects = new Set<string>();
             send({
               type: "status",
