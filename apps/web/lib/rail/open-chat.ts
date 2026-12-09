@@ -65,11 +65,17 @@ export function buildOpenRailySystemPrompt(input: {
           'Tool usage: When the user asks to search fresh market/news/YouTube/trends, search saved items, publish a Live Brief, check a competitor URL price, add a competitor, save business info, or create a to-do, call the matching tool by emitting <raily-tool>{"tool":"<name>","args":{...}}</raily-tool>. Never call a tool just to make ordinary conversation sound busier. After tools return, summarize what changed and point to the dashboard route.',
         ]
       : [];
+  const replyLanguageLine =
+    input.lang === "th"
+      ? "Reply language: Thai. Write the whole reply in Thai (names, URLs, and text the user explicitly asks you to quote or translate aside), even if earlier turns or context are in another language."
+      : "Reply language: English. Write the whole reply in English (names, URLs, and text the user explicitly asks you to quote or translate aside), even if earlier turns or context are in another language.";
   const lines = [
     STATIC_RAILY_BASE_PROMPT,
     ...toolBlock,
     `${modeLine} Today is ${bangkokToday()} (Asia/Bangkok).`,
     `Formatting: Write plain text without Markdown tables or headings; short bullet lines are fine. Wrap only drafted marketing copy in <copy>...</copy> tags and keep any wrapper outside. When the user asks where a TrendRail feature lives, give the verified relative route on its own final line from:\n${productKnowledgeBlock(input.lang)}`,
+    replyLanguageLine,
+    "Conversation style: Answer the last message in light of the conversation so far, and lead with what matters. Match reply length to message length: brief small talk gets a brief answer, not an intake checklist, feature rundown, or repeated pitch. Do not restate what the user already said or knows. Ask at most one relevant question, and only when it helps. Write plainly and directly, vary sentence length, and skip staged openers, praise, sign-offs, and inflated closers. Grounding, tool, and safety rules above still apply: use supplied context and tools for factual or saved-data claims, label estimates, and never invent data.",
   ];
   return lines.join("\n\n");
 }

@@ -986,3 +986,248 @@ test("member guarded fast-path turn reserves zero times", async () => {
   assert.equal(refundCalls.length, 0);
   assert.equal(events.at(-1).type, "done");
 });
+
+test("open-chat bare English greetings are answered locally without model, tools, or quota", async () => {
+  const toolCalls = [];
+  const contextLoads = [];
+  const { handler, modelStreamCalls, usageCalls, reserveCalls, refundCalls } = makeHandlerHarness({
+    executeTool: async (...args) => {
+      toolCalls.push(args);
+      throw new Error("no tool expected for a greeting");
+    },
+    loadContextSnapshot: async (...args) => {
+      contextLoads.push(args);
+      return null;
+    },
+    loadBrain: async () => {
+      contextLoads.push(["brain"]);
+      return { version: 1, memories: [], playbooks: [], feedback: [], updatedAt: "" };
+    },
+  });
+  for (const message of ["hi", "Hi!", "HELLO...", "hey there", "Good morning", "hi Raily"]) {
+    const events = await readHandlerEvents(
+      await handler(
+        makeOpenChatRequest({ message, history: [], lang: "en", openChat: true }),
+      ),
+    );
+    assert.equal(events.some((event) => event.type === "error"), false, message);
+    const delta = handlerDeltaText(events);
+    assert.match(delta, /^(Hi there|Good morning)!/, message);
+    assert.ok(delta.length < 90, `${message}: ${delta}`);
+    assert.equal(events.at(-1).type, "done", message);
+  }
+  assert.equal(modelStreamCalls.length, 0);
+  assert.equal(toolCalls.length, 0);
+  assert.equal(contextLoads.length, 0);
+  assert.equal(reserveCalls.length, 0);
+  assert.equal(refundCalls.length, 0);
+  assert.equal(usageCalls.length, 0);
+});
+
+test("open-chat bare Thai greetings yield Thai text without model or guest quota", async () => {
+  const toolCalls = [];
+  const { handler, modelStreamCalls, usageCalls, reserveCalls, guestReserveCalls } =
+    makeHandlerHarness({
+      resolveSession: async () => openGuestSession,
+      executeTool: async (...args) => {
+        toolCalls.push(args);
+        throw new Error("no tool expected for a greeting");
+      },
+    });
+  for (const message of [
+    "สวัสดี",
+    "สวัสดีค่ะ",
+    "สวัสดีครับ!",
+    "หวัดดีจ้าา",
+    "สวัสดีตอนเช้าค่ะ",
+    "sawasdee krap",
+  ]) {
+    const events = await readHandlerEvents(
+      await handler(
+        makeOpenChatRequest({ message, history: [], lang: "th", openChat: true }),
+      ),
+    );
+    assert.equal(events.some((event) => event.type === "error"), false, message);
+    const delta = handlerDeltaText(events);
+    assert.match(delta, /สวัสดีค่ะ/, message);
+    assert.doesNotMatch(delta, /Sorry|ขออภัย ฉันไม่สามารถสร้างคำตอบ/, message);
+    assert.equal(events.at(-1).type, "done", message);
+  }
+  assert.equal(modelStreamCalls.length, 0);
+  assert.equal(toolCalls.length, 0);
+  assert.equal(reserveCalls.length, 0);
+  assert.equal(guestReserveCalls.length, 0);
+  assert.equal(usageCalls.length, 0);
+});
+
+test("open-chat greeting plus a request takes the normal model route", async () => {
+  const streamCalls = [];
+  const { handler, reserveCalls } = makeHandlerHarness({
+    callModelStream: async (messages, options) => {
+      streamCalls.push(messages);
+      const reply = /[\u0E00-\u0E7F]/.test(messages.at(-1)?.content ?? "")
+        ? "ได้เลยค่ะ ร้านกาแฟของคุณน่าสนใจ คุยกันต่อได้เลยค่ะ"
+        : "Sure, we can chat. Coffee sounds like a good place to start.";
+      options?.onDelta?.(reply);
+      return {
+        ok: true,
+        text: reply,
+        model: "mock",
+        usage: { promptTokens: 10, completionTokens: 5, totalTokens: 15 },
+      };
+    },
+  });
+
+  const englishEvents = await readHandlerEvents(
+    await handler(
+      makeOpenChatRequest({
+        message: "Hi, can we chat? I sell coffee.",
+        history: [],
+        lang: "en",
+        openChat: true,
+      }),
+    ),
+  );
+  assert.equal(streamCalls.length, 1);
+  assert.match(handlerDeltaText(englishEvents), /we can chat/);
+  assert.equal(englishEvents.at(-1).type, "done");
+
+  const thaiEvents = await readHandlerEvents(
+    await handler(
+      makeOpenChatRequest({
+        message: "สวัสดีค่ะ ช่วยเช็กราคากาแฟและบันทึกให้หน่อย",
+        history: [],
+        lang: "th",
+        openChat: true,
+      }),
+    ),
+  );
+  assert.equal(streamCalls.length, 2);
+  assert.match(handlerDeltaText(thaiEvents), /ร้านกาแฟของคุณน่าสนใจ/);
+  assert.equal(thaiEvents.at(-1).type, "done");
+  assert.equal(reserveCalls.length, 2);
+});
+
+test("open-chat follow-ups reach the model with ordered history and resolved reply language", async () => {
+  const streamCalls = [];
+  const { handler } = makeHandlerHarness({
+    callModelStream: async (messages, options) => {
+      streamCalls.push(messages.map((message) => ({ ...message })));
+      const reply = /[\u0E00-\u0E7F]/.test(messages.at(-1)?.content ?? "")
+        ? "ได้เลยค่ะ คุยเรื่องร้านกาแฟของคุณกันต่อได้เลยค่ะ"
+        : "Coffee is a fine place to start. What part of the business takes most of your time?";
+      options?.onDelta?.(reply);
+      return {
+        ok: true,
+        text: reply,
+        model: "mock",
+        usage: { promptTokens: 10, completionTokens: 5, totalTokens: 15 },
+      };
+    },
+  });
+
+  const firstEvents = await readHandlerEvents(
+    await handler(
+      makeOpenChatRequest({ message: "hi", history: [], lang: "en", openChat: true }),
+    ),
+  );
+  const greetingEn = handlerDeltaText(firstEvents);
+  assert.match(greetingEn, /Hi there!/);
+  assert.equal(streamCalls.length, 0);
+
+  const history2 = [
+    { role: "user", content: "hi" },
+    { role: "assistant", content: greetingEn },
+  ];
+  const secondEvents = await readHandlerEvents(
+    await handler(
+      makeOpenChatRequest({
+        message: "Can we chat? I sell coffee.",
+        history: history2,
+        lang: "en",
+        openChat: true,
+      }),
+    ),
+  );
+  const reply2 = handlerDeltaText(secondEvents);
+  assert.equal(streamCalls.length, 1);
+  assert.equal(streamCalls[0][0].role, "system");
+  assert.match(streamCalls[0][0].content, /Reply language: English\./);
+  assert.match(streamCalls[0][0].content, /last message/i);
+  assert.match(streamCalls[0][0].content, /intake checklist/i);
+  assert.match(streamCalls[0][0].content, /at most one relevant question/i);
+  assert.doesNotMatch(streamCalls[0][0].content, /humanizer|SKILL\.md/i);
+  assert.deepEqual(
+    streamCalls[0].slice(-3).map((message) => [message.role, message.content]),
+    [
+      ["user", "hi"],
+      ["assistant", greetingEn],
+      ["user", "Can we chat? I sell coffee."],
+    ],
+  );
+
+  const thirdMessage = "Can you check what I should focus on first?";
+  const history3 = [
+    ...history2,
+    { role: "user", content: "Can we chat? I sell coffee." },
+    { role: "assistant", content: reply2 },
+  ];
+  const thirdEvents = await readHandlerEvents(
+    await handler(
+      makeOpenChatRequest({
+        message: thirdMessage,
+        history: history3,
+        lang: "en",
+        openChat: true,
+      }),
+    ),
+  );
+  assert.match(handlerDeltaText(thirdEvents), /Coffee is a fine place to start/);
+  assert.equal(streamCalls.length, 2);
+  assert.match(streamCalls[1][0].content, /Reply language: English\./);
+  assert.deepEqual(
+    streamCalls[1].slice(-5).map((message) => [message.role, message.content]),
+    [
+      ["user", "hi"],
+      ["assistant", greetingEn],
+      ["user", "Can we chat? I sell coffee."],
+      ["assistant", reply2],
+      ["user", thirdMessage],
+    ],
+  );
+
+  const thaiFirstEvents = await readHandlerEvents(
+    await handler(
+      makeOpenChatRequest({ message: "สวัสดีครับ", history: [], lang: "th", openChat: true }),
+    ),
+  );
+  const greetingTh = handlerDeltaText(thaiFirstEvents);
+  assert.match(greetingTh, /สวัสดีค่ะ/);
+  assert.equal(streamCalls.length, 2);
+
+  const thaiSecondMessage = "ฉันขายกาแฟ ช่วยเช็คแนวทางให้หน่อยได้ไหม";
+  const thaiSecondEvents = await readHandlerEvents(
+    await handler(
+      makeOpenChatRequest({
+        message: thaiSecondMessage,
+        history: [
+          { role: "user", content: "สวัสดีครับ" },
+          { role: "assistant", content: greetingTh },
+        ],
+        lang: "th",
+        openChat: true,
+      }),
+    ),
+  );
+  assert.match(handlerDeltaText(thaiSecondEvents), /ร้านกาแฟของคุณ/);
+  assert.equal(streamCalls.length, 3);
+  assert.match(streamCalls[2][0].content, /Reply language: Thai\./);
+  assert.deepEqual(
+    streamCalls[2].slice(-3).map((message) => [message.role, message.content]),
+    [
+      ["user", "สวัสดีครับ"],
+      ["assistant", greetingTh],
+      ["user", thaiSecondMessage],
+    ],
+  );
+});
