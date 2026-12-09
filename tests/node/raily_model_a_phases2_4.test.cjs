@@ -83,6 +83,24 @@ function realScreenEvidence(evidence) {
   return realScreenEvidenceCache(evidence);
 }
 
+// Opt-in real outgoing-reply safety + reply-language validation for the
+// confirmed platform outcome cases below: the default Lead harness stubs
+// both to always pass, which would hide summary-language leakage.
+let realScreenOutgoingReplyCache = null;
+function realScreenOutgoingReply(text) {
+  if (!realScreenOutgoingReplyCache) {
+    realScreenOutgoingReplyCache = loadTsx(path.join(WEB, "lib/rail/safety.ts")).screenOutgoingReply;
+  }
+  return realScreenOutgoingReplyCache(text);
+}
+let realValidateReplyLanguageCache = null;
+function realValidateReplyLanguage(text, lang, ctx) {
+  if (!realValidateReplyLanguageCache) {
+    realValidateReplyLanguageCache = loadTsx(path.join(WEB, "lib/rail/contracts.ts")).validateReplyLanguage;
+  }
+  return realValidateReplyLanguageCache(text, lang, ctx);
+}
+
 test("Phase 4 SQL migration enforces cascade delete, service-role-only daily_monitor_runs, and atomic batch RPC", () => {
   const sql = fs.readFileSync(CRON_MIGRATION, "utf8");
   assert.match(sql, /create table if not exists public\.daily_monitor_runs/);
@@ -3391,17 +3409,18 @@ function makeInertToolSpy(state) {
   return async (name, args, ctx) => {
     state.toolExecCalls.push({ name, args: JSON.parse(JSON.stringify(args)), ctx: { ...ctx } });
     const isTodo = name === "create_todo";
+    const toolOk = state.toolOk ?? true;
     return {
       run: {
         tool: name,
         titleTh: `ชื่อ ${name}`,
         titleEn: `Title ${name}`,
-        ok: true,
-        summaryTh: "ทำเรียบร้อย",
-        summaryEn: isTodo ? "Supplier follow-up to-do added" : `Executed ${name}`,
-        dashboardEffect: isTodo ? "todos_updated" : "none",
+        ok: toolOk,
+        summaryTh: state.summaryTh ?? "ทำเรียบร้อย",
+        summaryEn: state.summaryEn ?? (isTodo ? "Supplier follow-up to-do added" : `Executed ${name}`),
+        dashboardEffect: isTodo && toolOk ? "todos_updated" : "none",
       },
-      llmPayload: { ok: true, tool: name },
+      llmPayload: { ok: toolOk, tool: name },
     };
   };
 }
@@ -3427,6 +3446,10 @@ function makeRealLeadHandler(options = {}) {
     brainReads: 0,
     safetyCalls: [],
     languageChecks: [],
+    toolOk: options.toolOk ?? true,
+    summaryTh: options.summaryTh,
+    summaryEn: options.summaryEn,
+    realSummaryValidators: options.realSummaryValidators ?? false,
   };
   const realPlatformTools = loadRealPlatformToolsForHandlers();
   const chat = loadTsx(path.join(WEB, "lib/lead/chat-handler.ts"), {
@@ -3435,7 +3458,8 @@ function makeRealLeadHandler(options = {}) {
         state.safetyCalls.push(args);
         return { kind: "allow" };
       },
-      screenOutgoingReply: (text) => ({ ok: true, text: text.trim() }),
+      screenOutgoingReply: (text) =>
+        state.realSummaryValidators ? realScreenOutgoingReply(text) : { ok: true, text: text.trim() },
       screenEvidence: (evidence) => realScreenEvidence(evidence),
     },
     "@/lib/rail/contracts": {
@@ -3455,7 +3479,7 @@ function makeRealLeadHandler(options = {}) {
       },
       validateReplyLanguage: (text, lang, ctx) => {
         state.languageChecks.push({ text, lang, ctx });
-        return { ok: true };
+        return state.realSummaryValidators ? realValidateReplyLanguage(text, lang, ctx) : { ok: true };
       },
     },
     "@/lib/rail/context-snapshot": {
@@ -3708,6 +3732,136 @@ test("Lead chat write-confirmation: proposal executes nothing, wrong owner/accou
   assert.equal(thirdConfirm.status, 200);
   assert.equal(state.toolExecCalls.length, 2);
   assert.deepEqual(state.toolExecCalls[1].args, LEAD_TODO_ARGS);
+});
+
+test("confirmed platform outcome: Lead keeps positive localized summaries in reply, returned and persisted tool runs, and dashboard effect", async () => {
+  const { handler, state } = makeRealLeadHandler({
+    realSummaryValidators: true,
+    // Valid mixed-name localized result: Thai prose carrying the Latin
+    // name "Supplier" still validates for Thai and is preserved verbatim.
+    summaryTh: "เพิ่มรายการติดตาม Supplier แล้ว",
+    summaryEn: "Added the Supplier follow-up to-do",
+  });
+  const proposal = await postLead(handler, { message: "Create a to-do to follow up with the supplier", lang: "en" });
+  assert.equal(proposal.status, 200);
+  assert.equal(state.toolExecCalls.length, 0);
+  assert.equal(state.modelCalls.length, 1);
+  const token = TOKEN_IN_TEXT_RE.exec(proposal.body.reply)?.[1];
+  assert.ok(token, proposal.body.reply);
+
+  const confirmed = await postLead(handler, { message: `confirm ${token}`, lang: "en" });
+  assert.equal(confirmed.status, 200);
+  assert.deepEqual(state.toolExecCalls.map((call) => call.name), ["create_todo"]);
+  assert.deepEqual(state.toolExecCalls[0].args, LEAD_TODO_ARGS);
+  assert.equal(state.modelCalls.length, 1, "confirmation must not add a model call");
+  assert.equal(state.reserveCalls, 1, "confirmation must not reserve quota again");
+  assert.equal(confirmed.body.reply, "Added the Supplier follow-up to-do");
+  assert.equal(confirmed.body.toolRuns.length, 1);
+  assert.equal(confirmed.body.toolRuns[0].tool, "create_todo");
+  assert.equal(confirmed.body.toolRuns[0].ok, true);
+  assert.equal(confirmed.body.toolRuns[0].summaryTh, "เพิ่มรายการติดตาม Supplier แล้ว");
+  assert.equal(confirmed.body.toolRuns[0].summaryEn, "Added the Supplier follow-up to-do");
+  assert.equal(confirmed.body.toolRuns[0].dashboardEffect, "todos_updated");
+  assert.deepEqual(confirmed.body.dashboardEffects, ["todos_updated"]);
+
+  const persisted = state.appended.at(-1);
+  assert.equal(persisted.role, "assistant");
+  assert.equal(persisted.content, "Added the Supplier follow-up to-do");
+  assert.equal(persisted.payload.toolRuns.length, 1);
+  assert.equal(persisted.payload.toolRuns[0].summaryTh, "เพิ่มรายการติดตาม Supplier แล้ว");
+  assert.equal(persisted.payload.toolRuns[0].summaryEn, "Added the Supplier follow-up to-do");
+  assert.equal(persisted.payload.toolRuns[0].ok, true);
+});
+
+test("confirmed platform outcome: Lead replaces a fully English Thai summary and a Thai English summary in reply, returned and persisted tool runs", async () => {
+  const badTh = "To-do created successfully";
+  const badEn = "สร้างรายการแล้ว";
+  const { handler, state } = makeRealLeadHandler({
+    realSummaryValidators: true,
+    summaryTh: badTh,
+    summaryEn: badEn,
+  });
+  const proposal = await postLead(handler, { message: "สร้างรายการติดตามผลให้หน่อย", lang: "th" });
+  assert.equal(proposal.status, 200, proposal.body.reply);
+  assert.equal(state.toolExecCalls.length, 0);
+  assert.equal(state.modelCalls.length, 1);
+  const token = /ยืนยัน\s+([0-9a-f]{24})/.exec(proposal.body.reply)?.[1];
+  assert.ok(token, proposal.body.reply);
+
+  const confirmed = await postLead(handler, { message: `ยืนยัน ${token}`, lang: "th" });
+  assert.equal(confirmed.status, 200, confirmed.body.reply);
+  assert.equal(state.toolExecCalls.length, 1);
+  assert.deepEqual(state.toolExecCalls[0].args, LEAD_TODO_ARGS);
+  assert.equal(state.modelCalls.length, 1, "confirmation must not add a model call");
+  assert.equal(confirmed.body.reply, "ดำเนินการสำเร็จแล้ว");
+  assert.doesNotMatch(confirmed.body.reply, /ลองอีกครั้ง|try again/i);
+  assert.equal(confirmed.body.toolRuns.length, 1);
+  assert.equal(confirmed.body.toolRuns[0].tool, "create_todo");
+  assert.equal(confirmed.body.toolRuns[0].ok, true);
+  assert.equal(confirmed.body.toolRuns[0].summaryTh, "ดำเนินการสำเร็จแล้ว");
+  assert.equal(confirmed.body.toolRuns[0].summaryEn, "Done — the change was applied successfully.");
+  assert.deepEqual(confirmed.body.dashboardEffects, ["todos_updated"]);
+  assert.equal(JSON.stringify(confirmed.body).includes(badTh), false);
+  assert.equal(JSON.stringify(confirmed.body).includes(badEn), false);
+  // Each summary was validated against its own locale with no self-evidence.
+  assert.ok(state.languageChecks.some((check) => check.text === badTh && check.lang === "th" && check.ctx === undefined));
+  assert.ok(state.languageChecks.some((check) => check.text === badEn && check.lang === "en" && check.ctx === undefined));
+
+  const persisted = state.appended.at(-1);
+  assert.equal(persisted.role, "assistant");
+  assert.equal(persisted.content, "ดำเนินการสำเร็จแล้ว");
+  assert.equal(persisted.payload.toolRuns[0].summaryTh, "ดำเนินการสำเร็จแล้ว");
+  assert.equal(persisted.payload.toolRuns[0].summaryEn, "Done — the change was applied successfully.");
+  assert.equal(JSON.stringify(persisted).includes(badTh), false);
+  assert.equal(JSON.stringify(persisted).includes(badEn), false);
+
+  const replay = await postLead(handler, { message: `ยืนยัน ${token}`, lang: "th" });
+  assert.match(replay.body.reply, /รหัสยืนยันนั้นไม่ถูกต้องหรือหมดอายุ/);
+  assert.equal(state.toolExecCalls.length, 1, "replay must not execute again");
+  assert.equal(state.modelCalls.length, 1);
+});
+
+test("confirmed platform outcome: Lead failed executor with success-sounding summaries falls back in both locales without implying success", async () => {
+  // Mirrors the live create_todo shape: well-formed bilingual "added" prose
+  // even though persistence failed and run.ok is false.
+  const badTh = 'เพิ่ม To-do "Follow up" ลงแดชบอร์ดแล้ว';
+  const badEn = 'Added to-do "Follow up" to dashboard';
+  const { handler, state } = makeRealLeadHandler({
+    realSummaryValidators: true,
+    toolOk: false,
+    summaryTh: badTh,
+    summaryEn: badEn,
+  });
+  const proposal = await postLead(handler, { message: "Create a to-do to follow up with the supplier", lang: "en" });
+  assert.equal(proposal.status, 200, proposal.body.reply);
+  const token = TOKEN_IN_TEXT_RE.exec(proposal.body.reply)?.[1];
+  assert.ok(token, proposal.body.reply);
+
+  const confirmed = await postLead(handler, { message: `confirm ${token}`, lang: "en" });
+  assert.equal(confirmed.status, 200, confirmed.body.reply);
+  assert.equal(state.toolExecCalls.length, 1);
+  assert.equal(state.modelCalls.length, 1, "confirmation must not add a model call");
+  assert.equal(confirmed.body.reply, "The confirmed change failed.");
+  assert.doesNotMatch(confirmed.body.reply, /successfully|Added to-do/);
+  assert.doesNotMatch(confirmed.body.reply, /nothing was changed|ไม่มีการเปลี่ยนแปลงใด ๆ/);
+  assert.equal(confirmed.body.toolRuns.length, 1);
+  assert.equal(confirmed.body.toolRuns[0].tool, "create_todo");
+  assert.equal(confirmed.body.toolRuns[0].ok, false);
+  assert.equal(confirmed.body.toolRuns[0].summaryTh, "ดำเนินการไม่สำเร็จ");
+  assert.equal(confirmed.body.toolRuns[0].summaryEn, "The confirmed change failed.");
+  assert.equal(confirmed.body.toolRuns[0].dashboardEffect, "none");
+  assert.deepEqual(confirmed.body.dashboardEffects, []);
+  assert.equal(JSON.stringify(confirmed.body).includes(badTh), false);
+  assert.equal(JSON.stringify(confirmed.body).includes(badEn), false);
+
+  const persisted = state.appended.at(-1);
+  assert.equal(persisted.role, "assistant");
+  assert.equal(persisted.content, "The confirmed change failed.");
+  assert.equal(persisted.payload.toolRuns[0].ok, false);
+  assert.equal(persisted.payload.toolRuns[0].summaryTh, "ดำเนินการไม่สำเร็จ");
+  assert.equal(persisted.payload.toolRuns[0].summaryEn, "The confirmed change failed.");
+  assert.equal(JSON.stringify(persisted).includes(badTh), false);
+  assert.equal(JSON.stringify(persisted).includes(badEn), false);
 });
 
 test("Lead chat legacy envelope write-confirmation: normal turn previews with zero execution, exact confirmation releases only the original envelope, secret proposals refuse whole", async () => {

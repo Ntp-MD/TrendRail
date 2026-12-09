@@ -8,13 +8,14 @@ import type {
 } from "@/lib/ai/adapters/server";
 import { assertNoSecretsInPayload } from "@/lib/ai/contracts";
 import { parseRailWriteEnvelope } from "@/lib/lead/contracts";
-import type { RailPlatformToolRun } from "@/lib/rail/contracts";
+import { type RailPlatformToolRun, validateReplyLanguage } from "@/lib/rail/contracts";
 import {
   executePlatformTool,
   getPlatformToolDefinition,
   type PlatformToolContext,
   type PlatformToolDefinition,
 } from "@/lib/rail/platform-tools";
+import { screenOutgoingReply } from "@/lib/rail/safety";
 import {
   cancelPendingWrite,
   cloneJsonValue,
@@ -149,6 +150,65 @@ function summarizeCompletedToolRuns(
   return isEn
     ? `The time budget ran out before the final answer. Completed tool runs:\n${lines.join("\n")}`
     : `หมดเวลาก่อนสร้างคำตอบสุดท้าย ผลจากเครื่องมือที่ทำเสร็จแล้ว:\n${lines.join("\n")}`;
+}
+
+/**
+ * App-authored outcome for a confirmed write whose executor summary cannot
+ * be released in a locale. Wording follows the actual run result: a
+ * successful write reads as successful (never as a retry request) and a
+ * failed write never reads as success.
+ */
+const CONFIRMED_OUTCOME_FALLBACK: Record<"th" | "en", { ok: string; failed: string }> = {
+  th: {
+    ok: "ดำเนินการสำเร็จแล้ว",
+    // No "nothing changed" claim: a failed tool may still have partially applied.
+    failed: "ดำเนินการไม่สำเร็จ",
+  },
+  en: {
+    ok: "Done — the change was applied successfully.",
+    failed: "The confirmed change failed.",
+  },
+};
+
+/**
+ * Release one successful run's executor summary only when it passes the
+ * outgoing-reply screen (and carries no credential value) and validates
+ * against its own locale. Validation deliberately receives no
+ * request/history/evidence context, so neither summary can vouch for
+ * itself through the other locale field or through chat history. Anything
+ * empty, unsafe, or in the wrong language is replaced by the locale
+ * success fallback; rejected text never reaches either locale field.
+ */
+function sanitizeConfirmedSummary(value: unknown, locale: "th" | "en"): string {
+  const fallback = CONFIRMED_OUTCOME_FALLBACK[locale].ok;
+  if (typeof value !== "string") return fallback;
+  const screened = screenOutgoingReply(value);
+  if (!screened.ok || !assertNoSecretsInPayload(screened.text).ok) return fallback;
+  if (!validateReplyLanguage(screened.text, locale).ok) return fallback;
+  return screened.text;
+}
+
+/**
+ * Screen both locale summaries of a confirmed run, preserving all other
+ * metadata. A failed run (`ok: false`) never releases executor prose at
+ * all: text screening cannot establish success (e.g. create_todo builds
+ * normal "added" summaries even when persistence returned null), so both
+ * locales get the app-authored failure summary while the real tool ID,
+ * false flag, dashboardEffect, and other metadata are preserved.
+ */
+function sanitizeConfirmedToolRun(run: RailPlatformToolRun): RailPlatformToolRun {
+  if (!run.ok) {
+    return {
+      ...run,
+      summaryTh: CONFIRMED_OUTCOME_FALLBACK.th.failed,
+      summaryEn: CONFIRMED_OUTCOME_FALLBACK.en.failed,
+    };
+  }
+  return {
+    ...run,
+    summaryTh: sanitizeConfirmedSummary(run.summaryTh, "th"),
+    summaryEn: sanitizeConfirmedSummary(run.summaryEn, "en"),
+  };
 }
 
 /**
@@ -319,11 +379,13 @@ export async function runJarvisTurn(input: {
       },
       input.customRegistry,
     );
-    toolRuns.push(out.run);
-    if (out.run.dashboardEffect !== "none") effectsSet.add(out.run.dashboardEffect);
-    input.onToolRun?.(out.run);
-    const summary = lang === "en" ? out.run.summaryEn : out.run.summaryTh;
-    const text = summary?.trim() ? summary : formatWriteRefusal(lang, "rejected");
+    // Screen/validate both summaries before they can reach the reply, the
+    // onToolRun event, or the returned toolRuns both handlers consume.
+    const confirmedRun = sanitizeConfirmedToolRun(out.run);
+    toolRuns.push(confirmedRun);
+    if (confirmedRun.dashboardEffect !== "none") effectsSet.add(confirmedRun.dashboardEffect);
+    input.onToolRun?.(confirmedRun);
+    const text = lang === "en" ? confirmedRun.summaryEn : confirmedRun.summaryTh;
     if (input.enableTools && text) input.onDelta?.(text);
     return {
       ok: true,
