@@ -76,6 +76,23 @@ const componentModule = load(COMPONENT, {
 });
 const { IntegrationSetup, resultCopy } = componentModule;
 
+const COLLECTION_TIME_COMPONENT = path.resolve(
+  WEB,
+  "components/live/source-collection-time.tsx",
+);
+const { SourceCollectionTime } = load(COLLECTION_TIME_COMPONENT);
+const FIXED_NOW = Date.parse("2026-06-15T12:00:00.000Z");
+
+function renderCollectionTime(at, lang) {
+  return renderToStaticMarkup(
+    React.createElement(SourceCollectionTime, { at, lang, now: FIXED_NOW }),
+  );
+}
+
+function agoIso(elapsedMs) {
+  return new Date(FIXED_NOW - elapsedMs).toISOString();
+}
+
 const HELP_API = {
   mode: "api",
   providerUrl: "https://bsky.app/",
@@ -227,4 +244,59 @@ test("byok setup controls start collapsed behind a configure disclosure", () => 
     "the setup panel starts hidden",
   );
   assert.match(html, /aria-expanded="false"/, "the disclosure exposes its collapsed state");
+});
+
+test("source-collection-time shows Not collected yet when no timestamp was recorded", () => {
+  for (const at of [null, undefined]) {
+    const th = renderCollectionTime(at, "th");
+    assert.ok(th.includes("ยังไม่เก็บข้อมูล"), `missing th copy for at=${at}`);
+    assert.doesNotMatch(th, /<time\b/, "missing timestamp renders no time element");
+    assert.doesNotMatch(th, /ที่แล้ว|ago/, "missing timestamp has no orphaned ago");
+    const en = renderCollectionTime(at, "en");
+    assert.ok(en.includes("Not collected yet"), `missing en copy for at=${at}`);
+    assert.doesNotMatch(en, /<time\b/, "missing timestamp renders no time element");
+    assert.doesNotMatch(en, /ที่แล้ว|ago/, "missing timestamp has no orphaned ago");
+  }
+});
+
+test("source-collection-time shows No timestamp for invalid or future timestamps", () => {
+  const cases = ["not-a-date", new Date(FIXED_NOW + 60_000).toISOString()];
+  for (const at of cases) {
+    const th = renderCollectionTime(at, "th");
+    assert.ok(th.includes("ไม่มีข้อมูลเวลา"), `invalid/future th copy for at=${at}`);
+    assert.doesNotMatch(th, /<time\b/, "invalid/future timestamp renders no time element");
+    assert.doesNotMatch(th, /ที่แล้ว|ago/, "invalid/future timestamp has no orphaned ago");
+    const en = renderCollectionTime(at, "en");
+    assert.ok(en.includes("No timestamp"), `invalid/future en copy for at=${at}`);
+    assert.doesNotMatch(en, /<time\b/, "invalid/future timestamp renders no time element");
+    assert.doesNotMatch(en, /ที่แล้ว|ago/, "invalid/future timestamp has no orphaned ago");
+  }
+});
+
+test("source-collection-time floors elapsed units with a fixed clock in Thai and English", () => {
+  const cases = [
+    // [elapsed ms, Thai label, English label]
+    [0, "0 นาที ที่แล้ว", "0 min ago"],
+    [(59 * 60 + 30) * 1_000, "59 นาที ที่แล้ว", "59 min ago"],
+    [60 * 60 * 1_000, "1 ชม. ที่แล้ว", "1 h ago"],
+    [((47 * 60 + 30) * 60) * 1_000, "47 ชม. ที่แล้ว", "47 h ago"],
+    [48 * 60 * 60 * 1_000, "2 วัน ที่แล้ว", "2 days ago"],
+  ];
+  for (const [elapsedMs, thai, english] of cases) {
+    const at = agoIso(elapsedMs);
+    for (const [lang, expected] of [
+      ["th", thai],
+      ["en", english],
+    ]) {
+      const html = renderCollectionTime(at, lang);
+      assert.ok(
+        html.includes(`dateTime="${at}"`),
+        `${lang} keeps the original dateTime value for at=${at}: ${html}`,
+      );
+      assert.ok(
+        html.includes(`>${expected}</time>`),
+        `${lang} shows "${expected}" inside the time element for at=${at}: ${html}`,
+      );
+    }
+  }
 });

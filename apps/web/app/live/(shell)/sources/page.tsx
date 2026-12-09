@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { T } from "@/components/i18n/language-provider";
 import { IntegrationSetup } from "@/components/live/integration-setup";
+import { SourceCollectionTime } from "@/components/live/source-collection-time";
 import { SourceIcon } from "@/components/live/source-icon";
 import { SourcesHealthTest } from "@/components/live/sources-health-test";
 import { getVerifiedUser } from "@/lib/auth/verified-user";
@@ -26,17 +27,6 @@ import { can } from "@/lib/workspaces/permissions";
 import { activeWorkspaceId } from "@/lib/workspaces/scoped";
 
 export const dynamic = "force-dynamic";
-
-/** Compact "when" so the status line stays one short phrase. */
-function relativeTime(iso: string, lang: Lang): string {
-  const then = Date.parse(iso);
-  if (!Number.isFinite(then)) return "";
-  const minutes = Math.max(0, Math.round((Date.now() - then) / 60_000));
-  if (minutes < 60) return `${minutes} ${tr(lang, "นาที")}`;
-  const hours = Math.round(minutes / 60);
-  if (hours < 48) return `${hours} ${tr(lang, "ชม.")}`;
-  return `${Math.round(hours / 24)} ${tr(lang, "วัน")}`;
-}
 
 const OWNER_LABEL: Record<SourceHealthState, string> = {
   ok: "ปกติ",
@@ -394,13 +384,7 @@ export default async function SourcesPage() {
                         <span>
                           <b>{count.toLocaleString("en-US")}</b> {tr(lang, "รายการ")}
                         </span>
-                        {last ? (
-                          <time className="src-dim tnum" dateTime={last.at}>
-                            {relativeTime(last.at, lang)} {tr(lang, "ที่แล้ว")}
-                          </time>
-                        ) : (
-                          <span className="src-dim">{tr(lang, "ยังไม่เก็บข้อมูล")}</span>
-                        )}
+                        <SourceCollectionTime at={last?.at ?? null} lang={lang} />
                       </div>
                       <div className="source-row-actions">
                         <IntegrationSetup
