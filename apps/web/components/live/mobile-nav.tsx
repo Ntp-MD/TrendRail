@@ -29,7 +29,7 @@ const JOBS: NavItem = { href: "/live/settings?section=jobs", label: "คิว�
 
 const DRAWER_ID = "mobile-nav-drawer";
 const FOCUSABLE_SELECTOR =
-  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+  'a[href], button:not([disabled]), summary, input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 function active(path: string, href: string): boolean {
   return href === "/live" ? path === "/live" : path === href || path.startsWith(`${href}/`);
@@ -66,12 +66,14 @@ export function MobileNav({
   const path = useDashboardPath();
   const search = useSearchParams();
   const [open, setOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(path === "/live/settings");
   const navRef = useRef<HTMLElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const drawerRef = useRef<HTMLDivElement>(null);
   const backRef = useRef<HTMLButtonElement>(null);
   const settingsToggleRef = useRef<HTMLButtonElement>(null);
-  const settingsWasOpen = useRef(false);
+  const restoreFocusRef = useRef(false);
+  const restoreSettingsFocusRef = useRef(false);
   const route = `${path}?${search.toString()}`;
 
   const scopeParams = new URLSearchParams();
@@ -81,6 +83,17 @@ export function MobileNav({
   }
   const scopeQuery = scopeParams.toString();
   const withScope = (href: string) => (scopeQuery ? `${href}?${scopeQuery}` : href);
+
+  const close = (returnFocus: boolean) => {
+    restoreFocusRef.current = returnFocus;
+    restoreSettingsFocusRef.current = false;
+    setOpen(false);
+  };
+
+  const closeSettings = () => {
+    restoreSettingsFocusRef.current = true;
+    setSettingsOpen(false);
+  };
 
   // Close drawer after navigating; the shell layout survives route changes.
   // biome-ignore lint/correctness/useExhaustiveDependencies: intentionally closes on every route change
@@ -114,27 +127,68 @@ export function MobileNav({
           error: search.get("error"),
         })
       : null;
-  const [settingsOpen, setSettingsOpen] = useState(path === "/live/settings");
   useEffect(() => {
     setSettingsOpen(path === "/live/settings");
   }, [path]);
   useEffect(() => {
-    if (!open) return;
-    if (settingsOpen && writable) {
-      backRef.current?.focus();
-      settingsWasOpen.current = true;
-    } else if (settingsWasOpen.current) {
-      settingsToggleRef.current?.focus();
-      settingsWasOpen.current = false;
-    }
+    if (!open || !settingsOpen || !writable) return;
+    backRef.current?.focus({ preventScroll: true });
   }, [open, settingsOpen, writable]);
+  useEffect(() => {
+    if (!open || settingsOpen || !restoreSettingsFocusRef.current) return;
+    restoreSettingsFocusRef.current = false;
+    settingsToggleRef.current?.focus({ preventScroll: true });
+  }, [open, settingsOpen]);
+  useEffect(() => {
+    if (open || !restoreFocusRef.current) return;
+    restoreFocusRef.current = false;
+    triggerRef.current?.focus({ preventScroll: true });
+  }, [open]);
   useEffect(() => {
     if (!open) return;
     const drawer = drawerRef.current;
     if (!drawer || drawer.contains(document.activeElement)) return;
     const [first] = focusableElementsIn(drawer);
-    (first ?? drawer).focus();
+    (first ?? drawer).focus({ preventScroll: true });
   }, [open]);
+  useEffect(() => {
+    if (!open) return;
+    // The nav-level handler covers focus inside the drawer. This fallback keeps
+    // Escape working when focus was lost to the body while the drawer stayed open.
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      const target = event.target;
+      if (target instanceof Node && navRef.current?.contains(target)) return;
+      if (drawerRef.current?.querySelector("details[open]")) return;
+      if (
+        target instanceof Element &&
+        target.closest(
+          '[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"], dialog[open], details[open], [popover]',
+        )
+      ) {
+        return;
+      }
+      const otherDialogOpen = Array.from(
+        document.querySelectorAll<HTMLElement>('[role="dialog"][aria-modal="true"], dialog[open]'),
+      ).some(
+        (element) =>
+          element.id !== DRAWER_ID &&
+          !element.closest(`#${DRAWER_ID}`) &&
+          element.getClientRects().length > 0,
+      );
+      if (otherDialogOpen) return;
+      event.preventDefault();
+      if (settingsOpen && writable) {
+        restoreSettingsFocusRef.current = true;
+        setSettingsOpen(false);
+      } else {
+        restoreFocusRef.current = true;
+        setOpen(false);
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [open, settingsOpen, writable]);
 
   const collectionItems = writable
     ? (collectionEntry === "profiles"
@@ -147,11 +201,6 @@ export function MobileNav({
       ? active(path, SOURCES.href)
       : path === "/live/settings" && resolvedSection === href.split("section=")[1];
 
-  const close = (returnFocus: boolean) => {
-    setOpen(false);
-    if (returnFocus) triggerRef.current?.focus();
-  };
-
   return (
     <nav
       className="mobile-nav"
@@ -159,9 +208,12 @@ export function MobileNav({
       ref={navRef}
       onKeyDown={(event) => {
         if (event.key === "Escape" && open) {
+          // Let the workspace disclosure inside the drawer consume its own Escape first.
+          if (drawerRef.current?.querySelector("details[open]")) return;
+          event.preventDefault();
           event.stopPropagation();
           if (settingsOpen && writable) {
-            setSettingsOpen(false);
+            closeSettings();
           } else {
             close(true);
           }
@@ -242,7 +294,7 @@ export function MobileNav({
                     type="button"
                     ref={backRef}
                     className="mobile-nav-back"
-                    onClick={() => setSettingsOpen(false)}
+                    onClick={closeSettings}
                   >
                     <svg
                       viewBox="0 0 24 24"

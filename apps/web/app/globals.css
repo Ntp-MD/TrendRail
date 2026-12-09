@@ -2113,10 +2113,180 @@
       min-height: 44px;
     }
 
-    .bento-cal-day.has-data {
-      min-width: 40px;
-      min-height: 40px;
+    .bento-pill-tabs {
+      gap: 8px;
+    }
+
+    .bento-pill-tab,
+    .bento-tile-link {
+      min-width: 44px;
+    }
+
+    .bento-kw-col {
+      min-width: 44px;
+      min-height: 44px;
+    }
+
+    .bento-calendar-grid {
+      grid-template-columns: repeat(7, minmax(44px, 1fr));
+      gap: 4px;
+      min-width: 0;
+      padding-block: 6px;
+      overflow-x: auto;
+      overscroll-behavior-inline: contain;
+      scrollbar-color: var(--bento-muted) var(--bento-subtle);
+      scrollbar-width: auto;
+    }
+
+    .bento-calendar-grid::-webkit-scrollbar {
+      height: 8px;
+    }
+
+    .bento-calendar-grid::-webkit-scrollbar-track {
+      background: var(--bento-subtle);
+      border-radius: var(--radius-pill);
+    }
+
+    .bento-calendar-grid::-webkit-scrollbar-thumb {
+      background: var(--bento-muted);
+      border-radius: var(--radius-pill);
+    }
+
+    .bento-cal-day {
+      width: 100%;
+      min-width: 44px;
+      min-height: 44px;
       max-width: 44px;
+    }
+
+    .bento-cal-day.has-data {
+      min-width: 44px;
+      min-height: 44px;
+      max-width: 44px;
+    }
+
+    .bento-task-check,
+    .bento-task-check-fallback {
+      position: relative;
+    }
+
+    .bento-task-check-fallback {
+      min-width: 44px;
+      min-height: 44px;
+      border: 0;
+      background: transparent;
+      font-size: 0;
+    }
+
+    .bento-task-check-fallback > svg {
+      display: none;
+    }
+
+    .bento-task-check::before,
+    .bento-task-check-fallback::before {
+      content: "";
+      position: absolute;
+      inset-block-start: 0;
+      inset-inline-start: 0;
+      width: 16px;
+      height: 16px;
+      border: 1px solid color-mix(in srgb, currentColor 55%, transparent);
+      border-radius: 4px;
+      background: transparent;
+      pointer-events: none;
+    }
+
+    .bento-task-check::after {
+      display: none;
+    }
+
+    .bento-task-check-fallback[aria-pressed="true"] {
+      border-color: transparent;
+      background: transparent;
+    }
+
+    .bento-task-check[data-checked]::before,
+    .bento-task-check-fallback[aria-pressed="true"]::before {
+      border-color: var(--bento-orange);
+      background: var(--bento-orange);
+    }
+
+    .bento-task-check-fallback::after {
+      content: "";
+      position: absolute;
+      inset-block-start: 6px;
+      inset-inline-start: 4px;
+      width: 7px;
+      height: 4px;
+      border-block-end: 2px solid var(--bento-orange-fg);
+      border-inline-start: 2px solid var(--bento-orange-fg);
+      opacity: 0;
+      transform: rotate(-45deg);
+    }
+
+    .bento-task-check-fallback[aria-pressed="true"]::after {
+      opacity: 1;
+    }
+
+    .bento-task-check [data-slot="checkbox-indicator"] {
+      position: absolute;
+      inset-block-start: 0;
+      inset-inline-start: 0;
+      width: 16px;
+      height: 16px;
+    }
+
+    /*
+     * Reserve the whole 44px target in the row itself. The priority dot sits at
+     * the end of that reserved column, so the copy column stays 8px clear of
+     * the checkbox target without child margins.
+     */
+    .bento-task-row {
+      display: grid;
+      grid-template-columns: 44px minmax(0, 1fr) auto;
+      align-items: start;
+    }
+
+    .bento-task-row > .bento-task-check,
+    .bento-task-row > .bento-task-check-fallback,
+    .bento-task-row > .bento-dot {
+      grid-column: 1;
+      grid-row: 1;
+    }
+
+    .bento-task-row > .bento-dot {
+      justify-self: end;
+      pointer-events: none;
+    }
+
+    .bento-task-row > .bento-task-copy {
+      grid-column: 2;
+      grid-row: 1;
+    }
+
+    .bento-task-row > .bento-inverted-icon-btn {
+      grid-column: 3;
+      grid-row: 1;
+      justify-self: end;
+    }
+
+    .bento-task-source {
+      display: block;
+      width: fit-content;
+      max-width: 100%;
+      min-width: 44px;
+      min-height: 44px;
+      line-height: 44px;
+    }
+
+    .bento-news-link {
+      min-height: 44px;
+      padding-block: 12px;
+    }
+
+    .bento-world-link {
+      min-height: 44px;
+      align-items: center;
     }
   }
 
@@ -2220,5 +2390,32 @@
 
   .lead-msg-pending {
     animation: none;
+  }
+}
+
+/*
+ * The shared checkbox primitive uses utility-layer surface classes that are
+ * intentionally overridden here at touch widths: the task toggle needs a
+ * 44px box, while its visual square stays 16px (see .bento-task-check::before).
+ */
+@layer utilities {
+  @media (max-width: 1023px) {
+    .bento-task-check {
+      width: 44px;
+      height: 44px;
+      border: 0;
+      background: transparent;
+    }
+
+    .dark .bento-task-check,
+    [data-theme="dark"] .bento-task-check {
+      background: transparent;
+    }
+
+    .bento-task-check[data-checked],
+    .dark .bento-task-check[data-checked],
+    [data-theme="dark"] .bento-task-check[data-checked] {
+      background: transparent;
+    }
   }
 }

@@ -105,7 +105,7 @@ function BentoTaskCheckbox({
         checked={checked}
         disabled={disabled}
         aria-label={label}
-        className="mt-0.5 border-current/40 data-checked:border-[var(--bento-orange)] data-checked:bg-[var(--bento-orange)] data-checked:text-white"
+        className="bento-task-check mt-0.5 border-current/40 data-checked:border-[var(--bento-orange)] data-checked:bg-[var(--bento-orange)] data-checked:text-white"
         onCheckedChange={(next) => onToggle(Boolean(next))}
       />
     );
