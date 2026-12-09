@@ -48,6 +48,13 @@ export type PlatformToolContext = {
   accountId: string;
   role: "owner" | "admin" | "editor" | "viewer" | "custom";
   lang: "th" | "en";
+  /**
+   * Server-verified chat surface. Only "lead" and "widget" may propose,
+   * cancel, or confirm model-proposed writes in the Jarvis loop; any other
+   * or missing surface fails closed there. Direct low-level tool calls do
+   * not consult this field.
+   */
+  surface?: "lead" | "widget";
   signal?: AbortSignal;
   turnEvidenceUrls?: readonly string[];
   turnEvidenceNumbers?: readonly number[];
@@ -150,6 +157,19 @@ export function registerPlatformTool(def: PlatformToolDefinition): void {
 /** Return all registered platform tools in registration order. */
 export function getPlatformTools(): PlatformToolDefinition[] {
   return [...REGISTRY.values()];
+}
+
+/**
+ * Resolve a tool definition by name using the same lookup order as
+ * executePlatformTool (custom registry first, then the built-in registry).
+ * Callers deciding write gating must use this registry metadata
+ * (`requiresWrite`), never an inferred tool-name or persistence list.
+ */
+export function getPlatformToolDefinition(
+  name: string,
+  customRegistry?: Map<string, PlatformToolDefinition>,
+): PlatformToolDefinition | undefined {
+  return customRegistry?.get(name) ?? REGISTRY.get(name);
 }
 
 /** Build the tool prompt catalog shown to Jarvis based on the caller's write capability. */

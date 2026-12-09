@@ -6,12 +6,35 @@ import type {
   ServerLlmChatMessage,
   ServerLlmErrorCode,
 } from "@/lib/ai/adapters/server";
+import { assertNoSecretsInPayload } from "@/lib/ai/contracts";
+import { parseRailWriteEnvelope } from "@/lib/lead/contracts";
 import type { RailPlatformToolRun } from "@/lib/rail/contracts";
 import {
   executePlatformTool,
+  getPlatformToolDefinition,
   type PlatformToolContext,
   type PlatformToolDefinition,
 } from "@/lib/rail/platform-tools";
+import {
+  cancelPendingWrite,
+  cloneJsonValue,
+  createPendingWrite,
+  formatEnvelopeReleased,
+  formatWriteCancelled,
+  formatWriteConfirmationPreview,
+  formatWriteConfirmationRefusal,
+  formatWriteRefusal,
+  hasCompleteWriteBinding,
+  isWritableWriteRole,
+  MAX_CONFIRMATION_PREVIEW_CHARS,
+  MAX_PROPOSED_WRITE_CHARS,
+  type PendingWrite,
+  parseWriteConfirmationCommand,
+  proposedWriteSize,
+  stableJson,
+  takePendingWrite,
+  type WriteRefusalReason,
+} from "@/lib/rail/write-confirmation";
 
 export type ParsedToolCall = {
   tool: string;
@@ -37,6 +60,9 @@ export type JarvisTurnResult =
 
 const TOOL_TAG_RE = /<raily-tool>([\s\S]*?)<\/raily-tool>/gi;
 const WRITE_TAG_RE = /<raily-write>([\s\S]*?)<\/raily-write>/i;
+// Legacy prompt hint only: after a round executes, the TOOL_RESULTS prompt
+// notes recorded persistence. Write gating never uses this list; it uses the
+// registry `requiresWrite` metadata via getPlatformToolDefinition.
 const PERSISTENCE_TOOLS = new Set([
   "publish_dashboard_brief",
   "create_todo",
@@ -89,6 +115,20 @@ function extractWriteEnvelope(text: string): string | null {
   return match?.[1]?.trim() || null;
 }
 
+/**
+ * Validate a legacy envelope with the existing strict parser and return the
+ * exact material to preview. parseRailWriteEnvelope returns the payload
+ * object unmutated, so the preview shows the proposed data exactly; Lead
+ * re-parses on release.
+ */
+function parseWriteEnvelopePreview(
+  raw: string,
+): { actionLabel: string; payload: Record<string, unknown> } | null {
+  const parsed = parseRailWriteEnvelope(raw);
+  if (!parsed.ok) return null;
+  return { actionLabel: parsed.envelope.action, payload: parsed.envelope.payload };
+}
+
 /** Deterministic, language-matched summary when the wall-clock budget leaves no Round 2. */
 function summarizeCompletedToolRuns(
   toolRuns: RailPlatformToolRun[],
@@ -115,6 +155,20 @@ function summarizeCompletedToolRuns(
  * Multi-step Jarvis tool loop over the provider-agnostic streaming LLM adapter.
  * Every tool-enabled round buffers its response so raw <raily-tool> tags never
  * reach the UI, and duplicate calls are never executed twice.
+ *
+ * Model-proposed writes never execute in the proposing turn: platform tools
+ * whose registry definition sets `requiresWrite: true` and legacy
+ * <raily-write> envelopes become scoped pending entries (see
+ * write-confirmation.ts) and the turn returns a deterministic preview with an
+ * opaque token. A later turn whose trusted current user text is exactly
+ * `confirm <token>` / `ยืนยัน <token>` executes the stored tool call (or, for
+ * envelopes, releases the original envelope through `rawWriteEnvelope` for
+ * Lead to execute); `cancel <token>` / `ยกเลิก <token>` discards it. Only an
+ * allowed surface ("lead"/"widget"; envelopes Lead-only) with a complete
+ * verified binding and an owner/admin/editor role may propose, cancel, or
+ * confirm. Unknown tool names never reach the executor. Read-only tools and
+ * ordinary text keep the previous autonomous multi-step behavior. Direct
+ * low-level `executePlatformTool` calls are unchanged and are not gated here.
  */
 export async function runJarvisTurn(input: {
   callModelStream: typeof callServerLlmStream;
@@ -122,6 +176,17 @@ export async function runJarvisTurn(input: {
   customRegistry?: Map<string, PlatformToolDefinition>;
   messages: ServerLlmChatMessage[];
   toolContext: PlatformToolContext;
+  /**
+   * Internal handler interface: the literal current user message from the
+   * server-verified request for THIS turn. Handlers must pass it explicitly;
+   * the loop never derives confirmation or trusted evidence from `messages`
+   * (history, injected Brain/workspace data, recap, or model text can all
+   * appear there). When omitted or blank, confirmation commands are ignored
+   * and model-proposed writes fail closed; read-only flow is unchanged.
+   * Handlers must also set `toolContext.surface` ("lead" or "widget") with a
+   * complete verified binding and a writable role (owner/admin/editor).
+   */
+  trustedCurrentUserText?: string;
   enableTools: boolean;
   maxRounds?: number;
   temperature?: number;
@@ -142,22 +207,150 @@ export async function runJarvisTurn(input: {
   const seenCalls = new Set<string>();
   const deadline = Date.now() + (input.totalBudgetMs ?? 44_000);
   let messages = input.messages;
-  let rawWriteEnvelope: string | null = null;
   let usage: SenseNovaUsage | null = null;
+  const binding = {
+    workspaceId: input.toolContext.workspaceId?.trim() ?? "",
+    accountId: input.toolContext.accountId?.trim() ?? "",
+    ownerId: input.toolContext.ownerId?.trim() ?? "",
+    surface: input.toolContext.surface?.trim() ?? "",
+  };
+  // Propose/cancel/confirm authority, checked before any pending entry is
+  // taken or executed: complete verified binding on an allowed surface
+  // ("lead"/"widget") plus a writable owner/admin/editor role.
+  const bindingComplete = hasCompleteWriteBinding(binding);
+  const writableRole = isWritableWriteRole(input.toolContext.role);
+  const trustedText =
+    typeof input.trustedCurrentUserText === "string" ? input.trustedCurrentUserText : null;
+  const trustedUsable = trustedText !== null && trustedText.trim().length > 0;
+  const lang = input.toolContext.lang;
+
+  // Exact confirmation grammar, read only from the trusted current user text.
+  // Scoring/history/model text in `messages` can never confirm or cancel.
+  const command = trustedUsable ? parseWriteConfirmationCommand(trustedText) : null;
+  if (command) {
+    if (!bindingComplete || !writableRole) {
+      const text = formatWriteConfirmationRefusal(lang);
+      if (input.enableTools && text) input.onDelta?.(text);
+      return {
+        ok: true,
+        text,
+        toolRuns: [],
+        dashboardEffects: [],
+        rawWriteEnvelope: null,
+      };
+    }
+    if (command.action === "cancel") {
+      const cancelled = cancelPendingWrite(command.token, binding);
+      const text = cancelled ? formatWriteCancelled(lang) : formatWriteConfirmationRefusal(lang);
+      if (input.enableTools && text) input.onDelta?.(text);
+      return {
+        ok: true,
+        text,
+        toolRuns: [],
+        dashboardEffects: [],
+        rawWriteEnvelope: null,
+      };
+    }
+    // Consumed inside takePendingWrite before any await below (single-use).
+    const taken = takePendingWrite(command.token, binding);
+    if (!taken.ok) {
+      const text = formatWriteConfirmationRefusal(lang);
+      if (input.enableTools && text) input.onDelta?.(text);
+      return {
+        ok: true,
+        text,
+        toolRuns: [],
+        dashboardEffects: [],
+        rawWriteEnvelope: null,
+      };
+    }
+    const pending = taken.pending;
+    // Binding/role were checked before taking; the entry is already consumed
+    // (single-use), so any failure below simply refuses without effects.
+    if (pending.kind === "envelope") {
+      if (
+        binding.surface !== "lead" ||
+        !assertNoSecretsInPayload(pending.envelopeRaw).ok ||
+        pending.envelopeRaw.length > MAX_PROPOSED_WRITE_CHARS ||
+        !parseWriteEnvelopePreview(pending.envelopeRaw)
+      ) {
+        const text = formatWriteRefusal(lang, "rejected");
+        if (input.enableTools && text) input.onDelta?.(text);
+        return {
+          ok: true,
+          text,
+          toolRuns: [],
+          dashboardEffects: [],
+          rawWriteEnvelope: null,
+        };
+      }
+      // Release only: Lead executes the envelope in this same turn through its
+      // existing handler path. Dashboard forms submit independently.
+      const text = formatEnvelopeReleased(lang, pending.actionLabel);
+      if (input.enableTools && text) input.onDelta?.(text);
+      return {
+        ok: true,
+        text,
+        toolRuns: [],
+        dashboardEffects: [],
+        rawWriteEnvelope: pending.envelopeRaw,
+      };
+    }
+    const confirmedDef = getPlatformToolDefinition(pending.tool, input.customRegistry);
+    if (confirmedDef?.requiresWrite !== true || !assertNoSecretsInPayload(pending.args).ok) {
+      const text = formatWriteRefusal(lang, "rejected");
+      if (input.enableTools && text) input.onDelta?.(text);
+      return {
+        ok: true,
+        text,
+        toolRuns: [],
+        dashboardEffects: [],
+        rawWriteEnvelope: null,
+      };
+    }
+    input.onToolStart?.(pending.tool);
+    const out = await execTool(
+      pending.tool,
+      cloneJsonValue(pending.args),
+      {
+        ...input.toolContext,
+        turnEvidenceUrls: [...pending.evidenceUrls],
+        turnEvidenceNumbers: [...pending.evidenceNumbers],
+      },
+      input.customRegistry,
+    );
+    toolRuns.push(out.run);
+    if (out.run.dashboardEffect !== "none") effectsSet.add(out.run.dashboardEffect);
+    input.onToolRun?.(out.run);
+    const summary = lang === "en" ? out.run.summaryEn : out.run.summaryTh;
+    const text = summary?.trim() ? summary : formatWriteRefusal(lang, "rejected");
+    if (input.enableTools && text) input.onDelta?.(text);
+    return {
+      ok: true,
+      text,
+      toolRuns,
+      dashboardEffects: [...effectsSet],
+      rawWriteEnvelope: null,
+    };
+  }
+
   const evidenceUrls: Set<string> = new Set();
   const evidenceNumbers: Set<number> = new Set();
   let evidenceVisitedNodes = 0;
   const collectEvidenceFromText: EvidenceTextCollector = (text) => {
     if (typeof text !== "string" || !text) return;
     for (const match of text.matchAll(/https?:\/\/[^\s"'<>]+/gi)) {
+      if (evidenceUrls.size >= 100) break;
       const url = match[0].replace(/[.,;:!?]+$/, "");
       if (url) evidenceUrls.add(url);
     }
     for (const match of text.matchAll(/(?:฿|\$|THB)\s*(\d[\d,]*(?:\.\d+)?)/gi)) {
+      if (evidenceNumbers.size >= 100) break;
       const amount = Number((match[1] ?? "").replace(/,/g, ""));
       if (Number.isFinite(amount)) evidenceNumbers.add(amount);
     }
     for (const match of text.matchAll(/(\d[\d,]*(?:\.\d+)?)\s*(?:บาท|THB)/gi)) {
+      if (evidenceNumbers.size >= 100) break;
       const amount = Number((match[1] ?? "").replace(/,/g, ""));
       if (Number.isFinite(amount)) evidenceNumbers.add(amount);
     }
@@ -187,9 +380,10 @@ export async function runJarvisTurn(input: {
       }
     }
   };
-  for (const message of input.messages) {
-    if (message.role === "user") collectEvidenceFromText(message.content);
-  }
+  // Trusted evidence seeds only from the literal current user turn supplied
+  // by the handler. Prompt messages are never scanned: injected Brain,
+  // workspace data, client history, and the recap must not ground a write.
+  if (trustedUsable) collectEvidenceFromText((trustedText ?? "").slice(0, 20_000));
 
   for (let round = 1; round <= maxRounds; round += 1) {
     let remaining = deadline - Date.now();
@@ -201,7 +395,7 @@ export async function runJarvisTurn(input: {
         text: summary,
         toolRuns,
         dashboardEffects: [...effectsSet],
-        rawWriteEnvelope,
+        rawWriteEnvelope: null,
         usage: usage ?? undefined,
       };
     }
@@ -229,7 +423,6 @@ export async function runJarvisTurn(input: {
     }
 
     usage = response.usage ?? usage;
-    rawWriteEnvelope = extractWriteEnvelope(response.text) ?? rawWriteEnvelope;
 
     const parsedCalls = input.enableTools ? parseJarvisToolCalls(response.text) : [];
     const freshCalls: ParsedToolCall[] = [];
@@ -242,22 +435,23 @@ export async function runJarvisTurn(input: {
     const remainingRuns = Math.max(0, maxToolRuns - toolRuns.length);
     const callsToRun = freshCalls.slice(0, remainingRuns);
     const cleanText = stripJarvisToolTags(response.text);
+    const envelopeThisRound = extractWriteEnvelope(response.text);
 
-    if (!callsToRun.length) {
-      const text = cleanText || summarizeCompletedToolRuns(toolRuns, input.toolContext.lang);
-      if (input.enableTools && text) input.onDelta?.(text);
-      return {
-        ok: true,
-        text,
-        toolRuns,
-        dashboardEffects: [...effectsSet],
-        rawWriteEnvelope,
-        usage: usage ?? undefined,
-      };
-    }
+    // Partition by actual registry metadata via getPlatformToolDefinition
+    // (custom registry first, then built-in). Only a registered read-only
+    // definition may run immediately; registered writes are gated below and
+    // unknown names never reach the executor.
+    const pairedCalls = callsToRun.map((call) => ({
+      call,
+      def: getPlatformToolDefinition(call.tool, input.customRegistry),
+    }));
+    const readPairs = pairedCalls.filter((pair) => pair.def?.requiresWrite === false);
+    const writePairs = pairedCalls.filter((pair) => pair.def?.requiresWrite === true);
+    const unknownPairs = pairedCalls.filter((pair) => !pair.def);
 
     const outputs = await Promise.all(
-      callsToRun.map(async (call) => {
+      readPairs.map(async (pair) => {
+        const call = pair.call;
         input.onToolStart?.(call.tool);
         const out = await execTool(
           call.tool,
@@ -272,13 +466,132 @@ export async function runJarvisTurn(input: {
         toolRuns.push(out.run);
         if (out.run.dashboardEffect !== "none") effectsSet.add(out.run.dashboardEffect);
         input.onToolRun?.(out.run);
-        return { tool: call.tool, ok: out.run.ok, result: out.llmPayload };
+        return {
+          tool: call.tool,
+          ok: out.run.ok,
+          result: out.llmPayload,
+          requiresWrite: pair.def?.requiresWrite === true,
+        };
       }),
     );
 
+    // Only safe successful read-tool output joins the trusted evidence that a
+    // pending write may carry forward. Writes never execute in this turn.
     evidenceVisitedNodes = 0;
     for (const output of outputs) {
-      collectEvidenceFromPayload(output.result);
+      if (output.ok && !output.requiresWrite) collectEvidenceFromPayload(output.result);
+    }
+
+    if (writePairs.length || unknownPairs.length || envelopeThisRound) {
+      const pendings: PendingWrite[] = [];
+      let refusalReason: WriteRefusalReason | null = null;
+      const canPropose = trustedUsable && bindingComplete && writableRole;
+      const evidenceUrlsSnapshot = [...evidenceUrls].slice(0, 50);
+      const evidenceNumbersSnapshot = [...evidenceNumbers].slice(0, 50);
+      // Bound the whole preview text for this turn (plus header/footer slack);
+      // material beyond the bound is refused, never truncated or hidden.
+      let previewUsed = 400;
+      for (const pair of writePairs) {
+        const call = pair.call;
+        if (!canPropose) {
+          refusalReason ??= "unavailable";
+          continue;
+        }
+        if (!assertNoSecretsInPayload(call.args).ok) {
+          refusalReason ??= "rejected";
+          continue;
+        }
+        const argsSize = proposedWriteSize(call.args);
+        if (argsSize > MAX_PROPOSED_WRITE_CHARS) {
+          refusalReason ??= "oversized";
+          continue;
+        }
+        if (previewUsed + argsSize + 160 > MAX_CONFIRMATION_PREVIEW_CHARS) {
+          refusalReason ??= "oversized";
+          continue;
+        }
+        previewUsed += argsSize + 160;
+        const pending = createPendingWrite({
+          kind: "tool",
+          tool: call.tool,
+          args: call.args,
+          titleTh: pair.def?.titleTh ?? call.tool,
+          titleEn: pair.def?.titleEn ?? call.tool,
+          binding,
+          lang,
+          evidenceUrls: evidenceUrlsSnapshot,
+          evidenceNumbers: evidenceNumbersSnapshot,
+        });
+        if (!pending) {
+          refusalReason ??= "unavailable";
+        } else {
+          pendings.push(pending);
+        }
+      }
+      if (envelopeThisRound) {
+        // Legacy envelopes may preview and release only on Lead.
+        if (!canPropose || binding.surface !== "lead") {
+          refusalReason ??= "unavailable";
+        } else if (!assertNoSecretsInPayload(envelopeThisRound).ok) {
+          refusalReason ??= "rejected";
+        } else if (envelopeThisRound.length > MAX_PROPOSED_WRITE_CHARS) {
+          refusalReason ??= "oversized";
+        } else {
+          const envelopePreview = parseWriteEnvelopePreview(envelopeThisRound);
+          if (!envelopePreview || !assertNoSecretsInPayload(envelopePreview.payload).ok) {
+            refusalReason ??= "rejected";
+          } else if (
+            proposedWriteSize(envelopePreview.payload) > MAX_PROPOSED_WRITE_CHARS ||
+            previewUsed + proposedWriteSize(envelopePreview.payload) + 160 >
+              MAX_CONFIRMATION_PREVIEW_CHARS
+          ) {
+            refusalReason ??= "oversized";
+          } else {
+            previewUsed += proposedWriteSize(envelopePreview.payload) + 160;
+            const pending = createPendingWrite({
+              kind: "envelope",
+              actionLabel: envelopePreview.actionLabel,
+              payloadJson: stableJson(envelopePreview.payload),
+              envelopeRaw: envelopeThisRound,
+              binding,
+              lang,
+              evidenceUrls: evidenceUrlsSnapshot,
+              evidenceNumbers: evidenceNumbersSnapshot,
+            });
+            if (!pending) {
+              refusalReason ??= "unavailable";
+            } else {
+              pendings.push(pending);
+            }
+          }
+        }
+      }
+      if (unknownPairs.length) refusalReason ??= "rejected";
+      const text = pendings.length
+        ? formatWriteConfirmationPreview(pendings, lang, refusalReason)
+        : formatWriteRefusal(lang, refusalReason ?? "unavailable");
+      if (input.enableTools && text) input.onDelta?.(text);
+      return {
+        ok: true,
+        text,
+        toolRuns,
+        dashboardEffects: [...effectsSet],
+        rawWriteEnvelope: null,
+        usage: usage ?? undefined,
+      };
+    }
+
+    if (!callsToRun.length) {
+      const text = cleanText || summarizeCompletedToolRuns(toolRuns, input.toolContext.lang);
+      if (input.enableTools && text) input.onDelta?.(text);
+      return {
+        ok: true,
+        text,
+        toolRuns,
+        dashboardEffects: [...effectsSet],
+        rawWriteEnvelope: null,
+        usage: usage ?? undefined,
+      };
     }
 
     remaining = deadline - Date.now();
@@ -290,7 +603,7 @@ export async function runJarvisTurn(input: {
         text: summary,
         toolRuns,
         dashboardEffects: [...effectsSet],
-        rawWriteEnvelope,
+        rawWriteEnvelope: null,
         usage: usage ?? undefined,
       };
     }
@@ -303,7 +616,7 @@ export async function runJarvisTurn(input: {
         text,
         toolRuns,
         dashboardEffects: [...effectsSet],
-        rawWriteEnvelope,
+        rawWriteEnvelope: null,
         usage: usage ?? undefined,
       };
     }
@@ -328,7 +641,7 @@ export async function runJarvisTurn(input: {
     text,
     toolRuns,
     dashboardEffects: [...effectsSet],
-    rawWriteEnvelope,
+    rawWriteEnvelope: null,
     usage: usage ?? undefined,
   };
 }
