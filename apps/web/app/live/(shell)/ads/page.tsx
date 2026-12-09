@@ -16,18 +16,27 @@ export default async function AdsPage() {
   ]);
   const total = fb.total + tt.total;
   const ads = [...fb.items, ...tt.items];
+  const now = Date.now();
   const saved = ads
     .map((item) => Date.parse(item.created_at || ""))
-    .filter((value) => Number.isFinite(value));
-  const latest = saved.length ? Math.max(...saved) : 0;
-  const ageHours = latest ? Math.max(0, Math.round((Date.now() - latest) / 3_600_000)) : null;
+    .filter((value) => Number.isFinite(value) && value <= now);
+  const latest = saved.length ? Math.max(...saved) : null;
+  const elapsedMs = latest === null ? null : now - latest;
   const ageLabel =
-    ageHours === null
+    elapsedMs === null
       ? tr(lang, "ไม่มีข้อมูลเวลา")
-      : ageHours < 24
-        ? trTemplate(lang, "{hours} ชม.ก่อน", { hours: String(ageHours) })
-        : trTemplate(lang, "{days} วันก่อน", { days: String(Math.round(ageHours / 24)) });
-  const stale = ageHours !== null && ageHours > 48;
+      : elapsedMs < 3_600_000
+        ? trTemplate(lang, "{minutes} นาทีที่แล้ว", {
+            minutes: String(Math.floor(elapsedMs / 60_000)),
+          })
+        : elapsedMs < 86_400_000
+          ? trTemplate(lang, "{hours} ชม.ก่อน", {
+              hours: String(Math.floor(elapsedMs / 3_600_000)),
+            })
+          : trTemplate(lang, "{days} วันก่อน", {
+              days: String(Math.floor(elapsedMs / 86_400_000)),
+            });
+  const stale = elapsedMs !== null && elapsedMs > 172_800_000;
 
   return (
     <section className="page active" id="page-ads">

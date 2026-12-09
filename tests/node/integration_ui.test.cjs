@@ -93,6 +93,99 @@ function agoIso(elapsedMs) {
   return new Date(FIXED_NOW - elapsedMs).toISOString();
 }
 
+const ADS_PAGE = path.resolve(WEB, "app/live/(shell)/ads/page.tsx");
+const adsState = { lang: "th", fb: [], tt: [], calls: [] };
+function AdsLink({ href, children, className }) {
+  return React.createElement("a", { href, className }, children);
+}
+const { default: AdsPage } = load(ADS_PAGE, {
+  "next/link": Object.assign(AdsLink, { default: AdsLink }),
+  "@/components/i18n/language-provider": {
+    useT: () => (thai) => tr(adsState.lang, thai),
+    T: ({ th }) => React.createElement(React.Fragment, null, tr(adsState.lang, th)),
+  },
+  "@/lib/i18n-server": { getLang: async () => adsState.lang },
+  "@/lib/data/items-query": {
+    queryItems: async ({ source, pageSize }) => {
+      adsState.calls.push([source, pageSize]);
+      const items = source === "fbads" ? adsState.fb : adsState.tt;
+      return { items, total: items.length, page: 1, pages: 1 };
+    },
+  },
+  // ItemRows only needs the pure band/label helpers; "@/lib/data/live" also pulls
+  // the Supabase server boundary, which the offline loader must not touch.
+  "@/lib/data/live": {
+    scoreBand: () => ({ label: "ปกติ", cls: "steady" }),
+    sourceLabel: (source) => source,
+  },
+});
+
+function adItem(createdAt) {
+  return {
+    id: `ad-${createdAt}`,
+    keyword: "keyword",
+    source: "fbads",
+    url: "https://example.com/ad",
+    canonical_url: "https://example.com/ad",
+    title: "Saved ad",
+    author: "Advertiser",
+    channel_url: "",
+    score: 0,
+    metric: "none",
+    views: 0,
+    published: "2026-06-01",
+    created_at: createdAt,
+    updated_at: createdAt,
+  };
+}
+
+async function renderAds({ lang, fb = [], tt = [] }) {
+  adsState.lang = lang;
+  adsState.fb = fb;
+  adsState.tt = tt;
+  adsState.calls.length = 0;
+  const realNow = Date.now;
+  Date.now = () => FIXED_NOW;
+  try {
+    // SSR separates adjacent text nodes with comments; drop them for text checks.
+    return renderToStaticMarkup(await AdsPage()).replaceAll("<!-- -->", "");
+  } finally {
+    Date.now = realNow;
+  }
+}
+
+const ADS_COPY = {
+  th: {
+    prefix: "บันทึกล่าสุดในรายการที่แสดง",
+    none: "ไม่มีข้อมูลเวลา",
+    stale: "ข้อมูลโฆษณาอาจเก่า",
+    neutral: "โฆษณาเก็บแบบค้นหาด้วยตนเอง",
+    empty: "ยังไม่มีโฆษณาที่เก็บไว้",
+  },
+  en: {
+    prefix: "Last saved in this list",
+    none: "No timestamp",
+    stale: "Ads data may be stale",
+    neutral: "Collected via manual search",
+    empty: "No saved ads yet",
+  },
+};
+
+function assertAdsNote(html, lang, ageLabel, stale) {
+  const copy = ADS_COPY[lang];
+  assert.ok(
+    html.includes(`${copy.prefix} ${ageLabel}`),
+    `${lang} note shows "${ageLabel}": ${html}`,
+  );
+  if (stale) {
+    assert.ok(html.includes(copy.stale), `${lang} shows the stale note: ${html}`);
+    assert.ok(!html.includes(copy.neutral), `${lang} drops the neutral note when stale`);
+  } else {
+    assert.ok(html.includes(copy.neutral), `${lang} shows the neutral note: ${html}`);
+    assert.ok(!html.includes(copy.stale), `${lang} is not stale`);
+  }
+}
+
 const HELP_API = {
   mode: "api",
   providerUrl: "https://bsky.app/",
@@ -298,5 +391,118 @@ test("source-collection-time floors elapsed units with a fixed clock in Thai and
         `${lang} shows "${expected}" inside the time element for at=${at}: ${html}`,
       );
     }
+  }
+});
+
+test("ads page uses the latest valid saved time and ignores future timestamps", async () => {
+  const fb = [
+    adItem(new Date(FIXED_NOW + 3_600_000).toISOString()),
+    adItem(agoIso(3 * 86_400_000)),
+    adItem(agoIso(10 * 60_000)),
+  ];
+  const tt = [adItem(agoIso(2 * 3_600_000))];
+  for (const [lang, label] of [
+    ["th", "10 นาทีที่แล้ว"],
+    ["en", "10 min ago"],
+  ]) {
+    const html = await renderAds({ lang, fb, tt });
+    assertAdsNote(html, lang, label, false);
+  }
+  assert.deepEqual(adsState.calls, [
+    ["fbads", 100],
+    ["ttads", 100],
+  ]);
+});
+
+test("ads page picks the most recent valid timestamp across both sources", async () => {
+  const fb = [adItem(agoIso(5 * 86_400_000)), adItem(agoIso(2 * 3_600_000))];
+  const tt = [adItem(agoIso(26 * 3_600_000)), adItem(agoIso(9 * 3_600_000))];
+  for (const [lang, label] of [
+    ["th", "2 ชม.ก่อน"],
+    ["en", "2 h ago"],
+  ]) {
+    assertAdsNote(await renderAds({ lang, fb, tt }), lang, label, false);
+  }
+});
+
+test("ads page falls back to no timestamp when every saved time is invalid or future", async () => {
+  const fb = [adItem(""), adItem("not-a-date")];
+  const tt = [adItem(new Date(FIXED_NOW + 60_000).toISOString())];
+  for (const lang of ["th", "en"]) {
+    const html = await renderAds({ lang, fb, tt });
+    assertAdsNote(html, lang, ADS_COPY[lang].none, false);
+  }
+});
+
+test("ads page treats exact now and the Unix epoch as valid saved times", async () => {
+  const epochDays = Math.floor(FIXED_NOW / 86_400_000);
+  for (const [lang, nowLabel, epochLabel] of [
+    ["th", "0 นาทีที่แล้ว", `${epochDays} วันก่อน`],
+    ["en", "0 min ago", `${epochDays} d ago`],
+  ]) {
+    assertAdsNote(
+      await renderAds({ lang, fb: [adItem(new Date(FIXED_NOW).toISOString())] }),
+      lang,
+      nowLabel,
+      false,
+    );
+    const epochHtml = await renderAds({ lang, fb: [adItem(new Date(0).toISOString())] });
+    assertAdsNote(epochHtml, lang, epochLabel, true);
+    assert.ok(!epochHtml.includes(ADS_COPY[lang].none), `${lang} epoch is not missing`);
+  }
+});
+
+test("ads page floors minutes, then hours, then days at the 1h and 24h transitions", async () => {
+  const cases = [
+    [(59 * 60 + 30) * 1_000, "59 นาทีที่แล้ว", "59 min ago"],
+    [3_600_000, "1 ชม.ก่อน", "1 h ago"],
+    [(23 * 60 + 59) * 60_000, "23 ชม.ก่อน", "23 h ago"],
+    [86_400_000, "1 วันก่อน", "1 d ago"],
+  ];
+  for (const [elapsedMs, thai, english] of cases) {
+    for (const [lang, label] of [
+      ["th", thai],
+      ["en", english],
+    ]) {
+      assertAdsNote(
+        await renderAds({ lang, fb: [adItem(agoIso(elapsedMs))] }),
+        lang,
+        label,
+        false,
+      );
+    }
+  }
+});
+
+test("ads page is stale only when the exact age exceeds 48 hours", async () => {
+  for (const [lang, label] of [
+    ["th", "2 วันก่อน"],
+    ["en", "2 d ago"],
+  ]) {
+    assertAdsNote(
+      await renderAds({ lang, fb: [adItem(agoIso(172_800_000))] }),
+      lang,
+      label,
+      false,
+    );
+    assertAdsNote(
+      await renderAds({ lang, fb: [adItem(agoIso(172_800_001))] }),
+      lang,
+      label,
+      true,
+    );
+  }
+});
+
+test("ads page with no saved ads shows the empty state and no age note", async () => {
+  for (const lang of ["th", "en"]) {
+    const html = await renderAds({ lang });
+    const copy = ADS_COPY[lang];
+    assert.ok(html.includes(copy.empty), `${lang} shows the empty copy: ${html}`);
+    assert.ok(!html.includes(copy.prefix), `${lang} shows no last-saved prefix`);
+    assert.ok(!html.includes(copy.none), `${lang} shows no timestamp fallback`);
+    assert.ok(!html.includes(copy.stale), `${lang} shows no stale note`);
+    assert.ok(!html.includes(copy.neutral), `${lang} shows no neutral note`);
+    assert.ok(!html.includes("ad-note"), `${lang} renders no ad note`);
   }
 });
