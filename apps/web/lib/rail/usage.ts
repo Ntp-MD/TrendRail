@@ -44,5 +44,17 @@ export async function recordRailUsageWithClient(
 }
 
 export async function recordRailUsage(event: RailUsageEvent): Promise<void> {
-  await recordRailUsageWithClient(supabaseAdmin(), event);
+  try {
+    await recordRailUsageWithClient(supabaseAdmin(), event);
+  } catch (err) {
+    console.error(
+      JSON.stringify({
+        event: "rail_usage_write_failed",
+        operation: event.operation,
+        workspaceId: event.workspaceId ?? null,
+        accountId: event.accountId ?? null,
+        error: err instanceof Error ? err.message : String(err),
+      }),
+    );
+  }
 }

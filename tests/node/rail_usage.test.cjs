@@ -75,3 +75,72 @@ test("recordRailUsageWithClient validates and persists accounting events", async
     /invalid/i,
   );
 });
+
+test("recordRailUsage resolves and logs structured JSON on failing insert", async () => {
+  const client = {
+    from: () => ({
+      insert: () => Promise.resolve({ error: new Error("db insert failed") }),
+    }),
+  };
+  const { recordRailUsage } = loadTs("lib/rail/usage.ts", {
+    "@/lib/supabase/server": { supabaseAdmin: () => client },
+  });
+  const errors = [];
+  const originalError = console.error;
+  console.error = (...args) => {
+    errors.push(args);
+  };
+  try {
+    await recordRailUsage({
+      workspaceId: "ws-1",
+      accountId: "acct-1",
+      operation: "model",
+      units: 2,
+      latencyMs: 42,
+    });
+  } finally {
+    console.error = originalError;
+  }
+  assert.equal(errors.length, 1);
+  assert.equal(errors[0].length, 1);
+  assert.deepEqual(JSON.parse(errors[0][0]), {
+    event: "rail_usage_write_failed",
+    operation: "model",
+    workspaceId: "ws-1",
+    accountId: "acct-1",
+    error: "rail usage write failed",
+  });
+});
+
+test("recordRailUsage resolves with no error log on successful insert", async () => {
+  const inserted = [];
+  const client = {
+    from: (table) => ({
+      insert: (row) => {
+        inserted.push({ table, row });
+        return Promise.resolve({ error: null });
+      },
+    }),
+  };
+  const { recordRailUsage } = loadTs("lib/rail/usage.ts", {
+    "@/lib/supabase/server": { supabaseAdmin: () => client },
+  });
+  const errors = [];
+  const originalError = console.error;
+  console.error = (...args) => {
+    errors.push(args);
+  };
+  try {
+    await recordRailUsage({
+      workspaceId: "ws-2",
+      accountId: "acct-2",
+      operation: "retrieval",
+      units: 3,
+      latencyMs: 120,
+    });
+  } finally {
+    console.error = originalError;
+  }
+  assert.equal(errors.length, 0);
+  assert.equal(inserted.length, 1);
+});
