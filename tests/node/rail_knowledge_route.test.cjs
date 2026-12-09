@@ -54,8 +54,6 @@ function runtime(overrides = {}) {
       calls.push(name);
       return { ok: true, evidence: [workspaceEvidence] };
     },
-    readMemory: async () => ({ ok: true, evidence: [] }),
-    writeMemory: async () => ({ ok: true, id: "memory-1" }),
     ...overrides,
   };
   return {
@@ -96,25 +94,6 @@ test("viewer scope executes no private tools or reads and reports a denied scope
   assert.deepEqual(result.evidence, []);
   assert.equal(result.scopeDenied, true);
   assert.equal(result.retrievalUnavailable, false);
-});
-
-test("memory is written only for explicit remember requests", async () => {
-  let writes = 0;
-  const { createRailKnowledgeRuntime } = runtime({
-    writeMemory: async () => {
-      writes += 1;
-      return { ok: true, id: "memory-1" };
-    },
-  });
-  const instance = createRailKnowledgeRuntime();
-  await instance.remember({ message: "What is my plan?", scope: memberScope });
-  assert.equal(writes, 0);
-  const result = await instance.remember({
-    message: "Remember that I prefer short answers",
-    scope: memberScope,
-  });
-  assert.equal(writes, 1);
-  assert.deepEqual(result, { ok: true, kind: "preference" });
 });
 
 test("knowledge flag defaults off and supports an owner/admin canary", () => {

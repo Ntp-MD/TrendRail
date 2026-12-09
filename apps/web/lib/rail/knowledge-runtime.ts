@@ -78,27 +78,18 @@ export function createRailKnowledgeRuntime(deps: RuntimeDeps = railKnowledgeRunt
         return {
           evidence: [],
           toolEvents: [],
-          memoryEvidence: [],
           risk: plan.risk,
           retrievalUnavailable: false,
           scopeDenied: true,
         };
       }
-      const [retrieval, memory] = await Promise.all([
-        deps.retrieve({
-          scope: input.scope,
-          message: input.message,
-          lang: input.lang,
-          signal: input.signal,
-          allowWeb: false,
-        }),
-        deps.readMemory({
-          workspaceId: input.scope.workspaceId,
-          accountId: input.scope.accountId ?? "",
-          query: input.message,
-          limit: 5,
-        }),
-      ]);
+      const retrieval = await deps.retrieve({
+        scope: input.scope,
+        message: input.message,
+        lang: input.lang,
+        signal: input.signal,
+        allowWeb: false,
+      });
       const toolEvents: RailToolEvent[] = [];
       const toolEvidence: RailEvidence[] = [];
       const tools = plan.tools.filter(
@@ -134,34 +125,10 @@ export function createRailKnowledgeRuntime(deps: RuntimeDeps = railKnowledgeRunt
       return {
         evidence: uniqueEvidence([...(retrieval.ok ? retrieval.evidence : []), ...toolEvidence]),
         toolEvents,
-        memoryEvidence: memory.ok ? memory.evidence : [],
         risk: plan.risk,
         retrievalUnavailable: !retrieval.ok && retrieval.code === "unavailable",
         scopeDenied: !retrieval.ok && retrieval.code === "scope_denied",
       };
-    },
-    async remember(input: { message: string; scope: RailRetrievalScope }) {
-      if (
-        input.scope.mode !== "member" ||
-        input.scope.role === "viewer" ||
-        !input.scope.workspaceId ||
-        !input.scope.accountId ||
-        !/\b(remember|save|keep in mind)\b|จดจำ|บันทึกว่า|จำไว้/i.test(input.message)
-      ) {
-        return { ok: false as const, code: "not_requested" };
-      }
-      const content = input.message
-        .replace(/^.*?\b(?:remember|save|keep in mind)\b\s*|^.*?(?:จดจำ|บันทึกว่า|จำไว้)\s*/i, "")
-        .replace(/^that\s+/i, "")
-        .trim();
-      const result = await deps.writeMemory({
-        workspaceId: input.scope.workspaceId,
-        accountId: input.scope.accountId,
-        kind: "preference",
-        content,
-        confirmed: true,
-      });
-      return result.ok ? { ok: true as const, kind: "preference" as const } : result;
     },
   };
 }
