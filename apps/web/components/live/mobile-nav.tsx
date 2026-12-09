@@ -220,10 +220,12 @@ export function MobileNav({
           return;
         }
         if (!open || event.key !== "Tab") return;
-        const focusables = [triggerRef.current, ...focusableElementsIn(drawerRef.current)].filter(
-          (element): element is HTMLElement => element !== null,
-        );
-        if (focusables.length === 0) return;
+        const focusables = focusableElementsIn(drawerRef.current);
+        if (focusables.length === 0) {
+          event.preventDefault();
+          drawerRef.current?.focus({ preventScroll: true });
+          return;
+        }
         const first = focusables[0];
         const last = focusables[focusables.length - 1];
         const active = document.activeElement;
@@ -240,6 +242,7 @@ export function MobileNav({
       <button
         type="button"
         ref={triggerRef}
+        tabIndex={open ? -1 : undefined}
         className="icon-btn mobile-menu-trigger"
         aria-expanded={open}
         aria-controls={open ? DRAWER_ID : undefined}
