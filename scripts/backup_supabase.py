@@ -74,6 +74,7 @@ TABLES = (
     "rail_conversations",
     "rail_messages",
     "rail_write_idempotency",
+    "rail_guest_quota",
     "ai_workspace_bucket_usage",
     "daily_monitor_runs",
 )
