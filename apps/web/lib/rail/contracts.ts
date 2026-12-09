@@ -37,6 +37,7 @@ export type RailStatusPhase =
   | "reading_workspace"
   | "read_only_data"
   | "searching_web"
+  | "running_tool"
   | "thinking"
   | "writing"
   | "escalating";

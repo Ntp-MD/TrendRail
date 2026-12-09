@@ -226,6 +226,95 @@ test("Jarvis runs a tool round, feeds results back, and returns a clean answer",
   assert.equal(calls.length, 2);
 });
 
+test("Jarvis fires onToolStart with each tool name before its executeTool and keeps onToolRun", async () => {
+  const events = [];
+  const runs = [];
+  let round = 0;
+  const result = await jarvis.runJarvisTurn({
+    callModelStream: async () => {
+      round += 1;
+      if (round === 1) {
+        return {
+          ok: true,
+          text:
+            'Checking. <raily-tool>{"tool":"search_workspace_items","args":{"query":"sakura"}}</raily-tool> ' +
+            '<raily-tool>{"tool":"create_todo","args":{"title":"Follow up"}}</raily-tool>',
+          model: "mock",
+        };
+      }
+      return { ok: true, text: "Done with both tools", model: "mock" };
+    },
+    executeTool: async (name) => {
+      events.push(`exec:${name}`);
+      return {
+        run: {
+          tool: name,
+          titleTh: `ชื่อ ${name}`,
+          titleEn: `Title ${name}`,
+          ok: true,
+          summaryTh: "เสร็จ",
+          summaryEn: "Done",
+          dashboardEffect: "none",
+        },
+        llmPayload: { ok: true, tool: name },
+      };
+    },
+    messages: [
+      { role: "system", content: "You are Raily" },
+      { role: "user", content: "Check sakura and add a todo" },
+    ],
+    toolContext: {
+      workspaceId: "ws-1",
+      ownerId: "owner-1",
+      accountId: "acct-1",
+      role: "owner",
+      lang: "en",
+    },
+    enableTools: true,
+    onToolStart: (toolName) => {
+      events.push(`start:${toolName}`);
+    },
+    onToolRun: (run) => {
+      runs.push(run);
+      events.push(`run:${run.tool}`);
+    },
+  });
+
+  assert.equal(result.ok, true);
+  assert.equal(result.text, "Done with both tools");
+  assert.equal(result.toolRuns.length, 2);
+  // onToolStart fires once per parsed call, in call order, before that call's executeTool.
+  assert.deepEqual(
+    events.filter((event) => event.startsWith("start:")),
+    ["start:search_workspace_items", "start:create_todo"],
+  );
+  assert.deepEqual(
+    events.filter((event) => event.startsWith("exec:")),
+    ["exec:search_workspace_items", "exec:create_todo"],
+  );
+  for (const name of ["search_workspace_items", "create_todo"]) {
+    assert.ok(
+      events.indexOf(`start:${name}`) < events.indexOf(`exec:${name}`),
+      `onToolStart(${name}) must precede executeTool(${name})`,
+    );
+    assert.ok(
+      events.indexOf(`exec:${name}`) < events.indexOf(`run:${name}`),
+      `onToolRun(${name}) must follow executeTool(${name})`,
+    );
+  }
+  // Existing onToolRun behavior is unchanged: one completed run per tool call.
+  assert.equal(runs.length, 2);
+  assert.deepEqual(
+    runs.map((run) => run.tool).sort(),
+    ["create_todo", "search_workspace_items"],
+  );
+  assert.ok(runs.every((run) => run.ok === true));
+  assert.deepEqual(
+    [...result.toolRuns].sort((a, b) => a.tool.localeCompare(b.tool)),
+    [...runs].sort((a, b) => a.tool.localeCompare(b.tool)),
+  );
+});
+
 test("open Raily forwards dynamic reasoning effort from the message shape", async () => {
   const efforts = [];
   const base = {

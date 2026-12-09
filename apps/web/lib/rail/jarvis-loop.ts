@@ -128,6 +128,7 @@ export async function runJarvisTurn(input: {
   reasoningEffort?: "low" | "medium" | "high";
   signal?: AbortSignal;
   onDelta?: (text: string) => void;
+  onToolStart?: (toolName: string) => void;
   onToolRun?: (run: RailPlatformToolRun) => void;
 }): Promise<JarvisTurnResult> {
   const execTool = input.executeTool ?? executePlatformTool;
@@ -208,6 +209,7 @@ export async function runJarvisTurn(input: {
 
     const outputs = await Promise.all(
       callsToRun.map(async (call) => {
+        input.onToolStart?.(call.tool);
         const out = await execTool(call.tool, call.args, input.toolContext, input.customRegistry);
         toolRuns.push(out.run);
         if (out.run.dashboardEffect !== "none") effectsSet.add(out.run.dashboardEffect);
