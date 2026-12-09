@@ -138,7 +138,9 @@ test("invalid searches return a localized field error without queuing a job", as
   ]) {
     const error = await enqueueFetch(null, form(input));
     assert.equal(error.field, field);
-    assert.notEqual(tr("en", error.message), tr("th", error.message));
+    assert.ok(error.message.includes(" · "), error.message);
+    const thai = error.message.split(" · ")[0];
+    assert.notEqual(tr("en", thai), tr("th", thai));
   }
   assert.equal(calls.payloads.length, 0);
   assert.equal(calls.after.length, 0);
@@ -175,4 +177,48 @@ test("device mode shows the selected device state and the stay-awake hint", () =
   // Scope limits stay server-enforced: no duplicated client-side source count logic.
   assert.doesNotMatch(src, /sources\.length\s*!==\s*1/);
   assert.doesNotMatch(src, /sources\.length\s*>\s*1/);
+});
+
+test("local Ads jobs refuse a mismatched WORKER_WORKSPACE_ID with a bilingual message", async () => {
+  const calls = { after: [], inline: 0, payloads: [], scopes: [], devices: [] };
+  const mocks = actionMocks(calls);
+  mocks["@/lib/data/search-sources"] = {
+    getSearchSources: async () => ({
+      pickerList: [{ key: "fbads" }],
+      localBrowserSources: ["fbads"],
+    }),
+  };
+  const { enqueueFetch } = load("apps/web/app/live/actions.ts", mocks);
+  const previousWorkerWorkspaceId = process.env.WORKER_WORKSPACE_ID;
+  delete process.env.WORKER_WORKSPACE_ID;
+  try {
+    const error = await enqueueFetch(null,
+      form({
+        q: "AI",
+        src: ["fbads"],
+        mode: "public",
+        fresh: "30",
+      }),
+    );
+    assert.equal(error.field, "submit");
+    assert.ok(
+      error.message.startsWith(
+        "งาน Ads local ต้องตั้งค่า WORKER_WORKSPACE_ID ให้ตรงกับพื้นที่ทำงานนี้ก่อนค้นหา · ",
+      ),
+      error.message,
+    );
+    assert.ok(
+      error.message.includes(
+        "Local Ads jobs require WORKER_WORKSPACE_ID to match this workspace before searching",
+      ),
+      error.message,
+    );
+    assert.equal(calls.payloads.length, 0);
+
+    const other = await enqueueFetch(null, form({}));
+    assert.ok(other.message.includes(" · "), other.message);
+  } finally {
+    if (previousWorkerWorkspaceId === undefined) delete process.env.WORKER_WORKSPACE_ID;
+    else process.env.WORKER_WORKSPACE_ID = previousWorkerWorkspaceId;
+  }
 });

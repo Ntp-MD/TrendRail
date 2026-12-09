@@ -39,11 +39,11 @@ export async function enqueueFetch(
   try {
     await requireWorkspacePermission("collect.run");
   } catch {
-    return { field: "submit", message: "ไม่สามารถยืนยันสิทธิ์เก็บข้อมูลในพื้นที่ทำงานนี้ได้" };
+    return { field: "submit", message: "ไม่สามารถยืนยันสิทธิ์เก็บข้อมูลในพื้นที่ทำงานนี้ได้ · Collection permission could not be verified for this workspace" };
   }
   const q = String(form.get("q") ?? "").trim();
   const profile = String(form.get("profile") ?? "").trim();
-  if (!q && !profile) return { field: "q", message: "พิมพ์คีย์เวิร์ดหรือเลือกโปรไฟล์ก่อนค้นหา" };
+  if (!q && !profile) return { field: "q", message: "พิมพ์คีย์เวิร์ดหรือเลือกโปรไฟล์ก่อนค้นหา · Enter a keyword or select a profile before searching" };
 
   const mode = String(form.get("mode") ?? "public");
   const max_age_days = Number(form.get("fresh") ?? 30) || 0;
@@ -53,17 +53,17 @@ export async function enqueueFetch(
   // the job payload then all describe the same collection.
   const byProfile = !q && Boolean(profile);
   if (!byProfile && !sources.length)
-    return { field: "sources", message: "เลือกแหล่งข่าวอย่างน้อยหนึ่งช่องทาง" };
+    return { field: "sources", message: "เลือกแหล่งข่าวอย่างน้อยหนึ่งช่องทาง · Select at least one source" };
   // "server" in the form means the hosted runner unless the source selection can only
   // run on the local browser worker; the final target is resolved after sources load.
   const deviceRequested = String(form.get("executionTarget") ?? "server") === "device";
   if (!deviceRequested && mode !== "public") {
-    return { field: "executionTarget", message: "เลือกเว็บสาธารณะสำหรับการค้นหาบนเซิร์ฟเวอร์" };
+    return { field: "executionTarget", message: "เลือกเว็บสาธารณะสำหรับการค้นหาบนเซิร์ฟเวอร์ · Select the public web for server searches" };
   }
   const deviceId = String(form.get("deviceId") ?? "").trim();
   if (deviceRequested) {
     if (!isDeviceAgentEnabled())
-      return { field: "executionTarget", message: "การเก็บผ่านอุปกรณ์ถูกปิดไว้ชั่วคราว" };
+      return { field: "executionTarget", message: "การเก็บผ่านอุปกรณ์ถูกปิดไว้ชั่วคราว · Device-based collection is temporarily disabled" };
     const check = validateDeviceScope({
       executionTarget: "device",
       kind: "fetch",
@@ -73,12 +73,12 @@ export async function enqueueFetch(
     });
     if (!check.ok) {
       if (check.reason === "single_source")
-        return { field: "sources", message: "งานบนอุปกรณ์ต้องเลือกแหล่งข่าวหนึ่งช่องทาง" };
+        return { field: "sources", message: "งานบนอุปกรณ์ต้องเลือกแหล่งข่าวหนึ่งช่องทาง · Select exactly one source for a device search" };
       if (check.reason === "unsupported_source")
-        return { field: "sources", message: "แหล่งข่าวนี้ไม่รองรับบนอุปกรณ์ เลือกแหล่งอื่นหรือรันบนเซิร์ฟเวอร์" };
-      return { field: "q", message: "งานบนอุปกรณ์ต้องใช้คีย์เวิร์ดเดียว หากต้องการใช้โปรไฟล์ให้เลือกเซิร์ฟเวอร์" };
+        return { field: "sources", message: "แหล่งข่าวนี้ไม่รองรับบนอุปกรณ์ เลือกแหล่งอื่นหรือรันบนเซิร์ฟเวอร์ · This source is not supported on devices. Choose another source or run on the server" };
+      return { field: "q", message: "งานบนอุปกรณ์ต้องใช้คีย์เวิร์ดเดียว หากต้องการใช้โปรไฟล์ให้เลือกเซิร์ฟเวอร์ · Enter one keyword for a device search, or select the server to use a profile" };
     }
-    if (!deviceId) return { field: "deviceId", message: "เลือกอุปกรณ์ก่อนค้นหา" };
+    if (!deviceId) return { field: "deviceId", message: "เลือกอุปกรณ์ก่อนค้นหา · Select a device before searching" };
     const scope = await writeScope();
     try {
       const actorId = typeof requireActorId === "function" ? await requireActorId() : scope.ownerId;
@@ -112,7 +112,7 @@ export async function enqueueFetch(
         },
       );
     } catch {
-      return { field: "deviceId", message: "ใช้อุปกรณ์นี้ไม่ได้ในขณะนี้ เลือกอุปกรณ์อื่นหรือรันบนเซิร์ฟเวอร์" };
+      return { field: "deviceId", message: "ใช้อุปกรณ์นี้ไม่ได้ในขณะนี้ เลือกอุปกรณ์อื่นหรือรันบนเซิร์ฟเวอร์ · This device is unavailable. Choose another device or run on the server" };
     }
   }
   let executionTarget: "server" | "device" | "hosted" = deviceRequested ? "device" : "hosted";
@@ -137,7 +137,7 @@ export async function enqueueFetch(
       : [q];
     if (!canSearchSources(selectedSources, pickerList)) {
       revalidatePath("/live");
-      return { field: "sources", message: "แหล่งข่าวที่เลือกไม่พร้อมค้นหา กรุณาเลือกใหม่" };
+      return { field: "sources", message: "แหล่งข่าวที่เลือกไม่พร้อมค้นหา กรุณาเลือกใหม่ · The selected source is not available for searching. Please select again" };
     }
     const localBrowser = new Set<string>(localBrowserSources);
     const localPublicAd = selectedSources.some((source) => localBrowser.has(source));
@@ -158,7 +158,7 @@ export async function enqueueFetch(
         return {
           field: "sources",
           message:
-            "งานบนเซิร์ฟเวอร์ local รองรับเฉพาะ YouTube, Google News และโฆษณาสาธารณะ Facebook/TikTok",
+            "งานบนเซิร์ฟเวอร์ local รองรับเฉพาะ YouTube, Google News และโฆษณาสาธารณะ Facebook/TikTok · Local server jobs support only YouTube, Google News, and public Facebook/TikTok ads",
         };
       }
       // The local worker claims by workspace; refuse to queue an Ads job that its exact
@@ -167,7 +167,7 @@ export async function enqueueFetch(
       if (!workerWorkspaceId || workerWorkspaceId !== scope.workspaceId) {
         return {
           field: "submit",
-          message: "งาน Ads local ต้องตั้งค่า WORKER_WORKSPACE_ID ให้ตรงกับพื้นที่ทำงานนี้ก่อนค้นหา",
+          message: "งาน Ads local ต้องตั้งค่า WORKER_WORKSPACE_ID ให้ตรงกับพื้นที่ทำงานนี้ก่อนค้นหา · Local Ads jobs require WORKER_WORKSPACE_ID to match this workspace before searching",
         };
       }
       // Internal routing marker: the local worker claims and recovers only these jobs.
@@ -179,11 +179,11 @@ export async function enqueueFetch(
     ) {
       return {
         field: "sources",
-        message: "ลดจำนวนคีย์เวิร์ดหรือแหล่งค้นหาในโปรไฟล์ แล้วลองอีกครั้ง",
+        message: "ลดจำนวนคีย์เวิร์ดหรือแหล่งค้นหาในโปรไฟล์ แล้วลองอีกครั้ง · Reduce the number of keywords or sources in the profile and try again",
       };
     }
     if (executionTarget === "hosted" && !canRunHostedFetch(keywords, selectedSources)) {
-      return { field: "sources", message: "เลือกแหล่งที่ค้นหาบนเว็บได้ หรือตรวจคีย์เวิร์ดในโปรไฟล์แล้วลองใหม่" };
+      return { field: "sources", message: "เลือกแหล่งที่ค้นหาบนเว็บได้ หรือตรวจคีย์เวิร์ดในโปรไฟล์แล้วลองใหม่ · Choose a web-searchable source, or check the keywords in the profile and try again" };
     }
 
     const payload: FetchPayload = byProfile
@@ -206,7 +206,7 @@ export async function enqueueFetch(
         };
     id = await createFetchJob(payload);
   } catch {
-    return { field: "submit", message: "เพิ่มงานเข้าคิวไม่สำเร็จ กรุณาลองอีกครั้ง" };
+    return { field: "submit", message: "เพิ่มงานเข้าคิวไม่สำเร็จ กรุณาลองอีกครั้ง · Could not add this search to the queue. Try again" };
   }
   logEvent("collect_started", {
     kind: "fetch",
