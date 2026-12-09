@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { after } from "next/server";
+import { Suspense } from "react";
 import { T } from "@/components/i18n/language-provider";
 import type { BentoDayBucket } from "@/components/live/collection-activity";
 import { CompetitorUrlPilot } from "@/components/live/competitor-url-pilot";
@@ -16,6 +17,10 @@ import {
 import { OverviewControls, type ScopeRangeOption } from "@/components/live/overview-controls";
 import { OverviewPulseBar } from "@/components/live/overview-pulse-bar";
 import type { BentoCalendarDay, BentoNewsRow } from "@/components/live/overview-workbench";
+import {
+  WeeklyForecastCard,
+  WeeklyForecastCardFallback,
+} from "@/components/live/weekly-forecast-card";
 import { isDeviceAgentEnabled } from "@/lib/agent/config";
 import { listAgentDevices } from "@/lib/agent/device-store";
 import { listDevicesForSession } from "@/lib/agent/devices";
@@ -777,6 +782,11 @@ export default async function OverviewPage({
 
   return (
     <section className="page active bento-overview" id="page-overview">
+      {workspaceId ? (
+        <Suspense fallback={<WeeklyForecastCardFallback lang={lang} />}>
+          <WeeklyForecastCard workspaceId={workspaceId} lang={lang} />
+        </Suspense>
+      ) : null}
       <OverviewBento
         supportAvailable={writable}
         lang={lang}
