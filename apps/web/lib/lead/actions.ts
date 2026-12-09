@@ -108,6 +108,13 @@ export async function executeRailWriteAction(
                 .slice(0, 10)
             : existing?.watch_topics;
           const websiteRaw = optStr(payload.website_url, 500);
+          const filteredAuthChannels = Array.isArray(payload.auth_channels)
+            ? (payload.auth_channels.filter((entry) => {
+                if (!entry || typeof entry !== "object" || Array.isArray(entry)) return false;
+                const url = (entry as Record<string, unknown>).url;
+                return url === undefined || url === null || isSafeQuickLinkUrl(url as string);
+              }) as BusinessProfile["auth_channels"])
+            : undefined;
           const merged: BusinessProfile = {
             business_name: optStr(payload.business_name, 160) ?? existing?.business_name ?? "",
             products,
@@ -123,8 +130,8 @@ export async function executeRailWriteAction(
             value_proposition:
               optStr(payload.value_proposition, 600) ?? existing?.value_proposition ?? null,
             ...(watchTopics ? { watch_topics: watchTopics } : {}),
-            ...(Array.isArray(payload.auth_channels)
-              ? { auth_channels: payload.auth_channels as BusinessProfile["auth_channels"] }
+            ...(filteredAuthChannels !== undefined
+              ? { auth_channels: filteredAuthChannels }
               : existing?.auth_channels
                 ? { auth_channels: existing.auth_channels }
                 : {}),
@@ -197,6 +204,13 @@ export async function executeRailWriteAction(
             String(payload.status) as TodoStatus,
             optStr(payload.feedbackNote, 500),
           );
+          if (!updated) {
+            return {
+              ok: false,
+              code: "todo_not_found",
+              error: "Todo not found in this workspace",
+            };
+          }
           return { ok: true, todo: updated };
         }
 
@@ -233,9 +247,25 @@ export async function executeRailWriteAction(
             origin: "onboarding",
             useLlm: false,
           });
-          const briefId = await upsertBriefSnapshot(snapshot, context.workspaceId, {
-            collectorErrors: errors.slice(0, 3),
-          }).catch(() => null);
+          let briefId: string | null;
+          try {
+            briefId = await upsertBriefSnapshot(snapshot, context.workspaceId, {
+              collectorErrors: errors.slice(0, 3),
+            });
+          } catch {
+            return {
+              ok: false,
+              code: "brief_upsert_failed",
+              error: "Brief snapshot could not be saved",
+            };
+          }
+          if (!briefId) {
+            return {
+              ok: false,
+              code: "brief_upsert_failed",
+              error: "Brief snapshot could not be saved",
+            };
+          }
           const createdTodos = [];
           for (let i = 0; i < Math.min(2, suggestedTodos.length); i++) {
             const draft = suggestedTodos[i]!;

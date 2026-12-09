@@ -239,6 +239,180 @@ test("executeRailWriteAction enforces viewer block, secret block, idempotency re
   assert.equal(updatedTodos[0].status, "done");
 });
 
+test("executeRailWriteAction honesty fixes: auth_channels filtering, brief upsert failure, and null todo update", async () => {
+  const savedProfiles = [];
+  const createdTodos = [];
+  const idempotency = new Map();
+  let briefUpsertMode = "ok"; // "ok" | "throw" | "null"
+  let todoUpdateReturnsNull = false;
+
+  const { executeRailWriteAction } = loadTsx(path.join(WEB, "lib/lead/actions.ts"), {
+    "@/lib/ai/store": {
+      getBusinessProfile: async () => savedProfiles[0] ?? null,
+      saveBusinessProfile: async (p) => {
+        savedProfiles[0] = p;
+      },
+    },
+    "@/lib/data/competitors": {
+      addCompetitor: async (input) => ({ id: "comp-1", name: input.name }),
+    },
+    "@/lib/lead/monitor": {
+      collectPublicSignalsForPersona: async () => ({ signals: [], errors: [], scanReceipt: undefined }),
+      synthesizeBriefSnapshot: async () => ({
+        snapshot: {
+          briefDate: "2026-12-03",
+          origin: "onboarding",
+          heroHighlight: {
+            headline: "Promo detected",
+            summary: "Summary",
+            signalKind: "competitor",
+            followUpPrompt: "Check promo",
+          },
+          trendSeries: [{ label: "12-03", marketSignals: 0, competitorSignals: 1 }],
+          newsHighlights: [],
+          suggestions: [],
+          generatedAt: "2026-12-03T00:00:00Z",
+        },
+        suggestedTodos: [{ title: "Review promo", rationale: "Why", priority: "high", evidenceUrls: [] }],
+        usedLlm: false,
+      }),
+    },
+    "@/lib/lead/store": {
+      checkAndRecordWriteIdempotency: async (ws, key, _act, _acc, run) => {
+        const k = `${ws}:${key}`;
+        if (idempotency.has(k)) return { replayed: true, result: idempotency.get(k) };
+        const res = await run();
+        idempotency.set(k, res);
+        return { replayed: false, result: res };
+      },
+      createWorkspaceTodo: async (input) => {
+        const t = { id: `todo-${createdTodos.length + 1}`, ...input };
+        createdTodos.push(t);
+        return t;
+      },
+      updateWorkspaceTodoStatus: async (todoId, status, feedbackNote) => {
+        if (todoUpdateReturnsNull) return null;
+        return { id: todoId, status, feedbackNote: feedbackNote ?? "" };
+      },
+      upsertBriefSnapshot: async () => {
+        if (briefUpsertMode === "throw") throw new Error("brief upsert exploded");
+        if (briefUpsertMode === "null") return null;
+        return "brief-1";
+      },
+    },
+    "@/lib/rail/memory": {
+      writeRailMemory: async () => ({ ok: true, id: "mem-1" }),
+    },
+  });
+
+  const ctx = { workspaceId: "ws-1", accountId: "u-1", role: "owner", lang: "en" };
+
+  // Fix 1: drop non-objects and entries whose present url fails isSafeQuickLinkUrl; keep valid/url-less/null-url entries in order.
+  const pRes = await executeRailWriteAction(
+    {
+      version: "raily-write-v1",
+      idempotencyKey: "k-h1",
+      action: "upsert_business_persona",
+      payload: {
+        business_name: "Coffee Lab",
+        products: "Specialty Coffee",
+        audience: "Office Workers",
+        auth_channels: [
+          { kind: "meta_ads", label: "Meta Ads", url: "https://www.facebook.com/ads/library" },
+          { kind: "line_oa", label: "LINE OA" },
+          { kind: "other", label: "Bad scheme", url: "javascript:alert(1)" },
+          "not-an-object",
+          null,
+          ["array-entry"],
+          { kind: "analytics", label: "Analytics", url: null },
+          { kind: "marketplace", label: "Shop", url: "https://user:pass@example.com/" },
+          { kind: "instagram", label: "IG", url: "https://www.instagram.com/coffee.lab" },
+        ],
+      },
+    },
+    ctx,
+  );
+  assert.equal(pRes.ok, true);
+  assert.deepEqual(savedProfiles[0].auth_channels, [
+    { kind: "meta_ads", label: "Meta Ads", url: "https://www.facebook.com/ads/library" },
+    { kind: "line_oa", label: "LINE OA" },
+    { kind: "analytics", label: "Analytics", url: null },
+    { kind: "instagram", label: "IG", url: "https://www.instagram.com/coffee.lab" },
+  ]);
+
+  // Fix 2 (throw): brief_upsert_failed immediately, no suggested todos created.
+  briefUpsertMode = "throw";
+  const todosBeforeThrow = createdTodos.length;
+  const throwRes = await executeRailWriteAction(
+    {
+      version: "raily-write-v1",
+      idempotencyKey: "k-h2-throw",
+      action: "trigger_initial_monitor",
+      payload: { topics: ["Coffee"] },
+    },
+    ctx,
+  );
+  assert.equal(throwRes.ok, false);
+  assert.equal(throwRes.code, "brief_upsert_failed");
+  assert.equal(createdTodos.length, todosBeforeThrow);
+
+  // Fix 2 (falsy id): same honest failure, no suggested todos created.
+  briefUpsertMode = "null";
+  const nullBriefRes = await executeRailWriteAction(
+    {
+      version: "raily-write-v1",
+      idempotencyKey: "k-h2-null",
+      action: "trigger_initial_monitor",
+      payload: { topics: ["Coffee"] },
+    },
+    ctx,
+  );
+  assert.equal(nullBriefRes.ok, false);
+  assert.equal(nullBriefRes.code, "brief_upsert_failed");
+  assert.equal(createdTodos.length, todosBeforeThrow);
+
+  // Fix 2 positive control: a saved brief still creates the suggested todo.
+  briefUpsertMode = "ok";
+  const okBriefRes = await executeRailWriteAction(
+    {
+      version: "raily-write-v1",
+      idempotencyKey: "k-h2-ok",
+      action: "trigger_initial_monitor",
+      payload: { topics: ["Coffee"] },
+    },
+    ctx,
+  );
+  assert.equal(okBriefRes.ok, true);
+  assert.equal(createdTodos.length, todosBeforeThrow + 1);
+
+  // Fix 3: a null store result (unknown id / another workspace) is todo_not_found, not ok:true.
+  todoUpdateReturnsNull = true;
+  const notFoundRes = await executeRailWriteAction(
+    {
+      version: "raily-write-v1",
+      idempotencyKey: "k-h3-null",
+      action: "update_todo_status",
+      payload: { todoId: "missing-or-other-workspace", status: "done" },
+    },
+    ctx,
+  );
+  assert.equal(notFoundRes.ok, false);
+  assert.equal(notFoundRes.code, "todo_not_found");
+
+  // Fix 3 positive control: a found todo still updates normally.
+  todoUpdateReturnsNull = false;
+  const foundRes = await executeRailWriteAction(
+    {
+      version: "raily-write-v1",
+      idempotencyKey: "k-h3-ok",
+      action: "update_todo_status",
+      payload: { todoId: "todo-1", status: "done" },
+    },
+    ctx,
+  );
+  assert.equal(foundRes.ok, true);
+});
+
 test("monitor service classifies signals, respects cron quota & refunds on LLM fail, and builds Quick Links", async () => {
   let quotaAllowed = true;
   let refunds = 0;
