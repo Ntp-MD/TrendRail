@@ -525,23 +525,33 @@ export function formatRailContextBlock(
       pageLines.push(
         `Focused item: "${f.title}" (${f.source}, keyword=${f.keyword || "none"}, date=${f.published || "n/a"}, score=${f.score}${f.views !== null ? `, views=${f.views}` : ""}, url=${f.url})`,
       );
-      if (f.snippet) pageLines.push(`Focused excerpt: ${f.snippet}`);
+      const focusedExcerpt = sanitizeContextText(f.snippet, 220);
+      if (focusedExcerpt) pageLines.push(`Focused excerpt: ${focusedExcerpt}`);
     }
     sections.push(`CURRENT PAGE & VIEW:\n- ${pageLines.join("\n- ")}`);
   }
 
   if (snapshot?.profile) {
     const p = snapshot.profile;
+    const businessName = sanitizeContextText(p.business_name, 220);
+    const products = sanitizeContextText(p.products, 220);
+    const audience = sanitizeContextText(p.audience, 220);
+    const market = sanitizeContextText(p.market, 220);
+    const valueProposition = sanitizeContextText(p.value_proposition, 220);
+    const competitorsText = sanitizeContextText(p.competitors, 220);
+    const watchTopics = sanitizeContextText(p.watch_topics?.join(", "), 220);
+    const goals = sanitizeContextText(p.goals, 220);
+    const website = sanitizeContextText(p.website_url, 220);
     const fields = [
-      p.business_name && `Business: ${p.business_name}`,
-      p.products && `Products/Offers: ${p.products}`,
-      p.audience && `Target Audience: ${p.audience}`,
-      p.market && `Market: ${p.market}`,
-      p.value_proposition && `Value Prop: ${p.value_proposition}`,
-      p.competitors && `Listed Competitors: ${p.competitors}`,
-      p.watch_topics?.length && `Watch Topics: ${p.watch_topics.join(", ")}`,
-      p.goals && `Goals: ${p.goals}`,
-      p.website_url && `Website: ${p.website_url}`,
+      businessName && `Business: ${businessName}`,
+      products && `Products/Offers: ${products}`,
+      audience && `Target Audience: ${audience}`,
+      market && `Market: ${market}`,
+      valueProposition && `Value Prop: ${valueProposition}`,
+      competitorsText && `Listed Competitors: ${competitorsText}`,
+      watchTopics && `Watch Topics: ${watchTopics}`,
+      goals && `Goals: ${goals}`,
+      website && `Website: ${website}`,
     ].filter(Boolean);
     if (fields.length) {
       sections.push(`BUSINESS PROFILE:\n- ${fields.join("\n- ")}`);
@@ -562,8 +572,9 @@ export function formatRailContextBlock(
     }
     for (const target of snapshot.priceTargets) {
       const priceText = target.price !== null ? `${target.price}` : target.status;
+      const excerpt = sanitizeContextText(target.excerpt, 160);
       lines.push(
-        `Monitored offer: ${target.competitorName ? `${target.competitorName} — ` : ""}${target.offerLabel} = ${priceText} (${target.status}${target.checkedAt ? `, ${target.checkedAt}` : ""}, url=${target.url})${target.excerpt ? ` | "${target.excerpt}"` : ""}`,
+        `Monitored offer: ${target.competitorName ? `${target.competitorName} — ` : ""}${target.offerLabel} = ${priceText} (${target.status}${target.checkedAt ? `, ${target.checkedAt}` : ""}, url=${target.url})${excerpt ? ` | "${excerpt}"` : ""}`,
       );
     }
     sections.push(`TRACKED COMPETITORS & MONITORED PRICES:\n- ${lines.join("\n- ")}`);
@@ -593,13 +604,17 @@ export function formatRailContextBlock(
       );
     }
     if (snapshot.topTerms.length) {
-      lines.push(`Top terms: ${snapshot.topTerms.map((t) => `${t.word} (${t.count})`).join(", ")}`);
+      const visibleTopTerms = snapshot.focusedItem
+        ? snapshot.topTerms.slice(0, 6)
+        : snapshot.topTerms;
+      lines.push(`Top terms: ${visibleTopTerms.map((t) => `${t.word} (${t.count})`).join(", ")}`);
     }
     sections.push(`SEARCH PROFILES & WORKSPACE SUMMARY:\n- ${lines.join("\n- ")}`);
   }
 
   if (snapshot?.recentItems.length) {
-    const itemLines = snapshot.recentItems.slice(0, 10).map((item, idx) => {
+    const recentLimit = snapshot.focusedItem ? 4 : 10;
+    const itemLines = snapshot.recentItems.slice(0, recentLimit).map((item, idx) => {
       const metric = item.views !== null ? `views=${item.views}` : `score=${item.score}`;
       return `${idx + 1}. ${item.title} | ${item.source} | kw=${item.keyword || "-"} | ${item.published || "-"} | ${metric} | ${item.url}`;
     });
