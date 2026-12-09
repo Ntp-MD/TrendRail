@@ -276,9 +276,11 @@ const openMemberSession = {
   role: "owner",
 };
 
-function makeHandlerHarness(overrides = {}) {
+function makeHandlerHarness(overrides = {}, quotaOverrides = {}) {
   const modelStreamCalls = [];
   const usageCalls = [];
+  const reserveCalls = [];
+  const refundCalls = [];
   const { createSupportChatHandler } = loadTs(path.join(web, "lib/rail/handler.ts"), {
     "next/server": {
       NextResponse: {
@@ -287,6 +289,35 @@ function makeHandlerHarness(overrides = {}) {
             status: init.status ?? 200,
             headers: { "Content-Type": "application/json", ...(init.headers ?? {}) },
           }),
+      },
+    },
+    "@/lib/ai/quota": {
+      reserveBucketQuota: async (...args) => {
+        reserveCalls.push(args);
+        if (quotaOverrides.reserveBucketQuota) return quotaOverrides.reserveBucketQuota(...args);
+        return {
+          allowed: true,
+          bucket: "chat",
+          used: 1,
+          limit: 150,
+          remaining: 149,
+          period: "2026-01",
+          scope: "workspace_monthly",
+          workspaceId: typeof args[1] === "string" ? args[1] : "ws-1",
+        };
+      },
+      refundBucketQuota: async (...args) => {
+        refundCalls.push(args);
+        if (quotaOverrides.refundBucketQuota) return quotaOverrides.refundBucketQuota(...args);
+        return {
+          bucket: "chat",
+          used: 0,
+          limit: 150,
+          remaining: 150,
+          period: "2026-01",
+          scope: "workspace_monthly",
+          workspaceId: typeof args[1] === "string" ? args[1] : "ws-1",
+        };
       },
     },
   });
@@ -325,7 +356,7 @@ function makeHandlerHarness(overrides = {}) {
     approvalSigningKey: () => "test-approval-key",
     ...overrides,
   });
-  return { handler, modelStreamCalls, usageCalls };
+  return { handler, modelStreamCalls, usageCalls, reserveCalls, refundCalls };
 }
 
 async function readHandlerEvents(response) {
@@ -634,5 +665,181 @@ test("legacy unbacked save/check claim gets the honesty footnote", async () => {
   const delta = handlerDeltaText(events);
   assert.ok(delta.includes(`${reply}\n\n${HONESTY_FOOTNOTE_EN}`));
   assert.equal(delta.includes(HONESTY_FOOTNOTE_TH), false);
+  assert.equal(events.at(-1).type, "done");
+});
+
+const quotaModelMessage = {
+  message: "Please check the lunch price and save it to my records",
+  history: [],
+  lang: "en",
+  openChat: true,
+};
+
+test("member open-chat success reserves chat quota once and never refunds", async () => {
+  const { handler, modelStreamCalls, reserveCalls, refundCalls } = makeHandlerHarness();
+  const events = await readHandlerEvents(await handler(makeOpenChatRequest(quotaModelMessage)));
+  assert.equal(modelStreamCalls.length, 1);
+  assert.deepEqual(reserveCalls, [["chat", "ws-1"]]);
+  assert.equal(refundCalls.length, 0);
+  assert.match(handlerDeltaText(events), /Mock open-chat reply/);
+  assert.equal(events.at(-1).type, "done");
+});
+
+test("member legacy success reserves chat quota once and never refunds", async () => {
+  const { handler, modelStreamCalls, reserveCalls, refundCalls } = makeHandlerHarness();
+  const events = await readHandlerEvents(
+    await handler(
+      makeOpenChatRequest({
+        message: "Please check this and confirm when done",
+        history: [],
+        lang: "en",
+      }),
+    ),
+  );
+  assert.equal(modelStreamCalls.length, 1);
+  assert.deepEqual(reserveCalls, [["chat", "ws-1"]]);
+  assert.equal(refundCalls.length, 0);
+  assert.equal(events.at(-1).type, "done");
+});
+
+test("legacy web-decision plus main model turn reserves only once per turn", async () => {
+  const decideCalls = [];
+  const { handler, modelStreamCalls, reserveCalls, refundCalls } = makeHandlerHarness({
+    callModel: async (...args) => {
+      decideCalls.push(args);
+      return {
+        ok: true,
+        text: JSON.stringify({ needsWeb: false, publicQuery: null, clarification: null }),
+        model: "mock",
+      };
+    },
+  });
+  const events = await readHandlerEvents(
+    await handler(
+      makeOpenChatRequest({
+        message: "What does the word omnipresent mean?",
+        history: [],
+        lang: "en",
+      }),
+    ),
+  );
+  assert.equal(decideCalls.length, 1);
+  assert.equal(modelStreamCalls.length, 1);
+  assert.deepEqual(reserveCalls, [["chat", "ws-1"]]);
+  assert.equal(refundCalls.length, 0);
+  assert.equal(events.at(-1).type, "done");
+});
+
+test("exhausted member quota sends quota_exhausted and never calls the model", async () => {
+  const { handler, modelStreamCalls, reserveCalls, refundCalls } = makeHandlerHarness(
+    {},
+    {
+      reserveBucketQuota: async () => ({
+        allowed: false,
+        bucket: "chat",
+        used: 150,
+        limit: 150,
+        remaining: 0,
+        period: "2026-01",
+        scope: "workspace_monthly",
+        workspaceId: "ws-1",
+      }),
+    },
+  );
+  const events = await readHandlerEvents(await handler(makeOpenChatRequest(quotaModelMessage)));
+  assert.deepEqual(reserveCalls, [["chat", "ws-1"]]);
+  assert.equal(refundCalls.length, 0);
+  assert.equal(modelStreamCalls.length, 0);
+  const error = events.find((event) => event.type === "error");
+  assert.equal(error?.code, "quota_exhausted");
+  assert.equal(typeof error?.detailTh, "string");
+  assert.ok(error.detailTh.length > 0);
+  assert.equal(typeof error?.detailEn, "string");
+  assert.ok(error.detailEn.length > 0);
+  assert.equal(events.at(-1).type, "done");
+});
+
+test("throwing quota reserve sends quota_unavailable and never calls the model", async () => {
+  const { handler, modelStreamCalls, reserveCalls, refundCalls } = makeHandlerHarness(
+    {},
+    {
+      reserveBucketQuota: async () => {
+        throw new Error("quota unavailable");
+      },
+    },
+  );
+  const events = await readHandlerEvents(await handler(makeOpenChatRequest(quotaModelMessage)));
+  assert.deepEqual(reserveCalls, [["chat", "ws-1"]]);
+  assert.equal(refundCalls.length, 0);
+  assert.equal(modelStreamCalls.length, 0);
+  const error = events.find((event) => event.type === "error");
+  assert.equal(error?.code, "quota_unavailable");
+  assert.equal(typeof error?.detailTh, "string");
+  assert.ok(error.detailTh.length > 0);
+  assert.equal(typeof error?.detailEn, "string");
+  assert.ok(error.detailEn.length > 0);
+  assert.equal(events.at(-1).type, "done");
+});
+
+test("member model failure refunds the chat quota reservation once", async () => {
+  const streamCalls = [];
+  const { handler, reserveCalls, refundCalls } = makeHandlerHarness({
+    callModelStream: async (messages) => {
+      streamCalls.push(messages);
+      return { ok: false, code: "network_error", message: "boom" };
+    },
+  });
+  const events = await readHandlerEvents(await handler(makeOpenChatRequest(quotaModelMessage)));
+  assert.equal(streamCalls.length, 1);
+  assert.deepEqual(reserveCalls, [["chat", "ws-1"]]);
+  assert.deepEqual(refundCalls, [["chat", "ws-1"]]);
+  const error = events.find((event) => event.type === "error");
+  assert.equal(error?.code, "provider_outage");
+  assert.equal(events.at(-1).type, "done");
+});
+
+test("guest open-chat success reserves and refunds zero times", async () => {
+  const { handler, modelStreamCalls, reserveCalls, refundCalls } = makeHandlerHarness({
+    resolveSession: async () => ({
+      mode: "guest",
+      signedIn: false,
+      accountId: null,
+      workspaceId: null,
+      workspaceName: null,
+      role: null,
+    }),
+  });
+  const events = await readHandlerEvents(
+    await handler(
+      makeOpenChatRequest({
+        message: "Say hello to the team",
+        history: [],
+        lang: "en",
+        openChat: true,
+      }),
+    ),
+  );
+  assert.equal(modelStreamCalls.length, 1);
+  assert.equal(reserveCalls.length, 0);
+  assert.equal(refundCalls.length, 0);
+  assert.match(handlerDeltaText(events), /Mock open-chat reply/);
+  assert.equal(events.at(-1).type, "done");
+});
+
+test("member guarded fast-path turn reserves zero times", async () => {
+  const { handler, modelStreamCalls, reserveCalls, refundCalls } = makeHandlerHarness();
+  const events = await readHandlerEvents(
+    await handler(
+      makeOpenChatRequest({
+        message: "Where do I change workspace competitors?",
+        history: [],
+        lang: "en",
+        openChat: true,
+      }),
+    ),
+  );
+  assert.equal(modelStreamCalls.length, 0);
+  assert.equal(reserveCalls.length, 0);
+  assert.equal(refundCalls.length, 0);
   assert.equal(events.at(-1).type, "done");
 });

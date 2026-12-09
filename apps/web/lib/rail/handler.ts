@@ -3,6 +3,7 @@ import "server-only";
 import { NextResponse } from "next/server";
 
 import { callServerLlm, callServerLlmStream } from "@/lib/ai/adapters/server";
+import { refundBucketQuota, reserveBucketQuota } from "@/lib/ai/quota";
 import { resolveStaticInquiry, StaticInquiryCache, type StaticInquiryHit } from "@/lib/rail/cache";
 import type { readRailWorkspaceSnapshot } from "@/lib/rail/context-snapshot";
 import {
@@ -130,6 +131,8 @@ export type SupportChatDeps = {
   callModelStream: typeof callServerLlmStream;
   searchWeb: typeof searchPublicWeb;
   recordUsage: typeof recordRailUsage;
+  reserveBucketQuota: typeof reserveBucketQuota;
+  refundBucketQuota: typeof refundBucketQuota;
   screenRequest?: RailSafetyScreener;
   knowledgeEnabled: typeof railKnowledgeEnabled;
   prepareKnowledge: (input: {
@@ -257,6 +260,16 @@ const APPROVAL_RETRY = {
     "I couldn’t validate this search approval. Send the question again to review and confirm the terms.",
 };
 
+const QUOTA_EXHAUSTED = {
+  detailTh: "โควตาแชตของพื้นที่ทำงานในเดือนนี้ครบแล้ว — ลองใหม่อีกครั้งในเดือนหน้าค่ะ",
+  detailEn: "This workspace's monthly chat quota is reached — please try again next month.",
+};
+
+const QUOTA_UNAVAILABLE = {
+  detailTh: "ระบบตรวจสอบโควตาแชตไม่พร้อมใช้งานชั่วคราว — โปรดลองอีกครั้งในอีกสักครู่",
+  detailEn: "Chat quota checking is temporarily unavailable — please try again shortly.",
+};
+
 function workspaceGapText(
   gap: "denied" | "unavailable" | "empty" | "insufficient",
   lang: "th" | "en",
@@ -359,6 +372,8 @@ export function createSupportChatHandler(
     callModelStream: callServerLlmStream,
     searchWeb: searchPublicWeb,
     recordUsage: recordRailUsage,
+    reserveBucketQuota,
+    refundBucketQuota,
     knowledgeEnabled: railKnowledgeEnabled,
     prepareKnowledge: (input) => knowledgeRuntime.prepare(input),
     readFacts: readWorkspaceFacts,
@@ -510,6 +525,27 @@ export function createSupportChatHandler(
           closed = true;
         };
         request.signal.addEventListener("abort", abort, { once: true });
+
+        let quotaReserved = false;
+        let quotaCompleted = false;
+        const ensureMemberQuota = async (): Promise<boolean> => {
+          if (!member || quotaReserved) return true;
+          let reservation: Awaited<ReturnType<typeof deps.reserveBucketQuota>>;
+          try {
+            reservation = await deps.reserveBucketQuota("chat", session.workspaceId ?? undefined);
+          } catch {
+            send({ type: "error", code: "quota_unavailable", ...QUOTA_UNAVAILABLE });
+            send({ type: "done" });
+            return false;
+          }
+          if (!reservation.allowed) {
+            send({ type: "error", code: "quota_exhausted", ...QUOTA_EXHAUSTED });
+            send({ type: "done" });
+            return false;
+          }
+          quotaReserved = true;
+          return true;
+        };
 
         try {
           if (request.signal.aborted) return;
@@ -670,6 +706,8 @@ export function createSupportChatHandler(
               }
             }
 
+            if (!(await ensureMemberQuota())) return;
+
             const effects = new Set<string>();
             send({
               type: "status",
@@ -731,6 +769,7 @@ export function createSupportChatHandler(
               return;
             }
 
+            quotaCompleted = true;
             await Promise.allSettled([
               deps.recordUsage({
                 workspaceId: session.workspaceId ?? undefined,
@@ -1059,6 +1098,7 @@ export function createSupportChatHandler(
               !needsWeb &&
               (currentFacts || (intent.kind === "general" && /\?/.test(activeMessage)))
             ) {
+              if (!(await ensureMemberQuota())) return;
               const decision = await decidePublicSearchWithModel(
                 { message: activeMessage, history: checked.history, lang },
                 deps.callModel,
@@ -1073,6 +1113,7 @@ export function createSupportChatHandler(
                 send({ type: "done" });
                 return;
               }
+              if (!decision.malformed) quotaCompleted = true;
               needsWeb = decision.needsWeb || currentFacts;
               if (decision.publicQuery && publicInput) {
                 const proposed = buildPublicSearchQuery(decision.publicQuery, scopeValues);
@@ -1199,6 +1240,8 @@ export function createSupportChatHandler(
 
           // Buffer the complete reply so safety and language checks see the whole text,
           // even when the provider would otherwise split a leaked word across chunks.
+          if (!(await ensureMemberQuota())) return;
+
           const modelStartedAt = Date.now();
           let streamedModelText = "";
           const result = await deps.callModelStream(messages, {
@@ -1231,6 +1274,7 @@ export function createSupportChatHandler(
 
           const completedModelText = result.text.trim() ? result.text : streamedModelText;
 
+          quotaCompleted = true;
           await Promise.allSettled([
             deps.recordUsage({
               workspaceId: session.workspaceId ?? undefined,
@@ -1401,6 +1445,11 @@ export function createSupportChatHandler(
         } finally {
           request.signal.removeEventListener("abort", abort);
           inFlight.release(flightKey);
+          if (quotaReserved && !quotaCompleted) {
+            await deps
+              .refundBucketQuota("chat", session.workspaceId ?? undefined)
+              .catch(() => null);
+          }
           finish();
         }
       },

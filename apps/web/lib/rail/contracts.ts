@@ -115,7 +115,9 @@ export type RailErrorCode =
   | "provider_outage"
   | "search_failed"
   | "session_expired"
-  | "timeout";
+  | "timeout"
+  | "quota_exhausted"
+  | "quota_unavailable";
 
 export type RailPageContext = {
   path: string;

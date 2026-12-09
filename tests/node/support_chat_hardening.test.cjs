@@ -76,6 +76,10 @@ function makeHarness(overrides = {}) {
           }),
       },
     },
+    "@/lib/ai/quota": {
+      reserveBucketQuota: async () => ({ allowed: true, used: 1, limit: 150, remaining: 149 }),
+      refundBucketQuota: async () => ({}),
+    },
   });
 
   const handler = createSupportChatHandler({
