@@ -21,7 +21,7 @@ export type PriceWatchTargetLike = {
   offerLabel: string;
   latest: {
     status: string;
-    observation?: { value: number };
+    observation?: { value: number; checkedAt?: string };
     previous?: { value: number };
   } | null;
 };
@@ -216,17 +216,34 @@ export function computePriceWatchSummary(
   let unchanged = 0;
   let latestDeltaPct: number | null = null;
   let latestOfferLabel: string | null = null;
+  // The newest valid checkedAt wins among changed targets, regardless of
+  // target order. Equal times keep the first candidate; an invalid or
+  // missing time never outranks a valid one. A lone changed target is kept
+  // even when untimed, but with several changed targets and no valid time
+  // there is no defensible selection, so both delta and label stay empty.
+  let firstChanged: { offerLabel: string; cur: unknown; prev: unknown } | null = null;
+  let newestValid: {
+    offerLabel: string;
+    cur: unknown;
+    prev: unknown;
+    checkedMs: number;
+  } | null = null;
 
   for (const target of list) {
     if (target.latest?.status === "changed") {
       changed += 1;
       const cur = target.latest.observation?.value;
       const prev = target.latest.previous?.value;
-      if (latestOfferLabel === null) {
-        latestOfferLabel = target.offerLabel;
-        if (typeof cur === "number" && typeof prev === "number" && prev > 0) {
-          latestDeltaPct = Math.round(((cur - prev) / prev) * 100);
-        }
+      if (firstChanged === null) {
+        firstChanged = { offerLabel: target.offerLabel, cur, prev };
+      }
+      const checkedAt = target.latest.observation?.checkedAt;
+      const checkedMs = typeof checkedAt === "string" ? Date.parse(checkedAt) : NaN;
+      if (
+        Number.isFinite(checkedMs) &&
+        (newestValid === null || checkedMs > newestValid.checkedMs)
+      ) {
+        newestValid = { offerLabel: target.offerLabel, cur, prev, checkedMs };
       }
     } else if (target.latest?.status === "unchanged") {
       // The backend assigns "unchanged" only after comparing with a previous
@@ -236,6 +253,25 @@ export function computePriceWatchSummary(
       // or malformed — stays incomparable and must not count as unchanged.
       const value = target.latest.observation?.value;
       if (typeof value === "number" && Number.isFinite(value)) unchanged += 1;
+    }
+  }
+
+  const selected = newestValid ?? (changed === 1 ? firstChanged : null);
+  if (selected !== null) {
+    latestOfferLabel = selected.offerLabel;
+    const { cur, prev } = selected;
+    if (
+      typeof cur === "number" &&
+      typeof prev === "number" &&
+      Number.isFinite(cur) &&
+      Number.isFinite(prev) &&
+      prev > 0
+    ) {
+      const rawPct = ((cur - prev) / prev) * 100;
+      if (Number.isFinite(rawPct)) {
+        const roundedPct = Math.round(rawPct);
+        if (Number.isFinite(roundedPct)) latestDeltaPct = roundedPct;
+      }
     }
   }
 

@@ -215,6 +215,130 @@ test("formatPriceWatchChipLabel keeps the changed totals and signed delta", () =
   );
 });
 
+function changedTarget(offerLabel, checkedAt, value, previous) {
+  return {
+    offerLabel,
+    latest: {
+      status: "changed",
+      observation: { value, ...(checkedAt === undefined ? {} : { checkedAt }) },
+      previous: { value: previous },
+    },
+  };
+}
+
+test("computePriceWatchSummary picks the newest checkedAt change regardless of target order", () => {
+  const older = changedTarget("Older", "2026-12-07T09:00:00Z", 880, 1000);
+  const newer = changedTarget("Newer", "2026-12-07T11:00:00Z", 1200, 1000);
+  const steady = { offerLabel: "Steady", latest: { status: "unchanged", observation: { value: 300 } } };
+  for (const targets of [
+    [older, newer, steady],
+    [newer, older, steady],
+    [steady, newer, older],
+  ]) {
+    const summary = pulseCore.computePriceWatchSummary(targets);
+    assert.deepEqual(summary, {
+      total: 3,
+      changed: 2,
+      unchanged: 1,
+      latestDeltaPct: 20,
+      latestOfferLabel: "Newer",
+    });
+    assert.equal(pulseCore.formatPriceWatchChipLabel(summary, "th"), "ราคาคู่แข่งขยับ 2/3 (+20%)");
+    assert.equal(pulseCore.formatPriceWatchChipLabel(summary, "en"), "Price moves 2/3 (+20%)");
+  }
+
+  const falling = pulseCore.computePriceWatchSummary([
+    changedTarget("Riser", "2026-12-07T09:00:00Z", 1100, 1000),
+    changedTarget("Faller", "2026-12-07T11:00:00Z", 880, 1000),
+  ]);
+  assert.equal(falling.latestDeltaPct, -12);
+  assert.equal(falling.latestOfferLabel, "Faller");
+  assert.equal(pulseCore.formatPriceWatchChipLabel(falling, "th"), "ราคาคู่แข่งขยับ 2/2 (-12%)");
+  assert.equal(pulseCore.formatPriceWatchChipLabel(falling, "en"), "Price moves 2/2 (-12%)");
+});
+
+test("computePriceWatchSummary keeps the first on equal times and invalid times never outrank valid ones", () => {
+  const equal = pulseCore.computePriceWatchSummary([
+    changedTarget("First", "2026-12-07T10:00:00Z", 1100, 1000),
+    changedTarget("Second", "2026-12-07T10:00:00Z", 500, 1000),
+  ]);
+  assert.equal(equal.latestOfferLabel, "First");
+  assert.equal(equal.latestDeltaPct, 10);
+
+  const invalidFirst = pulseCore.computePriceWatchSummary([
+    changedTarget("Untimed", undefined, 2000, 1000),
+    changedTarget("Bad date", "not-a-date", 2000, 1000),
+    changedTarget("Valid newest", "2026-12-07T09:00:00Z", 880, 1000),
+    changedTarget("Valid older", "2026-12-07T08:00:00Z", 1100, 1000),
+  ]);
+  assert.equal(invalidFirst.latestOfferLabel, "Valid newest");
+  assert.equal(invalidFirst.latestDeltaPct, -12);
+
+  const allUntimedSingle = pulseCore.computePriceWatchSummary([
+    changedTarget("Only change", undefined, 880, 1000),
+  ]);
+  assert.equal(allUntimedSingle.latestOfferLabel, "Only change");
+  assert.equal(allUntimedSingle.latestDeltaPct, -12);
+
+  const allInvalid = pulseCore.computePriceWatchSummary([
+    changedTarget("Untimed", undefined, 880, 1000),
+    changedTarget("Bad date", "not-a-date", 1200, 1000),
+    { offerLabel: "Steady", latest: { status: "unchanged", observation: { value: 300 } } },
+  ]);
+  assert.deepEqual(allInvalid, {
+    total: 3,
+    changed: 2,
+    unchanged: 1,
+    latestDeltaPct: null,
+    latestOfferLabel: null,
+  });
+  assert.equal(pulseCore.formatPriceWatchChipLabel(allInvalid, "th"), "ราคาคู่แข่งขยับ 2/3");
+  assert.equal(pulseCore.formatPriceWatchChipLabel(allInvalid, "en"), "Price moves 2/3");
+});
+
+test("computePriceWatchSummary omits the delta without substituting an older change when newest prices are unusable", () => {
+  const older = changedTarget("Older", "2026-12-07T09:00:00Z", 1100, 1000);
+  const unusable = [
+    [100, 0],
+    [100, -5],
+    [NaN, 1000],
+    [Infinity, 1000],
+    [880, NaN],
+    [880, Infinity],
+    ["880", 1000],
+    [880, "1000"],
+    [undefined, 1000],
+    [880, undefined],
+    [1e308, 1e-308],
+  ];
+  for (const [value, previous] of unusable) {
+    const summary = pulseCore.computePriceWatchSummary([
+      older,
+      changedTarget("Newest", "2026-12-07T11:00:00Z", value, previous),
+    ]);
+    assert.equal(summary.latestDeltaPct, null);
+    assert.equal(summary.latestOfferLabel, "Newest");
+    assert.equal(summary.total, 2);
+    assert.equal(summary.changed, 2);
+    assert.equal(summary.unchanged, 0);
+  }
+
+  const noPrevious = pulseCore.computePriceWatchSummary([
+    older,
+    {
+      offerLabel: "Newest",
+      latest: {
+        status: "changed",
+        observation: { value: 880, checkedAt: "2026-12-07T11:00:00Z" },
+      },
+    },
+  ]);
+  assert.equal(noPrevious.latestDeltaPct, null);
+  assert.equal(noPrevious.latestOfferLabel, "Newest");
+  assert.equal(pulseCore.formatPriceWatchChipLabel(noPrevious, "th"), "ราคาคู่แข่งขยับ 2/2");
+  assert.equal(pulseCore.formatPriceWatchChipLabel(noPrevious, "en"), "Price moves 2/2");
+});
+
 test("overview pulse chip reads the Price Watch label from the helper and hides at zero targets", () => {
   const chip = readWeb("components/live/overview-pulse-bar.tsx");
   assert.match(chip, /formatPriceWatchChipLabel\(initialPriceWatch, lang\)/);
