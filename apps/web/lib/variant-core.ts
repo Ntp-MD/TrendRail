@@ -69,10 +69,7 @@ export function isOpenAccess(): boolean {
     } catch {
       return false;
     }
-    const normalized = hostname
-      .toLowerCase()
-      .replace(/^\[/, "")
-      .replace(/\]$/, "");
+    const normalized = hostname.toLowerCase().replace(/^\[/, "").replace(/\]$/, "");
     if (!OPEN_ACCESS_LOCAL_HOSTS.has(normalized)) return false;
   }
   return true;

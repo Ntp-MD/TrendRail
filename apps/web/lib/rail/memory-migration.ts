@@ -115,7 +115,7 @@ export function mergeLegacyRailMemoryRows(
 
   const survivors: LegacyRailMemoryRow[] = [];
   for (const row of rows ?? []) {
-    if (!row || row.confirmed !== true) {
+    if (row?.confirmed !== true) {
       skipped.unconfirmed += 1;
       continue;
     }
@@ -135,7 +135,9 @@ export function mergeLegacyRailMemoryRows(
   survivors.sort((left, right) => {
     const leftTime = toTime(left.updatedAt);
     const rightTime = toTime(right.updatedAt);
-    return (Number.isFinite(leftTime) ? leftTime : 0) - (Number.isFinite(rightTime) ? rightTime : 0);
+    return (
+      (Number.isFinite(leftTime) ? leftTime : 0) - (Number.isFinite(rightTime) ? rightTime : 0)
+    );
   });
 
   let result = initialBrain;
@@ -261,10 +263,9 @@ export async function migrateRailMemoryForWorkspace(
   }
   const railQueryAfterOrder = railQuery as unknown as Record<string, unknown>;
   if (typeof railQueryAfterOrder.limit === "function") {
-    railQuery = (railQueryAfterOrder.limit as (...args: unknown[]) => RailMemoryMigrationQuery).call(
-      railQuery,
-      500,
-    );
+    railQuery = (
+      railQueryAfterOrder.limit as (...args: unknown[]) => RailMemoryMigrationQuery
+    ).call(railQuery, 500);
   }
   const railResult = await (railQuery as unknown as PromiseLike<{
     data: unknown;
@@ -272,9 +273,7 @@ export async function migrateRailMemoryForWorkspace(
   }>);
   throwIfError(railResult.error, "rail memory migration: rail_memory read failed");
   const rawRows = Array.isArray(railResult.data) ? railResult.data : [];
-  const rows = rawRows.map((row) =>
-    mapRailMemoryRow(row as Record<string, unknown>, workspaceId),
-  );
+  const rows = rawRows.map((row) => mapRailMemoryRow(row as Record<string, unknown>, workspaceId));
 
   const brainQuery = client
     .from("ai_outputs")
