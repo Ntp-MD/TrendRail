@@ -94,7 +94,7 @@ function agoIso(elapsedMs) {
 }
 
 const ADS_PAGE = path.resolve(WEB, "app/live/(shell)/ads/page.tsx");
-const adsState = { lang: "th", fb: [], tt: [], calls: [] };
+const adsState = { lang: "th", fb: [], tt: [], fbTotal: null, ttTotal: null, calls: [] };
 function AdsLink({ href, children, className }) {
   return React.createElement("a", { href, className }, children);
 }
@@ -109,7 +109,11 @@ const { default: AdsPage } = load(ADS_PAGE, {
     queryItems: async ({ source, pageSize }) => {
       adsState.calls.push([source, pageSize]);
       const items = source === "fbads" ? adsState.fb : adsState.tt;
-      return { items, total: items.length, page: 1, pages: 1 };
+      const total =
+        source === "fbads"
+          ? (adsState.fbTotal ?? items.length)
+          : (adsState.ttTotal ?? items.length);
+      return { items, total, page: 1, pages: 1 };
     },
   },
   // ItemRows only needs the pure band/label helpers; "@/lib/data/live" also pulls
@@ -139,10 +143,12 @@ function adItem(createdAt) {
   };
 }
 
-async function renderAds({ lang, fb = [], tt = [] }) {
+async function renderAds({ lang, fb = [], tt = [], fbTotal, ttTotal }) {
   adsState.lang = lang;
   adsState.fb = fb;
   adsState.tt = tt;
+  adsState.fbTotal = fbTotal ?? null;
+  adsState.ttTotal = ttTotal ?? null;
   adsState.calls.length = 0;
   const realNow = Date.now;
   Date.now = () => FIXED_NOW;
@@ -184,6 +190,20 @@ function assertAdsNote(html, lang, ageLabel, stale) {
     assert.ok(html.includes(copy.neutral), `${lang} shows the neutral note: ${html}`);
     assert.ok(!html.includes(copy.stale), `${lang} is not stale`);
   }
+}
+
+/** Distinct saved ads staggered by minute offset so channels never share row ids. */
+function adItems(count, start = 0) {
+  return Array.from({ length: count }, (_, i) => adItem(agoIso((start + i) * 60_000)));
+}
+
+function assertNoPartialNote(html, lang) {
+  const marker = lang === "th" ? ": แสดง" : ": Showing";
+  assert.ok(!html.includes(`FB Ads${marker}`), `${lang} shows no FB Ads partial-list note: ${html}`);
+  assert.ok(
+    !html.includes(`TikTok Ads${marker}`),
+    `${lang} shows no TikTok Ads partial-list note: ${html}`,
+  );
 }
 
 const HELP_API = {
@@ -504,5 +524,75 @@ test("ads page with no saved ads shows the empty state and no age note", async (
     assert.ok(!html.includes(copy.stale), `${lang} shows no stale note`);
     assert.ok(!html.includes(copy.neutral), `${lang} shows no neutral note`);
     assert.ok(!html.includes("ad-note"), `${lang} renders no ad note`);
+    assertNoPartialNote(html, lang);
+  }
+});
+
+test("ads page shows no partial-list note at the exact cap or below it", async () => {
+  for (const lang of ["th", "en"]) {
+    const html = await renderAds({
+      lang,
+      fb: adItems(100),
+      fbTotal: 100,
+      tt: adItems(2, 1_000),
+      ttTotal: 2,
+    });
+    assertNoPartialNote(html, lang);
+  }
+  assert.deepEqual(adsState.calls, [
+    ["fbads", 100],
+    ["ttads", 100],
+  ]);
+});
+
+test("ads page names only the truncated channel in Thai and in English", async () => {
+  const th = await renderAds({
+    lang: "th",
+    fb: adItems(100),
+    fbTotal: 1_234,
+    tt: adItems(1, 1_000),
+    ttTotal: 1,
+  });
+  assert.ok(
+    th.includes("FB Ads: แสดง 100 จาก 1,234 รายการที่บันทึกไว้"),
+    `th names FB Ads with formatted counts: ${th}`,
+  );
+  assert.ok(!th.includes("TikTok Ads: แสดง"), `th shows no TikTok Ads partial-list note: ${th}`);
+  assert.ok(th.includes('href="/live/items?source=fbads"'), `th keeps the FB Ads channel link: ${th}`);
+  assert.ok(
+    th.includes('href="/live/items?source=ttads"'),
+    `th keeps the TikTok Ads channel link: ${th}`,
+  );
+
+  const en = await renderAds({
+    lang: "en",
+    fb: adItems(1, 2_000),
+    fbTotal: 1,
+    tt: adItems(100, 3_000),
+    ttTotal: 2_500,
+  });
+  assert.ok(
+    en.includes("TikTok Ads: Showing 100 of 2,500 saved items"),
+    `en names TikTok Ads with formatted counts: ${en}`,
+  );
+  assert.ok(!en.includes("FB Ads: Showing"), `en shows no FB Ads partial-list note: ${en}`);
+  assert.deepEqual(adsState.calls, [
+    ["fbads", 100],
+    ["ttads", 100],
+  ]);
+});
+
+test("ads page shows a separate partial-list note for each truncated channel", async () => {
+  const fb = adItems(100);
+  const tt = adItems(100, 1_000);
+  for (const [lang, fbNote, ttNote] of [
+    ["th", "FB Ads: แสดง 100 จาก 150 รายการที่บันทึกไว้", "TikTok Ads: แสดง 100 จาก 200 รายการที่บันทึกไว้"],
+    ["en", "FB Ads: Showing 100 of 150 saved items", "TikTok Ads: Showing 100 of 200 saved items"],
+  ]) {
+    const html = await renderAds({ lang, fb, tt, fbTotal: 150, ttTotal: 200 });
+    assert.ok(html.includes(fbNote), `${lang} shows the FB Ads note "${fbNote}": ${html}`);
+    assert.ok(html.includes(ttNote), `${lang} shows the TikTok Ads note "${ttNote}": ${html}`);
+    assert.equal(html.split(fbNote).length - 1, 1, `${lang} shows the FB Ads note once`);
+    assert.equal(html.split(ttNote).length - 1, 1, `${lang} shows the TikTok Ads note once`);
   }
 });

@@ -37,6 +37,11 @@ export default async function AdsPage() {
               days: String(Math.floor(elapsedMs / 86_400_000)),
             });
   const stale = elapsedMs !== null && elapsedMs > 172_800_000;
+  const number = new Intl.NumberFormat(lang);
+  const partialChannels = [
+    { label: "FB Ads", shown: fb.items.length, saved: fb.total },
+    { label: "TikTok Ads", shown: tt.items.length, saved: tt.total },
+  ].filter((channel) => channel.saved > channel.shown);
 
   return (
     <section className="page active" id="page-ads">
@@ -64,6 +69,13 @@ export default async function AdsPage() {
               <span>
                 {lang === "th" ? "บันทึกล่าสุดในรายการที่แสดง" : "Last saved in this list"} {ageLabel}
               </span>
+              {partialChannels.map((channel) => (
+                <span key={channel.label}>
+                  {lang === "th"
+                    ? `${channel.label}: แสดง ${number.format(channel.shown)} จาก ${number.format(channel.saved)} รายการที่บันทึกไว้`
+                    : `${channel.label}: Showing ${number.format(channel.shown)} of ${number.format(channel.saved)} saved items`}
+                </span>
+              ))}
             </div>
             <p>
               <T th="โฆษณาจะอัปเดตเมื่อกดค้นหาด้วยตนเองจากหน้าภาพรวม (เลือก FB Ads หรือ TikTok Ads)" />
