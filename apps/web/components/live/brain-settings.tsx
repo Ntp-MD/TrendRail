@@ -6,7 +6,6 @@ import { clearBrowserApiKey, readBrainConfig } from "@/lib/ai/browser-storage";
 import type { CompetitorRecord } from "@/lib/ai/contracts";
 import type { QuotaStatus } from "@/lib/ai/quota";
 import { ConfirmForm } from "./confirm-form";
-import { RailMemorySettings } from "./rail-memory-settings";
 
 type ActionFn = (formData: FormData) => Promise<void>;
 
@@ -20,11 +19,6 @@ export function BrainSettings({
   addCompetitorAction,
   toggleCompetitorConfirmAction,
   deleteCompetitorAction,
-  memoryEnabled,
-  memories,
-  canManageMemory,
-  setMemoryEnabled,
-  clearMemory,
 }: {
   preview?: boolean;
   lang: "th" | "en";
@@ -39,16 +33,6 @@ export function BrainSettings({
   addCompetitorAction: ActionFn;
   toggleCompetitorConfirmAction: ActionFn;
   deleteCompetitorAction: ActionFn;
-  memoryEnabled: boolean;
-  memories: Array<{
-    id: string;
-    kind: "summary" | "preference";
-    content: string;
-    expiresAt: string;
-  }>;
-  canManageMemory: boolean;
-  setMemoryEnabled: ActionFn;
-  clearMemory: () => Promise<void>;
 }) {
   const t = (th: string, en: string) => (lang === "en" ? en : th);
   const activeServerProviderLabel =
@@ -117,16 +101,6 @@ export function BrainSettings({
           </button>
         )}
       </section>
-
-      <RailMemorySettings
-        enabled={memoryEnabled}
-        memories={memories}
-        canManage={canManageMemory}
-        preview={preview}
-        lang={lang}
-        onEnabledChange={setMemoryEnabled}
-        onClear={clearMemory}
-      />
 
       <section
         className="card stack settings-panel"

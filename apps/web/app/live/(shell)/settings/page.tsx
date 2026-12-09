@@ -26,9 +26,7 @@ import { deviceWaitReason, getQueueHealth, listRecentJobs, type RecentJob } from
 import { getSampleMetadata, listProfiles, sourceLabel } from "@/lib/data/live";
 import { tr, trTemplate } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n-server";
-import { readRailMemory } from "@/lib/rail/memory";
 import { resolveSettingsSection } from "@/lib/settings-section";
-import { supabaseAdmin } from "@/lib/supabase/server";
 import { isOpenAccess, isWritable } from "@/lib/variant";
 import { workspaceCapabilities } from "@/lib/workspaces/capabilities";
 import { getWorkspaceContext } from "@/lib/workspaces/context";
@@ -48,24 +46,8 @@ import {
   deleteCompetitorAction,
   toggleCompetitorConfirmAction,
 } from "./competitor-actions";
-import { clearRailMemoryAction, setRailMemoryEnabled } from "./memory-actions";
 
 export const dynamic = "force-dynamic";
-
-async function getRailMemoryEnabled(workspaceId: string): Promise<boolean> {
-  try {
-    const { data, error } = await supabaseAdmin()
-      .from("workspaces")
-      .select("rail_memory_enabled")
-      .eq("id", workspaceId)
-      .maybeSingle();
-    return (
-      !error && (data as { rail_memory_enabled?: boolean } | null)?.rail_memory_enabled === true
-    );
-  } catch {
-    return false;
-  }
-}
 
 export default async function SettingsPage({
   searchParams,
@@ -186,34 +168,6 @@ export default async function SettingsPage({
   const accountName: string = verified.name || "—";
   const accountEmail = verified.email || "—";
   const accountId = verified.id;
-
-  let memoryEnabled = false;
-  let memories: Array<{
-    id: string;
-    kind: "summary" | "preference";
-    content: string;
-    expiresAt: string;
-  }> = [];
-  if (showsBrain && workspaceContext?.workspace?.workspaceId && accountId) {
-    const [enabled, memory] = await Promise.all([
-      getRailMemoryEnabled(workspaceContext.workspace.workspaceId),
-      readRailMemory({
-        workspaceId: workspaceContext.workspace.workspaceId,
-        accountId,
-        query: "",
-        limit: 20,
-      }).catch(() => ({ ok: false as const, code: "unavailable" as const })),
-    ]);
-    memoryEnabled = enabled;
-    if (memory.ok) {
-      memories = memory.evidence.map((item) => ({
-        id: item.sourceId,
-        kind: item.metadata?.kind === "preference" ? "preference" : "summary",
-        content: item.content,
-        expiresAt: String(item.metadata?.expiresAt ?? ""),
-      }));
-    }
-  }
 
   const deviceSession = {
     userId: accountId ?? "",
@@ -869,11 +823,6 @@ export default async function SettingsPage({
             addCompetitorAction={addCompetitorAction}
             toggleCompetitorConfirmAction={toggleCompetitorConfirmAction}
             deleteCompetitorAction={deleteCompetitorAction}
-            memoryEnabled={memoryEnabled}
-            memories={memories}
-            canManageMemory={caps.manageMembers}
-            setMemoryEnabled={setRailMemoryEnabled}
-            clearMemory={clearRailMemoryAction}
           />
         ) : null}
 
