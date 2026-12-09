@@ -70,3 +70,34 @@ test("old checks are marked stale", () => {
   assert.equal(sourceHealth(status({ at: "2026-11-10T11:00:00Z" }), NOW).stale, true);
   assert.equal(sourceHealth(status({ at: "not-a-date" }), NOW).stale, false);
 });
+
+test("stale badge follows health.stale in both deployments", () => {
+  const pagePath = path.resolve(
+    __dirname,
+    "..",
+    "..",
+    "apps/web/app/live/(shell)/sources/page.tsx",
+  );
+  const page = fs.readFileSync(pagePath, "utf8");
+  const match = page.match(/const stale = ([^;]+);/);
+  assert.ok(match, "Sources page should derive the stale badge from health");
+  const badgeVisible = new Function("health", "writable", `return (${match[1]});`);
+  assert.match(page, /\{stale \?/);
+
+  const cases = [
+    ["stale", status({ at: "2026-11-10T11:00:00Z" }), true],
+    ["fresh", status({ at: "2026-11-14T11:00:00Z" }), false],
+    ["missing", undefined, false],
+  ];
+  for (const writable of [true, false]) {
+    for (const [name, fixture, expected] of cases) {
+      const health = sourceHealth(fixture, NOW);
+      assert.equal(health.stale, expected, `${name} health.stale (writable=${writable})`);
+      assert.equal(
+        Boolean(badgeVisible(health, writable)),
+        expected,
+        `${name} badge (writable=${writable})`,
+      );
+    }
+  }
+});

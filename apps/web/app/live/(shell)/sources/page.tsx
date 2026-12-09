@@ -314,7 +314,7 @@ export default async function SourcesPage() {
                       ? tr(lang, OWNER_DETAIL[health.state])
                       : tr(lang, PUBLIC_DETAIL[health.state]);
                   const rawError = !earlierOnly && health.state !== "ok" ? health.detail : "";
-                  const stale = writable && health.stale;
+                  const stale = health.stale;
                   return (
                     <article
                       className="source-register-row"
