@@ -58,6 +58,7 @@ import {
   needsCurrentPublicFacts,
   RAIL_WEB_TIMEOUT_MS,
   reasoningEffortForMessage,
+  routeRailTurn,
   searchPublicWeb,
   wantsWebOptOut,
 } from "@/lib/rail/retrieval";
@@ -650,7 +651,17 @@ export function createSupportChatHandler(
             return;
           }
 
-          if (checked.openChat) {
+          // One routing decision for the default (Widget) path: conversation
+          // turns stay a light open turn, action turns keep the Jarvis loop,
+          // and factual turns fall through to the scoped-evidence pipeline
+          // below. Approvals and pending public-search phrases always take
+          // the established evidence path.
+          const turnRoute = routeRailTurn({
+            message: activeMessage,
+            history: checked.history as RailTurn[],
+          });
+
+          if (checked.openChat && !checked.webDecision && !publicPhrase) {
             // Pure salutation: safety and escalation above already ran. Mixed
             // safety verdicts keep the guarded path below (their safePrompt can
             // be only a greeting). Approvals and pending public-search phrases
@@ -745,18 +756,37 @@ export function createSupportChatHandler(
                 return;
               }
             }
+          }
 
+          if (
+            checked.openChat &&
+            !checked.webDecision &&
+            !publicPhrase &&
+            turnRoute.kind !== "factual"
+          ) {
             if (!(await ensureWidgetQuota())) return;
 
             const effects = new Set<string>();
             send({
               type: "status",
-              phase: "reading_workspace",
-              textTh: member ? "กำลังอ่านบริบทและข้อมูลงาน" : "กำลังอ่านบริบทของหน้า",
-              textEn: member ? "Reading your context and workspace" : "Reading the page context",
+              phase: turnRoute.kind === "conversation" ? "thinking" : "reading_workspace",
+              textTh:
+                turnRoute.kind === "conversation"
+                  ? STATUS_COPY.thinking.textTh
+                  : member
+                    ? "กำลังอ่านบริบทและข้อมูลงาน"
+                    : "กำลังอ่านบริบทของหน้า",
+              textEn:
+                turnRoute.kind === "conversation"
+                  ? STATUS_COPY.thinking.textEn
+                  : member
+                    ? "Reading your context and workspace"
+                    : "Reading the page context",
             });
             const ownerId =
-              (member ? await deps.resolveOwnerId() : null) ?? session.accountId ?? "";
+              turnRoute.kind === "conversation"
+                ? (session.accountId ?? "")
+                : ((member ? await deps.resolveOwnerId() : null) ?? session.accountId ?? "");
             const startedAt = Date.now();
             const { runOpenRailyTurn } = await import("@/lib/rail/open-chat");
             const result = await runOpenRailyTurn({
@@ -859,7 +889,17 @@ export function createSupportChatHandler(
             return;
           }
 
-          const intent = classifyRailIntent(activeMessage);
+          // Short continuations retrieve with their earlier referent; public
+          // search terms below still come from the current message only.
+          const retrievalMessage = turnRoute.priorUserMessage
+            ? `${turnRoute.priorUserMessage} ${activeMessage}`
+            : activeMessage;
+          const priorPrivateQuestion = Boolean(
+            turnRoute.priorUserMessage &&
+              isPrivateAccountOrWorkspaceQuestion(turnRoute.priorUserMessage) &&
+              !isPublicOfferComparison(turnRoute.priorUserMessage),
+          );
+          const intent = classifyRailIntent(retrievalMessage);
           const navigation = navigationFastPathReply(activeMessage);
           const writing = looksLikeWriting(activeMessage);
           const arithmeticOnly = isConversationArithmeticQuestion(activeMessage, checked.history);
@@ -868,9 +908,27 @@ export function createSupportChatHandler(
           const guidance = asksForPracticalGuidance(activeMessage);
           const optOut = wantsWebOptOut(activeMessage);
           const currentFacts = needsCurrentPublicFacts(activeMessage);
-          const subscription = privateQuestion && asksForAccountSubscription(activeMessage);
+          const subscription =
+            (privateQuestion || priorPrivateQuestion) &&
+            asksForAccountSubscription(retrievalMessage);
+          // Purely workspace/private reads — including private creative
+          // drafting and private continuations — never propose a public
+          // search. Explicit mixed public-offer comparisons are excluded so
+          // their established public flow is preserved.
           const privateOnly =
-            !writing && !arithmeticOnly && !guidance && privateQuestion && !offerComparison;
+            !arithmeticOnly &&
+            !guidance &&
+            (privateQuestion || priorPrivateQuestion) &&
+            !offerComparison;
+          // Default Widget factual turns must be grounded: below, they need
+          // meaningful screened evidence plus the shared verifier, or they
+          // abstain deterministically. Legacy (non-openChat) turns are exempt.
+          const widgetFactual = Boolean(
+            checked.openChat &&
+              turnRoute.kind === "factual" &&
+              !checked.webDecision &&
+              !publicPhrase,
+          );
 
           // Stage 3: Goal / prediction boundary.
           if (isGoalOrPredictionQuestion(activeMessage)) {
@@ -1001,7 +1059,7 @@ export function createSupportChatHandler(
           let privateEvidence: RailEvidence[] = [];
           let privateScope: RailRetrievalScope | null = null;
           let workspaceGap: Parameters<typeof workspaceGapText>[0] = "empty";
-          const quotaQuestion = privateOnly && /\bquota\b|โควตา/i.test(activeMessage);
+          const quotaQuestion = privateOnly && /\bquota\b|โควตา/i.test(retrievalMessage);
           const needsWorkspace =
             privateOnly ||
             (!writing &&
@@ -1044,7 +1102,7 @@ export function createSupportChatHandler(
               });
               const [knowledge, factsResult] = await Promise.allSettled([
                 deps.prepareKnowledge({
-                  message: activeMessage,
+                  message: retrievalMessage,
                   scope: privateScope,
                   lang,
                   topics,
@@ -1073,12 +1131,17 @@ export function createSupportChatHandler(
               workspaceGap = denied ? "denied" : failed ? "unavailable" : "empty";
 
               const workspaceId = privateScope.workspaceId as string;
-              const scopedEvidence = prepared?.scopeDenied
+              // A denied scope drops every candidate — including reader
+              // payloads returned alongside the denial — before any evidence
+              // event or model call. Mixed public-offer turns can still use
+              // the sanitized public path below, with no denied evidence.
+              const scopedEvidence = denied
                 ? []
                 : (prepared?.evidence ?? []).filter(
                     (item) => item.kind === "workspace" && item.workspaceId === workspaceId,
                   );
-              const readerEvidence = facts ? workspaceFactsEvidence(facts, workspaceId) : [];
+              const readerEvidence =
+                denied || !facts ? [] : workspaceFactsEvidence(facts, workspaceId);
               const candidates = [...scopedEvidence, ...readerEvidence];
               const deduped = [...new Map(candidates.map((item) => [item.id, item])).values()];
               privateEvidence = screenEvidence(deduped);
@@ -1097,7 +1160,7 @@ export function createSupportChatHandler(
             }
 
             if (privateOnly && !privateEvidence.length) {
-              const dest = privateBoundaryDestination(activeMessage);
+              const dest = privateBoundaryDestination(retrievalMessage);
               sendText(
                 subscription || quotaQuestion
                   ? privateBoundaryText(dest.topic, dest.href, lang)
@@ -1274,6 +1337,17 @@ export function createSupportChatHandler(
                   ? "ยังไม่พบหลักฐานจากเว็บที่ใช้ยืนยันคำตอบได้ ลองระบุชื่อร้าน สถานที่ หรือวันที่ให้ชัดขึ้นค่ะ"
                   : "I could not find usable web evidence to verify an answer. Try narrowing the business, location, or date.",
             });
+            send({ type: "done" });
+            return;
+          }
+
+          if (widgetFactual && !privateEvidence.length && !screenedSources.length) {
+            send({ type: "verification", status: "abstained" });
+            sendText(
+              needsWorkspace
+                ? workspaceGapText(workspaceGap, lang)
+                : workspaceGapText("insufficient", lang),
+            );
             send({ type: "done" });
             return;
           }

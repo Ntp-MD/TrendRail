@@ -13,7 +13,7 @@ import {
   type PlatformToolContext,
 } from "@/lib/rail/platform-tools";
 import { productKnowledgeBlock } from "@/lib/rail/product-knowledge";
-import { reasoningEffortForMessage } from "@/lib/rail/retrieval";
+import { reasoningEffortForMessage, routeRailTurn } from "@/lib/rail/retrieval";
 
 export type OpenRailyInput = {
   message: string;
@@ -124,22 +124,29 @@ export function buildOpenRailyMessages(input: {
  * execute up to two tool rounds before the final answer.
  */
 export async function runOpenRailyTurn(input: OpenRailyInput): Promise<OpenRailyResult> {
+  // Conversation turns keep history and the authorized Brain, but never load
+  // a workspace snapshot or expose platform tools; the handler sends
+  // factual turns to the scoped-evidence pipeline instead of this loop.
+  const conversationTurn =
+    routeRailTurn({ message: input.message, history: input.history }).kind === "conversation";
   const loadSnapshot = input.loadContextSnapshot ?? readRailWorkspaceSnapshot;
-  const snapshot = input.member
-    ? await loadSnapshot({
-        workspaceId: input.toolContext.workspaceId,
-        message: input.message,
-        history: input.history,
-        pageContext: input.pageContext,
-        signal: input.signal,
-      }).catch(() => null)
-    : null;
+  const snapshot =
+    input.member && !conversationTurn
+      ? await loadSnapshot({
+          workspaceId: input.toolContext.workspaceId,
+          message: input.message,
+          history: input.history,
+          pageContext: input.pageContext,
+          signal: input.signal,
+        }).catch(() => null)
+      : null;
   const contextBlock = formatRailContextBlock(snapshot, input.pageContext);
   const brain = input.member
     ? await (input.loadBrain ?? readJarvisBrain)().catch(() => null)
     : null;
   const brainBlock = brain ? formatJarvisBrainPrompt(brain, input.message, input.lang) : "";
-  const toolsPrompt = input.member ? formatPlatformToolsPrompt(input.canWrite) : "";
+  const toolsPrompt =
+    input.member && !conversationTurn ? formatPlatformToolsPrompt(input.canWrite) : "";
   const messages = buildOpenRailyMessages({
     lang: input.lang,
     member: input.member,

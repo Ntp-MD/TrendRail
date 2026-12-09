@@ -919,3 +919,265 @@ test("open chat keeps a completed write and its events when the reply is rejecte
   assert.match(deltaText(events), /สร้างรายการแล้ว/);
   assert.equal(events.at(-1).type, "done");
 });
+
+test("default open-chat conversation keeps history and Brain with no snapshot, retrieval, search, or tools", async () => {
+  const snapshotCalls = [];
+  const brainCalls = [];
+  const toolCalls = [];
+  const prepareCalls = [];
+  const ctx = harness({
+    loadContextSnapshot: async (...args) => {
+      snapshotCalls.push(args);
+      return null;
+    },
+    loadBrain: async () => {
+      brainCalls.push(1);
+      return {
+        version: 1,
+        memories: [
+          {
+            id: "mem-1",
+            kind: "fact",
+            text: "Owner prefers morning summaries",
+            createdAt: "2026-01-01T00:00:00.000Z",
+          },
+        ],
+        playbooks: [],
+        feedback: [],
+        updatedAt: "",
+      };
+    },
+    executeTool: async (...args) => {
+      toolCalls.push(args);
+      throw new Error("no tool expected for a conversation turn");
+    },
+    prepareKnowledge: async (...args) => {
+      prepareCalls.push(args);
+      return { evidence: [], toolEvents: [] };
+    },
+    resolveOwnerId: async () => "owner-1",
+  });
+  const events = await readEvents(
+    await ctx.handler(
+      makeRequest({
+        message: "Can you check what I should focus on first?",
+        history: [
+          { role: "user", content: "Can we chat? I sell coffee." },
+          { role: "assistant", content: "Sure, we can chat." },
+        ],
+        lang: "en",
+        openChat: true,
+        pageContext: { path: "/live" },
+      }),
+    ),
+  );
+  assert.equal(ctx.modelStreamCalls.length, 1);
+  assert.equal(brainCalls.length, 1);
+  assert.equal(snapshotCalls.length, 0);
+  assert.equal(prepareCalls.length, 0);
+  assert.equal(ctx.factReads.length, 0);
+  assert.equal(ctx.webCalls.length, 0);
+  assert.equal(toolCalls.length, 0);
+  const messages = ctx.modelStreamCalls[0];
+  assert.doesNotMatch(messages[0].content, /PLATFORM TOOLS|raily-tool/);
+  assert.match(JSON.stringify(messages), /RAILY_BRAIN/);
+  assert.match(JSON.stringify(messages), /Owner prefers morning summaries/);
+  assert.deepEqual(
+    messages.slice(-3).map((message) => [message.role, message.content]),
+    [
+      ["user", "Can we chat? I sell coffee."],
+      ["assistant", "Sure, we can chat."],
+      ["user", "Can you check what I should focus on first?"],
+    ],
+  );
+  assert.match(deltaText(events), /Mock streamed reply/);
+  assert.equal(events.some((event) => event.type === "platform_tool"), false);
+  assert.equal(events.at(-1).type, "done");
+});
+
+test("default open-chat mixed greeting uses scoped workspace evidence with verification", async () => {
+  const snapshotCalls = [];
+  const brainCalls = [];
+  const toolCalls = [];
+  const prepareCalls = [];
+  const ctx = harness({
+    loadContextSnapshot: async (...args) => {
+      snapshotCalls.push(args);
+      return null;
+    },
+    loadBrain: async () => {
+      brainCalls.push(1);
+      return { version: 1, memories: [], playbooks: [], feedback: [], updatedAt: "" };
+    },
+    executeTool: async (...args) => {
+      toolCalls.push(args);
+      throw new Error("no tool expected for a factual turn");
+    },
+    prepareKnowledge: async (...args) => {
+      prepareCalls.push(args);
+      return {
+        evidence: [workspaceEvidence],
+        toolEvents: [{ tool: "search_workspace_records", ok: true, evidenceIds: ["W:item-1"] }],
+      };
+    },
+    callModel: async (prompt) => {
+      if (prompt.includes("DRAFT ANSWER:")) {
+        return {
+          ok: true,
+          text: JSON.stringify({
+            ok: true,
+            citations: [{ claim: "Lunch set 199 baht", evidenceIds: ["W:item-1"] }],
+          }),
+          model: "mock",
+        };
+      }
+      return {
+        ok: true,
+        text: JSON.stringify({ needsWeb: false, publicQuery: null, clarification: null }),
+        model: "mock",
+      };
+    },
+    resolveOwnerId: async () => "owner-1",
+  });
+  const events = await readEvents(
+    await ctx.handler(
+      makeRequest({
+        message: "Hi, what records did we save?",
+        history: [],
+        lang: "en",
+        openChat: true,
+      }),
+    ),
+  );
+  assert.equal(prepareCalls.length, 1);
+  assert.equal(prepareCalls[0][0].message, "Hi, what records did we save?");
+  assert.equal(snapshotCalls.length, 0);
+  assert.equal(brainCalls.length, 0);
+  assert.equal(toolCalls.length, 0);
+  assert.equal(ctx.webCalls.length, 0);
+  assert.equal(ctx.modelStreamCalls.length, 1);
+  assert.match(ctx.modelStreamCalls[0][0].content, /social opener/);
+  const knowledge = events.find((event) => event.type === "knowledge");
+  assert.ok(knowledge?.evidence.some((item) => item.id === "W:item-1"));
+  assert.equal(events.find((event) => event.type === "verification")?.status, "verified");
+  const citations = events.find((event) => event.type === "citations");
+  assert.ok(citations?.citations[0].evidenceIds.includes("W:item-1"));
+  assert.equal(events.some((event) => event.type === "permission_request"), false);
+  assert.match(deltaText(events), /Mock streamed reply/);
+  assert.equal(events.at(-1).type, "done");
+});
+
+test("default open-chat private question abstains when workspace scope is denied", async () => {
+  const snapshotCalls = [];
+  const brainCalls = [];
+  const toolCalls = [];
+  const prepareCalls = [];
+  const ctx = harness({
+    loadContextSnapshot: async (...args) => {
+      snapshotCalls.push(args);
+      return null;
+    },
+    loadBrain: async () => {
+      brainCalls.push(1);
+      return { version: 1, memories: [], playbooks: [], feedback: [], updatedAt: "" };
+    },
+    executeTool: async (...args) => {
+      toolCalls.push(args);
+      throw new Error("no tool expected for a denied private turn");
+    },
+    prepareKnowledge: async (...args) => {
+      prepareCalls.push(args);
+      return { evidence: [], toolEvents: [], scopeDenied: true };
+    },
+    // Concurrent reader payload returned alongside the denial: it must be
+    // dropped with every other candidate before any event or model call.
+    readFacts: async (topics) => {
+      ctx.factReads.push(topics);
+      return {
+        workspaceName: "Secret Sakura Workspace",
+        plan: {
+          status: "ok",
+          value: { summary: "Focus on weekday lunch sets", href: "/live#raily" },
+          updatedAt: "2026-11-29T00:00:00Z",
+        },
+      };
+    },
+    resolveOwnerId: async () => "owner-1",
+  });
+  const events = await readEvents(
+    await ctx.handler(
+      makeRequest({
+        message: "What records did we save?",
+        history: [],
+        lang: "en",
+        openChat: true,
+      }),
+    ),
+  );
+  assert.equal(prepareCalls.length, 1);
+  assert.equal(ctx.factReads.length, 1);
+  assert.equal(snapshotCalls.length, 0);
+  assert.equal(brainCalls.length, 0);
+  assert.equal(toolCalls.length, 0);
+  assert.equal(ctx.modelStreamCalls.length, 0);
+  assert.equal(ctx.webCalls.length, 0);
+  assert.match(deltaText(events), /does not have access/i);
+  assert.equal(events.some((event) => event.type === "knowledge"), false);
+  assert.equal(events.some((event) => event.type === "permission_request"), false);
+  assert.equal(events.some((event) => event.type === "verification"), false);
+  assert.equal(events.some((event) => event.type === "citations"), false);
+  const actions = events.find((event) => event.type === "actions");
+  assert.equal(actions?.actions[0].href, "/live/items");
+  assert.equal(events.at(-1).type, "done");
+});
+
+test("default open-chat factual turn without source evidence abstains without a model call", async () => {
+  const snapshotCalls = [];
+  const brainCalls = [];
+  const toolCalls = [];
+  const prepareCalls = [];
+  const ctx = harness({
+    loadContextSnapshot: async (...args) => {
+      snapshotCalls.push(args);
+      return null;
+    },
+    loadBrain: async () => {
+      brainCalls.push(1);
+      return { version: 1, memories: [], playbooks: [], feedback: [], updatedAt: "" };
+    },
+    executeTool: async (...args) => {
+      toolCalls.push(args);
+      throw new Error("no tool expected for a no-source factual turn");
+    },
+    prepareKnowledge: async (...args) => {
+      prepareCalls.push(args);
+      return { evidence: [], toolEvents: [], retrievalUnavailable: true };
+    },
+    resolveOwnerId: async () => "owner-1",
+  });
+  const events = await readEvents(
+    await ctx.handler(
+      makeRequest({
+        message: "What does the jobs queue show?",
+        history: [],
+        lang: "en",
+        mode: "workspace",
+        openChat: true,
+      }),
+    ),
+  );
+  assert.equal(prepareCalls.length, 1);
+  assert.equal(prepareCalls[0][0].message, "What does the jobs queue show?");
+  assert.equal(ctx.factReads.length, 1);
+  assert.equal(snapshotCalls.length, 0);
+  assert.equal(brainCalls.length, 0);
+  assert.equal(toolCalls.length, 0);
+  assert.equal(ctx.modelStreamCalls.length, 0);
+  assert.equal(ctx.webCalls.length, 0);
+  assert.match(deltaText(events), /lookup failed/i);
+  assert.equal(events.find((event) => event.type === "verification")?.status, "abstained");
+  assert.equal(events.some((event) => event.type === "knowledge"), false);
+  assert.equal(events.some((event) => event.type === "permission_request"), false);
+  assert.equal(events.some((event) => event.type === "citations"), false);
+  assert.equal(events.at(-1).type, "done");
+});
