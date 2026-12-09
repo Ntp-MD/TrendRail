@@ -28,6 +28,9 @@ export type FetchFailure = {
 
 export type FetchResult = FetchFailure | { jobId: number };
 
+/** Inline sources the local `/api/fetch` worker actually runs beside the ad collectors. */
+const LOCAL_WORKER_FETCH_SOURCES = new Set(["youtube", "gnews"]);
+
 export async function enqueueFetch(
   _previous: FetchResult | null,
   form: FormData,
@@ -51,17 +54,18 @@ export async function enqueueFetch(
   const byProfile = !q && Boolean(profile);
   if (!byProfile && !sources.length)
     return { field: "sources", message: "เลือกแหล่งข่าวอย่างน้อยหนึ่งช่องทาง" };
-  const executionTarget =
-    String(form.get("executionTarget") ?? "server") === "device" ? "device" : "hosted";
-  if (executionTarget === "hosted" && mode !== "public") {
+  // "server" in the form means the hosted runner unless the source selection can only
+  // run on the local browser worker; the final target is resolved after sources load.
+  const deviceRequested = String(form.get("executionTarget") ?? "server") === "device";
+  if (!deviceRequested && mode !== "public") {
     return { field: "executionTarget", message: "เลือกเว็บสาธารณะสำหรับการค้นหาบนเซิร์ฟเวอร์" };
   }
   const deviceId = String(form.get("deviceId") ?? "").trim();
-  if (executionTarget === "device") {
+  if (deviceRequested) {
     if (!isDeviceAgentEnabled())
       return { field: "executionTarget", message: "การเก็บผ่านอุปกรณ์ถูกปิดไว้ชั่วคราว" };
     const check = validateDeviceScope({
-      executionTarget,
+      executionTarget: "device",
       kind: "fetch",
       keyword: q,
       profileId: byProfile ? profile : undefined,
@@ -111,30 +115,14 @@ export async function enqueueFetch(
       return { field: "deviceId", message: "ใช้อุปกรณ์นี้ไม่ได้ในขณะนี้ เลือกอุปกรณ์อื่นหรือรันบนเซิร์ฟเวอร์" };
     }
   }
-  const payload: FetchPayload = byProfile
-    ? {
-        profile_id: profile,
-        mode,
-        max_age_days,
-        execution_target: executionTarget,
-        device_id: deviceId || null,
-      }
-    : {
-        q,
-        sources,
-        mode,
-        max_age_days,
-        execution_target: executionTarget,
-        device_id: deviceId || null,
-      };
-
+  let executionTarget: "server" | "device" | "hosted" = deviceRequested ? "device" : "hosted";
   let id: number;
   let selectedSources: string[];
   let keywords: string[];
   let scope: Awaited<ReturnType<typeof writeScope>>;
   try {
     scope = await writeScope();
-    const [{ pickerList }, profiles] = await Promise.all([
+    const [{ pickerList, localBrowserSources = [] }, profiles] = await Promise.all([
       getSearchSources(scope.workspaceId),
       byProfile ? listProfiles() : [],
     ]);
@@ -149,8 +137,31 @@ export async function enqueueFetch(
       revalidatePath("/live");
       return { field: "sources", message: "แหล่งข่าวที่เลือกไม่พร้อมค้นหา กรุณาเลือกใหม่" };
     }
+    const localBrowser = new Set<string>(localBrowserSources);
+    const localPublicAd = selectedSources.some((source) => localBrowser.has(source));
+    // Device jobs keep their own contract; public ad selections leave the hosted path
+    // for the local `server` queue so the existing browser worker can claim them.
+    executionTarget = deviceRequested
+      ? "device"
+      : localPublicAd && mode === "public"
+        ? "server"
+        : "hosted";
+    if (executionTarget === "server") {
+      // The local worker has no Google Trends/Wikipedia fetch path and TikTok social is
+      // retired. Reject a mixed scope before enqueue rather than silently dropping a source.
+      const unsupported = selectedSources.some(
+        (source) => !LOCAL_WORKER_FETCH_SOURCES.has(source) && !localBrowser.has(source),
+      );
+      if (unsupported) {
+        return {
+          field: "sources",
+          message:
+            "งานบนเซิร์ฟเวอร์ local รองรับเฉพาะ YouTube, Google News และโฆษณาสาธารณะ Facebook/TikTok",
+        };
+      }
+    }
     if (
-      executionTarget === "hosted" &&
+      (executionTarget === "hosted" || executionTarget === "server") &&
       keywords.length * selectedSources.length > HOSTED_FETCH_STEP_LIMIT
     ) {
       return {
@@ -161,6 +172,23 @@ export async function enqueueFetch(
     if (executionTarget === "hosted" && !canRunHostedFetch(keywords, selectedSources)) {
       return { field: "sources", message: "เลือกแหล่งที่ค้นหาบนเว็บได้ หรือตรวจคีย์เวิร์ดในโปรไฟล์แล้วลองใหม่" };
     }
+
+    const payload: FetchPayload = byProfile
+      ? {
+          profile_id: profile,
+          mode,
+          max_age_days,
+          execution_target: executionTarget,
+          device_id: deviceId || null,
+        }
+      : {
+          q,
+          sources: selectedSources,
+          mode,
+          max_age_days,
+          execution_target: executionTarget,
+          device_id: deviceId || null,
+        };
     id = await createFetchJob(payload);
   } catch {
     return { field: "submit", message: "เพิ่มงานเข้าคิวไม่สำเร็จ กรุณาลองอีกครั้ง" };
