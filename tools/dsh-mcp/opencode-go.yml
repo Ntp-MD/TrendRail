@@ -9,6 +9,7 @@
   config:
     providers:
       opencode-go:
+        api: openai-responses
         apiKeyEnv: OPENCODE_GO_API_KEY
         reasoning: max
         models:
