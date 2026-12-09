@@ -1,5 +1,6 @@
 import Form from "next/form";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { deleteItem, restoreItem } from "@/app/live/(shell)/items/actions";
 import { T } from "@/components/i18n/language-provider";
 import { ConfirmForm } from "@/components/live/confirm-form";
@@ -29,15 +30,6 @@ export default async function ArchivePage({
   const q = (sp.q ?? "").trim();
   const requestedPage = Number(sp.page);
   const page = Number.isSafeInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1;
-  const writable = isWritable();
-  const [counts, data, workspaceContext] = await Promise.all([
-    countArchived(),
-    queryItems({ state: "archived", source, q, page, pageSize: PAGE_SIZE }),
-    getWorkspaceContext(),
-  ]);
-  const caps = workspaceCapabilities(workspaceContext.workspace, writable);
-  const canManage = caps.manageItems || (writable && !workspaceContext.enabled);
-
   function href(patch: { source?: string; q?: string; page?: number }) {
     const merged = { source, q, page, ...patch };
     const params = new URLSearchParams();
@@ -47,6 +39,29 @@ export default async function ArchivePage({
     const query = params.toString();
     return `/live/archive${query ? `?${query}` : ""}`;
   }
+
+  const rangeStart = (page - 1) * PAGE_SIZE;
+  if (
+    page > 1 &&
+    (!Number.isSafeInteger(rangeStart) || !Number.isSafeInteger(rangeStart + PAGE_SIZE - 1))
+  ) {
+    redirect(href({ page: 1 }));
+  }
+  const writable = isWritable();
+  const [counts, data, workspaceContext] = await Promise.all([
+    countArchived(),
+    queryItems({ state: "archived", source, q, page, pageSize: PAGE_SIZE }).catch(
+      (error: unknown) => {
+        const cause = (error as { cause?: { code?: unknown } } | null)?.cause;
+        if (page > 1 && cause?.code === "PGRST103") redirect(href({ page: 1 }));
+        throw error;
+      },
+    ),
+    getWorkspaceContext(),
+  ]);
+  if (page > data.pages) redirect(href({ page: 1 }));
+  const caps = workspaceCapabilities(workspaceContext.workspace, writable);
+  const canManage = caps.manageItems || (writable && !workspaceContext.enabled);
 
   const tabs = Object.entries(counts.bySource).sort((a, b) => b[1] - a[1]);
 

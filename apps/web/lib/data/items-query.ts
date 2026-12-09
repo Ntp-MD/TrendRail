@@ -101,7 +101,7 @@ export async function queryItems({
   ordered = ordered.order("id", { ascending: true });
   const { data, error, count } = await ordered.range(offset, offset + pageSize - 1);
 
-  if (error) throw new Error(`items: ${error.message}`);
+  if (error) throw new Error(`items: ${error.message}`, { cause: error });
   const total = count ?? 0;
   // List rows omit `body` (ITEM_LIST_COLUMNS); nothing on the list/table renders it.
   return {
