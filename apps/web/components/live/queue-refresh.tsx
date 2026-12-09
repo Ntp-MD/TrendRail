@@ -29,6 +29,7 @@ export function QueueRefresh({ checkedAt }: { checkedAt: string | null }) {
         type="button"
         className="mini-btn"
         disabled={pending}
+        aria-label={t("รีเฟรชคิว")}
         onClick={() => startTransition(() => router.refresh())}
       >
         {pending ? (
@@ -40,6 +41,9 @@ export function QueueRefresh({ checkedAt }: { checkedAt: string | null }) {
           t("รีเฟรชคิว")
         )}
       </button>
+      <span className="sr-only" role="status" aria-live="polite">
+        {pending ? t("กำลังโหลด…") : ""}
+      </span>
     </div>
   );
 }

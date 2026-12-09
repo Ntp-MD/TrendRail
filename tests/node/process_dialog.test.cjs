@@ -266,6 +266,51 @@ test("Phase 2 platform process flows use ProcessDialog, ProcessForm, and inline 
   assert.match(toastHost, /<Spinner\s*\/>/);
 });
 
+test("QueueRefresh announces pending refresh while keeping one stable button action", () => {
+  const state = { pending: false, refreshes: 0 };
+  const { QueueRefresh } = loadTsx(path.join(WEB, "components/live/queue-refresh.tsx"), {
+    "next/navigation": {
+      useRouter: () => ({ refresh: () => { state.refreshes += 1; } }),
+    },
+    "@/components/i18n/language-provider": {
+      useLang: () => "en",
+      useT: () => (thai) => thai,
+    },
+    "@/components/submit-button": dialogMocks["@/components/submit-button"],
+    react: { ...React, useTransition: () => [state.pending, (callback) => callback()] },
+  });
+  const render = (pending) => {
+    state.pending = pending;
+    return renderToStaticMarkup(
+      React.createElement(QueueRefresh, { checkedAt: "2026-01-01T00:00:00.000Z" }),
+    );
+  };
+  const statusText = (html) =>
+    html.match(/<[^>]*\brole="status"[^>]*>([^<]*)<\/[^>]+>/)?.[1];
+
+  const idle = render(false);
+  assert.equal(statusText(idle), "");
+  assert.match(idle, /<[^>]*\brole="status"(?=[^>]*\baria-live="polite")[^>]*>/);
+  assert.match(idle, /<button\b[^>]*\baria-label="รีเฟรชคิว"/);
+  assert.doesNotMatch(idle, /<button\b[^>]*\bdisabled\b/);
+
+  const pending = render(true);
+  assert.equal(statusText(pending), "กำลังโหลด…");
+  assert.match(pending, /<button\b[^>]*\baria-label="รีเฟรชคิว"/);
+  assert.match(pending, /<button\b[^>]*\bdisabled\b/);
+
+  const settled = render(false);
+  assert.equal(statusText(settled), "");
+  assert.match(settled, /<button\b[^>]*\baria-label="รีเฟรชคิว"/);
+  assert.doesNotMatch(settled, /<button\b[^>]*\bdisabled\b/);
+
+  const button = QueueRefresh({ checkedAt: null }).props.children.find(
+    (child) => child?.type === "button",
+  );
+  button.props.onClick();
+  assert.equal(state.refreshes, 1);
+});
+
 test("all new Thai dialog and process strings have non-empty English translations", () => {
   const i18n = loadTsx(path.join(WEB, "lib/i18n.ts"));
   const keys = [
