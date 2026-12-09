@@ -90,10 +90,13 @@ function CandidateForm({
           {label("ไม่ใช่", "Not a match")}
         </button>
       </form>
-      {state === "failed" ? (
+      {pending ? (
+        <p role="status">{label("กำลังบันทึกคำตัดสิน…", "Saving decision…")}</p>
+      ) : state === "failed" ? (
         <p role="status">{label("บันทึกคำตัดสินไม่ได้", "Could not save the decision.")}</p>
+      ) : state === "saved" ? (
+        <p role="status">{label("บันทึกแล้ว", "Saved.")}</p>
       ) : null}
-      {state === "saved" ? <p role="status">{label("บันทึกแล้ว", "Saved.")}</p> : null}
     </article>
   );
 }
