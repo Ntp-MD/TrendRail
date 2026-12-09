@@ -2,8 +2,6 @@
 
 import { type FormEvent, useEffect, useRef, useState } from "react";
 
-import { ConfirmForm } from "@/components/live/confirm-form";
-import { SubmitButton } from "@/components/submit-button";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -38,13 +36,6 @@ export type RailyBrainDrawerProps = {
   lang: "th" | "en";
   canWrite: boolean;
   initialCounts?: { memories: number; playbooks: number };
-  legacyMemory?: {
-    enabled: boolean;
-    memories: Array<{ id: string; kind: "summary" | "preference"; content: string; expiresAt: string }>;
-    canManage: boolean;
-    onEnabledChange: (form: FormData) => void | Promise<void>;
-    onClear: () => Promise<void>;
-  };
 };
 
 const MEMORY_KIND_LABELS: Record<JarvisMemoryKind, { th: string; en: string }> = {
@@ -74,7 +65,6 @@ export function RailyBrainDrawer({
   lang,
   canWrite,
   initialCounts,
-  legacyMemory,
 }: RailyBrainDrawerProps) {
   const th = lang === "th";
   const reopenChatRef = useRef(false);
@@ -489,94 +479,6 @@ export function RailyBrainDrawer({
                   {th ? "ยังไม่มีความจำที่บันทึกไว้" : "No memories saved yet."}
                 </p>
               )}
-              {legacyMemory && legacyMemory.canManage ? (
-                <section
-                  className="flex flex-col gap-3 rounded-xl border border-border p-3"
-                  aria-labelledby="raily-brain-legacy-memory-title"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <h4 id="raily-brain-legacy-memory-title" className="text-sm font-semibold">
-                      {th ? "ความจำของ Rail" : "Rail memory"}
-                    </h4>
-                    <Badge variant="secondary">
-                      {legacyMemory.enabled
-                        ? th
-                          ? "เปิดใช้งาน"
-                          : "Enabled"
-                        : th
-                          ? "ปิดอยู่"
-                          : "Disabled"}
-                    </Badge>
-                  </div>
-                  <p className="chart-note chart-note-wrap">
-                    {th
-                      ? "Rail จดจำเพียงข้อมูลที่ยืนยันแล้วในบัญชีและพื้นที่ทำงานนี้ สรุปบทสนทนาถูกเก็บ 30 วัน และความชอบถูกเก็บ 90 วัน คุณสามารถปิดหรือล้างได้ทุกเมื่อ"
-                      : "Rail remembers only confirmed facts for this account and workspace. Conversation summaries expire after 30 days and preferences after 90 days. You can disable or clear them at any time."}
-                  </p>
-                  <form
-                    action={legacyMemory.onEnabledChange}
-                    className="flex flex-wrap items-center gap-3"
-                  >
-                    <label className="check-hit">
-                      <input
-                        type="checkbox"
-                        name="enabled"
-                        defaultChecked={legacyMemory.enabled}
-                      />
-                      {th ? "อนุญาตให้ Rail ใช้ความจำ" : "Allow Rail to use memory"}
-                    </label>
-                    <SubmitButton>{th ? "บันทึก" : "Save"}</SubmitButton>
-                  </form>
-                  {legacyMemory.memories.length ? (
-                    <ul className="flex flex-col gap-2">
-                      {legacyMemory.memories.map((memory) => (
-                        <li
-                          key={memory.id}
-                          className="flex flex-col gap-1 rounded-xl border border-border p-3"
-                        >
-                          <strong className="text-sm">
-                            {memory.kind === "summary"
-                              ? th
-                                ? "สรุปบทสนทนา"
-                                : "Conversation summary"
-                              : th
-                                ? "ความชอบที่ยืนยัน"
-                                : "Confirmed preference"}
-                          </strong>
-                          <span className="text-sm">{memory.content}</span>
-                          <span className="text-xs text-muted-foreground">
-                            {th ? "หมดอายุ" : "Expires"}{" "}
-                            {new Date(memory.expiresAt).toLocaleDateString(
-                              th ? "th-TH" : "en-GB",
-                              { timeZone: "UTC", dateStyle: "medium" },
-                            )}
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
-                  ) : (
-                    <p className="text-sm text-muted-foreground">
-                      {th ? "ยังไม่มีข้อมูลความจำที่ยืนยัน" : "No confirmed memory is stored."}
-                    </p>
-                  )}
-                  {legacyMemory.memories.length ? (
-                    <ConfirmForm
-                      action={legacyMemory.onClear}
-                      title={th ? "ล้างความจำของ Rail" : "Clear Rail memory"}
-                      message={
-                        th
-                          ? "รายการความจำทั้งหมดในบัญชีนี้จะถูกลบถาวร"
-                          : "All memory for this account will be permanently deleted."
-                      }
-                      confirmLabel={th ? "ล้างความจำ" : "Clear memory"}
-                    >
-                      <SubmitButton className="btn btn-danger">
-                        {th ? "ล้างความจำ" : "Clear memory"}
-                      </SubmitButton>
-                    </ConfirmForm>
-                  ) : null}
-                </section>
-              ) : null}
             </section>
           </TabsContent>
 

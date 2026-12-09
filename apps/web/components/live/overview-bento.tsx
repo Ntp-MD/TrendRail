@@ -436,13 +436,6 @@ export type OverviewBentoProps = Omit<LeadStudioProps, "renderTasksTile" | "rend
   worldPulse: WorldPulseSnapshot;
   proactiveTriggers?: ProactiveTrigger[];
   brainCounts?: { memories: number; playbooks: number };
-  legacyMemory?: {
-    enabled: boolean;
-    memories: Array<{ id: string; kind: "summary" | "preference"; content: string; expiresAt: string }>;
-    canManage: boolean;
-    onEnabledChange: (form: FormData) => void | Promise<void>;
-    onClear: () => Promise<void>;
-  };
   canCollect: boolean;
   itemsHref: string;
   totalItems: number;
@@ -457,7 +450,6 @@ export function OverviewBento({
   worldPulse,
   proactiveTriggers,
   brainCounts,
-  legacyMemory,
   canCollect,
   itemsHref,
   totalItems,
@@ -478,7 +470,6 @@ export function OverviewBento({
           lang={studioProps.lang}
           canWrite={studioProps.canWrite}
           initialCounts={brainCounts}
-          legacyMemory={legacyMemory}
         />
       }
       renderProactiveSlot={({ sendChat }) =>

@@ -7,7 +7,7 @@ import { ContextBar } from "@/components/live/context-bar";
 import { FetchStrip } from "@/components/live/fetch-strip";
 import { GetStartedCard } from "@/components/live/get-started";
 import { MarketCheck } from "@/components/live/market-check";
-import { OverviewBento, type OverviewBentoProps } from "@/components/live/overview-bento";
+import { OverviewBento } from "@/components/live/overview-bento";
 import {
   BentoSignalsKpi,
   BentoTopVideos,
@@ -56,8 +56,6 @@ import {
 } from "@/lib/lead/store";
 import { readJarvisBrain } from "@/lib/rail/jarvis-brain";
 import { buildProactiveTriggers } from "@/lib/rail/jarvis-brain-core";
-import { readRailMemory } from "@/lib/rail/memory";
-import { supabaseAdmin } from "@/lib/supabase/server";
 import type { Item, Profile } from "@/lib/types";
 import { dailyCompetitorChecksAvailable, isWritable } from "@/lib/variant";
 import { workspaceCapabilities } from "@/lib/workspaces/capabilities";
@@ -65,29 +63,12 @@ import { getWorkspaceContext } from "@/lib/workspaces/context";
 import { can } from "@/lib/workspaces/permissions";
 import { activeWorkspaceId } from "@/lib/workspaces/scoped";
 
-import { clearRailMemoryAction, setRailMemoryEnabled } from "./settings/memory-actions";
-
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
 
 const DAY_MS = 86_400_000;
 const BANGKOK_OFFSET_MS = 7 * 3_600_000;
 const EMPTY_SOURCE_HEALTH: SourceHealthSummary = { ok: 0, total: 0, stale: 0 };
-
-async function getRailMemoryEnabled(workspaceId: string): Promise<boolean> {
-  try {
-    const { data, error } = await supabaseAdmin()
-      .from("workspaces")
-      .select("rail_memory_enabled")
-      .eq("id", workspaceId)
-      .maybeSingle();
-    return (
-      !error && (data as { rail_memory_enabled?: boolean } | null)?.rail_memory_enabled === true
-    );
-  } catch {
-    return false;
-  }
-}
 
 function bangkokDayNumber(ms: number): number {
   return Math.floor((ms + BANGKOK_OFFSET_MS) / DAY_MS);
@@ -552,38 +533,6 @@ export default async function OverviewPage({
         workspaceContext.workspace?.isOwner ?? false,
       ));
 
-  const accountId = workspaceContext.accountId;
-  let legacyMemory: OverviewBentoProps["legacyMemory"] = undefined;
-  if (workspaceId && accountId) {
-    let memories: Array<{
-      id: string;
-      kind: "summary" | "preference";
-      content: string;
-      expiresAt: string;
-    }> = [];
-    const [enabled, memory] = await Promise.all([
-      getRailMemoryEnabled(workspaceId),
-      readRailMemory({ workspaceId, accountId, query: "", limit: 20 }).catch(
-        () => ({ ok: false as const, code: "unavailable" as const }),
-      ),
-    ]);
-    if (memory.ok) {
-      memories = memory.evidence.map((item) => ({
-        id: item.sourceId,
-        kind: item.metadata?.kind === "preference" ? "preference" : "summary",
-        content: item.content,
-        expiresAt: String(item.metadata?.expiresAt ?? ""),
-      }));
-    }
-    legacyMemory = {
-      enabled,
-      memories,
-      canManage: caps.manageMembers,
-      onEnabledChange: setRailMemoryEnabled,
-      onClear: clearRailMemoryAction,
-    };
-  }
-
   const activeFilterCount =
     Number(Boolean(scope.keyword)) +
     Number(Boolean(scope.profile)) +
@@ -859,7 +808,6 @@ export default async function OverviewPage({
               }
             : undefined
         }
-        legacyMemory={legacyMemory}
         footerLinksSlot={footerLinksSlot}
         canCollect={canCollect}
         itemsHref={itemsHref}
