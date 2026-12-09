@@ -75,6 +75,7 @@ import { writeScope } from "@/lib/workspaces/scoped";
 const MAX_BODY_BYTES = 100_000;
 
 const STATUS_COPY = {
+  running_tool: { textTh: "กำลังรันเครื่องมือ", textEn: "Running a tool" },
   searching_web: { textTh: "กำลังค้นหาเว็บ", textEn: "Searching the web" },
   thinking: { textTh: "กำลังเรียบเรียงคำตอบ", textEn: "Composing the answer" },
   writing: { textTh: "กำลังร่างข้อความ", textEn: "Drafting the copy" },
@@ -688,6 +689,11 @@ export function createSupportChatHandler(
                 signal: request.signal,
               },
               signal: request.signal,
+              onToolStart: () => {
+                if (!request.signal.aborted) {
+                  send({ type: "status", phase: "running_tool", ...STATUS_COPY.running_tool });
+                }
+              },
             });
             if (request.signal.aborted) return;
 

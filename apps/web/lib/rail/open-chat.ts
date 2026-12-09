@@ -29,6 +29,7 @@ export type OpenRailyInput = {
   toolContext: PlatformToolContext;
   signal?: AbortSignal;
   timeoutMs?: number;
+  onToolStart?: (toolName: string) => void;
 };
 
 export type OpenRailyResult = JarvisTurnResult & {
@@ -156,6 +157,7 @@ export async function runOpenRailyTurn(input: OpenRailyInput): Promise<OpenRaily
     timeoutMs: input.timeoutMs ?? 24_000,
     reasoningEffort: reasoningEffortForMessage(input.message),
     signal: input.signal,
+    onToolStart: input.onToolStart,
   });
 
   return { ...result, contextLoaded: Boolean(contextBlock) };

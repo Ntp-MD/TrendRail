@@ -387,3 +387,79 @@ test("open-chat compound action-verb message still falls through to the model", 
   assert.match(delta, /Mock open-chat reply/);
   assert.equal(events.at(-1).type, "done");
 });
+
+test("open-chat tool call yields running_tool status before final delta and platform_tool still arrives", async () => {
+  let round = 0;
+  const executedTools = [];
+  const { handler } = makeHandlerHarness({
+    callModelStream: async (messages, options) => {
+      round += 1;
+      if (round === 1) {
+        const reply =
+          'Checking. <raily-tool>{"tool":"search_workspace_items","args":{"query":"sakura"}}</raily-tool>';
+        options?.onDelta?.(reply);
+        return { ok: true, text: reply, model: "mock" };
+      }
+      const reply = "Found the sakura records.";
+      options?.onDelta?.(reply);
+      return {
+        ok: true,
+        text: reply,
+        model: "mock",
+        usage: { promptTokens: 10, completionTokens: 5, totalTokens: 15 },
+      };
+    },
+    executeTool: async (name, args) => {
+      executedTools.push({ name, args });
+      return {
+        run: {
+          tool: name,
+          titleTh: "ค้นคลังข้อมูล",
+          titleEn: "Search items",
+          ok: true,
+          summaryTh: "พบ 2 รายการ",
+          summaryEn: "Found 2 items",
+          dashboardEffect: "none",
+          href: "/live/items",
+        },
+        llmPayload: { ok: true, total: 2 },
+      };
+    },
+  });
+  const events = await readHandlerEvents(
+    await handler(
+      makeOpenChatRequest({
+        message: "Please check the lunch price and save it to my records",
+        history: [],
+        lang: "en",
+        openChat: true,
+      }),
+    ),
+  );
+
+  assert.deepEqual(executedTools, [{ name: "search_workspace_items", args: { query: "sakura" } }]);
+  assert.equal(round, 2);
+
+  const runningToolIndex = events.findIndex(
+    (event) => event.type === "status" && event.phase === "running_tool",
+  );
+  assert.notEqual(runningToolIndex, -1, "expected a running_tool status event");
+  const runningTool = events[runningToolIndex];
+  assert.equal(typeof runningTool.textTh, "string");
+  assert.ok(runningTool.textTh.length > 0);
+  assert.equal(typeof runningTool.textEn, "string");
+  assert.ok(runningTool.textEn.length > 0);
+
+  const finalDeltaIndex = events.findIndex(
+    (event) => event.type === "delta" && event.text.includes("Found the sakura records."),
+  );
+  assert.notEqual(finalDeltaIndex, -1, "expected the final delta event");
+  assert.ok(runningToolIndex < finalDeltaIndex, "running_tool must precede the final delta");
+
+  const platformToolIndex = events.findIndex((event) => event.type === "platform_tool");
+  assert.notEqual(platformToolIndex, -1, "expected the post-turn platform_tool event");
+  assert.ok(platformToolIndex > runningToolIndex, "platform_tool must arrive after running_tool");
+  assert.equal(events[platformToolIndex].run.tool, "search_workspace_items");
+
+  assert.equal(events.at(-1).type, "done");
+});
