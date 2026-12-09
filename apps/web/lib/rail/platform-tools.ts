@@ -182,7 +182,7 @@ function urlIsOnEvidence(url: string, evidenceUrls: readonly string[] | undefine
 function extractUrlsFromText(text: string): string[] {
   const urls: string[] = [];
   for (const match of text.matchAll(/https?:\/\/[^\s"'<>]+/gi)) {
-    const url = match[0].replace(/[\.,;:!?]+$/, "");
+    const url = match[0].replace(/[.,;:!?]+$/, "");
     if (url) urls.push(url);
   }
   return urls;

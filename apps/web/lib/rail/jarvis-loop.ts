@@ -150,7 +150,7 @@ export async function runJarvisTurn(input: {
   const collectEvidenceFromText: EvidenceTextCollector = (text) => {
     if (typeof text !== "string" || !text) return;
     for (const match of text.matchAll(/https?:\/\/[^\s"'<>]+/gi)) {
-      const url = match[0].replace(/[\.,;:!?]+$/, "");
+      const url = match[0].replace(/[.,;:!?]+$/, "");
       if (url) evidenceUrls.add(url);
     }
     for (const match of text.matchAll(/(?:฿|\$|THB)\s*(\d[\d,]*(?:\.\d+)?)/gi)) {
