@@ -1623,8 +1623,7 @@
 
   #page-settings .workspace-body { gap: var(--space-5); }
   #page-settings .settings-panel,
-  #page-settings .workspace-body > .card,
-  #page-settings #rail-memory-settings {
+  #page-settings .workspace-body > .card {
     min-width: 0;
     border: 1px solid var(--line);
     border-radius: var(--radius-card);
