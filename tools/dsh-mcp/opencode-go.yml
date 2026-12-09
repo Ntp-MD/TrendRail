@@ -10,6 +10,7 @@
     providers:
       opencode-go:
         api: openai-responses
+        baseURL: https://opencode.ai/inference/go/v1
         apiKeyEnv: OPENCODE_GO_API_KEY
         reasoning: max
         models:
