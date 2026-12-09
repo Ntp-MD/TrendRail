@@ -174,6 +174,7 @@ async function handleRequest(request: NextRequest, requestId: string) {
       pathname === "/api/cron/pulse-collect" ||
       pathname === "/api/cron/daily-monitor/collect" ||
       pathname === "/api/cron/daily-monitor/brief" ||
+      pathname === "/api/cron/weekly-forecast" ||
       pathname === "/api/rail/index")
   )
     return NextResponse.next();
