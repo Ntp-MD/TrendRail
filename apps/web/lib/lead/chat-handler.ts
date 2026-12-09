@@ -68,7 +68,13 @@ import {
 import { assessRailRequest, screenEvidence, screenOutgoingReply } from "@/lib/rail/safety";
 import { resolveRailSession } from "@/lib/rail/session";
 import { createRailVerifier } from "@/lib/rail/verifier";
-import { appVariant } from "@/lib/variant";
+import {
+  formatWriteConfirmationRefusal,
+  formatWriteRefusal,
+  isWritableWriteRole,
+  parseWriteConfirmationCommand,
+} from "@/lib/rail/write-confirmation";
+import { appVariant, isOpenAccessForRequest } from "@/lib/variant";
 import { writeScope } from "@/lib/workspaces/scoped";
 
 const AUTH_LINK_INTENT_RE =
@@ -83,9 +89,43 @@ const ACTION_CLAIM_RE =
   /(บันทึก.*แล้ว|เช็ก.*แล้ว|เช็ค.*แล้ว|ตรวจ.*แล้ว|ยืนยัน.*แล้ว|อัปเดต.*แล้ว|เผยแพร่.*แล้ว|ลง .*แล้ว|confirmed|saved|checked|verified|published|updated)/i;
 
 const HONESTY_FOOTNOTE_TH =
-  "หมายเหตุ: รอบนี้ผมยังไม่ได้เรียกเครื่องมือตรวจจริง ข้อความข้างบนเป็นแค่แผน — สั่งว่า “ลงมือเช็คเลย” แล้วผมจะเรียกเครื่องมือให้ดู";
+  "หมายเหตุ: รอบนี้ผมยังไม่ได้เรียกเครื่องมือตรวจจริง ข้อความข้างบนเป็นแค่แผน — หากต้องการให้ดำเนินการ ให้พิมพ์ยืนยันตามข้อความในหน้าตัวยืนยันที่แสดงให้ถูกต้อง หรือระบุงานที่ต้องการให้ชัดเจน เช่น “สร้างรายการงาน …”";
 const HONESTY_FOOTNOTE_EN =
-  "Note: I did not run a live tool check this turn — treat the above as a plan. Say “do it now” and I will invoke the tools.";
+  "Note: I did not run a live tool check this turn — treat the above as a plan. To apply a change, reply with the exact confirmation from the preview shown to you, or make a concrete task request such as “create a to-do …”.";
+
+const WRITE_SIGN_IN_REQUIRED: Record<"th" | "en", string> = {
+  th: "ต้องเข้าสู่ระบบด้วยบัญชีเจ้าของ แอดมิน หรือเอดิเตอร์ก่อนจึงจะยืนยันการเปลี่ยนแปลงได้ — ตอนนี้ยังไม่มีการเปลี่ยนแปลงใด ๆ ครับ",
+  en: "Please sign in with an owner, admin, or editor account before confirming a change — nothing has been changed.",
+};
+
+/**
+ * Local write-capability probe only: the shared Open Access request
+ * predicate. Chat writes are rejected while the server session impersonates
+ * the same owner for every visitor; reads and dashboard forms are unaffected.
+ * A missing or throwing predicate fails closed (treated as shared) — there
+ * is no permissive fallback.
+ */
+async function resolveSharedOpenAccess(predicate: unknown): Promise<boolean> {
+  if (typeof predicate !== "function") return true;
+  try {
+    return Boolean(await (predicate as () => Promise<unknown>)());
+  } catch {
+    return true;
+  }
+}
+
+function trimmedServerId(value: unknown): string | null {
+  return typeof value === "string" && value.trim() ? value.trim() : null;
+}
+
+function isWriteRefusalText(text: string, lang: "th" | "en"): boolean {
+  return (
+    text === formatWriteConfirmationRefusal(lang) ||
+    text === formatWriteRefusal(lang, "unavailable") ||
+    text === formatWriteRefusal(lang, "rejected") ||
+    text === formatWriteRefusal(lang, "oversized")
+  );
+}
 
 const LEAD_MIXED_OPENER: Record<"th" | "en", string> = {
   th: "สวัสดีค่ะ",
@@ -165,6 +205,7 @@ export type LeadChatDeps = {
   executeRailWriteAction: typeof executeRailWriteAction;
   readJarvisBrain: typeof readJarvisBrain;
   resolveOwnerId: () => Promise<string | null>;
+  isOpenAccessForRequest?: typeof isOpenAccessForRequest;
   knowledgeEnabled: typeof railKnowledgeEnabled;
   prepareKnowledge: (input: {
     message: string;
@@ -255,6 +296,8 @@ export function createLeadChatPostHandler(overrides: Partial<LeadChatDeps> = {})
       writeScope()
         .then((s) => s.ownerId)
         .catch(() => null),
+    isOpenAccessForRequest:
+      typeof isOpenAccessForRequest === "function" ? isOpenAccessForRequest : async () => true,
     knowledgeEnabled: railKnowledgeEnabled,
     prepareKnowledge: (input) => knowledgeRuntime.prepare(input),
     readFacts: readWorkspaceFacts,
@@ -286,6 +329,7 @@ export function createLeadChatPostHandler(overrides: Partial<LeadChatDeps> = {})
 
     const uiLang = body.lang === "en" ? "en" : "th";
     let message = typeof body.message === "string" ? body.message.trim().slice(0, 2000) : "";
+    const originalMessage = message;
     // Reply in the language the user actually wrote (explicit translation
     // intent included), falling back to the UI language. Safety, escalation,
     // the model prompt, and the reply-language check all use this resolution.
@@ -441,6 +485,239 @@ export function createLeadChatPostHandler(overrides: Partial<LeadChatDeps> = {})
           : "";
       if (safety.kind === "mixed") {
         message = safety.safePrompt;
+      }
+
+      // Write-confirmation authority is the literal original request text
+      // only: a safety rewrite can never satisfy it, even with a token.
+      const trustedCurrentUserText = safety.kind === "allow" ? originalMessage : undefined;
+      const writeCommand =
+        safety.kind === "allow" ? parseWriteConfirmationCommand(originalMessage) : null;
+      // Server-resolved write capability, rechecked on this turn only. No
+      // fallback owner/role ever grants a binding; shared Open Access (one
+      // impersonated owner for every visitor) blocks chat writes while the
+      // explicit dashboard-form writeAction path above stays untouched.
+      let writeCapabilityPromise: Promise<{
+        canWrite: boolean;
+        ownerId: string | null;
+        signInRequired: boolean;
+      }> | null = null;
+      const resolveWriteCapability = () => {
+        writeCapabilityPromise ??= (async () => {
+          const writableRole = isWritableWriteRole(session.role);
+          const resolvedOwnerId = writableRole
+            ? trimmedServerId(await deps.resolveOwnerId().catch(() => null))
+            : null;
+          const sharedOpenAccess = writableRole
+            ? await resolveSharedOpenAccess(deps.isOpenAccessForRequest)
+            : false;
+          return {
+            canWrite: Boolean(writableRole && resolvedOwnerId && !sharedOpenAccess),
+            ownerId: resolvedOwnerId,
+            signInRequired: Boolean(writableRole && (sharedOpenAccess || !resolvedOwnerId)),
+          };
+        })();
+        return writeCapabilityPromise;
+      };
+
+      // Exact confirm/cancel text routes deterministically here: no model
+      // call, no chat quota, independent of turn classification or history.
+      if (writeCommand) {
+        const capability = await resolveWriteCapability();
+        const conversationMode = readiness === "ready" ? "lead" : "onboarding";
+        await deps
+          .appendRailConversationMessage({
+            role: "user",
+            content: originalMessage,
+            mode: conversationMode,
+            workspaceId: session.workspaceId,
+            accountId: session.accountId,
+          })
+          .catch(() => null);
+        if (!capability.canWrite || !capability.ownerId) {
+          const refusalText = capability.signInRequired
+            ? WRITE_SIGN_IN_REQUIRED[lang]
+            : formatWriteConfirmationRefusal(lang);
+          await deps
+            .appendRailConversationMessage({
+              role: "assistant",
+              content: refusalText,
+              mode: conversationMode,
+              payload: { quickLinks: [], writeResults: [], toolRuns: [] },
+              workspaceId: session.workspaceId,
+              accountId: session.accountId,
+            })
+            .catch(() => null);
+          return NextResponse.json({
+            ok: true,
+            reply: refusalText,
+            toolRuns: [],
+            dashboardEffects: [],
+            quickLinks: [],
+            writeResults: [],
+            personaReadiness: readiness,
+            brief: brief.status === "ok" ? brief.value : null,
+            todos,
+            chatQuota: null,
+            brainStats,
+          });
+        }
+        const jarvis = await runJarvisTurn({
+          callModelStream: deps.callModelStream,
+          executeTool: deps.executeTool,
+          messages: [
+            {
+              role: "system",
+              content: buildLeadSystemPrompt({
+                readiness,
+                toolsPrompt: "",
+                canWrite: false,
+                lang,
+              }),
+            },
+            { role: "user", content: originalMessage },
+          ],
+          toolContext: {
+            workspaceId: session.workspaceId,
+            ownerId: capability.ownerId,
+            accountId: session.accountId,
+            role: session.role ?? "viewer",
+            lang,
+            surface: "lead",
+          },
+          trustedCurrentUserText: originalMessage,
+          enableTools: false,
+          maxRounds: 3,
+          temperature: 0.55,
+          maxOutputTokens: 1400,
+          totalBudgetMs: 44_000,
+          timeoutMs: 24_000,
+          reasoningEffort: reasoningEffortForMessage(originalMessage),
+        });
+        if (!jarvis.ok) {
+          const fallbackReply =
+            lang === "th"
+              ? "ตอนนี้ผู้ให้บริการ AI ตอบกลับไม่ทันชั่วคราว แต่คุณเช็กไฮไลต์ใน Live Brief หรือลองส่งคำถามอีกครั้งได้ทันทีครับ"
+              : "The AI provider is temporarily busy. You can review the Live Brief highlights or retry right away.";
+          return NextResponse.json({
+            ok: true,
+            reply: fallbackReply,
+            toolRuns: jarvis.toolRuns,
+            dashboardEffects: jarvis.dashboardEffects,
+            quickLinks: [],
+            writeResults: [],
+            personaReadiness: readiness,
+            brief: brief.status === "ok" ? brief.value : null,
+            todos,
+            chatQuota: null,
+            brainStats,
+          });
+        }
+        const successReply = (reply: string, writeResults: RailWriteExecResult[]) =>
+          NextResponse.json({
+            ok: true,
+            reply,
+            toolRuns: jarvis.toolRuns,
+            dashboardEffects: jarvis.dashboardEffects,
+            quickLinks: [],
+            writeResults,
+            personaReadiness: readiness,
+            brief: brief.status === "ok" ? brief.value : null,
+            todos,
+            chatQuota: null,
+            brainStats,
+          });
+        const screenedReply = screenOutgoingReply(jarvis.text);
+        const replyLanguageCheck = screenedReply.ok
+          ? validateReplyLanguage(screenedReply.text, lang, {
+              request: originalMessage,
+              history: priorTurns,
+              evidence: jarvis.toolRuns.flatMap((run) => [run.summaryTh, run.summaryEn]),
+            })
+          : null;
+        // This branch runs only on the separately verified exact command
+        // path, where the loop returns before any model call. Safety
+        // screening always applies; the language check applies to executed
+        // tool summaries, while the loop's own no-run outcomes (refusal,
+        // cancellation, envelope release) are deterministic app text.
+        if (!screenedReply.ok || (jarvis.toolRuns.length > 0 && !replyLanguageCheck?.ok)) {
+          const safeFallbackReply =
+            lang === "th"
+              ? "ขออภัยครับ ผมยังแสดงคำตอบรอบนี้ไม่ได้ เนื่องจากยังไม่ผ่านการตรวจสอบความปลอดภัยหรือภาษา — ลองถามใหม่อีกครั้งด้วยถ้อยคำที่สั้นและชัดขึ้นได้ครับ"
+              : "Sorry, I cannot show this reply because it did not pass a safety or language check. Please try asking again in shorter, clearer wording.";
+          return successReply(safeFallbackReply, []);
+        }
+        let cleanText = screenedReply.text;
+        const writeResults: RailWriteExecResult[] = [];
+        // Handler-side assertion: a legacy envelope released by the loop is
+        // executed only on this exact trusted confirmation turn, never on
+        // model intent alone. This exact-confirmation path is the only
+        // envelope executor; dashboard-form writeActions never reach here.
+        if (
+          jarvis.rawWriteEnvelope &&
+          writeCommand.action === "confirm" &&
+          parseWriteConfirmationCommand(trustedCurrentUserText)?.action === "confirm" &&
+          assertNoSecretsInPayload(jarvis.rawWriteEnvelope).ok
+        ) {
+          const execRes = await deps
+            .executeRailWriteAction(jarvis.rawWriteEnvelope, {
+              workspaceId: session.workspaceId,
+              accountId: session.accountId,
+              role: session.role ?? "viewer",
+              lang,
+            })
+            .catch(() => null);
+          if (execRes) writeResults.push(execRes);
+          // Report the actual executor outcome: a failed or missing result
+          // must never keep the loop's "applying now" success wording.
+          if (!execRes?.ok) {
+            cleanText = execRes
+              ? lang === "th"
+                ? execRes.messageTh
+                : execRes.messageEn
+              : lang === "th"
+                ? "ยืนยันแล้ว แต่บันทึกการเปลี่ยนแปลงไม่สำเร็จ — ไม่มีการเปลี่ยนแปลงใด ๆ ครับ"
+                : "Confirmed, but the change could not be applied — nothing was changed.";
+          }
+        }
+        await deps
+          .appendRailConversationMessage({
+            role: "assistant",
+            content: cleanText,
+            mode: conversationMode,
+            payload: { quickLinks: [], writeResults, toolRuns: jarvis.toolRuns },
+            workspaceId: session.workspaceId,
+            accountId: session.accountId,
+          })
+          .catch(() => null);
+        const [freshProfile, freshBrief, freshTodos, freshBrain] = await Promise.all([
+          deps.getBusinessProfile(),
+          deps.readLatestBriefSnapshot(),
+          deps.listWorkspaceTodos(),
+          jarvis.dashboardEffects.includes("memory_saved") ||
+          jarvis.dashboardEffects.includes("playbook_saved")
+            ? deps.readJarvisBrain().catch(() => brain)
+            : Promise.resolve(brain),
+        ]);
+        const freshBrainStats = freshBrain
+          ? {
+              memories: freshBrain.memories.length,
+              playbooks: freshBrain.playbooks.length,
+              feedback: freshBrain.feedback.length,
+            }
+          : brainStats;
+        return NextResponse.json({
+          ok: true,
+          reply: cleanText,
+          toolRuns: jarvis.toolRuns,
+          dashboardEffects: jarvis.dashboardEffects,
+          quickLinks: [],
+          writeResults,
+          personaReadiness: assessPersonaReadiness(freshProfile),
+          brief: freshBrief.status === "ok" ? freshBrief.value : null,
+          todos: freshTodos,
+          chatQuota: null,
+          brainStats: freshBrainStats,
+        });
       }
 
       const escalation = analyzeEscalation(message, priorTurns);
@@ -732,8 +1009,14 @@ export function createLeadChatPostHandler(overrides: Partial<LeadChatDeps> = {})
         // Allow graceful fallback if migration has not yet been applied.
       }
 
-      const canWrite = session.role !== "viewer";
-      const ownerId = (canWrite ? await deps.resolveOwnerId() : null) ?? session.accountId;
+      // Pure conversation/factual turns expose no write tools, so they need
+      // no owner/capability lookup and run with no write binding at all.
+      const writeCapability =
+        turnRoute.kind === "action"
+          ? await resolveWriteCapability()
+          : { canWrite: false, ownerId: null, signInRequired: false };
+      const canWrite = writeCapability.canWrite;
+      const ownerId = writeCapability.ownerId ?? session.accountId;
       // Conversation turns keep Brain + ordered history with no snapshot or
       // tools; only action turns expose the Jarvis tool loop.
       const actionTurn = canWrite && turnRoute.kind === "action";
@@ -797,7 +1080,9 @@ export function createLeadChatPostHandler(overrides: Partial<LeadChatDeps> = {})
           accountId: session.accountId,
           role: session.role ?? "viewer",
           lang,
+          surface: canWrite ? "lead" : undefined,
         },
+        trustedCurrentUserText,
         enableTools: actionTurn,
         maxRounds: 3,
         temperature: 0.55,
@@ -974,6 +1259,9 @@ export function createLeadChatPostHandler(overrides: Partial<LeadChatDeps> = {})
           : "";
       }
 
+      if (!factual && writeCapability.signInRequired && isWriteRefusalText(cleanText, lang)) {
+        cleanText = WRITE_SIGN_IN_REQUIRED[lang];
+      }
       const cleanReply = `${factualOpener}${cleanText}${factualSuffix}`;
       const actionRequested = ACTION_TOOL_INTENT_RE.test(message);
       const actionClaimed =
@@ -985,24 +1273,9 @@ export function createLeadChatPostHandler(overrides: Partial<LeadChatDeps> = {})
       const reply = actionClaimed
         ? `${mixedPrefix}${cleanReply}\n\n${lang === "th" ? HONESTY_FOOTNOTE_TH : HONESTY_FOOTNOTE_EN}`
         : `${mixedPrefix}${cleanReply}`;
-      const writeResults = [];
-      // Legacy write envelopes execute only on action turns: factual and
-      // conversation turns run with platform tools disabled.
-      if (
-        jarvis.rawWriteEnvelope &&
-        actionTurn &&
-        assertNoSecretsInPayload(jarvis.rawWriteEnvelope).ok
-      ) {
-        const execRes = await deps
-          .executeRailWriteAction(jarvis.rawWriteEnvelope, {
-            workspaceId: session.workspaceId,
-            accountId: session.accountId,
-            role: session.role ?? "viewer",
-            lang,
-          })
-          .catch(() => null);
-        if (execRes) writeResults.push(execRes);
-      }
+      // No legacy envelope execution on the normal reply path: envelopes
+      // execute only on the separate exact-confirmation branch above.
+      const writeResults: RailWriteExecResult[] = [];
 
       const wantsAuthLinks = AUTH_LINK_INTENT_RE.test(message);
       const uncertain = /ต้องล็อกอิน|ไม่สามารถเข้าถึง|cannot access|requires? auth/i.test(

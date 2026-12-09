@@ -73,7 +73,13 @@ import { createRailSearchApproval } from "@/lib/rail/search-approval";
 import { resolveRailSession } from "@/lib/rail/session";
 import { recordRailUsage } from "@/lib/rail/usage";
 import { createRailVerifier } from "@/lib/rail/verifier";
-import { appVariant } from "@/lib/variant";
+import {
+  formatWriteConfirmationRefusal,
+  formatWriteRefusal,
+  isWritableWriteRole,
+  parseWriteConfirmationCommand,
+} from "@/lib/rail/write-confirmation";
+import { appVariant, isOpenAccessForRequest } from "@/lib/variant";
 import { writeScope } from "@/lib/workspaces/scoped";
 
 const MAX_BODY_BYTES = 100_000;
@@ -127,6 +133,40 @@ const HONESTY_FOOTNOTE_TH =
 const HONESTY_FOOTNOTE_EN =
   "Note: I did not run a live tool check this turn — treat the above as a plan. Say “do it now” and I will invoke the tools.";
 
+const WRITE_SIGN_IN_REQUIRED: Record<RailReplyLanguage, string> = {
+  th: "ต้องเข้าสู่ระบบด้วยบัญชีเจ้าของ แอดมิน หรือเอดิเตอร์ก่อนจึงจะยืนยันการเปลี่ยนแปลงได้ — ตอนนี้ยังไม่มีการเปลี่ยนแปลงใด ๆ ค่ะ",
+  en: "Please sign in with an owner, admin, or editor account before confirming a change — nothing has been changed.",
+};
+
+/**
+ * Local write-capability probe only: the shared Open Access request
+ * predicate. Chat writes are rejected while the server session impersonates
+ * the same owner for every visitor; reads are unaffected. A missing or
+ * throwing predicate fails closed (treated as shared) — there is no
+ * permissive fallback.
+ */
+async function resolveSharedOpenAccess(predicate: unknown): Promise<boolean> {
+  if (typeof predicate !== "function") return true;
+  try {
+    return Boolean(await (predicate as () => Promise<unknown>)());
+  } catch {
+    return true;
+  }
+}
+
+function trimmedServerId(value: unknown): string | null {
+  return typeof value === "string" && value.trim() ? value.trim() : null;
+}
+
+function isWriteRefusalText(text: string, lang: RailReplyLanguage): boolean {
+  return (
+    text === formatWriteConfirmationRefusal(lang) ||
+    text === formatWriteRefusal(lang, "unavailable") ||
+    text === formatWriteRefusal(lang, "rejected") ||
+    text === formatWriteRefusal(lang, "oversized")
+  );
+}
+
 export type SupportChatDeps = {
   appVariant: typeof appVariant;
   resolveSession: typeof resolveRailSession;
@@ -151,6 +191,7 @@ export type SupportChatDeps = {
   loadBrain: typeof readJarvisBrain;
   executeTool: typeof executePlatformTool;
   resolveOwnerId: () => Promise<string | null>;
+  isOpenAccessForRequest?: typeof isOpenAccessForRequest;
   approvalSigningKey?: () => string | undefined;
   approvalNow?: () => number;
 };
@@ -398,6 +439,8 @@ export function createSupportChatHandler(
       writeScope()
         .then((scope) => scope.ownerId)
         .catch(() => null),
+    isOpenAccessForRequest:
+      typeof isOpenAccessForRequest === "function" ? isOpenAccessForRequest : async () => true,
     ...overrides,
   };
 
@@ -629,6 +672,139 @@ export function createSupportChatHandler(
               ? `${lang === "th" ? safety.boundaryTh : safety.boundaryEn}\n\n`
               : "";
 
+          // Write-confirmation authority is the literal current request
+          // message only: a safety rewrite, structured web approval, or
+          // public-search phrase can never satisfy it, even with a token.
+          const trustedCurrentUserText =
+            safety.kind === "allow" && !checked.webDecision ? checked.message : "";
+          const writeCommand =
+            safety.kind === "allow" && !checked.webDecision
+              ? parseWriteConfirmationCommand(checked.message)
+              : null;
+          // Server-resolved write capability, rechecked on this turn only.
+          // No fallback owner/role ever grants a binding; shared Open Access
+          // (one impersonated owner for every visitor) blocks chat writes.
+          let writeCapabilityPromise: Promise<{
+            canWrite: boolean;
+            ownerId: string | null;
+            signInRequired: boolean;
+          }> | null = null;
+          const resolveWriteCapability = () => {
+            writeCapabilityPromise ??= (async () => {
+              const resolvedOwnerId = member
+                ? trimmedServerId(await deps.resolveOwnerId().catch(() => null))
+                : null;
+              const sharedOpenAccess = member
+                ? await resolveSharedOpenAccess(deps.isOpenAccessForRequest)
+                : false;
+              return {
+                canWrite: Boolean(
+                  session.signedIn &&
+                    member &&
+                    session.workspaceId &&
+                    session.accountId &&
+                    isWritableWriteRole(session.role) &&
+                    !sharedOpenAccess &&
+                    resolvedOwnerId,
+                ),
+                ownerId: resolvedOwnerId,
+                signInRequired: Boolean(!session.signedIn || sharedOpenAccess || !resolvedOwnerId),
+              };
+            })();
+            return writeCapabilityPromise;
+          };
+
+          // Exact confirm/cancel text routes deterministically here: no
+          // model call, no quota charge, independent of turn classification.
+          if (writeCommand) {
+            const capability = await resolveWriteCapability();
+            if (!capability.canWrite || !capability.ownerId) {
+              send({
+                type: "delta",
+                text: capability.signInRequired
+                  ? WRITE_SIGN_IN_REQUIRED[lang]
+                  : formatWriteConfirmationRefusal(lang),
+              });
+              send({ type: "done" });
+              return;
+            }
+            const { runOpenRailyTurn } = await import("@/lib/rail/open-chat");
+            const result = await runOpenRailyTurn({
+              message: checked.message,
+              history: checked.history as RailTurn[],
+              pageContext: checked.pageContext ?? null,
+              lang,
+              member: true,
+              canWrite: true,
+              callModelStream: deps.callModelStream,
+              executeTool: deps.executeTool,
+              loadContextSnapshot: deps.loadContextSnapshot,
+              loadBrain: deps.loadBrain,
+              toolContext: {
+                workspaceId: session.workspaceId ?? "",
+                ownerId: capability.ownerId,
+                accountId: session.accountId ?? "",
+                role: session.role ?? "viewer",
+                lang,
+                surface: "widget",
+                signal: request.signal,
+              },
+              trustedCurrentUserText: checked.message,
+              signal: request.signal,
+              onToolStart: () => {
+                if (!request.signal.aborted) {
+                  send({ type: "status", phase: "running_tool", ...STATUS_COPY.running_tool });
+                }
+              },
+            });
+            if (request.signal.aborted) return;
+            const confirmedEffects = new Set<string>();
+            for (const run of result.toolRuns) {
+              send({ type: "platform_tool", run });
+              if (run.dashboardEffect !== "none") confirmedEffects.add(run.dashboardEffect);
+            }
+            if (!result.ok) {
+              send({
+                type: "error",
+                code: result.code === "rate_limited" ? "rate_limited" : "provider_outage",
+                detailTh:
+                  result.code === "rate_limited"
+                    ? "ผู้ให้บริการ AI กำลังจำกัดการเรียก — ลองใหม่ในอีกสักครู่"
+                    : "ผู้ให้บริการ AI ไม่พร้อมใช้งานชั่วคราว — ลองใหม่อีกครั้ง",
+                detailEn:
+                  result.code === "rate_limited"
+                    ? "The AI provider is rate limiting right now — try again shortly."
+                    : "The AI provider is temporarily unavailable — try again shortly.",
+              });
+              send({ type: "done" });
+              return;
+            }
+            // This branch runs only on the separately verified exact command
+            // path, where the loop returns before any model call: with no
+            // tool runs its text is the loop's own refusal/cancellation and
+            // is sent as-is. Executed tool summaries still pass screening.
+            let confirmedReplyText: string;
+            if (result.toolRuns.length === 0) {
+              confirmedReplyText = result.text;
+            } else {
+              const screened = screenOutgoingReply(result.text);
+              confirmedReplyText = localizedToolOutcome(result.toolRuns, lang);
+              if (screened.ok) {
+                const check = validateReplyLanguage(screened.text, lang, {
+                  request: checked.message,
+                  history: checked.history as RailTurn[],
+                  evidence: toolReplyNames(result.toolRuns),
+                });
+                if (check.ok) confirmedReplyText = screened.text;
+              }
+            }
+            send({ type: "delta", text: `${mixedPrefix}${confirmedReplyText}` });
+            if (confirmedEffects.size)
+              send({ type: "dashboard_sync", effects: [...confirmedEffects] });
+            send({ type: "done" });
+            return;
+          }
+
           // Stage 2: Escalation guard (phase one strips workspace names from handoff summary).
           const escalation = analyzeEscalation(activeMessage, checked.history);
           if (escalation.shouldEscalate && escalation.reason) {
@@ -783,10 +959,13 @@ export function createSupportChatHandler(
                     ? "Reading your context and workspace"
                     : "Reading the page context",
             });
-            const ownerId =
-              turnRoute.kind === "conversation"
-                ? (session.accountId ?? "")
-                : ((member ? await deps.resolveOwnerId() : null) ?? session.accountId ?? "");
+            // Pure conversation turns need no owner/capability lookup: they
+            // expose no tools, so they run with no write binding at all.
+            const capability =
+              turnRoute.kind === "action"
+                ? await resolveWriteCapability()
+                : { canWrite: false, ownerId: null, signInRequired: false };
+            const ownerId = capability.ownerId ?? session.accountId ?? "";
             const startedAt = Date.now();
             const { runOpenRailyTurn } = await import("@/lib/rail/open-chat");
             const result = await runOpenRailyTurn({
@@ -795,7 +974,7 @@ export function createSupportChatHandler(
               pageContext: checked.pageContext ?? null,
               lang,
               member: member && Boolean(session.workspaceId),
-              canWrite: Boolean(member && session.role !== "viewer"),
+              canWrite: capability.canWrite,
               callModelStream: deps.callModelStream,
               executeTool: deps.executeTool,
               loadContextSnapshot: deps.loadContextSnapshot,
@@ -806,8 +985,10 @@ export function createSupportChatHandler(
                 accountId: session.accountId ?? "",
                 role: session.role ?? "viewer",
                 lang,
+                surface: capability.canWrite ? "widget" : undefined,
                 signal: request.signal,
               },
+              trustedCurrentUserText,
               signal: request.signal,
               onToolStart: () => {
                 if (!request.signal.aborted) {
@@ -879,6 +1060,12 @@ export function createSupportChatHandler(
                   replyText = `${replyText}\n\n${lang === "th" ? HONESTY_FOOTNOTE_TH : HONESTY_FOOTNOTE_EN}`;
                 }
               }
+            }
+            // Post-screening wording only: a screened refusal on a turn whose
+            // write capability was blocked by shared Open Access or an
+            // unresolved owner reads as sign-in required. No check is bypassed.
+            if (capability.signInRequired && isWriteRefusalText(replyText, lang)) {
+              replyText = WRITE_SIGN_IN_REQUIRED[lang];
             }
             send({
               type: "delta",

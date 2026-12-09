@@ -17,6 +17,7 @@ import {
 } from "@/lib/rail/platform-tools";
 import { productKnowledgeBlock } from "@/lib/rail/product-knowledge";
 import { reasoningEffortForMessage, routeRailTurn } from "@/lib/rail/retrieval";
+import { parseWriteConfirmationCommand } from "@/lib/rail/write-confirmation";
 
 export type OpenRailyInput = {
   message: string;
@@ -30,6 +31,14 @@ export type OpenRailyInput = {
   loadContextSnapshot?: typeof readRailWorkspaceSnapshot;
   loadBrain?: typeof readJarvisBrain;
   toolContext: PlatformToolContext;
+  /**
+   * Literal latest human message from the server-verified request for this
+   * turn, forwarded to the Jarvis loop as its confirmation authority. The
+   * handler passes the original request message (never a safety rewrite or
+   * a structured web-approval question); an empty or omitted value withholds
+   * write confirmation entirely — there is no fallback to `message`.
+   */
+  trustedCurrentUserText?: string;
   signal?: AbortSignal;
   timeoutMs?: number;
   onToolStart?: (toolName: string) => void;
@@ -142,6 +151,48 @@ export function buildOpenRailyMessages(input: {
  * execute up to two tool rounds before the final answer.
  */
 export async function runOpenRailyTurn(input: OpenRailyInput): Promise<OpenRailyResult> {
+  // Confirmation authority comes only from the handler-trusted current text,
+  // never from prompt history, Brain, or context — and there is no fallback
+  // to `message`. Only an explicit caller surface binds, and only on a
+  // writable turn: `canWrite: false` (including shared Open Access) leaves
+  // the surface unusable even if a synthetic owner/role is present.
+  const trustedCurrentUserText =
+    typeof input.trustedCurrentUserText === "string" ? input.trustedCurrentUserText : undefined;
+  const explicitSurface =
+    input.toolContext.surface === "lead" || input.toolContext.surface === "widget"
+      ? input.toolContext.surface
+      : undefined;
+  const surface = input.canWrite ? explicitSurface : undefined;
+  const toolContext: PlatformToolContext = { ...input.toolContext, surface };
+  // Exact confirm/cancel turns are deterministic: the loop consumes or
+  // refuses the bound pending write before any model round, so skip the
+  // snapshot and Brain loads entirely.
+  if (parseWriteConfirmationCommand(trustedCurrentUserText)) {
+    const messages = buildOpenRailyMessages({
+      lang: input.lang,
+      member: input.member,
+      toolsPrompt: "",
+      contextBlock: "",
+      history: input.history,
+      message: input.message,
+    });
+    const result = await runJarvisTurn({
+      callModelStream: input.callModelStream,
+      executeTool: input.executeTool,
+      messages,
+      toolContext,
+      trustedCurrentUserText,
+      enableTools: false,
+      maxRounds: 2,
+      temperature: 0.55,
+      maxOutputTokens: 1400,
+      timeoutMs: input.timeoutMs ?? 24_000,
+      reasoningEffort: reasoningEffortForMessage(input.message),
+      signal: input.signal,
+      onToolStart: input.onToolStart,
+    });
+    return { ...result, contextLoaded: false };
+  }
   // Conversation turns keep history and the authorized Brain, but never load
   // a workspace snapshot or expose platform tools; the handler sends
   // factual turns to the scoped-evidence pipeline instead of this loop.
@@ -179,7 +230,8 @@ export async function runOpenRailyTurn(input: OpenRailyInput): Promise<OpenRaily
     callModelStream: input.callModelStream,
     executeTool: input.executeTool,
     messages,
-    toolContext: input.toolContext,
+    toolContext,
+    trustedCurrentUserText,
     enableTools: Boolean(toolsPrompt),
     maxRounds: 2,
     temperature: 0.55,
