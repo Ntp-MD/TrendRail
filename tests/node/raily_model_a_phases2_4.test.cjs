@@ -1248,3 +1248,175 @@ test("Lead chat sends shared-base system prompt with context and Brain before hi
   );
   assert.equal(viewerMessages[5].content, question);
 });
+
+function makeLeadTransportHandler({ runJarvisTurn, reserveBucketQuota }) {
+  const chat = loadTsx(path.join(WEB, "lib/lead/chat-handler.ts"), {
+    "@/lib/rail/jarvis-loop": { runJarvisTurn },
+    "@/lib/ai/quota": {
+      reserveBucketQuota: async () => ({ allowed: true, used: 1, limit: 150, remaining: 149 }),
+      refundBucketQuota: async () => ({}),
+    },
+    "@/lib/ai/store": { getBusinessProfile: async () => null },
+    "@/lib/data/competitors": { readCompetitorsResult: async () => ({ status: "ok", value: [] }) },
+    "@/lib/lead/actions": { executeRailWriteAction: async () => ({ ok: true }) },
+    "@/lib/lead/store": {
+      appendRailConversationMessage: async () => ({}),
+      listWorkspaceTodos: async () => [],
+      readLatestBriefSnapshot: async () => ({ status: "empty" }),
+      readRailConversationHistory: async () => ({ messages: [] }),
+      touchWorkspaceActivity: async () => ({}),
+    },
+    "@/lib/rail/session": { resolveRailSession: async () => ({}) },
+    "@/lib/rail/context-snapshot": {
+      formatRailContextBlock: () => "",
+      readRailWorkspaceSnapshot: async () => null,
+      sanitizeContextText: (s) => s,
+    },
+    "@/lib/rail/contracts": { sanitizePageContext: (s) => s },
+    "@/lib/rail/platform-tools": {
+      executePlatformTool: async () => ({}),
+      formatPlatformToolsPrompt: () => "",
+    },
+    "@/lib/variant": { appVariant: () => "prod" },
+    "@/lib/workspaces/scoped": {},
+  });
+  return chat.createLeadChatPostHandler({
+    appVariant: () => "prod",
+    resolveSession: async () => ({
+      signedIn: true,
+      mode: "member",
+      workspaceId: "ws-1",
+      accountId: "a-1",
+      role: "owner",
+    }),
+    resolveOwnerId: async () => "a-1",
+    callModelStream: async () => ({}),
+    executeTool: async () => ({}),
+    loadContextSnapshot: async () => null,
+    getBusinessProfile: async () => null,
+    readCompetitorsResult: async () => ({ status: "ok", value: [] }),
+    readLatestBriefSnapshot: async () => ({ status: "empty" }),
+    listWorkspaceTodos: async () => [],
+    readRailConversationHistory: async () => ({
+      conversationId: "conv-1",
+      mode: "lead",
+      messages: [],
+      quickLinks: [],
+    }),
+    appendRailConversationMessage: async () => ({}),
+    touchWorkspaceActivity: async () => ({}),
+    reserveBucketQuota,
+    refundBucketQuota: async () => ({}),
+    executeRailWriteAction: async () => ({ ok: true }),
+    readJarvisBrain: async () => null,
+  });
+}
+
+async function postLead(handler, body, headers = {}) {
+  const res = await handler(
+    new Request("http://x/api/lead/chat", {
+      method: "POST",
+      headers: { "content-type": "application/json", ...headers },
+      body: typeof body === "string" ? body : JSON.stringify(body),
+    }),
+  );
+  return { status: res.status, body: await res.json() };
+}
+
+test("Lead chat rejects a mismatched Origin vs Host with 403 before the model or quota", async () => {
+  let modelCalls = 0;
+  let quotaCalls = 0;
+  const handler = makeLeadTransportHandler({
+    runJarvisTurn: async () => {
+      modelCalls += 1;
+      return { ok: true, text: "ok reply", toolRuns: [], dashboardEffects: [] };
+    },
+    reserveBucketQuota: async () => {
+      quotaCalls += 1;
+      return { allowed: true, used: 1, limit: 150, remaining: 149 };
+    },
+  });
+
+  const res = await postLead(handler, { message: "hello", lang: "en" }, {
+    host: "x",
+    origin: "https://evil.example",
+  });
+  assert.equal(res.status, 403);
+  assert.equal(res.body.ok, false);
+  assert.equal(res.body.code, "forbidden");
+  assert.equal(modelCalls, 0);
+  assert.equal(quotaCalls, 0);
+});
+
+test("Lead chat rejects a raw body over 100,000 bytes with 413 before the model or quota", async () => {
+  let modelCalls = 0;
+  let quotaCalls = 0;
+  const handler = makeLeadTransportHandler({
+    runJarvisTurn: async () => {
+      modelCalls += 1;
+      return { ok: true, text: "ok reply", toolRuns: [], dashboardEffects: [] };
+    },
+    reserveBucketQuota: async () => {
+      quotaCalls += 1;
+      return { allowed: true, used: 1, limit: 150, remaining: 149 };
+    },
+  });
+
+  const res = await postLead(handler, JSON.stringify({ message: "x".repeat(100_001), lang: "en" }));
+  assert.equal(res.status, 413);
+  assert.equal(res.body.ok, false);
+  assert.equal(res.body.code, "payload_too_large");
+  assert.equal(modelCalls, 0);
+  assert.equal(quotaCalls, 0);
+});
+
+test("Lead chat returns 429 busy while a turn is in flight, then releases the guard", async () => {
+  let modelCalls = 0;
+  let quotaCalls = 0;
+  let releaseFirstTurn;
+  let markFirstTurnEntered;
+  const firstTurnEntered = new Promise((resolve) => {
+    markFirstTurnEntered = resolve;
+  });
+  const firstTurnGate = new Promise((resolve) => {
+    releaseFirstTurn = resolve;
+  });
+  const handler = makeLeadTransportHandler({
+    runJarvisTurn: async () => {
+      modelCalls += 1;
+      if (modelCalls === 1) {
+        markFirstTurnEntered();
+        await firstTurnGate;
+      }
+      return { ok: true, text: "ok reply", toolRuns: [], dashboardEffects: [] };
+    },
+    reserveBucketQuota: async () => {
+      quotaCalls += 1;
+      return { allowed: true, used: 1, limit: 150, remaining: 149 };
+    },
+  });
+
+  const firstPromise = postLead(handler, { message: "first", lang: "en" });
+  await firstTurnEntered;
+
+  const busy = await postLead(handler, { message: "second", lang: "en" });
+  assert.equal(busy.status, 429);
+  assert.equal(busy.body.ok, false);
+  assert.equal(busy.body.code, "busy");
+  assert.ok(busy.body.detailTh);
+  assert.ok(busy.body.detailEn);
+  assert.equal(modelCalls, 1);
+  assert.equal(quotaCalls, 1);
+
+  releaseFirstTurn();
+  const first = await firstPromise;
+  assert.equal(first.status, 200);
+  assert.equal(first.body.ok, true);
+  assert.equal(first.body.reply, "ok reply");
+
+  const third = await postLead(handler, { message: "third", lang: "en" });
+  assert.equal(third.status, 200);
+  assert.equal(third.body.ok, true);
+  assert.equal(modelCalls, 2);
+  assert.equal(quotaCalls, 2);
+});
