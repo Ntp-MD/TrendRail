@@ -1181,3 +1181,283 @@ test("default open-chat factual turn without source evidence abstains without a 
   assert.equal(events.some((event) => event.type === "citations"), false);
   assert.equal(events.at(-1).type, "done");
 });
+
+test("default open-chat hybrid: Thai generic pricing advice does general chat with zero private lookup", async () => {
+  const snapshotCalls = [];
+  const brainCalls = [];
+  const toolCalls = [];
+  const prepareCalls = [];
+  const streamCalls = [];
+  const ctx = harness({
+    loadContextSnapshot: async (...args) => {
+      snapshotCalls.push(args);
+      return null;
+    },
+    loadBrain: async () => {
+      brainCalls.push(1);
+      return { version: 1, memories: [], playbooks: [], feedback: [], updatedAt: "" };
+    },
+    executeTool: async (...args) => {
+      toolCalls.push(args);
+      throw new Error("no tool expected for generic advice");
+    },
+    prepareKnowledge: async (...args) => {
+      prepareCalls.push(args);
+      return {
+        evidence: [workspaceEvidence],
+        toolEvents: [{ tool: "search_workspace_records", ok: true, evidenceIds: ["W:item-1"] }],
+      };
+    },
+    callModelStream: async (messages) => {
+      streamCalls.push(messages);
+      return {
+        ok: true,
+        text: "คิดราคาเมนูจากต้นทุนและกำไรที่ตั้งไว้ก่อนค่ะ",
+        model: "mock",
+      };
+    },
+    resolveOwnerId: async () => "owner-1",
+  });
+  const events = await readEvents(
+    await ctx.handler(
+      makeRequest({
+        message: "ช่วยแนะนำวิธีคิดราคาเมนูใหม่",
+        history: [],
+        lang: "th",
+        openChat: true,
+      }),
+    ),
+  );
+  assert.equal(prepareCalls.length, 0);
+  assert.equal(ctx.factReads.length, 0);
+  assert.equal(ctx.webCalls.length, 0);
+  assert.equal(toolCalls.length, 0);
+  assert.equal(snapshotCalls.length, 0);
+  assert.equal(brainCalls.length, 1);
+  assert.equal(streamCalls.length, 1);
+  assert.doesNotMatch(streamCalls[0][0].content, /PLATFORM TOOLS|raily-tool/);
+  assert.match(deltaText(events), /คิดราคา/);
+  assert.equal(events.some((event) => event.type === "knowledge"), false);
+  assert.equal(events.some((event) => event.type === "verification"), false);
+  assert.equal(events.some((event) => event.type === "citations"), false);
+  assert.equal(events.some((event) => event.type === "permission_request"), false);
+  assert.equal(events.some((event) => event.type === "platform_tool"), false);
+  assert.equal(events.at(-1).type, "done");
+});
+
+test("default open-chat hybrid: English add-todo action runs platform tools with no retrieval or web search", async () => {
+  const prepareCalls = [];
+  const toolNames = [];
+  let modelRounds = 0;
+  const ctx = harness({
+    resolveOwnerId: async () => "owner-1",
+    loadContextSnapshot: async () => null,
+    loadBrain: async () => ({ version: 1, memories: [], playbooks: [], feedback: [], updatedAt: "" }),
+    prepareKnowledge: async (...args) => {
+      prepareCalls.push(args);
+      return { evidence: [], toolEvents: [] };
+    },
+    callModelStream: async () => {
+      modelRounds += 1;
+      if (modelRounds === 1) {
+        return {
+          ok: true,
+          text: '<raily-tool>{"tool":"create_todo","args":{"title":"Follow up with the supplier"}}</raily-tool>',
+          model: "mock",
+        };
+      }
+      return { ok: true, text: "To-do created.", model: "mock" };
+    },
+    executeTool: async (name) => {
+      toolNames.push(name);
+      return {
+        run: {
+          tool: name,
+          titleTh: "สร้างรายการ",
+          titleEn: "Create to-do",
+          ok: true,
+          summaryTh: "สร้างรายการแล้ว",
+          summaryEn: "To-do created",
+          dashboardEffect: "todos_updated",
+        },
+        llmPayload: { ok: true, id: "todo-1" },
+      };
+    },
+  });
+  const events = await readEvents(
+    await ctx.handler(
+      makeRequest({
+        message: "Add a to-do to follow up with the supplier",
+        history: [],
+        lang: "en",
+        openChat: true,
+        pageContext: { path: "/live" },
+      }),
+    ),
+  );
+  assert.deepEqual(toolNames, ["create_todo"]);
+  assert.equal(modelRounds, 2);
+  assert.equal(prepareCalls.length, 0);
+  assert.equal(ctx.factReads.length, 0);
+  assert.equal(ctx.webCalls.length, 0);
+  assert.equal(events.filter((event) => event.type === "platform_tool").length, 1);
+  assert.deepEqual(
+    events.find((event) => event.type === "dashboard_sync")?.effects,
+    ["todos_updated"],
+  );
+  assert.match(deltaText(events), /To-do created/);
+  assert.equal(events.at(-1).type, "done");
+});
+
+test("default open-chat hybrid: short follow-up after an action turn inherits no tools", async () => {
+  const snapshotCalls = [];
+  const brainCalls = [];
+  const toolCalls = [];
+  const prepareCalls = [];
+  const ctx = harness({
+    loadContextSnapshot: async (...args) => {
+      snapshotCalls.push(args);
+      return null;
+    },
+    loadBrain: async () => {
+      brainCalls.push(1);
+      return { version: 1, memories: [], playbooks: [], feedback: [], updatedAt: "" };
+    },
+    executeTool: async (...args) => {
+      toolCalls.push(args);
+      throw new Error("no tool expected for an action follow-up");
+    },
+    prepareKnowledge: async (...args) => {
+      prepareCalls.push(args);
+      return { evidence: [], toolEvents: [] };
+    },
+    resolveOwnerId: async () => "owner-1",
+  });
+  const events = await readEvents(
+    await ctx.handler(
+      makeRequest({
+        message: "What about today?",
+        history: [
+          { role: "user", content: "Create a to-do to follow up" },
+          { role: "assistant", content: "Done." },
+        ],
+        lang: "en",
+        openChat: true,
+        pageContext: { path: "/live" },
+      }),
+    ),
+  );
+  assert.equal(snapshotCalls.length, 0);
+  assert.equal(prepareCalls.length, 0);
+  assert.equal(ctx.factReads.length, 0);
+  assert.equal(ctx.webCalls.length, 0);
+  assert.equal(toolCalls.length, 0);
+  assert.equal(brainCalls.length, 1);
+  assert.equal(ctx.modelStreamCalls.length, 1);
+  assert.doesNotMatch(ctx.modelStreamCalls[0][0].content, /PLATFORM TOOLS|raily-tool/);
+  assert.match(deltaText(events), /Mock streamed reply/);
+  assert.equal(events.some((event) => event.type === "platform_tool"), false);
+  assert.equal(events.some((event) => event.type === "knowledge"), false);
+  assert.equal(events.some((event) => event.type === "verification"), false);
+  assert.equal(events.at(-1).type, "done");
+});
+
+test("default open-chat hybrid: web opt-out abstains with no search, retrieval, or model stream", async () => {
+  const prepareCalls = [];
+  const ctx = harness({
+    prepareKnowledge: async (...args) => {
+      prepareCalls.push(args);
+      return { evidence: [], toolEvents: [] };
+    },
+  });
+  const events = await readEvents(
+    await ctx.handler(
+      makeRequest({
+        message: "What is the latest coffee news today? Don't search the web.",
+        history: [],
+        lang: "en",
+        mode: "global",
+        openChat: true,
+      }),
+    ),
+  );
+  assert.match(deltaText(events), /verify the current information/);
+  assert.equal(ctx.webCalls.length, 0);
+  assert.equal(prepareCalls.length, 0);
+  assert.equal(ctx.factReads.length, 0);
+  assert.equal(ctx.modelStreamCalls.length, 0);
+  assert.equal(events.some((event) => event.type === "permission_request"), false);
+  assert.equal(events.some((event) => event.type === "web_sources"), false);
+  assert.equal(events.at(-1).type, "done");
+});
+
+test("default open-chat hybrid: Thai mixed greeting reads scoped workspace evidence and verifies", async () => {
+  const snapshotCalls = [];
+  const brainCalls = [];
+  const toolCalls = [];
+  const prepareCalls = [];
+  const streamCalls = [];
+  const ctx = harness({
+    loadContextSnapshot: async (...args) => {
+      snapshotCalls.push(args);
+      return null;
+    },
+    loadBrain: async () => {
+      brainCalls.push(1);
+      return { version: 1, memories: [], playbooks: [], feedback: [], updatedAt: "" };
+    },
+    executeTool: async (...args) => {
+      toolCalls.push(args);
+      throw new Error("no tool expected for a factual turn");
+    },
+    prepareKnowledge: async (...args) => {
+      prepareCalls.push(args);
+      return {
+        evidence: [workspaceEvidence],
+        toolEvents: [{ tool: "search_workspace_records", ok: true, evidenceIds: ["W:item-1"] }],
+      };
+    },
+    callModel: async (prompt) => {
+      if (prompt.includes("DRAFT ANSWER:")) {
+        return {
+          ok: true,
+          text: JSON.stringify({
+            ok: true,
+            citations: [{ claim: "Lunch set 199 baht", evidenceIds: ["W:item-1"] }],
+          }),
+          model: "mock",
+        };
+      }
+      return {
+        ok: true,
+        text: JSON.stringify({ needsWeb: false, publicQuery: null, clarification: null }),
+        model: "mock",
+      };
+    },
+    callModelStream: async (messages) => {
+      streamCalls.push(messages);
+      return { ok: true, text: "พบรายการที่บันทึกไว้แล้วค่ะ", model: "mock" };
+    },
+    resolveOwnerId: async () => "owner-1",
+  });
+  const message = "สวัสดีครับ รายการที่เราบันทึกไว้มีอะไรบ้าง";
+  const events = await readEvents(
+    await ctx.handler(makeRequest({ message, history: [], lang: "th", openChat: true })),
+  );
+  assert.equal(prepareCalls.length, 1);
+  assert.equal(prepareCalls[0][0].message, message);
+  assert.equal(snapshotCalls.length, 0);
+  assert.equal(brainCalls.length, 0);
+  assert.equal(toolCalls.length, 0);
+  assert.equal(ctx.webCalls.length, 0);
+  assert.equal(streamCalls.length, 1);
+  assert.match(streamCalls[0][0].content, /social opener/);
+  const knowledge = events.find((event) => event.type === "knowledge");
+  assert.ok(knowledge?.evidence.some((item) => item.id === "W:item-1"));
+  assert.equal(events.find((event) => event.type === "verification")?.status, "verified");
+  const citations = events.find((event) => event.type === "citations");
+  assert.ok(citations?.citations[0].evidenceIds.includes("W:item-1"));
+  assert.match(deltaText(events), /พบรายการที่บันทึกไว้แล้ว/);
+  assert.equal(events.some((event) => event.type === "permission_request"), false);
+  assert.equal(events.at(-1).type, "done");
+});

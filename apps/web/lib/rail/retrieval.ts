@@ -355,13 +355,14 @@ export function isGoalOrPredictionQuestion(message: string): boolean {
 export function asksAboutWorkspaceRecords(message: string): boolean {
   const english =
     (/\b(my|our|we|i|me)\b/i.test(message) &&
-      /\b(saved|save|profile|competitor|competitors|business|workspace|plan|compare|result|results|data|records?|items?)\b/i.test(
+      /\b(saved|profile|competitor|competitors|business|workspace|plan|compare|result|results|data|records?|items?)\b/i.test(
         message,
       )) ||
     /\b(saved record|business profile|workspace competitors?|recent jobs?|analysis revision)\b/i.test(
       message,
     );
-  const thai = /ที่บันทึก|ข้อมูลธุรกิจ|คู่แข่ง|โปรไฟล์|พื้นที่ทำงาน|ข้อมูลดิบ|รายการที่เก็บ|แหล่งข่าว/.test(message);
+  const thai =
+    /ที่บันทึก|ที่เราบันทึก|บันทึกอะไร|ข้อมูลธุรกิจ|คู่แข่ง|โปรไฟล์|พื้นที่ทำงาน|ข้อมูลดิบ|รายการที่เก็บ|แหล่งข่าว/.test(message);
   return english || thai;
 }
 
@@ -386,9 +387,34 @@ const RAIL_IMPERATIVE =
   /^(?:please\s+|kindly\s+)?(?:show|open|read|list|compare|get|tell me|give me|summarize|summarise|find|check|search|look up|write|draft|compose|create|rewrite|translate|shorten|verify|confirm|save|record|publish|fetch)\b/i;
 const RAIL_IMPERATIVE_TH =
   /^(?:ช่วย|กรุณา)?(?:แสดง|เปิด|อ่าน|ดู|เปรียบเทียบ|สรุป|ค้นหา|เช็ค|เช็ก|หา|บอก|เขียน|ร่าง|แต่ง|แปล|ย่อ|บันทึก|สร้าง|เพิ่ม|ตรวจ|เผยแพร่|ยืนยัน)/;
-const RAIL_ACTION =
-  /^(?:please\s+|kindly\s+)?(?:check|verify|confirm|save|record|publish|search|fetch|run|sweep|look up|do it|go ahead)\b/i;
-const RAIL_ACTION_TH = /^(?:ช่วย|กรุณา)?(?:เช็ค|เช็ก|ตรวจ|บันทึก|เผยแพร่|ยืนยัน|ค้นหา|กวาด|ลงมือทำ|ลงมือเลย)/;
+// Leading search/check/find verbs alone are lookups, not tool authority: they
+// route factual (below) so the evidence pipeline verifies or abstains. Only
+// true write/execute workflows keep the action route here. Bare assent
+// ("go ahead", "confirm", "do it", "ยืนยัน") is deliberately absent — without
+// a future trusted exact approval token it must never expose Jarvis tools.
+const RAIL_ACTION = /^(?:please\s+|kindly\s+)?(?:save|record|publish|sweep|collect)\b/i;
+const RAIL_ACTION_TH = /^(?:ช่วย|กรุณา)?(?:บันทึก|เผยแพร่|กวาด)/;
+const RAIL_RUN_WORKFLOW_EN =
+  /^(?:please\s+|kindly\s+)?run\s+(?:a\s+|an\s+|the\s+)?(?:sweep|collection)\b/i;
+// Bare assent whole-turns: blocked from continuation inheritance in
+// routeRailTurn so history can never turn them into a factual/action turn.
+const RAIL_BARE_ASSENT =
+  /^(?:please\s+)?(?:go ahead|confirm|do it(?:\s+now)?|okay|ok|yes|ยืนยัน|ลงมือเลย)[\s!.]*$/iu;
+// Explicit read-only workspace workflows: a leading search/find/check verb
+// whose object is the workspace's own records still reaches the action loop.
+const RAIL_WORKSPACE_SEARCH_EN =
+  /^(?:please\s+|kindly\s+)?(?:search|find|look up|fetch|check)\b.{0,80}\b(?:workspace records|workspace items|saved records|saved items|our records|our saved records|our saved items)\b/i;
+const RAIL_WORKSPACE_SEARCH_TH =
+  /^(?:ช่วย|กรุณา)?(?:ค้นหา|หา|เช็ค|เช็ก|ตรวจ).{0,80}(?:พื้นที่ทำงาน|รายการที่บันทึก|ที่บันทึก|ข้อมูลที่บันทึก|บันทึกไว้)/;
+// Explicit add/create to-do requests only: an imperative verb plus a todo/task
+// object. Incidental mentions ("I want to create…", "create a caption") stay
+// conversational or creative below.
+const RAIL_TODO_ACTION_EN =
+  /^(?:please\s+|kindly\s+)?(?:(?:can|could)\s+you\s+)?(?:add|create|make)\s+(?:a\s+|an\s+|the\s+)?(?:to[- ]?do|task|reminder)\b/i;
+const RAIL_TODO_ACTION_TH = /^(?:ช่วย|กรุณา)?(?:สร้าง|เพิ่ม)\s*(?:รายการ|งาน|ทูดู|to[- ]?do|task)/;
+// Generic Thai how-to advice ("แนะนำวิธีคิดราคา…"). Checked only after concrete
+// workspace clauses above, so advice grounded in saved figures stays factual.
+const RAIL_GENERIC_ADVICE_TH = /แนะนำวิธี|วิธี(?:คิดราคา|ตั้งราคา|กำหนดราคา)/;
 const RAIL_CREATIVE =
   /^(?:please\s+|kindly\s+)?(?:write|draft|compose|create|rewrite|translate|shorten)\b/i;
 const RAIL_CREATIVE_TH = /^(?:ช่วย|กรุณา)?(?:เขียน|ร่าง|แต่ง|แปล|ย่อ)/;
@@ -444,13 +470,17 @@ function railLookupStart(rest: string): boolean {
 
 function railIsActionRequest(message: string, rest: string): boolean {
   return (
+    RAIL_TODO_ACTION_EN.test(rest) ||
+    RAIL_TODO_ACTION_TH.test(rest) ||
+    RAIL_WORKSPACE_SEARCH_EN.test(rest) ||
+    RAIL_WORKSPACE_SEARCH_TH.test(rest) ||
+    RAIL_RUN_WORKFLOW_EN.test(rest) ||
     RAIL_ACTION.test(rest) ||
     RAIL_ACTION_TH.test(rest) ||
-    /\b(?:want|need)\b.{0,40}\b(?:check|save|publish|record|verify|search|fetch)\b/i.test(
-      message,
-    ) ||
-    /(?:อยากให้|ต้องการให้).{0,24}(?:เช็ค|เช็ก|บันทึก|ค้นหา)/.test(message) ||
-    /(?:เช็ค|เช็ก|บันทึก|ค้นหา).{0,40}ให้หน่อย/.test(message)
+    // Delegated Thai requests keep tool authority only for saving a record;
+    // delegated public checks/searches belong to the factual pipeline.
+    /(?:อยากให้|ต้องการให้).{0,24}บันทึก/.test(message) ||
+    /บันทึก.{0,40}ให้หน่อย/.test(message)
   );
 }
 
@@ -484,13 +514,14 @@ function routeRailCore(message: string, arithmeticHistory: RailTurn[] = []): Rai
   if (
     asksForPracticalGuidance(message) ||
     isConversationArithmeticQuestion(message, arithmeticHistory) ||
-    RAIL_ADVICE.test(message)
+    RAIL_ADVICE.test(message) ||
+    RAIL_GENERIC_ADVICE_TH.test(message)
   ) {
     return railRoute("conversation", intent, mixedOpener);
   }
   if (RAIL_HYPO.test(rest) || RAIL_HYPO_TH.test(rest)) {
-    const escape = clauseVerb && /(?:latest|current|actual|ล่าสุด|ปัจจุบัน)/i.test(message);
-    return railRoute(escape ? "factual" : "conversation", intent, mixedOpener);
+    const factualEscape = clauseVerb && /(?:latest|current|actual|ล่าสุด|ปัจจุบัน)/i.test(message);
+    return railRoute(factualEscape ? "factual" : "conversation", intent, mixedOpener);
   }
   const aggregate =
     /\bhow many\b|\btotal (?:view )?count\b|\bwhat is the total\b/i.test(message) ||
@@ -510,9 +541,12 @@ function routeRailCore(message: string, arithmeticHistory: RailTurn[] = []): Rai
     return railRoute("conversation", intent, mixedOpener);
   }
   if (lookup) return railRoute("factual", intent, mixedOpener);
+  // A time word alone ("today", "วันนี้") is not a web topic: small talk with
+  // incidental "I/today" needs a real web word left after time words are cut.
   if (
     shape &&
-    (intent.kind === "workspace" || (intent.kind === "web" && !wantsWebOptOut(message)))
+    (intent.kind === "workspace" ||
+      (intent.kind === "web" && !wantsWebOptOut(message) && WEB_WORDS.test(withoutTime)))
   ) {
     return railRoute("factual", intent, mixedOpener);
   }
@@ -566,6 +600,7 @@ export function routeRailTurn(input: {
   const { rest } = stripRailGreeting(input.message);
   const blocked =
     rest === "" ||
+    RAIL_BARE_ASSENT.test(rest) ||
     RAIL_SOCIAL_REST.test(rest) ||
     RAIL_SOCIAL_WHOLE.test(rest) ||
     RAIL_CREATIVE.test(rest) ||
@@ -582,9 +617,12 @@ export function routeRailTurn(input: {
   for (let i = userTurns.length - 1; i >= 0; i--) {
     const priorMessage = userTurns[i].content;
     const prior = routeRailCore(priorMessage);
-    if (prior.kind !== "conversation") {
+    // Only a factual prior may be inherited by a short continuation. An
+    // action prior never lends tool authority to a follow-up turn.
+    if (prior.kind === "factual") {
       return { ...prior, mixedOpener: core.mixedOpener, priorUserMessage: priorMessage };
     }
+    if (prior.kind === "action") break;
     const priorRest = stripRailGreeting(priorMessage).rest;
     if (RAIL_SOCIAL_REST.test(priorRest) || isAmbiguousContinuation(priorRest)) continue;
     break;
