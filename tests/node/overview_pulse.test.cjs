@@ -96,9 +96,129 @@ test("computePriceWatchSummary reports changed targets and percentage delta", ()
   assert.deepEqual(summary, {
     total: 2,
     changed: 1,
+    unchanged: 1,
     latestDeltaPct: -12,
     latestOfferLabel: "Pro Plan",
   });
+});
+
+test("computePriceWatchSummary counts only unchanged targets with a finite observed price", () => {
+  const summary = pulseCore.computePriceWatchSummary([
+    // Backend-verified unchanged: no previous row needs to remain loaded.
+    { offerLabel: "Verified", latest: { status: "unchanged", observation: { value: 300 } } },
+    // Zero is a real observed price.
+    { offerLabel: "Free verified", latest: { status: "unchanged", observation: { value: 0 } } },
+    { offerLabel: "Baseline", latest: { status: "baseline", observation: { value: 100 } } },
+    { offerLabel: "Missing", latest: null },
+    { offerLabel: "Running", latest: { status: "running", observation: { value: 100 } } },
+    { offerLabel: "Failed", latest: { status: "failed" } },
+    { offerLabel: "Read failed", latest: { status: "read_failed" } },
+    { offerLabel: "Unsupported", latest: { status: "unsupported", observation: { value: 100 } } },
+    { offerLabel: "Ambiguous", latest: { status: "ambiguous", observation: { value: 100 } } },
+    { offerLabel: "Field not found", latest: { status: "field_not_found" } },
+    { offerLabel: "No observation", latest: { status: "unchanged" } },
+    { offerLabel: "NaN value", latest: { status: "unchanged", observation: { value: NaN } } },
+    {
+      offerLabel: "Infinite value",
+      latest: { status: "unchanged", observation: { value: Infinity } },
+    },
+    {
+      offerLabel: "String value",
+      latest: { status: "unchanged", observation: { value: "300" } },
+    },
+  ]);
+  assert.equal(summary.total, 14);
+  assert.equal(summary.changed, 0);
+  assert.equal(summary.unchanged, 2);
+});
+
+test("formatPriceWatchChipLabel distinguishes verified steady prices from incomparable ones", () => {
+  const noTargets = pulseCore.computePriceWatchSummary([]);
+  assert.equal(noTargets.total, 0);
+  assert.equal(pulseCore.formatPriceWatchChipLabel(noTargets, "th"), "");
+  assert.equal(pulseCore.formatPriceWatchChipLabel(noTargets, "en"), "");
+
+  const allIncomparable = pulseCore.computePriceWatchSummary([
+    { offerLabel: "Baseline", latest: { status: "baseline", observation: { value: 100 } } },
+    { offerLabel: "Missing", latest: null },
+    { offerLabel: "Running", latest: { status: "running" } },
+    { offerLabel: "Failed", latest: { status: "failed" } },
+    { offerLabel: "Unsupported", latest: { status: "unsupported", observation: { value: 100 } } },
+    { offerLabel: "Ambiguous", latest: { status: "ambiguous", observation: { value: 100 } } },
+    { offerLabel: "Malformed", latest: { status: "unchanged", observation: { value: NaN } } },
+  ]);
+  assert.equal(allIncomparable.unchanged, 0);
+  assert.equal(
+    pulseCore.formatPriceWatchChipLabel(allIncomparable, "th"),
+    "เฝ้าราคา 7 หน้า · ยังเทียบราคาไม่ได้",
+  );
+  assert.equal(
+    pulseCore.formatPriceWatchChipLabel(allIncomparable, "en"),
+    "Price watch 7 · Prices not yet comparable",
+  );
+
+  const allVerifiedUnchanged = pulseCore.computePriceWatchSummary([
+    { offerLabel: "Verified", latest: { status: "unchanged", observation: { value: 300 } } },
+    { offerLabel: "Free verified", latest: { status: "unchanged", observation: { value: 0 } } },
+  ]);
+  assert.equal(allVerifiedUnchanged.unchanged, 2);
+  assert.equal(
+    pulseCore.formatPriceWatchChipLabel(allVerifiedUnchanged, "th"),
+    "เฝ้าราคา 2 หน้า · คงที่",
+  );
+  assert.equal(
+    pulseCore.formatPriceWatchChipLabel(allVerifiedUnchanged, "en"),
+    "Price watch 2 · steady",
+  );
+
+  const mixed = pulseCore.computePriceWatchSummary([
+    { offerLabel: "Verified", latest: { status: "unchanged", observation: { value: 300 } } },
+    { offerLabel: "Baseline", latest: { status: "baseline", observation: { value: 100 } } },
+    { offerLabel: "Missing", latest: null },
+  ]);
+  assert.equal(mixed.total, 3);
+  assert.equal(mixed.unchanged, 1);
+  assert.equal(
+    pulseCore.formatPriceWatchChipLabel(mixed, "th"),
+    "คงที่ 1 · ยังเทียบราคาไม่ได้ 2",
+  );
+  assert.equal(
+    pulseCore.formatPriceWatchChipLabel(mixed, "en"),
+    "1 steady · 2 not yet comparable",
+  );
+});
+
+test("formatPriceWatchChipLabel keeps the changed totals and signed delta", () => {
+  const summary = pulseCore.computePriceWatchSummary([
+    {
+      offerLabel: "Pro Plan",
+      latest: {
+        status: "changed",
+        observation: { value: 880 },
+        previous: { value: 1000 },
+      },
+    },
+    {
+      offerLabel: "Starter",
+      latest: { status: "unchanged", observation: { value: 300 } },
+    },
+  ]);
+  assert.equal(pulseCore.formatPriceWatchChipLabel(summary, "th"), "ราคาคู่แข่งขยับ 1/2 (-12%)");
+  assert.equal(pulseCore.formatPriceWatchChipLabel(summary, "en"), "Price moves 1/2 (-12%)");
+  assert.equal(
+    pulseCore.formatPriceWatchChipLabel({ ...summary, latestDeltaPct: 10 }, "th"),
+    "ราคาคู่แข่งขยับ 1/2 (+10%)",
+  );
+  assert.equal(
+    pulseCore.formatPriceWatchChipLabel({ ...summary, latestDeltaPct: 10 }, "en"),
+    "Price moves 1/2 (+10%)",
+  );
+});
+
+test("overview pulse chip reads the Price Watch label from the helper and hides at zero targets", () => {
+  const chip = readWeb("components/live/overview-pulse-bar.tsx");
+  assert.match(chip, /formatPriceWatchChipLabel\(initialPriceWatch, lang\)/);
+  assert.match(chip, /initialPriceWatch\.total > 0/);
 });
 
 test("computeWhatChanged counts 24h items, 24h ads, views/day velocity, and source health", () => {

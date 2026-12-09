@@ -5,7 +5,11 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import type { PriceWatchSummary, SourceHealthSummary } from "@/lib/data/overview-pulse-core";
+import {
+  formatPriceWatchChipLabel,
+  type PriceWatchSummary,
+  type SourceHealthSummary,
+} from "@/lib/data/overview-pulse-core";
 import type { Lang } from "@/lib/i18n";
 
 type ActiveJobBrief = {
@@ -289,21 +293,7 @@ export function OverviewPulseBar({
           >
             <Tag className="size-3.5 shrink-0" aria-hidden="true" />
             <span className="tabular-nums">
-              {initialPriceWatch.changed > 0
-                ? th
-                  ? `ราคาคู่แข่งขยับ ${initialPriceWatch.changed}/${initialPriceWatch.total}${
-                      initialPriceWatch.latestDeltaPct !== null
-                        ? ` (${initialPriceWatch.latestDeltaPct > 0 ? "+" : ""}${initialPriceWatch.latestDeltaPct}%)`
-                        : ""
-                    }`
-                  : `Price moves ${initialPriceWatch.changed}/${initialPriceWatch.total}${
-                      initialPriceWatch.latestDeltaPct !== null
-                        ? ` (${initialPriceWatch.latestDeltaPct > 0 ? "+" : ""}${initialPriceWatch.latestDeltaPct}%)`
-                        : ""
-                    }`
-                : th
-                  ? `เฝ้าราคา ${initialPriceWatch.total} หน้า · คงที่`
-                  : `Price watch ${initialPriceWatch.total} · steady`}
+              {formatPriceWatchChipLabel(initialPriceWatch, lang)}
             </span>
           </Link>
         ) : null}

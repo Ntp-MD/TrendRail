@@ -29,6 +29,7 @@ export type PriceWatchTargetLike = {
 export type PriceWatchSummary = {
   total: number;
   changed: number;
+  unchanged: number;
   latestDeltaPct: number | null;
   latestOfferLabel: string | null;
 };
@@ -212,6 +213,7 @@ export function computePriceWatchSummary(
 ): PriceWatchSummary {
   const list = targets ?? [];
   let changed = 0;
+  let unchanged = 0;
   let latestDeltaPct: number | null = null;
   let latestOfferLabel: string | null = null;
 
@@ -226,15 +228,65 @@ export function computePriceWatchSummary(
           latestDeltaPct = Math.round(((cur - prev) / prev) * 100);
         }
       }
+    } else if (target.latest?.status === "unchanged") {
+      // The backend assigns "unchanged" only after comparing with a previous
+      // price, so the previous row does not need to stay loaded here. Require
+      // a finite observed price (zero is a real price); every other latest
+      // status — baseline, running, failed, unsupported, ambiguous, missing,
+      // or malformed — stays incomparable and must not count as unchanged.
+      const value = target.latest.observation?.value;
+      if (typeof value === "number" && Number.isFinite(value)) unchanged += 1;
     }
   }
 
   return {
     total: list.length,
     changed,
+    unchanged,
     latestDeltaPct,
     latestOfferLabel,
   };
+}
+
+/**
+ * Complete bilingual label read by the Overview Price Watch chip. Changed
+ * targets keep the existing totals and signed delta. With no verified
+ * changes, only the verified-unchanged count may be called steady; the rest
+ * are reported as not yet comparable instead of being folded into "steady".
+ */
+export function formatPriceWatchChipLabel(
+  summary: Pick<PriceWatchSummary, "total" | "changed" | "unchanged" | "latestDeltaPct">,
+  lang: "th" | "en",
+): string {
+  const th = lang === "th";
+  const { total, changed } = summary;
+  if (total <= 0) return "";
+
+  if (changed > 0) {
+    const deltaPct = summary.latestDeltaPct;
+    const delta =
+      deltaPct !== null && Number.isFinite(deltaPct)
+        ? ` (${deltaPct > 0 ? "+" : ""}${deltaPct}%)`
+        : "";
+    return th
+      ? `ราคาคู่แข่งขยับ ${changed}/${total}${delta}`
+      : `Price moves ${changed}/${total}${delta}`;
+  }
+
+  const verifiedUnchanged = Number.isFinite(summary.unchanged) ? summary.unchanged : 0;
+  const incomparable = Math.max(0, total - verifiedUnchanged);
+
+  if (incomparable === 0) {
+    return th ? `เฝ้าราคา ${total} หน้า · คงที่` : `Price watch ${total} · steady`;
+  }
+  if (verifiedUnchanged <= 0) {
+    return th
+      ? `เฝ้าราคา ${total} หน้า · ยังเทียบราคาไม่ได้`
+      : `Price watch ${total} · Prices not yet comparable`;
+  }
+  return th
+    ? `คงที่ ${verifiedUnchanged} · ยังเทียบราคาไม่ได้ ${incomparable}`
+    : `${verifiedUnchanged} steady · ${incomparable} not yet comparable`;
 }
 
 export function computeWhatChanged(
