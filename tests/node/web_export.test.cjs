@@ -390,3 +390,59 @@ test("member and token-scoped item exports serialize identical authorized record
   assert.equal((await getShare()).status, 404);
   assert.equal(calls.length, 4);
 });
+
+test("export cap notice shows only when the total is strictly above the cap", () => {
+  const cap = lib.ANALYSIS_MAX_ROWS;
+  assert.equal(lib.shouldShowExportCapNotice(0, true), false);
+  assert.equal(lib.shouldShowExportCapNotice(cap - 1, true), false);
+  assert.equal(lib.shouldShowExportCapNotice(cap, true), false);
+  assert.equal(lib.shouldShowExportCapNotice(cap + 1, true), true);
+  // A custom cap proves the comparison is against the supplied limit, not a fixed number.
+  assert.equal(lib.shouldShowExportCapNotice(10, true, 10), false);
+  assert.equal(lib.shouldShowExportCapNotice(11, true, 10), true);
+});
+
+test("export cap notice requires export permission", () => {
+  const cap = lib.ANALYSIS_MAX_ROWS;
+  assert.equal(lib.shouldShowExportCapNotice(cap + 1, false), false);
+  assert.equal(lib.shouldShowExportCapNotice(cap - 1, false), false);
+});
+
+const itemsPageSource = fs.readFileSync(
+  path.resolve(__dirname, "..", "..", "apps/web/app/live/(shell)/items/page.tsx"),
+  "utf8",
+);
+
+function anchorOpeningTags(hrefExpression) {
+  const pattern = new RegExp(`<a\\b[^>]*href=\\{${hrefExpression}\\}[^>]*>`, "g");
+  return [...itemsPageSource.matchAll(pattern)].map((match) => match[0]);
+}
+
+test("items page gates the cap notice on the exact total and export permission", () => {
+  assert.match(
+    itemsPageSource,
+    /shouldShowExportCapNotice\(data\.total,\s*canExport\)/,
+  );
+  assert.match(itemsPageSource, /ANALYSIS_MAX_ROWS\.toLocaleString\("en-US"\)/);
+  assert.equal(itemsPageSource.match(/id=\{exportCapNoticeId\}/g)?.length, 1);
+  assert.match(itemsPageSource, /both CSV exports are capped at/);
+  assert.match(itemsPageSource, /Narrow the filters/);
+  assert.match(itemsPageSource, /CSV ทั้งสองแบบจะจำกัดที่/);
+  assert.match(itemsPageSource, /กรองให้แคบลง/);
+});
+
+test("items page describes both CSV variants with the cap notice, but not the guide", () => {
+  const describedBy = "aria-describedby={showExportCapNotice ? exportCapNoticeId : undefined}";
+
+  const standard = anchorOpeningTags("exportHref");
+  assert.equal(standard.length, 1);
+  assert.ok(standard[0].includes(describedBy));
+
+  const analysis = anchorOpeningTags("analysisHref");
+  assert.equal(analysis.length, 2);
+  for (const tag of analysis) assert.ok(tag.includes(describedBy));
+
+  const guide = anchorOpeningTags("guideHref");
+  assert.equal(guide.length, 1);
+  assert.ok(!guide[0].includes("aria-describedby"));
+});

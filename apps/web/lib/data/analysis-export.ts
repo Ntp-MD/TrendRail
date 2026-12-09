@@ -4,6 +4,15 @@ import type { Item } from "@/lib/types";
 export const ANALYSIS_FORMAT = "analysis-v1";
 export const ANALYSIS_MAX_ROWS = 10_000;
 
+/** True only with export permission when the filtered total strictly exceeds the CSV cap. */
+export function shouldShowExportCapNotice(
+  total: number,
+  canExport: boolean,
+  maxRows = ANALYSIS_MAX_ROWS,
+): boolean {
+  return canExport && total > maxRows;
+}
+
 export type AnalysisSort = "score" | "published" | "created_at" | "source" | "title";
 
 export type AnalysisScope = {

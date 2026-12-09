@@ -12,7 +12,11 @@ import { ProcessForm } from "@/components/live/process-form";
 import { SourceMix, sourcesOnPage } from "@/components/live/source-mix";
 import { SubmitButton } from "@/components/submit-button";
 import { REFRESH_VIEW_LIMIT } from "@/lib/collect/refresh-views";
-import { ANALYSIS_PROMPT } from "@/lib/data/analysis-export";
+import {
+  ANALYSIS_MAX_ROWS,
+  ANALYSIS_PROMPT,
+  shouldShowExportCapNotice,
+} from "@/lib/data/analysis-export";
 import { queryItems, type SortKey } from "@/lib/data/items-query";
 import { getSampleMetadata, SOURCE_LABELS, sourceLabel } from "@/lib/data/live";
 import { resolveScope } from "@/lib/data/scope";
@@ -194,6 +198,9 @@ export default async function ItemsPage({
   }
   const exportHref = `/api/export/items${exportParams.size ? `?${exportParams}` : ""}`;
   const analysisHref = `/api/export/analysis${exportParams.size ? `?${exportParams}` : ""}`;
+  const exportCapNoticeId = "items-export-cap-notice";
+  const showExportCapNotice = shouldShowExportCapNotice(data.total, canExport);
+  const exportCapLabel = ANALYSIS_MAX_ROWS.toLocaleString("en-US");
   const guideHref = `${analysisHref}${exportParams.size ? "&" : "?"}format=guide`;
 
   return (
@@ -370,10 +377,25 @@ export default async function ItemsPage({
                     ) : null}
                     {canExport ? (
                       <>
-                        <a className="btn btn-ghost btn-sm" href={exportHref}>
+                        {showExportCapNotice ? (
+                          <p id={exportCapNoticeId} className="notice">
+                            {lang === "th"
+                              ? `ผลการกรองมีมากกว่า ${exportCapLabel} รายการ — ไฟล์ CSV ทั้งสองแบบจะจำกัดที่ ${exportCapLabel} รายการ โปรดกรองให้แคบลงเพื่อดาวน์โหลดได้ครบ`
+                              : `Results exceed ${exportCapLabel} items — both CSV exports are capped at ${exportCapLabel} items. Narrow the filters to download everything.`}
+                          </p>
+                        ) : null}
+                        <a
+                          className="btn btn-ghost btn-sm"
+                          href={exportHref}
+                          aria-describedby={showExportCapNotice ? exportCapNoticeId : undefined}
+                        >
                           <T th="ส่งออก CSV" />
                         </a>
-                        <a className="btn btn-ghost btn-sm" href={analysisHref}>
+                        <a
+                          className="btn btn-ghost btn-sm"
+                          href={analysisHref}
+                          aria-describedby={showExportCapNotice ? exportCapNoticeId : undefined}
+                        >
                           <T th="ส่งออกสำหรับ AI" />
                         </a>
                       </>
@@ -387,7 +409,11 @@ export default async function ItemsPage({
                           <T th="ดาวน์โหลดรายการที่ตรงกับตัวกรองเป็น CSV พร้อมคู่มือ Markdown และ prompt สำหรับ AI ของคุณ — TrendRail ไม่ได้ส่งข้อมูลออกไปที่ไหน" />
                         </p>
                         <div className="row-actions">
-                          <a className="btn btn-ghost" href={analysisHref}>
+                          <a
+                            className="btn btn-ghost"
+                            href={analysisHref}
+                            aria-describedby={showExportCapNotice ? exportCapNoticeId : undefined}
+                          >
                             <T th="CSV ชุดข้อมูล" />
                           </a>
                           <a className="btn btn-ghost" href={guideHref}>
