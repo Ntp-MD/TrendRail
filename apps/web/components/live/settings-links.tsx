@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { MouseEvent } from "react";
 import { tr } from "@/lib/i18n";
 import { type SettingsSection, settingsSectionHref } from "@/lib/settings-section";
 
@@ -18,7 +19,7 @@ export function SettingsLinks({
 }: {
   activeSection: SettingsSection | null;
   lang: "th" | "en";
-  onNavigate?: () => void;
+  onNavigate?: (event: MouseEvent<HTMLAnchorElement>) => void;
 }) {
   return (
     <div className="settings-links">
@@ -26,7 +27,7 @@ export function SettingsLinks({
         href="/live/settings?section=all"
         className={`nav-sub-link${activeSection === null ? " active" : ""}`}
         aria-current={activeSection === null ? "page" : undefined}
-        onClick={() => onNavigate?.()}
+        onClick={(event) => onNavigate?.(event)}
       >
         {tr(lang, "ทั้งหมด")}
       </Link>
@@ -38,7 +39,7 @@ export function SettingsLinks({
             href={settingsSectionHref(item.section)}
             className={`nav-sub-link${current ? " active" : ""}`}
             aria-current={current ? "page" : undefined}
-            onClick={() => onNavigate?.()}
+            onClick={(event) => onNavigate?.(event)}
           >
             {tr(lang, item.label)}
           </Link>

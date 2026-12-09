@@ -11,6 +11,9 @@ const SOURCE = fs.readFileSync(
   path.join(ROOT, "apps", "web", "components", "live", "mobile-nav.tsx"),
   "utf8",
 ).replace(/\r\n/g, "\n");
+const SETTINGS_SOURCE = fs
+  .readFileSync(path.join(ROOT, "apps", "web", "components", "live", "settings-links.tsx"), "utf8")
+  .replace(/\r\n/g, "\n");
 
 /** Slice from `start` through the brace that balances its first `{`. */
 function balancedSlice(source, start, label) {
@@ -55,6 +58,42 @@ function shippedHandlerText() {
 
 const focusableElementsIn = shippedFocusableElementsIn();
 const handlerText = shippedHandlerText();
+
+/** The shipped shared drawer-link click handler, verbatim. */
+const linkHandlerStart = SOURCE.indexOf(
+  "const handleNavLinkClick = (event: MouseEvent<HTMLAnchorElement>) => {",
+);
+assert.notEqual(linkHandlerStart, -1, "mobile-nav must keep its shared handleNavLinkClick handler");
+const linkHandlerText = balancedSlice(SOURCE, linkHandlerStart, "handleNavLinkClick");
+
+function shippedNavLinkClick(close, win) {
+  const text = linkHandlerText.replace("(event: MouseEvent<HTMLAnchorElement>)", "(event)");
+  assert.notEqual(text, linkHandlerText, "handleNavLinkClick signature must be stripped for execution");
+  return new Function("close", "window", `${text}\nreturn handleNavLinkClick;`)(close, win);
+}
+
+function clickLink({ currentUrl, href = currentUrl, target = "", ...activation }) {
+  const closes = [];
+  const handler = shippedNavLinkClick(
+    (returnFocus) => closes.push(returnFocus),
+    { location: { href: currentUrl } },
+  );
+  const event = {
+    button: 0,
+    metaKey: false,
+    ctrlKey: false,
+    shiftKey: false,
+    altKey: false,
+    defaultPrevented: false,
+    currentTarget: { href, target },
+    preventDefault() {
+      this.defaultPrevented = true;
+    },
+    ...activation,
+  };
+  handler(event);
+  return { event, closes };
+}
 
 function makeTarget(doc, id) {
   const target = {
@@ -168,4 +207,98 @@ test("with no focusable drawer controls, Tab keeps focus on the dialog container
     assert.equal(event.defaultPrevented, true, `empty-drawer Tab (shift=${shiftKey}) must be suppressed`);
     assert.equal(doc.activeElement, drawer);
   }
+});
+
+test("exact current URL prevents navigation and closes with opener focus restored", () => {
+  const currentUrl = "https://example.test/live/settings?section=profiles#top";
+  const { event, closes } = clickLink({ currentUrl });
+  assert.equal(event.defaultPrevented, true, "exact match must not navigate");
+  assert.deepEqual(closes, [true], "exact match must reuse close(true)");
+  assert.match(
+    linkHandlerText,
+    /event\.currentTarget\.href === window\.location\.href/,
+    "comparison must use the resolved anchor URL against the actual current URL",
+  );
+  assert.doesNotMatch(linkHandlerText, /\bactive\(/, "exact check must not use the broader active-styling predicate");
+});
+
+test("changed path, query, or fragment closes without focus restore and allows navigation", () => {
+  const currentUrl = "https://example.test/live/settings?section=profiles#top";
+  const destinations = [
+    "https://example.test/live/items?section=profiles#top",
+    "https://example.test/live/settings?section=jobs#top",
+    "https://example.test/live/settings?section=profiles#other",
+    "https://example.test/live/settings",
+    "https://example.test/live/settings?section=profiles",
+  ];
+  for (const href of destinations) {
+    const { event, closes } = clickLink({ currentUrl, href });
+    assert.equal(event.defaultPrevented, false, `${href} must navigate`);
+    assert.deepEqual(closes, [false], `${href} must reuse close(false)`);
+  }
+});
+
+test("modified, non-primary, already-prevented, and non-self activations are ignored", () => {
+  const currentUrl = "https://example.test/live/settings?section=profiles#top";
+  const activations = [
+    { metaKey: true },
+    { ctrlKey: true },
+    { shiftKey: true },
+    { altKey: true },
+    { button: 1 },
+    { button: 2 },
+    { defaultPrevented: true },
+    { target: "_blank" },
+  ];
+  for (const activation of activations) {
+    const { event, closes } = clickLink({ currentUrl, ...activation });
+    assert.deepEqual(closes, [], `${JSON.stringify(activation)} must not close the drawer`);
+    if (!activation.defaultPrevented) {
+      assert.equal(event.defaultPrevented, false, `${JSON.stringify(activation)} must keep default behavior`);
+    }
+  }
+});
+
+test("one shared handler wires every drawer link and the settings callback forwards the event", () => {
+  assert.equal(
+    (SOURCE.match(/onClick=\{handleNavLinkClick\}/g) ?? []).length,
+    6,
+    "all main drawer links must share handleNavLinkClick",
+  );
+  assert.match(SOURCE, /onNavigate=\{handleNavLinkClick\}/, "settings subview must reuse the same handler");
+  assert.doesNotMatch(SOURCE, /onClick=\{\(\) => close\(false\)\}/, "no drawer link may bypass the shared handler");
+
+  assert.match(
+    SETTINGS_SOURCE,
+    /onNavigate\?: \(event: MouseEvent<HTMLAnchorElement>\) => void;/,
+    "SettingsLinks must type onNavigate as receiving the link event",
+  );
+  const forwards = [...SETTINGS_SOURCE.matchAll(/\(event\) => onNavigate\?\.\(event\)/g)];
+  assert.equal(forwards.length, 2, "both SettingsLinks rows must forward the click event");
+  const forwarded = [];
+  const settingsClick = new Function("onNavigate", `return (${forwards[0][0]});`)((event) =>
+    forwarded.push(event),
+  );
+  const event = { marker: "settings-link" };
+  settingsClick(event);
+  assert.equal(forwarded[0], event, "settings callback must receive the original link event");
+
+  const desktopClick = new Function("onNavigate", `return (${forwards[0][0]});`)(undefined);
+  assert.doesNotThrow(() => desktopClick(event), "desktop SettingsLinks without onNavigate must stay a no-op");
+});
+
+test("existing dismissal controls keep their close and focus-restoration paths", () => {
+  assert.match(
+    SOURCE,
+    /mobile-nav-scrim[\s\S]*?onClick=\{\(\) => close\(true\)\}/,
+    "scrim must still close and restore opener focus",
+  );
+  assert.match(
+    SOURCE,
+    /mobile-nav-back[\s\S]*?onClick=\{closeSettings\}/,
+    "Settings Back must still return to the main drawer view",
+  );
+  assert.match(handlerText, /event\.key === "Escape"/, "Escape handling must stay in the nav handler");
+  assert.match(handlerText, /closeSettings\(\)/, "Escape in the settings subview must still use closeSettings");
+  assert.match(handlerText, /close\(true\)/, "Escape in the main drawer must still restore opener focus");
 });

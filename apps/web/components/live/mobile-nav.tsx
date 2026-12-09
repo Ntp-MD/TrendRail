@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { type ComponentProps, useEffect, useRef, useState } from "react";
+import { type ComponentProps, type MouseEvent, useEffect, useRef, useState } from "react";
 import { useLang, useT } from "@/components/i18n/language-provider";
 import { resolveSettingsSection } from "@/lib/settings-section";
 import { QueueBadge, useShowMonitor } from "./queue-activity";
@@ -93,6 +93,28 @@ export function MobileNav({
   const closeSettings = () => {
     restoreSettingsFocusRef.current = true;
     setSettingsOpen(false);
+  };
+
+  // Only an exact current destination closes here with opener focus restored
+  // and no navigation; any other plain activation keeps close + navigation.
+  const handleNavLinkClick = (event: MouseEvent<HTMLAnchorElement>) => {
+    if (
+      event.defaultPrevented ||
+      event.button !== 0 ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey ||
+      (event.currentTarget.target && event.currentTarget.target !== "_self")
+    ) {
+      return;
+    }
+    if (event.currentTarget.href === window.location.href) {
+      event.preventDefault();
+      close(true);
+    } else {
+      close(false);
+    }
   };
 
   // Close drawer after navigating; the shell layout survives route changes.
@@ -315,7 +337,7 @@ export function MobileNav({
                 <SettingsLinks
                   activeSection={resolvedSection}
                   lang={lang}
-                  onNavigate={() => close(false)}
+                  onNavigate={handleNavLinkClick}
                 />
               </div>
             ) : (
@@ -326,7 +348,7 @@ export function MobileNav({
                     href={withScope(OVERVIEW.href)}
                     className={path === "/live" ? "active" : undefined}
                     aria-current={path === "/live" ? "page" : undefined}
-                    onClick={() => close(false)}
+                    onClick={handleNavLinkClick}
                   >
                     {t(OVERVIEW.label)}
                   </Link>
@@ -340,7 +362,7 @@ export function MobileNav({
                             href={item.href === MONITOR.href ? item.href : withScope(item.href)}
                             className={active(path, item.href) ? "active" : undefined}
                             aria-current={active(path, item.href) ? "page" : undefined}
-                            onClick={() => close(false)}
+                            onClick={handleNavLinkClick}
                           >
                             {t(item.label)}
                           </Link>
@@ -354,7 +376,7 @@ export function MobileNav({
                             href={item.href}
                             className={collectionCurrent(item.href) ? "active" : undefined}
                             aria-current={collectionCurrent(item.href) ? "page" : undefined}
-                            onClick={() => close(false)}
+                            onClick={handleNavLinkClick}
                           >
                             {t(item.label)}
                             {item === JOBS && <QueueBadge />}
@@ -365,7 +387,7 @@ export function MobileNav({
                         href={ADS.href}
                         className={active(path, ADS.href) ? "active" : undefined}
                         aria-current={active(path, ADS.href) ? "page" : undefined}
-                        onClick={() => close(false)}
+                        onClick={handleNavLinkClick}
                       >
                         {t(ADS.label)}
                       </Link>
@@ -377,7 +399,7 @@ export function MobileNav({
                             href={item.href}
                             className={active(path, item.href) ? "active" : undefined}
                             aria-current={active(path, item.href) ? "page" : undefined}
-                            onClick={() => close(false)}
+                            onClick={handleNavLinkClick}
                           >
                             {t(item.label)}
                           </Link>
@@ -385,7 +407,7 @@ export function MobileNav({
                       </div>
                     </>
                   ) : null}
-                  <Link href="/privacy" onClick={() => close(false)}>
+                  <Link href="/privacy" onClick={handleNavLinkClick}>
                     {lang === "th" ? "ความเป็นส่วนตัว" : "Privacy"}
                   </Link>
                 </div>
