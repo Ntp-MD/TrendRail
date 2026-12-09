@@ -40,6 +40,7 @@ TABLES = (
     "keyword_stats",
     "worker_status",
     "workspaces",
+    "weekly_forecasts",
     "workspace_roles",
     "workspace_members",
     "workspace_invites",
