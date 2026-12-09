@@ -350,3 +350,86 @@ test("dead and duplicate indexes are dropped", () => {
     includes(`drop index if exists public.${name};`);
   }
 });
+
+/* ------------------------------------------------------------------ */
+/* Rail guest quota (`20261209000000_rail_guest_quota.sql`)            */
+/* ------------------------------------------------------------------ */
+
+const GUEST_MIGRATION = "supabase/migrations/20261209000000_rail_guest_quota.sql";
+const guestSql = fs.readFileSync(
+  path.resolve(__dirname, "..", "..", GUEST_MIGRATION),
+  "utf8",
+);
+const guestNormalized = guestSql.replace(/\s+/g, " ").trim();
+
+function guestIncludes(value, label = value) {
+  assert.ok(guestNormalized.includes(value), `guest quota missing: ${label}`);
+}
+
+function guestFunctionBody(name) {
+  const start = guestSql.search(new RegExp(`function public\\.${escapeRegExp(name)}\\(`, "i"));
+  assert.notEqual(start, -1, `missing function public.${name}`);
+  const end = guestSql.indexOf("$$;", start);
+  assert.notEqual(end, -1, `unterminated function public.${name}`);
+  return guestSql.slice(start, end);
+}
+
+test("rail guest quota table is service-role-only with RLS and no client policies", () => {
+  assert.match(path.basename(GUEST_MIGRATION), /^2026\d{10}_rail_guest_quota\.sql$/);
+  guestIncludes("create table if not exists public.rail_guest_quota");
+  guestIncludes("ip_hash text not null");
+  guestIncludes("quota_day date not null");
+  guestIncludes("used_count integer not null default 0 check (used_count >= 0)");
+  guestIncludes("updated_at timestamptz not null default now()");
+  guestIncludes("primary key (ip_hash, quota_day)");
+  guestIncludes("alter table public.rail_guest_quota enable row level security;");
+  guestIncludes(
+    "revoke all on public.rail_guest_quota from public, anon, authenticated;",
+  );
+  guestIncludes(
+    "grant select, insert, update, delete on public.rail_guest_quota to service_role;",
+  );
+  assert.doesNotMatch(guestSql, /create policy/i, "guest quota must expose no client-facing policies");
+  assert.doesNotMatch(
+    guestNormalized,
+    /grant[^;]*\bto\b[^;]*\b(?:public|anon|authenticated)\b/i,
+    "guest quota must never grant client roles access",
+  );
+});
+
+test("rail guest quota RPC is a security-definer atomic reserve guarded by the clamped limit", () => {
+  const body = guestFunctionBody("reserve_rail_guest_quota");
+
+  guestIncludes("create or replace function public.reserve_rail_guest_quota");
+  guestIncludes("p_ip_hash text");
+  guestIncludes("p_day date");
+  guestIncludes("p_limit integer");
+  guestIncludes("returns boolean");
+  assert.match(body, /security definer/i);
+  assert.match(body, /set search_path = public, pg_temp/i);
+  assert.match(
+    body,
+    /least\(greatest\(coalesce\(p_limit, 100\), 1\), 10000\)/,
+    "limit must be clamped to 1..10000",
+  );
+  assert.match(
+    body,
+    /if p_ip_hash is null or btrim\(p_ip_hash\) = '' then\s+raise exception/i,
+    "empty ip hash must raise",
+  );
+  assert.match(
+    body,
+    /if p_day is null then\s+raise exception/i,
+    "null quota day must raise",
+  );
+  guestIncludes(
+    "on conflict (ip_hash, quota_day) do update set used_count = used_count + 1, updated_at = now() where used_count < v_limit returning used_count",
+  );
+  assert.match(body, /return v_used_count is not null/i);
+  guestIncludes(
+    "revoke all on function public.reserve_rail_guest_quota(text, date, integer) from public, anon, authenticated;",
+  );
+  guestIncludes(
+    "grant execute on function public.reserve_rail_guest_quota(text, date, integer) to service_role;",
+  );
+});
