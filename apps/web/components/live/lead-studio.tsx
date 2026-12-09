@@ -380,6 +380,7 @@ export function LeadStudio({
 }: LeadStudioProps) {
   const th = lang === "th";
   const chatRef = useRef<HTMLDivElement>(null);
+  const composerRef = useRef<HTMLTextAreaElement | null>(null);
   const [readiness, setReadiness] = useState<PersonaReadiness>(personaReadiness);
   const [chatQuota, setChatQuota] = useState<ChatQuota | null>(null);
   const [activeMode, setActiveMode] = useState<"onboarding" | "lead">(
@@ -803,6 +804,7 @@ export function LeadStudio({
 
   const receipt = brief?.scanReceipt;
   const prompts = [...QUICK_PROMPTS[lang], ...CHAT_EXAMPLES[lang].map((example) => example.prompt)];
+  const showStarterPrompts = !busy && messages.length === 1 && messages[0]?.id === "raily-welcome";
   const canSubmitSetup = products.trim().length > 0 && audience.trim().length > 0;
   const chatQuotaText = chatQuota
     ? th
@@ -1445,25 +1447,33 @@ export function LeadStudio({
             ) : null}
           </div>
 
-          <div className="lead-prompts">
-            {prompts.map((p) => (
-              <button
-                key={p}
-                type="button"
-                className="chip"
-                disabled={busy}
-                onClick={() => void sendChat(p)}
-              >
-                {p}
-              </button>
-            ))}
-          </div>
+          {showStarterPrompts ? (
+            <div className="lead-prompts">
+              {prompts.map((p) => (
+                <button
+                  key={p}
+                  type="button"
+                  className="chip"
+                  disabled={busy}
+                  onClick={(event) => {
+                    // The chips unmount after this submit; keep keyboard users in the chat.
+                    const fromKeyboard = event.detail === 0;
+                    void sendChat(p);
+                    if (fromKeyboard) composerRef.current?.focus();
+                  }}
+                >
+                  {p}
+                </button>
+              ))}
+            </div>
+          ) : null}
         </div>
         <form className="lead-chat-form" onSubmit={handleFormSubmit}>
           <label htmlFor="lead-chat-input" className="visually-hidden">
             {th ? "พิมพ์ถาม Raily" : "Ask Raily"}
           </label>
           <textarea
+            ref={composerRef}
             id="lead-chat-input"
             name="prompt"
             rows={1}

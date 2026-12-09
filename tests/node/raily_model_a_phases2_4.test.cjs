@@ -673,6 +673,50 @@ test("LeadStudio renders TH/EN onboarding & ready states cleanly with zero inlin
   }
 });
 
+test("LeadStudio shows starter prompts only before a chat starts", () => {
+  const React = require("react");
+  const { renderToStaticMarkup } = require("react-dom/server");
+  const { LeadStudio } = loadTsx(path.join(WEB, "components/live/lead-studio.tsx"));
+  const { MOCK_RAIL_CONVERSATION } = loadTsx(path.join(ROOT, "tests/fixtures/mock-previews.ts"));
+
+  const baseProps = {
+    lang: "en",
+    supportAvailable: false,
+    workspaceName: "ITOPPLUS",
+    profile: {
+      business_name: "ITOPPLUS",
+      products: "SEO & Ads",
+      audience: "Thai SME",
+      goals: "Grow leads",
+    },
+    personaReadiness: "ready",
+    initialBrief: null,
+    initialTodos: [],
+    canWrite: true,
+    chatQuotaLabel: "Chat 3/150",
+    cronQuotaLabel: "Monitor 4/60",
+  };
+  const renderChat = (messages) =>
+    renderToStaticMarkup(
+      React.createElement(LeadStudio, {
+        ...baseProps,
+        initialHistory: { conversationId: "regression", mode: "lead", messages, quickLinks: [] },
+      }),
+    );
+
+  const welcomeHtml = renderChat([]);
+  const threadHtml = renderChat(MOCK_RAIL_CONVERSATION);
+  const starterButton = /<button[^>]*>Summarize competitor moves this week<\/button>/;
+
+  assert.match(welcomeHtml, starterButton);
+  assert.doesNotMatch(threadHtml, starterButton);
+  for (const html of [welcomeHtml, threadHtml]) {
+    assert.match(html, /<textarea\b/);
+    assert.match(html, /type="submit"[^>]*>Send<\/button>/);
+  }
+  assert.ok(threadHtml.includes(MOCK_RAIL_CONVERSATION[1].content));
+});
+
 test("LeadStudio auto-opens the assistant once per day via a dated localStorage marker", () => {
   const React = require("react");
   const { renderToStaticMarkup } = require("react-dom/server");
