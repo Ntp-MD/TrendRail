@@ -179,6 +179,37 @@ function urlIsOnEvidence(url: string, evidenceUrls: readonly string[] | undefine
   return evidenceUrls.some((evidence) => trimOneTrailingSlash(evidence) === normalized);
 }
 
+function extractUrlsFromText(text: string): string[] {
+  const urls: string[] = [];
+  for (const match of text.matchAll(/https?:\/\/[^\s"'<>]+/gi)) {
+    const url = match[0].replace(/[\.,;:!?]+$/, "");
+    if (url) urls.push(url);
+  }
+  return urls;
+}
+
+function extractCurrencyAmounts(text: string): number[] {
+  const amounts: number[] = [];
+  for (const match of text.matchAll(/(?:฿|\$|THB)\s*(\d[\d,]*(?:\.\d+)?)/gi)) {
+    const amount = Number((match[1] ?? "").replace(/,/g, ""));
+    if (Number.isFinite(amount)) amounts.push(amount);
+  }
+  for (const match of text.matchAll(/(\d[\d,]*(?:\.\d+)?)\s*(?:บาท|THB)/gi)) {
+    const amount = Number((match[1] ?? "").replace(/,/g, ""));
+    if (Number.isFinite(amount)) amounts.push(amount);
+  }
+  return amounts;
+}
+
+function normalizedUrlSet(urls: Iterable<string>): Set<string> {
+  const set = new Set<string>();
+  for (const url of urls) {
+    const trimmed = typeof url === "string" ? url.trim() : "";
+    if (trimmed) set.add(trimOneTrailingSlash(trimmed));
+  }
+  return set;
+}
+
 function makeFailureRun(
   def: Pick<PlatformToolDefinition, "name" | "titleTh" | "titleEn">,
   summaryTh: string,
@@ -632,6 +663,19 @@ registerPlatformTool({
       }
     }
 
+    const modelHighlights = [...parsedHighlights];
+    const modelHighlightSet = new Set<BriefNewsHighlight>(modelHighlights);
+    const groundingActive = ctx.turnEvidenceUrls !== undefined;
+    let groundedRecentItems: Awaited<ReturnType<typeof queryItems>> | undefined;
+    if (groundingActive) {
+      groundedRecentItems = await queryItems({
+        workspaceId: ctx.workspaceId,
+        pageSize: 6,
+        sort: "created_at",
+        dir: "desc",
+      }).catch(() => ({ items: [], total: 0, page: 1, pages: 1 }));
+    }
+
     if (parsedHighlights.length === 0 && args.collectFresh) {
       const profile = await getBusinessProfile().catch(() => null);
       const topics = Array.isArray(args.topics)
@@ -672,12 +716,14 @@ registerPlatformTool({
     }
 
     if (parsedHighlights.length === 0) {
-      const recent = await queryItems({
-        workspaceId: ctx.workspaceId,
-        pageSize: 4,
-        sort: "created_at",
-        dir: "desc",
-      }).catch(() => ({ items: [], total: 0, page: 1, pages: 1 }));
+      const recent =
+        groundedRecentItems ??
+        (await queryItems({
+          workspaceId: ctx.workspaceId,
+          pageSize: 4,
+          sort: "created_at",
+          dir: "desc",
+        }).catch(() => ({ items: [], total: 0, page: 1, pages: 1 })));
       for (let i = 0; i < recent.items.length; i += 1) {
         const item = recent.items[i]!;
         const url = (item.url || item.canonical_url || "").trim();
@@ -717,6 +763,66 @@ registerPlatformTool({
         rationale: summary.slice(0, 180),
         horizon: "now",
       });
+    }
+
+    if (groundingActive) {
+      const workspaceItems = groundedRecentItems?.items ?? [];
+      const workspaceUrls: string[] = [];
+      const workspaceAmounts = new Set<number>();
+      for (const item of workspaceItems) {
+        for (const candidate of [item.url, item.canonical_url]) {
+          const trimmed = typeof candidate === "string" ? candidate.trim() : "";
+          if (trimmed && isSafeQuickLinkUrl(trimmed)) workspaceUrls.push(trimmed);
+        }
+        for (const text of [item.title, item.body]) {
+          if (typeof text !== "string" || !text) continue;
+          for (const amount of extractCurrencyAmounts(text)) workspaceAmounts.add(amount);
+        }
+      }
+      const evidenceUrlSet = normalizedUrlSet(ctx.turnEvidenceUrls ?? []);
+      const workspaceUrlSet = normalizedUrlSet(workspaceUrls);
+      const fallbackHighlights = parsedHighlights.filter((h) => !modelHighlightSet.has(h));
+      const fallbackUrlSet = normalizedUrlSet(fallbackHighlights.map((h) => h.url));
+      const allowedHighlightUrls = new Set([...evidenceUrlSet, ...workspaceUrlSet]);
+      const allowedRawUrls = new Set([...allowedHighlightUrls, ...fallbackUrlSet]);
+      const allowedAmounts = new Set<number>([
+        ...(ctx.turnEvidenceNumbers ?? []),
+        ...workspaceAmounts,
+      ]);
+
+      const offending: string[] = [];
+      const addOffending = (value: string) => {
+        if (value && !offending.includes(value)) offending.push(value);
+      };
+      for (const highlight of modelHighlights) {
+        if (!allowedHighlightUrls.has(trimOneTrailingSlash(highlight.url.trim()))) {
+          addOffending(highlight.url);
+        }
+      }
+      const modelTexts: string[] = [
+        headline,
+        summary,
+        ...suggestions.flatMap((s) => [s.title, s.rationale]),
+        ...modelHighlights.flatMap((h) => [h.title, h.summary]),
+      ];
+      for (const text of modelTexts) {
+        for (const url of extractUrlsFromText(text)) {
+          if (!allowedRawUrls.has(trimOneTrailingSlash(url))) addOffending(url);
+        }
+      }
+      for (const text of modelTexts) {
+        for (const amount of extractCurrencyAmounts(text)) {
+          if (!allowedAmounts.has(amount)) addOffending(String(amount));
+        }
+      }
+      if (offending.length > 0) {
+        const offenders = offending.slice(0, 3).join(", ");
+        return makeFailureRun(
+          this,
+          `grounding_mismatch: ข้อมูลใน Live Brief ไม่ตรงกับหลักฐานของรอบนี้หรือพื้นที่ทำงาน (${offenders}) จึงไม่ได้เผยแพร่`,
+          `grounding_mismatch: Live Brief content is not grounded in this turn's evidence or workspace data (${offenders}), so nothing was published.`,
+        );
+      }
     }
 
     const leadSource = parsedHighlights[0];

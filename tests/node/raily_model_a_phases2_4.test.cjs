@@ -2255,3 +2255,258 @@ test("turn-evidence origin enforcement gates check_competitor_price and filters 
   assert.match(allOffEvidence.run.summaryEn, /did not come from your message/);
   assert.equal(savedCompetitors.length, 2);
 });
+
+function makePublishBriefHarness({ workspaceItems = [] } = {}) {
+  const upserts = [];
+  const queryCalls = [];
+  const chat = loadTsx(path.join(WEB, "lib/rail/platform-tools.ts"), {
+    "@/lib/rail/url-safety": {
+      assertPublicHttpUrl: async (raw) => ({ ok: true, url: raw }),
+      isPrivateOrReservedIp: () => false,
+    },
+    "@/lib/data/items-query": {
+      queryItems: async (input) => {
+        queryCalls.push(input);
+        return { items: workspaceItems, total: workspaceItems.length, page: 1, pages: 1 };
+      },
+    },
+    "@/lib/lead/store": {
+      upsertBriefSnapshot: async (snapshot, workspaceId) => {
+        upserts.push({ snapshot, workspaceId });
+        return "brief-1";
+      },
+      createWorkspaceTodo: async () => null,
+    },
+    "@/lib/ai/store": {
+      getBusinessProfile: async () => null,
+    },
+    "@/lib/lead/monitor": {
+      collectPublicSignalsForPersona: async () => ({ signals: [], errors: [] }),
+    },
+    "@/lib/data/competitor-url-pilot": {
+      saveCompetitorUrlTarget: async () => { throw new Error("must not save"); },
+      checkCompetitorUrl: async () => { throw new Error("must not check"); },
+      readCompetitorUrlTargets: async () => [],
+      setCompetitorUrlDailyCheck: async () => null,
+    },
+    "@/lib/data/competitors": {
+      addCompetitor: async () => { throw new Error("must not add"); },
+      listCompetitors: async () => [],
+    },
+  });
+  return { chat, upserts, queryCalls };
+}
+
+function publishArgs(overrides = {}) {
+  return {
+    headline: "Rival drops starter price",
+    summary: "Rival now charges ฿1,299 for the starter plan.",
+    signalKind: "competitor",
+    newsHighlights: [
+      {
+        title: "Rival pricing page",
+        summary: "Starter plan pricing is live",
+        url: "https://evidence.example/pricing",
+        sourceLabel: "Web",
+        category: "competitor",
+      },
+    ],
+    suggestions: [
+      { title: "Check our starter price", rationale: "Rival moved first", horizon: "now" },
+    ],
+    ...overrides,
+  };
+}
+
+function publishCtx(overrides = {}) {
+  return {
+    workspaceId: "ws-1",
+    ownerId: "o-1",
+    accountId: "a-1",
+    role: "owner",
+    lang: "en",
+    turnEvidenceUrls: ["https://evidence.example/pricing/"],
+    turnEvidenceNumbers: [1299],
+    ...overrides,
+  };
+}
+
+test("publish_dashboard_brief publishes a grounded highlight URL and evidenced currency amount", async () => {
+  const { chat, upserts, queryCalls } = makePublishBriefHarness();
+  const out = await chat.executePlatformTool("publish_dashboard_brief", publishArgs(), publishCtx());
+  assert.equal(out.run.ok, true);
+  assert.equal(out.run.dashboardEffect, "brief_updated");
+  assert.equal(upserts.length, 1);
+  assert.equal(upserts[0].workspaceId, "ws-1");
+  assert.equal(upserts[0].snapshot.newsHighlights[0].url, "https://evidence.example/pricing");
+  assert.equal(out.llmPayload.ok, true);
+  assert.equal(out.llmPayload.briefId, "brief-1");
+  assert.equal(out.llmPayload.highlightsCount, 1);
+  assert.equal(queryCalls.length, 1);
+  assert.equal(queryCalls[0].pageSize, 6);
+  assert.equal(queryCalls[0].workspaceId, "ws-1");
+});
+
+test("publish_dashboard_brief refuses an ungrounded model highlight URL without upserting", async () => {
+  const { chat, upserts, queryCalls } = makePublishBriefHarness();
+  const out = await chat.executePlatformTool(
+    "publish_dashboard_brief",
+    publishArgs({
+      summary: "Rival updated its starter plan.",
+      newsHighlights: [
+        {
+          title: "Rival pricing page",
+          summary: "Starter plan pricing is live",
+          url: "https://off.example/pricing",
+          sourceLabel: "Web",
+          category: "competitor",
+        },
+      ],
+    }),
+    publishCtx(),
+  );
+  assert.equal(out.run.ok, false);
+  assert.equal(out.run.dashboardEffect, "none");
+  assert.match(out.run.summaryEn, /grounding_mismatch/);
+  assert.match(out.run.summaryTh, /grounding_mismatch/);
+  assert.match(out.run.summaryEn, /https:\/\/off\.example\/pricing/);
+  assert.match(out.run.summaryTh, /https:\/\/off\.example\/pricing/);
+  assert.match(out.llmPayload.error, /grounding_mismatch/);
+  assert.equal(upserts.length, 0);
+  assert.equal(queryCalls.length, 1);
+});
+
+test("publish_dashboard_brief refuses an ungrounded currency amount in the summary without upserting", async () => {
+  const { chat, upserts } = makePublishBriefHarness();
+  const out = await chat.executePlatformTool(
+    "publish_dashboard_brief",
+    publishArgs({ summary: "Rival now charges ฿2,999 for the starter plan." }),
+    publishCtx(),
+  );
+  assert.equal(out.run.ok, false);
+  assert.match(out.run.summaryEn, /grounding_mismatch/);
+  assert.match(out.run.summaryTh, /grounding_mismatch/);
+  assert.match(out.run.summaryEn, /2999/);
+  assert.match(out.run.summaryTh, /2999/);
+  assert.equal(upserts.length, 0);
+});
+
+test("publish_dashboard_brief refuses a raw URL in model text that is not grounded", async () => {
+  const { chat, upserts } = makePublishBriefHarness();
+  const out = await chat.executePlatformTool(
+    "publish_dashboard_brief",
+    publishArgs({ summary: "See https://off.example/details for the announcement." }),
+    publishCtx(),
+  );
+  assert.equal(out.run.ok, false);
+  assert.match(out.run.summaryEn, /grounding_mismatch/);
+  assert.match(out.run.summaryEn, /https:\/\/off\.example\/details/);
+  assert.equal(upserts.length, 0);
+});
+
+test("publish_dashboard_brief passes unmarked derived numbers such as percentages", async () => {
+  const { chat, upserts } = makePublishBriefHarness();
+  const out = await chat.executePlatformTool(
+    "publish_dashboard_brief",
+    publishArgs({
+      summary: "Demand rose 25% with 3 new listings in 2026.",
+      suggestions: [{ title: "Watch demand", rationale: "Up 25% week over week", horizon: "watch" }],
+    }),
+    publishCtx(),
+  );
+  assert.equal(out.run.ok, true);
+  assert.equal(upserts.length, 1);
+});
+
+test("publish_dashboard_brief without evidence fields still publishes ungrounded content (back-compat)", async () => {
+  const { chat, upserts, queryCalls } = makePublishBriefHarness();
+  const ctx = { workspaceId: "ws-1", ownerId: "o-1", accountId: "a-1", role: "owner", lang: "en" };
+  const out = await chat.executePlatformTool(
+    "publish_dashboard_brief",
+    publishArgs({
+      summary: "Rival now charges ฿9,999 for the starter plan.",
+      newsHighlights: [
+        {
+          title: "Rival pricing page",
+          summary: "Starter plan pricing is live",
+          url: "https://off.example/pricing",
+          sourceLabel: "Web",
+          category: "competitor",
+        },
+      ],
+    }),
+    ctx,
+  );
+  assert.equal(out.run.ok, true);
+  assert.equal(upserts.length, 1);
+  assert.equal(queryCalls.length, 0);
+});
+
+test("publish_dashboard_brief accepts highlight URLs and amounts grounded in recent workspace items", async () => {
+  const workspaceItems = [
+    {
+      id: "w-1",
+      title: "Starter plan ฿1,499",
+      body: "The starter plan costs 1,499 บาท today.",
+      url: "https://workspace.example/plan",
+      canonical_url: "https://workspace.example/plan",
+      source: "gnews",
+      keyword: "coffee",
+      published: "2026-12-03",
+      created_at: "2026-12-03",
+    },
+  ];
+  const { chat, upserts, queryCalls } = makePublishBriefHarness({ workspaceItems });
+  const out = await chat.executePlatformTool(
+    "publish_dashboard_brief",
+    publishArgs({
+      summary: "Rival now charges ฿1,499 for the starter plan.",
+      newsHighlights: [
+        {
+          title: "Rival pricing page",
+          summary: "Starter plan pricing is live",
+          url: "https://workspace.example/plan",
+          sourceLabel: "Web",
+          category: "competitor",
+        },
+      ],
+    }),
+    publishCtx({ turnEvidenceUrls: [], turnEvidenceNumbers: [] }),
+  );
+  assert.equal(out.run.ok, true);
+  assert.equal(upserts.length, 1);
+  assert.equal(queryCalls.length, 1);
+  assert.equal(queryCalls[0].pageSize, 6);
+});
+
+test("publish_dashboard_brief reuses the single grounding query for the empty-highlights workspace fill", async () => {
+  const workspaceItems = [
+    {
+      id: "w-1",
+      title: "Starter plan ฿1,499",
+      body: "The starter plan costs 1,499 บาท today.",
+      url: "https://workspace.example/plan",
+      canonical_url: "https://workspace.example/plan",
+      source: "gnews",
+      keyword: "coffee",
+      published: "2026-12-03",
+      created_at: "2026-12-03",
+    },
+  ];
+  const { chat, upserts, queryCalls } = makePublishBriefHarness({ workspaceItems });
+  const out = await chat.executePlatformTool(
+    "publish_dashboard_brief",
+    publishArgs({
+      headline: "Workspace price watch",
+      summary: "Latest saved market item is highlighted below.",
+      newsHighlights: [],
+    }),
+    publishCtx({ turnEvidenceUrls: [], turnEvidenceNumbers: [] }),
+  );
+  assert.equal(out.run.ok, true);
+  assert.equal(queryCalls.length, 1);
+  assert.equal(queryCalls[0].pageSize, 6);
+  assert.equal(upserts.length, 1);
+  assert.equal(upserts[0].snapshot.newsHighlights.length, 1);
+  assert.equal(upserts[0].snapshot.newsHighlights[0].url, "https://workspace.example/plan");
+});
