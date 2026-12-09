@@ -26,6 +26,7 @@ import {
   buildEscalationReply,
   buildHandoffPayload,
   buildThreeLineSummary,
+  pureGreetingReply,
 } from "@/lib/rail/escalation";
 import { guestQuotaDay, hashGuestIp, reserveGuestQuota } from "@/lib/rail/guest-quota";
 import type { readJarvisBrain } from "@/lib/rail/jarvis-brain";
@@ -194,43 +195,6 @@ function looksLikeWriting(message: string): boolean {
   return /caption|copy|post|draft|slogan|ad text|write|shorter|shorten|translate|แคปชัน|คำโฆษณา|เขียน|ร่าง|โพสต์|สโลแกน|ข้อความ|ย่อ|แปล/i.test(
     message,
   );
-}
-
-/**
- * Standalone salutations only. Both patterns are anchored to the whole
- * normalized message, so a greeting attached to a request, command, approval,
- * or pending-question continuation keeps the normal route. A pure greeting is
- * answered locally, in the greeting's own language, with no generation,
- * workspace tools, or quota spend.
- */
-const ENGLISH_GREETING_RE =
-  /^(?:hi+|hey+|hello+|hiya|howdy|yo|good morning|good afternoon|good evening|good day|greetings)(?:\s+there)?(?:\s+raily)?$/i;
-const THAI_GREETING_RE =
-  /^(?:สวัสดี(?:ตอนเช้า|ตอนบ่าย|ตอนเย็น|ตอนค่ำ)?|หวัดดี|ทักทาย|ไฮ+|เฮลโหล+|ฮัลโหล+|เฮ้)(?:\s*(?:นะคะ|นะครับ|ค่ะ|คะ|ครับ|คร้าบ|คับ|จ๊ะ|จ้า|ค่า))?$/u;
-const THAI_TRANSLITERATED_GREETING_RE =
-  /^(?:sawadee|sawasdee|sawatdee|swasdee)(?:\s+(?:krap|ka|krub|kub|ja))?$/i;
-
-function pureGreetingReply(message: string): string | null {
-  const normalized = message
-    .normalize("NFC")
-    .trim()
-    .replace(/า{2,}/gu, "า")
-    .replace(/\s+/g, " ")
-    .replace(/^[\s\p{P}]+|[\s\p{P}]+$/gu, "")
-    .toLowerCase();
-  if (THAI_GREETING_RE.test(normalized) || THAI_TRANSLITERATED_GREETING_RE.test(normalized)) {
-    return "สวัสดีค่ะ วันนี้อยากคุยเรื่องอะไรดีคะ?";
-  }
-  if (ENGLISH_GREETING_RE.test(normalized)) {
-    if (normalized.startsWith("good morning"))
-      return "Good morning! What would you like to talk about?";
-    if (normalized.startsWith("good afternoon"))
-      return "Good afternoon! What would you like to talk about?";
-    if (normalized.startsWith("good evening"))
-      return "Good evening! What would you like to talk about?";
-    return "Hi there! What would you like to talk about?";
-  }
-  return null;
 }
 
 function privateBoundaryDestination(message: string): {
@@ -424,8 +388,7 @@ export function createSupportChatHandler(
     readFacts: readWorkspaceFacts,
     loadContextSnapshot: (input) =>
       import("@/lib/rail/context-snapshot").then((mod) => mod.readRailWorkspaceSnapshot(input)),
-    loadBrain: () =>
-      import("@/lib/rail/jarvis-brain").then((mod) => mod.readJarvisBrain()),
+    loadBrain: () => import("@/lib/rail/jarvis-brain").then((mod) => mod.readJarvisBrain()),
     executeTool: (name, args, ctx, customRegistry) =>
       import("@/lib/rail/platform-tools").then((mod) =>
         mod.executePlatformTool(name, args, ctx, customRegistry),
@@ -688,11 +651,15 @@ export function createSupportChatHandler(
           }
 
           if (checked.openChat) {
-            // Pure salutation: safety and escalation above already ran. Approvals
-            // and pending public-search phrases are continuations of an earlier
-            // turn, so they never take this local path. No quota is reserved.
+            // Pure salutation: safety and escalation above already ran. Mixed
+            // safety verdicts keep the guarded path below (their safePrompt can
+            // be only a greeting). Approvals and pending public-search phrases
+            // are continuations of an earlier turn, so they never take this
+            // local path. No quota is reserved.
             const greetingReply =
-              !checked.webDecision && !publicPhrase ? pureGreetingReply(activeMessage) : null;
+              safety.kind === "allow" && !checked.webDecision && !publicPhrase
+                ? pureGreetingReply(activeMessage)
+                : null;
             if (greetingReply) {
               send({ type: "delta", text: `${mixedPrefix}${greetingReply}` });
               send({ type: "done" });

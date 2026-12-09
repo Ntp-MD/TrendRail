@@ -28,6 +28,44 @@ const MILD_FRUSTRATION_RE =
 const LOOP_PHRASE_RE =
   /\b(already told you|i just said|same answer|repeating yourself|asked three times|asked twice|still not fixed|stuck in a loop)\b|บอกไปแล้ว|ถามซ้ำ|ตอบเหมือนเดิม|วนซ้ำ|พูดไปหลายรอบ/i;
 
+/**
+ * Standalone salutations only. Both patterns are anchored to the whole
+ * normalized message, so a greeting attached to a request, command, approval,
+ * or pending-question continuation does not match. This is the single shared
+ * matcher/reply used by both chat handlers: a pure greeting is answered
+ * locally, in the greeting's own language, with no generation, workspace
+ * tools, or quota spend.
+ */
+const ENGLISH_GREETING_RE =
+  /^(?:hi+|hey+|hello+|hiya|howdy|yo|good morning|good afternoon|good evening|good day|greetings)(?:\s+there)?(?:\s+raily)?$/i;
+const THAI_GREETING_RE =
+  /^(?:สวัสดี(?:ตอนเช้า|ตอนบ่าย|ตอนเย็น|ตอนค่ำ)?|หวัดดี|ทักทาย|ไฮ+|เฮลโหล+|ฮัลโหล+|เฮ้)(?:\s*(?:นะคะ|นะครับ|ค่ะ|คะ|ครับ|คร้าบ|คับ|จ๊ะ|จ้า|ค่า))?$/u;
+const THAI_TRANSLITERATED_GREETING_RE =
+  /^(?:sawadee|sawasdee|sawatdee|swasdee)(?:\s+(?:krap|ka|krub|kub|ja))?$/i;
+
+export function pureGreetingReply(message: string): string | null {
+  const normalized = message
+    .normalize("NFC")
+    .trim()
+    .replace(/า{2,}/gu, "า")
+    .replace(/\s+/g, " ")
+    .replace(/^[\s\p{P}]+|[\s\p{P}]+$/gu, "")
+    .toLowerCase();
+  if (THAI_GREETING_RE.test(normalized) || THAI_TRANSLITERATED_GREETING_RE.test(normalized)) {
+    return "สวัสดีค่ะ วันนี้อยากคุยเรื่องอะไรดีคะ?";
+  }
+  if (ENGLISH_GREETING_RE.test(normalized)) {
+    if (normalized.startsWith("good morning"))
+      return "Good morning! What would you like to talk about?";
+    if (normalized.startsWith("good afternoon"))
+      return "Good afternoon! What would you like to talk about?";
+    if (normalized.startsWith("good evening"))
+      return "Good evening! What would you like to talk about?";
+    return "Hi there! What would you like to talk about?";
+  }
+  return null;
+}
+
 function tokenizeForSimilarity(text: string): Set<string> {
   const normalized = text
     .toLowerCase()
@@ -103,7 +141,12 @@ export function analyzeEscalation(
       frustrationScore,
     };
   }
-  if (repeatedCount >= 2 || (LOOP_PHRASE_RE.test(message) && history.length >= 2)) {
+  // Recognized pure salutations repeated across turns are not a loop; every
+  // other repeated message (and loop phrasing) keeps escalating above.
+  if (
+    !pureGreetingReply(message) &&
+    (repeatedCount >= 2 || (LOOP_PHRASE_RE.test(message) && history.length >= 2))
+  ) {
     return {
       shouldEscalate: true,
       reason: "repetitive_loop",
@@ -149,9 +192,7 @@ export function buildThreeLineSummary(input: {
   lang: "th" | "en";
 }): [string, string, string] {
   const line1 = cleanLine(
-    input.lang === "th"
-      ? `1) ประเด็นล่าสุด: ${input.message}`
-      : `1) User inquiry: ${input.message}`,
+    input.lang === "th" ? `1) ประเด็นล่าสุด: ${input.message}` : `1) User inquiry: ${input.message}`,
   );
 
   const userTurns = input.history.filter((turn) => turn.role === "user").length + 1;
