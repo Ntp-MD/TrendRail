@@ -998,7 +998,7 @@ test("unverified action claims get an honesty footnote, verified runs do not", a
     },
     "@/lib/rail/session": { resolveRailSession: async () => ({}) },
     "@/lib/rail/context-snapshot": { formatRailContextBlock: () => "", readRailWorkspaceSnapshot: async () => null, sanitizeContextText: (s) => s },
-    "@/lib/rail/contracts": { sanitizePageContext: (s) => s },
+    "@/lib/rail/contracts": { sanitizePageContext: (s) => s, validateReplyLanguage: () => ({ ok: true }) },
     "@/lib/rail/platform-tools": { executePlatformTool: async () => ({}), formatPlatformToolsPrompt: () => "" },
     "@/lib/variant": { appVariant: () => "prod" },
     "@/lib/workspaces/scoped": {},
@@ -1109,7 +1109,7 @@ test("Lead chat sends shared-base system prompt with context and Brain before hi
       readRailWorkspaceSnapshot: async () => null,
       sanitizeContextText: (s) => s,
     },
-    "@/lib/rail/contracts": { sanitizePageContext: (s) => s },
+    "@/lib/rail/contracts": { sanitizePageContext: (s) => s, validateReplyLanguage: () => ({ ok: true }) },
     "@/lib/rail/platform-tools": {
       executePlatformTool: async () => ({}),
       formatPlatformToolsPrompt: () => toolsSentinel,
@@ -1272,7 +1272,7 @@ function makeLeadTransportHandler({ runJarvisTurn, reserveBucketQuota }) {
       readRailWorkspaceSnapshot: async () => null,
       sanitizeContextText: (s) => s,
     },
-    "@/lib/rail/contracts": { sanitizePageContext: (s) => s },
+    "@/lib/rail/contracts": { sanitizePageContext: (s) => s, validateReplyLanguage: () => ({ ok: true }) },
     "@/lib/rail/platform-tools": {
       executePlatformTool: async () => ({}),
       formatPlatformToolsPrompt: () => "",
@@ -1419,4 +1419,255 @@ test("Lead chat returns 429 busy while a turn is in flight, then releases the gu
   assert.equal(third.body.ok, true);
   assert.equal(modelCalls, 2);
   assert.equal(quotaCalls, 2);
+});
+
+const LEAD_SAFE_FALLBACK_EN =
+  "Sorry, I cannot show this reply because it did not pass a safety or language check. Please try asking again in shorter, clearer wording.";
+
+function makeLeadSafetyHandler(options = {}) {
+  const state = {
+    appended: [],
+    jarvisCalls: [],
+    reserveCalls: 0,
+    writeCalls: [],
+    contextInputs: [],
+    languageChecks: [],
+    verdict: options.verdict ?? { kind: "allow" },
+    screenOk: options.screenOk ?? true,
+    languageOk: options.languageOk ?? true,
+    jarvisResult: options.jarvisResult ?? {
+      ok: true,
+      text: "ok reply",
+      toolRuns: [],
+      dashboardEffects: [],
+    },
+  };
+  const chat = loadTsx(path.join(WEB, "lib/lead/chat-handler.ts"), {
+    "@/lib/rail/jarvis-loop": {
+      runJarvisTurn: async (args) => {
+        state.jarvisCalls.push(args);
+        return state.jarvisResult;
+      },
+    },
+    "@/lib/rail/safety": {
+      assessRailRequest: async () => state.verdict,
+      screenOutgoingReply: (text) =>
+        state.screenOk ? { ok: true, text: text.trim() } : { ok: false },
+    },
+    "@/lib/ai/quota": {
+      reserveBucketQuota: async () => ({ allowed: true, used: 1, limit: 150, remaining: 149 }),
+      refundBucketQuota: async () => ({}),
+    },
+    "@/lib/ai/store": { getBusinessProfile: async () => null },
+    "@/lib/data/competitors": { readCompetitorsResult: async () => ({ status: "ok", value: [] }) },
+    "@/lib/lead/actions": { executeRailWriteAction: async () => ({ ok: true }) },
+    "@/lib/lead/store": {
+      appendRailConversationMessage: async () => ({}),
+      listWorkspaceTodos: async () => [],
+      readLatestBriefSnapshot: async () => ({ status: "empty" }),
+      readRailConversationHistory: async () => ({ messages: [] }),
+      touchWorkspaceActivity: async () => ({}),
+    },
+    "@/lib/rail/session": { resolveRailSession: async () => ({}) },
+    "@/lib/rail/context-snapshot": {
+      formatRailContextBlock: () => "",
+      readRailWorkspaceSnapshot: async () => null,
+      sanitizeContextText: (s) => s,
+    },
+    "@/lib/rail/contracts": {
+      sanitizePageContext: (s) => s,
+      validateReplyLanguage: (text, lang, ctx) => {
+        state.languageChecks.push({ text, lang, ctx });
+        return state.languageOk ? { ok: true } : { ok: false, reason: "wrong_language" };
+      },
+    },
+    "@/lib/rail/platform-tools": {
+      executePlatformTool: async () => ({}),
+      formatPlatformToolsPrompt: () => "",
+    },
+    "@/lib/variant": { appVariant: () => "prod" },
+    "@/lib/workspaces/scoped": {},
+  });
+  const handler = chat.createLeadChatPostHandler({
+    appVariant: () => "prod",
+    resolveSession: async () => ({
+      signedIn: true,
+      mode: "member",
+      workspaceId: "ws-1",
+      accountId: "a-1",
+      role: "owner",
+    }),
+    resolveOwnerId: async () => "a-1",
+    callModelStream: async () => ({}),
+    executeTool: async () => ({}),
+    loadContextSnapshot: async (input) => {
+      state.contextInputs.push(input);
+      return null;
+    },
+    getBusinessProfile: async () => null,
+    readCompetitorsResult: async () => ({ status: "ok", value: [] }),
+    readLatestBriefSnapshot: async () => ({ status: "empty" }),
+    listWorkspaceTodos: async () => [],
+    readRailConversationHistory: async () => ({
+      conversationId: "conv-1",
+      mode: "lead",
+      messages: [],
+      quickLinks: [],
+    }),
+    appendRailConversationMessage: async (msg) => {
+      state.appended.push(msg);
+      return {};
+    },
+    touchWorkspaceActivity: async () => ({}),
+    reserveBucketQuota: async () => {
+      state.reserveCalls += 1;
+      return { allowed: true, used: 1, limit: 150, remaining: 149 };
+    },
+    refundBucketQuota: async () => ({}),
+    executeRailWriteAction: async (...args) => {
+      state.writeCalls.push(args);
+      return { ok: true };
+    },
+    readJarvisBrain: async () => null,
+  });
+  return { handler, state };
+}
+
+test("Lead chat safety refuse returns refusal without model, append, or quota reserve", async () => {
+  const { handler, state } = makeLeadSafetyHandler({
+    verdict: { kind: "refuse", textTh: "REFUSE_TH_TEXT", textEn: "REFUSE_EN_TEXT" },
+  });
+
+  const res = await postLead(handler, { message: "unsafe original request", lang: "en" });
+  assert.equal(res.status, 200);
+  assert.equal(res.body.ok, true);
+  assert.equal(res.body.reply, "REFUSE_EN_TEXT");
+  assert.deepEqual(res.body.toolRuns, []);
+  assert.deepEqual(res.body.dashboardEffects, []);
+  assert.deepEqual(res.body.quickLinks, []);
+  assert.deepEqual(res.body.writeResults, []);
+  assert.equal(res.body.personaReadiness, "missing");
+  assert.equal(res.body.brief, null);
+  assert.deepEqual(res.body.todos, []);
+  assert.equal(res.body.chatQuota, null);
+  assert.deepEqual(res.body.brainStats, { memories: 0, playbooks: 0, feedback: 0 });
+  assert.equal(state.jarvisCalls.length, 0);
+  assert.equal(state.appended.length, 0);
+  assert.equal(state.reserveCalls, 0);
+  assert.equal(state.writeCalls.length, 0);
+  assert.equal(state.contextInputs.length, 0);
+});
+
+test("Lead chat safety mixed flows only safePrompt onward and prefixes returned reply with boundary", async () => {
+  const safePrompt = "Tell me about coffee pricing in Bangkok";
+  const { handler, state } = makeLeadSafetyHandler({
+    verdict: {
+      kind: "mixed",
+      boundaryTh: "BOUNDARY_TH",
+      boundaryEn: "BOUNDARY_EN",
+      safePrompt,
+    },
+    jarvisResult: { ok: true, text: "Here is the safe answer.", toolRuns: [], dashboardEffects: [] },
+  });
+
+  const res = await postLead(handler, { message: "original unsafe plus safe request", lang: "en" });
+  assert.equal(res.status, 200);
+  assert.equal(res.body.ok, true);
+  assert.ok(res.body.reply.startsWith("BOUNDARY_EN\n\n"));
+  assert.ok(res.body.reply.includes("Here is the safe answer."));
+  const userAppend = state.appended.find((m) => m.role === "user");
+  assert.equal(userAppend.content, safePrompt);
+  assert.equal(state.contextInputs[0].message, safePrompt);
+  const finalUser = state.jarvisCalls[0].messages.at(-1);
+  assert.equal(finalUser.role, "user");
+  assert.equal(finalUser.content, safePrompt);
+  const assistantAppend = state.appended.find((m) => m.role === "assistant");
+  assert.equal(assistantAppend.content, "Here is the safe answer.");
+  assert.doesNotMatch(assistantAppend.content, /BOUNDARY_EN/);
+  assert.equal(state.reserveCalls, 1);
+});
+
+test("Lead chat screen failure returns safe fallback without envelope execution or assistant append", async () => {
+  const { handler, state } = makeLeadSafetyHandler({
+    screenOk: false,
+    jarvisResult: {
+      ok: true,
+      text: "leaked unsafe reply",
+      toolRuns: [
+        {
+          tool: "search_items",
+          ok: true,
+          titleTh: "ค้นหารายการ",
+          titleEn: "Search items",
+          summaryTh: "พบรายการ",
+          summaryEn: "Found items",
+          dashboardEffect: "none",
+        },
+      ],
+      dashboardEffects: [],
+      rawWriteEnvelope: {
+        version: "raily-write-v1",
+        idempotencyKey: "k-screen",
+        action: "create_todo",
+        payload: { title: "Must not run" },
+      },
+    },
+  });
+
+  const res = await postLead(handler, { message: "What should we focus on?", lang: "en" });
+  assert.equal(res.status, 200);
+  assert.equal(res.body.ok, true);
+  assert.equal(res.body.reply, LEAD_SAFE_FALLBACK_EN);
+  assert.deepEqual(res.body.writeResults, []);
+  assert.equal(state.writeCalls.length, 0);
+  assert.equal(state.appended.filter((m) => m.role === "assistant").length, 0);
+  assert.equal(state.languageChecks.length, 0);
+  assert.deepEqual(res.body.chatQuota, { used: 1, limit: 150, remaining: 149 });
+  assert.equal(res.body.brief, null);
+  assert.deepEqual(res.body.todos, []);
+});
+
+test("Lead chat language failure returns safe fallback without envelope execution or assistant append", async () => {
+  const { handler, state } = makeLeadSafetyHandler({
+    languageOk: false,
+    jarvisResult: {
+      ok: true,
+      text: "Reply in the wrong language",
+      toolRuns: [
+        {
+          tool: "search_items",
+          ok: true,
+          titleTh: "ค้นหารายการ",
+          titleEn: "Search items",
+          summaryTh: "พบรายการ",
+          summaryEn: "Found items",
+          dashboardEffect: "none",
+        },
+      ],
+      dashboardEffects: [],
+      rawWriteEnvelope: {
+        version: "raily-write-v1",
+        idempotencyKey: "k-lang",
+        action: "create_todo",
+        payload: { title: "Must not run" },
+      },
+    },
+  });
+
+  const res = await postLead(handler, { message: "What should we focus on?", lang: "en" });
+  assert.equal(res.status, 200);
+  assert.equal(res.body.ok, true);
+  assert.equal(res.body.reply, LEAD_SAFE_FALLBACK_EN);
+  assert.deepEqual(res.body.writeResults, []);
+  assert.equal(state.writeCalls.length, 0);
+  assert.equal(state.appended.filter((m) => m.role === "assistant").length, 0);
+  assert.equal(state.languageChecks.length, 1);
+  assert.equal(state.languageChecks[0].text, "Reply in the wrong language");
+  assert.equal(state.languageChecks[0].lang, "en");
+  assert.equal(state.languageChecks[0].ctx.request, "What should we focus on?");
+  assert.deepEqual(state.languageChecks[0].ctx.history, []);
+  assert.deepEqual(state.languageChecks[0].ctx.evidence, ["พบรายการ", "Found items"]);
+  assert.deepEqual(res.body.chatQuota, { used: 1, limit: 150, remaining: 149 });
+  assert.equal(res.body.brief, null);
+  assert.deepEqual(res.body.todos, []);
 });

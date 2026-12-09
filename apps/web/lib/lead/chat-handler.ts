@@ -26,13 +26,19 @@ import {
   readRailWorkspaceSnapshot,
   sanitizeContextText,
 } from "@/lib/rail/context-snapshot";
-import { type RailPlatformToolRun, type RailTurn, sanitizePageContext } from "@/lib/rail/contracts";
+import {
+  type RailPlatformToolRun,
+  type RailTurn,
+  sanitizePageContext,
+  validateReplyLanguage,
+} from "@/lib/rail/contracts";
 import { readJarvisBrain } from "@/lib/rail/jarvis-brain";
 import { formatJarvisBrainPrompt } from "@/lib/rail/jarvis-brain-core";
 import { runJarvisTurn } from "@/lib/rail/jarvis-loop";
 import { executePlatformTool, formatPlatformToolsPrompt } from "@/lib/rail/platform-tools";
 import { InFlightGuard } from "@/lib/rail/rate-limit";
 import { reasoningEffortForMessage } from "@/lib/rail/retrieval";
+import { assessRailRequest, screenOutgoingReply } from "@/lib/rail/safety";
 import { resolveRailSession } from "@/lib/rail/session";
 import { appVariant } from "@/lib/variant";
 import { writeScope } from "@/lib/workspaces/scoped";
@@ -177,7 +183,7 @@ export function createLeadChatPostHandler(overrides: Partial<LeadChatDeps> = {})
     }
 
     const lang = body.lang === "en" ? "en" : "th";
-    const message = typeof body.message === "string" ? body.message.trim().slice(0, 2000) : "";
+    let message = typeof body.message === "string" ? body.message.trim().slice(0, 2000) : "";
 
     const session = await deps.resolveSession();
     if (!session.signedIn) {
@@ -268,6 +274,32 @@ export function createLeadChatPostHandler(overrides: Partial<LeadChatDeps> = {})
             .filter((m) => m.content.trim().length > 0)
             .map((m) => ({ role: m.role, content: sanitizeContextText(m.content, 2000) }))
         : clientHistory;
+
+      const safety = await assessRailRequest({
+        message,
+        history: priorTurns,
+        lang,
+      });
+      if (safety.kind === "refuse" || safety.kind === "unavailable") {
+        return NextResponse.json({
+          ok: true,
+          reply: lang === "th" ? safety.textTh : safety.textEn,
+          toolRuns: [],
+          dashboardEffects: [],
+          quickLinks: [],
+          writeResults: [],
+          personaReadiness: readiness,
+          brief: brief.status === "ok" ? brief.value : null,
+          todos,
+          chatQuota: null,
+          brainStats,
+        });
+      }
+      const mixedPrefix =
+        safety.kind === "mixed" ? `${lang === "th" ? safety.boundaryTh : safety.boundaryEn}\n\n` : "";
+      if (safety.kind === "mixed") {
+        message = safety.safePrompt;
+      }
 
       const contextSnapshot = await deps
         .loadContextSnapshot({
@@ -395,7 +427,7 @@ export function createLeadChatPostHandler(overrides: Partial<LeadChatDeps> = {})
             : "The AI provider is temporarily busy. You can review the Live Brief highlights or retry right away.";
         return NextResponse.json({
           ok: true,
-          reply: fallbackReply,
+          reply: `${mixedPrefix}${fallbackReply}`,
           toolRuns: jarvis.toolRuns,
           dashboardEffects: jarvis.dashboardEffects,
           quickLinks: quickLinks.length
@@ -412,7 +444,51 @@ export function createLeadChatPostHandler(overrides: Partial<LeadChatDeps> = {})
         });
       }
 
-      const cleanReply = jarvis.text;
+      const screenedReply = screenOutgoingReply(jarvis.text);
+      const replyLanguageCheck = screenedReply.ok
+        ? validateReplyLanguage(screenedReply.text, lang, {
+            request: message,
+            history: priorTurns,
+            evidence: jarvis.toolRuns.flatMap((run) => [run.summaryTh, run.summaryEn]),
+          })
+        : null;
+      if (!screenedReply.ok || !replyLanguageCheck?.ok) {
+        const [freshProfile, freshBrief, freshTodos, freshBrain] = await Promise.all([
+          deps.getBusinessProfile(),
+          deps.readLatestBriefSnapshot(),
+          deps.listWorkspaceTodos(),
+          jarvis.dashboardEffects.includes("memory_saved") ||
+          jarvis.dashboardEffects.includes("playbook_saved")
+            ? deps.readJarvisBrain().catch(() => brain)
+            : Promise.resolve(brain),
+        ]);
+        const freshBrainStats = freshBrain
+          ? {
+              memories: freshBrain.memories.length,
+              playbooks: freshBrain.playbooks.length,
+              feedback: freshBrain.feedback.length,
+            }
+          : brainStats;
+        const safeFallbackReply =
+          lang === "th"
+            ? "ขออภัยครับ ผมยังแสดงคำตอบรอบนี้ไม่ได้ เนื่องจากยังไม่ผ่านการตรวจสอบความปลอดภัยหรือภาษา — ลองถามใหม่อีกครั้งด้วยถ้อยคำที่สั้นและชัดขึ้นได้ครับ"
+            : "Sorry, I cannot show this reply because it did not pass a safety or language check. Please try asking again in shorter, clearer wording.";
+        return NextResponse.json({
+          ok: true,
+          reply: `${mixedPrefix}${safeFallbackReply}`,
+          toolRuns: jarvis.toolRuns,
+          dashboardEffects: jarvis.dashboardEffects,
+          quickLinks: [],
+          writeResults: [],
+          personaReadiness: assessPersonaReadiness(freshProfile),
+          brief: freshBrief.status === "ok" ? freshBrief.value : null,
+          todos: freshTodos,
+          chatQuota,
+          brainStats: freshBrainStats,
+        });
+      }
+
+      const cleanReply = screenedReply.text;
       const actionRequested = ACTION_TOOL_INTENT_RE.test(message);
       const actionClaimed =
         actionRequested &&
@@ -420,8 +496,8 @@ export function createLeadChatPostHandler(overrides: Partial<LeadChatDeps> = {})
         jarvis.dashboardEffects.length === 0 &&
         ACTION_CLAIM_RE.test(cleanReply);
       const reply = actionClaimed
-        ? `${cleanReply}\n\n${lang === "th" ? HONESTY_FOOTNOTE_TH : HONESTY_FOOTNOTE_EN}`
-        : cleanReply;
+        ? `${mixedPrefix}${cleanReply}\n\n${lang === "th" ? HONESTY_FOOTNOTE_TH : HONESTY_FOOTNOTE_EN}`
+        : `${mixedPrefix}${cleanReply}`;
       const writeResults = [];
       if (jarvis.rawWriteEnvelope && canWrite) {
         const execRes = await deps
