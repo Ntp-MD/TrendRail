@@ -11,8 +11,24 @@ const SIGNING_KEY = "test-approval-signing-key";
 const CLARIFICATION =
   "Enter a public search phrase, such as the restaurant name and neighborhood. I’ll show the exact terms for you to confirm.";
 
+// Cache loaded modules per mocks object, mirroring Node's module cache
+// within one load tree. The handler dynamically imports
+// "@/lib/rail/open-chat" on every turn, so each turn must resolve to the
+// same Jarvis loop/write-confirmation instance (as in production) or a
+// pending write proposed on one turn would vanish before confirmation.
+// Distinct mocks objects (one per harness) stay isolated between tests.
+const tsModuleCache = new Map();
+const tsMocksIds = new WeakMap();
+let tsNextMocksId = 1;
+function tsCacheKey(filename, mocks) {
+  if (!tsMocksIds.has(mocks)) tsMocksIds.set(mocks, tsNextMocksId++);
+  return `${tsMocksIds.get(mocks)}:${filename}`;
+}
+
 function loadTs(relative, mocks = {}) {
   const filename = path.join(WEB, relative);
+  const cacheKey = tsCacheKey(filename, mocks);
+  if (tsModuleCache.has(cacheKey)) return tsModuleCache.get(cacheKey);
   const source = fs.readFileSync(filename, "utf8");
   const compiled = ts.transpileModule(source, {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
@@ -31,7 +47,13 @@ function loadTs(relative, mocks = {}) {
     }
     return require(id);
   };
-  loaded._compile(compiled, filename);
+  tsModuleCache.set(cacheKey, loaded.exports);
+  try {
+    loaded._compile(compiled, filename);
+  } catch (error) {
+    tsModuleCache.delete(cacheKey);
+    throw error;
+  }
   return loaded.exports;
 }
 
@@ -156,6 +178,10 @@ function harness(overrides = {}) {
     },
     approvalSigningKey: () => SIGNING_KEY,
     approvalNow: () => now,
+    // Shared Open Access is explicitly off: these synthetic authorized
+    // sessions are not the shared impersonated-owner surface, and the
+    // predicate must never fall back to request/env detection offline.
+    isOpenAccessForRequest: async () => false,
     ...overrides,
   });
   return {
@@ -863,60 +889,171 @@ test("a wrong-language generated clarification is replaced before it is sent", a
   assert.equal(events.at(-1).type, "done");
 });
 
-test("open chat keeps a completed write and its events when the reply is rejected", async () => {
-  let modelRounds = 0;
-  let toolCalls = 0;
+// Widget write-confirmation regression flow: the real handler must only
+// propose a model-emitted write on the first turn. The exact command read
+// from that proposal (and nothing prefixed or suffixed) later executes the
+// bound tool exactly once, with zero added model requests; a replay is a
+// no-op refusal. The executor is an injected deterministic outcome spy —
+// proposal, binding, confirmation, screening, and events are the real code.
+function proposalCommand(delta, lang) {
+  const verb = lang === "th" ? "ยืนยัน" : "confirm";
+  const match = new RegExp(`${verb}\\s+([0-9a-f]{24})`).exec(delta);
+  assert.ok(match, `proposal must carry the exact ${verb} command: ${delta}`);
+  return `${verb} ${match[1]}`;
+}
+
+function widgetTodoHarness({ lang, title, followupText, summaryTh, summaryEn }) {
+  const executorCalls = [];
+  const modelCalls = [];
+  const prepareCalls = [];
   const ctx = harness({
     resolveOwnerId: async () => "owner-1",
+    isOpenAccessForRequest: async () => false,
     loadContextSnapshot: async () => null,
-    callModelStream: async () => {
-      modelRounds += 1;
-      if (modelRounds === 1) {
+    loadBrain: async () => ({ version: 1, memories: [], playbooks: [], feedback: [], updatedAt: "" }),
+    prepareKnowledge: async (...args) => {
+      prepareCalls.push(args);
+      return { evidence: [], toolEvents: [] };
+    },
+    callModelStream: async (messages) => {
+      modelCalls.push(messages);
+      if (modelCalls.length === 1) {
         return {
           ok: true,
-          text: '<raily-tool>{"tool":"create_todo","args":{"title":"Follow up"}}</raily-tool>',
+          text: `<raily-tool>{"tool":"create_todo","args":{"title":${JSON.stringify(title)}}}</raily-tool>`,
           model: "mock",
         };
       }
-      return { ok: true, text: "สร้างรายการแล้ว 비 교", model: "mock" };
+      return { ok: true, text: followupText, model: "mock" };
     },
-    executeTool: async (name) => {
-      toolCalls += 1;
+    executeTool: async (name, args) => {
+      executorCalls.push({ name, args: JSON.parse(JSON.stringify(args)) });
       return {
         run: {
           tool: name,
           titleTh: "สร้างรายการ",
           titleEn: "Create to-do",
           ok: true,
-          summaryTh: "สร้างรายการแล้ว",
-          summaryEn: "To-do created",
+          summaryTh,
+          summaryEn,
           dashboardEffect: "todos_updated",
         },
         llmPayload: { ok: true, id: "todo-1" },
       };
     },
   });
-  const response = await ctx.handler(
-    makeRequest({
-      message: "สร้างรายการติดตามผลให้หน่อย",
-      history: [],
-      lang: "th",
-      mode: "global",
-      openChat: true,
-      pageContext: { path: "/live" },
-    }),
-  );
+  const post = (message, extra = {}) =>
+    ctx.handler(
+      makeRequest({
+        message,
+        history: [],
+        lang,
+        openChat: true,
+        pageContext: { path: "/live" },
+        ...extra,
+      }),
+    );
+  return { ctx, executorCalls, modelCalls, prepareCalls, post };
+}
+
+const THAI_TODO = {
+  lang: "th",
+  title: "Follow up",
+  summaryTh: "สร้างรายการแล้ว",
+  summaryEn: "To-do created",
+};
+
+test("Widget Thai add-todo first turn only proposes the write with no executor or dashboard effects", async () => {
+  const w = widgetTodoHarness({ ...THAI_TODO, followupText: "รับทราบค่ะ" });
+  const response = await w.post("สร้างรายการติดตามผลให้หน่อย", { mode: "global" });
   assert.match(response.headers.get("content-type"), /text\/event-stream/);
   const events = await readEvents(response);
-  assert.equal(toolCalls, 1);
-  assert.equal(modelRounds, 2);
+  assert.equal(w.executorCalls.length, 0);
+  assert.equal(w.modelCalls.length, 1);
+  assert.equal(w.prepareCalls.length, 0);
+  assert.equal(w.ctx.factReads.length, 0);
+  assert.equal(w.ctx.webCalls.length, 0);
+  assert.equal(events.some((event) => event.type === "platform_tool"), false);
+  assert.equal(events.some((event) => event.type === "dashboard_sync"), false);
+  assert.match(deltaText(events), /ยังไม่มีอะไรถูกเปลี่ยนแปลง/);
+  assert.ok(deltaText(events).includes('{"title":"Follow up"}'), deltaText(events));
+  assert.match(proposalCommand(deltaText(events), "th"), /^ยืนยัน [0-9a-f]{24}$/);
+  assert.equal(events.at(-1).type, "done");
+});
+
+test("Widget Thai prefixed confirmation cannot write and a wrong-language reply is screened", async () => {
+  const w = widgetTodoHarness({ ...THAI_TODO, followupText: "สร้างรายการแล้ว 비 교" });
+  const proposalEvents = await readEvents(await w.post("สร้างรายการติดตามผลให้หน่อย", { mode: "global" }));
+  const command = proposalCommand(deltaText(proposalEvents), "th");
+  const events = await readEvents(await w.post(`ช่วย${command} ให้หน่อย`, { mode: "global" }));
+  assert.equal(w.executorCalls.length, 0);
+  assert.equal(events.some((event) => event.type === "platform_tool"), false);
+  assert.equal(events.some((event) => event.type === "dashboard_sync"), false);
+  assert.equal(/[\uAC00-\uD7AF]/.test(deltaText(events)), false);
+  assert.match(deltaText(events), /ขออภัย/);
+  assert.equal(events.at(-1).type, "done");
+});
+
+test("Widget Thai exact confirmation executes the bound tool once with zero added model requests", async () => {
+  const w = widgetTodoHarness({ ...THAI_TODO, followupText: "รับทราบค่ะ" });
+  const proposalEvents = await readEvents(await w.post("สร้างรายการติดตามผลให้หน่อย", { mode: "global" }));
+  const command = proposalCommand(deltaText(proposalEvents), "th");
+  const modelCallsBefore = w.modelCalls.length;
+  const response = await w.post(command, { mode: "global" });
+  assert.match(response.headers.get("content-type"), /text\/event-stream/);
+  const events = await readEvents(response);
+  assert.deepEqual(w.executorCalls, [{ name: "create_todo", args: { title: "Follow up" } }]);
+  assert.equal(w.modelCalls.length, modelCallsBefore);
   assert.equal(events.filter((event) => event.type === "platform_tool").length, 1);
+  assert.equal(events.find((event) => event.type === "platform_tool")?.run.tool, "create_todo");
   assert.deepEqual(
     events.find((event) => event.type === "dashboard_sync")?.effects,
     ["todos_updated"],
   );
-  assert.equal(/[\uAC00-\uD7AF]/.test(JSON.stringify(events)), false);
   assert.match(deltaText(events), /สร้างรายการแล้ว/);
+  assert.equal(events.at(-1).type, "done");
+});
+
+test("Widget Thai exact confirmation selects the Thai summary and retains both tool summaries", async () => {
+  // Locale selection only: the executor returns different ordinary Thai
+  // and English summaries, and the Thai request's confirmed delta must
+  // show the Thai one while the English summary stays in the retained
+  // tool event. This does not exercise outgoing screening of the
+  // selected summary; wrong-language model prose screening is covered
+  // by the prefixed-turn test above.
+  const w = widgetTodoHarness({ ...THAI_TODO, followupText: "รับทราบค่ะ" });
+  const proposalEvents = await readEvents(await w.post("สร้างรายการติดตามผลให้หน่อย", { mode: "global" }));
+  const command = proposalCommand(deltaText(proposalEvents), "th");
+  const modelCallsBefore = w.modelCalls.length;
+  const events = await readEvents(await w.post(command, { mode: "global" }));
+  assert.deepEqual(w.executorCalls, [{ name: "create_todo", args: { title: "Follow up" } }]);
+  assert.equal(w.modelCalls.length, modelCallsBefore);
+  const toolEvent = events.find((event) => event.type === "platform_tool");
+  assert.equal(toolEvent?.run.tool, "create_todo");
+  assert.equal(toolEvent?.run.summaryTh, "สร้างรายการแล้ว");
+  assert.equal(toolEvent?.run.summaryEn, "To-do created");
+  assert.deepEqual(
+    events.find((event) => event.type === "dashboard_sync")?.effects,
+    ["todos_updated"],
+  );
+  assert.match(deltaText(events), /สร้างรายการแล้ว/);
+  assert.doesNotMatch(deltaText(events), /To-do created/);
+  assert.equal(events.at(-1).type, "done");
+});
+
+test("Widget Thai replay of the exact confirmation adds zero calls or effects", async () => {
+  const w = widgetTodoHarness({ ...THAI_TODO, followupText: "รับทราบค่ะ" });
+  const proposalEvents = await readEvents(await w.post("สร้างรายการติดตามผลให้หน่อย", { mode: "global" }));
+  const command = proposalCommand(deltaText(proposalEvents), "th");
+  await readEvents(await w.post(command, { mode: "global" }));
+  assert.equal(w.executorCalls.length, 1);
+  const modelCallsBefore = w.modelCalls.length;
+  const events = await readEvents(await w.post(command, { mode: "global" }));
+  assert.equal(w.executorCalls.length, 1);
+  assert.equal(w.modelCalls.length, modelCallsBefore);
+  assert.equal(events.some((event) => event.type === "platform_tool"), false);
+  assert.equal(events.some((event) => event.type === "dashboard_sync"), false);
+  assert.match(deltaText(events), /รหัสยืนยันนั้นไม่ถูกต้องหรือหมดอายุ/);
   assert.equal(events.at(-1).type, "done");
 });
 
@@ -1245,67 +1382,79 @@ test("default open-chat hybrid: Thai generic pricing advice does general chat wi
   assert.equal(events.at(-1).type, "done");
 });
 
-test("default open-chat hybrid: English add-todo action runs platform tools with no retrieval or web search", async () => {
-  const prepareCalls = [];
-  const toolNames = [];
-  let modelRounds = 0;
-  const ctx = harness({
-    resolveOwnerId: async () => "owner-1",
-    loadContextSnapshot: async () => null,
-    loadBrain: async () => ({ version: 1, memories: [], playbooks: [], feedback: [], updatedAt: "" }),
-    prepareKnowledge: async (...args) => {
-      prepareCalls.push(args);
-      return { evidence: [], toolEvents: [] };
-    },
-    callModelStream: async () => {
-      modelRounds += 1;
-      if (modelRounds === 1) {
-        return {
-          ok: true,
-          text: '<raily-tool>{"tool":"create_todo","args":{"title":"Follow up with the supplier"}}</raily-tool>',
-          model: "mock",
-        };
-      }
-      return { ok: true, text: "To-do created.", model: "mock" };
-    },
-    executeTool: async (name) => {
-      toolNames.push(name);
-      return {
-        run: {
-          tool: name,
-          titleTh: "สร้างรายการ",
-          titleEn: "Create to-do",
-          ok: true,
-          summaryTh: "สร้างรายการแล้ว",
-          summaryEn: "To-do created",
-          dashboardEffect: "todos_updated",
-        },
-        llmPayload: { ok: true, id: "todo-1" },
-      };
-    },
-  });
-  const events = await readEvents(
-    await ctx.handler(
-      makeRequest({
-        message: "Add a to-do to follow up with the supplier",
-        history: [],
-        lang: "en",
-        openChat: true,
-        pageContext: { path: "/live" },
-      }),
-    ),
+const ENGLISH_TODO = {
+  lang: "en",
+  title: "Follow up with the supplier",
+  summaryTh: "สร้างรายการแล้ว",
+  summaryEn: "To-do created",
+};
+const ENGLISH_TODO_REQUEST = "Add a to-do to follow up with the supplier";
+
+test("default open-chat hybrid: English add-todo first turn only proposes with no retrieval, facts, executor, or web search", async () => {
+  const w = widgetTodoHarness({ ...ENGLISH_TODO, followupText: "Certainly." });
+  const events = await readEvents(await w.post(ENGLISH_TODO_REQUEST));
+  assert.deepEqual(w.executorCalls, []);
+  assert.equal(w.modelCalls.length, 1);
+  assert.equal(w.prepareCalls.length, 0);
+  assert.equal(w.ctx.factReads.length, 0);
+  assert.equal(w.ctx.webCalls.length, 0);
+  assert.equal(events.some((event) => event.type === "platform_tool"), false);
+  assert.equal(events.some((event) => event.type === "dashboard_sync"), false);
+  assert.match(deltaText(events), /nothing has been changed yet/);
+  assert.ok(
+    deltaText(events).includes('{"title":"Follow up with the supplier"}'),
+    deltaText(events),
   );
-  assert.deepEqual(toolNames, ["create_todo"]);
-  assert.equal(modelRounds, 2);
-  assert.equal(prepareCalls.length, 0);
-  assert.equal(ctx.factReads.length, 0);
-  assert.equal(ctx.webCalls.length, 0);
+  assert.match(proposalCommand(deltaText(events), "en"), /^confirm [0-9a-f]{24}$/);
+  assert.equal(events.at(-1).type, "done");
+});
+
+test("default open-chat hybrid: English prefixed confirmation cannot write", async () => {
+  const w = widgetTodoHarness({ ...ENGLISH_TODO, followupText: "Certainly." });
+  const proposalEvents = await readEvents(await w.post(ENGLISH_TODO_REQUEST));
+  const command = proposalCommand(deltaText(proposalEvents), "en");
+  const events = await readEvents(await w.post(`Please ${command} now`));
+  assert.deepEqual(w.executorCalls, []);
+  assert.equal(events.some((event) => event.type === "platform_tool"), false);
+  assert.equal(events.some((event) => event.type === "dashboard_sync"), false);
+  assert.equal(events.at(-1).type, "done");
+});
+
+test("default open-chat hybrid: English exact confirmation runs the bound tool once with no retrieval, facts, or web search", async () => {
+  const w = widgetTodoHarness({ ...ENGLISH_TODO, followupText: "Certainly." });
+  const proposalEvents = await readEvents(await w.post(ENGLISH_TODO_REQUEST));
+  const command = proposalCommand(deltaText(proposalEvents), "en");
+  const modelCallsBefore = w.modelCalls.length;
+  const events = await readEvents(await w.post(command));
+  assert.deepEqual(w.executorCalls, [
+    { name: "create_todo", args: { title: "Follow up with the supplier" } },
+  ]);
+  assert.equal(w.modelCalls.length, modelCallsBefore);
+  assert.equal(w.prepareCalls.length, 0);
+  assert.equal(w.ctx.factReads.length, 0);
+  assert.equal(w.ctx.webCalls.length, 0);
   assert.equal(events.filter((event) => event.type === "platform_tool").length, 1);
   assert.deepEqual(
     events.find((event) => event.type === "dashboard_sync")?.effects,
     ["todos_updated"],
   );
   assert.match(deltaText(events), /To-do created/);
+  assert.equal(events.at(-1).type, "done");
+});
+
+test("default open-chat hybrid: English replay of the exact confirmation adds zero calls or effects", async () => {
+  const w = widgetTodoHarness({ ...ENGLISH_TODO, followupText: "Certainly." });
+  const proposalEvents = await readEvents(await w.post(ENGLISH_TODO_REQUEST));
+  const command = proposalCommand(deltaText(proposalEvents), "en");
+  await readEvents(await w.post(command));
+  assert.equal(w.executorCalls.length, 1);
+  const modelCallsBefore = w.modelCalls.length;
+  const events = await readEvents(await w.post(command));
+  assert.equal(w.executorCalls.length, 1);
+  assert.equal(w.modelCalls.length, modelCallsBefore);
+  assert.equal(events.some((event) => event.type === "platform_tool"), false);
+  assert.equal(events.some((event) => event.type === "dashboard_sync"), false);
+  assert.match(deltaText(events), /invalid or expired/);
   assert.equal(events.at(-1).type, "done");
 });
 

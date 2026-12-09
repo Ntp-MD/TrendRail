@@ -1,9 +1,13 @@
 // Regression coverage for the zero-cost Raily and Overview fixes. The app
 // sources are TypeScript, so each pure helper is extracted from its shipped
-// file and evaluated directly. The LeadStudio render regression transpiles the
-// component in memory and renders it with React's server renderer.
+// file and evaluated directly — except the Jarvis budget regression, which
+// loads the actual loop and registry modules (the loop now depends on the
+// write-confirmation helpers, so slicing it would not resolve them). The
+// LeadStudio render regression transpiles the component in memory and
+// renders it with React's server renderer.
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
+const Module = require("node:module");
 const path = require("node:path");
 const test = require("node:test");
 
@@ -17,7 +21,6 @@ const WEB = path.join(ROOT, "apps", "web");
 const contracts = readWeb("lib/lead/contracts.ts");
 const monitor = readWeb("lib/lead/monitor.ts");
 const chatHandler = readWeb("lib/lead/chat-handler.ts");
-const jarvisLoop = readWeb("lib/rail/jarvis-loop.ts");
 const leadStudio = readWeb("components/live/lead-studio.tsx");
 
 function readWeb(rel) {
@@ -139,19 +142,74 @@ const quickLinks = evaluate(
   ].join("\n"),
 );
 
-const jarvis = evaluate(
-  [
-    statementConst(jarvisLoop, "TOOL_TAG_RE"),
-    statementConst(jarvisLoop, "WRITE_TAG_RE"),
-    constText(jarvisLoop, "PERSISTENCE_TOOLS", "\n]);"),
-    jsFunction(jarvisLoop, "parseJarvisToolCalls", ["text"]),
-    jsFunction(jarvisLoop, "stripJarvisToolTags", ["text"]),
-    jsFunction(jarvisLoop, "extractWriteEnvelope", ["text"]),
-    jsFunction(jarvisLoop, "summarizeCompletedToolRuns", ["toolRuns", "lang"]),
-    jsFunction(jarvisLoop, "runJarvisTurn", ["input"]),
-    "return { runJarvisTurn };",
-  ].join("\n"),
-);
+// Load the actual Jarvis loop (and the real platform-tool registry it
+// consults for requiresWrite metadata) with the existing in-memory
+// transpile pattern. Only data-boundary modules the registry imports are
+// stubbed offline; the loop, registry, and write-confirmation helpers are
+// the shipped code. Modules are cached per mocks object so the loop and
+// this direct registry load share one registry instance.
+const railDataMocks = {
+  "@/lib/rail/url-safety": {
+    assertPublicHttpUrl: async (raw) => ({ ok: true, url: raw }),
+    isPrivateOrReservedIp: () => false,
+  },
+  "@/lib/data/items-query": {
+    queryItems: async () => ({ items: [], total: 0, page: 1, pages: 1 }),
+  },
+  "@/lib/data/competitor-url-pilot": {
+    saveCompetitorUrlTarget: async () => ({ targetId: "t-fixture" }),
+    checkCompetitorUrl: async () => null,
+    readCompetitorUrlTargets: async () => [],
+    setCompetitorUrlDailyCheck: async () => null,
+  },
+  "@/lib/data/competitors": {
+    addCompetitor: async (input) => ({ id: "c-fixture", name: input.name, urls: input.urls ?? [] }),
+    listCompetitors: async () => [],
+  },
+};
+const railModuleCache = new Map();
+const railMocksIds = new WeakMap();
+let railNextMocksId = 1;
+function loadRailModule(relative, mocks = {}) {
+  const filename = path.join(WEB, relative);
+  if (!railMocksIds.has(mocks)) railMocksIds.set(mocks, railNextMocksId++);
+  const cacheKey = `${railMocksIds.get(mocks)}:${filename}`;
+  if (railModuleCache.has(cacheKey)) return railModuleCache.get(cacheKey);
+  const compiled = ts.transpileModule(fs.readFileSync(filename, "utf8"), {
+    compilerOptions: {
+      jsx: ts.JsxEmit.ReactJSX,
+      module: ts.ModuleKind.CommonJS,
+      target: ts.ScriptTarget.ES2022,
+    },
+  }).outputText;
+  const loaded = new Module(filename, module);
+  loaded.filename = filename;
+  loaded.paths = module.paths;
+  loaded.require = (id) => {
+    if (id === "server-only") return {};
+    if (Object.hasOwn(mocks, id)) return mocks[id];
+    if (id.startsWith("@/")) {
+      const base = path.join(WEB, id.slice(2));
+      return loadRailModule(path.relative(WEB, fs.existsSync(`${base}.tsx`) ? `${base}.tsx` : `${base}.ts`), mocks);
+    }
+    if (id.startsWith(".")) {
+      const base = path.resolve(path.dirname(filename), id);
+      return loadRailModule(path.relative(WEB, fs.existsSync(`${base}.tsx`) ? `${base}.tsx` : `${base}.ts`), mocks);
+    }
+    return require(id);
+  };
+  railModuleCache.set(cacheKey, loaded.exports);
+  try {
+    loaded._compile(compiled, filename);
+  } catch (error) {
+    railModuleCache.delete(cacheKey);
+    throw error;
+  }
+  return loaded.exports;
+}
+
+const jarvis = loadRailModule("lib/rail/jarvis-loop.ts", railDataMocks);
+const platformTools = loadRailModule("lib/rail/platform-tools.ts", railDataMocks);
 
 const isSafeRailyHref = evaluate(
   `${jsFunction(leadStudio, "isSafeRailyHref", ["raw"])}; return isSafeRailyHref;`,
@@ -348,10 +406,17 @@ test("suggestAuthQuickLinksForContext filters saved channels to the matched trig
 });
 
 test("runJarvisTurn skips Round 2 when the budget left is under 5 seconds", async () => {
+  // The read must be a tool registered in the real registry as read-only;
+  // the loop partitions calls by that metadata, never by tool name.
+  const registered = platformTools.getPlatformToolDefinition("search_workspace_items");
+  assert.ok(registered, "search_workspace_items must be registered");
+  assert.equal(registered.requiresWrite, false);
+
   let roundOneCalls = 0;
   let roundTwoCalls = 0;
+  const executorCalls = [];
   const toolRun = {
-    tool: "search_items",
+    tool: "search_workspace_items",
     ok: true,
     titleEn: "Search items",
     titleTh: "ค้นหารายการ",
@@ -360,36 +425,54 @@ test("runJarvisTurn skips Round 2 when the budget left is under 5 seconds", asyn
     dashboardEffect: "none",
   };
 
-  const result = await jarvis.runJarvisTurn({
-    callModelStream: async () => {
-      roundOneCalls += 1;
-      if (roundOneCalls === 1) {
-        return {
-          ok: true,
-          text: '<raily-tool>{"tool":"search_items","args":{"query":"x"}}</raily-tool>',
-        };
-      }
-      roundTwoCalls += 1;
-      return { ok: true, text: "Round 2 should have been skipped" };
-    },
-    executeTool: async () => ({ run: toolRun, llmPayload: { ok: true, items: [] } }),
-    messages: [],
-    toolContext: {
-      workspaceId: "ws",
-      ownerId: "owner",
-      accountId: "account",
-      role: "owner",
-      lang: "en",
-    },
-    enableTools: true,
-    totalBudgetMs: 4_900,
-  });
+  // Deterministic clock: the model round consumes 100 ms of the 4,900 ms
+  // budget, leaving 4,800 ms — under the 5,000 ms Round 2 threshold.
+  let fakeNow = 1_700_000_000_000;
+  const realDateNow = Date.now;
+  Date.now = () => fakeNow;
+  let result;
+  try {
+    result = await jarvis.runJarvisTurn({
+      callModelStream: async () => {
+        fakeNow += 100;
+        roundOneCalls += 1;
+        if (roundOneCalls === 1) {
+          return {
+            ok: true,
+            text: '<raily-tool>{"tool":"search_workspace_items","args":{"query":"x"}}</raily-tool>',
+          };
+        }
+        roundTwoCalls += 1;
+        return { ok: true, text: "Round 2 should have been skipped" };
+      },
+      executeTool: async (name, args) => {
+        executorCalls.push({ name, args: JSON.parse(JSON.stringify(args)) });
+        return { run: toolRun, llmPayload: { ok: true, items: [] } };
+      },
+      messages: [],
+      toolContext: {
+        workspaceId: "ws",
+        ownerId: "owner",
+        accountId: "account",
+        role: "owner",
+        lang: "en",
+        surface: "widget",
+      },
+      trustedCurrentUserText: "Search the workspace items for x",
+      enableTools: true,
+      totalBudgetMs: 4_900,
+    });
+  } finally {
+    Date.now = realDateNow;
+  }
 
   assert.equal(result.ok, true);
   assert.equal(roundOneCalls, 1);
   assert.equal(roundTwoCalls, 0);
+  assert.deepEqual(executorCalls, [{ name: "search_workspace_items", args: { query: "x" } }]);
   assert.equal(result.toolRuns.length, 1);
   assert.deepEqual(result.dashboardEffects, []);
+  assert.equal(result.rawWriteEnvelope, null);
   assert.match(result.text, /Completed tool runs/);
   assert.match(result.text, /Search items: done — Found two matching items/);
 });
