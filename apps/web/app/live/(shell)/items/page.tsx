@@ -166,9 +166,15 @@ export default async function ItemsPage({
   const hasFilter = Boolean(
     q || keyword || scope.profile || source || from || to || days || savedSince,
   );
-  const activeFilterCount = [q, keyword, scope.profile, source, from, to, savedSince, days].filter(
-    Boolean,
-  ).length;
+  const hasPublishedDateFilter = Boolean(from || to || (days && !savedSince));
+  const activeFilterCount = [
+    q,
+    keyword,
+    scope.profile,
+    source,
+    hasPublishedDateFilter,
+    savedSince,
+  ].filter(Boolean).length;
   const canCollect = caps.collect || (writable && !workspaceContext.enabled);
   const canExport = caps.exportData || (writable && !workspaceContext.enabled);
   const refreshIds = data.items.flatMap((item) =>

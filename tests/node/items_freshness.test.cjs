@@ -64,6 +64,37 @@ function buildArchiveHref(source, q, page) {
   return new Function("source", "q", "page", `${fn}\nreturn href;`)(source, q, page);
 }
 
+// Execute the All Items page's own activeFilterCount calculation (extracted
+// verbatim from the source) against filter fixtures.
+function countActiveFilters({
+  q = "",
+  keyword = "",
+  profile = null,
+  source = "",
+  from = "",
+  to = "",
+  days = 0,
+  savedSince = "",
+}) {
+  const page = fs.readFileSync(ITEMS_PAGE, "utf8").replace(/\r\n/g, "\n");
+  const start = page.indexOf("const hasPublishedDateFilter");
+  assert.notEqual(start, -1, "All Items published-date filter count must exist");
+  const end = page.indexOf(".length;", start);
+  assert.notEqual(end, -1, "All Items activeFilterCount must exist");
+  const snippet = page.slice(start, end + ".length;".length);
+  return new Function(
+    "q",
+    "keyword",
+    "scope",
+    "source",
+    "from",
+    "to",
+    "days",
+    "savedSince",
+    `${snippet}\nreturn activeFilterCount;`,
+  )(q, keyword, { profile }, source, from, to, days, savedSince);
+}
+
 test("All Items defaults to published desc and omits the default from links and exports", () => {
   const page = fs.readFileSync(ITEMS_PAGE, "utf8");
   assert.match(page, /SORTS\.find\(\(s\) => s\.key === sp\.sort\)\?\.key \?\? "published"/);
@@ -73,6 +104,44 @@ test("All Items defaults to published desc and omits the default from links and 
   // Score stays selectable through the existing SORTS list.
   assert.match(page, /\{ key: "score", label: "Reach" \}/);
   assert.match(page, /\{ key: "published", label: "วันที่" \}/);
+});
+
+test("All Items badge counts one published-date range as one filter", () => {
+  const cases = [
+    // A days-only scope derives `from`; days and the derived start are one filter.
+    ["days with derived start", { days: 7, from: "2026-01-25" }, 1],
+    ["bounded published range", { from: "2026-01-01", to: "2026-01-31" }, 1],
+    ["from only", { from: "2026-01-01" }, 1],
+    ["to only", { to: "2026-01-31" }, 1],
+    // days describes the saved-date filter; it must not add a second count.
+    ["savedSince with days", { savedSince: "2026-01-01T00:00:00Z", days: 7 }, 1],
+    // savedSince filters created_at while from/to filter published: two filters.
+    [
+      "savedSince plus published range",
+      { savedSince: "2026-01-01T00:00:00Z", days: 7, from: "2026-01-01", to: "2026-01-31" },
+      2,
+    ],
+    ["no date filters", {}, 0],
+    ["no date with an unrelated filter", { q: "ai" }, 1],
+    [
+      "unrelated filters without dates",
+      { q: "ai", keyword: "agent", profile: { id: 1 }, source: "youtube" },
+      4,
+    ],
+  ];
+  for (const [name, fixture, expected] of cases) {
+    assert.equal(countActiveFilters(fixture), expected, name);
+  }
+  // The has-filter derivation and the days-to-from derivation are unchanged.
+  const page = fs.readFileSync(ITEMS_PAGE, "utf8").replace(/\r\n/g, "\n");
+  assert.match(
+    page,
+    /const hasFilter = Boolean\(\s*q \|\| keyword \|\| scope\.profile \|\| source \|\| from \|\| to \|\| days \|\| savedSince,?\s*\);/,
+  );
+  assert.match(
+    page,
+    /const from = sp\.from \?\? \(days && !savedSince \? shiftDate\(today, -days \+ 1\) : ""\);/,
+  );
 });
 
 test("Archive Delete submits through its own form, not a bare confirmation button", () => {
