@@ -5,7 +5,10 @@ import { STATIC_RAILY_BASE_PROMPT } from "@/lib/rail/assistant-prompt";
 import { formatRailContextBlock, readRailWorkspaceSnapshot } from "@/lib/rail/context-snapshot";
 import type { RailPageContext, RailTurn } from "@/lib/rail/contracts";
 import { readJarvisBrain } from "@/lib/rail/jarvis-brain";
-import { formatJarvisBrainPrompt } from "@/lib/rail/jarvis-brain-core";
+import {
+  buildJarvisConversationRecap,
+  formatJarvisBrainPrompt,
+} from "@/lib/rail/jarvis-brain-core";
 import { type JarvisTurnResult, runJarvisTurn } from "@/lib/rail/jarvis-loop";
 import {
   type executePlatformTool,
@@ -79,7 +82,17 @@ export function buildOpenRailySystemPrompt(input: {
   return lines.join("\n\n");
 }
 
-/** Build the bounded message stack for one open Raily turn. */
+/**
+ * Build the bounded message stack for one open Raily turn.
+ *
+ * The newest eight supplied turns stay verbatim; eligible older supplied
+ * turns (within the unchanged twelve-turn HTTP bound) are carried as a capped
+ * deterministic recap inserted as DATA ONLY before the recent dialogue. The
+ * recent dialogue stays in order and the real latest user message stays last.
+ * No recap is emitted when nothing would be lost. The recap is derived only
+ * from the supplied transcript in this call: nothing is persisted and no
+ * extra model inference runs.
+ */
 export function buildOpenRailyMessages(input: {
   lang: "th" | "en";
   member: boolean;
@@ -94,10 +107,14 @@ export function buildOpenRailyMessages(input: {
     member: input.member,
     toolsPrompt: input.toolsPrompt,
   });
-  const history = input.history
-    .filter((turn) => turn.content.trim())
-    .slice(-12)
+  const suppliedHistory = input.history.filter((turn) => turn.content.trim());
+  const recapBlock = buildJarvisConversationRecap(suppliedHistory, 8);
+  const history = suppliedHistory
+    .slice(-8)
     .map((turn) => ({ role: turn.role, content: turn.content }));
+  const recap: ServerLlmChatMessage | null = recapBlock
+    ? { role: "user", content: recapBlock }
+    : null;
   const context: ServerLlmChatMessage | null = input.contextBlock
     ? {
         role: "user",
@@ -114,6 +131,7 @@ export function buildOpenRailyMessages(input: {
     { role: "system", content: system },
     ...(context ? [context] : []),
     ...(brain ? [brain] : []),
+    ...(recap ? [recap] : []),
     ...history,
     { role: "user", content: input.message },
   ];

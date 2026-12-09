@@ -46,7 +46,10 @@ import {
   pureGreetingReply,
 } from "@/lib/rail/escalation";
 import { readJarvisBrain } from "@/lib/rail/jarvis-brain";
-import { formatJarvisBrainPrompt } from "@/lib/rail/jarvis-brain-core";
+import {
+  buildJarvisConversationRecap,
+  formatJarvisBrainPrompt,
+} from "@/lib/rail/jarvis-brain-core";
 import { runJarvisTurn } from "@/lib/rail/jarvis-loop";
 import { railKnowledgeEnabled } from "@/lib/rail/knowledge-config";
 import { createRailKnowledgeRuntime } from "@/lib/rail/knowledge-runtime";
@@ -390,7 +393,7 @@ export function createLeadChatPostHandler(overrides: Partial<LeadChatDeps> = {})
         deps.readCompetitorsResult(),
         deps.readLatestBriefSnapshot(),
         deps.listWorkspaceTodos(),
-        deps.readRailConversationHistory(16).catch(() => ({
+        deps.readRailConversationHistory(40).catch(() => ({
           conversationId: null,
           mode: "lead" as const,
           messages: [],
@@ -401,12 +404,16 @@ export function createLeadChatPostHandler(overrides: Partial<LeadChatDeps> = {})
       const compNames = competitors.status === "ok" ? competitors.value.map((c) => c.name) : [];
       const publicPersona = extractPublicPersonaContext(profile, compNames);
 
-      const priorTurns: RailTurn[] = persistedHistory.messages.length
-        ? persistedHistory.messages
-            .slice(-12)
-            .filter((m) => m.content.trim().length > 0)
-            .map((m) => ({ role: m.role, content: sanitizeContextText(m.content, 2000) }))
-        : clientHistory;
+      // Already-scoped persisted history (up to the store bound of 40) is the
+      // source of truth, falling back to the sanitized client history. The
+      // verbatim recent window stays capped at 12; older turns from the same
+      // source feed only the capped DATA ONLY recap in the model stack below.
+      const persistedTurns: RailTurn[] = persistedHistory.messages
+        .filter((m) => m.content.trim().length > 0)
+        .map((m) => ({ role: m.role, content: sanitizeContextText(m.content, 2000) }))
+        .filter((m) => m.content.length > 0);
+      const sourceTurns: RailTurn[] = persistedTurns.length ? persistedTurns : clientHistory;
+      const priorTurns: RailTurn[] = sourceTurns.slice(-12);
 
       const safety = await assessRailRequest({
         message,
@@ -742,6 +749,12 @@ export function createLeadChatPostHandler(overrides: Partial<LeadChatDeps> = {})
           ? "\n\nFactual Turn: Answer only from the evidence catalog below. Every factual sentence must be supported by the listed evidence and cite it inline as [evidence-id] using only IDs from the catalog; do not invent source titles or URLs. If the evidence does not support a claim, say it is unknown instead of asserting it."
           : "");
       const brainPrompt = factual || !brain ? "" : formatJarvisBrainPrompt(brain, message, lang);
+      // Deterministic extractive recap of older user statements that fall
+      // outside the verbatim recent window, as untrusted background for
+      // conversation/action turns only. Factual synthesis never receives it,
+      // so it can never be treated as evidence. Pure transform: no durable
+      // memory write and no extra inference; "" when nothing would be lost.
+      const recapBlock = factual ? "" : buildJarvisConversationRecap(sourceTurns);
 
       const messages: ServerLlmChatMessage[] = [
         { role: "system", content: systemPrompt },
@@ -769,6 +782,7 @@ export function createLeadChatPostHandler(overrides: Partial<LeadChatDeps> = {})
               },
             ]
           : []),
+        ...(recapBlock ? [{ role: "user" as const, content: recapBlock }] : []),
         ...priorTurns.map((turn) => ({ role: turn.role, content: turn.content })),
         { role: "user", content: message },
       ];
