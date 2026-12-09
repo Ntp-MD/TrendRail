@@ -121,13 +121,19 @@ function elapsedOf(source: PerSourceEntry, now: number): string {
   return formatClock(ended - started);
 }
 
-function percentOf(source: PerSourceEntry): number {
+function percentOf(source: PerSourceEntry): number | null {
   const { done, total } = source;
-  if (typeof done === "number" && typeof total === "number" && total > 0) {
+  if (
+    typeof done === "number" &&
+    Number.isFinite(done) &&
+    typeof total === "number" &&
+    Number.isFinite(total) &&
+    total > 0
+  ) {
     return Math.min(100, Math.max(0, Math.round((done / total) * 100)));
   }
   if (source.status === "done" || source.status === "skipped") return 100;
-  return 0;
+  return null;
 }
 
 export function QueueHistory({ jobs, lang }: { jobs: RecentJob[]; lang: Lang }) {
@@ -334,26 +340,31 @@ export function QueueJobs({
                       <ul className="queue-source-list">
                         {sources.map((source, index) => {
                           const percent = percentOf(source);
+                          const sourceName = sourceLabel(source.source);
                           return (
                             <li className="queue-source" key={source.source || String(index)}>
-                              <span className="queue-source-name">
-                                {sourceLabel(source.source)}
-                              </span>
+                              <span className="queue-source-name">{sourceName}</span>
                               <span className="queue-source-status" data-status={source.status}>
                                 {tr(lang, SOURCE_STATUS[source.status] ?? source.status)}
                               </span>
                               <span className="queue-source-time">{elapsedOf(source, now)}</span>
-                              <div
-                                className="queue-source-bar"
-                                role="progressbar"
-                                aria-label={tr(lang, "ความคืบหน้า")}
-                                aria-valuemin={0}
-                                aria-valuemax={100}
-                                aria-valuenow={percent}
-                                data-status={source.status}
-                              >
-                                <span style={{ transform: `scaleX(${percent / 100})` }} />
-                              </div>
+                              {percent === null ? (
+                                <span className="chart-note">
+                                  {lang === "th" ? "ไม่ทราบความคืบหน้า" : "Progress unknown"}
+                                </span>
+                              ) : (
+                                <div
+                                  className="queue-source-bar"
+                                  role="progressbar"
+                                  aria-label={`${sourceName}: ${tr(lang, "ความคืบหน้า")}`}
+                                  aria-valuemin={0}
+                                  aria-valuemax={100}
+                                  aria-valuenow={percent}
+                                  data-status={source.status}
+                                >
+                                  <span style={{ transform: `scaleX(${percent / 100})` }} />
+                                </div>
+                              )}
                               {typeof source.items === "number" ? (
                                 <span className="queue-source-items">
                                   {source.items.toLocaleString("en-US")} {tr(lang, "รายการ")}

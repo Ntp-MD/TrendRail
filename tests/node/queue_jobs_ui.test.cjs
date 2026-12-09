@@ -110,3 +110,215 @@ test("settings attaches the assigned device heartbeat and wait reason to device 
   assert.match(source, /device_wait/);
   assert.match(source, /lastSeenAt/);
 });
+
+// Rendered fixture cases: load the real component (same transpile-and-render
+// pattern as the other UI suites) and assert on output semantics only.
+const Module = require("node:module");
+const ts = require("typescript");
+const React = require("react");
+const { renderToStaticMarkup } = require("react-dom/server");
+
+const WEB_ROOT = path.resolve(__dirname, "..", "..", "apps/web");
+const QUEUE_COMPONENT_PATH = path.resolve(WEB_ROOT, "components/live/queue-jobs.tsx");
+
+function loadModule(filename, mocks = {}) {
+  const source = fs.readFileSync(filename, "utf8");
+  const compiled = ts.transpileModule(source, {
+    compilerOptions: {
+      module: ts.ModuleKind.CommonJS,
+      target: ts.ScriptTarget.ES2022,
+      jsx: ts.JsxEmit.ReactJSX,
+    },
+  }).outputText;
+  const loaded = new Module(filename, module);
+  loaded.filename = filename;
+  loaded.paths = module.paths;
+  loaded.require = (id) => {
+    if (Object.hasOwn(mocks, id)) return mocks[id];
+    if (id.startsWith("@/")) {
+      const base = path.resolve(WEB_ROOT, id.slice(2));
+      const target = fs.existsSync(`${base}.tsx`) ? `${base}.tsx` : `${base}.ts`;
+      if (fs.existsSync(target)) return loadModule(target, mocks);
+    }
+    if (id.startsWith(".")) {
+      const base = path.resolve(path.dirname(filename), id);
+      const target = fs.existsSync(`${base}.tsx`) ? `${base}.tsx` : `${base}.ts`;
+      if (fs.existsSync(target)) return loadModule(target, mocks);
+    }
+    return require(id);
+  };
+  loaded._compile(compiled, filename);
+  return loaded.exports;
+}
+
+const LinkMock = ({ href, className, children }) =>
+  React.createElement("a", { href, className }, children);
+LinkMock.default = LinkMock;
+const SubmitButtonMock = ({ children, className, disabled }) =>
+  React.createElement(
+    "button",
+    { type: "submit", className, disabled: disabled || undefined },
+    children,
+  );
+
+const { QueueJobs } = loadModule(QUEUE_COMPONENT_PATH, {
+  "next/link": LinkMock,
+  "@/components/submit-button": { SubmitButton: SubmitButtonMock },
+  "@/lib/job-feedback": {
+    canCancel: () => false,
+    canDiscard: () => false,
+    dailyJobNumbers: () => new Map(),
+    jobHref: (job) => `/jobs/${job.id}`,
+  },
+});
+
+const STARTED_AT = "2026-01-01T00:00:00.000Z";
+const FINISHED_AT = "2026-01-01T00:01:00.000Z";
+
+function sourceEntry(overrides = {}) {
+  return {
+    source: "youtube",
+    status: "running",
+    startedAt: STARTED_AT,
+    finishedAt: FINISHED_AT,
+    ...overrides,
+  };
+}
+
+function renderQueue(perSource, lang = "th") {
+  const job = {
+    id: 901,
+    kind: "fetch",
+    status: "running",
+    progress: 0,
+    total: 0,
+    error: null,
+    created_at: STARTED_AT,
+    cancel_requested: false,
+    lease_until: null,
+    payload: { perSource },
+  };
+  return renderToStaticMarkup(
+    React.createElement(QueueJobs, {
+      jobs: [job],
+      lang,
+      canManage: true,
+      workerOnline: true,
+      cancelAction: async () => {},
+      discardAction: async () => {},
+    }),
+  );
+}
+
+function progressbarTags(html) {
+  return [...html.matchAll(/<[^>]*role="progressbar"[^>]*>/g)].map((match) => match[0]);
+}
+
+function ariaLabelOf(tag) {
+  return tag.match(/aria-label="([^"]*)"/)?.[1] ?? "";
+}
+
+test("missing counters render a localized unknown label instead of a bar", () => {
+  const th = renderQueue({ youtube: sourceEntry() }, "th");
+  assert.ok(th.includes("ไม่ทราบความคืบหน้า"), "th shows the unknown-progress label");
+  assert.equal(progressbarTags(th).length, 0, "th renders no determinate progressbar");
+  assert.doesNotMatch(th, /aria-valuenow/, "th claims no numeric progress value");
+  assert.ok(th.includes("กำลังดำเนินการ"), "th keeps the source status visible");
+  assert.ok(th.includes("01:00"), "th keeps the elapsed time visible");
+
+  const en = renderQueue({ youtube: sourceEntry() }, "en");
+  assert.ok(en.includes("Progress unknown"), "en shows the unknown-progress label");
+  assert.equal(progressbarTags(en).length, 0, "en renders no determinate progressbar");
+  assert.doesNotMatch(en, /aria-valuenow/, "en claims no numeric progress value");
+  assert.ok(en.includes("In progress"), "en keeps the source status visible");
+  assert.ok(en.includes("01:00"), "en keeps the elapsed time visible");
+});
+
+test("unusable counters render unknown progress, not a measured value", () => {
+  const cases = [
+    { done: undefined, total: 10 },
+    { done: 5 },
+    { done: NaN, total: 10 },
+    { done: 5, total: NaN },
+    { done: 5, total: 0 },
+    { done: 5, total: -1 },
+    { done: Infinity, total: 10 },
+    { done: 5, total: Infinity },
+  ];
+  cases.forEach((counters, index) => {
+    const html = renderQueue({ youtube: sourceEntry(counters) }, "th");
+    assert.ok(
+      html.includes("ไม่ทราบความคืบหน้า"),
+      `case ${index} shows the unknown label`,
+    );
+    assert.equal(
+      progressbarTags(html).length,
+      0,
+      `case ${index} renders no determinate progressbar`,
+    );
+    assert.doesNotMatch(html, /aria-valuenow/, `case ${index} claims no numeric value`);
+  });
+});
+
+test("measured zero keeps a real 0 progressbar named for its source", () => {
+  const th = renderQueue({ youtube: sourceEntry({ done: 0, total: 10 }) }, "th");
+  const bars = progressbarTags(th);
+  assert.equal(bars.length, 1, "th renders one progressbar");
+  assert.match(bars[0], /aria-valuenow="0"/, "th reports the measured zero");
+  assert.ok(ariaLabelOf(bars[0]).includes("YouTube"), "th name includes the displayed source");
+  assert.ok(ariaLabelOf(bars[0]).includes("ความคืบหน้า"), "th name is localized");
+  assert.doesNotMatch(th, /ไม่ทราบความคืบหน้า|Progress unknown/, "th shows no unknown label");
+
+  const en = renderQueue({ youtube: sourceEntry({ done: 0, total: 10 }) }, "en");
+  const enBars = progressbarTags(en);
+  assert.equal(enBars.length, 1, "en renders one progressbar");
+  assert.match(enBars[0], /aria-valuenow="0"/, "en reports the measured zero");
+  assert.ok(ariaLabelOf(enBars[0]).includes("YouTube"), "en name includes the displayed source");
+  assert.ok(ariaLabelOf(enBars[0]).includes("Progress"), "en name is localized");
+});
+
+test("finite counters keep the existing bounded partial ratio", () => {
+  const partial = renderQueue({ youtube: sourceEntry({ done: 1, total: 4 }) }, "th");
+  const bars = progressbarTags(partial);
+  assert.equal(bars.length, 1);
+  assert.match(bars[0], /aria-valuenow="25"/);
+
+  const overComplete = renderQueue({ youtube: sourceEntry({ done: 15, total: 10 }) }, "th");
+  assert.match(progressbarTags(overComplete)[0], /aria-valuenow="100"/, "ratio stays bounded");
+});
+
+test("done and skipped sources keep the completion fallback without counters", () => {
+  for (const status of ["done", "skipped"]) {
+    const html = renderQueue({ youtube: sourceEntry({ status }) }, "th");
+    const bars = progressbarTags(html);
+    assert.equal(bars.length, 1, `${status} renders a progressbar`);
+    assert.match(bars[0], /aria-valuenow="100"/, `${status} falls back to complete`);
+    assert.ok(ariaLabelOf(bars[0]).includes("YouTube"), `${status} name includes the source`);
+    assert.doesNotMatch(html, /ไม่ทราบความคืบหน้า/, `${status} shows no unknown label`);
+  }
+});
+
+test("each measured bar has a distinct accessible name for its source", () => {
+  const perSource = {
+    youtube: sourceEntry({ done: 1, total: 4 }),
+    gnews: sourceEntry({ source: "gnews", done: 0, total: 10 }),
+  };
+  for (const [lang, progressWord] of [
+    ["th", "ความคืบหน้า"],
+    ["en", "Progress"],
+  ]) {
+    const bars = progressbarTags(renderQueue(perSource, lang));
+    assert.equal(bars.length, 2, `${lang} renders one bar per source`);
+    const labels = bars.map(ariaLabelOf);
+    assert.equal(new Set(labels).size, 2, `${lang} accessible names are distinct`);
+    assert.ok(labels.some((label) => label.includes("YouTube")), `${lang} names YouTube`);
+    assert.ok(
+      labels.some((label) => label.includes("Google News")),
+      `${lang} names Google News`,
+    );
+    assert.ok(
+      labels.every((label) => label.includes(progressWord)),
+      `${lang} names include the localized progress word`,
+    );
+  }
+});
