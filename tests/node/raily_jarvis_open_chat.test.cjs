@@ -35,6 +35,7 @@ function loadTs(relative, mocks = {}) {
 const jarvis = loadTs("lib/rail/jarvis-loop.ts");
 const snapshot = loadTs("lib/rail/context-snapshot.ts");
 const openChat = loadTs("lib/rail/open-chat.ts");
+const assistantPrompt = loadTs("lib/rail/assistant-prompt.ts");
 
 test("Jarvis parses at most two well-formed tool calls and strips every XML tag", () => {
   const text =
@@ -70,6 +71,19 @@ test("untrusted context strips injection lines and secret-like tokens", () => {
   assert.equal(snapshot.sanitizeContextText("ราคา 199 บาท"), "ราคา 199 บาท");
 });
 
+test("the shared base prompt carries universal rules only", () => {
+  const base = assistantPrompt.STATIC_RAILY_BASE_PROMPT;
+  assert.equal(typeof base, "string");
+  assert.match(base, /You are Raily/);
+  assert.match(base, /Open Conversation/);
+  assert.match(base, /Automatic Self-Inference/);
+  assert.match(base, /Honesty & Grounding/);
+  assert.match(base, /Security/);
+  assert.doesNotMatch(base, /raily-tool|PLATFORM TOOLS|No platform tools|Tool usage/);
+  assert.doesNotMatch(base, /Guest mode|Workspace mode/);
+  assert.doesNotMatch(base, /<copy>|Markdown/);
+});
+
 test("the open Raily prompt is Jarvis-style, self-inferring, and tool-aware", () => {
   const memberPrompt = openChat.buildOpenRailySystemPrompt({
     lang: "th",
@@ -82,6 +96,16 @@ test("the open Raily prompt is Jarvis-style, self-inferring, and tool-aware", ()
   assert.match(memberPrompt, /raily-tool/);
   assert.match(memberPrompt, /forecasts/);
   assert.match(memberPrompt, /Workspace mode/);
+  // Order: shared base first, then the tool block, then the Widget suffix.
+  assert.equal(memberPrompt.startsWith(assistantPrompt.STATIC_RAILY_BASE_PROMPT), true);
+  const toolsIndex = memberPrompt.indexOf("PLATFORM TOOLS");
+  const toolUsageIndex = memberPrompt.indexOf("Tool usage:");
+  const modeIndex = memberPrompt.indexOf("Workspace mode");
+  const formattingIndex = memberPrompt.indexOf("Formatting:");
+  assert.ok(toolsIndex > 0);
+  assert.ok(toolUsageIndex > toolsIndex);
+  assert.ok(modeIndex > toolUsageIndex);
+  assert.ok(formattingIndex > modeIndex);
 
   const guestPrompt = openChat.buildOpenRailySystemPrompt({
     lang: "en",
@@ -89,11 +113,23 @@ test("the open Raily prompt is Jarvis-style, self-inferring, and tool-aware", ()
     toolsPrompt: "",
   });
   assert.match(guestPrompt, /Guest mode/);
-  assert.match(guestPrompt, /No platform tools are available/);
+  assert.doesNotMatch(guestPrompt, /No platform tools are available/);
   assert.doesNotMatch(guestPrompt, /PLATFORM TOOLS \(Jarvis Execution\)/);
+  assert.doesNotMatch(guestPrompt, /PLATFORM TOOLS/);
+  assert.doesNotMatch(guestPrompt, /raily-tool/);
+  assert.doesNotMatch(guestPrompt, /Tool usage/);
+  // Guests get no tool text even if a registry prompt is passed in.
+  const guestWithRegistry = openChat.buildOpenRailySystemPrompt({
+    lang: "en",
+    member: false,
+    toolsPrompt: "PLATFORM TOOLS (Jarvis Execution):\n- search_workspace_items",
+  });
+  assert.doesNotMatch(guestWithRegistry, /PLATFORM TOOLS/);
+  assert.doesNotMatch(guestWithRegistry, /raily-tool/);
+  assert.doesNotMatch(guestWithRegistry, /Tool usage/);
 });
 
-test("open messages put server system first, bounded history next, and context before the question", () => {
+test("open messages put system first, context next, then bounded history and the question last", () => {
   const messages = openChat.buildOpenRailyMessages({
     lang: "th",
     member: true,
@@ -105,14 +141,21 @@ test("open messages put server system first, bounded history next, and context b
     ],
     message: "อันนี้ราคาเท่าไร",
   });
+  assert.equal(messages.length, 5);
   assert.equal(messages[0].role, "system");
   assert.equal(messages.at(-1).content, "อันนี้ราคาเท่าไร");
   const context = messages.find((message) => message.content.includes("<<<CONTEXT"));
   assert.ok(context);
   assert.match(context.content, /CURRENT PAGE & VIEW/);
+  // Context precedes history in the stack: system, context, history, question.
+  assert.equal(messages[1], context);
   assert.deepEqual(
-    messages.slice(1, 3).map((message) => message.role),
+    messages.slice(2, 4).map((message) => message.role),
     ["user", "assistant"],
+  );
+  assert.deepEqual(
+    messages.slice(2, 4).map((message) => message.content),
+    ["เมื่อกี้พูดถึงร้านกาแฟ", "ใช่ครับ"],
   );
 });
 
