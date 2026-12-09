@@ -14,6 +14,8 @@ export type FetchPayload = {
   max_age_days?: number;
   execution_target?: "server" | "device" | "hosted";
   device_id?: string | null;
+  /** Internal marker: the job was validated for local public Ads collection. */
+  local_public_ads?: true;
 };
 
 export type CollectPayload = {

@@ -116,6 +116,8 @@ export async function enqueueFetch(
     }
   }
   let executionTarget: "server" | "device" | "hosted" = deviceRequested ? "device" : "hosted";
+  // Set only after the local source list is validated below.
+  let localPublicAds = false;
   let id: number;
   let selectedSources: string[];
   let keywords: string[];
@@ -159,6 +161,17 @@ export async function enqueueFetch(
             "งานบนเซิร์ฟเวอร์ local รองรับเฉพาะ YouTube, Google News และโฆษณาสาธารณะ Facebook/TikTok",
         };
       }
+      // The local worker claims by workspace; refuse to queue an Ads job that its exact
+      // configured workspace cannot see.
+      const workerWorkspaceId = (process.env.WORKER_WORKSPACE_ID ?? "").trim();
+      if (!workerWorkspaceId || workerWorkspaceId !== scope.workspaceId) {
+        return {
+          field: "submit",
+          message: "งาน Ads local ต้องตั้งค่า WORKER_WORKSPACE_ID ให้ตรงกับพื้นที่ทำงานนี้ก่อนค้นหา",
+        };
+      }
+      // Internal routing marker: the local worker claims and recovers only these jobs.
+      localPublicAds = true;
     }
     if (
       (executionTarget === "hosted" || executionTarget === "server") &&
@@ -180,6 +193,7 @@ export async function enqueueFetch(
           max_age_days,
           execution_target: executionTarget,
           device_id: deviceId || null,
+          ...(localPublicAds ? { local_public_ads: true } : {}),
         }
       : {
           q,
@@ -188,6 +202,7 @@ export async function enqueueFetch(
           max_age_days,
           execution_target: executionTarget,
           device_id: deviceId || null,
+          ...(localPublicAds ? { local_public_ads: true } : {}),
         };
     id = await createFetchJob(payload);
   } catch {
