@@ -365,6 +365,233 @@ export function asksAboutWorkspaceRecords(message: string): boolean {
   return english || thai;
 }
 
+export type RailTurnKind = "conversation" | "factual" | "action";
+
+export type RailTurnRoute = {
+  kind: RailTurnKind;
+  intent: RailIntent;
+  mixedOpener: boolean;
+  priorUserMessage: string | null;
+};
+
+const RAIL_GREETING_EN =
+  /^(?:hi+|hello+|hey+|hiya|howdy|yo|good morning|good afternoon|good evening|good day|greetings|sawadee|sawasdee|sawatdee|swasdee)\b[\s,.!;:—-]*/i;
+const RAIL_GREETING_TH =
+  /^(?:สวัสดี(?:ตอนเช้า|ตอนบ่าย|ตอนเย็น|ตอนค่ำ)?|หวัดดี|ทักทาย|ไฮ+|เฮ้+|เฮลโหล+|ฮัลโหล+)(?:\s*(?:นะคะ|นะครับ|ค่ะ|คะ|ครับ|คร้าบ|คับ|จ๊ะ|จ้า|ค่า))?[\s,.!;:]*/u;
+const RAIL_SOCIAL_REST =
+  /^(?:how are you|how'?s it going|what'?s up|what about you|nice to meet you|เป็นไงบ้าง|สบายดีไหม|วันนี้เป็นไงบ้าง|อยู่ไหม)(?:\s+(?:today|tonight|now))?(?:\s*(?:ค่ะ|ครับ|คะ|นะคะ|นะครับ))?[\s?.!]*$/iu;
+const RAIL_SOCIAL_WHOLE =
+  /^(?:thank(?:s| you)|thx|bye|goodbye|see you(?: later)?|ขอบคุณ(?:ค่ะ|ครับ|คะ)?|ขอบใจ(?:ค่ะ|ครับ)?|ลาก่อน|บ๊ายบาย)[\s!.]*$/i;
+const RAIL_IMPERATIVE =
+  /^(?:please\s+|kindly\s+)?(?:show|open|read|list|compare|get|tell me|give me|summarize|summarise|find|check|search|look up|write|draft|compose|create|rewrite|translate|shorten|verify|confirm|save|record|publish|fetch)\b/i;
+const RAIL_IMPERATIVE_TH =
+  /^(?:ช่วย|กรุณา)?(?:แสดง|เปิด|อ่าน|ดู|เปรียบเทียบ|สรุป|ค้นหา|เช็ค|เช็ก|หา|บอก|เขียน|ร่าง|แต่ง|แปล|ย่อ|บันทึก|สร้าง|เพิ่ม|ตรวจ|เผยแพร่|ยืนยัน)/;
+const RAIL_ACTION =
+  /^(?:please\s+|kindly\s+)?(?:check|verify|confirm|save|record|publish|search|fetch|run|sweep|look up|do it|go ahead)\b/i;
+const RAIL_ACTION_TH = /^(?:ช่วย|กรุณา)?(?:เช็ค|เช็ก|ตรวจ|บันทึก|เผยแพร่|ยืนยัน|ค้นหา|กวาด|ลงมือทำ|ลงมือเลย)/;
+const RAIL_CREATIVE =
+  /^(?:please\s+|kindly\s+)?(?:write|draft|compose|create|rewrite|translate|shorten)\b/i;
+const RAIL_CREATIVE_TH = /^(?:ช่วย|กรุณา)?(?:เขียน|ร่าง|แต่ง|แปล|ย่อ)/;
+const RAIL_CHAT = /^(?:can we chat|let's chat|just chat|want to chat|wanna chat)\b/i;
+const RAIL_CHAT_TH = /^(?:คุยเล่น|คุยกันหน่อย|เม้าท์)/;
+const RAIL_HYPO = /^(?:what if|imagine|suppose|hypothetically|if (?:i|we|my|our))\b/i;
+const RAIL_HYPO_TH = /^(?:สมมติ|จินตนาการ|ลองนึกว่า|ถ้า(?:ฉัน|เรา|ราคา|ยอดขาย|โปรโมชัน|มัน).{0,60}จะ)/;
+const RAIL_ADVICE = /\b(?:best way|ways to|how (?:can|do|should) i)\b|ทำอะไรดี|ไปไหนดี|กินอะไรดี/i;
+// Anchored at the start, reusing the intent classifier's own word lists.
+const RAIL_WEB_START = new RegExp(`^(?:${WEB_WORDS.source})`, "i");
+const RAIL_TOPIC_START = new RegExp(
+  `^(?:${PROFILE_WORDS.source}|${COMPETITOR_WORDS.source}|${USAGE_WORDS.source}|${PLAN_WORDS.source}|${JOB_WORDS.source}|${ITEMS_WORDS.source}|${ANALYSIS_WORDS.source})`,
+  "i",
+);
+
+function stripRailGreeting(message: string): { rest: string; mixedOpener: boolean } {
+  let rest = message.trim();
+  let hadGreeting = false;
+  for (let i = 0; i < 2; i++) {
+    const next = rest.replace(RAIL_GREETING_EN, "").replace(RAIL_GREETING_TH, "").trim();
+    if (next === rest) break;
+    hadGreeting = true;
+    rest = next;
+  }
+  return { rest, mixedOpener: hadGreeting && rest !== "" && !RAIL_SOCIAL_REST.test(rest) };
+}
+
+function isRailQuestion(rest: string): boolean {
+  return (
+    /\?/.test(rest) ||
+    /^\s*(?:what|why|when|where|which|who|how|can|could|is|are|do|does|did|should|would)\b/i.test(
+      rest,
+    ) ||
+    /อะไร|อย่างไร|ยังไง|ทำไม|ที่ไหน|เมื่อไร|เมื่อไหร่|กี่|เท่าไร|เท่าไหร่|ไหม|หรือเปล่า/.test(rest)
+  );
+}
+
+function railLookupStart(rest: string): boolean {
+  const stripped = rest
+    .replace(
+      /^(?:today'?s|this week|this month|latest|current|currently|now|tonight|tomorrow|yesterday)\s+/i,
+      "",
+    )
+    .replace(/^(?:วันนี้|สัปดาห์นี้|เดือนนี้|ตอนนี้|ล่าสุด|ปัจจุบัน|พรุ่งนี้|เมื่อวาน)/, "")
+    .trim();
+  return (
+    RAIL_WEB_START.test(stripped) ||
+    RAIL_TOPIC_START.test(rest) ||
+    rest.startsWith("รายการ") ||
+    /^(?:latest|current|today'?s)\b/i.test(rest)
+  );
+}
+
+function railIsActionRequest(message: string, rest: string): boolean {
+  return (
+    RAIL_ACTION.test(rest) ||
+    RAIL_ACTION_TH.test(rest) ||
+    /\b(?:want|need)\b.{0,40}\b(?:check|save|publish|record|verify|search|fetch)\b/i.test(
+      message,
+    ) ||
+    /(?:อยากให้|ต้องการให้).{0,24}(?:เช็ค|เช็ก|บันทึก|ค้นหา)/.test(message) ||
+    /(?:เช็ค|เช็ก|บันทึก|ค้นหา).{0,40}ให้หน่อย/.test(message)
+  );
+}
+
+function railRoute(kind: RailTurnKind, intent: RailIntent, mixedOpener: boolean): RailTurnRoute {
+  return { kind, intent, mixedOpener, priorUserMessage: null };
+}
+
+function routeRailCore(message: string, arithmeticHistory: RailTurn[] = []): RailTurnRoute {
+  const intent = classifyRailIntent(message);
+  const { rest, mixedOpener } = stripRailGreeting(message);
+  if (isPublicOfferComparison(message)) return railRoute("factual", intent, mixedOpener);
+  if (railIsActionRequest(message, rest)) return railRoute("action", intent, mixedOpener);
+  if (isGoalOrPredictionQuestion(message)) return railRoute("conversation", intent, mixedOpener);
+
+  const lookup = railLookupStart(rest);
+  const shape =
+    isRailQuestion(rest) || RAIL_IMPERATIVE.test(rest) || RAIL_IMPERATIVE_TH.test(rest) || lookup;
+  const clauseVerb =
+    /\b(?:compare|check|show|list|search|find|save|record|tell me)\b|เปรียบเทียบ|เช็ค|เช็ก|ค้นหา|แสดง|บันทึก|สรุป/.test(
+      message,
+    );
+  const privateQuestion =
+    isPrivateAccountOrWorkspaceQuestion(message) ||
+    asksAboutWorkspaceRecords(message) ||
+    asksForAccountSubscription(message);
+  // Concrete private clauses win over social/creative/hypothetical framing below.
+  if (privateQuestion && (shape || clauseVerb)) return railRoute("factual", intent, mixedOpener);
+  if (rest === "" || RAIL_SOCIAL_REST.test(rest) || RAIL_SOCIAL_WHOLE.test(rest)) {
+    return railRoute("conversation", intent, mixedOpener);
+  }
+  if (
+    asksForPracticalGuidance(message) ||
+    isConversationArithmeticQuestion(message, arithmeticHistory) ||
+    RAIL_ADVICE.test(message)
+  ) {
+    return railRoute("conversation", intent, mixedOpener);
+  }
+  if (RAIL_HYPO.test(rest) || RAIL_HYPO_TH.test(rest)) {
+    const escape = clauseVerb && /(?:latest|current|actual|ล่าสุด|ปัจจุบัน)/i.test(message);
+    return railRoute(escape ? "factual" : "conversation", intent, mixedOpener);
+  }
+  const aggregate =
+    /\bhow many\b|\btotal (?:view )?count\b|\bwhat is the total\b/i.test(message) ||
+    /กี่(?:รายการ|ชิ้น|อัน|โพสต์|ข่าว|โฆษณา|แหล่ง)|ทั้งหมดกี่|รวมเท่าไร|รวมเท่าไหร่/.test(message);
+  if (aggregate) return railRoute("factual", intent, mixedOpener);
+  const withoutTime = message.replace(
+    /\b(?:today|tonight|currently|current|now|this week|this month|latest|tomorrow|yesterday|right now|still)\b|วันนี้|ตอนนี้|ปัจจุบัน|สัปดาห์นี้|เดือนนี้|ล่าสุด|พรุ่งนี้|เมื่อวาน/gi,
+    " ",
+  );
+  if (needsCurrentPublicFacts(message) && intent.wantsWeb && shape && WEB_WORDS.test(withoutTime)) {
+    return railRoute("factual", intent, mixedOpener);
+  }
+  if (RAIL_CREATIVE.test(rest) || RAIL_CREATIVE_TH.test(rest)) {
+    return railRoute("conversation", intent, mixedOpener);
+  }
+  if (RAIL_CHAT.test(rest) || RAIL_CHAT_TH.test(rest)) {
+    return railRoute("conversation", intent, mixedOpener);
+  }
+  if (lookup) return railRoute("factual", intent, mixedOpener);
+  if (
+    shape &&
+    (intent.kind === "workspace" || (intent.kind === "web" && !wantsWebOptOut(message)))
+  ) {
+    return railRoute("factual", intent, mixedOpener);
+  }
+  if (
+    isNavigationIntent(message) ||
+    /\btrendrail\b|\bfeature\b|\bwhat is\b|\bhow does\b|\bexplain\b|ฟีเจอร์|อธิบาย|ติดตามราคา/i.test(
+      message,
+    )
+  ) {
+    return railRoute("factual", intent, mixedOpener);
+  }
+  return railRoute("conversation", intent, mixedOpener);
+}
+
+function isAmbiguousContinuation(rest: string): boolean {
+  if (!rest || rest.length > 80) return false;
+  const marker =
+    /^(?:and\b|then\b|also\b|what about|how about|วันนี้|พรุ่งนี้|เมื่อวาน|สัปดาห์นี้|เดือนนี้|ตอนนี้|แล้ว|อันนี้|อันนั้น)/i.test(
+      rest,
+    ) ||
+    /\b(?:it|that|this|those|them|today|tomorrow|yesterday|now)\b/i.test(rest) ||
+    /อันนี้|อันนั้น|นั่น|นี่|วันนี้|พรุ่งนี้|เมื่อวาน|สัปดาห์นี้/.test(rest);
+  if (!marker) return false;
+  const bareTime =
+    /^(?:and\s+|then\s+|also\s+)?(?:today|tomorrow|yesterday|now|this week|this month)[\s?.!]*$/i.test(
+      rest,
+    ) ||
+    /^(?:แล้ว\s*)?(?:วันนี้|พรุ่งนี้|เมื่อวาน|สัปดาห์นี้|เดือนนี้|ตอนนี้)(?:ล่ะ|ละ|ครับ|ค่ะ|คะ)?[\s?.!]*$/u.test(rest);
+  return (
+    bareTime || isRailQuestion(rest) || RAIL_IMPERATIVE.test(rest) || RAIL_IMPERATIVE_TH.test(rest)
+  );
+}
+
+/**
+ * Single pure routing policy for conversation vs factual vs action turns.
+ * Reads only the last 4 user turns, and only to resolve an ambiguous
+ * short continuation. Callers: planRailRetrieval and buildRailMessages —
+ * branch on route.kind; reuse route.priorUserMessage on continuations.
+ */
+export function routeRailTurn(input: {
+  message: string;
+  history?: readonly { role: string; content: string }[];
+}): RailTurnRoute {
+  const userTurns = (input.history ?? []).filter((turn) => turn.role === "user").slice(-4);
+  const arithmeticHistory: RailTurn[] = userTurns.map((turn) => ({
+    role: "user",
+    content: turn.content,
+  }));
+  const core = routeRailCore(input.message, arithmeticHistory);
+  if (core.kind === "action") return core;
+  const { rest } = stripRailGreeting(input.message);
+  const blocked =
+    rest === "" ||
+    RAIL_SOCIAL_REST.test(rest) ||
+    RAIL_SOCIAL_WHOLE.test(rest) ||
+    RAIL_CREATIVE.test(rest) ||
+    RAIL_CREATIVE_TH.test(rest) ||
+    RAIL_CHAT.test(rest) ||
+    RAIL_CHAT_TH.test(rest) ||
+    RAIL_HYPO.test(rest) ||
+    RAIL_HYPO_TH.test(rest) ||
+    RAIL_ADVICE.test(input.message) ||
+    asksForPracticalGuidance(input.message) ||
+    isGoalOrPredictionQuestion(input.message) ||
+    isConversationArithmeticQuestion(input.message, arithmeticHistory);
+  if (blocked || !isAmbiguousContinuation(rest)) return core;
+  for (let i = userTurns.length - 1; i >= 0; i--) {
+    const priorMessage = userTurns[i].content;
+    const prior = routeRailCore(priorMessage);
+    if (prior.kind !== "conversation") {
+      return { ...prior, mixedOpener: core.mixedOpener, priorUserMessage: priorMessage };
+    }
+    const priorRest = stripRailGreeting(priorMessage).rest;
+    if (RAIL_SOCIAL_REST.test(priorRest) || isAmbiguousContinuation(priorRest)) continue;
+    break;
+  }
+  return core;
+}
+
 /** Instant deterministic reply for unambiguous product navigation; no model call. */
 export function navigationFastPathReply(message: string): NavigationReply | null {
   const dest = railMatchDestination(message);

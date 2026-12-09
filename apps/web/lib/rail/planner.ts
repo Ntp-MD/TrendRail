@@ -1,4 +1,5 @@
 import type { RailRetrievalScope, RailToolName } from "./knowledge-types";
+import { routeRailTurn } from "./retrieval";
 
 export type RailRetrievalPlan = {
   subqueries: string[];
@@ -17,9 +18,17 @@ function subqueries(message: string): string[] {
 export function planRailRetrieval(input: {
   message: string;
   scope: RailRetrievalScope;
+  history?: readonly { role: string; content: string }[];
 }): RailRetrievalPlan {
-  const message = input.message.toLowerCase();
+  const route = routeRailTurn({ message: input.message, history: input.history ?? [] });
   const queries = subqueries(input.message);
+  if (route.kind === "conversation") {
+    return { subqueries: queries, tools: [], risk: "low" };
+  }
+  const effectiveMessage = route.priorUserMessage
+    ? `${route.priorUserMessage} ${input.message}`
+    : input.message;
+  const message = effectiveMessage.toLowerCase();
   const tools = new Set<RailToolName>();
   const privateAllowed =
     input.scope.mode === "member" &&
