@@ -1664,6 +1664,7 @@ function makeLeadSafetyHandler(options = {}) {
     appended: [],
     jarvisCalls: [],
     reserveCalls: 0,
+    refundCalls: 0,
     writeCalls: [],
     contextInputs: [],
     languageChecks: [],
@@ -1734,11 +1735,11 @@ function makeLeadSafetyHandler(options = {}) {
       executePlatformTool: async () => ({}),
       formatPlatformToolsPrompt: () => "",
     },
-    "@/lib/variant": { appVariant: () => "prod" },
+    "@/lib/variant": { appVariant: () => options.variant ?? "prod" },
     "@/lib/workspaces/scoped": {},
   });
   const handler = chat.createLeadChatPostHandler({
-    appVariant: () => "prod",
+    appVariant: () => options.variant ?? "prod",
     resolveSession: async () => ({
       signedIn: true,
       mode: "member",
@@ -1768,11 +1769,16 @@ function makeLeadSafetyHandler(options = {}) {
       return {};
     },
     touchWorkspaceActivity: async () => ({}),
-    reserveBucketQuota: async () => {
+    reserveBucketQuota: async (...args) => {
       state.reserveCalls += 1;
+      if (options.reserveBucketQuota) return options.reserveBucketQuota(...args);
       return { allowed: true, used: 1, limit: 150, remaining: 149 };
     },
-    refundBucketQuota: async () => ({}),
+    refundBucketQuota: async (...args) => {
+      state.refundCalls += 1;
+      if (options.refundBucketQuota) return options.refundBucketQuota(...args);
+      return {};
+    },
     executeRailWriteAction: async (...args) => {
       state.writeCalls.push(args);
       return { ok: true };
@@ -2076,6 +2082,43 @@ test("Lead chat escalation returns handoff with three summary lines and no model
   assert.equal(state.reserveCalls, 0);
   assert.equal(state.contextInputs.length, 0);
   assert.equal(state.writeCalls.length, 0);
+});
+
+test("Lead chat fails closed with 503 quota_unavailable on prod when quota reserve throws, and falls back on live", async () => {
+  const throwingReserve = async () => {
+    throw new Error("quota table unavailable");
+  };
+
+  const prod = makeLeadSafetyHandler({ variant: "prod", reserveBucketQuota: throwingReserve });
+  const prodRes = await postLead(prod.handler, { message: "What should we focus on?", lang: "en" });
+  assert.equal(prodRes.status, 503);
+  assert.equal(prodRes.body.ok, false);
+  assert.equal(prodRes.body.code, "quota_unavailable");
+  assert.equal(
+    prodRes.body.detailEn,
+    "Chat quota checking is temporarily unavailable — please try again shortly.",
+  );
+  assert.equal(
+    prodRes.body.detailTh,
+    "ระบบตรวจสอบโควตาแชตไม่พร้อมใช้งานชั่วคราว — โปรดลองอีกครั้งในอีกสักครู่",
+  );
+  assert.equal(prodRes.body.chatQuota, null);
+  assert.deepEqual(prodRes.body.brainStats, { memories: 0, playbooks: 0, feedback: 0 });
+  assert.equal(prod.state.reserveCalls, 1);
+  assert.equal(prod.state.jarvisCalls.length, 0);
+  assert.equal(prod.state.refundCalls, 0);
+  assert.equal(prod.state.appended.filter((m) => m.role === "assistant").length, 0);
+
+  const live = makeLeadSafetyHandler({ variant: "live", reserveBucketQuota: throwingReserve });
+  const liveRes = await postLead(live.handler, { message: "What should we focus on?", lang: "en" });
+  assert.equal(liveRes.status, 200);
+  assert.equal(liveRes.body.ok, true);
+  assert.equal(liveRes.body.reply, "ok reply");
+  assert.equal(liveRes.body.chatQuota, null);
+  assert.deepEqual(liveRes.body.brainStats, { memories: 0, playbooks: 0, feedback: 0 });
+  assert.equal(live.state.reserveCalls, 1);
+  assert.equal(live.state.jarvisCalls.length, 1);
+  assert.equal(live.state.refundCalls, 0);
 });
 
 test("Jarvis loop seeds turn evidence from user messages and carries round-1 payload evidence into round 2", async () => {

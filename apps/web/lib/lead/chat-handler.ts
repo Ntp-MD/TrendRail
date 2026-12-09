@@ -413,6 +413,20 @@ export function createLeadChatPostHandler(overrides: Partial<LeadChatDeps> = {})
         }
         chatQuotaReserved = true;
       } catch {
+        if (deps.appVariant() === "prod") {
+          return NextResponse.json(
+            {
+              ok: false,
+              code: "quota_unavailable",
+              detailTh: "ระบบตรวจสอบโควตาแชตไม่พร้อมใช้งานชั่วคราว — โปรดลองอีกครั้งในอีกสักครู่",
+              detailEn:
+                "Chat quota checking is temporarily unavailable — please try again shortly.",
+              chatQuota: null,
+              brainStats,
+            },
+            { status: 503 },
+          );
+        }
         // Allow graceful fallback if migration has not yet been applied.
       }
 
