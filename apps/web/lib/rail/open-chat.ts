@@ -11,6 +11,7 @@ import {
   type PlatformToolContext,
 } from "@/lib/rail/platform-tools";
 import { productKnowledgeBlock } from "@/lib/rail/product-knowledge";
+import { reasoningEffortForMessage } from "@/lib/rail/retrieval";
 
 export type OpenRailyInput = {
   message: string;
@@ -137,7 +138,7 @@ export async function runOpenRailyTurn(input: OpenRailyInput): Promise<OpenRaily
     temperature: 0.55,
     maxOutputTokens: 1400,
     timeoutMs: input.timeoutMs ?? 24_000,
-    reasoningEffort: "medium",
+    reasoningEffort: reasoningEffortForMessage(input.message),
     signal: input.signal,
   });
 

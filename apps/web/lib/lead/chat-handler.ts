@@ -31,6 +31,7 @@ import { readJarvisBrain } from "@/lib/rail/jarvis-brain";
 import { formatJarvisBrainPrompt } from "@/lib/rail/jarvis-brain-core";
 import { runJarvisTurn } from "@/lib/rail/jarvis-loop";
 import { executePlatformTool, formatPlatformToolsPrompt } from "@/lib/rail/platform-tools";
+import { reasoningEffortForMessage } from "@/lib/rail/retrieval";
 import { resolveRailSession } from "@/lib/rail/session";
 import { appVariant } from "@/lib/variant";
 import { writeScope } from "@/lib/workspaces/scoped";
@@ -322,6 +323,7 @@ export function createLeadChatPostHandler(overrides: Partial<LeadChatDeps> = {})
       maxOutputTokens: 1400,
       totalBudgetMs: 44_000,
       timeoutMs: 24_000,
+      reasoningEffort: reasoningEffortForMessage(message),
     });
 
     if (!jarvis.ok) {

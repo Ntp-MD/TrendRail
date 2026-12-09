@@ -215,3 +215,43 @@ test("Jarvis runs a tool round, feeds results back, and returns a clean answer",
   assert.deepEqual(result.dashboardEffects, ["items_saved"]);
   assert.equal(calls.length, 2);
 });
+
+test("open Raily forwards dynamic reasoning effort from the message shape", async () => {
+  const efforts = [];
+  const base = {
+    history: [],
+    pageContext: null,
+    lang: "th",
+    member: true,
+    canWrite: true,
+    callModelStream: async (_messages, options) => {
+      efforts.push(options?.reasoningEffort);
+      return { ok: true, text: "ok", model: "mock" };
+    },
+    executeTool: async () => {
+      throw new Error("no tool expected");
+    },
+    loadContextSnapshot: async () => null,
+    toolContext: {
+      workspaceId: "ws-1",
+      ownerId: "owner-1",
+      accountId: "acct-1",
+      role: "owner",
+      lang: "th",
+    },
+  };
+
+  // "ทำไม" is a REASONING_ANALYSIS_TRIGGERS entry, so the analysis message
+  // (containing "วิเคราะห์" plus that trigger) must reach the model as "high".
+  for (const [message, expected] of [
+    ["hi", "low"],
+    ["วิเคราะห์ว่าทำไมยอดขายลดลง", "high"],
+    ["Why did our top terms shift?", "high"],
+    ["How much do you charge?", "medium"],
+  ]) {
+    efforts.length = 0;
+    const result = await openChat.runOpenRailyTurn({ ...base, message });
+    assert.equal(result.ok, true, message);
+    assert.deepEqual(efforts, [expected], message);
+  }
+});
