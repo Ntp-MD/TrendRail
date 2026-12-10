@@ -2,8 +2,11 @@
  * Consensus clustering engine (Phase 1.2).
  *
  * Groups recent `raw_signals` covering the same topic (cosine similarity
- * against their embeddings), collapses near-duplicate press-release copies
- * into ONE vote (a shared `syndicationKey` PR Cluster), and classifies each
+ * against their embeddings; in local embedding mode also a shared-salient-
+ * entity fallback for Thai copy the hashed local embedder scores low),
+ * collapses near-duplicate press-release copies — including syndicated Thai
+ * headlines with normalized-title trigram Jaccard >= 0.85 — into ONE vote
+ * (a shared `syndicationKey` PR Cluster), and classifies each
  * cluster with `classifyClaimEvidence` from `@/lib/rail/market-consensus`:
  * every signal becomes support evidence keyed by `source_domain`, Tier 1
  * sources count as authoritative. Only `corroborated` (>= 2 independent
@@ -107,6 +110,12 @@ export type RunConsensusClusteringOptions = {
 export const DEFAULT_CLUSTER_THRESHOLD = 0.78;
 export const DEFAULT_PR_THRESHOLD = 0.92;
 export const CHUNK_TTL_DAYS = 45;
+/** Local-embedding entity fallback: at least this many shared salient entities... */
+export const LOCAL_ENTITY_CLUSTER_MIN_SHARED = 2;
+/** ...plus a cosine floor, so unrelated texts merely naming the same brand stay apart. */
+export const LOCAL_ENTITY_CLUSTER_MIN_COSINE = 0.14;
+/** Thai headline trigram Jaccard at/above which copies collapse to one PR vote. */
+export const THAI_TITLE_TRIGRAM_JACCARD_THRESHOLD = 0.85;
 
 function cleanString(value: unknown): string {
   return typeof value === "string" ? value.trim() : "";
@@ -150,6 +159,233 @@ export function deriveClusterKey(title: string): string {
   const normalized = cleanString(title) || "cluster";
   const hash = createHash("sha256").update(normalized.toLowerCase()).digest("hex").slice(0, 8);
   return `${slugifyTitle(normalized)}-${hash}`;
+}
+
+/** Common English stop words plus calendar words, never salient brand entities. */
+const SALIENT_ENTITY_STOP_WORDS = new Set([
+  "the",
+  "and",
+  "for",
+  "with",
+  "from",
+  "that",
+  "this",
+  "these",
+  "those",
+  "are",
+  "was",
+  "were",
+  "been",
+  "being",
+  "has",
+  "have",
+  "had",
+  "will",
+  "would",
+  "can",
+  "could",
+  "should",
+  "may",
+  "might",
+  "its",
+  "it",
+  "in",
+  "into",
+  "on",
+  "at",
+  "to",
+  "of",
+  "by",
+  "as",
+  "or",
+  "an",
+  "a",
+  "over",
+  "under",
+  "after",
+  "before",
+  "during",
+  "about",
+  "against",
+  "between",
+  "through",
+  "per",
+  "via",
+  "amid",
+  "says",
+  "said",
+  "told",
+  "according",
+  // Generic geography/demonyms of the Thai media corpus: naming the country
+  // says nothing about which topic a signal covers, so they never count.
+  "thai",
+  "thailand",
+  "january",
+  "february",
+  "march",
+  "april",
+  "june",
+  "july",
+  "august",
+  "september",
+  "october",
+  "november",
+  "december",
+  "monday",
+  "tuesday",
+  "wednesday",
+  "thursday",
+  "friday",
+  "saturday",
+  "sunday",
+]);
+
+function containsThaiScript(value: string): boolean {
+  return /[\u0E00-\u0E7F]/u.test(value);
+}
+
+function containsLatinLetters(value: string): boolean {
+  return /[A-Za-z]/.test(value);
+}
+
+function codePointLength(value: string): number {
+  return Array.from(value).length;
+}
+
+type SalientToken = {
+  raw: string;
+  lower: string;
+  sentenceInitial: boolean;
+};
+
+function hasUppercaseLetter(value: string): boolean {
+  return /\p{Lu}/u.test(value);
+}
+
+/** CamelCase / acronym / alphanumeric brand shapes such as `ChatGPT`, `TEN`, `GPT4`. */
+function isBrandLikeToken(raw: string): boolean {
+  return (
+    /[a-z][A-Z]/.test(raw) ||
+    (/^[A-Z0-9]+$/.test(raw) && /[A-Z]/.test(raw)) ||
+    (/[A-Za-z]/.test(raw) && /\d/.test(raw))
+  );
+}
+
+/**
+ * Salient entities of a text, lower-cased and de-duplicated in first-seen order:
+ * brand / proper Latin tokens (length >= 3, common stop words excluded), plus
+ * Latin tokens sitting next to Thai script (Thai copy often leaves brand names
+ * lower-case) and the resulting Thai-adjacent brand phrases (for example a
+ * Latin brand token immediately followed by a Thai word).
+ */
+export function extractSalientEntities(text: string): string[] {
+  if (typeof text !== "string" || !text.trim()) return [];
+
+  const tokens: SalientToken[] = [];
+  for (const match of text.matchAll(/[\p{L}\p{M}\p{N}]+/gu)) {
+    const raw = match[0];
+    const index = match.index ?? 0;
+    const before = text.slice(0, index).trimEnd();
+    tokens.push({
+      raw,
+      lower: raw.toLowerCase(),
+      sentenceInitial: before === "" || /[.!?\n]$/.test(before),
+    });
+  }
+
+  // A capitalized word only counts as proper when it also appears capitalized
+  // mid-sentence somewhere (or is brand-shaped); sentence-initial capitalization
+  // alone ("Thai brands shift...") is ordinary English orthography.
+  const properNonInitial = new Set<string>();
+  for (const token of tokens) {
+    if (
+      !token.sentenceInitial &&
+      hasUppercaseLetter(token.raw) &&
+      codePointLength(token.raw) >= 3 &&
+      !SALIENT_ENTITY_STOP_WORDS.has(token.lower)
+    ) {
+      properNonInitial.add(token.lower);
+    }
+  }
+
+  const entities = new Set<string>();
+  for (let index = 0; index < tokens.length; index += 1) {
+    const token = tokens[index] as SalientToken;
+    if (codePointLength(token.raw) < 3) continue;
+    if (SALIENT_ENTITY_STOP_WORDS.has(token.lower)) continue;
+    if (!containsLatinLetters(token.raw)) continue;
+
+    const previous = tokens[index - 1];
+    const next = tokens[index + 1];
+    const adjacentThai =
+      previous && containsThaiScript(previous.raw)
+        ? previous
+        : next && containsThaiScript(next.raw)
+          ? next
+          : undefined;
+    const thaiAdjacent = adjacentThai !== undefined && codePointLength(adjacentThai.raw) >= 3;
+
+    const brandLike = isBrandLikeToken(token.raw);
+    const proper =
+      hasUppercaseLetter(token.raw) &&
+      (!token.sentenceInitial || properNonInitial.has(token.lower) || brandLike);
+    if (!proper && !brandLike && !thaiAdjacent) continue;
+
+    entities.add(token.lower);
+    if (thaiAdjacent && adjacentThai) {
+      const thaiToken = adjacentThai.raw.toLowerCase();
+      entities.add(
+        adjacentThai === previous ? `${thaiToken} ${token.lower}` : `${token.lower} ${thaiToken}`,
+      );
+    }
+  }
+  return [...entities];
+}
+
+/** Title with case, punctuation, and spacing removed, for trigram comparison. */
+export function normalizeTitleForTrigrams(title: string): string {
+  return cleanString(title)
+    .toLowerCase()
+    .replace(/[^\p{L}\p{M}\p{N}]+/gu, "");
+}
+
+/** Character 3-grams (by code point) of the normalized title. */
+export function normalizedTitleTrigrams(title: string): Set<string> {
+  const normalized = normalizeTitleForTrigrams(title);
+  const chars = Array.from(normalized);
+  const trigrams = new Set<string>();
+  if (chars.length < 3) {
+    if (normalized) trigrams.add(normalized);
+    return trigrams;
+  }
+  for (let index = 0; index + 3 <= chars.length; index += 1) {
+    trigrams.add(chars.slice(index, index + 3).join(""));
+  }
+  return trigrams;
+}
+
+/** Jaccard similarity of two titles' normalized character-trigram sets. */
+export function titleTrigramJaccard(a: string, b: string): number {
+  return trigramSetJaccard(normalizedTitleTrigrams(a), normalizedTitleTrigrams(b));
+}
+
+function trigramSetJaccard(a: Set<string>, b: Set<string>): number {
+  if (a.size === 0 || b.size === 0) return 0;
+  let intersection = 0;
+  for (const trigram of a) {
+    if (b.has(trigram)) intersection += 1;
+  }
+  const union = a.size + b.size - intersection;
+  return union > 0 ? intersection / union : 0;
+}
+
+function countSharedEntities(a: Set<string>, b: Set<string>): number {
+  const [smaller, larger] = a.size <= b.size ? [a, b] : [b, a];
+  let shared = 0;
+  for (const entity of smaller) {
+    if (larger.has(entity)) shared += 1;
+  }
+  return shared;
 }
 
 function normalizeSignal(raw: ConsensusSignal, index: number): ConsensusSignal | null {
@@ -364,6 +600,22 @@ export async function runConsensusClustering(
     return norm > 0 && Number.isFinite(norm) ? sized.map((value) => value / norm) : sized;
   });
 
+  // Local embedding mode: no remote embedder is in play. An injected embedder
+  // is what actually runs (offline tests inject the local one), so it counts
+  // as local; with the default embedder, `preferRemote: true` means remote.
+  const useLocalEntityClustering = Boolean(options.embedder) || !options.preferRemote;
+  // Extract per field so a capitalized summary opener is still sentence-initial
+  // (joining title+summary first would promote ordinary opener words to entities).
+  const entitySets = usable.map(
+    (signal) =>
+      new Set([
+        ...extractSalientEntities(signal.title),
+        ...extractSalientEntities(signal.summary ?? ""),
+      ]),
+  );
+  const normalizedTitles = usable.map((signal) => normalizeTitleForTrigrams(signal.title));
+  const titleTrigramSets = usable.map((signal) => normalizedTitleTrigrams(signal.title));
+
   // Pairwise similarities (vectors are L2-normalized, so dot == cosine).
   const size = usable.length;
   const similarity = Array.from({ length: size }, () => new Array<number>(size).fill(0));
@@ -375,7 +627,14 @@ export async function runConsensusClustering(
       const sameHash = Boolean(
         usable[i]!.content_hash && usable[i]!.content_hash === usable[j]!.content_hash,
       );
-      const pr = sameHash || cos > prThreshold;
+      const exactDuplicateHeadline =
+        normalizedTitles[i] !== "" && normalizedTitles[i] === normalizedTitles[j];
+      const thaiDuplicateHeadline =
+        containsThaiScript(usable[i]!.title) &&
+        containsThaiScript(usable[j]!.title) &&
+        trigramSetJaccard(titleTrigramSets[i]!, titleTrigramSets[j]!) >=
+          THAI_TITLE_TRIGRAM_JACCARD_THRESHOLD;
+      const pr = sameHash || cos > prThreshold || exactDuplicateHeadline || thaiDuplicateHeadline;
       similarity[i]![j] = cos;
       similarity[j]![i] = cos;
       isPrPair[i]![j] = pr;
@@ -383,8 +642,10 @@ export async function runConsensusClustering(
     }
   }
 
-  // PR collapse: near-duplicates (cosine > 0.92 or identical content_hash)
-  // share one syndicationKey, so copies across domains count as a single vote.
+  // PR collapse: near-duplicates (cosine > 0.92, identical content_hash,
+  // identical headlines, or syndicated Thai headlines whose normalized title
+  // trigram Jaccard >= 0.85) share one syndicationKey, so copies across
+  // domains count as a single vote.
   const prUnion = new UnionFind(size);
   for (let i = 0; i < size; i += 1) {
     for (let j = i + 1; j < size; j += 1) {
@@ -399,11 +660,25 @@ export async function runConsensusClustering(
     for (const index of group) syndicationBySignalId[usable[index]!.id] = syndicationKey;
   }
 
-  // Topic clustering: cosine >= clusterThreshold, plus PR pairs.
+  // Topic clustering: cosine >= clusterThreshold, plus PR pairs. In local
+  // embedding mode, two signals from different source_domains also cluster
+  // when they share >= 2 salient entities and cosine >= 0.14 — the hashed
+  // local embedder scores paraphrased Thai copy low, but shared brand/proper
+  // entities (OpenAI + ChatGPT, TEN + Bangkok) are strong same-topic evidence.
   const topicUnion = new UnionFind(size);
   for (let i = 0; i < size; i += 1) {
     for (let j = i + 1; j < size; j += 1) {
-      if (isPrPair[i]![j] || similarity[i]![j]! >= clusterThreshold) topicUnion.union(i, j);
+      const cos = similarity[i]![j]!;
+      if (isPrPair[i]![j] || cos >= clusterThreshold) {
+        topicUnion.union(i, j);
+      } else if (
+        useLocalEntityClustering &&
+        usable[i]!.source_domain !== usable[j]!.source_domain &&
+        cos >= LOCAL_ENTITY_CLUSTER_MIN_COSINE &&
+        countSharedEntities(entitySets[i]!, entitySets[j]!) >= LOCAL_ENTITY_CLUSTER_MIN_SHARED
+      ) {
+        topicUnion.union(i, j);
+      }
     }
   }
   const topicGroups = groupIndicesByRoot(topicUnion, size);

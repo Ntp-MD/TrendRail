@@ -101,33 +101,11 @@ export function createSupabaseCentralConsensusStore(
     },
     async markSignalsProcessed(updates) {
       if (updates.length === 0) return 0;
-      // One UPDATE per (cluster_key, consensus_tier, processed_at) group.
-      const groups = new Map<string, SignalProcessingUpdate[]>();
-      for (const update of updates) {
-        const key = `${update.cluster_key}\u0000${update.consensus_tier}\u0000${update.processed_at}`;
-        const group = groups.get(key);
-        if (group) group.push(update);
-        else groups.set(key, [update]);
-      }
-      let marked = 0;
-      for (const group of groups.values()) {
-        const first = group[0] as SignalProcessingUpdate;
-        const { data, error } = await db
-          .from("raw_signals")
-          .update({
-            cluster_key: first.cluster_key,
-            consensus_tier: first.consensus_tier,
-            processed_at: first.processed_at,
-          })
-          .in(
-            "id",
-            group.map((update) => update.id),
-          )
-          .select("id");
-        if (error) throw new Error(`mark raw_signals processed: ${error.message}`);
-        marked += Array.isArray(data) ? data.length : group.length;
-      }
-      return marked;
+      // Single batch UPDATE via the mark_raw_signals_processed RPC (Phase 1.2 fix).
+      const { data, error } = await db.rpc("mark_raw_signals_processed", { p_updates: updates });
+      if (error) throw new Error(`mark raw_signals processed: ${error.message}`);
+      const count = typeof data === "number" ? data : Number(data);
+      return Number.isFinite(count) ? count : updates.length;
     },
     async pruneExpiredChunks() {
       const { data, error } = await db.rpc("prune_expired_central_chunks");
