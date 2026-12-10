@@ -4216,3 +4216,177 @@ test("high-priority proactive fixture visibly renders in RailyProactiveStrip wit
   assert.match(html, /Ask Raily/);
   assert.doesNotMatch(html, /<textarea|<form/);
 });
+
+test("World Pulse reports per-source failure, partial items, empty success, and missing health in TH and EN", () => {
+  const React = require("react");
+  const { renderToStaticMarkup } = require("react-dom/server");
+  const { BentoWorldPulse } = loadTsx(path.join(WEB, "components/live/world-pulse-tile.tsx"));
+
+  // Bangkok is UTC+7: the check fixture renders 16:00, the publication
+  // fixture renders 09:30 on the previous Bangkok day.
+  const CHECKED_AT = "2026-12-06T09:00:00.000Z";
+  const PUBLISHED_AT = "2026-12-05T02:30:00.000Z";
+  const health = (overrides = {}) => ({
+    state: "ok",
+    checkedAt: CHECKED_AT,
+    lastSuccessfulAt: CHECKED_AT,
+    lastKnownPublishedAt: PUBLISHED_AT,
+    count: 1,
+    errors: [],
+    ...overrides,
+  });
+  const item = (source, title) => ({
+    id: `id-${title}`,
+    title,
+    url: `https://example.org/${title}`,
+    source,
+    badge: "10K",
+    publishedAt: PUBLISHED_AT,
+  });
+  const render = (pulse, lang) =>
+    renderToStaticMarkup(
+      React.createElement(BentoWorldPulse, { pulse, lang, onAskRaily: () => {} }),
+    );
+  const emptyPulse = (extra) => ({
+    fetchedAt: CHECKED_AT,
+    trends: [],
+    wiki: [],
+    errors: [],
+    ...extra,
+  });
+
+  for (const lang of ["en", "th"]) {
+    const th = lang === "th";
+    const checkedRe = th ? /ตรวจล่าสุด/ : /Last checked/;
+    const publishedRe = th ? /เผยแพร่ล่าสุดที่ทราบ/ : /Last known publication/;
+    const failedRe = th ? /ตรวจไม่สำเร็จ/ : /failed its latest check/;
+    const yearRe = th ? /(2026|2569)/ : /2026/;
+
+    // Partial failure: the selected source failed but its items stay visible.
+    const partial = render(
+      {
+        fetchedAt: CHECKED_AT,
+        trends: [item("google_trends", "SyntheticTrendOne")],
+        wiki: [item("wikipedia", "SyntheticWikiOne")],
+        errors: ["google_trends: HTTP 429 synthetic collector explosion"],
+        sourceHealth: {
+          google_trends: health({
+            state: "failed",
+            errors: ["google_trends: HTTP 429 synthetic collector explosion"],
+          }),
+          wikipedia: health(),
+        },
+      },
+      lang,
+    );
+    assert.match(partial, /SyntheticTrendOne/);
+    assert.match(partial, /href="https:\/\/example\.org\/SyntheticTrendOne"/);
+    assert.match(partial, th ? /ถาม Raily/ : /Ask Raily/);
+    assert.match(
+      partial,
+      th
+        ? /Google Trends TH ตรวจไม่สำเร็จในรอบล่าสุด — แสดงรายการบางส่วนที่ได้กลับมา/
+        : /Google Trends TH failed its latest check — showing the partial items it returned/,
+    );
+    assert.match(partial, checkedRe);
+    assert.match(partial, /16:00/);
+    assert.match(partial, yearRe);
+    assert.match(partial, publishedRe);
+    assert.match(partial, /09:30/);
+    assert.doesNotMatch(partial, /HTTP 429|collector explosion/);
+    assert.doesNotMatch(partial, th ? /Wikipedia TH ตรวจไม่สำเร็จ/ : /Wikipedia TH failed/);
+
+    // Healthy selected source: items and both timestamps, no failure copy.
+    const ok = render(
+      {
+        fetchedAt: CHECKED_AT,
+        trends: [item("google_trends", "SyntheticTrendOne")],
+        wiki: [],
+        errors: [],
+        sourceHealth: {
+          google_trends: health(),
+          wikipedia: health({ state: "empty", count: 0, lastKnownPublishedAt: null }),
+        },
+      },
+      lang,
+    );
+    assert.match(ok, /SyntheticTrendOne/);
+    assert.match(ok, checkedRe);
+    assert.match(ok, publishedRe);
+    assert.doesNotMatch(ok, failedRe);
+
+    // Successful empty check: distinct from failure, no publication claim.
+    const empty = render(
+      emptyPulse({
+        sourceHealth: {
+          google_trends: health({ state: "empty", count: 0, lastKnownPublishedAt: null }),
+          wikipedia: health({ state: "empty", count: 0, lastKnownPublishedAt: null }),
+        },
+      }),
+      lang,
+    );
+    assert.match(
+      empty,
+      th
+        ? /Wikipedia TH ตรวจสำเร็จแล้ว แต่รอบล่าสุดไม่มีรายการกลับมา/
+        : /Wikipedia TH was checked successfully but returned no items this time/,
+    );
+    assert.match(empty, checkedRe);
+    assert.match(empty, /16:00/);
+    assert.match(empty, /href="\/live\/sources"/);
+    assert.doesNotMatch(empty, publishedRe);
+    assert.doesNotMatch(empty, failedRe);
+    assert.doesNotMatch(empty, /unreachable/);
+
+    // Failed check with no items: failure is named, the historical last
+    // known publication time survives, and no other feed is blamed.
+    const failed = render(
+      emptyPulse({
+        sourceHealth: {
+          google_trends: health({ state: "empty", count: 0, lastKnownPublishedAt: null }),
+          wikipedia: health({
+            state: "failed",
+            count: 0,
+            lastSuccessfulAt: null,
+            errors: ["wikipedia: synthetic socket hang up"],
+          }),
+        },
+      }),
+      lang,
+    );
+    assert.match(
+      failed,
+      th
+        ? /Wikipedia TH ตรวจไม่สำเร็จในรอบล่าสุด และรอบนี้ไม่ได้รับรายการกลับมา/
+        : /Wikipedia TH failed its latest check and returned no items this time/,
+    );
+    assert.match(failed, publishedRe);
+    assert.match(failed, /09:30/);
+    assert.doesNotMatch(failed, /synthetic socket hang up/);
+    assert.doesNotMatch(failed, th ? /Google Trends TH ตรวจไม่สำเร็จ/ : /Google Trends TH failed/);
+
+    // Missing health entirely: status unavailable, with no invented check
+    // time and no failure claim — for both an empty and an item-bearing feed.
+    const unavailableEmpty = render(emptyPulse({}), lang);
+    assert.match(
+      unavailableEmpty,
+      th ? /ขณะนี้ยังไม่ทราบสถานะของ Wikipedia TH/ : /Status for Wikipedia TH is currently unavailable/,
+    );
+    assert.doesNotMatch(unavailableEmpty, checkedRe);
+    assert.doesNotMatch(unavailableEmpty, failedRe);
+    assert.doesNotMatch(unavailableEmpty, /unreachable/);
+
+    const unavailableItems = render(
+      { fetchedAt: CHECKED_AT, trends: [item("google_trends", "SyntheticTrendOne")], wiki: [], errors: [] },
+      lang,
+    );
+    assert.match(unavailableItems, /SyntheticTrendOne/);
+    assert.match(
+      unavailableItems,
+      th
+        ? /ขณะนี้ยังไม่ทราบสถานะของ Google Trends TH/
+        : /Status for Google Trends TH is currently unavailable/,
+    );
+    assert.doesNotMatch(unavailableItems, failedRe);
+  }
+});
