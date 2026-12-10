@@ -1,9 +1,11 @@
 /**
  * Consensus clustering engine (Phase 1.2).
  *
- * Groups recent `raw_signals` covering the same topic (cosine similarity
- * against their embeddings; in local embedding mode also a shared-salient-
- * entity fallback for Thai copy the hashed local embedder scores low),
+ * Groups recent `raw_signals` covering the same topic with anchor-verified
+ * clustering (a signal joins a cluster only when directly compatible with
+ * the cluster anchor, so unrelated articles never chain together; in local
+ * embedding mode also a shared title-entity fallback for Thai copy the
+ * hashed local embedder scores low), after stripping WordPress RSS tails,
  * collapses near-duplicate press-release copies — including syndicated Thai
  * headlines with normalized-title trigram Jaccard >= 0.85 — into ONE vote
  * (a shared `syndicationKey` PR Cluster), and classifies each
@@ -120,6 +122,64 @@ export const THAI_TITLE_TRIGRAM_JACCARD_THRESHOLD = 0.85;
 function cleanString(value: unknown): string {
   return typeof value === "string" ? value.trim() : "";
 }
+
+/**
+ * Remove WordPress RSS boilerplate tails (`The post ... appeared first on
+ * ...`, `Continue reading ...`) so feed chrome never reaches embedding,
+ * entity extraction, or distilled chunk summaries.
+ */
+export function stripRssBoilerplate(text: string): string {
+  if (typeof text !== "string") return "";
+  const tails = [
+    /\bThe post\b[\s\S]*?\bappeared first on\b[\s\S]*$/i,
+    /\bContinue reading\b[\s\S]*$/i,
+  ];
+  let cut = text.length;
+  for (const tail of tails) {
+    const match = tail.exec(text);
+    if (match && match.index < cut) cut = match.index;
+  }
+  return text.slice(0, cut).trim();
+}
+
+/**
+ * Generic corpus words that name the market, the calendar, or a publisher —
+ * never a topic. Title entities in this set do not count as shared-topic
+ * evidence when clustering.
+ */
+export const GENERIC_STOP_ENTITIES: ReadonlySet<string> = new Set([
+  "bangkok",
+  "thailand",
+  "thai",
+  "2025",
+  "2026",
+  "2027",
+  "top",
+  "new",
+  "ceo",
+  "news",
+  "report",
+  "post",
+  "first",
+  "appeared",
+  "thestandard",
+  "brandbuffet",
+  "brandinside",
+  "techsauce",
+  "thumbsup",
+  "marketingoops",
+  "producthunt",
+  "hackernews",
+  "pantip",
+  "google",
+  "world",
+  "market",
+  "global",
+  "digital",
+  "brand",
+  "value",
+  "update",
+]);
 
 function signalTier(value: unknown): number {
   const tier = typeof value === "number" ? value : Number(value);
@@ -342,6 +402,35 @@ export function extractSalientEntities(text: string): string[] {
   return [...entities];
 }
 
+/**
+ * Salient entities of a headline only, with generic stop-entities removed.
+ * RSS boilerplate is stripped first. Consecutive Latin brand/proper tokens
+ * also yield a two-word phrase entity (for example `ten bangkok`), so a
+ * named venue or product stays identifiable even when one word of the name
+ * is a generic stop-entity on its own. Summary text never contributes:
+ * body copy mentioning a brand in passing is not same-topic evidence.
+ */
+export function extractTitleEntities(title: string): string[] {
+  const clean = stripRssBoilerplate(typeof title === "string" ? title : "");
+  if (!clean) return [];
+  const raw = extractSalientEntities(clean);
+  const rawSet = new Set(raw);
+  const entities = new Set(raw.filter((entity) => !GENERIC_STOP_ENTITIES.has(entity)));
+
+  const tokens = [...clean.matchAll(/[\p{L}\p{M}\p{N}]+/gu)].map((match) => match[0].toLowerCase());
+  for (let index = 0; index + 1 < tokens.length; index += 1) {
+    const first = tokens[index] as string;
+    const second = tokens[index + 1] as string;
+    if (codePointLength(first) < 3 || codePointLength(second) < 3) continue;
+    if (!containsLatinLetters(first) || !containsLatinLetters(second)) continue;
+    if (SALIENT_ENTITY_STOP_WORDS.has(first) || SALIENT_ENTITY_STOP_WORDS.has(second)) continue;
+    if (GENERIC_STOP_ENTITIES.has(first) && GENERIC_STOP_ENTITIES.has(second)) continue;
+    if (!rawSet.has(first) && !rawSet.has(second)) continue;
+    entities.add(`${first} ${second}`);
+  }
+  return [...entities];
+}
+
 /** Title with case, punctuation, and spacing removed, for trigram comparison. */
 export function normalizeTitleForTrigrams(title: string): string {
   return cleanString(title)
@@ -401,8 +490,8 @@ function normalizeSignal(raw: ConsensusSignal, index: number): ConsensusSignal |
     lane: record.lane,
     canonical_url: cleanString(record.canonical_url) || undefined,
     url: cleanString(record.url) || undefined,
-    title: cleanString(record.title),
-    summary: cleanString(record.summary),
+    title: stripRssBoilerplate(cleanString(record.title)),
+    summary: stripRssBoilerplate(cleanString(record.summary)),
     content_hash: cleanString(record.content_hash) || null,
     published_at: cleanString(record.published_at) || null,
     ingested_at: cleanString(record.ingested_at) || null,
@@ -417,39 +506,37 @@ function signalUrl(signal: ConsensusSignal): string {
   return signal.canonical_url || signal.url || "";
 }
 
-class UnionFind {
-  private readonly parent: number[];
-
-  constructor(size: number) {
-    this.parent = Array.from({ length: size }, (_, index) => index);
-  }
-
-  find(index: number): number {
-    let root = index;
-    while ((this.parent[root] ?? root) !== root) root = this.parent[root] ?? root;
-    let current = index;
-    while ((this.parent[current] ?? current) !== root) {
-      const next = this.parent[current] ?? current;
-      this.parent[current] = root;
-      current = next;
+/**
+ * Anchor-verified grouping: indices are visited in priority order and a
+ * candidate may only join a group whose anchor (its first, highest-priority
+ * member) it is directly compatible with. Groups are never merged, so a
+ * signal that merely bridges two topics (A~B and B~C while A≁C) cannot
+ * chain unrelated articles into one cluster. `scoreWithAnchor` returns
+ * null for "not directly compatible"; higher scores win when several
+ * anchors are compatible.
+ */
+function anchorVerifiedGroups(
+  order: readonly number[],
+  scoreWithAnchor: (anchor: number, candidate: number) => number | null,
+): number[][] {
+  const anchors: number[] = [];
+  const groups: number[][] = [];
+  for (const index of order) {
+    let bestGroup = -1;
+    let bestScore = Number.NEGATIVE_INFINITY;
+    for (let groupIndex = 0; groupIndex < anchors.length; groupIndex += 1) {
+      const score = scoreWithAnchor(anchors[groupIndex] as number, index);
+      if (score !== null && score > bestScore) {
+        bestScore = score;
+        bestGroup = groupIndex;
+      }
     }
-    return root;
-  }
-
-  union(a: number, b: number): void {
-    const rootA = this.find(a);
-    const rootB = this.find(b);
-    if (rootA !== rootB) this.parent[rootB] = rootA;
-  }
-}
-
-function groupIndicesByRoot(unionFind: UnionFind, size: number): Map<number, number[]> {
-  const groups = new Map<number, number[]>();
-  for (let index = 0; index < size; index += 1) {
-    const root = unionFind.find(index);
-    const group = groups.get(root);
-    if (group) group.push(index);
-    else groups.set(root, [index]);
+    if (bestGroup >= 0) {
+      (groups[bestGroup] as number[]).push(index);
+    } else {
+      anchors.push(index);
+      groups.push([index]);
+    }
   }
   return groups;
 }
@@ -604,15 +691,10 @@ export async function runConsensusClustering(
   // is what actually runs (offline tests inject the local one), so it counts
   // as local; with the default embedder, `preferRemote: true` means remote.
   const useLocalEntityClustering = Boolean(options.embedder) || !options.preferRemote;
-  // Extract per field so a capitalized summary opener is still sentence-initial
-  // (joining title+summary first would promote ordinary opener words to entities).
-  const entitySets = usable.map(
-    (signal) =>
-      new Set([
-        ...extractSalientEntities(signal.title),
-        ...extractSalientEntities(signal.summary ?? ""),
-      ]),
-  );
+  // Title entities only (RSS boilerplate stripped, generic stop-entities
+  // removed): a brand named in passing in body copy is not topic evidence,
+  // and boilerplate tails must not manufacture shared entities either.
+  const entitySets = usable.map((signal) => new Set(extractTitleEntities(signal.title)));
   const normalizedTitles = usable.map((signal) => normalizeTitleForTrigrams(signal.title));
   const titleTrigramSets = usable.map((signal) => normalizedTitleTrigrams(signal.title));
 
@@ -642,56 +724,59 @@ export async function runConsensusClustering(
     }
   }
 
+  // Anchor-verified grouping in input order (the pipeline reads newest
+  // first): a candidate joins a group only when directly compatible with
+  // the group's anchor — its first member. Unlike transitive union-find
+  // chaining, a bridge signal that resembles two unrelated anchors cannot
+  // merge their clusters.
+  const visitOrder = usable.map((_, index) => index);
+
   // PR collapse: near-duplicates (cosine > 0.92, identical content_hash,
   // identical headlines, or syndicated Thai headlines whose normalized title
   // trigram Jaccard >= 0.85) share one syndicationKey, so copies across
   // domains count as a single vote.
-  const prUnion = new UnionFind(size);
-  for (let i = 0; i < size; i += 1) {
-    for (let j = i + 1; j < size; j += 1) {
-      if (isPrPair[i]![j]) prUnion.union(i, j);
-    }
-  }
+  const prGroups = anchorVerifiedGroups(visitOrder, (anchor, candidate) =>
+    isPrPair[anchor]![candidate] ? 1 : null,
+  );
   const syndicationBySignalId: Record<string, string> = {};
-  for (const group of groupIndicesByRoot(prUnion, size).values()) {
+  for (const group of prGroups) {
     if (group.length < 2) continue;
     const representativeId = group.map((index) => usable[index]!.id).sort(compareIds)[0] as string;
     const syndicationKey = `pr-${representativeId}`;
     for (const index of group) syndicationBySignalId[usable[index]!.id] = syndicationKey;
   }
 
-  // Topic clustering: cosine >= clusterThreshold, plus PR pairs. In local
-  // embedding mode, two signals from different source_domains also cluster
-  // when they share >= 2 salient entities and cosine >= 0.14 — the hashed
-  // local embedder scores paraphrased Thai copy low, but shared brand/proper
-  // entities (OpenAI + ChatGPT, TEN + Bangkok) are strong same-topic evidence.
-  const topicUnion = new UnionFind(size);
-  for (let i = 0; i < size; i += 1) {
-    for (let j = i + 1; j < size; j += 1) {
-      const cos = similarity[i]![j]!;
-      if (isPrPair[i]![j] || cos >= clusterThreshold) {
-        topicUnion.union(i, j);
-      } else if (
-        useLocalEntityClustering &&
-        usable[i]!.source_domain !== usable[j]!.source_domain &&
-        cos >= LOCAL_ENTITY_CLUSTER_MIN_COSINE &&
-        countSharedEntities(entitySets[i]!, entitySets[j]!) >= LOCAL_ENTITY_CLUSTER_MIN_SHARED
-      ) {
-        topicUnion.union(i, j);
-      }
+  // Topic clustering against the anchor only: PR pairs and cosine >=
+  // clusterThreshold always qualify. In local embedding mode, a candidate
+  // from a different source_domain also qualifies when it shares >= 2
+  // title entities with the anchor and cosine >= 0.14 — the hashed local
+  // embedder scores paraphrased Thai copy low, but shared brand/proper
+  // title entities (OpenAI + ChatGPT, the TEN Bangkok phrase) are strong
+  // same-topic evidence.
+  const topicGroups = anchorVerifiedGroups(visitOrder, (anchor, candidate) => {
+    const cos = similarity[anchor]![candidate]!;
+    if (isPrPair[anchor]![candidate]) return 2 + cos;
+    if (cos >= clusterThreshold) return cos;
+    if (
+      useLocalEntityClustering &&
+      usable[anchor]!.source_domain !== usable[candidate]!.source_domain &&
+      cos >= LOCAL_ENTITY_CLUSTER_MIN_COSINE
+    ) {
+      const shared = countSharedEntities(entitySets[anchor]!, entitySets[candidate]!);
+      if (shared >= LOCAL_ENTITY_CLUSTER_MIN_SHARED) return cos + shared * 0.01;
     }
-  }
-  const topicGroups = groupIndicesByRoot(topicUnion, size);
+    return null;
+  });
 
   // Per-cluster PR collapsed counts.
   const prGroupsBySignal = new Map<string, number>();
-  for (const group of groupIndicesByRoot(prUnion, size).values()) {
+  for (const group of prGroups) {
     if (group.length < 2) continue;
     for (const index of group) prGroupsBySignal.set(usable[index]!.id, group.length);
   }
 
   const clusters: ConsensusCluster[] = [];
-  for (const group of topicGroups.values()) {
+  for (const group of topicGroups) {
     const clusterSignals = group
       .map((index) => usable[index] as ConsensusSignal)
       .sort((a, b) => compareIds(a.id, b.id));

@@ -1,0 +1,525 @@
+/**
+ * Free no-login central chat (Phase 1.4).
+ *
+ * `POST /api/central/chat` answers Thai marketing questions from verified
+ * central knowledge only: every reply carries a Consensus Receipt built
+ * exclusively from HTTPS source URLs returned by the database, and when no
+ * relevant verified match exists the handler abstains honestly instead of
+ * fabricating facts or links. Guests are limited by a per-IP daily quota
+ * (`FREE_CHAT_DAILY_LIMIT`, default 20) reserved atomically before any
+ * search or model call. The model is called with the verified evidence as
+ * grounding; when no key is configured or the call fails, a deterministic
+ * summary compiled from the same evidence is returned instead.
+ */
+
+import { callServerLlm } from "@/lib/ai/adapters/server";
+import { type CentralSearchResult, searchCentralKnowledge } from "@/lib/central-rag/search";
+import { thaiMarketingWeek } from "@/lib/forecast/thai-calendar";
+import { guestQuotaDay, hashGuestIp, reserveGuestQuota } from "@/lib/rail/guest-quota";
+import { clientIpKey } from "@/lib/rail/rate-limit";
+
+export type FreeChatLang = "th" | "en";
+export type FreeChatTurnRole = "user" | "assistant";
+export type FreeChatTurn = { role: FreeChatTurnRole; content: string };
+
+export type ConsensusReceiptTier = "high_consensus" | "corroborated" | "emerging" | "no_data";
+
+export type VerifiedSource = {
+  title: string;
+  url: string;
+  source_domain: string;
+  source_tier: number | null;
+  published_at: string | null;
+};
+
+export type ConsensusReceipt = {
+  confidenceTier: ConsensusReceiptTier;
+  verifiedSourceCount: number;
+  label: string;
+  sources: VerifiedSource[];
+};
+
+export type CalendarHint = {
+  date: string;
+  kind: string;
+  labelTh: string;
+  labelEn: string;
+};
+
+export type FreeChatPayload = {
+  message: string;
+  history: FreeChatTurn[];
+  lang?: FreeChatLang;
+};
+
+/** Default guest budget for the free chat: 20 questions per IP per day. */
+export const FREE_CHAT_DAILY_LIMIT = 20;
+export const FREE_CHAT_MAX_MESSAGE_CHARS = 1000;
+export const FREE_CHAT_MAX_HISTORY_TURNS = 8;
+export const FREE_CHAT_MAX_HISTORY_CONTENT_CHARS = 2000;
+export const FREE_CHAT_SIGN_IN_URL = "/login?from=free-chat";
+
+/** Daily guest limit from `FREE_CHAT_DAILY_LIMIT`; invalid values fall back to 20. */
+export function resolveFreeChatDailyLimit(
+  env: Record<string, string | undefined> = process.env,
+): number {
+  const parsed = Number.parseInt(env.FREE_CHAT_DAILY_LIMIT ?? "", 10);
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : FREE_CHAT_DAILY_LIMIT;
+}
+
+function cleanString(value: unknown): string {
+  return typeof value === "string" ? value.trim() : "";
+}
+
+/** Explicit `lang` wins; otherwise Thai script in the message implies Thai, else English. */
+export function resolveFreeChatLang(message: string, requested?: FreeChatLang): FreeChatLang {
+  if (requested === "th" || requested === "en") return requested;
+  return /[\u0E00-\u0E7F]/u.test(message) ? "th" : "en";
+}
+
+export type ValidateFreeChatResult =
+  | { ok: true; value: FreeChatPayload }
+  | { ok: false; code: "invalid_request"; message: string };
+
+function parseLang(value: unknown): FreeChatLang | undefined | null {
+  if (value === undefined || value === null) return undefined;
+  if (typeof value !== "string") return null;
+  const normalized = value.trim().toLowerCase();
+  if (normalized === "th" || normalized.startsWith("th-")) return "th";
+  if (normalized === "en" || normalized.startsWith("en-")) return "en";
+  return null;
+}
+
+/**
+ * Validate `{ message (1..1000), history? (<=8 turns), lang? }`. Message and
+ * turn content are trimmed; whitespace-only content is rejected.
+ */
+export function validateFreeChatPayload(payload: unknown): ValidateFreeChatResult {
+  const fail = (message: string): ValidateFreeChatResult => ({
+    ok: false,
+    code: "invalid_request",
+    message,
+  });
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+    return fail("Request body must be a JSON object.");
+  }
+  const record = payload as Record<string, unknown>;
+
+  if (typeof record.message !== "string") return fail("message is required.");
+  const message = record.message.trim();
+  if (message.length < 1 || message.length > FREE_CHAT_MAX_MESSAGE_CHARS) {
+    return fail(`message must be 1..${FREE_CHAT_MAX_MESSAGE_CHARS} characters.`);
+  }
+
+  const history: FreeChatTurn[] = [];
+  if (record.history !== undefined && record.history !== null) {
+    if (!Array.isArray(record.history)) return fail("history must be an array.");
+    if (record.history.length > FREE_CHAT_MAX_HISTORY_TURNS) {
+      return fail(`history must contain at most ${FREE_CHAT_MAX_HISTORY_TURNS} turns.`);
+    }
+    for (const turn of record.history) {
+      if (!turn || typeof turn !== "object" || Array.isArray(turn)) {
+        return fail("history turns must be objects with role and content.");
+      }
+      const entry = turn as Record<string, unknown>;
+      if (entry.role !== "user" && entry.role !== "assistant") {
+        return fail('history role must be "user" or "assistant".');
+      }
+      if (typeof entry.content !== "string") return fail("history content must be a string.");
+      const content = entry.content.trim();
+      if (content.length < 1 || content.length > FREE_CHAT_MAX_HISTORY_CONTENT_CHARS) {
+        return fail(
+          `history content must be 1..${FREE_CHAT_MAX_HISTORY_CONTENT_CHARS} characters.`,
+        );
+      }
+      history.push({ role: entry.role, content });
+    }
+  }
+
+  const lang = parseLang(record.lang);
+  if (lang === null) return fail('lang must be "th" or "en".');
+
+  return { ok: true, value: lang ? { message, history, lang } : { message, history } };
+}
+
+const RECEIPT_LABELS: Record<ConsensusReceiptTier, Record<FreeChatLang, string>> = {
+  high_consensus: {
+    th: "ฉันทามติสูง — ยืนยันโดยหลายแหล่งอิสระ",
+    en: "High consensus — verified by multiple independent sources",
+  },
+  corroborated: {
+    th: "ยืนยันโดยหลายแหล่ง",
+    en: "Corroborated by multiple sources",
+  },
+  emerging: {
+    th: "สัญญาณเริ่มต้น — แหล่งเดียว โปรดใช้วิจารณญาณ",
+    en: "Emerging signal — single source, treat with caution",
+  },
+  no_data: {
+    th: "ไม่มีข้อมูลที่ยืนยันได้",
+    en: "No verified data found",
+  },
+};
+
+function receiptFor(
+  confidenceTier: ConsensusReceiptTier,
+  verifiedSourceCount: number,
+  sources: VerifiedSource[],
+  lang: FreeChatLang,
+): ConsensusReceipt {
+  return {
+    confidenceTier,
+    verifiedSourceCount,
+    label: RECEIPT_LABELS[confidenceTier][lang],
+    sources,
+  };
+}
+
+/** Keep only parseable HTTPS URLs; everything else never becomes a clickable source. */
+function toVerifiedSource(raw: unknown): VerifiedSource | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const record = raw as Record<string, unknown>;
+  const url = cleanString(record.url);
+  if (!url) return null;
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return null;
+  }
+  if (parsed.protocol !== "https:") return null;
+  const domain = cleanString(record.source_domain).toLowerCase() || parsed.hostname;
+  const tierValue = Number(record.source_tier);
+  return {
+    title: cleanString(record.title) || domain,
+    url,
+    source_domain: domain,
+    source_tier: Number.isFinite(tierValue) ? Math.trunc(tierValue) : null,
+    published_at:
+      typeof record.published_at === "string" && record.published_at.trim()
+        ? record.published_at.trim()
+        : null,
+  };
+}
+
+function resultTier(result: CentralSearchResult): string {
+  const record = result as unknown as Record<string, unknown>;
+  return cleanString(
+    (record.confidence_tier as string) || (record.confidenceTier as string) || result.kind || "",
+  );
+}
+
+/**
+ * Build the Consensus Receipt from search results. Only verified HTTPS
+ * source URLs returned by the database are kept (de-duplicated by URL). A
+ * result with no verifiable HTTPS source does not count toward the tier,
+ * and with no qualifying result at all the receipt is honest `no_data`.
+ */
+export function buildConsensusReceipt(
+  results: readonly CentralSearchResult[],
+  lang: FreeChatLang = "th",
+): ConsensusReceipt {
+  const sources: VerifiedSource[] = [];
+  const seenUrls = new Set<string>();
+  let hasHighConsensus = false;
+  let hasCorroborated = false;
+  let hasEmerging = false;
+
+  for (const result of Array.isArray(results) ? results : []) {
+    if (!result || typeof result !== "object") continue;
+    const verified: VerifiedSource[] = [];
+    for (const raw of Array.isArray(result.sources) ? result.sources : []) {
+      const source = toVerifiedSource(raw);
+      if (source) verified.push(source);
+    }
+    if (verified.length === 0) continue;
+    for (const source of verified) {
+      if (!seenUrls.has(source.url)) {
+        seenUrls.add(source.url);
+        sources.push(source);
+      }
+    }
+    const tier = resultTier(result);
+    if (tier === "high_consensus") hasHighConsensus = true;
+    else if (tier === "corroborated" || tier === "evergreen") hasCorroborated = true;
+    else if (tier === "emerging" || result.is_emerging || result.kind === "emerging") {
+      hasEmerging = true;
+    } else if (tier) hasCorroborated = true;
+    else hasEmerging = true;
+  }
+
+  if (sources.length === 0) return receiptFor("no_data", 0, [], lang);
+  const confidenceTier: ConsensusReceiptTier = hasHighConsensus
+    ? "high_consensus"
+    : hasCorroborated
+      ? "corroborated"
+      : hasEmerging
+        ? "emerging"
+        : "no_data";
+  return receiptFor(confidenceTier, sources.length, sources, lang);
+}
+
+const BANGKOK_TODAY_PARTS = new Intl.DateTimeFormat("en-US", {
+  timeZone: "Asia/Bangkok",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+
+function bangkokToday(now: Date): string {
+  const parts = Object.fromEntries(
+    BANGKOK_TODAY_PARTS.formatToParts(now).map(({ type, value }) => [type, value]),
+  );
+  return `${parts.year}-${parts.month}-${parts.day}`;
+}
+
+/**
+ * Upcoming Thai Marketing Calendar labels (today onward within the current
+ * Bangkok week). Safe fallback: any calendar failure yields no hints.
+ */
+export function loadCalendarHints(now: Date = new Date()): CalendarHint[] {
+  try {
+    const week = thaiMarketingWeek(now);
+    const today = bangkokToday(now);
+    return week.days
+      .filter((day) => day.date >= today)
+      .flatMap((day) =>
+        day.labels.map((label) => ({
+          date: day.date,
+          kind: label.kind,
+          labelTh: label.labelTh,
+          labelEn: label.labelEn,
+        })),
+      );
+  } catch {
+    return [];
+  }
+}
+
+function truncateText(text: string, maxChars: number): string {
+  const collapsed = text.replace(/\s+/g, " ").trim();
+  return collapsed.length > maxChars ? `${collapsed.slice(0, maxChars).trim()}…` : collapsed;
+}
+
+/** Honest abstention copy used when no verified match exists. */
+export function abstentionReply(lang: FreeChatLang): string {
+  return lang === "th"
+    ? "ยังไม่มีข้อมูลที่ยืนยันได้สำหรับเรื่องนี้ในฐานข้อมูล TrendRail จึงตอบแบบเดาให้ไม่ได้ค่ะ ลองถามด้วยคำที่เจาะจงมากขึ้น หรือเข้าสู่ Workspace เพื่อดูสัญญาณสดและวิเคราะห์เชิงลึก"
+    : "I don't have verified data on this in TrendRail yet, so I won't guess. Try a more specific question, or open the Workspace for live signals and deeper analysis.";
+}
+
+function calendarContextLine(hints: readonly CalendarHint[], lang: FreeChatLang): string {
+  if (hints.length === 0) return "";
+  const labels = [...new Set(hints.map((hint) => (lang === "th" ? hint.labelTh : hint.labelEn)))];
+  const dates = [...new Set(hints.map((hint) => hint.date))];
+  return lang === "th"
+    ? `จังหวะการตลาดที่เกี่ยวข้องในสัปดาห์นี้: ${labels.join(", ")} (${dates.join(", ")})`
+    : `Relevant marketing timing this week: ${labels.join(", ")} (${dates.join(", ")})`;
+}
+
+/**
+ * Deterministic grounded summary compiled only from the verified results:
+ * same evidence in, same reply out. Used when the LLM is unavailable.
+ */
+export function buildGroundedFallbackReply(args: {
+  lang: FreeChatLang;
+  results: readonly CentralSearchResult[];
+  receipt: ConsensusReceipt;
+  calendarHints: readonly CalendarHint[];
+}): string {
+  const { lang, results, receipt, calendarHints } = args;
+  const verifiedUrls = new Set(receipt.sources.map((source) => source.url));
+  const bullets: string[] = [];
+  for (const result of Array.isArray(results) ? results : []) {
+    if (!result || typeof result !== "object") continue;
+    const reachable = (Array.isArray(result.sources) ? result.sources : []).some((raw) => {
+      const source = toVerifiedSource(raw);
+      return source !== null && verifiedUrls.has(source.url);
+    });
+    if (!reachable) continue;
+    const title = truncateText(cleanString(result.title), 120);
+    const summary = truncateText(cleanString(result.summary), 160);
+    if (!title && !summary) continue;
+    bullets.push(summary ? `- ${title}: ${summary}` : `- ${title}`);
+    if (bullets.length >= 3) break;
+  }
+  if (bullets.length === 0) return abstentionReply(lang);
+
+  const calendarLine = calendarContextLine(calendarHints, lang);
+  if (lang === "th") {
+    return [
+      `จากแหล่งที่ตรวจสอบได้ ${receipt.verifiedSourceCount} แหล่ง สรุปได้ดังนี้`,
+      ...bullets,
+      ...(calendarLine ? [calendarLine] : []),
+    ].join("\n");
+  }
+  return [
+    `From ${receipt.verifiedSourceCount} verified sources:`,
+    ...bullets,
+    ...(calendarLine ? [calendarLine] : []),
+  ].join("\n");
+}
+
+function buildLlmPrompt(args: {
+  payload: FreeChatPayload;
+  lang: FreeChatLang;
+  results: readonly CentralSearchResult[];
+  receipt: ConsensusReceipt;
+  calendarHints: readonly CalendarHint[];
+}): string {
+  const lines: string[] = [
+    args.lang === "th"
+      ? "คุณคือผู้ช่วยการตลาด TrendRail ตอบเป็นภาษาไทย ใช้เฉพาะหลักฐานที่ให้ไว้ด้านล่างเท่านั้น ห้ามแต่งข้อเท็จจริง ตัวเลข หรือลิงก์ที่ไม่อยู่ในหลักฐาน หากหลักฐานไม่พอให้บอกตรง ๆ ว่าไม่มีข้อมูลที่ยืนยันได้"
+      : "You are the TrendRail marketing assistant. Reply in English using ONLY the evidence below. Never invent facts, numbers, or links that are not in the evidence. If the evidence is insufficient, say so plainly.",
+    "",
+    `คำถามล่าสุด: ${args.payload.message}`,
+  ];
+  const history = args.payload.history.slice(-FREE_CHAT_MAX_HISTORY_TURNS);
+  if (history.length > 0) {
+    lines.push("", "บทสนทนาก่อนหน้า:");
+    for (const turn of history) {
+      lines.push(`- ${turn.role === "user" ? "ผู้ใช้" : "ผู้ช่วย"}: ${truncateText(turn.content, 500)}`);
+    }
+  }
+  lines.push(
+    "",
+    `ระดับหลักฐาน: ${args.receipt.label} (${args.receipt.verifiedSourceCount} แหล่งที่ตรวจสอบได้)`,
+    "หลักฐาน:",
+  );
+  const verifiedUrls = new Set(args.receipt.sources.map((source) => source.url));
+  for (const result of Array.isArray(args.results) ? args.results : []) {
+    if (!result || typeof result !== "object") continue;
+    const urls = (Array.isArray(result.sources) ? result.sources : [])
+      .map((raw) => toVerifiedSource(raw))
+      .filter((source) => source !== null && verifiedUrls.has(source.url))
+      .map((source) => (source as VerifiedSource).url);
+    if (urls.length === 0) continue;
+    const title = truncateText(cleanString(result.title), 160);
+    const summary = truncateText(cleanString(result.summary), 320);
+    lines.push(
+      `- [${cleanString(result.confidence_tier)}] ${title} — ${summary} (${urls.join(", ")})`,
+    );
+  }
+  const calendarLine = calendarContextLine(args.calendarHints, args.lang);
+  if (calendarLine) lines.push("", calendarLine);
+  return lines.join("\n");
+}
+
+export type FreeChatDeps = {
+  searchFn?: typeof searchCentralKnowledge;
+  callLlmFn?: typeof callServerLlm;
+  reserveQuotaFn?: typeof reserveGuestQuota;
+  hashIpFn?: typeof hashGuestIp;
+  quotaDayFn?: (date?: Date) => string;
+  clientIpFn?: typeof clientIpKey;
+  loadHintsFn?: (now: Date) => CalendarHint[];
+  dailyLimit?: number;
+  nowFn?: () => Date;
+};
+
+function jsonError(status: number, body: Record<string, unknown>): Response {
+  return Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
+}
+
+/**
+ * Handle `POST /api/central/chat`: validate, reserve guest quota, search
+ * verified central knowledge, build the Consensus Receipt, then answer via
+ * the LLM grounded in that evidence (deterministic fallback when the model
+ * is unavailable). Dependencies are injectable for offline tests.
+ */
+export async function handleFreeChatRequest(
+  request: Request,
+  deps: FreeChatDeps = {},
+): Promise<Response> {
+  const startedAt = Date.now();
+
+  let payload: unknown;
+  try {
+    payload = await request.json();
+  } catch {
+    return jsonError(400, {
+      ok: false,
+      code: "invalid_request",
+      message: "Request body must be valid JSON.",
+    });
+  }
+  const checked = validateFreeChatPayload(payload);
+  if (!checked.ok) {
+    return jsonError(400, { ok: false, code: checked.code, message: checked.message });
+  }
+  const value = checked.value;
+  const lang = resolveFreeChatLang(value.message, value.lang);
+  const now = deps.nowFn ? deps.nowFn() : new Date();
+
+  const clientIpFn = deps.clientIpFn ?? clientIpKey;
+  const hashIpFn = deps.hashIpFn ?? hashGuestIp;
+  const quotaDayFn = deps.quotaDayFn ?? guestQuotaDay;
+  const reserveQuotaFn = deps.reserveQuotaFn ?? reserveGuestQuota;
+  const limit = deps.dailyLimit ?? resolveFreeChatDailyLimit();
+
+  let allowed: boolean;
+  try {
+    allowed = await reserveQuotaFn(hashIpFn(clientIpFn(request.headers)), quotaDayFn(now), limit);
+  } catch {
+    return jsonError(503, { ok: false, code: "quota_unavailable" });
+  }
+  if (!allowed) {
+    return jsonError(429, {
+      ok: false,
+      code: "quota_exceeded",
+      signInUrl: FREE_CHAT_SIGN_IN_URL,
+    });
+  }
+
+  const searchFn = deps.searchFn ?? searchCentralKnowledge;
+  let results: CentralSearchResult[];
+  try {
+    const found = await searchFn(value.message, { limit: 6, includeEmerging: true });
+    results = Array.isArray(found) ? found : [];
+  } catch {
+    return jsonError(503, { ok: false, code: "search_unavailable" });
+  }
+
+  const receipt = buildConsensusReceipt(results, lang);
+
+  let calendarHints: CalendarHint[] = [];
+  try {
+    calendarHints = (deps.loadHintsFn ?? loadCalendarHints)(now);
+    if (!Array.isArray(calendarHints)) calendarHints = [];
+  } catch {
+    calendarHints = [];
+  }
+
+  let reply: string;
+  if (receipt.confidenceTier === "no_data") {
+    reply = abstentionReply(lang);
+  } else {
+    const callLlmFn = deps.callLlmFn ?? callServerLlm;
+    let answered: string | null = null;
+    try {
+      const llm = await callLlmFn(
+        buildLlmPrompt({ payload: value, lang, results, receipt, calendarHints }),
+        { temperature: 0.2, maxOutputTokens: 700, timeoutMs: 20_000 },
+      );
+      if (llm?.ok) {
+        const text = typeof llm.text === "string" ? llm.text.trim() : "";
+        if (text) answered = text;
+      }
+    } catch {
+      answered = null;
+    }
+    reply = answered ?? buildGroundedFallbackReply({ lang, results, receipt, calendarHints });
+  }
+
+  return Response.json(
+    {
+      ok: true,
+      reply,
+      receipt,
+      calendarHints,
+      latencyMs: Math.max(0, Date.now() - startedAt),
+      signInHandoffUrl: `${FREE_CHAT_SIGN_IN_URL}&prompt=${encodeURIComponent(value.message)}`,
+    },
+    { headers: { "Cache-Control": "no-store" } },
+  );
+}

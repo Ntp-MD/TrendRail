@@ -6,6 +6,10 @@
 -- half-life by default), exempting evergreen chunks from decay. Public reads
 -- are intended for the free no-login search surface, matching the existing
 -- public-read RLS policy on `central_knowledge_chunks`.
+-- `search_central_knowledge` includes the `extensions` schema in its
+-- search_path (it previously used set search_path = public, pg_temp alone,
+-- which cannot resolve pg_trgm `similarity()` on Supabase, where pg_trgm
+-- is installed into `extensions`).
 
 create or replace function public.mark_raw_signals_processed(p_updates jsonb)
 returns integer
@@ -53,7 +57,7 @@ returns table (
 )
 language sql
 stable
-set search_path = public, pg_temp
+set search_path = public, extensions, pg_temp
 as $$
   with scored as (
     select

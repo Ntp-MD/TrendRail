@@ -23,6 +23,8 @@ import { cosineSimilarity, embedTexts, toPgVectorLiteral } from "./embeddings";
 export const DEFAULT_SEARCH_LIMIT = 8;
 export const DEFAULT_HALF_LIFE_DAYS = 14;
 export const MIN_SEMANTIC_SCORE = 0.05;
+/** Emerging hits below this semantic score are dropped unless the query appears verbatim. */
+export const EMERGING_MIN_SEMANTIC_SCORE = 0.08;
 export const EMERGING_LABEL = "Single-source emerging signal";
 
 type TimeLike = Date | string | number | null | undefined;
@@ -378,6 +380,62 @@ function normalizeEmergingRow(
   };
 }
 
+/** True when the trimmed query appears verbatim (case-insensitive) in title or summary. */
+export function hasDirectSubstringMatch(query: string, title: string, summary: string): boolean {
+  const needle = typeof query === "string" ? query.trim().toLowerCase() : "";
+  if (!needle) return false;
+  return `${title ?? ""} ${summary ?? ""}`.toLowerCase().includes(needle);
+}
+
+export type FetchEmergingSignalsOptions = {
+  limit?: number;
+  now?: Date | string;
+  halfLifeDays?: number;
+};
+
+/**
+ * Fetch labeled single-source `emerging` signals relevant to `query`.
+ * Unrelated rows are filtered out: a hit must reach
+ * `EMERGING_MIN_SEMANTIC_SCORE` (0.08) or contain the query as a direct
+ * substring. Best-effort: database errors yield an empty list.
+ */
+export async function fetchEmergingSignals(
+  db: SupabaseClient,
+  query: string,
+  options: FetchEmergingSignalsOptions = {},
+): Promise<CentralSearchResult[]> {
+  const cleanQuery = typeof query === "string" ? query.trim() : "";
+  if (!cleanQuery) return [];
+  const limit =
+    options.limit === undefined
+      ? DEFAULT_SEARCH_LIMIT
+      : Number.isFinite(options.limit)
+        ? Math.max(0, Math.trunc(options.limit))
+        : DEFAULT_SEARCH_LIMIT;
+  if (limit <= 0) return [];
+  const halfLifeDays = options.halfLifeDays ?? DEFAULT_HALF_LIFE_DAYS;
+  const nowMs = toTimeMs(options.now ?? new Date());
+  const now = Number.isFinite(nowMs) ? new Date(nowMs) : new Date();
+
+  const { data, error } = await db
+    .from("raw_signals")
+    .select(
+      "id, cluster_key, consensus_tier, title, summary, lane, source_domain, source_tier, canonical_url, url, published_at, ingested_at",
+    )
+    .eq("consensus_tier", "emerging")
+    .order("published_at", { ascending: false })
+    .limit(limit);
+  if (error || !Array.isArray(data)) return [];
+
+  return (data as EmergingRow[])
+    .map((row) => normalizeEmergingRow(row ?? {}, cleanQuery, now, halfLifeDays))
+    .filter(
+      (row) =>
+        row.semantic_score >= EMERGING_MIN_SEMANTIC_SCORE ||
+        hasDirectSubstringMatch(cleanQuery, row.title, row.summary),
+    );
+}
+
 /**
  * Search promoted central knowledge via the hybrid RPC, optionally appending
  * labeled single-source emerging hits from `raw_signals` when fewer than
@@ -428,32 +486,20 @@ export async function searchCentralKnowledge(
   if (options.includeEmerging && results.length < limit) {
     try {
       const remaining = limit - results.length;
-      const { data: emergingData, error: emergingError } = await db
-        .from("raw_signals")
-        .select(
-          "id, cluster_key, consensus_tier, title, summary, lane, source_domain, source_tier, canonical_url, url, published_at, ingested_at",
-        )
-        .eq("consensus_tier", "emerging")
-        .order("published_at", { ascending: false })
-        .limit(remaining);
-      if (!emergingError && Array.isArray(emergingData)) {
-        const seenIds = new Set(results.map((result) => result.id).filter(Boolean));
-        const seenClusterKeys = new Set(
-          results.map((result) => result.cluster_key).filter(Boolean),
-        );
-        const mapped = (emergingData as EmergingRow[]).map((row) =>
-          normalizeEmergingRow(row ?? {}, cleanQuery, now, halfLifeDays),
-        );
-        const relevant = mapped.filter((row) => row.semantic_score > 0);
-        const candidates = relevant.length > 0 ? relevant : mapped;
-        for (const candidate of candidates) {
-          if (results.length >= limit) break;
-          if (candidate.id && seenIds.has(candidate.id)) continue;
-          if (candidate.cluster_key && seenClusterKeys.has(candidate.cluster_key)) continue;
-          if (candidate.id) seenIds.add(candidate.id);
-          if (candidate.cluster_key) seenClusterKeys.add(candidate.cluster_key);
-          results.push(candidate);
-        }
+      const candidates = await fetchEmergingSignals(db, cleanQuery, {
+        limit: remaining,
+        now,
+        halfLifeDays,
+      });
+      const seenIds = new Set(results.map((result) => result.id).filter(Boolean));
+      const seenClusterKeys = new Set(results.map((result) => result.cluster_key).filter(Boolean));
+      for (const candidate of candidates) {
+        if (results.length >= limit) break;
+        if (candidate.id && seenIds.has(candidate.id)) continue;
+        if (candidate.cluster_key && seenClusterKeys.has(candidate.cluster_key)) continue;
+        if (candidate.id) seenIds.add(candidate.id);
+        if (candidate.cluster_key) seenClusterKeys.add(candidate.cluster_key);
+        results.push(candidate);
       }
     } catch {
       // Emerging hits are best-effort enrichment; promoted results still stand.

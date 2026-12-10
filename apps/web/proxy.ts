@@ -26,6 +26,19 @@ const AGENT_MACHINE_PATHS = new Set([
  */
 const RAIL_PUBLIC_PATHS = new Set(["/api/support-chat", "/api/rail/session"]);
 
+/**
+ * Central RAG public boundary (Phase 1.2-1.4): cron routes authenticate with
+ * their own secret, central search reads public chunks only, and the free
+ * chat enforces its own per-IP daily quota. None may bounce to login.
+ */
+const CENTRAL_PUBLIC_PATHS = new Map<string, string>([
+  ["/api/cron/central-ingest", "GET"],
+  ["/api/cron/central-consensus", "GET"],
+  ["/api/central/search", "GET"],
+  ["/api/central/chat", "POST"],
+  ["/chat", "GET"],
+]);
+
 function agentMachineResponse(status: number, code: string): Response {
   return new Response(JSON.stringify({ error: code }), {
     status,
@@ -165,6 +178,14 @@ async function handleRequest(request: NextRequest, requestId: string) {
     return NextResponse.next();
   }
 
+  const centralPublicMethod = CENTRAL_PUBLIC_PATHS.get(pathname);
+  if (centralPublicMethod) {
+    if (request.method !== centralPublicMethod) {
+      return new NextResponse("Method not allowed", { status: 405 });
+    }
+    return NextResponse.next();
+  }
+
   if (!needsAuth(pathname)) return NextResponse.next();
   // The daily runner authenticates with the production-only Vercel Cron secret.
   if (
@@ -254,5 +275,5 @@ async function handleRequest(request: NextRequest, requestId: string) {
 }
 
 export const config = {
-  matcher: ["/", "/live", "/live/:path*", "/api/:path*", "/join/:path*", "/share/:path*"],
+  matcher: ["/", "/live", "/live/:path*", "/api/:path*", "/join/:path*", "/share/:path*", "/chat"],
 };
