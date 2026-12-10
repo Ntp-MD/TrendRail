@@ -42,6 +42,7 @@ type ChatTurn = {
   content: string;
   receipt?: ConsensusReceipt;
   calendarHints?: CalendarHint[];
+  sourcePrompt?: string;
 };
 
 type ChatApiSuccess = {
@@ -171,6 +172,7 @@ export function FreeChatView() {
           content: data.reply,
           receipt: data.receipt,
           calendarHints: data.calendarHints ?? [],
+          sourcePrompt: trimmed,
         },
       ]);
     } catch (error) {
@@ -339,6 +341,19 @@ export function FreeChatView() {
                                   .join(" · ")}
                               </p>
                             ) : null}
+                          </div>
+                        ) : null}
+                        {turn.sourcePrompt ? (
+                          <div className="flex flex-wrap gap-2">
+                            <Link
+                              href={`/live/knowledge?handoffPrompt=${encodeURIComponent(turn.sourcePrompt)}`}
+                              className={cn(
+                                buttonVariants({ variant: "outline", size: "sm" }),
+                                "min-h-12 px-4",
+                              )}
+                            >
+                              ต่อยอดใน Workspace ด้วยคำถามนี้
+                            </Link>
                           </div>
                         ) : null}
                       </CardContent>

@@ -183,7 +183,7 @@ export async function WeeklyForecastCard({
 
         <ul
           aria-label={copy(lang, "วันในสัปดาห์นี้", "Days this week")}
-          className="flex min-w-0 flex-col gap-2"
+          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 min-w-0"
         >
           {result.days.map((day) => {
             const labels = day.labels.map((label) =>

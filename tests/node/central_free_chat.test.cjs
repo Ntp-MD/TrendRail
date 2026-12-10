@@ -281,6 +281,44 @@ test("fetchEmergingSignals drops unrelated signals below the 0.08 relevance floo
 
 // ------------------------------------------------------ free chat fixtures
 
+const supabaseState = { calls: [], rows: [] };
+
+function fakeSupabaseBuilder() {
+  const builder = {
+    select(cols) {
+      supabaseState.calls.push(["select", cols]);
+      return builder;
+    },
+    in(col, vals) {
+      supabaseState.calls.push(["in", col, vals]);
+      return builder;
+    },
+    eq(col, val) {
+      supabaseState.calls.push(["eq", col, val]);
+      return builder;
+    },
+    order(col, opts) {
+      supabaseState.calls.push(["order", col, opts]);
+      return builder;
+    },
+    limit(n) {
+      supabaseState.calls.push(["limit", n]);
+      return builder;
+    },
+    then(resolve) {
+      resolve({ data: supabaseState.rows, error: null });
+    },
+  };
+  return builder;
+}
+
+const fakeSupabaseClient = {
+  from(table) {
+    supabaseState.calls.push(["from", table]);
+    return fakeSupabaseBuilder();
+  },
+};
+
 const mockState = {
   searchCalls: [],
   llmCalls: [],
@@ -303,9 +341,14 @@ function resetMocks() {
     message: "no key",
   });
   mockState.reserveImpl = async () => true;
+  supabaseState.calls = [];
+  supabaseState.rows = [];
 }
 
 const freeChatMocks = {
+  "@/lib/supabase/server": {
+    supabaseAdmin: () => fakeSupabaseClient,
+  },
   "@/lib/central-rag/search": {
     searchCentralKnowledge: async (query, options) => {
       mockState.searchCalls.push([query, options]);
@@ -530,6 +573,193 @@ test("free chat abstains honestly when no verified data exists", async () => {
   assert.equal(mockState.llmCalls.length, 0);
 });
 
+// ------------------------------------------- broad overview starter fallback
+
+test("isBroadOverviewQuery detects broad Thai/English overview prompts only", () => {
+  const broad = [
+    "เทรนด์การตลาดไทยวันนี้มีอะไรน่าสนใจบ้าง?",
+    "วันนี้มีอะไรน่าสนใจในตลาดบ้าง?",
+    "ผู้บริโภคไทยสนใจเรื่องอะไรในสัปดาห์นี้?",
+    "ภาพรวมตลาดไทยเป็นอย่างไร?",
+    "ช่วงเทศกาลและวันสำคัญไหนที่น่าทำแคมเปญเดือนนี้?",
+    "What's trending in Thai marketing?",
+    "What are the market trends this week?",
+    "Show me this week's highlights",
+    "today's trends in Thailand",
+  ];
+  for (const query of broad) {
+    assert.equal(freeChat.isBroadOverviewQuery(query), true, `expected broad: ${query}`);
+  }
+
+  const narrow = [
+    "ราคาทุเรียนบนดาวอังคาร",
+    "เรื่องที่ไม่มีข้อมูลเลย xyz",
+    "แบรนด์ไทยกำลังทำโฆษณาวิดีโอสั้นอย่างไร?",
+    "เทรนด์วิดีโอสั้นวันนี้คืออะไร",
+    "",
+    "   ",
+  ];
+  for (const query of narrow) {
+    assert.equal(freeChat.isBroadOverviewQuery(query), false, `expected narrow: ${query}`);
+  }
+  assert.equal(freeChat.isBroadOverviewQuery(undefined), false);
+  assert.equal(freeChat.isBroadOverviewQuery(null), false);
+});
+
+test("broad overview query falls back to freshest verified chunks when search returns 0 hits", async () => {
+  resetMocks();
+  mockState.searchImpl = async () => [];
+  const fallbackCalls = [];
+  const fallbackReader = async (limit) => {
+    fallbackCalls.push(limit);
+    return [
+      promotedResult(),
+      promotedResult({
+        id: uuid(402),
+        confidence_tier: "corroborated",
+        title: "Thai consumers shift to everyday value bundles",
+        summary: "Shoppers in Thailand favour value bundles and short video discovery this week",
+        sources: [
+          {
+            title: "Example: value bundles",
+            url: "https://example.com/value-bundles",
+            source_domain: "example.com",
+            source_tier: 2,
+            published_at: "2026-12-11T08:00:00.000Z",
+          },
+        ],
+      }),
+    ];
+  };
+
+  const res = await freeChat.handleFreeChatRequest(
+    chatRequest({ message: "เทรนด์การตลาดไทยวันนี้มีอะไรน่าสนใจบ้าง?", lang: "th" }),
+    { nowFn: () => CHAT_NOW, fetchBroadOverviewFallbackFn: fallbackReader },
+  );
+  assert.equal(res.status, 200);
+  const body = await res.json();
+  assert.equal(body.ok, true);
+  assert.deepEqual(fallbackCalls, [5], "fallback reader is asked for up to 5 freshest chunks");
+  assert.equal(body.receipt.confidenceTier, "high_consensus");
+  assert.equal(body.receipt.verifiedSourceCount, 3);
+  for (const source of body.receipt.sources) assert.match(source.url, /^https:\/\//);
+  assert.match(body.reply, /Thai brands shift budgets to short video ads/);
+  assert.equal(mockState.llmCalls.length, 1, "fallback answer stays grounded through the LLM path");
+  assert.match(mockState.llmCalls[0][0], /https:\/\/brandbuffet\.in\.th\/short-video-budgets/);
+});
+
+test("default broad fallback reader queries central_knowledge_chunks for freshest verified tiers", async () => {
+  resetMocks();
+  supabaseState.rows = [
+    {
+      id: uuid(501),
+      cluster_key: "fresh-overview-1",
+      title: "Fresh verified overview chunk",
+      summary: "A corroborated overview of Thai marketing this week",
+      lane: "media",
+      confidence_tier: "high_consensus",
+      source_count: 2,
+      has_tier1_authority: true,
+      is_evergreen: false,
+      sources: [
+        {
+          title: "Example: fresh overview",
+          url: "https://example.com/fresh-overview",
+          source_domain: "example.com",
+          source_tier: 1,
+          published_at: "2026-12-11T08:00:00.000Z",
+        },
+      ],
+      published_at: "2026-12-11T08:00:00.000Z",
+      updated_at: "2026-12-11T09:00:00.000Z",
+    },
+  ];
+
+  const rows = await freeChat.fetchBroadOverviewFallback();
+  assert.deepEqual(supabaseState.calls[0], ["from", "central_knowledge_chunks"]);
+  assert.ok(
+    supabaseState.calls.some(
+      (call) =>
+        call[0] === "in" &&
+        call[1] === "confidence_tier" &&
+        JSON.stringify(call[2]) === JSON.stringify(["high_consensus", "corroborated"]),
+    ),
+    `expected confidence_tier IN filter, got ${JSON.stringify(supabaseState.calls)}`,
+  );
+  assert.ok(
+    supabaseState.calls.some(
+      (call) => call[0] === "order" && call[1] === "updated_at" && call[2]?.ascending === false,
+    ),
+    "expected order by updated_at desc",
+  );
+  assert.ok(supabaseState.calls.some((call) => call[0] === "limit" && call[1] === 5));
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].title, "Fresh verified overview chunk");
+  assert.equal(rows[0].confidence_tier, "high_consensus");
+  assert.equal(rows[0].kind, "promoted");
+
+  // Through the handler, the default (Supabase admin) reader produces a verified receipt.
+  resetMocks();
+  supabaseState.rows = [
+    {
+      id: uuid(502),
+      cluster_key: "fresh-overview-2",
+      title: "Default reader overview",
+      summary: "Fresh verified summary for broad overview questions",
+      lane: "media",
+      confidence_tier: "corroborated",
+      source_count: 1,
+      has_tier1_authority: false,
+      is_evergreen: false,
+      sources: [
+        {
+          title: "Example: default reader",
+          url: "https://example.com/default-reader-overview",
+          source_domain: "example.com",
+          source_tier: 2,
+          published_at: "2026-12-11T08:00:00.000Z",
+        },
+      ],
+      published_at: "2026-12-11T08:00:00.000Z",
+      updated_at: "2026-12-11T09:00:00.000Z",
+    },
+  ];
+  mockState.searchImpl = async () => [];
+  const res = await freeChat.handleFreeChatRequest(
+    chatRequest({ message: "ภาพรวมตลาดสัปดาห์นี้เป็นอย่างไร?", lang: "th" }),
+    { nowFn: () => CHAT_NOW },
+  );
+  assert.equal(res.status, 200);
+  const body = await res.json();
+  assert.equal(body.receipt.confidenceTier, "corroborated");
+  assert.equal(body.receipt.verifiedSourceCount, 1);
+  assert.match(body.reply, /Default reader overview/);
+});
+
+test("unrelated query still abstains with no_data and never calls the broad fallback", async () => {
+  resetMocks();
+  mockState.searchImpl = async () => [];
+  const fallbackCalls = [];
+  const res = await freeChat.handleFreeChatRequest(
+    chatRequest({ message: "ราคาทุเรียนบนดาวอังคาร", lang: "th" }),
+    {
+      nowFn: () => CHAT_NOW,
+      fetchBroadOverviewFallbackFn: async (limit) => {
+        fallbackCalls.push(limit);
+        return [promotedResult()];
+      },
+    },
+  );
+  assert.equal(res.status, 200);
+  const body = await res.json();
+  assert.equal(body.receipt.confidenceTier, "no_data");
+  assert.equal(body.receipt.verifiedSourceCount, 0);
+  assert.deepEqual(body.receipt.sources, []);
+  assert.match(body.reply, /ไม่มีข้อมูลที่ยืนยันได้/);
+  assert.deepEqual(fallbackCalls, [], "unrelated queries must not trigger the broad fallback");
+  assert.equal(mockState.llmCalls.length, 0, "LLM must not be called without evidence");
+});
+
 // --------------------------------------------------------------- quota gate
 
 test("quota gate returns 429 without searching, honoring FREE_CHAT_DAILY_LIMIT", async () => {
@@ -633,6 +863,18 @@ test("chat UI uses shadcn primitives, safe external links, and the quota sign-in
   assert.ok(!view.includes("!important"), "no !important in the chat view");
   assert.ok(!/z-\[|zIndex|style=\{\{/.test(view), "no hardcoded z-index or inline layout styles");
   assert.ok(page.includes("FreeChatView"), "chat page renders the free chat view");
+
+  // Workspace handoff CTA: assistant turns carry the prompt that produced them.
+  assert.ok(view.includes("sourcePrompt?: string"), "ChatTurn must store sourcePrompt");
+  assert.ok(view.includes("sourcePrompt: trimmed"), "assistant turns must record their source prompt");
+  assert.ok(
+    view.includes(
+      "/live/knowledge?handoffPrompt=${encodeURIComponent(turn.sourcePrompt)}",
+    ),
+    "handoff CTA must link to the workspace knowledge handoff",
+  );
+  assert.ok(view.includes('buttonVariants({ variant: "outline", size: "sm" })'));
+  assert.ok(view.includes("ต่อยอดใน Workspace ด้วยคำถามนี้"));
 });
 
 test("rail chat hides the floating launcher on the full-screen /chat page", () => {

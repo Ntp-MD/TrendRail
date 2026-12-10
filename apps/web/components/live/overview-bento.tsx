@@ -424,6 +424,7 @@ function BentoTasksCard({
 }
 
 export type OverviewBentoProps = Omit<LeadStudioProps, "renderTasksTile" | "renderLowerTiles"> & {
+  weeklyForecastSlot?: ReactNode;
   activityDays: BentoDayBucket[];
   calendarData: {
     monthLabel: string;
@@ -453,6 +454,7 @@ export function OverviewBento({
   canCollect,
   itemsHref,
   totalItems,
+  weeklyForecastSlot,
   ...studioProps
 }: OverviewBentoProps) {
   const [mounted, setMounted] = useState(false);
@@ -465,6 +467,7 @@ export function OverviewBento({
   return (
     <LeadStudio
       {...studioProps}
+      weeklyForecastSlot={weeklyForecastSlot}
       brainTriggerSlot={
         <RailyBrainDrawer
           lang={studioProps.lang}

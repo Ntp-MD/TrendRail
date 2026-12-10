@@ -17,6 +17,7 @@ import { type CentralSearchResult, searchCentralKnowledge } from "@/lib/central-
 import { thaiMarketingWeek } from "@/lib/forecast/thai-calendar";
 import { guestQuotaDay, hashGuestIp, reserveGuestQuota } from "@/lib/rail/guest-quota";
 import { clientIpKey } from "@/lib/rail/rate-limit";
+import { supabaseAdmin } from "@/lib/supabase/server";
 
 export type FreeChatLang = "th" | "en";
 export type FreeChatTurnRole = "user" | "assistant";
@@ -75,6 +76,45 @@ function cleanString(value: unknown): string {
 export function resolveFreeChatLang(message: string, requested?: FreeChatLang): FreeChatLang {
   if (requested === "th" || requested === "en") return requested;
   return /[\u0E00-\u0E7F]/u.test(message) ? "th" : "en";
+}
+
+const BROAD_OVERVIEW_THAI_PATTERNS = [
+  "เทรนด์การตลาด",
+  "วันนี้มีอะไร",
+  "สัปดาห์นี้",
+  "ผู้บริโภคไทย",
+  "เทศกาล",
+  "วันสำคัญ",
+  "ภาพรวมตลาด",
+  "ภาพรวมการตลาด",
+] as const;
+
+const BROAD_OVERVIEW_ENGLISH_PATTERNS = [
+  "what's trending",
+  "whats trending",
+  "what is trending",
+  "market trends",
+  "market trend",
+  "this week",
+  "today's trends",
+  "todays trends",
+  "today trends",
+  "trending today",
+] as const;
+
+/**
+ * True for broad market-overview prompts (starter questions such as today's
+ * Thai marketing trends, this week's consumer signals, or upcoming festivals)
+ * that may have no direct semantic match yet can be answered from the
+ * freshest verified central chunks. Specific or unrelated questions return
+ * false so they keep honest `no_data` abstention.
+ */
+export function isBroadOverviewQuery(message: string): boolean {
+  if (typeof message !== "string") return false;
+  const normalized = message.toLowerCase().replace(/[’‘]/gu, "'").replace(/\s+/gu, " ").trim();
+  if (!normalized) return false;
+  if (BROAD_OVERVIEW_THAI_PATTERNS.some((pattern) => normalized.includes(pattern))) return true;
+  return BROAD_OVERVIEW_ENGLISH_PATTERNS.some((pattern) => normalized.includes(pattern));
 }
 
 export type ValidateFreeChatResult =
@@ -498,8 +538,102 @@ function buildLlmPrompt(args: {
   return lines.join("\n");
 }
 
+/** Maximum number of freshest verified chunks used for a broad-overview answer. */
+export const BROAD_OVERVIEW_FALLBACK_LIMIT = 5;
+
+export type BroadOverviewFallbackReader = (
+  limit?: number,
+) => Promise<readonly CentralSearchResult[]>;
+
+function broadOverviewPublishedAt(row: Record<string, unknown>): string | null {
+  for (const candidate of [row.published_at, row.publishedAt, row.updated_at, row.updatedAt]) {
+    if (typeof candidate === "string" && candidate.trim()) return candidate.trim();
+    if (candidate instanceof Date && Number.isFinite(candidate.getTime())) {
+      return candidate.toISOString();
+    }
+  }
+  return null;
+}
+
+function normalizeBroadOverviewResult(raw: unknown, index: number): CentralSearchResult | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const row = raw as Record<string, unknown>;
+  const title = cleanString(row.title);
+  const summary = cleanString(row.summary);
+  const sources = Array.isArray(row.sources) ? row.sources : [];
+  if (!title && !summary && sources.length === 0) return null;
+  const tier = cleanString(row.confidence_tier) || cleanString(row.confidenceTier);
+  const confidenceTier = tier || "corroborated";
+  const semanticValue = Number(row.semantic_score ?? row.semanticScore);
+  const semanticScore = Number.isFinite(semanticValue) ? semanticValue : 1;
+  const freshnessValue = Number(row.freshness_weight ?? row.freshnessWeight);
+  const freshnessWeight = Number.isFinite(freshnessValue) ? freshnessValue : 1;
+  const finalValue = Number(row.final_score ?? row.finalScore);
+  const sourceCountValue = Number(row.source_count ?? row.sourceCount);
+  return {
+    id: cleanString(row.id) || cleanString(row.cluster_key) || `broad-overview-${index + 1}`,
+    cluster_key:
+      typeof row.cluster_key === "string"
+        ? row.cluster_key
+        : typeof row.clusterKey === "string"
+          ? row.clusterKey
+          : cleanString(row.id) || null,
+    title,
+    summary,
+    lane: cleanString(row.lane) || "media",
+    confidence_tier: confidenceTier,
+    source_count: Number.isFinite(sourceCountValue)
+      ? Math.max(0, Math.trunc(sourceCountValue))
+      : sources.length,
+    has_tier1_authority: row.has_tier1_authority === true || row.hasTier1Authority === true,
+    is_evergreen:
+      row.is_evergreen === true || row.isEvergreen === true || confidenceTier === "evergreen",
+    sources,
+    published_at: broadOverviewPublishedAt(row),
+    semantic_score: semanticScore,
+    freshness_weight: freshnessWeight,
+    final_score: Number.isFinite(finalValue) ? finalValue : semanticScore * freshnessWeight,
+    kind: "promoted",
+    label: confidenceTier === "high_consensus" ? "Verified Market Consensus" : "Corroborated",
+    is_emerging: false,
+  };
+}
+
+/**
+ * Default broad-overview fallback reader: the freshest verified chunks from
+ * `central_knowledge_chunks` (high-consensus or corroborated only), newest
+ * `updated_at` first, capped at 5. Injectable via `FreeChatDeps` for tests.
+ */
+export async function fetchBroadOverviewFallback(
+  limit: number = BROAD_OVERVIEW_FALLBACK_LIMIT,
+): Promise<CentralSearchResult[]> {
+  const capped =
+    Number.isFinite(limit) && limit > 0
+      ? Math.min(Math.trunc(limit), BROAD_OVERVIEW_FALLBACK_LIMIT)
+      : BROAD_OVERVIEW_FALLBACK_LIMIT;
+  const { data, error } = await supabaseAdmin()
+    .from("central_knowledge_chunks")
+    .select(
+      "id, cluster_key, title, summary, lane, confidence_tier, source_count, has_tier1_authority, is_evergreen, sources, published_at, updated_at",
+    )
+    .in("confidence_tier", ["high_consensus", "corroborated"])
+    .order("updated_at", { ascending: false })
+    .limit(5);
+  if (error) throw new Error(`broad overview fallback: ${error.message}`);
+  return (Array.isArray(data) ? data : [])
+    .map((row, index) => normalizeBroadOverviewResult(row, index))
+    .filter((row): row is CentralSearchResult => row !== null)
+    .slice(0, capped);
+}
+
 export type FreeChatDeps = {
   searchFn?: typeof searchCentralKnowledge;
+  /** Broad-overview fallback reader; defaults to `fetchBroadOverviewFallback` (Supabase admin). */
+  fetchBroadOverviewFallbackFn?: BroadOverviewFallbackReader;
+  /** Alias for `fetchBroadOverviewFallbackFn`. */
+  broadOverviewFallbackFn?: BroadOverviewFallbackReader;
+  /** Alias for `fetchBroadOverviewFallbackFn`. */
+  fallbackReaderFn?: BroadOverviewFallbackReader;
   callLlmFn?: typeof callServerLlm;
   reserveQuotaFn?: typeof reserveGuestQuota;
   hashIpFn?: typeof hashGuestIp;
@@ -576,7 +710,33 @@ export async function handleFreeChatRequest(
   // Phase 1.4 abstention fix: weak hits (semantic < 0.18) with no direct
   // query token/substring match are dropped before receipt building, so a
   // missing-data query returns `no_data` instead of citing unrelated noise.
-  const strongResults = filterWeakCentralResults(value.message, results);
+  let strongResults = filterWeakCentralResults(value.message, results);
+
+  // Broad-overview starter fallback: when `searchCentralKnowledge` returns
+  // 0 hits for a broad overview prompt (no strong result survives the
+  // weak-hit floor above), answer from the freshest verified chunks and
+  // build the normal grounded Consensus Receipt. Unrelated queries never
+  // reach this branch and keep honest `no_data` abstention.
+  if ((results.length === 0 || strongResults.length === 0) && isBroadOverviewQuery(value.message)) {
+    try {
+      const fallbackReader =
+        deps.fetchBroadOverviewFallbackFn ??
+        deps.broadOverviewFallbackFn ??
+        deps.fallbackReaderFn ??
+        fetchBroadOverviewFallback;
+      const fallbackRows = await fallbackReader(BROAD_OVERVIEW_FALLBACK_LIMIT);
+      const fallbackResults = (Array.isArray(fallbackRows) ? fallbackRows : [])
+        .map((row, index) => normalizeBroadOverviewResult(row, index))
+        .filter((row): row is CentralSearchResult => row !== null)
+        .slice(0, BROAD_OVERVIEW_FALLBACK_LIMIT);
+      if (fallbackResults.length > 0) {
+        strongResults = fallbackResults;
+      }
+    } catch {
+      // Fall through to honest abstention below.
+    }
+  }
+
   const receipt = buildConsensusReceipt(strongResults, lang);
 
   let calendarHints: CalendarHint[] = [];

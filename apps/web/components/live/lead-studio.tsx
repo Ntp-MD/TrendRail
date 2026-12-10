@@ -83,6 +83,7 @@ export type LeadStudioProps = {
   brainTriggerSlot?: ReactNode;
   actionableSlot?: ReactNode;
   signalsKpiSlot?: ReactNode;
+  weeklyForecastSlot?: ReactNode;
   footerLinksSlot?: ReactNode;
   renderTasksTile?: (ctx: LeadTasksRenderContext) => ReactNode;
   renderLowerTiles?: (ctx: {
@@ -373,6 +374,7 @@ export function LeadStudio({
   brainTriggerSlot,
   actionableSlot,
   signalsKpiSlot,
+  weeklyForecastSlot,
   footerLinksSlot,
   renderTasksTile,
   renderLowerTiles,
@@ -530,6 +532,7 @@ export function LeadStudio({
     scrollChatToBottom();
   }, [scrollChatToBottom]);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: re-scroll on new messages and busy state
   useEffect(() => {
     if (!chatRef.current?.matches(":popover-open")) return;
     scrollChatToBottom();
@@ -1672,6 +1675,8 @@ export function LeadStudio({
               </ul>
             </section>
           ) : null}
+
+          {weeklyForecastSlot ? <div className="bento-span-12">{weeklyForecastSlot}</div> : null}
         </div>
 
         <footer className="bento-footer">

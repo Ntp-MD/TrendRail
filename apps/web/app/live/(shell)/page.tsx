@@ -780,11 +780,6 @@ export default async function OverviewPage({
 
   return (
     <section className="page active bento-overview" id="page-overview">
-      {workspaceId ? (
-        <Suspense fallback={<WeeklyForecastCardFallback lang={lang} />}>
-          <WeeklyForecastCard workspaceId={workspaceId} lang={lang} />
-        </Suspense>
-      ) : null}
       <OverviewBento
         supportAvailable={writable}
         lang={lang}
@@ -817,6 +812,16 @@ export default async function OverviewPage({
             : undefined
         }
         footerLinksSlot={footerLinksSlot}
+        weeklyForecastSlot={
+          // biome-ignore lint/complexity/noUselessFragments: grouped conditional slot for the lower bento area
+          <>
+            {workspaceId ? (
+              <Suspense fallback={<WeeklyForecastCardFallback lang={lang} />}>
+                <WeeklyForecastCard workspaceId={workspaceId} lang={lang} />
+              </Suspense>
+            ) : null}
+          </>
+        }
         canCollect={canCollect}
         itemsHref={itemsHref}
         totalItems={data.total}
