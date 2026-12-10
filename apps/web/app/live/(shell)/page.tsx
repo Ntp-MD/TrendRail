@@ -50,7 +50,6 @@ import { canSearchSources, isInlineSource } from "@/lib/data/sources";
 import { getStartProgress } from "@/lib/get-started";
 import { type Lang, tr } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n-server";
-import { getIntegrationSettings } from "@/lib/integrations/settings";
 import { slimFeedbackJob } from "@/lib/job-feedback";
 import { assessPersonaReadiness, type BriefSnapshot, decodeHtmlText } from "@/lib/lead/contracts";
 import {
@@ -399,7 +398,6 @@ export default async function OverviewPage({
     activeJob,
     worldPulse,
     jarvisBrain,
-    integrationSettings,
     competitorRecords,
     latestMarketBrief,
     pilotTargets,
@@ -425,7 +423,6 @@ export default async function OverviewPage({
       errors: ["world_pulse: unavailable"],
     })),
     workspaceId ? readJarvisBrain().catch(() => null) : Promise.resolve(null),
-    workspaceId ? getIntegrationSettings(workspaceId).catch(() => []) : Promise.resolve([]),
     workspaceId ? readCompetitorsResult() : Promise.resolve({ status: "empty" as const }),
     workspaceId ? readLatestMarketBriefRun(workspaceId) : Promise.resolve(null),
     workspaceId ? readCompetitorUrlTargets(workspaceId).catch(() => null) : Promise.resolve(null),
@@ -471,7 +468,7 @@ export default async function OverviewPage({
       ));
 
   const enabledMarketSources = new Set(
-    integrationSettings.filter((row) => row.enabled).map((row) => row.sourceId),
+    searchSources.settings.filter((row) => row.enabled).map((row) => row.sourceId),
   );
   const confirmedMarketCompetitors =
     competitorRecords.status === "ok"
