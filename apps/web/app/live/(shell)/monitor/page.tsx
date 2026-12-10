@@ -76,7 +76,8 @@ export default async function MonitorPage() {
   const canRun = canInWorkspace("collect.run");
   const canManageCompetitors = canInWorkspace("items.manage");
   // Dev-only manual pilot: shown for this workspace even before competitors are
-  // confirmed or saved targets fail to load; it never fetches on mount.
+  // confirmed or saved targets fail to load. On mount it reads the last saved
+  // check only, with no live source requests; a fresh scan runs manually.
   const thaiMarketPilot =
     process.env.NODE_ENV === "development" && canRun ? (
       <ThaiMarketPilot
