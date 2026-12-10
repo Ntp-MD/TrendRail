@@ -40,8 +40,7 @@ export type ThaiMarketPilotResult = {
 type FetchedPage = { status: string; body?: string };
 export type ThaiMarketFetchPage = (url: string) => Promise<FetchedPage>;
 
-const REMOVED_BLOCKS =
-  /<(script|style|template|noscript|del|s|strike)\b[^>]*>[\s\S]*?<\/\1\s*>/gi;
+const REMOVED_BLOCKS = /<(script|style|template|noscript|del|s|strike)\b[^>]*>[\s\S]*?<\/\1\s*>/gi;
 const REMOVED_BLOCKS_WITH_HEAD =
   /<(script|style|template|noscript|del|s|strike|head)\b[^>]*>[\s\S]*?<\/\1\s*>/gi;
 const BLOCK_TAGS =
@@ -128,10 +127,7 @@ function smejumpFacts(text: string): ThaiMarketFact[] {
   );
   matchedFact(
     text,
-    new RegExp(
-      String.raw`ค่าบริหารโฆษณา[\s\S]{0,120}?\(\s*ขั้นต่ำ\s*(${AMOUNT})\s*บาท\s*\)`,
-      "gu",
-    ),
+    new RegExp(String.raw`ค่าบริหารโฆษณา[\s\S]{0,120}?\(\s*ขั้นต่ำ\s*(${AMOUNT})\s*บาท\s*\)`, "gu"),
     "ad_management_fee_minimum",
     facts,
     (match) => [match[1] ?? ""],
