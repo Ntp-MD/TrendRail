@@ -34,6 +34,9 @@ const RAIL_PUBLIC_PATHS = new Set(["/api/support-chat", "/api/rail/session"]);
 const CENTRAL_PUBLIC_PATHS = new Map<string, string>([
   ["/api/cron/central-ingest", "GET"],
   ["/api/cron/central-consensus", "GET"],
+  ["/api/cron/authority-ingest", "GET"],
+  ["/api/cron/pain-points", "GET"],
+  ["/api/cron/weekly-digest", "GET"],
   ["/api/central/search", "GET"],
   ["/api/central/chat", "POST"],
   ["/chat", "GET"],

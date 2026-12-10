@@ -370,7 +370,7 @@ function buildFusionLlmPrompt(args: {
  */
 export async function runFusionQuery(
   query: string,
-  options: RunFusionQueryOptions = {},
+  options?: RunFusionQueryOptions,
 ): Promise<FusionQueryResult>;
 export async function runFusionQuery(
   input: { query: string; message?: string },

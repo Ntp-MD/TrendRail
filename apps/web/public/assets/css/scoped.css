@@ -2240,6 +2240,23 @@
     padding-block: var(--space-3);
     border-block-start: 1px solid var(--line-strong);
   }
+  .share-document .share-consensus {
+    grid-column: 1 / -1;
+    padding: var(--space-4);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-card);
+  }
+  .share-document .share-consensus-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .share-document .share-consensus-copy {
+    color: var(--sub);
+    font-size: var(--fs-meta);
+    overflow-wrap: anywhere;
+  }
 
   @media (max-width: 767px) {
     .login-shell.access-spread,

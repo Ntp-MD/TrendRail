@@ -3,6 +3,7 @@ import { after } from "next/server";
 
 import { BrandLogo } from "@/components/brand-logo";
 import { ClientActions } from "@/components/summary/client-actions";
+import { Badge } from "@/components/ui/badge";
 import { getSummary, sourceLabel } from "@/lib/data/live";
 import { type Lang, tr } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n-server";
@@ -257,6 +258,26 @@ export default async function WorkspaceSharePage({
             </ul>
           </section>
         </div>
+
+        <section
+          className="share-reading share-consensus"
+          aria-label={tr(lang, "สัญญาณตลาดสาธารณะที่ตรวจสอบแล้ว")}
+        >
+          <div className="share-consensus-actions">
+            <Badge variant="secondary">{tr(lang, "สัญญาณตลาดสาธารณะที่ตรวจสอบแล้ว")}</Badge>
+          </div>
+          <p className="share-consensus-copy">
+            {tr(
+              lang,
+              "หน้านี้สรุปจาก workspace ของเจ้าของลิงก์ ส่วนสัญญาณตลาดสาธารณะที่ตรวจสอบแล้วมาจากหลายแหล่งภายนอก",
+            )}
+          </p>
+          <div className="share-consensus-actions">
+            <Link className="btn btn-primary" href="/chat?from=share">
+              {tr(lang, "ลองถาม Raily ฟรี ไม่ต้องสมัคร")}
+            </Link>
+          </div>
+        </section>
 
         <footer className="client-footer">
           <span>{tr(lang, "ข้อมูลจากการเก็บแบบ manual · read-only share link")}</span>

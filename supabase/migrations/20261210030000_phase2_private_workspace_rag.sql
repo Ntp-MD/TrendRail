@@ -134,7 +134,7 @@ as $$
         auth.role() = 'service_role'
         or public.is_workspace_member(p_workspace_id)
       )
-  )
+  ),
   ranked as (
     select
       scored.*,

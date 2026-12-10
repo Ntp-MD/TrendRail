@@ -1165,6 +1165,10 @@ export const EN: Record<string, string> = {
   ยังไม่มีคำที่พบบ่อย: "No frequent terms yet.",
   ยังไม่มีไอเดียในช่วงนี้: "No ideas in this range yet.",
   "ข้อมูลจากการเก็บแบบ manual · read-only share link": "Collected manually · read-only share link",
+  สัญญาณตลาดสาธารณะที่ตรวจสอบแล้ว: "Verified public market signals",
+  "หน้านี้สรุปจาก workspace ของเจ้าของลิงก์ ส่วนสัญญาณตลาดสาธารณะที่ตรวจสอบแล้วมาจากหลายแหล่งภายนอก":
+    "This page summarizes the link owner's workspace; verified public market signals come from multiple external sources.",
+  "ลองถาม Raily ฟรี ไม่ต้องสมัคร": "Try Raily free — no sign-up needed",
   // self-hosted price monitor preview
   ติดตามราคา: "Price watch",
   คำค้นที่บันทึกไว้: "Saved search",

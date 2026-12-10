@@ -261,12 +261,13 @@ export function scoreSignalAgainstPersona(
   const reasons: string[] = [];
 
   const signalDomains = detectDomains(text);
+  const personaCategory = cleanString(persona?.category);
   const personaDomains = [
     ...new Set([
       ...detectDomains(personaBlob),
       ...stringList(persona?.domains).map((domain) => domain.toLowerCase()),
       ...(cleanString(persona?.domain) ? [cleanString(persona?.domain).toLowerCase()] : []),
-      ...(cleanString(persona?.category) ? detectDomains(String(persona.category)) : []),
+      ...(personaCategory ? detectDomains(personaCategory) : []),
     ]),
   ];
   const domainMismatch =
