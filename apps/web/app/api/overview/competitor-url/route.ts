@@ -122,32 +122,6 @@ export async function POST(request: Request): Promise<Response> {
     )
       return invalid();
     run = () => readCompetitorUrlResult(workspaceId, input.targetId, input.runId);
-  } else if (input.kind === "thai_market_pilot") {
-    // Development-only: same gates above plus NODE_ENV. Caller URL/config
-    // is ignored; the pilot reads only its four fixed official pages and
-    // makes no DB calls. Loaded lazily so other kinds never pull it in.
-    if (process.env.NODE_ENV !== "development") return forbidden();
-    run = async () => {
-      const [{ checkThaiMarketPilot }, cache] = await Promise.all([
-        import("@/lib/analysis/thai-market-pilot"),
-        import("@/lib/analysis/thai-market-pilot-cache"),
-      ]);
-      const result = await checkThaiMarketPilot();
-      // Store before responding so other tabs/sessions can read this check.
-      // A run with no verified source keeps the last usable snapshot.
-      if (result.sources.some((source) => source.status === "verified")) {
-        await cache.saveThaiMarketPilotCache(workspaceId, result);
-      }
-      return result;
-    };
-  } else if (input.kind === "thai_market_pilot_latest") {
-    // Development-only like the pilot itself. Reads only the local cache:
-    // no external fetch, and a missing/bad cache returns { result: null }.
-    if (process.env.NODE_ENV !== "development") return forbidden();
-    run = async () => {
-      const cache = await import("@/lib/analysis/thai-market-pilot-cache");
-      return { result: await cache.readThaiMarketPilotCache(workspaceId) };
-    };
   } else {
     return invalid();
   }

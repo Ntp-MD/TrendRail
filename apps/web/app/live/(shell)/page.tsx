@@ -17,7 +17,6 @@ import {
 import { OverviewControls, type ScopeRangeOption } from "@/components/live/overview-controls";
 import { OverviewPulseBar } from "@/components/live/overview-pulse-bar";
 import type { BentoCalendarDay, BentoNewsRow } from "@/components/live/overview-workbench";
-import { ThaiMarketPilot } from "@/components/live/thai-market-pilot";
 import {
   WeeklyForecastCard,
   WeeklyForecastCardFallback,
@@ -614,10 +613,6 @@ export default async function OverviewPage({
   );
   const showPilotActionable = Boolean(workspaceId && actionablePilotTargets.length > 0);
   const hasActionable = showGetStarted || showMarketCandidates || showPilotActionable;
-  // Dev-only iTopPlus pilot on Overview: canCollect already requires a writable
-  // deployment plus collect.run for this workspace, so this stays match-only.
-  const showThaiMarketPilot =
-    process.env.NODE_ENV === "development" && Boolean(workspaceId) && canCollect;
 
   const exportLinksSlot = (
     <>
@@ -785,15 +780,6 @@ export default async function OverviewPage({
 
   return (
     <section className="page active bento-overview" id="page-overview">
-      {showThaiMarketPilot && workspaceId ? (
-        <ThaiMarketPilot
-          key={`thai-market-pilot:${workspaceId}`}
-          workspaceId={workspaceId}
-          th={lang === "th"}
-          canRun={canCollect}
-          variant="compact"
-        />
-      ) : null}
       {workspaceId ? (
         <Suspense fallback={<WeeklyForecastCardFallback lang={lang} />}>
           <WeeklyForecastCard workspaceId={workspaceId} lang={lang} />
