@@ -133,9 +133,14 @@ export default async function SourcesPage() {
   const writable = isWritable();
   const lang = await getLang();
   const workspaceId = await activeWorkspaceId();
-  const [workspaceContext, searchSources] = await Promise.all([
+  // Only per-source counts are rendered here, so read the narrow all-time sample metadata
+  // instead of the full summary (no body/metric payload, no term extraction).
+  const [workspaceContext, searchSources, metadata, status, stats] = await Promise.all([
     getWorkspaceContext(),
     getSearchSources(workspaceId),
+    getSampleMetadata(),
+    getSourceStatus(),
+    getCollectorStats(),
   ]);
   const { statuses, settings, pickerList } = searchSources;
   const canConfigure = Boolean(
@@ -165,14 +170,6 @@ export default async function SourcesPage() {
     if (!user.id || !scope) return null;
     return getSetupRequest(scope, user.id, requestId);
   }
-
-  // Only per-source counts are rendered here, so read the narrow all-time sample metadata
-  // instead of the full summary (no body/metric payload, no term extraction).
-  const [metadata, status, stats] = await Promise.all([
-    getSampleMetadata(),
-    getSourceStatus(),
-    getCollectorStats(),
-  ]);
 
   const sources = SOURCE_ROADMAP.map((roadmap) => {
     const count = metadata.bySource[roadmap.id] ?? 0;
