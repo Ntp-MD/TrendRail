@@ -1,8 +1,13 @@
 # Principles Agent
 
+## Product Workflows
+
+- Keep every user workflow inside TrendRail, including brief delivery, evidence review, decisions, and task follow-up.
+
 ## UI, HTML & CSS Architecture
 
 - **Primary UI skill:** Read [Polish UI Craft (PUC)](.agents/skills/polish-ui-craft/SKILL.md) first for UI design, implementation, polish, and audits. Include this path in every DSH spec for UI work. Use other UI skills only when the task specifically calls for their guidance.
+- **Sign-in audit:** Click **Open access** (**เปิดให้ทุกคน**) to preview the sign-in layout. Use password-protected mode to check interactive states with test input and without submitting. Follow the guidance for focus and joined controls in [Polish UI Craft](.agents/skills/polish-ui-craft/SKILL.md).
 - **Global stylesheets:** Mount shared stylesheets (tokens, base, components, layout) only in the root application layout. Never add them to individual pages or nested route layouts, as client-side navigation can unmount them and cause layout shifts.
 - **Cascade layers:** Follow `@layer reset, components, layout, scoped;`:
   - Shared semantic classes belong in the `components` layer.
