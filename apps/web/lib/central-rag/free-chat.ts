@@ -202,6 +202,96 @@ function toVerifiedSource(raw: unknown): VerifiedSource | null {
   };
 }
 
+/**
+ * Weak-hit floor (Phase 1.4 fix): a Central hit whose semantic score is
+ * below this threshold is only trusted when the query matches it directly
+ * (verbatim substring or a shared query token). Missing-data queries whose
+ * best hits are weak and unrelated are dropped entirely, so the receipt
+ * falls back to honest `no_data` abstention instead of citing noise.
+ */
+export const CENTRAL_MIN_SEMANTIC_SCORE = 0.18;
+
+function resultSemanticScore(result: CentralSearchResult): number {
+  const record = result as unknown as Record<string, unknown>;
+  const value = Number(record.semantic_score ?? record.semanticScore);
+  return Number.isFinite(value) ? value : 0;
+}
+
+const QUERY_MATCH_STOPWORDS = new Set([
+  "in",
+  "on",
+  "at",
+  "to",
+  "for",
+  "of",
+  "the",
+  "and",
+  "or",
+  "by",
+  "a",
+  "an",
+  "is",
+  "are",
+  "กับ",
+  "และ",
+  "หรือ",
+  "ของ",
+  "ใน",
+  "บน",
+  "ถึง",
+  "จาก",
+]);
+
+function queryTokens(query: string): string[] {
+  const rawTokens = query.match(/[\p{L}\p{M}\p{N}]+/gu) ?? [];
+  return [
+    ...new Set(
+      rawTokens
+        .map((token) => token.toLowerCase())
+        .filter((token, index) => {
+          if (QUERY_MATCH_STOPWORDS.has(token)) return false;
+          if ([...token].length >= 3) return true;
+          // Two-letter tokens only count as acronyms (AI, EV, 5G), never as
+          // stray substrings of unrelated words.
+          return /^[A-Z][A-Z0-9]$/u.test(rawTokens[index] ?? "");
+        }),
+    ),
+  ];
+}
+
+/**
+ * True when the query matches a result directly: the trimmed query appears
+ * verbatim in the title/summary, or a distinctive query token (3+ characters,
+ * or a 2-letter acronym) appears in the title/summary as a token or as a
+ * Thai-style concatenated substring.
+ */
+export function hasDirectQueryMatch(query: string, result: CentralSearchResult): boolean {
+  const needle = typeof query === "string" ? query.trim().toLowerCase() : "";
+  if (!needle || !result || typeof result !== "object") return false;
+  const document = `${cleanString(result.title)} ${cleanString(result.summary)}`.toLowerCase();
+  if (!document) return false;
+  if ([...needle].length >= 2 && document.includes(needle)) return true;
+  const documentTokens = new Set(document.match(/[\p{L}\p{M}\p{N}]+/gu) ?? []);
+  return queryTokens(needle).some((token) => documentTokens.has(token) || document.includes(token));
+}
+
+/** True when a hit is strong enough to cite: semantic score >= 0.18, or a direct query match. */
+export function isStrongCentralResult(query: string, result: CentralSearchResult): boolean {
+  if (!result || typeof result !== "object") return false;
+  if (resultSemanticScore(result) >= CENTRAL_MIN_SEMANTIC_SCORE) return true;
+  return hasDirectQueryMatch(query, result);
+}
+
+/** Drop weak, unrelated Central hits so missing-data queries abstain honestly. */
+export function filterWeakCentralResults<T extends CentralSearchResult>(
+  query: string,
+  results: readonly T[],
+): T[] {
+  return (Array.isArray(results) ? results : []).filter((result) =>
+    isStrongCentralResult(query, result),
+  );
+}
+
 function resultTier(result: CentralSearchResult): string {
   const record = result as unknown as Record<string, unknown>;
   return cleanString(
@@ -332,7 +422,7 @@ export function buildGroundedFallbackReply(args: {
   const bullets: string[] = [];
   for (const result of Array.isArray(results) ? results : []) {
     if (!result || typeof result !== "object") continue;
-    const reachable = (Array.isArray(result.sources) ? result.sources : []).some((raw) => {
+    const reachable = (Array.isArray(result.sources) ? result.sources : []).some((raw: unknown) => {
       const source = toVerifiedSource(raw);
       return source !== null && verifiedUrls.has(source.url);
     });
@@ -390,9 +480,12 @@ function buildLlmPrompt(args: {
   for (const result of Array.isArray(args.results) ? args.results : []) {
     if (!result || typeof result !== "object") continue;
     const urls = (Array.isArray(result.sources) ? result.sources : [])
-      .map((raw) => toVerifiedSource(raw))
-      .filter((source) => source !== null && verifiedUrls.has(source.url))
-      .map((source) => (source as VerifiedSource).url);
+      .map((raw: unknown) => toVerifiedSource(raw))
+      .filter(
+        (source: VerifiedSource | null): source is VerifiedSource =>
+          source !== null && verifiedUrls.has(source.url),
+      )
+      .map((source: VerifiedSource) => source.url);
     if (urls.length === 0) continue;
     const title = truncateText(cleanString(result.title), 160);
     const summary = truncateText(cleanString(result.summary), 320);
@@ -480,7 +573,11 @@ export async function handleFreeChatRequest(
     return jsonError(503, { ok: false, code: "search_unavailable" });
   }
 
-  const receipt = buildConsensusReceipt(results, lang);
+  // Phase 1.4 abstention fix: weak hits (semantic < 0.18) with no direct
+  // query token/substring match are dropped before receipt building, so a
+  // missing-data query returns `no_data` instead of citing unrelated noise.
+  const strongResults = filterWeakCentralResults(value.message, results);
+  const receipt = buildConsensusReceipt(strongResults, lang);
 
   let calendarHints: CalendarHint[] = [];
   try {
@@ -498,7 +595,7 @@ export async function handleFreeChatRequest(
     let answered: string | null = null;
     try {
       const llm = await callLlmFn(
-        buildLlmPrompt({ payload: value, lang, results, receipt, calendarHints }),
+        buildLlmPrompt({ payload: value, lang, results: strongResults, receipt, calendarHints }),
         { temperature: 0.2, maxOutputTokens: 700, timeoutMs: 20_000 },
       );
       if (llm?.ok) {
@@ -508,7 +605,9 @@ export async function handleFreeChatRequest(
     } catch {
       answered = null;
     }
-    reply = answered ?? buildGroundedFallbackReply({ lang, results, receipt, calendarHints });
+    reply =
+      answered ??
+      buildGroundedFallbackReply({ lang, results: strongResults, receipt, calendarHints });
   }
 
   return Response.json(

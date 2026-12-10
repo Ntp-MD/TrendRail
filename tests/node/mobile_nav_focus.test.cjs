@@ -262,7 +262,7 @@ test("modified, non-primary, already-prevented, and non-self activations are ign
 test("one shared handler wires every drawer link and the settings callback forwards the event", () => {
   assert.equal(
     (SOURCE.match(/onClick=\{handleNavLinkClick\}/g) ?? []).length,
-    6,
+    7,
     "all main drawer links must share handleNavLinkClick",
   );
   assert.match(SOURCE, /onNavigate=\{handleNavLinkClick\}/, "settings subview must reuse the same handler");

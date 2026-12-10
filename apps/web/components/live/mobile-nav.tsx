@@ -20,6 +20,7 @@ const RESEARCH: NavItem[] = [
 ];
 const MONITOR: NavItem = { href: "/live/monitor", label: "ติดตามราคา" };
 const ADS: NavItem = { href: "/live/ads", label: "โฆษณา" };
+const KNOWLEDGE: NavItem = { href: "/live/knowledge", label: "ความรู้ Workspace" };
 const ARCHIVE: NavItem = { href: "/live/archive", label: "คลังเก็บ" };
 const TRASH: NavItem = { href: "/live/trash", label: "ถังขยะ" };
 const SETTINGS: NavItem = { href: "/live/settings", label: "ตั้งค่า" };
@@ -390,6 +391,14 @@ export function MobileNav({
                         onClick={handleNavLinkClick}
                       >
                         {t(ADS.label)}
+                      </Link>
+                      <Link
+                        href={KNOWLEDGE.href}
+                        className={active(path, KNOWLEDGE.href) ? "active" : undefined}
+                        aria-current={active(path, KNOWLEDGE.href) ? "page" : undefined}
+                        onClick={handleNavLinkClick}
+                      >
+                        {t(KNOWLEDGE.label)}
                       </Link>
                       <div className="mobile-nav-group">
                         <span className="nav-label">{t("คลัง")}</span>

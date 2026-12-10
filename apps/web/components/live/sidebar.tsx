@@ -52,6 +52,13 @@ const ADS: NavItem = {
   icon: <path d="M3 11l18-5-5 18-2.5-7.5L3 11z" />,
 };
 
+/** Workspace knowledge stays top-level and workspace-wide, like Ads. */
+const KNOWLEDGE: NavItem = {
+  href: "/live/knowledge",
+  label: "ความรู้ Workspace",
+  icon: <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20" />,
+};
+
 /** Collection keeps its three local destinations; each is a real focused URL. */
 const COLLECTION: NavItem[] = [
   {
@@ -230,6 +237,7 @@ export function Sidebar({
               ))}
             </div>
             <NavLink item={ADS} current={active(path, ADS.href)} badge={countsValue?.ads} />
+            <NavLink item={KNOWLEDGE} current={active(path, KNOWLEDGE.href)} />
             <div className="stack stack-xs">
               <span className="nav-label">{t("คลัง")}</span>
               {LIBRARY.map((item) => (

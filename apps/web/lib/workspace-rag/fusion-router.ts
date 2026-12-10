@@ -1,0 +1,492 @@
+/**
+ * Fusion Query Router (Phase 2.2).
+ *
+ * Every workspace chat query is classified to `central` (verified public
+ * Central RAG only), `private` (this workspace's own documents only), or
+ * `fusion` (both, queried in parallel). Central answers cite only verified
+ * HTTPS URLs from the Consensus Receipt; private answers cite the exact
+ * `source_name` of the uploaded document chunk. With no workspace context
+ * the router can only use Central knowledge, so it always routes `central`.
+ *
+ * Dependencies (Central search, private search, LLM) are injectable so the
+ * offline tests can drive the router with fakes and no network.
+ */
+
+import { callServerLlm } from "@/lib/ai/adapters/server";
+import {
+  buildConsensusReceipt,
+  type ConsensusReceipt,
+  filterWeakCentralResults,
+} from "@/lib/central-rag/free-chat";
+import { type CentralSearchResult, searchCentralKnowledge } from "@/lib/central-rag/search";
+import { normalizeThaiRegister, resolveThaiRegister, type ThaiRegister } from "./register";
+import {
+  searchWorkspaceKnowledge,
+  type WorkspaceKnowledgeSearchResult,
+  type WorkspaceRagOptions,
+} from "./store";
+
+export type FusionRoute = "central" | "private" | "fusion";
+
+export type FusionChatPayload = {
+  message: string;
+  workspaceId?: string;
+  lang?: "th" | "en";
+  register?: ThaiRegister;
+};
+
+export type FusionChatValidation =
+  | { ok: true; value: FusionChatPayload }
+  | { ok: false; code: "invalid_request"; message: string };
+
+export const FUSION_MAX_MESSAGE_CHARS = 1000;
+
+function cleanString(value: unknown): string {
+  return typeof value === "string" ? value.trim() : "";
+}
+
+function hasAny(text: string, patterns: readonly RegExp[]): boolean {
+  return patterns.some((pattern) => pattern.test(text));
+}
+
+function countMatches(text: string, patterns: readonly RegExp[]): number {
+  return patterns.reduce((total, pattern) => total + (pattern.test(text) ? 1 : 0), 0);
+}
+
+// Explicit "answer from our documents" phrasing (EN + TH). Weighted above
+// mere topic words so "what does our deck say about market pricing?" stays
+// private even though "market" appears in it.
+const PRIVATE_STRONG_PATTERNS: readonly RegExp[] = [
+  /\b(?:according to|in|from|based on)\s+(?:our|my|the|this)\s+(?:uploaded\s+)?(?:document|docs?|pdf|docx|csv|file|note|notes|deck|presentation|slides?|spreadsheet|sheet|report|manual|handbook|brand guideline)/i,
+  /\b(?:our|my)\s+(?:internal|private|uploaded|own)\b/i,
+  /\bthe\s+(?:pdf|docx|csv|file|document|deck|notes?)\s+(?:i|we)\s+(?:uploaded|shared|added|attached)/i,
+  /\bwhat\s+(?:did|does)\s+(?:we|i)\s+(?:write|say|put|have)\b/i,
+  /\bworkspace (?:knowledge|documents?|files?)\b/i,
+  /เอกสาร(?:ของเรา|ที่อัปโหลด|ภายใน)/u,
+  /ไฟล์ที่อัปโหลด/u,
+  /ข้อมูลภายใน(?:ของเรา)?/u,
+  /โน้ต(?:ของเรา|ภายใน)/u,
+  /(?:ใน|จาก)\s*(?:เอกสาร|ไฟล์|โน้ต)(?:ของเรา|ที่อัปโหลด)?/u,
+];
+
+const PRIVATE_PATTERNS: readonly RegExp[] = [
+  /\b(?:our|my|mine)\b/i,
+  /\b(?:uploaded|attachment|attached)\b/i,
+  /\b(?:document|docs?|pdf|docx|csv|deck|slides?|spreadsheet|handbook|manual|brand guidelines?)\b/i,
+  /ของเรา/u,
+  /อัปโหลด/u,
+  /ใน workspace/iu,
+];
+
+// Explicit public/market phrasing: the ask is about the wider Thai market,
+// today's trends, or news — not about the workspace's own files.
+const CENTRAL_STRONG_PATTERNS: readonly RegExp[] = [
+  /\b(?:today|this week|latest|current|now)\b[^.?\n]{0,60}\b(?:trend|market|news|consumer|viral|signal|movement)/i,
+  /\b(?:market|thai consumer|consumer)\s+trends?\b/i,
+  /\bwhat(?:'s| is)\s+(?:trending|happening|moving)\b/i,
+  /\b(?:latest|today'?s|this week'?s)\s+(?:news|trends?|signals?)\b/i,
+  /เทรนด์(?:การตลาด|ตลาด|ผู้บริโภค)/u,
+  /(?:วันนี้|สัปดาห์นี้|ล่าสุด)[^.?]{0,40}(?:เทรนด์|ตลาด|ข่าว|ผู้บริโภค)/u,
+  /ข่าว(?:การตลาด|เทรนด์|วันนี้|ล่าสุด)/u,
+];
+
+const CENTRAL_PATTERNS: readonly RegExp[] = [
+  /\b(?:market|trend|trending|news|consumer|viral|industry|social media|tiktok|facebook|instagram)\b/i,
+  /ตลาด|เทรนด์|ข่าว|ผู้บริโภค|การตลาด/u,
+];
+
+const FUSION_PATTERNS: readonly RegExp[] = [
+  /\b(?:compare|comparison|contrast|versus|vs\.?|against|gap between|difference between)\b/i,
+  /\b(?:combined?|combining|both|together with)\b[^.?\n]{0,60}\b(?:market|our|document|trend)/i,
+  /\b(?:our|my)\b[^.?\n]{0,80}\b(?:and|with|versus|vs\.?)\b[^.?\n]{0,40}\b(?:today|current|latest|market|trend)/i,
+  /\bhow (?:does|should|can)\b[^.?\n]{0,80}\b(?:market|trend|our)\b/i,
+  /เปรียบเทียบ|เทียบกับ|ต่างจากตลาด|ช่องว่างระหว่าง/u,
+  /ของเรา[^.?]{0,60}(?:ตลาด|เทรนด์)/u,
+  /(?:ตลาด|เทรนด์)[^.?]{0,60}ของเรา/u,
+];
+
+/**
+ * Classify a chat query into its knowledge route.
+ *
+ * - No workspace context → always `"central"` (private knowledge is unreachable).
+ * - Explicit comparison/fusion phrasing joining both sides → `"fusion"`.
+ * - Strong source-directed phrasing decides single-source routes: "in our
+ *   uploaded document" is private even about market topics; "today's market
+ *   trends" is central even when addressed to "our brand".
+ * - Otherwise the stronger domain signal wins; a genuine tie with signals on
+ *   both sides routes to fusion, and no signal at all defaults to central.
+ */
+export function classifyQueryRoute(query: string, hasWorkspaceContext: boolean): FusionRoute {
+  const text = cleanString(query);
+  if (!hasWorkspaceContext) return "central";
+  if (!text) return "central";
+
+  const privateStrong = hasAny(text, PRIVATE_STRONG_PATTERNS);
+  const centralStrong = hasAny(text, CENTRAL_STRONG_PATTERNS);
+  const privateScore = countMatches(text, PRIVATE_PATTERNS) + (privateStrong ? 2 : 0);
+  const centralScore = countMatches(text, CENTRAL_PATTERNS) + (centralStrong ? 2 : 0);
+  const fusionCue = hasAny(text, FUSION_PATTERNS);
+
+  if (fusionCue && privateScore > 0 && centralScore > 0) return "fusion";
+  if (privateStrong && !centralStrong) return "private";
+  if (centralStrong && !privateStrong) return "central";
+  if (privateStrong && centralStrong) return "fusion";
+  if (fusionCue && privateScore + centralScore >= 3) return "fusion";
+  if (privateScore > centralScore) return "private";
+  if (centralScore > privateScore) return "central";
+  if (privateScore > 0 && centralScore > 0) return "fusion";
+  return "central";
+}
+
+/** Validate `{ message (1..1000), workspaceId?, lang?, register? }` for `POST /api/workspace/fusion-chat`. */
+export function validateFusionChatPayload(payload: unknown): FusionChatValidation {
+  const fail = (message: string): FusionChatValidation => ({
+    ok: false,
+    code: "invalid_request",
+    message,
+  });
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+    return fail("Request body must be a JSON object.");
+  }
+  const record = payload as Record<string, unknown>;
+  const messageRaw = record.message ?? record.query;
+  if (typeof messageRaw !== "string") return fail("message is required.");
+  const message = messageRaw.trim();
+  if (message.length < 1 || message.length > FUSION_MAX_MESSAGE_CHARS) {
+    return fail(`message must be 1..${FUSION_MAX_MESSAGE_CHARS} characters.`);
+  }
+  const workspaceId = cleanString(record.workspaceId ?? record.workspace_id);
+  const langRaw = cleanString(record.lang).toLowerCase();
+  if (langRaw && langRaw !== "th" && langRaw !== "en" && !langRaw.startsWith("th-")) {
+    if (!langRaw.startsWith("en-")) return fail('lang must be "th" or "en".');
+  }
+  const registerRaw = cleanString(record.register).toLowerCase();
+  if (registerRaw && registerRaw !== "ka" && registerRaw !== "khrap") {
+    return fail('register must be "ka" or "khrap".');
+  }
+  const value: FusionChatPayload = { message };
+  if (workspaceId) value.workspaceId = workspaceId;
+  if (langRaw.startsWith("th")) value.lang = "th";
+  else if (langRaw.startsWith("en")) value.lang = "en";
+  if (registerRaw === "ka" || registerRaw === "khrap") value.register = registerRaw;
+  return { ok: true, value };
+}
+
+export type PrivateSourceCitation = {
+  source_name: string;
+  sourceName: string;
+  source_type: string;
+  sourceType: string;
+  source_url: string | null;
+  chunk_index: number;
+  score: number;
+  content_preview: string;
+};
+
+export type FusionQueryResult = {
+  ok: true;
+  route: FusionRoute;
+  reply: string;
+  centralReceipt: ConsensusReceipt;
+  privateSources: PrivateSourceCitation[];
+  latencyMs: number;
+};
+
+export type RunFusionQueryOptions = WorkspaceRagOptions & {
+  workspaceId?: string;
+  workspace_id?: string;
+  hasWorkspaceContext?: boolean;
+  lang?: "th" | "en";
+  register?: ThaiRegister;
+  searchCentralFn?: typeof searchCentralKnowledge;
+  centralSearchFn?: typeof searchCentralKnowledge;
+  searchPrivateFn?: typeof searchWorkspaceKnowledge;
+  privateSearchFn?: typeof searchWorkspaceKnowledge;
+  searchWorkspaceFn?: typeof searchWorkspaceKnowledge;
+  callLlmFn?: typeof callServerLlm;
+  llmFn?: typeof callServerLlm;
+  nowFn?: () => Date;
+};
+
+function toPrivateCitation(result: WorkspaceKnowledgeSearchResult): PrivateSourceCitation {
+  return {
+    source_name: result.source_name,
+    sourceName: result.source_name,
+    source_type: result.source_type,
+    sourceType: result.source_type,
+    source_url: result.source_url,
+    chunk_index: result.chunk_index,
+    score: result.score,
+    content_preview: result.content.slice(0, 240),
+  };
+}
+
+function truncateText(text: string, maxChars: number): string {
+  const collapsed = text.replace(/\s+/g, " ").trim();
+  return collapsed.length > maxChars ? `${collapsed.slice(0, maxChars).trim()}…` : collapsed;
+}
+
+function resolveLang(query: string, requested?: "th" | "en"): "th" | "en" {
+  if (requested === "th" || requested === "en") return requested;
+  return /[\u0E00-\u0E7F]/u.test(query) ? "th" : "en";
+}
+
+const EMPTY_RECEIPT_TH_LABEL = "ไม่มีข้อมูลที่ยืนยันได้";
+const EMPTY_RECEIPT_EN_LABEL = "No verified data found";
+
+function emptyReceipt(lang: "th" | "en"): ConsensusReceipt {
+  return {
+    confidenceTier: "no_data",
+    verifiedSourceCount: 0,
+    label: lang === "th" ? EMPTY_RECEIPT_TH_LABEL : EMPTY_RECEIPT_EN_LABEL,
+    sources: [],
+  };
+}
+
+function buildDeterministicReply(args: {
+  route: FusionRoute;
+  lang: "th" | "en";
+  centralResults: CentralSearchResult[];
+  receipt: ConsensusReceipt;
+  privateResults: WorkspaceKnowledgeSearchResult[];
+}): string {
+  const { lang, centralResults, receipt, privateResults } = args;
+  const th = lang === "th";
+  const verifiedUrls = new Set(receipt.sources.map((source) => source.url));
+  const centralLines = centralResults.slice(0, 3).map((result) => {
+    const url =
+      result.sources
+        .map((source) =>
+          source && typeof source === "object" ? (source as { url?: unknown }).url : undefined,
+        )
+        .find(
+          (candidate): candidate is string =>
+            typeof candidate === "string" && verifiedUrls.has(candidate),
+        ) ?? "";
+    const title = truncateText(result.title, 120);
+    const summary = truncateText(result.summary, 160);
+    return summary
+      ? `- ${title}: ${summary}${url ? ` (${url})` : ""}`
+      : `- ${title}${url ? ` (${url})` : ""}`;
+  });
+  const privateLines = privateResults.slice(0, 3).map((result) => {
+    const snippet = truncateText(result.content, 160);
+    // Exact private citation: the document's own source_name, verbatim.
+    return snippet ? `- ${snippet} [${result.source_name}]` : `- [${result.source_name}]`;
+  });
+
+  if (args.route === "central") {
+    if (centralLines.length === 0) {
+      return th
+        ? "ยังไม่มีข้อมูลตลาดที่ยืนยันได้สำหรับเรื่องนี้ในฐานข้อมูล TrendRail จึงตอบแบบเดาให้ไม่ได้ค่ะ"
+        : "I don't have verified market data on this in TrendRail yet, so I won't guess.";
+    }
+    return [
+      th
+        ? `จากแหล่งตลาดที่ตรวจสอบได้ ${receipt.verifiedSourceCount} แหล่ง:`
+        : `From ${receipt.verifiedSourceCount} verified market sources:`,
+      ...centralLines,
+    ].join("\n");
+  }
+  if (args.route === "private") {
+    if (privateLines.length === 0) {
+      return th
+        ? "ไม่พบคำตอบในเอกสารของ Workspace นี้ ลองอัปโหลดเอกสารที่เกี่ยวข้อง หรือถามด้วยคำที่เจาะจงมากขึ้นค่ะ"
+        : "No answer was found in this workspace's documents. Upload the relevant document or ask a more specific question.";
+    }
+    return [
+      th ? "จากเอกสารใน Workspace ของคุณ:" : "From your workspace documents:",
+      ...privateLines,
+    ].join("\n");
+  }
+  const sections: string[] = [];
+  if (centralLines.length > 0) {
+    sections.push(
+      th
+        ? `มุมมองตลาด (${receipt.verifiedSourceCount} แหล่งที่ตรวจสอบได้):`
+        : `Market view (${receipt.verifiedSourceCount} verified sources):`,
+      ...centralLines,
+    );
+  }
+  if (privateLines.length > 0) {
+    if (sections.length > 0) sections.push("");
+    sections.push(th ? "จากเอกสารของคุณ:" : "From your documents:", ...privateLines);
+  }
+  if (sections.length === 0) {
+    return th
+      ? "ยังไม่มีข้อมูลที่ยืนยันได้ทั้งจากตลาดและเอกสารใน Workspace สำหรับเรื่องนี้ค่ะ"
+      : "I have no verified data on this from either the market or this workspace's documents.";
+  }
+  return sections.join("\n");
+}
+
+function buildFusionLlmPrompt(args: {
+  query: string;
+  lang: "th" | "en";
+  route: FusionRoute;
+  centralResults: CentralSearchResult[];
+  receipt: ConsensusReceipt;
+  privateResults: WorkspaceKnowledgeSearchResult[];
+}): string {
+  const th = args.lang === "th";
+  const lines: string[] = [
+    th
+      ? "คุณคือ Raily ผู้ช่วยการตลาดใน Workspace ตอบเป็นภาษาไทย ใช้เฉพาะหลักฐานด้านล่างเท่านั้น อ้างอิงแหล่งตลาดด้วย URL HTTPS ที่ให้มา และอ้างอิงเอกสารส่วนตัวด้วยชื่อไฟล์ตรงตัวในวงเล็บเหลี่ยม เช่น [ชื่อไฟล์] ห้ามแต่งข้อเท็จจริงหรือลิงก์"
+      : "You are Raily, the workspace marketing assistant. Reply in English using ONLY the evidence below. Cite market sources with the exact HTTPS URLs given, and cite private documents by their exact file name in square brackets, e.g. [file name]. Never invent facts or links.",
+    "",
+    `${th ? "คำถาม" : "Question"}: ${args.query}`,
+    "",
+    `${th ? "เส้นทางคำตอบ" : "Route"}: ${args.route}`,
+  ];
+  const verifiedUrls = new Set(args.receipt.sources.map((source) => source.url));
+  if (args.centralResults.length > 0) {
+    lines.push("", th ? "หลักฐานตลาด:" : "Market evidence:");
+    for (const result of args.centralResults.slice(0, 4)) {
+      const urls = result.sources
+        .map((source) =>
+          source && typeof source === "object" ? (source as { url?: unknown }).url : undefined,
+        )
+        .filter((url): url is string => typeof url === "string" && verifiedUrls.has(url));
+      lines.push(
+        `- ${truncateText(result.title, 120)} — ${truncateText(result.summary, 240)} (${urls.join(", ")})`,
+      );
+    }
+  }
+  if (args.privateResults.length > 0) {
+    lines.push("", th ? "หลักฐานเอกสาร Workspace:" : "Workspace document evidence:");
+    for (const result of args.privateResults.slice(0, 4)) {
+      lines.push(`- [${result.source_name}] ${truncateText(result.content, 240)}`);
+    }
+  }
+  return lines.join("\n");
+}
+
+/**
+ * Run one fusion chat query. Central and private searches run in parallel on
+ * the `fusion` route; single-source routes call only their own source. The
+ * reply is LLM-grounded when a model is available and always falls back to a
+ * deterministic summary citing the same evidence. Thai replies are normalized
+ * to one politeness register (`khrap` by default).
+ */
+export async function runFusionQuery(
+  query: string,
+  options: RunFusionQueryOptions = {},
+): Promise<FusionQueryResult>;
+export async function runFusionQuery(
+  input: { query: string; message?: string },
+  options?: RunFusionQueryOptions,
+): Promise<FusionQueryResult>;
+export async function runFusionQuery(
+  queryOrInput: string | { query: string; message?: string },
+  options: RunFusionQueryOptions = {},
+): Promise<FusionQueryResult> {
+  const startedAt = Date.now();
+  const query =
+    typeof queryOrInput === "string"
+      ? queryOrInput.trim()
+      : cleanString(queryOrInput.query ?? queryOrInput.message);
+  const workspaceId = cleanString(options.workspaceId ?? options.workspace_id) || null;
+  const hasInjectedPrivateSearch = Boolean(
+    options.searchPrivateFn || options.privateSearchFn || options.searchWorkspaceFn,
+  );
+  const hasWorkspaceContext =
+    Boolean(workspaceId) || options.hasWorkspaceContext === true || hasInjectedPrivateSearch;
+  const route = classifyQueryRoute(query, hasWorkspaceContext);
+  const lang = resolveLang(query, options.lang);
+  const register = resolveThaiRegister(options.register);
+
+  const searchCentralFn =
+    options.searchCentralFn ?? options.centralSearchFn ?? searchCentralKnowledge;
+  const searchPrivateFn =
+    options.searchPrivateFn ??
+    options.privateSearchFn ??
+    options.searchWorkspaceFn ??
+    searchWorkspaceKnowledge;
+  const ragOptions: WorkspaceRagOptions = {
+    ...(options.client ? { client: options.client } : {}),
+    ...(options.db ? { db: options.db } : {}),
+    ...(options.embedder ? { embedder: options.embedder } : {}),
+    ...(options.fetchImpl ? { fetchImpl: options.fetchImpl } : {}),
+    ...(options.preferRemote !== undefined ? { preferRemote: options.preferRemote } : {}),
+  };
+
+  const runCentral = async (): Promise<CentralSearchResult[]> => {
+    const found = await searchCentralFn(query, { limit: 6, includeEmerging: true });
+    return filterWeakCentralResults(query, Array.isArray(found) ? found : []);
+  };
+  const runPrivate = async (): Promise<WorkspaceKnowledgeSearchResult[]> => {
+    if (!workspaceId && !hasInjectedPrivateSearch) return [];
+    const found = await searchPrivateFn(workspaceId ?? "", query, { ...ragOptions, limit: 6 });
+    return (Array.isArray(found) ? found : []).filter(
+      (result) => result && (!workspaceId || result.workspace_id === workspaceId),
+    );
+  };
+
+  let centralResults: CentralSearchResult[] = [];
+  let privateResults: WorkspaceKnowledgeSearchResult[] = [];
+  if (route === "central") {
+    try {
+      centralResults = await runCentral();
+    } catch {
+      centralResults = [];
+    }
+  } else if (route === "private") {
+    try {
+      privateResults = await runPrivate();
+    } catch {
+      privateResults = [];
+    }
+  } else {
+    const [central, priv] = await Promise.all([
+      runCentral().catch(() => [] as CentralSearchResult[]),
+      runPrivate().catch(() => [] as WorkspaceKnowledgeSearchResult[]),
+    ]);
+    centralResults = central;
+    privateResults = priv;
+  }
+
+  const receipt =
+    route === "private"
+      ? emptyReceipt(lang)
+      : centralResults.length > 0
+        ? buildConsensusReceipt(centralResults, lang)
+        : emptyReceipt(lang);
+  const privateSources = privateResults.map(toPrivateCitation);
+
+  const deterministic = buildDeterministicReply({
+    route,
+    lang,
+    centralResults,
+    receipt,
+    privateResults,
+  });
+
+  let reply = deterministic;
+  const hasEvidence =
+    (route !== "private" && receipt.verifiedSourceCount > 0) || privateResults.length > 0;
+  if (hasEvidence && query) {
+    const callLlmFn = options.callLlmFn ?? options.llmFn ?? callServerLlm;
+    try {
+      const llm = await callLlmFn(
+        buildFusionLlmPrompt({ query, lang, route, centralResults, receipt, privateResults }),
+        { temperature: 0.3, maxOutputTokens: 700, timeoutMs: 20_000 },
+      );
+      if (llm?.ok && typeof llm.text === "string" && llm.text.trim()) {
+        reply = llm.text.trim();
+      }
+    } catch {
+      reply = deterministic;
+    }
+  }
+
+  return {
+    ok: true,
+    route,
+    reply: lang === "th" ? normalizeThaiRegister(reply, register) : reply,
+    centralReceipt: receipt,
+    privateSources,
+    latencyMs: Math.max(0, Date.now() - startedAt),
+  };
+}
+
+export const runFusionChat = runFusionQuery;
