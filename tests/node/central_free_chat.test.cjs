@@ -634,3 +634,28 @@ test("chat UI uses shadcn primitives, safe external links, and the quota sign-in
   assert.ok(!/z-\[|zIndex|style=\{\{/.test(view), "no hardcoded z-index or inline layout styles");
   assert.ok(page.includes("FreeChatView"), "chat page renders the free chat view");
 });
+
+test("rail chat hides the floating launcher on the full-screen /chat page", () => {
+  const src = fs.readFileSync(path.join(ROOT, "apps/web/components/rail/rail-chat.tsx"), "utf8");
+
+  assert.ok(src.includes('pathname === "/chat"'), "RailChat must check for the exact /chat path");
+  assert.ok(
+    src.includes('pathname?.startsWith("/chat/")'),
+    "RailChat must check for nested /chat/ paths",
+  );
+  assert.match(
+    src,
+    /pathname === "\/chat"[\s\S]*?pathname\?\.startsWith\("\/chat\/"\)[\s\S]*?return null;/,
+    "/chat checks must guard an early return null so no floating launcher renders",
+  );
+
+  // The guard must sit after the last hook so hooks run unconditionally on
+  // every render (React rules of hooks).
+  const guardIndex = src.indexOf('pathname === "/chat"');
+  const lastHookIndex = src.lastIndexOf("const onSubmit = useCallback");
+  assert.ok(lastHookIndex > -1, "expected the onSubmit hook in RailChat");
+  assert.ok(
+    guardIndex > lastHookIndex,
+    "all hooks must be called before the /chat early return",
+  );
+});

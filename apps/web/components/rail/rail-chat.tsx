@@ -1359,7 +1359,13 @@ export function RailChat({ variant }: { variant: "prod" | "live" }) {
     [draft, submitPrompt],
   );
 
-  if (hidden || (variant === "live" && !overview)) return null;
+  if (
+    hidden ||
+    pathname === "/chat" ||
+    pathname?.startsWith("/chat/") ||
+    (variant === "live" && !overview)
+  )
+    return null;
   const opensBusinessChat = overview && !open;
 
   const sessionLabel =
