@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { CompetitorUrlPilot } from "@/components/live/competitor-url-pilot";
-import { ThaiMarketPilot } from "@/components/live/thai-market-pilot";
 import { readCompetitorUrlTargets } from "@/lib/data/competitor-url-pilot";
 import { readCompetitorsResult } from "@/lib/data/competitors";
 import { getLang } from "@/lib/i18n-server";
@@ -75,18 +74,6 @@ export default async function MonitorPage() {
       ));
   const canRun = canInWorkspace("collect.run");
   const canManageCompetitors = canInWorkspace("items.manage");
-  // Dev-only manual pilot: shown for this workspace even before competitors are
-  // confirmed or saved targets fail to load. On mount it reads the last saved
-  // check only, with no live source requests; a fresh scan runs manually.
-  const thaiMarketPilot =
-    process.env.NODE_ENV === "development" && canRun ? (
-      <ThaiMarketPilot
-        key={`thai-market-pilot:${workspaceId}`}
-        workspaceId={workspaceId}
-        th={th}
-        canRun={canRun}
-      />
-    ) : null;
 
   const [competitorsResult, targets] = await Promise.all([
     readCompetitorsResult(),
@@ -97,7 +84,6 @@ export default async function MonitorPage() {
     return (
       <section className="page active" id="page-monitor">
         <h2 className="visually-hidden">{label("ติดตามราคา", "Price watch")}</h2>
-        {thaiMarketPilot}
         <MonitorPanel
           title={label("โหลดข้อมูลติดตามราคาไม่สำเร็จ", "Could not load price watch data")}
           body={label(
@@ -122,7 +108,6 @@ export default async function MonitorPage() {
     return (
       <section className="page active" id="page-monitor">
         <h2 className="visually-hidden">{label("ติดตามราคา", "Price watch")}</h2>
-        {thaiMarketPilot}
         <MonitorPanel
           title={label("ยังไม่มีคู่แข่งที่ยืนยันแล้ว", "No confirmed competitor yet")}
           body={
@@ -154,7 +139,6 @@ export default async function MonitorPage() {
   return (
     <section className="page active" id="page-monitor">
       <h2 className="visually-hidden">{label("ติดตามราคา", "Price watch")}</h2>
-      {thaiMarketPilot}
       <CompetitorUrlPilot
         key={`competitor-url-pilot:${workspaceId}`}
         workspaceId={workspaceId}
