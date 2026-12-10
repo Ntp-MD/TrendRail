@@ -88,6 +88,15 @@ export async function POST(request: Request): Promise<Response> {
     )
       return invalid();
     run = () => readCompetitorUrlResult(workspaceId, input.targetId, input.runId);
+  } else if (input.kind === "thai_market_pilot") {
+    // Development-only: same gates above plus NODE_ENV. Caller URL/config
+    // is ignored; the pilot reads only its four fixed official pages and
+    // makes no DB calls. Loaded lazily so other kinds never pull it in.
+    if (process.env.NODE_ENV !== "development") return forbidden();
+    run = async () => {
+      const { checkThaiMarketPilot } = await import("@/lib/analysis/thai-market-pilot");
+      return checkThaiMarketPilot();
+    };
   } else {
     return invalid();
   }
