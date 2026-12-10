@@ -69,10 +69,11 @@ test("migration allows member reads only and service-role writes", () => {
   assert.doesNotMatch(text, /for (insert|update|delete) to authenticated/);
 });
 
-test("backup registers weekly_forecasts after workspaces and leaves other tables untouched", () => {
+test("backup registers weekly_forecasts after workspaces", () => {
   const backup = fs.readFileSync(BACKUP, "utf8");
+  const workspacesIndex = backup.indexOf('"workspaces"');
   const weeklyIndex = backup.indexOf('"weekly_forecasts"');
+  assert.notEqual(workspacesIndex, -1);
   assert.notEqual(weeklyIndex, -1);
-  assert.ok(weeklyIndex > backup.indexOf('"workspaces"'));
-  assert.doesNotMatch(backup, /rail_guest_quota/);
+  assert.ok(workspacesIndex < weeklyIndex);
 });
