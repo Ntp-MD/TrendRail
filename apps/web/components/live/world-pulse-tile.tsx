@@ -9,10 +9,15 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { WorldPulseItem, WorldPulseSnapshot } from "@/lib/data/overview-pulse-core";
 import type { Lang } from "@/lib/i18n";
 
-function formatBangkokClock(iso: string, lang: Lang): string {
+/** Bangkok date + time; empty when the timestamp is missing or unparseable. */
+function formatBangkokDateTime(iso: string | null | undefined, lang: Lang): string {
+  if (!iso) return "";
   const ms = Date.parse(iso);
   if (!Number.isFinite(ms)) return "";
-  return new Intl.DateTimeFormat(lang === "th" ? "th-TH" : "en-US", {
+  return new Intl.DateTimeFormat(lang === "th" ? "th-TH" : "en-GB", {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
     hour: "2-digit",
     minute: "2-digit",
     hour12: false,
@@ -34,8 +39,40 @@ export function BentoWorldPulse({
   const [tab, setTab] = useState<"trends" | "wiki">(defaultTab);
 
   const items: WorldPulseItem[] = tab === "trends" ? pulse.trends : pulse.wiki;
-  const clockLabel = formatBangkokClock(pulse.fetchedAt, lang);
-  const totalLive = pulse.trends.length + pulse.wiki.length;
+  // Health for the selected source only: a failure or empty result in one
+  // feed must never be reported as the other feed's state.
+  const sourceName = tab === "trends" ? "Google Trends TH" : "Wikipedia TH";
+  const health = pulse.sourceHealth?.[tab === "trends" ? "google_trends" : "wikipedia"];
+  const checkedLabel = formatBangkokDateTime(health?.checkedAt, lang);
+  const publishedLabel = formatBangkokDateTime(health?.lastKnownPublishedAt, lang);
+  const publishedText = publishedLabel
+    ? th
+      ? `เผยแพร่ล่าสุดที่ทราบ ${publishedLabel} น.`
+      : `Last known publication ${publishedLabel} BKK`
+    : "";
+
+  // Raw collector errors never reach the UI; only the outcome is described.
+  const failedWithItems = health?.state === "failed" && items.length > 0;
+  const failedWithoutItems = health?.state === "failed" && items.length === 0;
+  const successfulEmpty = !!health && health.state !== "failed" && items.length === 0;
+  let statusNote = "";
+  if (!health) {
+    statusNote = th
+      ? `ขณะนี้ยังไม่ทราบสถานะของ ${sourceName}`
+      : `Status for ${sourceName} is currently unavailable.`;
+  } else if (failedWithItems) {
+    statusNote = th
+      ? `${sourceName} ตรวจไม่สำเร็จในรอบล่าสุด — แสดงรายการบางส่วนที่ได้กลับมา`
+      : `${sourceName} failed its latest check — showing the partial items it returned.`;
+  } else if (failedWithoutItems) {
+    statusNote = th
+      ? `${sourceName} ตรวจไม่สำเร็จในรอบล่าสุด และรอบนี้ไม่ได้รับรายการกลับมา`
+      : `${sourceName} failed its latest check and returned no items this time.`;
+  } else if (successfulEmpty) {
+    statusNote = th
+      ? `${sourceName} ตรวจสำเร็จแล้ว แต่รอบล่าสุดไม่มีรายการกลับมา`
+      : `${sourceName} was checked successfully but returned no items this time.`;
+  }
 
   return (
     <section
@@ -49,9 +86,9 @@ export function BentoWorldPulse({
             <h3 id="bento-world-pulse-title" className="bento-tile-title">
               {th ? "ชีพจรตลาดไทยวันนี้" : "Thailand live pulse"}
             </h3>
-            {clockLabel ? (
+            {checkedLabel ? (
               <Badge variant="secondary" className="bento-world-time tabular-nums">
-                {th ? `ดึงสด ${clockLabel} น.` : `Live ${clockLabel} BKK`}
+                {th ? `ตรวจล่าสุด ${checkedLabel} น.` : `Last checked ${checkedLabel} BKK`}
               </Badge>
             ) : null}
           </div>
@@ -81,6 +118,14 @@ export function BentoWorldPulse({
           </Tabs>
         </div>
       </div>
+
+      {items.length > 0 && (statusNote || publishedText) ? (
+        <p className="bento-world-meta">
+          <span className="bento-world-metric">
+            {[statusNote, publishedText].filter(Boolean).join(" · ")}
+          </span>
+        </p>
+      ) : null}
 
       {items.length > 0 ? (
         <ol className="bento-world-grid">
@@ -125,15 +170,7 @@ export function BentoWorldPulse({
         </ol>
       ) : (
         <div className="bento-empty">
-          <p>
-            {totalLive === 0
-              ? th
-                ? "เชื่อมต่อฟีด Google Trends / Wikipedia ไม่สำเร็จชั่วคราว ลองเปิดดูสถานะแหล่งข่าวหรือรีเฟรชอีกครั้ง"
-                : "Public Google Trends and Wikipedia feeds are temporarily unreachable. Check source health or retry shortly."
-              : th
-                ? "ยังไม่มีรายการในแท็บนี้ ลองสลับดูอีกแหล่งด้านบน"
-                : "No items in this feed right now. Switch to the other tab above."}
-          </p>
+          <p>{[statusNote, publishedText].filter(Boolean).join(" ")}</p>
           <Link href="/live/sources" className="bento-tile-link">
             {th ? "ดูสถานะแหล่งข่าว" : "Check sources"}
           </Link>
