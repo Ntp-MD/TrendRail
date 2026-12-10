@@ -49,7 +49,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import type { WorldPulseSnapshot } from "@/lib/data/overview-pulse-core";
 import type { Lang } from "@/lib/i18n";
 import { decodeHtmlText, isSafeQuickLinkUrl, type TodoPriority } from "@/lib/lead/contracts";
-import type { ProactiveTrigger } from "@/lib/rail/jarvis-brain-core";
+import type { ProactiveTrigger } from "@/lib/rail/brain-core";
 
 const HORIZON_COPY: Record<
   "now" | "this_week" | "watch",

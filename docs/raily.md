@@ -20,7 +20,7 @@ The codebase currently exposes the building blocks that are being consolidated i
 Workspace members share a Jarvis-style tool loop across Raily surfaces:
 
 - **Context snapshot (`apps/web/lib/rail/context-snapshot.ts`):** Loads a bounded snapshot of active filters, focused item, business profile, competitors, monitored prices, search profiles, counts, recent items, Live Brief, and pending to-dos. `extractContextTerms()` resolves shorthand references across recent turns. Text is screened for prompt-injection lines and secret-like tokens before entering a prompt.
-- **Tool loop (`apps/web/lib/rail/jarvis-loop.ts`):** Accepts up to two `<raily-tool>{"tool":"name","args":{...}}</raily-tool>` calls per turn, runs them in parallel, feeds bounded JSON results back as untrusted data, and strips tool tags before rendering. A second round may call one persistence tool after summarizing results.
+- **Tool loop (`apps/web/lib/rail/tool-loop.ts`):** Accepts up to two `<raily-tool>{"tool":"name","args":{...}}</raily-tool>` calls per turn, runs them in parallel, feeds bounded JSON results back as untrusted data, and strips tool tags before rendering. A second round may call one persistence tool after summarizing results.
 - **Platform tools (`apps/web/lib/rail/platform-tools.ts`):** `collect_market_signals`, `search_workspace_items`, `publish_dashboard_brief`, `check_competitor_price`, `add_competitor`, `create_todo`, and `save_business_profile`. Write tools are hidden from `viewer` roles, inputs and outputs are screened for secrets, and every tool has a timeout.
 - **Live UI sync:** Tool runs emit `platform_tool` SSE events and a `dashboard_sync` effect list so the UI refreshes saved briefs, to-dos, competitors, or profiles without a manual reload.
 - **Guest isolation:** Guest sessions receive no private workspace context or write tools.
@@ -38,5 +38,5 @@ Workspace members share a Jarvis-style tool loop across Raily surfaces:
 - `node --test tests/node/rail_focus_mode.test.cjs` — verifies Focus mode scoping, approval ticket binding, and external query sanitization.
 - `node --test tests/node/support_chat_hardening.test.cjs` — verifies safety boundaries, prompt-injection resistance, and buffered response checks.
 - `node --test tests/node/support_chat_phase1_route.test.cjs` — verifies open-chat context injection, guest tool isolation, and legacy evidence boundaries.
-- `node --test tests/node/raily_jarvis_open_chat.test.cjs` — verifies tool-call parsing, untrusted-context screening, prompt shape, and the two-round tool loop.
+- `node --test tests/node/raily_tool_loop_open_chat.test.cjs` — verifies tool-call parsing, untrusted-context screening, prompt shape, and the two-round tool loop.
 - `node --test tests/node/sensenova_server.test.cjs` — verifies primary-to-backup key failover and secret redaction.

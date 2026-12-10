@@ -2,14 +2,10 @@ import "server-only";
 
 import type { callServerLlmStream, ServerLlmChatMessage } from "@/lib/ai/adapters/server";
 import { STATIC_RAILY_BASE_PROMPT } from "@/lib/rail/assistant-prompt";
+import { buildJarvisConversationRecap, formatJarvisBrainPrompt } from "@/lib/rail/brain-core";
+import { readJarvisBrain } from "@/lib/rail/brain-store";
 import { formatRailContextBlock, readRailWorkspaceSnapshot } from "@/lib/rail/context-snapshot";
 import type { RailPageContext, RailTurn } from "@/lib/rail/contracts";
-import { readJarvisBrain } from "@/lib/rail/jarvis-brain";
-import {
-  buildJarvisConversationRecap,
-  formatJarvisBrainPrompt,
-} from "@/lib/rail/jarvis-brain-core";
-import { type JarvisTurnResult, runJarvisTurn } from "@/lib/rail/jarvis-loop";
 import {
   type executePlatformTool,
   formatPlatformToolsPrompt,
@@ -17,6 +13,7 @@ import {
 } from "@/lib/rail/platform-tools";
 import { productKnowledgeBlock } from "@/lib/rail/product-knowledge";
 import { reasoningEffortForMessage, routeRailTurn } from "@/lib/rail/retrieval";
+import { type JarvisTurnResult, runJarvisTurn } from "@/lib/rail/tool-loop";
 import { parseWriteConfirmationCommand } from "@/lib/rail/write-confirmation";
 
 export type OpenRailyInput = {

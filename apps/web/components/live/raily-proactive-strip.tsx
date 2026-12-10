@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-import type { ProactiveTrigger } from "@/lib/rail/jarvis-brain-core";
+import type { ProactiveTrigger } from "@/lib/rail/brain-core";
 
 const DISMISS_KEY_PREFIX = "trendrail:raily-proactive-dismissed";
 

@@ -10,7 +10,7 @@ import {
   recordJarvisFeedback,
   saveJarvisMemory,
   saveJarvisPlaybook,
-} from "@/lib/rail/jarvis-brain";
+} from "@/lib/rail/brain-store";
 import { resolveRailSession } from "@/lib/rail/session";
 
 export const runtime = "nodejs";

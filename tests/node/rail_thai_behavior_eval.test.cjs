@@ -128,7 +128,7 @@ function makePlatformHarness({ todoPersist = true, workspaceItems = [] } = {}) {
     "@/lib/lead/actions": {
       executeRailWriteAction: async () => ({ ok: false }),
     },
-    "@/lib/rail/jarvis-brain": {
+    "@/lib/rail/brain-store": {
       JarvisBrainRejectedError: class JarvisBrainRejectedError extends Error {},
       saveJarvisMemory: async () => { throw new Error("brain stub not used in this probe"); },
       saveJarvisPlaybook: async () => { throw new Error("brain stub not used in this probe"); },
@@ -363,7 +363,7 @@ test("th06 guest gets no private planning tools and production never loads works
   // The stub model below is only a capture device for the messages
   // production builds; its text is never asserted as a model reply.
   const openChat = loadTsx(path.join(WEB, "lib/rail/open-chat.ts"), {
-    "@/lib/rail/jarvis-brain": {
+    "@/lib/rail/brain-store": {
       JarvisBrainRejectedError: class JarvisBrainRejectedError extends Error {},
       readJarvisBrain: async () => ({ version: 1, memories: [], playbooks: [], feedback: [], updatedAt: "" }),
       saveJarvisMemory: async () => { throw new Error("brain stub not used in this probe"); },

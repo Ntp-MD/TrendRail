@@ -58,8 +58,8 @@ import {
   readRailConversationHistory,
   touchWorkspaceActivity,
 } from "@/lib/lead/store";
-import { readJarvisBrain } from "@/lib/rail/jarvis-brain";
-import { buildProactiveTriggers } from "@/lib/rail/jarvis-brain-core";
+import { buildProactiveTriggers } from "@/lib/rail/brain-core";
+import { readJarvisBrain } from "@/lib/rail/brain-store";
 import type { Item, Profile } from "@/lib/types";
 import { dailyCompetitorChecksAvailable, isWritable } from "@/lib/variant";
 import { workspaceCapabilities } from "@/lib/workspaces/capabilities";

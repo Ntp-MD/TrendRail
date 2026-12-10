@@ -1,16 +1,16 @@
 import "server-only";
 
 import { assertNoSecretsInPayload } from "@/lib/ai/contracts";
-import type { JarvisBrainState } from "@/lib/rail/jarvis-brain-core";
+import type { JarvisBrainState } from "@/lib/rail/brain-core";
 import {
   addMemoryToBrain,
   containsBrainSecret,
   createDefaultJarvisBrain,
   normalizeJarvisBrainState,
-} from "@/lib/rail/jarvis-brain-core";
+} from "@/lib/rail/brain-core";
 import { supabaseAdmin } from "@/lib/supabase/server";
 
-/** Mirrors the Jarvis Brain ai_outputs contract in lib/rail/jarvis-brain.ts. */
+/** Mirrors the Jarvis Brain ai_outputs contract in lib/rail/brain-store.ts. */
 const JARVIS_BRAIN_KIND = "profile" as const;
 const JARVIS_BRAIN_SCOPE_KEY = "raily:jarvis-brain" as const;
 

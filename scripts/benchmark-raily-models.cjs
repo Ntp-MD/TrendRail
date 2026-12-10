@@ -60,7 +60,7 @@ const PROVIDERS = Object.freeze({
   },
 });
 
-/** Same loader pattern as tests/node/raily_jarvis_open_chat.test.cjs. */
+/** Same loader pattern as tests/node/raily_tool_loop_open_chat.test.cjs. */
 function loadTs(relative, mocks = {}) {
   const filename = path.join(WEB, relative);
   const source = fs.readFileSync(filename, "utf8");

@@ -5,7 +5,7 @@ import type {
   JarvisBrainState,
   JarvisMemoryKind,
   JarvisPlaybookInput,
-} from "@/lib/rail/jarvis-brain-core";
+} from "@/lib/rail/brain-core";
 import {
   addFeedbackToBrain,
   addMemoryToBrain,
@@ -16,7 +16,7 @@ import {
   removeMemoryFromBrain,
   removePlaybookFromBrain,
   upsertPlaybookInBrain,
-} from "@/lib/rail/jarvis-brain-core";
+} from "@/lib/rail/brain-core";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { activeWorkspaceId, writeScope } from "@/lib/workspaces/scoped";
 
@@ -42,7 +42,7 @@ export type {
   JarvisMemoryKind,
   JarvisPlaybook,
   JarvisPlaybookInput,
-} from "@/lib/rail/jarvis-brain-core";
+} from "@/lib/rail/brain-core";
 
 export type JarvisMemorySaveInput = {
   text: string;

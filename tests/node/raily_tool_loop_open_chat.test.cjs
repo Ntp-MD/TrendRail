@@ -32,10 +32,10 @@ function loadTs(relative, mocks = {}) {
   return loaded.exports;
 }
 
-const jarvis = loadTs("lib/rail/jarvis-loop.ts");
+const jarvis = loadTs("lib/rail/tool-loop.ts");
 const snapshot = loadTs("lib/rail/context-snapshot.ts");
 const openChat = loadTs("lib/rail/open-chat.ts", {
-  "@/lib/rail/jarvis-brain": {
+  "@/lib/rail/brain-store": {
     readJarvisBrain: async () => ({
       version: 1,
       memories: [],

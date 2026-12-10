@@ -208,7 +208,7 @@ function loadRailModule(relative, mocks = {}) {
   return loaded.exports;
 }
 
-const jarvis = loadRailModule("lib/rail/jarvis-loop.ts", railDataMocks);
+const jarvis = loadRailModule("lib/rail/tool-loop.ts", railDataMocks);
 const platformTools = loadRailModule("lib/rail/platform-tools.ts", railDataMocks);
 
 const isSafeRailyHref = evaluate(

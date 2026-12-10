@@ -26,6 +26,8 @@ import {
   touchWorkspaceActivity,
 } from "@/lib/lead/store";
 import { STATIC_RAILY_BASE_PROMPT } from "@/lib/rail/assistant-prompt";
+import { buildJarvisConversationRecap, formatJarvisBrainPrompt } from "@/lib/rail/brain-core";
+import { readJarvisBrain } from "@/lib/rail/brain-store";
 import {
   formatRailContextBlock,
   readRailWorkspaceSnapshot,
@@ -45,12 +47,6 @@ import {
   buildThreeLineSummary,
   pureGreetingReply,
 } from "@/lib/rail/escalation";
-import { readJarvisBrain } from "@/lib/rail/jarvis-brain";
-import {
-  buildJarvisConversationRecap,
-  formatJarvisBrainPrompt,
-} from "@/lib/rail/jarvis-brain-core";
-import { runJarvisTurn } from "@/lib/rail/jarvis-loop";
 import { railKnowledgeEnabled } from "@/lib/rail/knowledge-config";
 import { createRailKnowledgeRuntime } from "@/lib/rail/knowledge-runtime";
 import type { RailEvidence, RailRetrievalScope, RailToolName } from "@/lib/rail/knowledge-types";
@@ -67,6 +63,7 @@ import {
 } from "@/lib/rail/retrieval";
 import { assessRailRequest, screenEvidence, screenOutgoingReply } from "@/lib/rail/safety";
 import { resolveRailSession } from "@/lib/rail/session";
+import { runJarvisTurn } from "@/lib/rail/tool-loop";
 import { createRailVerifier } from "@/lib/rail/verifier";
 import {
   formatWriteConfirmationRefusal,

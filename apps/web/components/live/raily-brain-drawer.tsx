@@ -22,7 +22,7 @@ import {
 } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
-import type { JarvisBrainState, JarvisMemoryKind } from "@/lib/rail/jarvis-brain-core";
+import type { JarvisBrainState, JarvisMemoryKind } from "@/lib/rail/brain-core";
 
 type BrainResponse = {
   ok?: boolean;
@@ -61,11 +61,7 @@ function isMemoryKind(value: string | null): value is JarvisMemoryKind {
   return value === "preference" || value === "fact" || value === "decision";
 }
 
-export function RailyBrainDrawer({
-  lang,
-  canWrite,
-  initialCounts,
-}: RailyBrainDrawerProps) {
+export function RailyBrainDrawer({ lang, canWrite, initialCounts }: RailyBrainDrawerProps) {
   const th = lang === "th";
   const reopenChatRef = useRef(false);
   const [open, setOpen] = useState(false);

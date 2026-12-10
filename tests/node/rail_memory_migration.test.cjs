@@ -41,7 +41,7 @@ function loadMigration() {
 }
 
 function loadCore() {
-  return loadTs("lib/rail/jarvis-brain-core.ts");
+  return loadTs("lib/rail/brain-core.ts");
 }
 
 const NOW = new Date("2026-06-01T00:00:00.000Z");
