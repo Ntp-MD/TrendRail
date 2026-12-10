@@ -62,7 +62,13 @@ export type RailWebSource = {
   excerpt?: string;
 };
 
-export type RailClaimCitation = { claim: string; evidenceIds: string[] };
+export type RailPublicEvidence = "one_group" | "independence_unverified";
+
+export type RailClaimCitation = {
+  claim: string;
+  evidenceIds: string[];
+  publicEvidence?: RailPublicEvidence;
+};
 
 export type RailVerificationIssueCode =
   | "unsupported_claim"

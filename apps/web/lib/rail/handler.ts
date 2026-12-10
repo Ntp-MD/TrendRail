@@ -1,5 +1,7 @@
 import "server-only";
 
+import { createHash } from "node:crypto";
+
 import { NextResponse } from "next/server";
 
 import { callServerLlm, callServerLlmStream } from "@/lib/ai/adapters/server";
@@ -11,6 +13,7 @@ import {
   isRailPause,
   type RailAction,
   type RailChatEvent,
+  type RailClaimCitation,
   type RailEvidenceView,
   type RailPlatformToolRun,
   type RailReplyLanguage,
@@ -33,6 +36,7 @@ import type { readJarvisBrain } from "@/lib/rail/jarvis-brain";
 import { railKnowledgeEnabled } from "@/lib/rail/knowledge-config";
 import { createRailKnowledgeRuntime } from "@/lib/rail/knowledge-runtime";
 import type { RailEvidence, RailRetrievalScope, RailToolName } from "@/lib/rail/knowledge-types";
+import { classifyClaimEvidence, type MarketClaimEvidence } from "@/lib/rail/market-consensus";
 import type { executePlatformTool } from "@/lib/rail/platform-tools";
 import { productKnowledgeReply } from "@/lib/rail/product-knowledge";
 import { buildRailMessages, type RailChatMessage } from "@/lib/rail/prompt";
@@ -381,6 +385,111 @@ function sourceReplyNames(sources: readonly RailWebSource[]): string[] {
     source.excerpt ?? "",
     source.url,
   ]);
+}
+
+const PUBLIC_EVIDENCE_FINGERPRINT_MIN_LENGTH = 40;
+const PUBLIC_EVIDENCE_HOST_ALIASES = ["www.", "m.", "mobile."];
+
+/** Provisional publisher key from a screened HTTPS host; www/mobile aliases collapse. */
+function provisionalPublisherKey(url: string): string | undefined {
+  let hostname: string;
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol !== "https:") return undefined;
+    hostname = parsed.hostname.toLowerCase();
+  } catch {
+    return undefined;
+  }
+  hostname = hostname.replace(/\.$/, "");
+  for (;;) {
+    const alias = PUBLIC_EVIDENCE_HOST_ALIASES.find((prefix) => hostname.startsWith(prefix));
+    if (!alias) break;
+    hostname = hostname.slice(alias.length).replace(/\.$/, "");
+  }
+  return hostname || undefined;
+}
+
+/**
+ * Fixed-size digest of the entire normalized excerpt, only for nontrivial
+ * copied text. Normalization folds case, whitespace, and non-numeric
+ * punctuation, but retains numeric signs and digit separators (decimal
+ * points, thousands commas, percents) that change meaning — so excerpts
+ * sharing a long prefix but differing later never share a fingerprint.
+ */
+function copiedExcerptFingerprint(excerpt: string): string | undefined {
+  const normalized = excerpt
+    .normalize("NFC")
+    .replace(/[\u2212\u2010-\u2015]/gu, "-")
+    .toLowerCase()
+    .replace(/\s+/gu, " ")
+    .replace(/[^\p{L}\p{N}\p{M}\s]+/gu, (run, offset, fullText) => {
+      const before = offset > 0 ? (fullText[offset - 1] as string) : "";
+      const after = fullText[offset + run.length] ?? "";
+      const digitBefore = /\p{N}/u.test(before);
+      const digitAfter = /\p{N}/u.test(after);
+      if (
+        (run === "." || run === "," || run === "/") &&
+        digitAfter &&
+        (digitBefore || !/\p{L}/u.test(before))
+      ) {
+        return run;
+      }
+      if (
+        run === "%" &&
+        (digitBefore || (before === " " && /\p{N}/u.test(fullText[offset - 2] ?? "")))
+      ) {
+        return "%";
+      }
+      if (/^[-+]+$/u.test(run) && digitAfter) return run;
+      return " ";
+    })
+    .replace(/\s+/gu, " ")
+    .trim();
+  if (normalized.length < PUBLIC_EVIDENCE_FINGERPRINT_MIN_LENGTH) return undefined;
+  return createHash("sha256").update(normalized, "utf8").digest("hex");
+}
+
+/**
+ * Attaches the conservative public-web receipt to each verified claim separately.
+ * Only the claim's exact Wn IDs that map to screened sources with a nonempty
+ * excerpt count — never workspace evidence, unreferenced hits, arbitrary model
+ * IDs, or raw URLs from the question. Every current search result is treated
+ * as authority-unproven, so corroboration is never emitted from this provider.
+ */
+function withGuestPublicEvidence(
+  citations: readonly RailClaimCitation[],
+  screenedSources: readonly RailWebSource[],
+): RailClaimCitation[] {
+  const sourceByEvidenceId = new Map<string, RailWebSource>();
+  screenedSources.forEach((source, index) => {
+    sourceByEvidenceId.set(`W${index + 1}`, source);
+  });
+  return citations.map((citation) => {
+    // The Wn-keyed lookup rejects non-web IDs; the classifier itself
+    // collapses duplicate IDs and returns no_evidence for an empty set.
+    const entries: MarketClaimEvidence[] = [];
+    for (const evidenceId of citation.evidenceIds) {
+      const source = sourceByEvidenceId.get(evidenceId);
+      if (!source?.excerpt?.trim()) continue;
+      const publisherKey = provisionalPublisherKey(source.url);
+      if (!publisherKey) continue;
+      const contentFingerprint = copiedExcerptFingerprint(source.excerpt);
+      entries.push({
+        id: evidenceId,
+        publisherKey,
+        stance: "support",
+        ...(contentFingerprint ? { contentFingerprint } : {}),
+      });
+    }
+    const decision = classifyClaimEvidence(entries);
+    const publicEvidence =
+      decision.tier === "emerging"
+        ? "one_group"
+        : decision.tier === "unconfirmed"
+          ? "independence_unverified"
+          : undefined;
+    return publicEvidence ? { ...citation, publicEvidence } : citation;
+  });
 }
 
 function toolReplyNames(runs: readonly RailPlatformToolRun[]): string[] {
@@ -1655,7 +1764,11 @@ export function createSupportChatHandler(
               return;
             }
             send({ type: "verification", status: "verified" });
-            send({ type: "citations", citations: verified.citations });
+            const citations =
+              !member && session.mode === "guest" && searchQuery
+                ? withGuestPublicEvidence(verified.citations, screenedSources)
+                : verified.citations;
+            send({ type: "citations", citations });
           }
 
           if (writing) {

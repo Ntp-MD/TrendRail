@@ -1231,3 +1231,350 @@ test("open-chat follow-ups reach the model with ordered history and resolved rep
     ],
   );
 });
+
+// --- Guest public-web evidence receipt (publicEvidence) ---
+// Fixtures only: every hosted name below is an invented .example publisher.
+
+function makeWebSourceFixture(url, excerpt) {
+  return {
+    title: `Report at ${new URL(url).hostname}`,
+    url,
+    domain: new URL(url).hostname.replace(/^www\./, ""),
+    checkedAt: new Date().toISOString(),
+    ...(excerpt !== undefined ? { excerpt } : {}),
+  };
+}
+
+const SYNDICATED_EXCERPT =
+  "Sakura Kitchen serves its weekday lunch set in Asok for 199 baht, including soup, rice and a seasonal side dish.";
+const SYNDICATED_EXCERPT_VARIANT =
+  "SAKURA  KITCHEN serves its weekday lunch set in Asok for 199 baht including soup rice and a seasonal side dish!";
+const DISTINCT_EXCERPT_B =
+  "Reviews of Sakura Kitchen in Asok mention calm seating, quick weekday service and a lunch menu that changes with the season.";
+const DISTINCT_EXCERPT_C =
+  "Asok office workers often queue at Sakura Kitchen before noon because the lunch sets sell out quickly on most weekdays.";
+const DISTINCT_EXCERPT_D =
+  "The Sakura Kitchen lunch menu lists grilled fish, basil chicken and mushroom soup as the rotating weekday specials.";
+const DISTINCT_EXCERPT_E =
+  "Sakura Kitchen in Asok opens for lunch at eleven and takes its last weekday orders shortly before two in the afternoon.";
+
+function makePublicWebHarness({ session, sources, citations, verifierResult, answer }) {
+  const searchCalls = [];
+  const streamCalls = [];
+  const verifierCalls = [];
+  const otherModelCalls = [];
+  const harness = makeHandlerHarness({
+    resolveSession: async () => session,
+    searchWeb: async (query, options) => {
+      searchCalls.push({ query, options });
+      return { status: "ok", sources };
+    },
+    callModel: async (prompt) => {
+      if (typeof prompt === "string" && prompt.includes("Verify the draft answer")) {
+        verifierCalls.push(prompt);
+        return {
+          ok: true,
+          text: JSON.stringify(verifierResult ?? { ok: true, citations }),
+          model: "mock",
+        };
+      }
+      otherModelCalls.push(prompt);
+      return {
+        ok: true,
+        text: JSON.stringify({ needsWeb: false, publicQuery: null, clarification: null }),
+        model: "mock",
+      };
+    },
+    callModelStream: async (messages, options) => {
+      streamCalls.push(messages);
+      options?.onDelta?.(answer);
+      return {
+        ok: true,
+        text: answer,
+        model: "mock",
+        usage: { promptTokens: 10, completionTokens: 5, totalTokens: 15 },
+      };
+    },
+  });
+  return { ...harness, searchCalls, streamCalls, verifierCalls, otherModelCalls };
+}
+
+function makePublicWebRequest(message = "What is the current lunch price at Sakura in Asok today?") {
+  return makeOpenChatRequest(
+    { message, history: [], lang: "en", openChat: true },
+    { "x-forwarded-for": "203.0.113.7" },
+  );
+}
+
+function handlerCitations(events) {
+  return events
+    .filter((event) => event.type === "citations")
+    .flatMap((event) => event.citations);
+}
+
+test("guest web claim citing one source gets one_group and ignores unrelated hits and question URLs", async () => {
+  const sources = [
+    makeWebSourceFixture("https://www.news-a.example/sakura-lunch", DISTINCT_EXCERPT_B),
+    makeWebSourceFixture("https://news-b.example/sakura-lunch-copy", DISTINCT_EXCERPT_C),
+    makeWebSourceFixture("https://news-c.example/asok-lunch-guide", DISTINCT_EXCERPT_D),
+  ];
+  const claim = "The current lunch price at Sakura in Asok is 199 baht.";
+  const { handler, searchCalls, streamCalls, verifierCalls, otherModelCalls, guestReserveCalls, reserveCalls, refundCalls } =
+    makePublicWebHarness({
+      session: openGuestSession,
+      sources,
+      citations: [{ claim, evidenceIds: ["W1"] }],
+      answer: claim,
+    });
+  const events = await readHandlerEvents(
+    await handler(
+      makePublicWebRequest(
+        "What is the current lunch price at Sakura in Asok today? I saw https://supplied.example/sakura-lunch yesterday.",
+      ),
+    ),
+  );
+
+  assert.equal(searchCalls.length, 1);
+  assert.equal(typeof searchCalls[0].query, "string");
+  assert.ok(searchCalls[0].query.length > 0);
+  assert.equal(streamCalls.length, 1);
+  // Exactly the one existing verifier call: classifying evidence adds no LLM/network call.
+  assert.equal(verifierCalls.length, 1);
+  assert.equal(otherModelCalls.length, 0);
+  assert.deepEqual(guestReserveCalls, [["hashed:203.0.113.7", "2026-01-15"]]);
+  assert.equal(reserveCalls.length, 0);
+  assert.equal(refundCalls.length, 0);
+
+  const webSourcesIndex = events.findIndex((event) => event.type === "web_sources");
+  const verificationIndex = events.findIndex((event) => event.type === "verification");
+  const citationsIndex = events.findIndex((event) => event.type === "citations");
+  const deltaIndex = events.findIndex(
+    (event) => event.type === "delta" && event.text.includes(claim),
+  );
+  assert.ok(webSourcesIndex !== -1 && webSourcesIndex < verificationIndex);
+  assert.ok(verificationIndex < citationsIndex && citationsIndex < deltaIndex);
+  assert.deepEqual(events[verificationIndex], { type: "verification", status: "verified" });
+  assert.deepEqual(handlerCitations(events), [
+    { claim, evidenceIds: ["W1"], publicEvidence: "one_group" },
+  ]);
+  assert.doesNotMatch(JSON.stringify(events), /corroborated|high_consensus/);
+  assert.equal(events.at(-1).type, "done");
+});
+
+test("guest web claims are classified separately: syndicated copy, distinct hosts, host aliases, and unusable excerpts", async () => {
+  const sources = [
+    makeWebSourceFixture("https://www.news-a.example/sakura-lunch", SYNDICATED_EXCERPT),
+    makeWebSourceFixture("https://news-b.example/sakura-lunch-copy", SYNDICATED_EXCERPT_VARIANT),
+    makeWebSourceFixture("https://news-c.example/sakura-review", DISTINCT_EXCERPT_B),
+    makeWebSourceFixture("https://news-d.example/asok-guide", DISTINCT_EXCERPT_C),
+    makeWebSourceFixture("https://www.news-a.example/sakura-menu", DISTINCT_EXCERPT_D),
+    makeWebSourceFixture("https://m.news-a.example/sakura-menu", DISTINCT_EXCERPT_E),
+    makeWebSourceFixture("https://plain.example/sakura-no-excerpt"),
+  ];
+  const syndicatedClaim = "Sakura Kitchen serves its weekday lunch set in Asok for 199 baht.";
+  const distinctClaim = "Sakura Kitchen is reviewed positively by Asok lunch visitors.";
+  const aliasClaim = "The Sakura Kitchen lunch menu changes on weekdays.";
+  const unusableClaim = "Sakura Kitchen has an online listing.";
+  const { handler, verifierCalls, guestReserveCalls } = makePublicWebHarness({
+    session: openGuestSession,
+    sources,
+    citations: [
+      { claim: syndicatedClaim, evidenceIds: ["W1", "W2"] },
+      { claim: distinctClaim, evidenceIds: ["W3", "W4"] },
+      { claim: aliasClaim, evidenceIds: ["W5", "W6"] },
+      { claim: unusableClaim, evidenceIds: ["W7"] },
+    ],
+    answer: [syndicatedClaim, distinctClaim, aliasClaim, unusableClaim].join(" "),
+  });
+  const events = await readHandlerEvents(await handler(makePublicWebRequest()));
+
+  assert.equal(verifierCalls.length, 1);
+  assert.deepEqual(guestReserveCalls, [["hashed:203.0.113.7", "2026-01-15"]]);
+  const citations = handlerCitations(events);
+  assert.deepEqual(citations, [
+    { claim: syndicatedClaim, evidenceIds: ["W1", "W2"], publicEvidence: "one_group" },
+    {
+      claim: distinctClaim,
+      evidenceIds: ["W3", "W4"],
+      publicEvidence: "independence_unverified",
+    },
+    { claim: aliasClaim, evidenceIds: ["W5", "W6"], publicEvidence: "one_group" },
+    { claim: unusableClaim, evidenceIds: ["W7"] },
+  ]);
+  assert.equal("publicEvidence" in citations[3], false);
+  assert.doesNotMatch(JSON.stringify(events), /corroborated|high_consensus/);
+  assert.equal(events.at(-1).type, "done");
+});
+
+test("guest web claim with identical short excerpts from different hosts stays independence_unverified", async () => {
+  const sources = [
+    makeWebSourceFixture("https://news-a.example/sakura-lunch", "Sakura lunch is 199 baht."),
+    makeWebSourceFixture("https://news-b.example/sakura-lunch", "Sakura lunch is 199 baht."),
+  ];
+  const claim = "Sakura lunch is 199 baht.";
+  const { handler } = makePublicWebHarness({
+    session: openGuestSession,
+    sources,
+    citations: [{ claim, evidenceIds: ["W1", "W2"] }],
+    answer: claim,
+  });
+  const events = await readHandlerEvents(await handler(makePublicWebRequest()));
+  assert.deepEqual(handlerCitations(events), [
+    { claim, evidenceIds: ["W1", "W2"], publicEvidence: "independence_unverified" },
+  ]);
+  assert.equal(events.at(-1).type, "done");
+});
+
+test("guest web excerpts sharing a long prefix but differing later stay independence_unverified while identical long copies collapse", async () => {
+  // The divergence sits well beyond the former 512-character fingerprint
+  // slice, so a prefix-based fingerprint would wrongly collapse W1 and W2.
+  const longPrefix =
+    "Sakura Kitchen serves weekday lunch sets in Asok with soup, rice, seasonal side dishes and calm seating for office workers. ".repeat(
+      6,
+    );
+  assert.ok(longPrefix.length > 512);
+  const identicalLongExcerpt = `${longPrefix}The lunch menu is printed at the counter every morning.`;
+  const sources = [
+    makeWebSourceFixture(
+      "https://news-a.example/sakura-lunch",
+      `${longPrefix}The weekday set costs 199 baht.`,
+    ),
+    makeWebSourceFixture(
+      "https://news-b.example/sakura-lunch",
+      `${longPrefix}The weekday set costs 299 baht.`,
+    ),
+    makeWebSourceFixture("https://news-c.example/sakura-menu", identicalLongExcerpt),
+    makeWebSourceFixture("https://news-d.example/sakura-menu", identicalLongExcerpt),
+  ];
+  const distinctClaim = "Sakura Kitchen lunch pricing is reported for Asok office workers.";
+  const identicalClaim = "The Sakura Kitchen lunch menu is listed for Asok visitors.";
+  const { handler, verifierCalls, guestReserveCalls } = makePublicWebHarness({
+    session: openGuestSession,
+    sources,
+    citations: [
+      { claim: distinctClaim, evidenceIds: ["W1", "W2"] },
+      { claim: identicalClaim, evidenceIds: ["W3", "W4"] },
+    ],
+    answer: `${distinctClaim} ${identicalClaim}`,
+  });
+  const events = await readHandlerEvents(await handler(makePublicWebRequest()));
+
+  assert.equal(verifierCalls.length, 1);
+  assert.deepEqual(guestReserveCalls, [["hashed:203.0.113.7", "2026-01-15"]]);
+  assert.deepEqual(handlerCitations(events), [
+    {
+      claim: distinctClaim,
+      evidenceIds: ["W1", "W2"],
+      publicEvidence: "independence_unverified",
+    },
+    { claim: identicalClaim, evidenceIds: ["W3", "W4"], publicEvidence: "one_group" },
+  ]);
+  assert.doesNotMatch(JSON.stringify(events), /corroborated|high_consensus/);
+  assert.equal(events.at(-1).type, "done");
+});
+
+test("guest web excerpts differing only by a numeric sign or decimal separator stay independence_unverified", async () => {
+  const sources = [
+    makeWebSourceFixture(
+      "https://news-a.example/sakura-balance",
+      "Sakura Kitchen reported a balance change of -199 baht for weekday lunch set buyers in Asok this week.",
+    ),
+    makeWebSourceFixture(
+      "https://news-b.example/sakura-balance",
+      "Sakura Kitchen reported a balance change of 199 baht for weekday lunch set buyers in Asok this week.",
+    ),
+    makeWebSourceFixture(
+      "https://news-c.example/sakura-portion",
+      "Sakura Kitchen lists its weekday lunch portion at 19.9 baht per guest for Asok office workers this week.",
+    ),
+    makeWebSourceFixture(
+      "https://news-d.example/sakura-portion",
+      "Sakura Kitchen lists its weekday lunch portion at 19 9 baht per guest for Asok office workers this week.",
+    ),
+  ];
+  const signClaim = "Sakura Kitchen reported a balance change for weekday lunch buyers in Asok.";
+  const decimalClaim = "Sakura Kitchen lists a weekday lunch portion price for Asok office workers.";
+  const { handler, verifierCalls } = makePublicWebHarness({
+    session: openGuestSession,
+    sources,
+    citations: [
+      { claim: signClaim, evidenceIds: ["W1", "W2"] },
+      { claim: decimalClaim, evidenceIds: ["W3", "W4"] },
+    ],
+    answer: `${signClaim} ${decimalClaim}`,
+  });
+  const events = await readHandlerEvents(await handler(makePublicWebRequest()));
+
+  assert.equal(verifierCalls.length, 1);
+  assert.deepEqual(handlerCitations(events), [
+    { claim: signClaim, evidenceIds: ["W1", "W2"], publicEvidence: "independence_unverified" },
+    {
+      claim: decimalClaim,
+      evidenceIds: ["W3", "W4"],
+      publicEvidence: "independence_unverified",
+    },
+  ]);
+  assert.equal(events.at(-1).type, "done");
+});
+
+test("guest web answer rejected by the verifier abstains with no citations or receipt", async () => {
+  const sources = [
+    makeWebSourceFixture("https://news-a.example/sakura-lunch", DISTINCT_EXCERPT_B),
+    makeWebSourceFixture("https://news-b.example/asok-guide", DISTINCT_EXCERPT_C),
+  ];
+  const { handler, searchCalls, streamCalls, verifierCalls, guestReserveCalls, reserveCalls, refundCalls } =
+    makePublicWebHarness({
+      session: openGuestSession,
+      sources,
+      verifierResult: {
+        ok: false,
+        issues: [{ code: "unsupported_claim", detail: "Price is not supported" }],
+      },
+      answer: "The current lunch price at Sakura in Asok is 199 baht.",
+    });
+  const events = await readHandlerEvents(await handler(makePublicWebRequest()));
+
+  assert.equal(searchCalls.length, 1);
+  assert.equal(streamCalls.length, 1);
+  assert.equal(verifierCalls.length, 1);
+  assert.deepEqual(guestReserveCalls, [["hashed:203.0.113.7", "2026-01-15"]]);
+  assert.equal(reserveCalls.length, 0);
+  assert.equal(refundCalls.length, 0);
+  assert.deepEqual(
+    events.filter((event) => event.type === "verification"),
+    [{ type: "verification", status: "abstained" }],
+  );
+  assert.equal(events.some((event) => event.type === "citations"), false);
+  assert.doesNotMatch(JSON.stringify(events), /publicEvidence/);
+  assert.match(handlerDeltaText(events), /do not contain enough evidence/);
+  assert.equal(events.at(-1).type, "done");
+});
+
+test("member web answer keeps citations unchanged with no publicEvidence receipt", async () => {
+  const sources = [
+    makeWebSourceFixture("https://news-a.example/sakura-lunch", DISTINCT_EXCERPT_B),
+    makeWebSourceFixture("https://news-b.example/asok-guide", DISTINCT_EXCERPT_C),
+  ];
+  const claim = "Sakura Kitchen is reviewed positively by Asok lunch visitors.";
+  const { handler, verifierCalls, reserveCalls, refundCalls, guestReserveCalls } =
+    makePublicWebHarness({
+      session: openMemberSession,
+      sources,
+      citations: [{ claim, evidenceIds: ["W1", "W2"] }],
+      answer: claim,
+    });
+  const events = await readHandlerEvents(await handler(makePublicWebRequest()));
+
+  assert.equal(verifierCalls.length, 1);
+  assert.deepEqual(reserveCalls, [["chat", "ws-1"]]);
+  assert.equal(guestReserveCalls.length, 0);
+  assert.equal(refundCalls.length, 0);
+  assert.deepEqual(
+    events.filter((event) => event.type === "verification"),
+    [{ type: "verification", status: "verified" }],
+  );
+  const citations = handlerCitations(events);
+  assert.deepEqual(citations, [{ claim, evidenceIds: ["W1", "W2"] }]);
+  assert.equal(citations.every((citation) => !("publicEvidence" in citation)), true);
+  assert.equal(events.at(-1).type, "done");
+});
