@@ -1,5 +1,7 @@
 const assert = require("node:assert/strict");
-const { readFileSync } = require("node:fs");
+const fs = require("node:fs");
+const { readFileSync } = fs;
+const os = require("node:os");
 const path = require("node:path");
 const test = require("node:test");
 const ts = require("typescript");
@@ -298,6 +300,15 @@ test("endpoint serves thai_market_pilot only in development behind existing gate
     return { status: "ok", body: bodies[url] ?? "<p></p>", httpStatus: 200 };
   });
   const prohibited = () => assert.fail("thai_market_pilot must not reach storage");
+  const savedCache = [];
+  let cachedResult = null;
+  const cacheModule = {
+    saveThaiMarketPilotCache: async (ws, result) => {
+      savedCache.push([ws, result]);
+      cachedResult = result;
+    },
+    readThaiMarketPilotCache: async () => cachedResult,
+  };
   const { POST } = load("app/api/overview/competitor-url/route.ts", {
     "@/lib/analysis/competitor-url-source": {
       normalizePilotUrl: (value) => new URL(value),
@@ -318,6 +329,7 @@ test("endpoint serves thai_market_pilot only in development behind existing gate
       },
     },
     "@/lib/analysis/thai-market-pilot": pilotModule,
+    "@/lib/analysis/thai-market-pilot-cache": cacheModule,
   });
 
   const request = (withOrigin = true) =>
@@ -340,10 +352,12 @@ test("endpoint serves thai_market_pilot only in development behind existing gate
     process.env.NODE_ENV = "production";
     assert.equal((await POST(request())).status, 403);
     assert.deepEqual(fetched, []);
+    assert.deepEqual(savedCache, []);
 
     process.env.NODE_ENV = "development";
     assert.equal((await POST(request(false))).status, 403);
     assert.deepEqual(fetched, []);
+    assert.deepEqual(savedCache, []);
 
     const response = await POST(request());
     assert.equal(response.status, 200);
@@ -359,6 +373,11 @@ test("endpoint serves thai_market_pilot only in development behind existing gate
     ]);
     // Caller-supplied URL/config ignored: only the four fixed pages fetched.
     assert.deepEqual(fetched, FIXED_URLS);
+    // The usable result is stored for this workspace before it is returned,
+    // with its public response shape unchanged (no result wrapper).
+    assert.equal(savedCache.length, 1);
+    assert.equal(savedCache[0][0], workspaceId);
+    assert.deepEqual(savedCache[0][1], body);
   } finally {
     if (previousEnv === undefined) delete process.env.NODE_ENV;
     else process.env.NODE_ENV = previousEnv;
@@ -477,5 +496,258 @@ test("development loopback Host allows 127.0.0.1 when server URL is localhost, o
   } finally {
     if (previousEnv === undefined) delete process.env.NODE_ENV;
     else process.env.NODE_ENV = previousEnv;
+  }
+});
+
+const CACHE_CHECKED_AT = "2026-01-01T00:00:00.000Z";
+const cacheSource = (index, status, facts = []) => ({
+  id: ["itopplus", "smejump", "makewebeasy", "primal"][index],
+  name: ["iTopPlus", "SME Jump", "MakeWebEasy", "Primal"][index],
+  url: FIXED_URLS[index],
+  status,
+  facts,
+});
+const usableSnapshot = {
+  scope: "itopplus-google-ads",
+  checkedAt: CACHE_CHECKED_AT,
+  sources: [
+    cacheSource(0, "verified", [
+      { id: "google_ads_premier_6_months", excerpt: "Google Advertising Premier Service 6 Months ฿19,900" },
+    ]),
+    cacheSource(1, "verified", [{ id: "starting_total_price", excerpt: "ราคารวมเริ่มต้น 7,900 บาท/เดือน" }]),
+    cacheSource(2, "read_failed"),
+    cacheSource(3, "field_not_found"),
+  ],
+};
+const failedSnapshot = {
+  scope: "itopplus-google-ads",
+  checkedAt: "2026-01-02T00:00:00.000Z",
+  sources: [0, 1, 2, 3].map((index) => cacheSource(index, "read_failed")),
+};
+
+function loadCache() {
+  return load("lib/analysis/thai-market-pilot-cache.ts", {
+    "@/lib/analysis/thai-market-pilot": pilot,
+  });
+}
+
+function filesUnder(dir) {
+  return fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const full = path.join(dir, entry.name);
+    return entry.isDirectory() ? filesUnder(full) : [full];
+  });
+}
+
+test("pilot cache round-trips per workspace on disk and strips caller-supplied fields", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "thai-market-pilot-cache-"));
+  try {
+    const { readThaiMarketPilotCache, saveThaiMarketPilotCache } = loadCache();
+    const workspaceA = "workspace-a";
+    const workspaceB = "workspace-b";
+
+    assert.equal(await readThaiMarketPilotCache(workspaceA, dir), null);
+    assert.equal(await saveThaiMarketPilotCache(workspaceA, {
+      ...usableSnapshot,
+      clientSecret: "evil-client-field",
+      sources: usableSnapshot.sources.map((s) => ({ ...s, clientSecret: "evil-client-field" })),
+    }, dir), true);
+    assert.deepEqual(await readThaiMarketPilotCache(workspaceA, dir), usableSnapshot);
+    assert.equal(await readThaiMarketPilotCache(workspaceB, dir), null);
+
+    const otherSnapshot = {
+      ...usableSnapshot,
+      checkedAt: "2026-01-03T00:00:00.000Z",
+      sources: usableSnapshot.sources.map((s) => ({ ...s })),
+    };
+    assert.equal(await saveThaiMarketPilotCache(workspaceB, otherSnapshot, dir), true);
+    assert.deepEqual(await readThaiMarketPilotCache(workspaceB, dir), otherSnapshot);
+    assert.deepEqual(await readThaiMarketPilotCache(workspaceA, dir), usableSnapshot);
+
+    // One bounded JSON file per workspace; no raw workspace ID or caller
+    // field reaches disk, and no temp files are left behind.
+    const files = filesUnder(dir);
+    assert.deepEqual(files.filter((f) => f.endsWith(".json")).length, 2);
+    assert.equal(files.some((f) => f.includes(".tmp")), false);
+    for (const file of files) {
+      assert.equal(file.includes(workspaceA), false, file);
+      assert.equal(file.includes(workspaceB), false, file);
+      const content = fs.readFileSync(file, "utf8");
+      assert.equal(content.includes("evil-client-field"), false);
+      assert.ok(Buffer.byteLength(content) <= 64 * 1024);
+    }
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("pilot cache yields null for bad files and keeps the last usable snapshot on total failure", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "thai-market-pilot-cache-"));
+  try {
+    const { readThaiMarketPilotCache, saveThaiMarketPilotCache, isUsableThaiMarketPilotResult } =
+      loadCache();
+    const workspaceId = "workspace-a";
+    assert.equal(isUsableThaiMarketPilotResult(usableSnapshot), true);
+    assert.equal(isUsableThaiMarketPilotResult(failedSnapshot), false);
+    assert.equal(isUsableThaiMarketPilotResult(null), false);
+
+    assert.equal(await saveThaiMarketPilotCache(workspaceId, usableSnapshot, dir), true);
+    // All-sources-failed and no-verified runs never replace the usable one.
+    assert.equal(await saveThaiMarketPilotCache(workspaceId, failedSnapshot, dir), false);
+    const noVerified = {
+      scope: "itopplus-google-ads",
+      checkedAt: "2026-01-04T00:00:00.000Z",
+      sources: usableSnapshot.sources.map((s) => ({ ...s, status: "field_not_found", facts: [] })),
+    };
+    assert.equal(await saveThaiMarketPilotCache(workspaceId, noVerified, dir), false);
+    assert.deepEqual(await readThaiMarketPilotCache(workspaceId, dir), usableSnapshot);
+
+    // Malformed, wrong-scope, oversized, and unverified-without-facts files
+    // all read as null instead of leaking a bad snapshot.
+    const [file] = filesUnder(dir).filter((f) => f.endsWith(".json"));
+    assert.ok(file);
+    fs.writeFileSync(file, "{{not json");
+    assert.equal(await readThaiMarketPilotCache(workspaceId, dir), null);
+    fs.writeFileSync(file, JSON.stringify({ ...usableSnapshot, scope: "other-scope" }));
+    assert.equal(await readThaiMarketPilotCache(workspaceId, dir), null);
+    const verifiedWithoutFacts = {
+      ...usableSnapshot,
+      sources: usableSnapshot.sources.map((s) =>
+        s.status === "verified" ? { ...s, facts: [] } : s,
+      ),
+    };
+    fs.writeFileSync(file, JSON.stringify(verifiedWithoutFacts));
+    assert.equal(await readThaiMarketPilotCache(workspaceId, dir), null);
+    fs.writeFileSync(file, "x".repeat(65 * 1024));
+    assert.equal(await readThaiMarketPilotCache(workspaceId, dir), null);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("latest reads the stored pilot snapshot with no fetch, scope/workspace/development gates intact", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "thai-market-pilot-cache-"));
+  const workspaceId = "00000000-0000-0000-0000-000000000001";
+  const fetched = [];
+  let failAll = false;
+  const bodies = {
+    [FIXED_URLS[0]]: ITOPPLUS_HTML,
+    [FIXED_URLS[1]]: SMEJUMP_HTML,
+    [FIXED_URLS[2]]: MWE_HTML,
+    [FIXED_URLS[3]]: PRIMAL_TITLE_HTML,
+  };
+  const pilotModule = loadPilot(async (url) => {
+    fetched.push(url);
+    if (failAll) return { status: "read_failed" };
+    return { status: "ok", body: bodies[url] ?? "<p></p>", httpStatus: 200 };
+  });
+  // Real cache module, rooted at the test temp dir via the OS temp override.
+  const cacheModule = load("lib/analysis/thai-market-pilot-cache.ts", {
+    "node:os": { tmpdir: () => dir },
+    "@/lib/analysis/thai-market-pilot": pilotModule,
+  });
+  const prohibited = () => assert.fail("pilot kinds must not reach storage");
+  const { POST } = load("app/api/overview/competitor-url/route.ts", {
+    "@/lib/analysis/competitor-url-source": {
+      normalizePilotUrl: (value) => new URL(value),
+      fetchPilotPage: prohibited,
+    },
+    "@/lib/data/competitor-url-pilot": {
+      checkCompetitorUrl: prohibited,
+      readCompetitorUrlResult: prohibited,
+      saveCompetitorUrlTarget: prohibited,
+      setCompetitorUrlDailyCheck: prohibited,
+    },
+    "@/lib/variant": { assertWritable() {}, dailyCompetitorChecksAvailable: () => false },
+    "@/lib/workspaces/scoped": {
+      activeWorkspaceId: async () => workspaceId,
+      requireActorId: async () => workspaceId,
+      requireWorkspacePermission: async (permission) => {
+        assert.equal(permission, "collect.run");
+      },
+    },
+    "@/lib/analysis/thai-market-pilot": pilotModule,
+    "@/lib/analysis/thai-market-pilot-cache": cacheModule,
+  });
+
+  const request = (kind, overrides = {}) => {
+    const headers = {
+      origin: "https://app.fixture.com",
+      "content-type": "application/json",
+      ...overrides.headers,
+    };
+    for (const [name, value] of Object.entries(headers)) {
+      if (value === undefined) delete headers[name];
+    }
+    return new Request("https://app.fixture.com/api/overview/competitor-url", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        kind,
+        workspaceId: overrides.workspaceId ?? workspaceId,
+        ...(overrides.body ?? {}),
+      }),
+    });
+  };
+
+  const previousEnv = process.env.NODE_ENV;
+  try {
+    process.env.NODE_ENV = "development";
+    // Nothing stored yet: latest is { result: null } and fetches nothing.
+    const empty = await POST(request("thai_market_pilot_latest"));
+    assert.equal(empty.status, 200);
+    assert.deepEqual(await empty.json(), { result: null });
+    assert.deepEqual(fetched, []);
+
+    // Gates: cross-workspace body and missing Origin stay forbidden; the
+    // stored snapshot is never read across workspaces.
+    assert.equal(
+      (await POST(request("thai_market_pilot_latest", { workspaceId: "another-workspace" }))).status,
+      403,
+    );
+    assert.equal(
+      (await POST(request("thai_market_pilot_latest", { headers: { origin: undefined } }))).status,
+      403,
+    );
+    process.env.NODE_ENV = "production";
+    assert.equal((await POST(request("thai_market_pilot_latest"))).status, 403);
+    assert.deepEqual(fetched, []);
+    process.env.NODE_ENV = "development";
+
+    // Manual check keeps its bare response shape and stores the result.
+    const manual = await POST(request("thai_market_pilot", {
+      body: { url: "https://evil.example/phish", config: { urls: ["https://evil.example/phish"] } },
+    }));
+    assert.equal(manual.status, 200);
+    const manualBody = await manual.json();
+    assert.equal(manualBody.scope, "itopplus-google-ads");
+    assert.deepEqual(fetched, FIXED_URLS);
+
+    // Latest now returns exactly that snapshot, still with zero fetches.
+    const latest = await POST(request("thai_market_pilot_latest"));
+    assert.equal(latest.status, 200);
+    assert.deepEqual(await latest.json(), { result: manualBody });
+    assert.deepEqual(fetched, FIXED_URLS);
+
+    // A total-failure manual run returns its own result but does not
+    // overwrite the last usable snapshot readable from latest.
+    failAll = true;
+    const failed = await POST(request("thai_market_pilot"));
+    assert.equal(failed.status, 200);
+    const failedBody = await failed.json();
+    assert.deepEqual(failedBody.sources.map((s) => s.status), [
+      "read_failed",
+      "read_failed",
+      "read_failed",
+      "read_failed",
+    ]);
+    assert.deepEqual(fetched, [...FIXED_URLS, ...FIXED_URLS]);
+    const afterFailure = await POST(request("thai_market_pilot_latest"));
+    assert.equal(afterFailure.status, 200);
+    assert.deepEqual(await afterFailure.json(), { result: manualBody });
+    assert.deepEqual(fetched, [...FIXED_URLS, ...FIXED_URLS]);
+  } finally {
+    if (previousEnv === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = previousEnv;
+    fs.rmSync(dir, { recursive: true, force: true });
   }
 });
