@@ -2,8 +2,9 @@
 
 import { MessageSquare, MoreHorizontal, SlidersHorizontal, UserCheck } from "lucide-react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import type { ReactNode } from "react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { Freshness } from "@/components/live/freshness";
 import { Badge } from "@/components/ui/badge";
@@ -82,6 +83,17 @@ export function OverviewControls({
   const [filterOpen, setFilterOpen] = useState(false);
   const [collectOpen, setCollectOpen] = useState(false);
   const [personaOpen, setPersonaOpen] = useState(false);
+  const collectIntent = useSearchParams().get("collect");
+
+  // Deep link from the Get Started checklist (/live?collect=1): open the existing
+  // Collect sheet once, then consume the param so Escape/close stays closed and
+  // Back does not reopen it. Requesting the link again re-presents collect=1, so
+  // the effect runs again and reopens. Read-only viewers never get the sheet.
+  useEffect(() => {
+    if (collectIntent !== "1") return;
+    if (canCollect) setCollectOpen(true);
+    cleanCollectParam();
+  }, [collectIntent, canCollect]);
 
   return (
     <header className="bento-header">
@@ -286,5 +298,18 @@ export function OverviewControls({
         </DropdownMenu>
       </div>
     </header>
+  );
+}
+
+/** Remove only the collect intent param, preserving other params and the hash (as in use-job-progress). */
+function cleanCollectParam() {
+  const current = new URLSearchParams(window.location.search);
+  if (current.get("collect") !== "1") return;
+  current.delete("collect");
+  const query = current.toString();
+  window.history.replaceState(
+    null,
+    "",
+    `${window.location.pathname}${query ? `?${query}` : ""}${window.location.hash}`,
   );
 }

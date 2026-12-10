@@ -15,9 +15,9 @@ export type StartProgress = {
 /** AI output kinds that mark a step done; the first step counts collected items instead. */
 export const AI_OUTPUT_KINDS = ["profile", "conclusion"] as const;
 
-/** Where each step sends the user. */
+/** Where each step sends the user. The items step deep-links into the Overview Collect sheet. */
 export const START_HREFS: Record<StartStepKey, string> = {
-  items: "/live/settings?section=profiles",
+  items: "/live?collect=1",
   profile: "/live/settings?section=business",
   conclusion: "/live",
 };

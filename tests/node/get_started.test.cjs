@@ -113,6 +113,53 @@ test("layout resolves computed progress before paint and passes it to the dialog
   assert.doesNotMatch(src, /ShellGetStarted/);
 });
 
+test("items step deep-links into the Overview Collect sheet, other steps untouched", () => {
+  assert.equal(core.START_HREFS.items, "/live?collect=1");
+  assert.equal(core.START_HREFS.profile, "/live/settings?section=business");
+  assert.equal(core.START_HREFS.conclusion, "/live");
+  const url = new URL(core.START_HREFS.items, "https://example.test");
+  assert.equal(url.pathname, "/live");
+  assert.equal(url.searchParams.get("collect"), "1");
+});
+
+test("OverviewControls consumes collect=1 by opening the gated Collect sheet", () => {
+  const src = fs.readFileSync(
+    path.resolve(__dirname, "..", "..", "apps/web/components/live/overview-controls.tsx"),
+    "utf8",
+  );
+  // The intent comes from useSearchParams and is acted on only for collect=1.
+  assert.match(src, /useSearchParams\(\)\.get\("collect"\)/);
+  assert.match(src, /if \(collectIntent !== "1"\) return;/);
+  // Opening stays behind canCollect, and the manual trigger/sheet remain gated too,
+  // so read-only viewers neither get the sheet opened nor see collection exposed.
+  assert.match(src, /if \(canCollect\) setCollectOpen\(true\);/);
+  assert.match(
+    src,
+    /\{canCollect \? \(\s*<Sheet open=\{collectOpen\} onOpenChange=\{setCollectOpen\}>/,
+  );
+  // The effect keys on the intent value, never on collectOpen, so Escape/close
+  // cannot retrigger it; a fresh collect=1 navigation (value changes null -> "1")
+  // runs it again and reopens.
+  assert.match(src, /\}, \[collectIntent, canCollect\]\);/);
+  assert.doesNotMatch(src, /\[collectIntent,[^\]]*collectOpen/);
+});
+
+test("collect intent is consumed via native history replace, preserving params, hash and Back", () => {
+  const src = fs.readFileSync(
+    path.resolve(__dirname, "..", "..", "apps/web/components/live/overview-controls.tsx"),
+    "utf8",
+  );
+  const clean = src.slice(src.indexOf("function cleanCollectParam"));
+  assert.match(clean, /new URLSearchParams\(window\.location\.search\)/);
+  assert.match(clean, /current\.delete\("collect"\)/);
+  assert.match(clean, /window\.history\.replaceState\(/);
+  assert.match(clean, /window\.location\.pathname/);
+  assert.match(clean, /window\.location\.hash/);
+  // Native replace only (the use-job-progress convention): no router push/replace
+  // adds a history entry, so Back leaves the page instead of reopening the sheet.
+  assert.doesNotMatch(src, /router\.(push|replace)\(/);
+});
+
 test("step links close the dialog on navigation", () => {
   const src = require("node:fs").readFileSync(
     require("node:path").resolve(__dirname, "..", "..", "apps/web/components/live/get-started.tsx"),
