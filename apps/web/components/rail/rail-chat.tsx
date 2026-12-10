@@ -347,7 +347,7 @@ export function RailChat({ variant }: { variant: "prod" | "live" }) {
   const resolvedOnceRef = useRef(false);
   const openRef = useRef(false);
   const atBottomRef = useRef(true);
-  const followTailRef = useRef(false);
+  const followTailRef = useRef(true);
   const activeAssistantIdRef = useRef<string | null>(null);
   const lastScrollTopRef = useRef(0);
   const undoRef = useRef<{ messages: RailMessage[]; draft: string; focusMode: boolean } | null>(
@@ -585,8 +585,18 @@ export function RailChat({ variant }: { variant: "prod" | "live" }) {
 
   useEffect(() => {
     if (!open) return;
+    atBottomRef.current = true;
+    followTailRef.current = true;
+    setNewReply(false);
+    const frame = requestAnimationFrame(() => {
+      const node = scrollRef.current;
+      if (node) node.scrollTop = node.scrollHeight;
+    });
     const timer = setTimeout(() => textareaRef.current?.focus(), 60);
-    return () => clearTimeout(timer);
+    return () => {
+      cancelAnimationFrame(frame);
+      clearTimeout(timer);
+    };
   }, [open]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: re-scroll on new messages and status
@@ -1179,7 +1189,7 @@ export function RailChat({ variant }: { variant: "prod" | "live" }) {
         history = scopeChanged ? [] : turnsFrom(messages);
         assistantId = newId("assistant");
         activeAssistantIdRef.current = assistantId;
-        followTailRef.current = false;
+        followTailRef.current = true;
         restoreDraftRef.current = options?.approvalFor || trimmed;
         setMessages((current) => [
           ...current,

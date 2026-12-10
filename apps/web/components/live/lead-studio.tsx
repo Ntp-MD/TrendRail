@@ -514,28 +514,26 @@ export function LeadStudio({
   }
 
   const msgListRef = useRef<HTMLDivElement | null>(null);
-  const didMountMsgs = useRef(false);
+
+  const scrollChatToBottom = useCallback(() => {
+    requestAnimationFrame(() => {
+      const el = msgListRef.current;
+      if (!el) return;
+      el.scrollTop = el.scrollHeight;
+    });
+  }, []);
 
   const openChatPopover = useCallback(() => {
     const el = chatRef.current;
     if (!el || typeof el.showPopover !== "function") return;
     if (!el.matches(":popover-open")) el.showPopover();
-  }, []);
+    scrollChatToBottom();
+  }, [scrollChatToBottom]);
 
   useEffect(() => {
-    if (!didMountMsgs.current) {
-      didMountMsgs.current = true;
-      return;
-    }
-    const el = msgListRef.current;
-    const latest = messages[messages.length - 1];
-    if (!el || latest?.role !== "assistant") return;
     if (!chatRef.current?.matches(":popover-open")) return;
-    const nodes = el.querySelectorAll<HTMLElement>('[data-msg-role="assistant"]');
-    const node = nodes[nodes.length - 1];
-    if (!node) return;
-    el.scrollTop = Math.max(0, node.offsetTop - 12);
-  }, [messages]);
+    scrollChatToBottom();
+  }, [messages, busy, scrollChatToBottom]);
 
   useEffect(() => {
     const openChat = () => openChatPopover();
@@ -945,7 +943,10 @@ export function LeadStudio({
         id="raily"
         popover="auto"
         onToggle={(event) => {
-          if (event.newState === "open") event.currentTarget.focus({ preventScroll: true });
+          if (event.newState === "open") {
+            event.currentTarget.focus({ preventScroll: true });
+            scrollChatToBottom();
+          }
         }}
         role="dialog"
         aria-labelledby="lead-chat-title"
