@@ -2,7 +2,10 @@
 // describe the current view (day + active source filter), not claim that
 // nothing was collected that day. Renders the real BentoNewsTableTile offline
 // with synthetic rows (transpile/mock pattern from market_brief_ui.test.cjs);
-// assertions cover copy and visible rows, not layout.
+// assertions cover copy and visible rows, not layout. Also renders the real
+// BentoTopVideos with synthetic videos: its thumbnail duplicates the adjacent
+// visible link title, so the thumbnail must be decorative while the single
+// link keeps its destination, visible title, and publisher/metric metadata.
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const Module = require("node:module");
@@ -61,12 +64,30 @@ function Link({ href, children, ...rest }) {
   return React.createElement("a", { href, ...rest }, children);
 }
 
+// overview-brief imports sourceLabel from "@/lib/data/live", which pulls in
+// server-only data modules. Delegate to the real pure registry instead.
+const { sourceLabel } = loadTsx(path.join(WEB, "lib/data/sources.ts"));
+
 const mocks = {
   react: reactMock,
   "next/link": Object.assign(Link, { default: Link }),
   "@/components/live/charts": { BentoSignalSvg: () => null },
   "@/components/live/source-icon": { SourceIcon: () => null },
-  "@/lib/lead/contracts": { decodeHtmlText: (text) => text },
+  "@/lib/data/live": { sourceLabel },
+  // overview-brief imports this sibling relatively; BentoTopVideos does not
+  // use it, so stub it rather than pulling in its client sheet/hooks stack.
+  "./overview-related-media": { RelatedMediaBars: () => null },
+  "@/lib/lead/contracts": {
+    decodeHtmlText: (text) => text,
+    isSafeQuickLinkUrl: (raw) => {
+      try {
+        const url = new URL(raw);
+        return url.protocol === "http:" || url.protocol === "https:";
+      } catch {
+        return false;
+      }
+    },
+  },
   "@/components/ui/badge": {
     Badge: ({ children, variant, ...rest }) => React.createElement("span", rest, children),
   },
@@ -97,6 +118,11 @@ const mocks = {
 
 const { BentoNewsTableTile } = loadTsx(
   path.join(WEB, "components/live/overview-workbench.tsx"),
+  mocks,
+);
+
+const { BentoTopVideos } = loadTsx(
+  path.join(WEB, "components/live/overview-brief.tsx"),
   mocks,
 );
 
@@ -190,4 +216,120 @@ test("no-day empty copy is unchanged in Thai and English", () => {
 
   const th = renderTile({ tileRows: [], selectedDay: null, lang: "th" });
   assert.match(th, /ยังไม่มีข่าวหรือรายการในขอบเขตนี้/);
+});
+
+// --- BentoTopVideos: decorative thumbnail, single naturally named link ---
+
+const VIDEO_ITEMS = [
+  {
+    id: "synthetic-video-thai-title",
+    title: "วิดีโอทดสอบยอดนิยมอันดับหนึ่ง",
+    url: "https://www.youtube.com/watch?v=testVideo01",
+    thumb: "https://i.ytimg.com/vi/testVideo01/mqdefault.jpg",
+    source: "youtube",
+    author: "Example Channel",
+    keyword: "coffee",
+    views: 1234567,
+    score: 0,
+    asset: null,
+  },
+  {
+    id: "synthetic-video-english-title",
+    title: "Second synthetic video title",
+    url: "https://www.youtube.com/watch?v=testVideo02",
+    thumb: "https://i.ytimg.com/vi/testVideo02/mqdefault.jpg",
+    source: "youtube",
+    author: "",
+    keyword: "",
+    views: 42000,
+    score: 0,
+    asset: null,
+  },
+];
+
+function escapeRegExp(text) {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function countOccurrences(text, needle) {
+  return text.split(needle).length - 1;
+}
+
+function renderTopVideos({ lang, items = VIDEO_ITEMS }) {
+  const html = renderToStaticMarkup(
+    React.createElement(BentoTopVideos, { items, lang }),
+  );
+  return html
+    .replaceAll("<!-- -->", "")
+    .replaceAll("&quot;", '"')
+    .replaceAll("&amp;", "&")
+    .replaceAll("&#x27;", "'");
+}
+
+function assertTopVideoCard(html, video, lang) {
+  // One link to the unchanged destination, named naturally by its contents
+  // (no aria-label overriding the visible title/metadata).
+  assert.equal(countOccurrences(html, `href="${video.url}"`), 1, `single link to ${video.url}`);
+  const anchor = html.match(
+    new RegExp(`<a\\b[^>]*href="${escapeRegExp(video.url)}"[^>]*>([\\s\\S]*?)</a>`),
+  );
+  assert.ok(anchor, `card link for ${video.url} renders`);
+  const openingTag = anchor[0].slice(0, anchor[0].indexOf(">") + 1);
+  assert.doesNotMatch(openingTag, /aria-label/);
+  assert.match(openingTag, /target="_blank"/);
+  assert.match(openingTag, /rel="noopener noreferrer"/);
+  assert.match(openingTag, /class="bento-video-card"/);
+
+  // The title is announced once: the visible span inside the link, never the
+  // thumbnail alt. Stripping the tags from the link body leaves it once.
+  const linkText = anchor[1].replace(/<[^>]*>/g, "");
+  assert.equal(countOccurrences(linkText, video.title), 1);
+  assert.equal(countOccurrences(html, video.title), 1);
+  assert.ok(html.includes(`<span class="bento-video-title">${video.title}</span>`));
+
+  // Decorative thumbnail: empty alt + aria-hidden, with image, sizing, and
+  // lazy loading unchanged.
+  const imgs = [...html.matchAll(/<img\b[^>]*>/g)].map((match) => match[0]);
+  const img = imgs.find((tag) => tag.includes(`src="${video.thumb}"`));
+  assert.ok(img, `thumbnail ${video.thumb} renders`);
+  assert.match(img, /\balt=""/);
+  assert.match(img, /\baria-hidden="true"/);
+  assert.ok(!img.includes(video.title), "thumbnail alt must not repeat the title");
+  assert.match(img, /width="96"/);
+  assert.match(img, /height="54"/);
+  assert.match(img, /loading="lazy"/);
+  assert.match(img, /class="bento-video-thumb"/);
+
+  // Adjacent publisher attribution and reach metric stay visible.
+  const publisher = video.author || sourceLabel(video.source);
+  const sub = video.keyword ? `${publisher} / ${video.keyword}` : publisher;
+  assert.ok(html.includes(`<span class="bento-video-sub">${sub}</span>`), `publisher metadata: ${sub}`);
+  const reach = new Intl.NumberFormat(lang, {
+    notation: "compact",
+    maximumFractionDigits: 1,
+  }).format(video.views);
+  assert.ok(html.includes(`<span class="bento-video-reach">${reach}</span>`), `reach metric: ${reach}`);
+}
+
+test("top videos thumbnail is decorative and the link is named once in English", () => {
+  const html = renderTopVideos({ lang: "en" });
+  assert.match(html, /Top videos/);
+  assert.match(html, /View all \(2\)/);
+  assert.equal([...html.matchAll(/<img\b/g)].length, VIDEO_ITEMS.length);
+  for (const video of VIDEO_ITEMS) assertTopVideoCard(html, video, "en");
+});
+
+test("top videos thumbnail is decorative and the link is named once in Thai", () => {
+  const html = renderTopVideos({ lang: "th" });
+  assert.match(html, /วิดีโอเด่น/);
+  assert.match(html, /ดูทั้งหมด \(2\)/);
+  assert.equal([...html.matchAll(/<img\b/g)].length, VIDEO_ITEMS.length);
+  for (const video of VIDEO_ITEMS) assertTopVideoCard(html, video, "th");
+});
+
+test("top videos empty behavior is unchanged in Thai and English", () => {
+  assert.equal(renderTopVideos({ lang: "en", items: [] }), "");
+  assert.equal(renderTopVideos({ lang: "th", items: [] }), "");
+  const noThumb = [{ ...VIDEO_ITEMS[0], url: "https://example.com/not-a-video", asset: null }];
+  assert.equal(renderTopVideos({ lang: "en", items: noThumb }), "");
 });

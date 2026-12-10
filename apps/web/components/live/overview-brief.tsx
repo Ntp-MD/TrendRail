@@ -589,7 +589,8 @@ export function BentoTopVideos({ items, lang }: { items: Item[]; lang: Lang }) {
             {/* biome-ignore lint/performance/noImgElement: external YouTube thumbnails are not covered by next.config image domains */}
             <img
               src={thumb}
-              alt={item.title}
+              alt=""
+              aria-hidden="true"
               width={96}
               height={54}
               loading="lazy"
