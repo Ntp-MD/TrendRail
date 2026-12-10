@@ -17,6 +17,7 @@ import {
 import { OverviewControls, type ScopeRangeOption } from "@/components/live/overview-controls";
 import { OverviewPulseBar } from "@/components/live/overview-pulse-bar";
 import type { BentoCalendarDay, BentoNewsRow } from "@/components/live/overview-workbench";
+import { ThaiMarketPilot } from "@/components/live/thai-market-pilot";
 import {
   WeeklyForecastCard,
   WeeklyForecastCardFallback,
@@ -613,6 +614,10 @@ export default async function OverviewPage({
   );
   const showPilotActionable = Boolean(workspaceId && actionablePilotTargets.length > 0);
   const hasActionable = showGetStarted || showMarketCandidates || showPilotActionable;
+  // Dev-only iTopPlus pilot on Overview: canCollect already requires a writable
+  // deployment plus collect.run for this workspace, so this stays match-only.
+  const showThaiMarketPilot =
+    process.env.NODE_ENV === "development" && Boolean(workspaceId) && canCollect;
 
   const exportLinksSlot = (
     <>
@@ -666,40 +671,50 @@ export default async function OverviewPage({
     />
   );
 
-  const actionableSlot = hasActionable ? (
-    <div className="bento-actionable-banner">
-      {showGetStarted ? <GetStartedCard progress={startProgress} /> : null}
-      {showMarketCandidates && workspaceId ? (
-        <MarketCheck
-          key={`market-check:${workspaceId}`}
-          workspace={workspaceId}
-          profile={businessProfile}
-          latest={latestMarketBrief}
-          plannedQuestions={canCollect ? marketPlan.questions : []}
-          candidates={marketCandidates}
-          canRun={canCollect}
-          canDecide={canDecideMarket}
-          scopeChanged={marketScopeChanged}
-          targetComplete={Boolean(
-            competitorTarget(businessProfile, latestMarketBrief?.publicTopic),
-          )}
-          webEnabled={enabledMarketSources.has("gnews")}
-          th={lang === "th"}
-        />
-      ) : null}
-      {showPilotActionable && workspaceId ? (
-        <CompetitorUrlPilot
-          key={`competitor-url-pilot:${workspaceId}`}
-          workspaceId={workspaceId}
-          competitors={confirmedMarketCompetitors.map(({ id, name }) => ({ id, name }))}
-          targets={actionablePilotTargets}
-          canRun={canCollect}
-          scheduleAvailable={dailyCompetitorChecksAvailable()}
-          th={lang === "th"}
-        />
-      ) : null}
-    </div>
-  ) : undefined;
+  const actionableSlot =
+    hasActionable || showThaiMarketPilot ? (
+      <div className="bento-actionable-banner">
+        {showGetStarted ? <GetStartedCard progress={startProgress} /> : null}
+        {showMarketCandidates && workspaceId ? (
+          <MarketCheck
+            key={`market-check:${workspaceId}`}
+            workspace={workspaceId}
+            profile={businessProfile}
+            latest={latestMarketBrief}
+            plannedQuestions={canCollect ? marketPlan.questions : []}
+            candidates={marketCandidates}
+            canRun={canCollect}
+            canDecide={canDecideMarket}
+            scopeChanged={marketScopeChanged}
+            targetComplete={Boolean(
+              competitorTarget(businessProfile, latestMarketBrief?.publicTopic),
+            )}
+            webEnabled={enabledMarketSources.has("gnews")}
+            th={lang === "th"}
+          />
+        ) : null}
+        {showPilotActionable && workspaceId ? (
+          <CompetitorUrlPilot
+            key={`competitor-url-pilot:${workspaceId}`}
+            workspaceId={workspaceId}
+            competitors={confirmedMarketCompetitors.map(({ id, name }) => ({ id, name }))}
+            targets={actionablePilotTargets}
+            canRun={canCollect}
+            scheduleAvailable={dailyCompetitorChecksAvailable()}
+            th={lang === "th"}
+          />
+        ) : null}
+        {showThaiMarketPilot && workspaceId ? (
+          <ThaiMarketPilot
+            key={`thai-market-pilot:${workspaceId}`}
+            workspaceId={workspaceId}
+            th={lang === "th"}
+            canRun={canCollect}
+            variant="compact"
+          />
+        ) : null}
+      </div>
+    ) : undefined;
 
   const pulseBarSlot = (
     <OverviewPulseBar
