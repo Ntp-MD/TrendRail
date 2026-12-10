@@ -364,3 +364,118 @@ test("endpoint serves thai_market_pilot only in development behind existing gate
     else process.env.NODE_ENV = previousEnv;
   }
 });
+
+test("development loopback Host allows 127.0.0.1 when server URL is localhost, others stay forbidden", async () => {
+  const workspaceId = "00000000-0000-0000-0000-000000000001";
+  const checked = [];
+  const prohibited = () => assert.fail("loopback origin check must not reach storage");
+  const { POST } = load("app/api/overview/competitor-url/route.ts", {
+    "@/lib/analysis/competitor-url-source": {
+      normalizePilotUrl: (value) => new URL(value),
+      fetchPilotPage: prohibited,
+    },
+    "@/lib/data/competitor-url-pilot": {
+      checkCompetitorUrl: async (...args) => {
+        checked.push(args);
+        return { status: "ok" };
+      },
+      readCompetitorUrlResult: prohibited,
+      saveCompetitorUrlTarget: prohibited,
+      setCompetitorUrlDailyCheck: prohibited,
+    },
+    "@/lib/variant": { assertWritable() {}, dailyCompetitorChecksAvailable: () => false },
+    "@/lib/workspaces/scoped": {
+      activeWorkspaceId: async () => workspaceId,
+      requireActorId: async () => workspaceId,
+      requireWorkspacePermission: async (permission) => {
+        assert.equal(permission, "collect.run");
+      },
+    },
+  });
+
+  // Next may build the server URL with localhost while the browser uses
+  // 127.0.0.1; a null override value omits that header entirely.
+  const loopbackRequest = (overrides = {}) => {
+    const headers = {
+      origin: "http://127.0.0.1:3000",
+      host: "127.0.0.1:3000",
+      "sec-fetch-site": "same-origin",
+      "content-type": "application/json",
+      ...overrides,
+    };
+    for (const [name, value] of Object.entries(headers)) {
+      if (value === null) delete headers[name];
+    }
+    return new Request("http://localhost:3000/api/overview/competitor-url", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        kind: "check",
+        workspaceId,
+        targetId: workspaceId,
+        idempotencyKey: "fixture-request-01",
+      }),
+    });
+  };
+
+  const previousEnv = process.env.NODE_ENV;
+  try {
+    process.env.NODE_ENV = "development";
+    const allowed = await POST(loopbackRequest());
+    assert.equal(allowed.status, 200);
+    assert.deepEqual(checked, [[workspaceId, workspaceId, "fixture-request-01"]]);
+
+    // Foreign Origin/Host is not loopback, even with same-origin metadata.
+    assert.equal(
+      (
+        await POST(
+          loopbackRequest({ origin: "http://evil.example:3000", host: "evil.example:3000" }),
+        )
+      ).status,
+      403,
+    );
+    // Without Sec-Fetch-Site: same-origin the alternate match never applies.
+    assert.equal((await POST(loopbackRequest({ "sec-fetch-site": null }))).status, 403);
+    // Port must match the server URL port.
+    assert.equal(
+      (
+        await POST(
+          loopbackRequest({ origin: "http://127.0.0.1:9999", host: "127.0.0.1:9999" }),
+        )
+      ).status,
+      403,
+    );
+    // X-Forwarded-Host is never trusted in place of the actual Host.
+    assert.equal(
+      (
+        await POST(
+          loopbackRequest({ host: "evil.example:3000", "x-forwarded-host": "127.0.0.1:3000" }),
+        )
+      ).status,
+      403,
+    );
+    assert.equal(checked.length, 1);
+
+    process.env.NODE_ENV = "production";
+    // The alternate loopback match is development-only.
+    assert.equal((await POST(loopbackRequest())).status, 403);
+    assert.equal(checked.length, 1);
+    // The strict origin match still works in production without the metadata.
+    assert.equal(
+      (
+        await POST(
+          loopbackRequest({
+            origin: "http://localhost:3000",
+            host: "localhost:3000",
+            "sec-fetch-site": null,
+          }),
+        )
+      ).status,
+      200,
+    );
+    assert.equal(checked.length, 2);
+  } finally {
+    if (previousEnv === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = previousEnv;
+  }
+});

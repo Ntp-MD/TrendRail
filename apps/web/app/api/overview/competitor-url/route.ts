@@ -19,11 +19,45 @@ const uuid = /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i;
 const invalid = () => Response.json({ error: "invalid_request" }, { status: 400 });
 const forbidden = () => Response.json({ error: "forbidden" }, { status: 403 });
 
+// Development-only fallback for when Next builds the server request URL with
+// localhost but the browser arrived via 127.0.0.1 (or another loopback name).
+// Uses only the actual Host header — never X-Forwarded-Host — and requires a
+// same-origin fetch, loopback on both sides, and matching protocol/port.
+function isLoopbackHostname(hostname: string): boolean {
+  return (
+    hostname === "localhost" ||
+    hostname === "127.0.0.1" ||
+    hostname === "[::1]" ||
+    hostname === "::1"
+  );
+}
+
+function isDevelopmentLoopbackOrigin(request: Request, origin: string | null): boolean {
+  if (process.env.NODE_ENV !== "development" || !origin) return false;
+  if (request.headers.get("sec-fetch-site") !== "same-origin") return false;
+  const host = request.headers.get("host");
+  if (!host) return false;
+  try {
+    const requestUrl = new URL(request.url);
+    const hostUrl = new URL(`${requestUrl.protocol}//${host}`);
+    return (
+      isLoopbackHostname(requestUrl.hostname) &&
+      isLoopbackHostname(hostUrl.hostname) &&
+      hostUrl.protocol === requestUrl.protocol &&
+      hostUrl.port === requestUrl.port &&
+      hostUrl.host === host &&
+      origin === `${requestUrl.protocol}//${host}`
+    );
+  } catch {
+    return false;
+  }
+}
+
 export async function POST(request: Request): Promise<Response> {
   const origin = request.headers.get("origin");
+  const strictOrigin = Boolean(origin) && new URL(request.url).origin === origin;
   if (
-    !origin ||
-    new URL(request.url).origin !== origin ||
+    (!strictOrigin && !isDevelopmentLoopbackOrigin(request, origin)) ||
     !/^application\/json(?:\s*;|$)/i.test(request.headers.get("content-type") ?? "")
   )
     return forbidden();
