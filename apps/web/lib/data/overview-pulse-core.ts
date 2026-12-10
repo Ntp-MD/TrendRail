@@ -56,11 +56,37 @@ export type WorldPulseItem = {
   publishedAt: string;
 };
 
+/**
+ * Per-source health for one World Pulse check.
+ *
+ * - `state` describes only the latest check: "ok" (successful, nonempty),
+ *   "empty" (successful, zero items), or "failed" (timeout or collector
+ *   error, even when partial items came back with the error).
+ * - `checkedAt` is when that latest check finished, success or failure.
+ * - `lastSuccessfulAt` is the `checkedAt` of the most recent successful
+ *   check (including a successful empty one); null until the first success.
+ * - `lastKnownPublishedAt` is the newest publication timestamp seen in
+ *   successful check data; null until a successful check returns an item
+ *   with a valid publication time. It is never derived from scrape or
+ *   `created_at` times and never moves backwards.
+ */
+export type WorldPulseSourceHealth = {
+  state: "ok" | "empty" | "failed";
+  checkedAt: string;
+  lastSuccessfulAt: string | null;
+  lastKnownPublishedAt: string | null;
+  count: number;
+  errors: string[];
+};
+
 export type WorldPulseSnapshot = {
   fetchedAt: string;
   trends: WorldPulseItem[];
   wiki: WorldPulseItem[];
   errors: string[];
+  // Always populated by getWorldPulse; optional so older caller-side
+  // fallback literals keep satisfying this type.
+  sourceHealth?: Record<WorldPulseItem["source"], WorldPulseSourceHealth>;
 };
 
 /** UTC schedules matching apps/web/vercel.json crons (once-daily slots, Hobby-plan safe). */

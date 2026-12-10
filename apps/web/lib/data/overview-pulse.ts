@@ -1,13 +1,39 @@
 import "server-only";
 
-import { collectGoogleTrends, collectWikipedia } from "@/lib/collect/sources";
-import type { WorldPulseItem, WorldPulseSnapshot } from "@/lib/data/overview-pulse-core";
+import {
+  collectGoogleTrends,
+  collectWikipedia,
+  type CollectResult,
+} from "@/lib/collect/sources";
+import type {
+  WorldPulseItem,
+  WorldPulseSnapshot,
+  WorldPulseSourceHealth,
+} from "@/lib/data/overview-pulse-core";
 
 const WORLD_PULSE_TTL_MS = 15 * 60_000;
 const WORLD_PULSE_TIMEOUT_MS = 4_500;
 
 let cachedPulse: { expiresAt: number; snapshot: WorldPulseSnapshot } | null = null;
 let inflightPulse: Promise<WorldPulseSnapshot> | null = null;
+
+type PulseSource = WorldPulseItem["source"];
+
+type SourceHistory = {
+  lastSuccessfulAt: string | null;
+  lastKnownPublishedAt: string | null;
+};
+
+/**
+ * Bounded in-process history: one fixed entry per source, holding only the
+ * latest successful check time and latest known publication time. Entries
+ * survive failed and empty checks so a bad refresh never erases the last
+ * known-good timestamps. Process-local only; nothing is persisted.
+ */
+const sourceHistory: Record<PulseSource, SourceHistory> = {
+  google_trends: { lastSuccessfulAt: null, lastKnownPublishedAt: null },
+  wikipedia: { lastSuccessfulAt: null, lastKnownPublishedAt: null },
+};
 
 function withTimeout<T>(promise: Promise<T>, fallback: T, ms: number): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -27,19 +53,84 @@ function formatCompactCount(n: number): string {
   return String(n);
 }
 
+/**
+ * Run one collector under the shared timeout and convert any throw or
+ * rejection into a failed result for that source only, so one source can
+ * never erase the other's data. `checkedAt` is when this source's check
+ * settled (success, collector error, or timeout), independent of the other.
+ */
+async function runSource(
+  source: PulseSource,
+  collect: () => Promise<CollectResult>,
+): Promise<{ result: CollectResult; checkedAt: string }> {
+  try {
+    const result = await withTimeout(
+      collect(),
+      { items: [], errors: [`${source}: timeout`] },
+      WORLD_PULSE_TIMEOUT_MS,
+    );
+    return { result, checkedAt: new Date().toISOString() };
+  } catch (error) {
+    const detail = error instanceof Error ? error.message.trim() : String(error).trim();
+    return {
+      result: { items: [], errors: [`${source}: ${detail || "collector failed"}`] },
+      checkedAt: new Date().toISOString(),
+    };
+  }
+}
+
+/** Newest valid publication time in a result; scrape/`created_at` times never count. */
+function latestPublishedMs(items: CollectResult["items"]): number | null {
+  let best: number | null = null;
+  for (const item of items) {
+    const ms = Date.parse(item.published || "");
+    if (Number.isFinite(ms) && (best === null || ms > best)) best = ms;
+  }
+  return best;
+}
+
+/**
+ * Fold one finished check into the bounded history and build its health
+ * record. Only an error-free result advances `lastSuccessfulAt` (including
+ * a successful empty one) and `lastKnownPublishedAt`; a failed check keeps
+ * the historical timestamps untouched.
+ */
+function recordSourceCheck(
+  source: PulseSource,
+  result: CollectResult,
+  checkedAt: string,
+): WorldPulseSourceHealth {
+  const history = sourceHistory[source];
+  const failed = result.errors.length > 0;
+  if (!failed) {
+    history.lastSuccessfulAt = checkedAt;
+    const candidateMs = latestPublishedMs(result.items);
+    if (candidateMs !== null) {
+      const previousMs = history.lastKnownPublishedAt
+        ? Date.parse(history.lastKnownPublishedAt)
+        : null;
+      if (previousMs === null || !Number.isFinite(previousMs) || candidateMs > previousMs) {
+        history.lastKnownPublishedAt = new Date(candidateMs).toISOString();
+      }
+    }
+  }
+  return {
+    state: failed ? "failed" : result.items.length > 0 ? "ok" : "empty",
+    checkedAt,
+    lastSuccessfulAt: history.lastSuccessfulAt,
+    lastKnownPublishedAt: history.lastKnownPublishedAt,
+    count: result.items.length,
+    errors: [...result.errors],
+  };
+}
+
 async function fetchWorldPulseFresh(): Promise<WorldPulseSnapshot> {
-  const [trendsResult, wikiResult] = await Promise.all([
-    withTimeout(
-      collectGoogleTrends("*"),
-      { items: [], errors: ["google_trends: timeout"] },
-      WORLD_PULSE_TIMEOUT_MS,
-    ),
-    withTimeout(
-      collectWikipedia("*"),
-      { items: [], errors: ["wikipedia: timeout"] },
-      WORLD_PULSE_TIMEOUT_MS,
-    ),
+  const [trendsCheck, wikiCheck] = await Promise.all([
+    runSource("google_trends", () => collectGoogleTrends("*")),
+    runSource("wikipedia", () => collectWikipedia("*")),
   ]);
+  const trendsResult = trendsCheck.result;
+  const wikiResult = wikiCheck.result;
 
   const trends: WorldPulseItem[] = trendsResult.items.slice(0, 8).map((item, idx) => {
     const traffic = item.body.replace(/^Approx\.\s*traffic:\s*/i, "").trim();
@@ -67,6 +158,12 @@ async function fetchWorldPulseFresh(): Promise<WorldPulseSnapshot> {
     trends,
     wiki,
     errors: [...trendsResult.errors, ...wikiResult.errors],
+    // Recorded in source order (trends, then wiki) regardless of which
+    // source finished first.
+    sourceHealth: {
+      google_trends: recordSourceCheck("google_trends", trendsResult, trendsCheck.checkedAt),
+      wikipedia: recordSourceCheck("wikipedia", wikiResult, wikiCheck.checkedAt),
+    },
   };
 }
 

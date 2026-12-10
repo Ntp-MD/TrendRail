@@ -595,3 +595,361 @@ test("pulse-collect GET returns 503 with zero collector calls when the workspace
   assert.deepEqual(collectorCalls, []);
   assert.deepEqual(mergeCalls, []);
 });
+
+// --- getWorldPulse per-source health (offline, synthetic data only) ---
+// Each harness loads a fresh overview-pulse module (fresh cache/history)
+// with sequence-controlled collectors, so no network is ever touched.
+
+function pulseItem(over = {}) {
+  return {
+    title: "synthetic",
+    url: "https://example.test/item",
+    body: "synthetic body",
+    source: "synthetic",
+    keyword: "*",
+    author: "",
+    channel_url: "",
+    score: 0,
+    views: null,
+    metric: "none",
+    created: "",
+    published: "",
+    created_at: "2026-12-07T12:00:00.000Z",
+    asset: null,
+    ...over,
+  };
+}
+
+function loadWorldPulseHarness({ trendsImpl, wikiImpl }) {
+  const calls = [];
+  const pulse = loadTsModule("lib/data/overview-pulse.ts", {
+    "server-only": {},
+    "@/lib/collect/sources": {
+      collectGoogleTrends: async (query) => {
+        calls.push(["google_trends", query]);
+        return trendsImpl(query);
+      },
+      collectWikipedia: async (query) => {
+        calls.push(["wikipedia", query]);
+        return wikiImpl(query);
+      },
+    },
+  });
+  return { getWorldPulse: pulse.getWorldPulse, calls };
+}
+
+function assertIso(value, label) {
+  assert.equal(typeof value, "string", `${label} must be an ISO string`);
+  assert.ok(Number.isFinite(Date.parse(value)), `${label} must parse: ${value}`);
+}
+
+test("getWorldPulse keeps the healthy source when the other collector rejects", async () => {
+  const { getWorldPulse, calls } = loadWorldPulseHarness({
+    trendsImpl: async () => {
+      throw new Error("synthetic gt down");
+    },
+    wikiImpl: async () => ({
+      items: [
+        pulseItem({
+          title: "wiki-a",
+          views: 123_456,
+          published: "2026-12-05T00:00:00.000Z",
+          created_at: "2026-12-07T12:00:00.000Z",
+        }),
+        pulseItem({
+          title: "wiki-b",
+          views: 500,
+          published: "2026-12-04T00:00:00.000Z",
+          created_at: "2026-12-07T12:00:00.000Z",
+        }),
+      ],
+      errors: [],
+    }),
+  });
+
+  const snapshot = await getWorldPulse(true);
+
+  assert.deepEqual(calls, [
+    ["google_trends", "*"],
+    ["wikipedia", "*"],
+  ]);
+  assertIso(snapshot.fetchedAt, "fetchedAt");
+  assert.deepEqual(snapshot.trends, []);
+  assert.deepEqual(
+    snapshot.wiki.map((item) => item.title),
+    ["wiki-a", "wiki-b"],
+  );
+  assert.deepEqual(snapshot.errors, ["google_trends: synthetic gt down"]);
+  assert.deepEqual(Object.keys(snapshot.sourceHealth), ["google_trends", "wikipedia"]);
+
+  const gt = snapshot.sourceHealth.google_trends;
+  assert.equal(gt.state, "failed");
+  assertIso(gt.checkedAt, "gt checkedAt");
+  assert.equal(gt.lastSuccessfulAt, null);
+  assert.equal(gt.lastKnownPublishedAt, null);
+  assert.equal(gt.count, 0);
+  assert.deepEqual(gt.errors, ["google_trends: synthetic gt down"]);
+
+  const wiki = snapshot.sourceHealth.wikipedia;
+  assert.equal(wiki.state, "ok");
+  assertIso(wiki.checkedAt, "wiki checkedAt");
+  assert.equal(wiki.lastSuccessfulAt, wiki.checkedAt);
+  // Latest real publication wins; the later scrape (created_at) time must not.
+  assert.equal(wiki.lastKnownPublishedAt, "2026-12-05T00:00:00.000Z");
+  assert.equal(wiki.count, 2);
+  assert.deepEqual(wiki.errors, []);
+});
+
+test("getWorldPulse keeps trends when Wikipedia rejects with a non-Error value", async () => {
+  const { getWorldPulse } = loadWorldPulseHarness({
+    trendsImpl: async () => ({
+      items: [
+        pulseItem({
+          title: "trend-a",
+          body: "Approx. traffic: 5K",
+          published: "2026-12-06T09:00:00.000Z",
+        }),
+      ],
+      errors: [],
+    }),
+    wikiImpl: async () => {
+      // eslint-disable-next-line no-throw-literal -- synthetic non-Error rejection
+      throw "synthetic wiki down";
+    },
+  });
+
+  const snapshot = await getWorldPulse(true);
+
+  assert.deepEqual(
+    snapshot.trends.map((item) => item.title),
+    ["trend-a"],
+  );
+  assert.deepEqual(snapshot.wiki, []);
+  assert.deepEqual(snapshot.errors, ["wikipedia: synthetic wiki down"]);
+  assert.equal(snapshot.sourceHealth.google_trends.state, "ok");
+  assert.equal(snapshot.sourceHealth.google_trends.lastKnownPublishedAt, "2026-12-06T09:00:00.000Z");
+  const wiki = snapshot.sourceHealth.wikipedia;
+  assert.equal(wiki.state, "failed");
+  assert.equal(wiki.lastSuccessfulAt, null);
+  assert.equal(wiki.lastKnownPublishedAt, null);
+});
+
+test("getWorldPulse reports a healthy empty check for both sources", async () => {
+  const { getWorldPulse } = loadWorldPulseHarness({
+    trendsImpl: async () => ({ items: [], errors: [] }),
+    wikiImpl: async () => ({ items: [], errors: [] }),
+  });
+
+  const snapshot = await getWorldPulse(true);
+
+  assert.deepEqual(snapshot.trends, []);
+  assert.deepEqual(snapshot.wiki, []);
+  assert.deepEqual(snapshot.errors, []);
+  for (const source of ["google_trends", "wikipedia"]) {
+    const health = snapshot.sourceHealth[source];
+    assert.equal(health.state, "empty", `${source} state`);
+    assertIso(health.checkedAt, `${source} checkedAt`);
+    // A successful empty check is still a successful check.
+    assert.equal(health.lastSuccessfulAt, health.checkedAt);
+    assert.equal(health.lastKnownPublishedAt, null);
+    assert.equal(health.count, 0);
+    assert.deepEqual(health.errors, []);
+  }
+});
+
+test("getWorldPulse marks a timed-out source failed without touching the other", async () => {
+  const { getWorldPulse } = loadWorldPulseHarness({
+    trendsImpl: () => new Promise(() => {}),
+    wikiImpl: async () => ({
+      items: [pulseItem({ title: "wiki-a", published: "2026-12-05T00:00:00.000Z" })],
+      errors: [],
+    }),
+  });
+
+  // Shorten the module's real 4.5s timeout for this synthetic hang only.
+  const realSetTimeout = globalThis.setTimeout;
+  globalThis.setTimeout = (fn, ms, ...args) => realSetTimeout(fn, Math.min(ms ?? 0, 10), ...args);
+  let snapshot;
+  try {
+    snapshot = await getWorldPulse(true);
+  } finally {
+    globalThis.setTimeout = realSetTimeout;
+  }
+
+  assert.deepEqual(
+    snapshot.wiki.map((item) => item.title),
+    ["wiki-a"],
+  );
+  assert.deepEqual(snapshot.errors, ["google_trends: timeout"]);
+  const gt = snapshot.sourceHealth.google_trends;
+  assert.equal(gt.state, "failed");
+  assert.deepEqual(gt.errors, ["google_trends: timeout"]);
+  assert.equal(gt.lastSuccessfulAt, null);
+  assert.equal(gt.lastKnownPublishedAt, null);
+  assert.equal(snapshot.sourceHealth.wikipedia.state, "ok");
+});
+
+test("getWorldPulse preserves historical timestamps across failure, empty, and older repeat data", async () => {
+  let trendsStep;
+  let wikiStep;
+  const pause = () => new Promise((resolve) => setTimeout(resolve, 15));
+  const { getWorldPulse } = loadWorldPulseHarness({
+    trendsImpl: async () => trendsStep(),
+    wikiImpl: async () => wikiStep(),
+  });
+
+  // Call 1: both succeed. created_at (scrape) is later than published and
+  // must never be treated as the publication time.
+  trendsStep = async () => ({
+    items: [
+      pulseItem({
+        title: "trend-nov",
+        published: "2026-11-20T08:00:00Z",
+        created_at: "2026-12-07T12:00:00.000Z",
+      }),
+    ],
+    errors: [],
+  });
+  wikiStep = async () => ({
+    items: [
+      pulseItem({
+        title: "wiki-dec5",
+        published: "2026-12-05T00:00:00.000Z",
+        created_at: "2026-12-07T12:00:00.000Z",
+      }),
+    ],
+    errors: [],
+  });
+  const first = await getWorldPulse(true);
+  assert.equal(first.sourceHealth.google_trends.state, "ok");
+  assert.equal(first.sourceHealth.google_trends.lastKnownPublishedAt, "2026-11-20T08:00:00.000Z");
+  assert.equal(first.sourceHealth.google_trends.lastSuccessfulAt, first.sourceHealth.google_trends.checkedAt);
+  assert.equal(first.sourceHealth.wikipedia.state, "ok");
+  assert.equal(first.sourceHealth.wikipedia.lastKnownPublishedAt, "2026-12-05T00:00:00.000Z");
+  const firstGtSuccess = first.sourceHealth.google_trends.lastSuccessfulAt;
+  const firstWikiSuccess = first.sourceHealth.wikipedia.lastSuccessfulAt;
+
+  await pause();
+
+  // Call 2: trends fails but returns a partial item (row preserved, health
+  // failed, historical timestamps frozen); wiki succeeds empty (successful
+  // check advances, publication history kept).
+  trendsStep = async () => ({
+    items: [
+      pulseItem({
+        title: "trend-partial",
+        published: "2026-12-06T00:00:00.000Z",
+        created_at: "2026-12-07T13:00:00.000Z",
+      }),
+    ],
+    errors: ["google_trends: synthetic partial failure"],
+  });
+  wikiStep = async () => ({ items: [], errors: [] });
+  const second = await getWorldPulse(true);
+
+  assert.deepEqual(
+    second.trends.map((item) => item.title),
+    ["trend-partial"],
+    "partial items returned with collector errors stay visible",
+  );
+  assert.deepEqual(second.errors, ["google_trends: synthetic partial failure"]);
+  const gtFailed = second.sourceHealth.google_trends;
+  assert.equal(gtFailed.state, "failed");
+  assert.ok(Date.parse(gtFailed.checkedAt) > Date.parse(first.sourceHealth.google_trends.checkedAt));
+  assert.equal(gtFailed.lastSuccessfulAt, firstGtSuccess, "failure must not move lastSuccessfulAt");
+  assert.equal(
+    gtFailed.lastKnownPublishedAt,
+    "2026-11-20T08:00:00.000Z",
+    "failed check must not falsely advance publication time",
+  );
+  assert.equal(gtFailed.count, 1);
+  const wikiEmpty = second.sourceHealth.wikipedia;
+  assert.equal(wikiEmpty.state, "empty");
+  assert.equal(wikiEmpty.lastSuccessfulAt, wikiEmpty.checkedAt, "empty success advances lastSuccessfulAt");
+  assert.ok(Date.parse(wikiEmpty.lastSuccessfulAt) > Date.parse(firstWikiSuccess));
+  assert.equal(wikiEmpty.lastKnownPublishedAt, "2026-12-05T00:00:00.000Z", "empty keeps publication history");
+  const secondWikiSuccess = wikiEmpty.lastSuccessfulAt;
+
+  await pause();
+
+  // Call 3: trends succeeds with older repeat data plus a fresh scrape time;
+  // wiki fails outright. Neither may move publication time forward to the
+  // scrape time, and wiki history stays frozen at call 2.
+  trendsStep = async () => ({
+    items: [
+      pulseItem({
+        title: "trend-nov-repeat",
+        published: "2026-11-19T08:00:00.000Z",
+        created_at: "2026-12-07T14:00:00.000Z",
+      }),
+    ],
+    errors: [],
+  });
+  wikiStep = async () => ({ items: [], errors: ["wikipedia: synthetic down"] });
+  const third = await getWorldPulse(true);
+
+  const gtRepeat = third.sourceHealth.google_trends;
+  assert.equal(gtRepeat.state, "ok");
+  assert.equal(gtRepeat.lastSuccessfulAt, gtRepeat.checkedAt);
+  assert.ok(Date.parse(gtRepeat.lastSuccessfulAt) > Date.parse(firstGtSuccess));
+  assert.equal(
+    gtRepeat.lastKnownPublishedAt,
+    "2026-11-20T08:00:00.000Z",
+    "older repeat data and scrape time must not advance publication time",
+  );
+  const wikiFailed = third.sourceHealth.wikipedia;
+  assert.equal(wikiFailed.state, "failed");
+  assert.equal(wikiFailed.lastSuccessfulAt, secondWikiSuccess);
+  assert.equal(wikiFailed.lastKnownPublishedAt, "2026-12-05T00:00:00.000Z");
+  assert.deepEqual(third.errors, ["wikipedia: synthetic down"]);
+});
+
+test("getWorldPulse keeps the 8-row limits, cache, force-refresh, and single-flight behavior", async () => {
+  const trendItems = Array.from({ length: 10 }, (_, idx) =>
+    pulseItem({ title: `trend-${idx}`, published: "2026-12-01T00:00:00.000Z" }),
+  );
+  const { getWorldPulse, calls } = loadWorldPulseHarness({
+    trendsImpl: async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      return { items: trendItems, errors: [] };
+    },
+    wikiImpl: async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      return {
+        items: [pulseItem({ title: "wiki-a", published: "2026-12-01T00:00:00.000Z" })],
+        errors: [],
+      };
+    },
+  });
+
+  // Concurrent callers share one in-flight fetch.
+  const [a, b] = await Promise.all([getWorldPulse(), getWorldPulse()]);
+  assert.equal(a, b);
+  assert.deepEqual(a.trends.map((item) => item.title), [
+    "trend-0",
+    "trend-1",
+    "trend-2",
+    "trend-3",
+    "trend-4",
+    "trend-5",
+    "trend-6",
+    "trend-7",
+  ]);
+  assert.equal(a.sourceHealth.google_trends.state, "ok");
+  assert.equal(a.sourceHealth.google_trends.count, 10);
+  assert.equal(calls.length, 2);
+
+  // Cached snapshot is served without new collector calls.
+  const cached = await getWorldPulse();
+  assert.equal(cached, a);
+  assert.equal(calls.length, 2);
+
+  // Force refresh bypasses the cache and re-checks both sources.
+  const refreshed = await getWorldPulse(true);
+  assert.notEqual(refreshed, a);
+  assert.equal(calls.length, 4);
+  assert.deepEqual(calls.slice(2), [
+    ["google_trends", "*"],
+    ["wikipedia", "*"],
+  ]);
+});
