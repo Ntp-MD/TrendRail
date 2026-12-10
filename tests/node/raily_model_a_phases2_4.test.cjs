@@ -4390,3 +4390,109 @@ test("World Pulse reports per-source failure, partial items, empty success, and 
     assert.doesNotMatch(unavailableItems, failedRe);
   }
 });
+
+test("Public evidence receipt shows TH/EN status, links only valid screened HTTPS Wn sources, and hides absent/unknown states", () => {
+  const React = require("react");
+  const { renderToStaticMarkup } = require("react-dom/server");
+  const { citationHasPublicEvidenceReceipt, PublicEvidenceBadge, PublicEvidenceReceipt } = loadTsx(
+    path.join(WEB, "components/rail/public-evidence-receipt.tsx"),
+  );
+  // Wn ids are 1-based positions in the same message's screened source list.
+  const sources = [
+    { title: "Alpha News", url: "https://alpha.example/story", domain: "alpha.example", checkedAt: "2026-12-03" },
+    { title: "Beta Report", url: "http://beta.example/story", domain: "beta.example", checkedAt: "2026-12-03" },
+    { title: "Gamma Wire", url: "https://gamma.example/story", domain: "gamma.example", checkedAt: "2026-12-03" },
+    { title: "", url: "https://delta.example/story", domain: "delta.example", checkedAt: "2026-12-03" },
+    { title: "Alpha duplicate syndication", url: "https://alpha.example/story", domain: "alpha.example", checkedAt: "2026-12-03" },
+    { title: "Script link", url: "javascript:alert(1)", domain: "", checkedAt: "2026-12-03" },
+  ];
+  const renderReceipt = (citation, lang) =>
+    renderToStaticMarkup(React.createElement(PublicEvidenceReceipt, { citation, sources, lang }));
+  const renderBadge = (citations, lang) =>
+    renderToStaticMarkup(React.createElement(PublicEvidenceBadge, { citations, lang }));
+
+  for (const lang of ["th", "en"]) {
+    const th = lang === "th";
+    const oneGroup = {
+      claim: "ราคาปรับขึ้น",
+      evidenceIds: ["W1", "W3", "W1", "W5", "W2", "W4", "W6", "W9", "W0", "w1", "E1"],
+      publicEvidence: "one_group",
+    };
+    const html = renderReceipt(oneGroup, lang);
+    assert.match(
+      html,
+      th
+        ? /อ้างแหล่งสาธารณะกลุ่มเดียว — ยังไม่ยืนยันความเป็นอิสระ/
+        : /Cites one public source group — independence not confirmed/,
+    );
+    assert.match(html, /data-public-evidence="one_group"/);
+    assert.match(
+      html,
+      /<a href="https:\/\/alpha\.example\/story" target="_blank" rel="noreferrer noopener">Alpha News<\/a>/,
+    );
+    assert.match(
+      html,
+      /<a href="https:\/\/gamma\.example\/story" target="_blank" rel="noreferrer noopener">Gamma Wire<\/a>/,
+    );
+    // Invalid, missing, and duplicate Wn links are omitted, never relabelled.
+    assert.equal(html.match(/href="https:\/\/alpha\.example\/story"/g)?.length, 1);
+    assert.doesNotMatch(html, /Beta Report|beta\.example/);
+    assert.doesNotMatch(html, /Alpha duplicate syndication/);
+    assert.doesNotMatch(html, /delta\.example|Script link|javascript:/);
+    // Named source links replace the raw Wn ids for known-receipt claims.
+    assert.doesNotMatch(html, /\bW\d+\b/);
+    assert.equal(citationHasPublicEvidenceReceipt(oneGroup), true);
+
+    const unverified = { claim: "อีกรายการ", evidenceIds: ["W3"], publicEvidence: "independence_unverified" };
+    const unverifiedHtml = renderReceipt(unverified, lang);
+    assert.match(
+      unverifiedHtml,
+      th
+        ? /อ้างแหล่งสาธารณะ — ยังไม่ยืนยันความเป็นอิสระของแหล่งข้อมูล/
+        : /Cites public sources — independence not confirmed/,
+    );
+    assert.match(unverifiedHtml, /data-public-evidence="independence_unverified"/);
+    assert.match(unverifiedHtml, />Gamma Wire<\/a>/);
+    assert.doesNotMatch(unverifiedHtml, /\bW\d+\b/);
+    assert.equal(citationHasPublicEvidenceReceipt(unverified), true);
+
+    const badge = renderBadge([oneGroup], lang);
+    assert.match(badge, /class="rail-badge rail-badge-abstained"/);
+    assert.match(
+      badge,
+      th
+        ? /อ้างแหล่งสาธารณะ — ยังไม่ยืนยันความเป็นอิสระ/
+        : /Public sources cited — independence not confirmed/,
+    );
+  }
+
+  // Absent or unknown states render nothing — no receipt, no badge — even
+  // when a Wn id would resolve to a valid source.
+  const absent = { claim: " legacy ", evidenceIds: ["W1"] };
+  const unknown = { claim: " future state ", evidenceIds: ["W1"], publicEvidence: "corroborated" };
+  for (const lang of ["th", "en"]) {
+    assert.equal(renderReceipt(absent, lang), "");
+    assert.equal(renderReceipt(unknown, lang), "");
+    assert.equal(renderBadge([absent], lang), "");
+    assert.equal(renderBadge([unknown], lang), "");
+    assert.equal(renderBadge(undefined, lang), "");
+  }
+  // Private/legacy (absent) and unknown states keep the raw evidence-id line.
+  assert.equal(citationHasPublicEvidenceReceipt(absent), false);
+  assert.equal(citationHasPublicEvidenceReceipt(unknown), false);
+
+  // One evidence badge per answer: a known receipt replaces the verified
+  // badge; answers without a receipt keep verified/abstained. Known-receipt
+  // claims drop the redundant raw Wn line in favour of named source links.
+  const chatSrc = fs.readFileSync(path.join(WEB, "components/rail/rail-chat.tsx"), "utf8");
+  assert.match(
+    chatSrc,
+    /hasPublicEvidenceReceipt\(message\.citations\)[\s\S]{0,160}<PublicEvidenceBadge citations=\{message\.citations\} lang=\{lang\} \/>[\s\S]{0,160}message\.verification \? \(/,
+  );
+  assert.equal(chatSrc.match(/<PublicEvidenceBadge/g)?.length, 1);
+  assert.match(
+    chatSrc,
+    /!citationHasPublicEvidenceReceipt\(citation\) \? \(\s*<span className="rail-source-meta">/,
+  );
+  assert.match(chatSrc, /<PublicEvidenceReceipt/);
+});

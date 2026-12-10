@@ -6,6 +6,12 @@ import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } fro
 
 import { useLang, useT } from "@/components/i18n/language-provider";
 import {
+  citationHasPublicEvidenceReceipt,
+  hasPublicEvidenceReceipt,
+  PublicEvidenceBadge,
+  PublicEvidenceReceipt,
+} from "@/components/rail/public-evidence-receipt";
+import {
   buildClientPageContext,
   conversationStorageKey,
   parseSseChunk,
@@ -1587,7 +1593,9 @@ export function RailChat({ variant }: { variant: "prod" | "live" }) {
               ) : (
                 <div className="rail-answer">
                   {message.cacheHit ? <span className="rail-badge">{t("ตอบทันที")}</span> : null}
-                  {message.verification ? (
+                  {hasPublicEvidenceReceipt(message.citations) ? (
+                    <PublicEvidenceBadge citations={message.citations} lang={lang} />
+                  ) : message.verification ? (
                     <span
                       className={`rail-badge ${message.verification === "verified" ? "rail-badge-verified" : "rail-badge-abstained"}`}
                     >
@@ -1731,9 +1739,16 @@ export function RailChat({ variant }: { variant: "prod" | "live" }) {
                         {message.citations.map((citation) => (
                           <li key={`${citation.claim}-${citation.evidenceIds.join(",")}`}>
                             <p>{citation.claim}</p>
-                            <span className="rail-source-meta">
-                              {citation.evidenceIds.join(", ")}
-                            </span>
+                            {!citationHasPublicEvidenceReceipt(citation) ? (
+                              <span className="rail-source-meta">
+                                {citation.evidenceIds.join(", ")}
+                              </span>
+                            ) : null}
+                            <PublicEvidenceReceipt
+                              citation={citation}
+                              sources={message.sources}
+                              lang={lang}
+                            />
                           </li>
                         ))}
                       </ol>
