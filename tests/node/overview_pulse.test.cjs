@@ -397,3 +397,201 @@ test("pulse-collect cron route is registered once-daily in vercel.json, proxy al
   assert.match(cronRoute, /timingSafeEqual/);
   assert.match(cronRoute, /appVariant\(\) !== "prod"/);
 });
+
+// --- pulse-collect GET handler (offline, synthetic data only) ---
+// Real lead contracts (activity window) + mocked Supabase/collectors/merge,
+// loaded through the same loadTsModule pattern as the modules above. The
+// workspace chain stub knows one soft-delete column, deleted_at: any other
+// column errors like the real read, which the route surfaces as 503.
+const aiContractsForPulse = loadTsModule("lib/ai/contracts.ts");
+const leadContractsForPulse = loadTsModule("lib/lead/contracts.ts", {
+  "@/lib/ai/contracts": aiContractsForPulse,
+});
+
+// Purpose-built chains for the route's exact reads. The workspace chain
+// knows one soft-delete column (deleted_at) and rejects any other column
+// in `.is(...)`; rows are the synthetic fixtures, already in read order.
+function workspaceChain(workspaces, workspaceReadError) {
+  let rows = workspaces;
+  let unsupported = null;
+  const chain = {
+    select() {
+      return chain;
+    },
+    is(column, value) {
+      if (column !== "deleted_at") {
+        unsupported = { code: "42703", message: `column workspaces.${column} does not exist` };
+      } else {
+        rows = rows.filter((row) => (row.deleted_at ?? null) === value);
+      }
+      return chain;
+    },
+    order() {
+      return chain;
+    },
+    limit() {
+      return chain;
+    },
+    then(onFulfilled, onRejected) {
+      const result = unsupported
+        ? { data: null, error: unsupported }
+        : workspaceReadError
+          ? { data: null, error: { code: "XX000", message: "synthetic workspace read failure" } }
+          : { data: rows, error: null };
+      return Promise.resolve(result).then(onFulfilled, onRejected);
+    },
+  };
+  return chain;
+}
+
+function profilesChain(profiles) {
+  let workspaceId;
+  let limitValue;
+  const chain = {
+    select() {
+      return chain;
+    },
+    eq(column, value) {
+      if (column === "workspace_id") workspaceId = value;
+      return chain;
+    },
+    limit(value) {
+      limitValue = value;
+      return chain;
+    },
+    then(onFulfilled, onRejected) {
+      const rows = profiles.filter((p) => p.workspace_id === workspaceId).slice(0, limitValue);
+      return Promise.resolve({ data: rows, error: null }).then(onFulfilled, onRejected);
+    },
+  };
+  return chain;
+}
+
+function loadPulseCollectHarness({ workspaces = [], profiles = [], workspaceReadError = false } = {}) {
+  const collectorCalls = [];
+  const mergeCalls = [];
+  const fakeDb = {
+    from(table) {
+      if (table === "workspaces") return workspaceChain(workspaces, workspaceReadError);
+      if (table === "profiles") return profilesChain(profiles);
+      throw new Error(`unexpected table ${table}`);
+    },
+  };
+  const route = loadTsModule("app/api/cron/pulse-collect/route.ts", {
+    "@/lib/collect/merge": {
+      mergeItems: async (items, keyword, workspaceId, ownerId) => {
+        mergeCalls.push({ items: [...items], keyword, workspaceId, ownerId });
+        return { added: items.length, duplicates: 0, errors: [] };
+      },
+    },
+    "@/lib/collect/sources": {
+      collectGoogleTrends: async (query) => {
+        collectorCalls.push(["google_trends", query]);
+        return {
+          items: [{ title: "trend-1", source: "google_trends", url: "https://example.test/trends/1" }],
+          errors: [],
+        };
+      },
+      collectWikipedia: async (query) => {
+        collectorCalls.push(["wikipedia", query]);
+        return {
+          items: [{ title: "wiki-1", source: "wikipedia", url: "https://example.test/wiki/1" }],
+          errors: [],
+        };
+      },
+      collectGnews: async (keyword, days) => {
+        collectorCalls.push(["gnews", keyword, days]);
+        return {
+          items: [
+            { title: `news-${keyword}`, source: "gnews", url: `https://example.test/news/${keyword}` },
+          ],
+          errors: [],
+        };
+      },
+    },
+    "@/lib/lead/contracts": leadContractsForPulse,
+    "@/lib/supabase/server": { supabaseAdmin: () => fakeDb },
+    "@/lib/variant": { appVariant: () => "prod" },
+  });
+  return { route, collectorCalls, mergeCalls };
+}
+
+async function withPulseCronEnv(run) {
+  const prevSecret = process.env.CRON_SECRET;
+  const prevOwner = process.env.SUPABASE_USER_ID;
+  process.env.CRON_SECRET = "synthetic-cron-secret";
+  process.env.SUPABASE_USER_ID = "synthetic-owner";
+  try {
+    return await run();
+  } finally {
+    if (prevSecret === undefined) delete process.env.CRON_SECRET;
+    else process.env.CRON_SECRET = prevSecret;
+    if (prevOwner === undefined) delete process.env.SUPABASE_USER_ID;
+    else process.env.SUPABASE_USER_ID = prevOwner;
+  }
+}
+
+function pulseCronRequest() {
+  return new Request("http://localhost/api/cron/pulse-collect", {
+    headers: { Authorization: "Bearer synthetic-cron-secret" },
+  });
+}
+
+test("pulse-collect GET only reaches mergeItems for the live, recent workspace and reports its saved items", async () => {
+  const DAY_MS = 86_400_000;
+  const nowMs = Date.now();
+  const iso = (ms) => new Date(ms).toISOString();
+  const liveRecentId = "ws-live-recent";
+  const { route, collectorCalls, mergeCalls } = loadPulseCollectHarness({
+    workspaces: [
+      // Soft-deleted (deleted_at set) even though it is the most recently active.
+      { id: "ws-deleted-recent", last_active_at: iso(nowMs - 3_600_000), deleted_at: iso(nowMs - 1_800_000) },
+      // The only live + recent workspace: inside the real 14-day cron window.
+      { id: liveRecentId, last_active_at: iso(nowMs - DAY_MS), deleted_at: null },
+      // Live but stale: outside the activity window, so the route filters it out.
+      { id: "ws-live-stale", last_active_at: iso(nowMs - 30 * DAY_MS), deleted_at: null },
+    ],
+    profiles: [{ workspace_id: liveRecentId, keywords: ["coffee"] }],
+  });
+
+  const response = await withPulseCronEnv(() => route.GET(pulseCronRequest()));
+
+  assert.equal(response.status, 200);
+  // 2 public items (1 trend + 1 wiki) + 1 gnews item for "coffee", all for the live workspace.
+  assert.deepEqual(await response.json(), { ok: true, workspaces: 1, added: 3, errorCount: 0 });
+  assert.deepEqual(collectorCalls, [
+    ["google_trends", "*"],
+    ["wikipedia", "*"],
+    ["gnews", "coffee", 3],
+  ]);
+  assert.equal(mergeCalls.length, 2);
+  assert.ok(
+    mergeCalls.every((call) => call.workspaceId === liveRecentId && call.ownerId === "synthetic-owner"),
+    "only the live, recent workspace may reach mergeItems",
+  );
+  assert.equal(mergeCalls[0].keyword, "*");
+  assert.deepEqual(
+    mergeCalls[0].items.map((item) => item.title),
+    ["trend-1", "wiki-1"],
+  );
+  assert.equal(mergeCalls[1].keyword, "coffee");
+  assert.deepEqual(
+    mergeCalls[1].items.map((item) => item.title),
+    ["news-coffee"],
+  );
+});
+
+test("pulse-collect GET returns 503 with zero collector calls when the workspace read fails", async () => {
+  const { route, collectorCalls, mergeCalls } = loadPulseCollectHarness({
+    workspaces: [{ id: "ws-live-recent", last_active_at: new Date().toISOString(), deleted_at: null }],
+    profiles: [{ workspace_id: "ws-live-recent", keywords: ["coffee"] }],
+    workspaceReadError: true,
+  });
+
+  const response = await withPulseCronEnv(() => route.GET(pulseCronRequest()));
+
+  assert.equal(response.status, 503);
+  assert.deepEqual(await response.json(), { error: "workspaces_unavailable" });
+  assert.deepEqual(collectorCalls, []);
+  assert.deepEqual(mergeCalls, []);
+});

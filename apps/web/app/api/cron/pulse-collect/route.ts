@@ -39,7 +39,7 @@ export async function GET(request: Request): Promise<Response> {
   const { data: workspaces, error: wsError } = await db
     .from("workspaces")
     .select("id,last_active_at")
-    .is("archived_at", null)
+    .is("deleted_at", null)
     .order("last_active_at", { ascending: false, nullsFirst: false })
     .limit(4);
   if (wsError) {
