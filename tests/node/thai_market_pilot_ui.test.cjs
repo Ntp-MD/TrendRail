@@ -1,6 +1,7 @@
 // Thai market pilot UI: tests at the useful boundaries only — response
-// parsing, storage, panel rendering (comparison states), and container
-// gating. Mock data throughout; no network, DOM clicks, or DB writes.
+// parsing, storage, panel rendering (comparison states, compact summary,
+// restored snapshot), and container gating. Fetch is stubbed throughout;
+// no real network, DOM clicks, or DB writes.
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const Module = require("node:module");
@@ -47,7 +48,7 @@ const mocks = {
   "@/components/ui/badge": { Badge: ({ children, variant, ...rest }) => React.createElement("span", rest, children) },
 };
 
-const { ThaiMarketPilot, ThaiMarketPilotPanel, parseThaiMarketPilotResult, loadVerifiedFacts, saveVerifiedFacts } =
+const { ThaiMarketPilot, ThaiMarketPilotPanel, parseThaiMarketPilotResult, parseThaiMarketPilotLatestResponse, fetchLatestPilotResult, fetchPilotResult, loadVerifiedFacts, saveVerifiedFacts } =
   loadTsx(path.join(WEB, "components/live/thai-market-pilot.tsx"), mocks);
 
 const CHECKED_AT = "2026-11-27T11:30:00Z";
@@ -79,6 +80,47 @@ test("response boundary parses once, dedupes by stable IDs, and fails closed whe
   assert.equal(parseThaiMarketPilotResult(result([source("s", "S", "ok", [])])), null);
   assert.equal(parseThaiMarketPilotResult(result([source("s", "S", "verified", [{ id: "f", excerpt: 3 }])])), null);
   assert.equal(parseThaiMarketPilotResult(null), null);
+});
+
+test("latest read unwraps a saved result, accepts null absence, and sends only kind + workspaceId", async () => {
+  const payload = result([
+    source("itopplus", "ITP Ads", "verified", [{ id: "headline", excerpt: "Saved headline" }]),
+  ]);
+  const parsedPayload = {
+    checkedAt: CHECKED_AT,
+    sources: [source("itopplus", "ITP Ads", "verified", [{ id: "headline", excerpt: "Saved headline" }])],
+  };
+  assert.deepEqual(parseThaiMarketPilotLatestResponse({ result: payload }), { result: parsedPayload });
+  assert.deepEqual(parseThaiMarketPilotLatestResponse({ result: null }), { result: null });
+  // Malformed envelope or payload fails closed; a bare regular payload is not an envelope.
+  assert.equal(parseThaiMarketPilotLatestResponse(null), null);
+  assert.equal(parseThaiMarketPilotLatestResponse({}), null);
+  assert.equal(parseThaiMarketPilotLatestResponse({ result: { ...payload, scope: "other" } }), null);
+  assert.equal(parseThaiMarketPilotLatestResponse(payload), null);
+
+  const originalFetch = globalThis.fetch;
+  const calls = [];
+  const queue = [{ result: payload }, { result: null }, payload];
+  try {
+    globalThis.fetch = async (url, init) => {
+      calls.push({ url, body: JSON.parse(init.body) });
+      return { ok: true, json: async () => queue.shift() };
+    };
+    assert.deepEqual(await fetchLatestPilotResult("workspace-a"), parsedPayload);
+    assert.equal(await fetchLatestPilotResult("workspace-a"), null);
+    // The manual check stays the only fresh scan and keeps its regular payload shape.
+    assert.deepEqual(await fetchPilotResult("workspace-a"), parsedPayload);
+    assert.deepEqual(calls, [
+      { url: "/api/overview/competitor-url", body: { kind: "thai_market_pilot_latest", workspaceId: "workspace-a" } },
+      { url: "/api/overview/competitor-url", body: { kind: "thai_market_pilot_latest", workspaceId: "workspace-a" } },
+      { url: "/api/overview/competitor-url", body: { kind: "thai_market_pilot", workspaceId: "workspace-a" } },
+    ]);
+    globalThis.fetch = async () => ({ ok: false, json: async () => ({}) });
+    await assert.rejects(fetchLatestPilotResult("workspace-a"), /saved check unavailable/);
+    await assert.rejects(fetchPilotResult("workspace-a"), /check failed/);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 });
 
 function fakeStorage(initial = {}) {
@@ -182,6 +224,63 @@ test("panel speaks Thai with the same evidence and Bangkok time (TH)", () => {
   assert.match(html, /iTopPlus headline NEW/);
 });
 
+test("compact view shows saved time, verified count and iTopPlus facts only, with the Price Watch link", () => {
+  const en = render({ th: false, variant: "compact", restored: true, result: checkedResult, previous, onRun: () => {} });
+  assert.match(en, /iTopPlus · Competitor tracking/);
+  assert.match(en, /Last saved check/);
+  assert.match(en, /27 Nov 2026, 18:30 \(UTC\+7\)/);
+  assert.match(en, /3 of 4 sources verified/);
+  assert.match(en, /iTopPlus headline NEW/);
+  assert.match(en, /href="\/live\/monitor"/);
+  assert.match(en, /Open full Price Watch/);
+  assert.match(en, /Check again/);
+  // Compact never carries competitor evidence or fresh-baseline comparison claims.
+  assert.doesNotMatch(en, /iTopPlus headline OLD|SMEJump same text|SMEJump offer last verified|MakeWebEasy last verified offer|Primal first text|Comparison provider/);
+  assert.doesNotMatch(en, /First recorded|Unchanged since|Changed/);
+
+  const thHtml = render({ th: true, variant: "compact", restored: true, result: checkedResult, previous, onRun: () => {} });
+  assert.match(thHtml, /iTopPlus · ติดตามคู่แข่ง/);
+  assert.match(thHtml, /ยืนยันสำเร็จ 3 จาก 4 แหล่งข้อมูล/);
+  assert.match(thHtml, /iTopPlus headline NEW/);
+  assert.match(thHtml, /href="\/live\/monitor"/);
+  assert.doesNotMatch(thHtml, /iTopPlus headline OLD|SMEJump same text|Primal first text/);
+});
+
+test("compact view handles loading and a missing saved check without claiming a result", () => {
+  const missing = render({ th: false, variant: "compact", onRun: () => {} });
+  assert.match(missing, /No saved check yet\. Run a check to record the first result\./);
+  assert.match(missing, /Run check/);
+  assert.match(missing, /href="\/live\/monitor"/);
+  assert.doesNotMatch(missing, /sources verified|Last saved check|Checked/);
+
+  const loading = render({ th: false, variant: "compact", loadingLatest: true, onRun: () => {} });
+  assert.match(loading, /Loading the last saved check…/);
+  assert.match(loading, /role="status"/);
+  assert.match(loading, /Run check/);
+  assert.doesNotMatch(loading, /No saved check yet|No check run yet/);
+});
+
+test("full view renders a restored snapshot as saved evidence, not a freshly run baseline", () => {
+  const en = render({ th: false, restored: true, result: checkedResult, previous, onRun: () => {} });
+  assert.match(en, /This is the last saved check\. Opening this page did not re-run the check\./);
+  assert.match(en, /Last saved check/);
+  assert.match(en, /iTopPlus headline NEW/);
+  assert.match(en, /SMEJump same text/);
+  assert.match(en, /Could not read this source/);
+  assert.doesNotMatch(en, /First recorded|Unchanged since|Not verified in this check/);
+  // Session-baseline rows are not presented as part of the restored evidence.
+  assert.doesNotMatch(en, /iTopPlus headline OLD|SMEJump offer last verified|MakeWebEasy last verified offer/);
+
+  const thHtml = render({ th: true, restored: true, result: checkedResult, previous, onRun: () => {} });
+  assert.match(thHtml, /นี่คือผลตรวจล่าสุดที่บันทึกไว้/);
+  assert.doesNotMatch(thHtml, /บันทึกครั้งแรก|ข้อความเดิมจากการตรวจที่ยืนยันล่าสุด/);
+
+  // A failed manual recheck keeps the shown evidence beside the alert.
+  const kept = render({ th: false, restored: true, result: checkedResult, previous, error: "The check could not finish. Please try again.", onRun: () => {} });
+  assert.match(kept, /role="alert"/);
+  assert.match(kept, /iTopPlus headline NEW/);
+});
+
 test("idle, loading and error states stay bilingual, announced, and free of historical claims", () => {
   const idle = render({ th: false, onRun: () => {} });
   assert.match(idle, /No check run yet/);
@@ -224,19 +323,28 @@ test("unsafe URLs never become links, excerpts never render as raw HTML, failed 
   assert.match(html, /No verified text was received from this source in this check\./);
 });
 
-test("container renders only in development for an active workspace with canRun, and never fetches on mount", () => {
+test("container renders only in development for an active workspace with canRun; static render runs no mount fetch", () => {
   const originalEnv = process.env.NODE_ENV;
   const originalFetch = globalThis.fetch;
   let fetchCalls = 0;
-  globalThis.fetch = async () => { fetchCalls += 1; throw new Error("mount must not fetch"); };
+  globalThis.fetch = async () => { fetchCalls += 1; throw new Error("static render must not fetch"); };
   const renderContainer = (props) => renderToStaticMarkup(React.createElement(ThaiMarketPilot, props));
   try {
     process.env.NODE_ENV = "development";
     assert.match(renderContainer({ workspaceId: "workspace-a", th: false, canRun: true }), /Run check/);
     assert.equal(renderContainer({ workspaceId: "workspace-a", th: false, canRun: false }), "");
     assert.equal(renderContainer({ workspaceId: "", th: false, canRun: true }), "");
+    // Compact mount: same container, visible title, check button and Price Watch link.
+    const compact = renderContainer({ workspaceId: "workspace-a", th: false, canRun: true, variant: "compact" });
+    assert.match(compact, /iTopPlus · Competitor tracking/);
+    assert.match(compact, /href="\/live\/monitor"/);
+    assert.match(compact, /Loading the last saved check…/);
+    assert.match(renderContainer({ workspaceId: "workspace-a", th: true, canRun: true, variant: "compact" }), /iTopPlus · ติดตามคู่แข่ง/);
     process.env.NODE_ENV = "production";
     assert.equal(renderContainer({ workspaceId: "workspace-a", th: false, canRun: true }), "");
+    assert.equal(renderContainer({ workspaceId: "workspace-a", th: false, canRun: true, variant: "compact" }), "");
+    // Effects do not run during static markup, so no snapshot read happens here;
+    // the browser mount effect is pinned by the source-wiring test below.
     assert.equal(fetchCalls, 0);
   } finally {
     if (originalEnv === undefined) delete process.env.NODE_ENV;
@@ -247,9 +355,16 @@ test("container renders only in development for an active workspace with canRun,
 
 test("source wiring keeps the pilot manual, dev-gated, exact-ID, and present in every monitor branch", () => {
   const componentSrc = fs.readFileSync(path.join(WEB, "components/live/thai-market-pilot.tsx"), "utf8");
-  assert.doesNotMatch(componentSrc, /useEffect|dangerouslySetInnerHTML/);
+  assert.doesNotMatch(componentSrc, /dangerouslySetInnerHTML/);
   assert.match(componentSrc, /\/api\/overview\/competitor-url/);
+  // Fresh scan stays manual-only; the mount read is the saved snapshot kind.
   assert.match(componentSrc, /kind: "thai_market_pilot"/);
+  assert.match(componentSrc, /kind: "thai_market_pilot_latest"/);
+  assert.match(componentSrc, /useEffect/);
+  // A manual click bumps the sequence so a stale preload cannot overwrite it.
+  assert.match(componentSrc, /requestSeqRef\.current !== seq/);
+  assert.match(componentSrc, /requestSeqRef\.current \+= 1/);
+  assert.match(componentSrc, /restored: true/);
   assert.match(componentSrc, /sessionStorage/);
   assert.match(componentSrc, /NODE_ENV !== "development"/);
   assert.match(componentSrc, /const ITOPPLUS_SCOPE = "itopplus-google-ads"/);
@@ -266,4 +381,14 @@ test("source wiring keeps the pilot manual, dev-gated, exact-ID, and present in 
   assert.match(pageSrc, /Could not load price watch data/);
   assert.match(pageSrc, /No confirmed competitor yet/);
   assert.match(pageSrc, /<CompetitorUrlPilot/);
+
+  // Overview mounts the same component compactly, dev + collect gate only,
+  // keyed per workspace. Presence only — layout order is not pinned here.
+  const overviewSrc = fs.readFileSync(path.join(WEB, "app/live/(shell)/page.tsx"), "utf8");
+  assert.match(overviewSrc, /import \{ ThaiMarketPilot \} from "@\/components\/live\/thai-market-pilot"/);
+  assert.match(overviewSrc, /NODE_ENV === "development" && Boolean\(workspaceId\) && canCollect/);
+  assert.match(overviewSrc, /<ThaiMarketPilot/);
+  assert.match(overviewSrc, /key=\{`thai-market-pilot:\$\{workspaceId\}`\}/);
+  assert.match(overviewSrc, /canRun=\{canCollect\}/);
+  assert.match(overviewSrc, /variant="compact"/);
 });
