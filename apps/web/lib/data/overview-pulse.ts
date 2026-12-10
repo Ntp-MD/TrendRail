@@ -1,10 +1,6 @@
 import "server-only";
 
-import {
-  collectGoogleTrends,
-  collectWikipedia,
-  type CollectResult,
-} from "@/lib/collect/sources";
+import { type CollectResult, collectGoogleTrends, collectWikipedia } from "@/lib/collect/sources";
 import type {
   WorldPulseItem,
   WorldPulseSnapshot,
@@ -79,12 +75,17 @@ async function runSource(
   }
 }
 
-/** Newest valid publication time in a result; scrape/`created_at` times never count. */
-function latestPublishedMs(items: CollectResult["items"]): number | null {
+/**
+ * Newest valid publication time in a result at or before `checkedAt` (when
+ * that source's check finished); scrape/`created_at` times never count.
+ * Invalid dates and dates after the check finished are ignored, so a future
+ * timestamp can never distort reported freshness.
+ */
+function latestPublishedMs(items: CollectResult["items"], checkedAtMs: number): number | null {
   let best: number | null = null;
   for (const item of items) {
     const ms = Date.parse(item.published || "");
-    if (Number.isFinite(ms) && (best === null || ms > best)) best = ms;
+    if (Number.isFinite(ms) && ms <= checkedAtMs && (best === null || ms > best)) best = ms;
   }
   return best;
 }
@@ -104,7 +105,7 @@ function recordSourceCheck(
   const failed = result.errors.length > 0;
   if (!failed) {
     history.lastSuccessfulAt = checkedAt;
-    const candidateMs = latestPublishedMs(result.items);
+    const candidateMs = latestPublishedMs(result.items, Date.parse(checkedAt));
     if (candidateMs !== null) {
       const previousMs = history.lastKnownPublishedAt
         ? Date.parse(history.lastKnownPublishedAt)

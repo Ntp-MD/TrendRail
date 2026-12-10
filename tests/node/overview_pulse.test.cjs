@@ -953,3 +953,53 @@ test("getWorldPulse keeps the 8-row limits, cache, force-refresh, and single-fli
     ["wikipedia", "*"],
   ]);
 });
+
+test("getWorldPulse ignores future and invalid publication dates when computing lastKnownPublishedAt", async () => {
+  // Relative to the runtime clock so checkedAt (captured when each sync
+  // collector settles) is after the valid dates and before the future one.
+  const nowMs = Date.now();
+  const futureIso = new Date(nowMs + 86_400_000).toISOString();
+  const validLatestIso = new Date(nowMs - 3_600_000).toISOString();
+  const validOlderIso = new Date(nowMs - 7_200_000).toISOString();
+  const { getWorldPulse } = loadWorldPulseHarness({
+    trendsImpl: async () => ({
+      items: [
+        pulseItem({ title: "trend-future", published: futureIso }),
+        pulseItem({ title: "trend-invalid", published: "not-a-date" }),
+        pulseItem({ title: "trend-valid-older", published: validOlderIso }),
+        pulseItem({ title: "trend-valid-latest", published: validLatestIso }),
+      ],
+      errors: [],
+    }),
+    wikiImpl: async () => ({
+      items: [
+        pulseItem({ title: "wiki-future", published: futureIso }),
+        pulseItem({ title: "wiki-invalid", published: "not-a-date" }),
+      ],
+      errors: [],
+    }),
+  });
+
+  const snapshot = await getWorldPulse(true);
+
+  // Card rows keep their original publishedAt data; only the health
+  // computation ignores future/invalid publication dates.
+  assert.deepEqual(
+    snapshot.trends.map((item) => item.publishedAt),
+    [futureIso, "not-a-date", validOlderIso, validLatestIso],
+  );
+
+  const trends = snapshot.sourceHealth.google_trends;
+  assert.equal(trends.state, "ok");
+  assert.equal(trends.lastSuccessfulAt, trends.checkedAt);
+  // Latest valid date at or before the check wins over the future date.
+  assert.equal(trends.lastKnownPublishedAt, validLatestIso);
+  assert.equal(trends.count, 4);
+
+  const wiki = snapshot.sourceHealth.wikipedia;
+  assert.equal(wiki.state, "ok");
+  assert.equal(wiki.lastSuccessfulAt, wiki.checkedAt);
+  // A future/invalid-only result never creates a publication time.
+  assert.equal(wiki.lastKnownPublishedAt, null);
+  assert.equal(wiki.count, 2);
+});
