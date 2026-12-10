@@ -631,6 +631,7 @@ export default async function OverviewPage({
 
   const headerSlot = (
     <OverviewControls
+      key="overview-controls"
       lang={lang}
       greeting={greeting}
       dateLabel={dateLabel}
