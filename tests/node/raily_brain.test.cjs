@@ -6,8 +6,8 @@ const ts = require("typescript");
 const vm = require("node:vm");
 
 const ROOT = path.resolve(__dirname, "..", "..");
-const CORE_FILE = path.join(ROOT, "apps/web/lib/rail/jarvis-brain-core.ts");
-const STORE_FILE = path.join(ROOT, "apps/web/lib/rail/jarvis-brain.ts");
+const CORE_FILE = path.join(ROOT, "apps/web/lib/rail/brain-core.ts");
+const STORE_FILE = path.join(ROOT, "apps/web/lib/rail/brain-store.ts");
 const CORE_SOURCE = fs.readFileSync(CORE_FILE, "utf8");
 
 function loadCore() {

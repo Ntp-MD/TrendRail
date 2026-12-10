@@ -11,10 +11,10 @@ const { loadTsModule } = require("./load-ts.cjs");
 const ROOT = path.resolve(__dirname, "..", "..");
 const { thaiMarketingWeek } = loadTsModule(path.join(ROOT, "apps/web/lib/forecast/thai-calendar.ts"));
 const contracts = loadTsModule(path.join(ROOT, "apps/web/lib/ai/contracts.ts"));
-const brainCore = loadTsModule(path.join(ROOT, "apps/web/lib/rail/jarvis-brain-core.ts"));
+const brainCore = loadTsModule(path.join(ROOT, "apps/web/lib/rail/brain-core.ts"));
 const synthesis = loadTsModule(path.join(ROOT, "apps/web/lib/forecast/weekly-synthesis.ts"), {
   "@/lib/ai/contracts": contracts,
-  "@/lib/rail/jarvis-brain-core": brainCore,
+  "@/lib/rail/brain-core": brainCore,
 });
 
 const NOW = new Date("2026-04-13T05:00:00.000Z"); // Mon 12:00 Bangkok, Songkran week
@@ -166,7 +166,7 @@ function makeHarness(options = {}) {
     "@/lib/ai/quota": { reserveBucketQuota, refundBucketQuota },
     "@/lib/ai/adapters/server": { callServerLlm },
     "@/lib/ai/contracts": contracts,
-    "@/lib/rail/jarvis-brain-core": brainCore,
+    "@/lib/rail/brain-core": brainCore,
   });
 
   return { state, service, row: () => state.rows.get(WEEK_KEY) };

@@ -4,7 +4,7 @@
  */
 
 import { assertNoSecretsInPayload, stripJsonFences } from "../ai/contracts";
-import { containsBrainSecret } from "../rail/jarvis-brain-core";
+import { containsBrainSecret } from "../rail/brain-core";
 
 import type { ThaiCalendarLabelKind, ThaiMarketingDay, ThaiMarketingWeek } from "./thai-calendar";
 import { THAI_PUBLIC_HOLIDAY_SOURCES_2026 } from "./thai-holidays";

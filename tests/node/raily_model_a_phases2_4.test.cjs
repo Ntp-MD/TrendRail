@@ -1440,7 +1440,7 @@ test("sweep_competitor_prices marks blocked targets blocked_ssrf and never fetch
 test("unverified action claims get an honesty footnote, verified runs do not", async () => {
   const running = { text: "", tools: 0 };
   const chat = loadTsx(path.join(WEB, "lib/lead/chat-handler.ts"), {
-    "@/lib/rail/jarvis-loop": {
+    "@/lib/rail/tool-loop": {
       runJarvisTurn: async () => ({
         ok: true,
         text: running.text,
@@ -1554,7 +1554,7 @@ test("Lead chat sends shared-base system prompt with context and Brain before hi
     updatedAt: "2026-01-01T00:00:00Z",
   };
   const chat = loadTsx(path.join(WEB, "lib/lead/chat-handler.ts"), {
-    "@/lib/rail/jarvis-loop": {
+    "@/lib/rail/tool-loop": {
       runJarvisTurn: async (args) => {
         captured.push(args);
         return { ok: true, text: "ok reply", toolRuns: [], dashboardEffects: [] };
@@ -1725,7 +1725,7 @@ test("Lead chat sends shared-base system prompt with context and Brain before hi
 
 function makeLeadTransportHandler({ runJarvisTurn, reserveBucketQuota }) {
   const chat = loadTsx(path.join(WEB, "lib/lead/chat-handler.ts"), {
-    "@/lib/rail/jarvis-loop": { runJarvisTurn },
+    "@/lib/rail/tool-loop": { runJarvisTurn },
     "@/lib/ai/quota": {
       reserveBucketQuota: async () => ({ allowed: true, used: 1, limit: 150, remaining: 149 }),
       refundBucketQuota: async () => ({}),
@@ -1930,7 +1930,7 @@ function makeLeadSafetyHandler(options = {}) {
     },
   };
   const chat = loadTsx(path.join(WEB, "lib/lead/chat-handler.ts"), {
-    "@/lib/rail/jarvis-loop": {
+    "@/lib/rail/tool-loop": {
       runJarvisTurn: async (args) => {
         state.jarvisCalls.push(args);
         return state.jarvisResult;
@@ -2691,7 +2691,7 @@ test("Jarvis loop seeds turn evidence from the trusted literal and carries round
       listCompetitors: async () => [],
     },
   });
-  const jarvis = loadTsx(path.join(WEB, "lib/rail/jarvis-loop.ts"), {
+  const jarvis = loadTsx(path.join(WEB, "lib/rail/tool-loop.ts"), {
     "@/lib/rail/platform-tools": platformTools,
   });
   // Recording wrapper delegates to the real registered executePlatformTool,
@@ -3286,7 +3286,7 @@ test("Lead hybrid mixed greeting factual turn prepends a localized opener and re
   assert.equal(state.jarvisCalls[0].enableTools, false, "factual turns disable platform tools");
   assert.equal(state.toolExecCalls.length, 0);
   assert.equal(state.writeCalls.length, 0);
-  assert.equal(state.modelStreamCalls.length, 0, "jarvis-loop is mocked at the module boundary");
+  assert.equal(state.modelStreamCalls.length, 0, "tool-loop is mocked at the module boundary");
   assert.equal(state.verifierCalls.length, 1);
   assert.match(state.verifierCalls[0][0], /DRAFT ANSWER:/);
   const draftPrompt = JSON.stringify(state.jarvisCalls[0].messages);
@@ -3503,7 +3503,7 @@ function makeRealLeadHandler(options = {}) {
       touchWorkspaceActivity: async () => ({}),
     },
     "@/lib/rail/session": { resolveRailSession: async () => ({}) },
-    "@/lib/rail/jarvis-brain": { readJarvisBrain: async () => null },
+    "@/lib/rail/brain-store": { readJarvisBrain: async () => null },
     "@/lib/variant": {
       appVariant: () => "prod",
       isOpenAccessForRequest: async () => state.shared,
@@ -4182,7 +4182,7 @@ test("Widget chat write-confirmation executes once on the exact literal with emp
 test("high-priority proactive fixture visibly renders in RailyProactiveStrip without a chat prompt", () => {
   const React = require("react");
   const { renderToStaticMarkup } = require("react-dom/server");
-  const core = loadTsx(path.join(WEB, "lib/rail/jarvis-brain-core.ts"));
+  const core = loadTsx(path.join(WEB, "lib/rail/brain-core.ts"));
   const { RailyProactiveStrip } = loadTsx(
     path.join(WEB, "components/live/raily-proactive-strip.tsx"),
   );

@@ -6,6 +6,7 @@ import { NextResponse } from "next/server";
 
 import { callServerLlm, callServerLlmStream } from "@/lib/ai/adapters/server";
 import { refundBucketQuota, reserveBucketQuota } from "@/lib/ai/quota";
+import type { readJarvisBrain } from "@/lib/rail/brain-store";
 import { resolveStaticInquiry, StaticInquiryCache, type StaticInquiryHit } from "@/lib/rail/cache";
 import type { readRailWorkspaceSnapshot } from "@/lib/rail/context-snapshot";
 import {
@@ -32,7 +33,6 @@ import {
   pureGreetingReply,
 } from "@/lib/rail/escalation";
 import { guestQuotaDay, hashGuestIp, reserveGuestQuota } from "@/lib/rail/guest-quota";
-import type { readJarvisBrain } from "@/lib/rail/jarvis-brain";
 import { railKnowledgeEnabled } from "@/lib/rail/knowledge-config";
 import { createRailKnowledgeRuntime } from "@/lib/rail/knowledge-runtime";
 import type { RailEvidence, RailRetrievalScope, RailToolName } from "@/lib/rail/knowledge-types";
@@ -539,7 +539,7 @@ export function createSupportChatHandler(
     readFacts: readWorkspaceFacts,
     loadContextSnapshot: (input) =>
       import("@/lib/rail/context-snapshot").then((mod) => mod.readRailWorkspaceSnapshot(input)),
-    loadBrain: () => import("@/lib/rail/jarvis-brain").then((mod) => mod.readJarvisBrain()),
+    loadBrain: () => import("@/lib/rail/brain-store").then((mod) => mod.readJarvisBrain()),
     executeTool: (name, args, ctx, customRegistry) =>
       import("@/lib/rail/platform-tools").then((mod) =>
         mod.executePlatformTool(name, args, ctx, customRegistry),
