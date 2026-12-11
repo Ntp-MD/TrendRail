@@ -101,6 +101,14 @@ const PERMISSION_NOTICE =
   "ไม่มีสิทธิ์ดำเนินการนี้ใน Workspace ปัจจุบันค่ะ ตรวจสิทธิ์กับเจ้าของ Workspace แล้วลองใหม่อีกครั้ง";
 const RETRY_NOTICE = "ดำเนินการไม่สำเร็จค่ะ ตรวจการเชื่อมต่อแล้วลองใหม่อีกครั้ง";
 
+/** Concise Thai marketing starters for the first-use chat empty state. */
+const CHAT_STARTER_PROMPTS: readonly string[] = [
+  "เทรนด์การตลาดไทยวันนี้มีอะไรน่าสนใจบ้าง?",
+  "แบรนด์ไทยกำลังทำโฆษณาวิดีโอสั้นอย่างไร?",
+  "ผู้บริโภคไทยสนใจเรื่องอะไรในสัปดาห์นี้?",
+  "ช่วงเทศกาลและวันสำคัญไหนที่น่าทำแคมเปญเดือนนี้?",
+];
+
 /**
  * 1-click actions for one assistant reply: create a to-do, save a Brief, or
  * mint a share link. Each action disables while busy, locks after success,
@@ -333,10 +341,13 @@ export function KnowledgeHub({
   const [documents, setDocuments] = useState<KnowledgeDocument[]>([]);
   const [documentsState, setDocumentsState] = useState<"loading" | "ready" | "error">("loading");
   const [messages, setMessages] = useState<ChatTurn[]>([]);
-  const [draft, setDraft] = useState("");
+  const [draft, setDraft] = useState(() =>
+    mode === "chat" ? initialHandoffPrompt.trim() : "",
+  );
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const [register, setRegister] = useState<ThaiRegister>("khrap");
+  const registerParticle = register === "khrap" ? "ครับ" : "ค่ะ";
   const [sourceName, setSourceName] = useState("");
   const [sourceUrl, setSourceUrl] = useState("");
   const [noteText, setNoteText] = useState("");
@@ -553,7 +564,7 @@ export function KnowledgeHub({
               </h3>
               <p className="text-sm leading-relaxed text-muted-foreground">
                 ถามเรื่องเทรนด์ตลาด เนื้อหาในเอกสารที่อัปโหลด หรือเทียบเอกสารของคุณกับตลาดปัจจุบัน
-                ระบบจะเลือกแหล่งข้อมูลให้เหมาะกับคำถามแต่ละข้อค่ะ
+                ระบบจะเลือกแหล่งข้อมูลให้เหมาะกับคำถามแต่ละข้อ{registerParticle}
               </p>
             </CardHeader>
             <CardContent className="flex flex-col gap-4">
@@ -564,9 +575,27 @@ export function KnowledgeHub({
                 className="flex flex-col gap-4"
               >
                 {messages.length === 0 && !pending ? (
-                  <p className="text-sm leading-relaxed text-muted-foreground">
-                    ยังไม่มีบทสนทนาค่ะ พิมพ์คำถามด้านล่างเพื่อเริ่มถามจากแหล่งที่ตรวจสอบได้
-                  </p>
+                  <div className="flex flex-col gap-3">
+                    <p className="text-sm leading-relaxed text-muted-foreground">
+                      ยังไม่มีบทสนทนา{registerParticle}{" "}
+                      พิมพ์คำถามด้านล่างเพื่อเริ่มถามจากแหล่งที่ตรวจสอบได้ หรือลองเริ่มจากคำถามเหล่านี้
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      {CHAT_STARTER_PROMPTS.map((prompt) => (
+                        <Button
+                          key={prompt}
+                          type="button"
+                          variant="outline"
+                          onClick={() => void sendMessage(prompt)}
+                          className="min-h-12 max-w-full px-4"
+                        >
+                          <span className="text-left whitespace-normal [overflow-wrap:anywhere]">
+                            {prompt}
+                          </span>
+                        </Button>
+                      ))}
+                    </div>
+                  </div>
                 ) : null}
                 {messages.map((turn) =>
                   turn.role === "user" ? (

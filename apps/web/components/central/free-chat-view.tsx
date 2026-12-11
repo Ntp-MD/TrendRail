@@ -74,6 +74,19 @@ function badgeVariantFor(tier: ReceiptTier): "default" | "secondary" | "outline"
   return "outline";
 }
 
+/**
+ * The Badge already shows the short tier label, so drop a leading duplicate
+ * of it (plus its separator, e.g. `ฉันทามติสูง — `) from the receipt label and
+ * keep only the remaining explanation, e.g. `ยืนยันโดยหลายแหล่งอิสระ`.
+ */
+function receiptLabelWithoutDuplicateTierPrefix(label: string, tier: ReceiptTier): string {
+  const trimmed = label.trim();
+  const shortLabel = SHORT_TIER_LABELS[tier];
+  if (!trimmed.startsWith(shortLabel)) return trimmed;
+  const remainder = trimmed.slice(shortLabel.length).replace(/^\s*[—–\-:·•]\s*/, "");
+  return remainder && remainder !== trimmed.slice(shortLabel.length) ? remainder : trimmed;
+}
+
 function isAbortError(error: unknown): boolean {
   return error instanceof Error && error.name === "AbortError";
 }
@@ -303,8 +316,11 @@ export function FreeChatView() {
                                 {SHORT_TIER_LABELS[turn.receipt.confidenceTier]}
                               </Badge>
                               <span className="min-w-0 text-xs text-muted-foreground [overflow-wrap:anywhere]">
-                                {turn.receipt.label} · {turn.receipt.verifiedSourceCount}{" "}
-                                แหล่งที่ตรวจสอบได้
+                                {receiptLabelWithoutDuplicateTierPrefix(
+                                  turn.receipt.label,
+                                  turn.receipt.confidenceTier,
+                                )}{" "}
+                                · {turn.receipt.verifiedSourceCount} แหล่งที่ตรวจสอบได้
                               </span>
                             </div>
                             {turn.receipt.sources.length > 0 ? (
@@ -346,7 +362,7 @@ export function FreeChatView() {
                         {turn.sourcePrompt ? (
                           <div className="flex flex-wrap gap-2">
                             <Link
-                              href={`/live/knowledge?handoffPrompt=${encodeURIComponent(turn.sourcePrompt)}`}
+                              href={`/live/chat?handoffPrompt=${encodeURIComponent(turn.sourcePrompt)}`}
                               className={cn(
                                 buttonVariants({ variant: "outline", size: "sm" }),
                                 "min-h-12 px-4",

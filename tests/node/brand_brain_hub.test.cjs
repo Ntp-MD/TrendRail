@@ -203,6 +203,59 @@ test("dedicated /live/chat page reuses KnowledgeHub mode=chat and links to Brand
   assert.ok(rail.includes('pathname === "/chat"'), "RailChat must still hide on /chat");
 });
 
+test("/live/chat reads handoffPrompt, prefills the chat draft, shows 4 starters, and matches register copy", () => {
+  const chat = read("app/live/(shell)/chat/page.tsx");
+  assert.ok(
+    chat.includes("searchParams: Promise<{ handoffPrompt?: string | string[] }>"),
+    "chat page must type searchParams handoffPrompt as string | string[]",
+  );
+  assert.match(chat, /Array\.isArray\(params\?\.handoffPrompt\)/);
+  assert.match(chat, /\.trim\(\)\.slice\(0,\s*1000\)/, "handoffPrompt must be trimmed and capped at 1000 chars");
+  assert.ok(chat.includes('mode="chat"'));
+  assert.ok(chat.includes("workspaceReady={workspaceReady}"));
+  assert.ok(
+    chat.includes("initialHandoffPrompt={handoffPrompt}"),
+    "chat page must pass the handoff prompt into KnowledgeHub chat mode",
+  );
+
+  const hub = read("components/workspace/knowledge-hub.tsx");
+  // Prefill: only chat mode seeds the draft from the handoff prompt.
+  assert.match(
+    hub,
+    /mode === "chat"\s*\?\s*initialHandoffPrompt\.trim\(\)\s*:\s*""/,
+    "chat mode must initialize draft from initialHandoffPrompt.trim()",
+  );
+  assert.ok(hub.includes("buildPersonaDraftFromPrompt(initialHandoffPrompt)"), "hub persona-draft behavior stays");
+
+  // Empty state starters: exactly 4 concise Thai marketing prompts, outline
+  // buttons with explicit type and min-h-12, wrap-safe, sending on click.
+  const startersBlock = hub.match(/CHAT_STARTER_PROMPTS[^=]*=\s*\[([\s\S]*?)\];/);
+  assert.ok(startersBlock, "CHAT_STARTER_PROMPTS array must exist");
+  const prompts = [...startersBlock[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+  assert.equal(prompts.length, 4, `expected 4 starter prompts, got ${prompts.length}`);
+  for (const prompt of prompts) {
+    assert.match(prompt, /[\u0E00-\u0E7F]/, `starter prompt must be Thai: ${prompt}`);
+    assert.ok(prompt.length <= 80, `starter prompt must be concise: ${prompt}`);
+  }
+  assert.ok(hub.includes("messages.length === 0 && !pending"), "starters render only in the empty state");
+  const starterButtonBlock = hub.slice(hub.indexOf("CHAT_STARTER_PROMPTS.map"));
+  assert.ok(starterButtonBlock.length > 0);
+  const starterSnippet = starterButtonBlock.slice(0, 700);
+  assert.match(starterSnippet, /<Button\b[^>]*type="button"/);
+  assert.match(starterSnippet, /variant="outline"/);
+  assert.match(starterSnippet, /min-h-12/);
+  assert.match(starterSnippet, /sendMessage\(prompt\)/);
+  assert.match(starterSnippet, /whitespace-normal \[overflow-wrap:anywhere\]/);
+  assert.match(hub, /<div className="flex flex-wrap gap-2">\s*\{CHAT_STARTER_PROMPTS\.map/);
+
+  // Register-matched politeness endings in the chat header + empty state.
+  assert.ok(hub.includes('register === "khrap" ? "ครับ" : "ค่ะ"'), "register particle must switch ครับ/ค่ะ");
+  assert.ok(hub.includes("แต่ละข้อ{registerParticle}"), "chat header description must end with the register particle");
+  assert.ok(hub.includes("ยังไม่มีบทสนทนา{registerParticle}"), "empty-state copy must use the register particle");
+  assert.ok(!hub.includes("แต่ละข้อค่ะ"), "chat header description must not hardcode ค่ะ");
+  assert.ok(!hub.includes("ยังไม่มีบทสนทนาค่ะ"), "empty-state copy must not hardcode ค่ะ");
+});
+
 test("Brand Brain Hub loads real counts and renders checklist, tabs, shared form, and BrainSettings", () => {
   const page = read("app/live/(shell)/knowledge/page.tsx");
   // Real live counts, never fabricated.

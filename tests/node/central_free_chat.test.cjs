@@ -541,6 +541,115 @@ test("free chat falls back to a deterministic grounded summary when the LLM fail
   assert.equal(body.receipt.confidenceTier, "high_consensus");
 });
 
+test("grounded fallback deduplicates by primary verified URL preferring non-digest and cleans digest prefixes", () => {
+  const sharedUrl = "https://example.com/shared-story";
+  const digest = promotedResult({
+    id: uuid(601),
+    cluster_key: "digest-2026-W50-media",
+    title: "Weekly Industry Digest — media (2026-W50)",
+    summary: "- Digest copy title: digest copy should yield to the real result",
+    sources: [
+      {
+        title: "Example: shared story",
+        url: sharedUrl,
+        source_domain: "example.com",
+        source_tier: 1,
+        published_at: "2026-12-11T08:00:00.000Z",
+      },
+    ],
+  });
+  const real = promotedResult({
+    id: uuid(602),
+    cluster_key: "shared-story-cluster",
+    title: "Real shared story title",
+    summary: "Real non-digest summary about the shared story",
+    sources: [
+      {
+        title: "Example: shared story",
+        url: sharedUrl,
+        source_domain: "example.com",
+        source_tier: 1,
+        published_at: "2026-12-11T08:00:00.000Z",
+      },
+    ],
+  });
+  const results = [digest, real];
+  const receipt = freeChat.buildConsensusReceipt(results, "th");
+  assert.equal(receipt.verifiedSourceCount, 1);
+  const reply = freeChat.buildGroundedFallbackReply({
+    lang: "th",
+    results,
+    receipt,
+    calendarHints: [],
+  });
+  assert.ok(!reply.includes("Weekly Industry Digest"), reply);
+  assert.ok(!reply.includes("digest copy should yield"), reply);
+  assert.match(reply, /Real shared story title/);
+  assert.match(reply, /Real non-digest summary/);
+  assert.equal(
+    reply.split(sharedUrl).length - 1,
+    0,
+    "free-chat fallback bullets carry no raw URLs at all",
+  );
+
+  // Digest-only: the nested digest prefix is cleaned off the first item.
+  const digestOnlyUrl = "https://example.com/digest-only-story";
+  const digestOnly = promotedResult({
+    id: uuid(603),
+    cluster_key: "digest-2026-W50-media",
+    title: "Weekly Industry Digest — media (2026-W50)",
+    summary: "- Alpha market story: alpha summary - Beta market story: beta summary",
+    sources: [
+      {
+        title: "Example: alpha story",
+        url: digestOnlyUrl,
+        source_domain: "example.com",
+        source_tier: 1,
+        published_at: "2026-12-11T08:00:00.000Z",
+      },
+    ],
+  });
+  const digestReceipt = freeChat.buildConsensusReceipt([digestOnly], "th");
+  const digestReply = freeChat.buildGroundedFallbackReply({
+    lang: "th",
+    results: [digestOnly],
+    receipt: digestReceipt,
+    calendarHints: [],
+  });
+  assert.ok(!digestReply.includes("Weekly Industry Digest"), digestReply);
+  assert.ok(!digestReply.includes("- Weekly"), digestReply);
+  assert.match(digestReply, /^- Alpha market story: alpha summary/m);
+  assert.match(digestReply, /Beta market story: beta summary/);
+
+  // Nested prefix inside a non-digest summary: `- Weekly Industry Digest — …: - `
+  // after the title colon must not leave a stray `: - ` behind.
+  const nested = promotedResult({
+    id: uuid(604),
+    cluster_key: "nested-prefix-cluster",
+    title: "Nested prefix story",
+    summary: "- Weekly Industry Digest — media (2026-W50): - Nested item detail",
+    sources: [
+      {
+        title: "Example: nested story",
+        url: "https://example.com/nested-prefix-story",
+        source_domain: "example.com",
+        source_tier: 1,
+        published_at: "2026-12-11T08:00:00.000Z",
+      },
+    ],
+  });
+  const nestedReceipt = freeChat.buildConsensusReceipt([nested], "th");
+  const nestedReply = freeChat.buildGroundedFallbackReply({
+    lang: "th",
+    results: [nested],
+    receipt: nestedReceipt,
+    calendarHints: [],
+  });
+  assert.ok(!nestedReply.includes("Weekly Industry Digest"), nestedReply);
+  assert.ok(!nestedReply.includes(": - "), nestedReply);
+  assert.match(nestedReply, /- Nested prefix story: Nested item detail/);
+});
+
 test("free chat abstains honestly when no verified data exists", async () => {
   resetMocks();
   mockState.searchImpl = async () => [];
@@ -869,10 +978,27 @@ test("chat UI uses shadcn primitives, safe external links, and the quota sign-in
   assert.ok(view.includes("sourcePrompt: trimmed"), "assistant turns must record their source prompt");
   assert.ok(
     view.includes(
-      "/live/knowledge?handoffPrompt=${encodeURIComponent(turn.sourcePrompt)}",
+      "/live/chat?handoffPrompt=${encodeURIComponent(turn.sourcePrompt)}",
     ),
-    "handoff CTA must link to the workspace knowledge handoff",
+    "handoff CTA must link to /live/chat with the source prompt as handoffPrompt",
   );
+  assert.ok(
+    !view.includes("/live/knowledge?handoffPrompt="),
+    "handoff CTA must no longer point at /live/knowledge",
+  );
+  // Receipt tier label: the Badge shows the short tier, so the label beside
+  // it must strip the leading duplicate short tier prefix + separator while
+  // keeping the remaining explanation and the verified source count.
+  assert.ok(view.includes("receiptLabelWithoutDuplicateTierPrefix"));
+  assert.ok(view.includes("const shortLabel = SHORT_TIER_LABELS[tier];"));
+  assert.ok(view.includes("trimmed.startsWith(shortLabel)"));
+  assert.ok(view.includes("ฉันทามติสูง — "));
+  assert.ok(
+    view.includes("receiptLabelWithoutDuplicateTierPrefix("),
+    "receipt label beside the tier Badge must use the dedup helper",
+  );
+  assert.ok(view.includes("turn.receipt.verifiedSourceCount"));
+  assert.ok(view.includes("แหล่งที่ตรวจสอบได้"));
   assert.ok(view.includes('buttonVariants({ variant: "outline", size: "sm" })'));
   assert.ok(view.includes("ต่อยอดใน Workspace ด้วยคำถามนี้"));
 });

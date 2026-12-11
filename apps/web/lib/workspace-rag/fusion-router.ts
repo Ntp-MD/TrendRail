@@ -243,6 +243,82 @@ function emptyReceipt(lang: "th" | "en"): ConsensusReceipt {
   };
 }
 
+/** True for Weekly Industry Digest chunks (digest title or `digest-` cluster key). */
+function isWeeklyDigestResult(result: CentralSearchResult): boolean {
+  return (
+    cleanString(result.title).startsWith("Weekly Industry Digest") ||
+    cleanString(result.cluster_key).startsWith("digest-")
+  );
+}
+
+/** First source URL of a result that is also cited in the verified receipt. */
+function primaryVerifiedUrl(
+  result: CentralSearchResult,
+  verifiedUrls: ReadonlySet<string>,
+): string | null {
+  for (const source of Array.isArray(result.sources) ? result.sources : []) {
+    const url =
+      source && typeof source === "object" ? (source as { url?: unknown }).url : undefined;
+    if (typeof url === "string" && verifiedUrls.has(url)) return url;
+  }
+  return null;
+}
+
+/**
+ * Strip nested `- Weekly Industry Digest — <lane> (<week>): - ` prefixes (the
+ * digest title followed by its first bullet line) from fallback text, wherever
+ * they appear, leaving the underlying item text.
+ */
+function cleanWeeklyDigestPrefixes(text: string): string {
+  let output = text;
+  let previous = "";
+  while (output !== previous) {
+    previous = output;
+    output = output.replace(
+      /Weekly Industry Digest\s*[—–-]\s*[^()]+?\([^)]*\)\s*:\s*(?:-\s*)?/g,
+      "",
+    );
+  }
+  return output
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/:\s+-\s+/g, ": ")
+    .replace(/^(?:-\s+)+/, "")
+    .trim();
+}
+
+/**
+ * Deduplicate results sharing the same primary verified URL, preferring a
+ * non-digest result over a Weekly Industry Digest entry for that URL.
+ * Results without a verified primary URL never collide and are kept in order.
+ */
+function dedupeResultsByPrimaryVerifiedUrl(
+  results: readonly CentralSearchResult[],
+  verifiedUrls: ReadonlySet<string>,
+): CentralSearchResult[] {
+  const deduped: CentralSearchResult[] = [];
+  const indexByPrimaryUrl = new Map<string, number>();
+  for (const result of Array.isArray(results) ? results : []) {
+    if (!result || typeof result !== "object") continue;
+    const primaryUrl = primaryVerifiedUrl(result, verifiedUrls);
+    if (!primaryUrl) {
+      deduped.push(result);
+      continue;
+    }
+    const existingIndex = indexByPrimaryUrl.get(primaryUrl);
+    if (existingIndex === undefined) {
+      indexByPrimaryUrl.set(primaryUrl, deduped.length);
+      deduped.push(result);
+    } else if (
+      isWeeklyDigestResult(deduped[existingIndex]) &&
+      !isWeeklyDigestResult(result)
+    ) {
+      deduped[existingIndex] = result;
+    }
+  }
+  return deduped;
+}
+
 function buildDeterministicReply(args: {
   route: FusionRoute;
   lang: "th" | "en";
@@ -253,22 +329,20 @@ function buildDeterministicReply(args: {
   const { lang, centralResults, receipt, privateResults } = args;
   const th = lang === "th";
   const verifiedUrls = new Set(receipt.sources.map((source) => source.url));
-  const centralLines = centralResults.slice(0, 3).map((result) => {
-    const url =
-      result.sources
-        .map((source) =>
-          source && typeof source === "object" ? (source as { url?: unknown }).url : undefined,
-        )
-        .find(
-          (candidate): candidate is string =>
-            typeof candidate === "string" && verifiedUrls.has(candidate),
-        ) ?? "";
-    const title = truncateText(result.title, 120);
-    const summary = truncateText(result.summary, 160);
-    return summary
-      ? `- ${title}: ${summary}${url ? ` (${url})` : ""}`
-      : `- ${title}${url ? ` (${url})` : ""}`;
-  });
+  // The inline `(https://…)` citation stays: the existing phase2 fusion
+  // contract asserts the deterministic reply itself cites the verified URL,
+  // and the receipt sources above carry the same URL (checked before
+  // changing this — keep that contract green).
+  const centralLines = dedupeResultsByPrimaryVerifiedUrl(centralResults, verifiedUrls)
+    .slice(0, 3)
+    .flatMap((result) => {
+      const url = primaryVerifiedUrl(result, verifiedUrls) ?? "";
+      const title = truncateText(cleanString(result.title), 120);
+      const summary = truncateText(cleanString(result.summary), 160);
+      const body = cleanWeeklyDigestPrefixes(summary ? `${title}: ${summary}` : title);
+      if (!body) return [];
+      return [`- ${body}${url ? ` (${url})` : ""}`];
+    });
   const privateLines = privateResults.slice(0, 3).map((result) => {
     const snippet = truncateText(result.content, 160);
     // Exact private citation: the document's own source_name, verbatim.

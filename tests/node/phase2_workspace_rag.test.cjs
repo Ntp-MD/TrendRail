@@ -594,6 +594,91 @@ test("fusion runs Central and Private searches in parallel and cites both eviden
   assert.equal(typeof result.latencyMs, "number");
 });
 
+test("fusion deterministic fallback deduplicates by primary verified URL preferring non-digest and cleans digest prefixes", async () => {
+  resetShared();
+  const sharedUrl = "https://brandbuffet.in.th/short-video-budgets";
+  const digest = centralResult({
+    id: "44444444-4444-4444-8444-444444444444",
+    cluster_key: "digest-2026-W50-media",
+    title: "Weekly Industry Digest — media (2026-W50)",
+    summary:
+      "- Digest copy title: digest copy should yield to the real result - Second digest bullet",
+    sources: [
+      {
+        title: "BrandBuffet: short video budgets",
+        url: sharedUrl,
+        source_domain: "brandbuffet.in.th",
+        source_tier: 1,
+        published_at: null,
+      },
+    ],
+  });
+  const real = centralResult();
+  const other = centralResult({
+    id: "55555555-5555-4555-8555-555555555555",
+    cluster_key: "other-market-story",
+    title: "Other market story",
+    summary: "Other verified market summary",
+    sources: [
+      {
+        title: "Example: other story",
+        url: "https://example.com/other-market-story",
+        source_domain: "example.com",
+        source_tier: 2,
+        published_at: null,
+      },
+    ],
+  });
+  const result = await fusion.runFusionQuery("What are the latest Thai market trends today?", {
+    workspaceId: WS_A,
+    lang: "en",
+    searchCentralFn: async () => [digest, real, other],
+    searchPrivateFn: async () => [],
+    callLlmFn: async () => ({ ok: false }),
+  });
+  assert.equal(result.route, "central");
+  assert.ok(!result.reply.includes("Weekly Industry Digest"), result.reply);
+  assert.ok(!result.reply.includes("digest copy should yield"), result.reply);
+  assert.match(result.reply, /Thai brands shift budgets to short video ads/);
+  assert.match(result.reply, /Other market story/);
+  assert.equal(
+    result.reply.split(sharedUrl).length - 1,
+    1,
+    "the shared primary verified URL is cited once after dedup (existing inline-citation contract)",
+  );
+
+  // Digest-only: nested `- Weekly Industry Digest — …: - ` prefix is cleaned.
+  const digestOnly = centralResult({
+    id: "66666666-6666-4666-8666-666666666666",
+    cluster_key: "digest-2026-W50-media",
+    title: "Weekly Industry Digest — media (2026-W50)",
+    summary: "- Alpha market story: alpha summary - Beta market story: beta summary",
+    sources: [
+      {
+        title: "Example: alpha story",
+        url: "https://example.com/alpha-market-story",
+        source_domain: "example.com",
+        source_tier: 1,
+        published_at: null,
+      },
+    ],
+  });
+  const digestOnlyResult = await fusion.runFusionQuery(
+    "What are the latest Thai market trends today?",
+    {
+      workspaceId: WS_A,
+      lang: "en",
+      searchCentralFn: async () => [digestOnly],
+      searchPrivateFn: async () => [],
+      callLlmFn: async () => ({ ok: false }),
+    },
+  );
+  assert.ok(!digestOnlyResult.reply.includes("Weekly Industry Digest"), digestOnlyResult.reply);
+  assert.match(digestOnlyResult.reply, /- Alpha market story: alpha summary/);
+  assert.match(digestOnlyResult.reply, /Beta market story: beta summary/);
+  assert.match(digestOnlyResult.reply, /\(https:\/\/example\.com\/alpha-market-story\)/);
+});
+
 test("fusion single-source routes call only their own knowledge source", async () => {
   resetShared();
   let centralCalls = 0;

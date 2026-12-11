@@ -447,6 +447,79 @@ function calendarContextLine(hints: readonly CalendarHint[], lang: FreeChatLang)
     : `Relevant marketing timing this week: ${labels.join(", ")} (${dates.join(", ")})`;
 }
 
+/** True for Weekly Industry Digest chunks (digest title or `digest-` cluster key). */
+function isWeeklyDigestResult(result: CentralSearchResult): boolean {
+  return (
+    cleanString(result.title).startsWith("Weekly Industry Digest") ||
+    cleanString(result.cluster_key).startsWith("digest-")
+  );
+}
+
+/** First source URL of a result that is also cited in the verified receipt. */
+function primaryVerifiedUrl(
+  result: CentralSearchResult,
+  verifiedUrls: ReadonlySet<string>,
+): string | null {
+  for (const raw of Array.isArray(result.sources) ? result.sources : []) {
+    const source = toVerifiedSource(raw);
+    if (source !== null && verifiedUrls.has(source.url)) return source.url;
+  }
+  return null;
+}
+
+/**
+ * Strip nested `- Weekly Industry Digest — <lane> (<week>): - ` prefixes (the
+ * digest title followed by its first bullet line) from fallback text, wherever
+ * they appear, leaving the underlying item text.
+ */
+function cleanWeeklyDigestPrefixes(text: string): string {
+  let output = text;
+  let previous = "";
+  while (output !== previous) {
+    previous = output;
+    output = output.replace(
+      /Weekly Industry Digest\s*[—–-]\s*[^()]+?\([^)]*\)\s*:\s*(?:-\s*)?/g,
+      "",
+    );
+  }
+  return output
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/:\s+-\s+/g, ": ")
+    .replace(/^(?:-\s+)+/, "")
+    .trim();
+}
+
+/**
+ * Deduplicate results sharing the same primary verified URL, preferring a
+ * non-digest result over a Weekly Industry Digest entry for that URL.
+ * Results without a verified primary URL are unreachable from the receipt
+ * and dropped, matching the previous reachability filter.
+ */
+function dedupeResultsByPrimaryVerifiedUrl(
+  results: readonly CentralSearchResult[],
+  verifiedUrls: ReadonlySet<string>,
+): CentralSearchResult[] {
+  const deduped: CentralSearchResult[] = [];
+  const indexByPrimaryUrl = new Map<string, number>();
+  for (const result of Array.isArray(results) ? results : []) {
+    if (!result || typeof result !== "object") continue;
+    const primaryUrl = primaryVerifiedUrl(result, verifiedUrls);
+    if (!primaryUrl) continue;
+    const existingIndex = indexByPrimaryUrl.get(primaryUrl);
+    if (existingIndex === undefined) {
+      indexByPrimaryUrl.set(primaryUrl, deduped.length);
+      deduped.push(result);
+    } else if (
+      isWeeklyDigestResult(deduped[existingIndex]) &&
+      !isWeeklyDigestResult(result)
+    ) {
+      deduped[existingIndex] = result;
+    }
+  }
+  return deduped;
+}
+
 /**
  * Deterministic grounded summary compiled only from the verified results:
  * same evidence in, same reply out. Used when the LLM is unavailable.
@@ -460,17 +533,13 @@ export function buildGroundedFallbackReply(args: {
   const { lang, results, receipt, calendarHints } = args;
   const verifiedUrls = new Set(receipt.sources.map((source) => source.url));
   const bullets: string[] = [];
-  for (const result of Array.isArray(results) ? results : []) {
-    if (!result || typeof result !== "object") continue;
-    const reachable = (Array.isArray(result.sources) ? result.sources : []).some((raw: unknown) => {
-      const source = toVerifiedSource(raw);
-      return source !== null && verifiedUrls.has(source.url);
-    });
-    if (!reachable) continue;
+  for (const result of dedupeResultsByPrimaryVerifiedUrl(results, verifiedUrls)) {
     const title = truncateText(cleanString(result.title), 120);
     const summary = truncateText(cleanString(result.summary), 160);
     if (!title && !summary) continue;
-    bullets.push(summary ? `- ${title}: ${summary}` : `- ${title}`);
+    const body = cleanWeeklyDigestPrefixes(summary ? `${title}: ${summary}` : title);
+    if (!body) continue;
+    bullets.push(`- ${body}`);
     if (bullets.length >= 3) break;
   }
   if (bullets.length === 0) return abstentionReply(lang);
