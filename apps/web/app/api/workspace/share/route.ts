@@ -4,7 +4,11 @@ import { assertWritable } from "@/lib/variant";
 import { getWorkspaceContext, type WorkspaceContext } from "@/lib/workspaces/context";
 import { isExpiryDays as isShareExpiryDays } from "@/lib/workspaces/expiry";
 import { can, type WorkspacePermission } from "@/lib/workspaces/permissions";
-import { createWorkspaceShare } from "@/lib/workspaces/shares";
+import {
+  createWorkspaceShare,
+  normalizeShareAnswerSnapshot,
+  type ShareAnswerSnapshot,
+} from "@/lib/workspaces/shares";
 import { normalizeKeywordScope } from "@/lib/workspaces/shares-core";
 
 export const runtime = "nodejs";
@@ -50,8 +54,9 @@ function invalidRequest(): Response {
 /**
  * `POST /api/workspace/share` — create a workspace-scoped share link for the
  * signed-in caller. Body: `{ keywords?: string[] | string, days?: number,
- * allowDownloads?: boolean }` (`days` defaults to 7 and must be an allowed
- * expiry window; downloads default to off).
+ * allowDownloads?: boolean, answer?: { question, reply, sources? } }`
+ * (`days` defaults to 7 and must be an allowed expiry window; downloads
+ * default to off; a non-object `answer` is rejected).
  */
 export async function POST(request: Request): Promise<Response> {
   let context: ShareContext;
@@ -98,6 +103,15 @@ export async function POST(request: Request): Promise<Response> {
     return invalidRequest();
   }
 
+  const answerRaw = record.answer;
+  let answer: ShareAnswerSnapshot | null = null;
+  if (answerRaw !== undefined) {
+    if (!answerRaw || typeof answerRaw !== "object" || Array.isArray(answerRaw)) {
+      return invalidRequest();
+    }
+    answer = normalizeShareAnswerSnapshot(answerRaw);
+  }
+
   try {
     const token = await createWorkspaceShare({
       workspaceId: context.workspace.workspaceId,
@@ -105,6 +119,7 @@ export async function POST(request: Request): Promise<Response> {
       days,
       allowDownloads,
       createdBy: context.accountId ?? context.workspace.ownerId,
+      ...(answer ? { answer } : {}),
     });
     return NextResponse.json(
       { ok: true, token, url: "/share/" + token, expiresInDays: days },
