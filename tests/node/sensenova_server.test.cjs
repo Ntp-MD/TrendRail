@@ -115,6 +115,97 @@ test("callServerSenseNova sends OpenAI-compatible request with reasoning budget 
     },
   ));
 
+test("callServerSenseNova returns the server-reported model and falls back to the requested model", () =>
+  withEnv(
+    {
+      SENSENOVA_API_KEY: "sk-test-sensenova-key-0123456789abcdef",
+      SENSENOVA_MODEL: "requested-model",
+      SENSENOVA_MAX_TOKENS: undefined,
+    },
+    async () => {
+      // Server-reported model wins over the requested model.
+      globalThis.fetch = async () => ({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          model: "reported-by-server",
+          choices: [{ message: { content: "ok" } }],
+        }),
+      });
+      const reported = await sensenova.callServerSenseNova("hello");
+      assert.equal(reported.ok, true);
+      assert.equal(reported.model, "reported-by-server");
+
+      // Empty/whitespace server model falls back to the requested model.
+      globalThis.fetch = async () => ({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          model: "   ",
+          choices: [{ message: { content: "ok" } }],
+        }),
+      });
+      const fallback = await sensenova.callServerSenseNova("hello", { model: "requested-model" });
+      assert.equal(fallback.ok, true);
+      assert.equal(fallback.model, "requested-model");
+
+      // Missing server model also falls back.
+      globalThis.fetch = async () => ({
+        ok: true,
+        status: 200,
+        json: async () => ({ choices: [{ message: { content: "ok" } }] }),
+      });
+      const missing = await sensenova.callServerSenseNova("hello", { model: "requested-model" });
+      assert.equal(missing.model, "requested-model");
+    },
+  ));
+
+test("callServerSenseNovaStream returns the server-reported model from SSE chunks", () =>
+  withEnv({ SENSENOVA_API_KEY: "sk-test-sensenova-key-0123456789abcdef" }, async () => {
+    const encoder = new TextEncoder();
+    globalThis.fetch = async () => {
+      const body = new ReadableStream({
+        start(controller) {
+          controller.enqueue(
+            encoder.encode('data: {"model":"stream-reported","choices":[{"delta":{"content":"hi"}}]}\n\n'),
+          );
+          controller.enqueue(encoder.encode("data: [DONE]\n\n"));
+          controller.close();
+        },
+      });
+      return { ok: true, status: 200, body };
+    };
+    const res = await sensenova.callServerSenseNovaStream([{ role: "user", content: "hi" }], {
+      model: "requested-model",
+    });
+    assert.equal(res.ok, true);
+    assert.equal(res.text, "hi");
+    assert.equal(res.model, "stream-reported");
+
+    // No server model in any chunk -> requested model.
+    globalThis.fetch = async () => {
+      const body = new ReadableStream({
+        start(controller) {
+          controller.enqueue(
+            encoder.encode('data: {"choices":[{"delta":{"content":"hi"}}]}\n\ndata: [DONE]\n\n'),
+          );
+          controller.close();
+        },
+      });
+      return { ok: true, status: 200, body };
+    };
+    const fallback = await sensenova.callServerSenseNovaStream([{ role: "user", content: "hi" }], {
+      model: "requested-model",
+    });
+    assert.equal(fallback.ok, true);
+    assert.equal(fallback.model, "requested-model");
+  }));
+
+test("SenseNova default timeout budget is 55s", () => {
+  const source = fs.readFileSync(path.join(WEB, "lib/ai/adapters/sensenova-server.ts"), "utf8");
+  assert.match(source, /const DEFAULT_TIMEOUT_MS = 55_000;/);
+});
+
 test("callServerSenseNova omits response_format for plain-text chat and forwards reasoning_effort", () =>
   withEnv(
     {

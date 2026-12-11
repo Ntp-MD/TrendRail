@@ -1,6 +1,13 @@
 import "server-only";
 
 import {
+  type CloudflareCallErrorCode,
+  callServerCloudflare,
+  callServerCloudflareStream,
+  hasServerCloudflareKey,
+  serverCloudflareModel,
+} from "@/lib/ai/adapters/cloudflare-server";
+import {
   callServerGemini,
   type GeminiCallErrorCode,
   hasServerGeminiKey,
@@ -15,8 +22,11 @@ import {
   serverSenseNovaModel,
 } from "@/lib/ai/adapters/sensenova-server";
 
-export type ServerLlmProvider = "sensenova" | "gemini";
-export type ServerLlmErrorCode = GeminiCallErrorCode | SenseNovaCallErrorCode;
+export type ServerLlmProvider = "sensenova" | "gemini" | "cloudflare";
+export type ServerLlmErrorCode =
+  | GeminiCallErrorCode
+  | SenseNovaCallErrorCode
+  | CloudflareCallErrorCode;
 
 export type ServerLlmCallResult =
   | { ok: true; text: string; provider: ServerLlmProvider; model: string }
@@ -31,13 +41,14 @@ export type ServerLlmCallResult =
 
 /**
  * Determine active server-side AI provider:
- * explicit AI_PROVIDER env ("sensenova" | "gemini") wins, else auto-detect
+ * explicit AI_PROVIDER env ("sensenova" | "gemini" | "cloudflare") wins, else auto-detect
  * SENSENOVA_API_KEY first, then GEMINI_API_KEY (defaulting to sensenova when unconfigured).
  */
 export function activeServerLlmProvider(): ServerLlmProvider {
   const configured = process.env.AI_PROVIDER?.trim().toLowerCase();
   if (configured === "sensenova") return "sensenova";
   if (configured === "gemini") return "gemini";
+  if (configured === "cloudflare") return "cloudflare";
   if (hasServerSenseNovaKey()) return "sensenova";
   if (hasServerGeminiKey()) return "gemini";
   return "sensenova";
@@ -55,6 +66,13 @@ export function describeServerLlm(): {
       provider,
       model: serverGeminiModel(),
       configured: hasServerGeminiKey(),
+    };
+  }
+  if (provider === "cloudflare") {
+    return {
+      provider,
+      model: serverCloudflareModel(),
+      configured: hasServerCloudflareKey(),
     };
   }
   return {
@@ -82,6 +100,18 @@ export async function callServerLlm(
     const res = await callServerGemini(prompt, options);
     return { ...res, provider: "gemini" };
   }
+  if (provider === "cloudflare") {
+    const res = await callServerCloudflare(prompt, {
+      temperature: options.temperature,
+      maxOutputTokens: options.maxOutputTokens,
+      timeoutMs: options.timeoutMs,
+      model: options.model,
+      responseMimeType: options.responseMimeType,
+      reasoningEffort: options.reasoningEffort,
+      signal: options.signal,
+    });
+    return { ...res, provider: "cloudflare" };
+  }
   const res = await callServerSenseNova(prompt, {
     temperature: options.temperature,
     maxOutputTokens: options.maxOutputTokens,
@@ -90,6 +120,20 @@ export async function callServerLlm(
     responseMimeType: options.responseMimeType,
     reasoningEffort: options.reasoningEffort,
   });
+  if (res.ok) return { ...res, provider: "sensenova" };
+  // SenseNova is the primary provider: fall back to Cloudflare Workers AI
+  // (Gemma) when configured, but never after the caller aborts.
+  if (!options.signal?.aborted && hasServerCloudflareKey()) {
+    const fallback = await callServerCloudflare(prompt, {
+      temperature: options.temperature,
+      maxOutputTokens: options.maxOutputTokens,
+      timeoutMs: Math.min(options.timeoutMs ?? 35_000, 35_000),
+      signal: options.signal,
+    });
+    if (fallback.ok) {
+      return { ok: true, text: fallback.text, provider: "cloudflare", model: fallback.model };
+    }
+  }
   return { ...res, provider: "sensenova" };
 }
 
@@ -116,8 +160,9 @@ function messagesToPrompt(messages: ServerLlmChatMessage[]): string {
 }
 
 /**
- * Provider-agnostic streaming dispatch. SenseNova streams tokens. Gemini has no streaming
- * adapter yet, so it is called once and the complete reply is delivered as one delta.
+ * Provider-agnostic streaming dispatch. SenseNova streams tokens and falls back to
+ * Cloudflare on failure; Gemini has no streaming adapter yet, so it is called once and
+ * the complete reply is delivered as one delta.
  */
 export async function callServerLlmStream(
   messages: ServerLlmChatMessage[],
@@ -141,6 +186,25 @@ export async function callServerLlmStream(
     if (res.ok) options.onDelta?.(res.text);
     return { ...res, provider: "gemini" };
   }
+  if (provider === "cloudflare") {
+    const res = await callServerCloudflareStream(messages, options);
+    return { ...res, provider: "cloudflare" };
+  }
   const res = await callServerSenseNovaStream(messages, options);
+  if (res.ok) return { ...res, provider: "sensenova" };
+  // SenseNova is the primary provider: fall back to Cloudflare Workers AI
+  // (Gemma) when configured, but never after the caller aborts.
+  if (!options.signal?.aborted && hasServerCloudflareKey()) {
+    const fallback = await callServerCloudflareStream(messages, {
+      temperature: options.temperature,
+      maxOutputTokens: options.maxOutputTokens,
+      timeoutMs: Math.min(options.timeoutMs ?? 35_000, 35_000),
+      signal: options.signal,
+      onDelta: options.onDelta,
+    });
+    if (fallback.ok) {
+      return { ok: true, text: fallback.text, provider: "cloudflare", model: fallback.model };
+    }
+  }
   return { ...res, provider: "sensenova" };
 }

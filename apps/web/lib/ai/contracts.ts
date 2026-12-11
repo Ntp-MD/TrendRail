@@ -14,6 +14,7 @@ export type BrainMode = (typeof BRAIN_MODES)[number];
 export const BRAIN_PROVIDERS = [
   "sensenova",
   "gemini",
+  "cloudflare",
   "openrouter",
   "external_mcp",
   "fallback",
@@ -612,9 +613,11 @@ export function formatProvenanceLabel(
           ? lang === "en"
             ? "JSON Bridge"
             : "สะพาน JSON"
-          : provenance.provider === "gemini" || provenance.origin === "llm"
-            ? "Gemini"
-            : "";
+          : provenance.provider === "cloudflare"
+            ? "Cloudflare"
+            : provenance.provider === "gemini" || provenance.origin === "llm"
+              ? "Gemini"
+              : "";
   if (!modeText && !providerText) return null;
   const base = [modeText, providerText].filter(Boolean).join(" · ");
   return provenance.model ? `${base} (${provenance.model})` : base;

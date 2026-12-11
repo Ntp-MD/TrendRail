@@ -26,7 +26,7 @@ export function BrainSettings({
   quota: QuotaStatus | null;
   competitors: CompetitorRecord[];
   serverBrain?: {
-    provider: "sensenova" | "gemini";
+    provider: "sensenova" | "gemini" | "cloudflare";
     model: string;
     configured: boolean;
   };
@@ -36,7 +36,11 @@ export function BrainSettings({
 }) {
   const t = (th: string, en: string) => (lang === "en" ? en : th);
   const activeServerProviderLabel =
-    serverBrain?.provider === "gemini" ? "Google Gemini" : "SenseNova";
+    serverBrain?.provider === "gemini"
+      ? "Google Gemini"
+      : serverBrain?.provider === "cloudflare"
+        ? "Cloudflare Workers AI"
+        : "SenseNova";
   const activeServerModel = serverBrain?.model || "sensenova-6.8-flash";
 
   const [hasSavedKey, setHasSavedKey] = useState(false);

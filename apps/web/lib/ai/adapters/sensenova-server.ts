@@ -2,7 +2,7 @@ import "server-only";
 
 export const DEFAULT_SENSENOVA_BASE_URL = "https://token.sensenova.ai/v1";
 export const DEFAULT_SENSENOVA_MODEL = "sensenova-6.8-flash";
-const DEFAULT_TIMEOUT_MS = 45_000;
+const DEFAULT_TIMEOUT_MS = 55_000;
 const MIN_REASONING_MAX_TOKENS = 8_192;
 
 export type SenseNovaCallErrorCode =
@@ -91,6 +91,13 @@ function extractChoiceContent(payload: unknown): string | null {
     return joined || null;
   }
   return null;
+}
+
+/** Server-reported model from a completion payload, when it is a non-empty string. */
+function serverReportedModel(payload: unknown): string | null {
+  if (!payload || typeof payload !== "object") return null;
+  const model = (payload as { model?: unknown }).model;
+  return typeof model === "string" && model.trim() ? model.trim() : null;
 }
 
 function extractUsage(payload: unknown): SenseNovaUsage | undefined {
@@ -273,7 +280,12 @@ async function callServerSenseNovaMessages(
           message: "sensenova response empty",
         };
       }
-      return { ok: true, text, model, usage: extractUsage(json) };
+      return {
+        ok: true,
+        text,
+        model: serverReportedModel(json) ?? model,
+        usage: extractUsage(json),
+      };
     }
 
     if (!shouldFailover && hasBackup) {
@@ -431,6 +443,7 @@ export async function callServerSenseNovaStream(
       let buffer = "";
       let text = "";
       let usage: SenseNovaUsage | undefined;
+      let serverModel: string | null = null;
       let finished = false;
 
       const consumeLine = (line: string): void => {
@@ -448,6 +461,7 @@ export async function callServerSenseNovaStream(
           return;
         }
         const delta = streamDeltaText(payload);
+        serverModel = serverReportedModel(payload) ?? serverModel;
         usage = extractUsage(payload) ?? usage;
         if (!delta) return;
         text += delta;
@@ -474,7 +488,7 @@ export async function callServerSenseNovaStream(
       if (!text.trim()) {
         return { ok: false, code: "empty_response", model, message: "sensenova stream empty" };
       }
-      return { ok: true, text, model, usage };
+      return { ok: true, text, model: serverModel ?? model, usage };
     }
 
     return lastFailure;

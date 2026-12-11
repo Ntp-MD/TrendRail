@@ -526,6 +526,8 @@ test("free chat answers from verified evidence with receipt and calendar hints",
   const body = await res.json();
   assert.equal(body.ok, true);
   assert.equal(body.reply, "แบรนด์กำลังย้ายงบไปวิดีโอสั้น");
+  assert.equal(body.provider, "gemini", "successful LLM calls surface provider metadata");
+  assert.equal(body.model, "x", "successful LLM calls surface the server-reported model");
   assert.equal(body.receipt.confidenceTier, "high_consensus");
   assert.equal(body.receipt.verifiedSourceCount, 2);
   for (const source of body.receipt.sources) assert.match(source.url, /^https:\/\//);
@@ -538,10 +540,10 @@ test("free chat answers from verified evidence with receipt and calendar hints",
   assert.equal(mockState.llmCalls.length, 1);
   assert.match(mockState.llmCalls[0][0], /https:\/\/brandbuffet\.in\.th\/short-video-budgets/);
   assert.match(mockState.llmCalls[0][0], /Thai brands shift budgets to short video ads/);
-  // Plain-text chat: no forced JSON mode, low reasoning effort, 45s budget.
+  // Plain-text chat: no forced JSON mode, low reasoning effort, 55s budget.
   assert.equal(mockState.llmCalls[0][1].responseMimeType, null);
   assert.equal(mockState.llmCalls[0][1].reasoningEffort, "low");
-  assert.equal(mockState.llmCalls[0][1].timeoutMs, 45_000);
+  assert.equal(mockState.llmCalls[0][1].timeoutMs, 55_000);
 
   // Default quota: 20/day, hashed IP, fixed quota day from the mock.
   assert.deepEqual(mockState.reserveCalls, [["hashed:203.0.113.9", "2026-12-10", 20]]);
@@ -1101,11 +1103,15 @@ test("free chat SSE streams meta, delta, then done with the exact JSON payload",
   assert.deepEqual(Object.keys(done.data).sort(), [
     "calendarHints",
     "latencyMs",
+    "model",
     "ok",
+    "provider",
     "receipt",
     "reply",
     "signInHandoffUrl",
   ]);
+  assert.equal(done.data.provider, "sensenova");
+  assert.equal(done.data.model, "x");
   assert.equal(done.data.reply, "แบรนด์ย้ายงบไปวิดีโอสั้น");
   assert.equal(done.data.receipt.confidenceTier, "high_consensus");
 
@@ -1117,14 +1123,14 @@ test("free chat SSE streams meta, delta, then done with the exact JSON payload",
   );
   assert.equal(clientFrames[1].text, "แบรนด์ย้ายงบ");
 
-  // Streaming model call: injectable stream fn, low effort, 45s, request signal.
+  // Streaming model call: injectable stream fn, low effort, 55s, request signal.
   assert.equal(mockState.llmStreamCalls.length, 1);
   assert.equal(mockState.llmCalls.length, 0, "SSE path must not use the non-streaming call");
   const [messages, options] = mockState.llmStreamCalls[0];
   assert.ok(Array.isArray(messages), "callServerLlmStream takes chat messages");
   assert.match(messages[0].content, /https:\/\/brandbuffet\.in\.th\/short-video-budgets/);
   assert.equal(options.reasoningEffort, "low");
-  assert.equal(options.timeoutMs, 45_000);
+  assert.equal(options.timeoutMs, 55_000);
   assert.equal(options.signal, request.signal);
 });
 
@@ -1150,6 +1156,8 @@ test("free chat SSE falls back to the deterministic grounded reply when streamin
   assert.equal(done.event, "done");
   assert.match(done.data.reply, /Thai brands shift budgets to short video ads/);
   assert.match(done.data.reply, /shoppable short video/);
+  assert.ok(!("model" in done.data), "deterministic fallback carries no LLM model metadata");
+  assert.ok(!("provider" in done.data), "deterministic fallback carries no LLM provider metadata");
   const fallbackDeltas = frames
     .filter((frame) => frame.event === "delta")
     .map((frame) => frame.data.text)
@@ -1206,11 +1214,15 @@ test("free chat keeps the exact JSON response when Accept is not text/event-stre
   assert.deepEqual(Object.keys(body).sort(), [
     "calendarHints",
     "latencyMs",
+    "model",
     "ok",
+    "provider",
     "receipt",
     "reply",
     "signInHandoffUrl",
   ]);
+  assert.equal(body.provider, "gemini");
+  assert.equal(body.model, "x");
   assert.equal(body.reply, "plain json reply");
   assert.equal(mockState.llmCalls.length, 1);
   assert.equal(mockState.llmStreamCalls.length, 0, "JSON path must not call the streaming model");

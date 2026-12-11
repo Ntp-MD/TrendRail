@@ -731,7 +731,7 @@ test("fusion single-source routes call only their own knowledge source", async (
   assert.equal(privateOnly.centralReceipt.confidenceTier, "no_data");
 });
 
-test("fusion router passes plain-text options (responseMimeType null, low effort, 45s) to callLlmFn", async () => {
+test("fusion router passes plain-text options (responseMimeType null, low effort, 55s) to callLlmFn", async () => {
   resetShared();
   let seenOptions = null;
   const result = await fusion.runFusionQuery("What are the latest Thai market trends today?", {
@@ -750,9 +750,55 @@ test("fusion router passes plain-text options (responseMimeType null, low effort
   });
   assert.equal(result.route, "central");
   assert.equal(result.reply, "Grounded answer from verified sources");
+  assert.equal(result.provider, "sensenova", "LLM success surfaces provider metadata");
+  assert.equal(result.model, "sensenova-6.8-flash", "LLM success surfaces the server-reported model");
+  assert.equal(result.reasoningEffort, "low");
   assert.equal(seenOptions.responseMimeType, null);
   assert.equal(seenOptions.reasoningEffort, "low");
-  assert.equal(seenOptions.timeoutMs, 45_000);
+  assert.equal(seenOptions.timeoutMs, 55_000);
+});
+
+test("fusion payload accepts reasoningEffort high/low and rejects other values", () => {
+  const high = fusion.validateFusionChatPayload({ message: "deep question", reasoningEffort: "high" });
+  assert.equal(high.ok, true);
+  assert.equal(high.value.reasoningEffort, "high");
+
+  const low = fusion.validateFusionChatPayload({ message: "quick question", reasoningEffort: "low" });
+  assert.equal(low.ok, true);
+  assert.equal(low.value.reasoningEffort, "low");
+
+  const absent = fusion.validateFusionChatPayload({ message: "plain question" });
+  assert.equal(absent.ok, true);
+  assert.ok(!("reasoningEffort" in absent.value), "absent reasoningEffort stays absent (defaults to low downstream)");
+
+  const invalid = fusion.validateFusionChatPayload({ message: "question", reasoningEffort: "medium" });
+  assert.equal(invalid.ok, false);
+  assert.equal(invalid.code, "invalid_request");
+});
+
+test("fusion Deep Analysis (high) uses the 90s timeout and surfaces effort + LLM metadata", async () => {
+  resetShared();
+  const result = await fusion.runFusionQuery("What are the latest Thai market trends today?", {
+    workspaceId: WS_A,
+    lang: "en",
+    reasoningEffort: "high",
+    searchCentralFn: async () => [centralResult()],
+    searchPrivateFn: async () => [],
+    callLlmFn: async (_prompt, options) => {
+      assert.equal(options.reasoningEffort, "high");
+      assert.equal(options.timeoutMs, 90_000);
+      return {
+        ok: true,
+        text: "Deep grounded answer",
+        provider: "cloudflare",
+        model: "@cf/google/gemma-4-26b-a4b-it",
+      };
+    },
+  });
+  assert.equal(result.reply, "Deep grounded answer");
+  assert.equal(result.provider, "cloudflare");
+  assert.equal(result.model, "@cf/google/gemma-4-26b-a4b-it");
+  assert.equal(result.reasoningEffort, "high");
 });
 
 // ------------------------------------------------- (c) persona false positive
@@ -943,12 +989,12 @@ test("fusion-chat route returns the documented shape and rejects workspace misma
   assert.equal(invalid.status, 400);
 });
 
-test("fusion-chat route declares maxDuration 60 for the 45s LLM budget", () => {
+test("fusion-chat route declares maxDuration 120 for the Deep Analysis LLM budget", () => {
   const route = fs.readFileSync(
     path.join(ROOT, "apps/web/app/api/workspace/fusion-chat/route.ts"),
     "utf8",
   );
-  assert.match(route, /export const maxDuration = 60;/);
+  assert.match(route, /export const maxDuration = 120;/);
 });
 
 test("fusion-chat SSE streams meta, delta, then done with the exact JSON payload", async () => {
@@ -990,13 +1036,20 @@ test("fusion-chat SSE streams meta, delta, then done with the exact JSON payload
   assert.deepEqual(Object.keys(done.data).sort(), [
     "centralReceipt",
     "latencyMs",
+    "model",
     "ok",
     "privateSources",
+    "provider",
+    "reasoningEffort",
     "reply",
     "route",
   ]);
+  assert.equal(done.data.provider, "sensenova");
+  assert.equal(done.data.model, "x");
+  assert.equal(done.data.reasoningEffort, "low");
   assert.equal(done.data.route, "central");
   assert.equal(done.data.reply, "Grounded streamed answer");
+  assert.equal(done.data.provider, "sensenova");
   assert.deepEqual(
     done.data.centralReceipt.sources.map((s) => s.url),
     ["https://brandbuffet.in.th/short-video-budgets"],
@@ -1008,7 +1061,7 @@ test("fusion-chat SSE streams meta, delta, then done with the exact JSON payload
   assert.ok(Array.isArray(messages), "callServerLlmStream takes chat messages");
   assert.match(messages[0].content, /https:\/\/brandbuffet\.in\.th\/short-video-budgets/);
   assert.equal(options.reasoningEffort, "low");
-  assert.equal(options.timeoutMs, 45_000);
+  assert.equal(options.timeoutMs, 55_000);
   assert.equal(options.signal, request.signal);
 });
 
@@ -1036,6 +1089,11 @@ test("fusion-chat SSE falls back to the deterministic reply when streaming fails
   const done = frames.at(-1);
   assert.equal(done.event, "done");
   assert.match(done.data.reply, /https:\/\/brandbuffet\.in\.th\/short-video-budgets/);
+  assert.deepEqual(
+    Object.keys(done.data).sort(),
+    ["centralReceipt", "latencyMs", "ok", "privateSources", "reply", "route"],
+    "deterministic fallback done payload carries no LLM metadata",
+  );
   const fallbackDeltas = frames
     .filter((frame) => frame.event === "delta")
     .map((frame) => frame.data.text)
@@ -1085,14 +1143,130 @@ test("fusion-chat keeps exact JSON when Accept is not text/event-stream", async 
   assert.deepEqual(Object.keys(body).sort(), [
     "centralReceipt",
     "latencyMs",
+    "model",
     "ok",
     "privateSources",
+    "provider",
+    "reasoningEffort",
     "reply",
     "route",
   ]);
+  assert.equal(body.provider, "sensenova");
+  assert.equal(body.model, "x");
+  assert.equal(body.reasoningEffort, "low");
   assert.equal(body.reply, "json fusion reply");
   assert.equal(shared.llmCalls.length, 1);
   assert.equal(shared.llmStreamCalls.length, 0, "JSON path must not call the streaming model");
+});
+
+test("fusion-chat route forwards reasoningEffort high (90s) and surfaces metadata in JSON", async () => {
+  resetShared();
+  shared.centralImpl = async () => [centralResult()];
+  shared.llmImpl = async () => ({
+    ok: true,
+    text: "deep json reply",
+    provider: "cloudflare",
+    model: "@cf/google/gemma-4-26b-a4b-it",
+  });
+  const res = await fusionRoute.POST(
+    apiRequest("/api/workspace/fusion-chat", {
+      message: "What are the latest Thai market trends today?",
+      workspaceId: WS_A,
+      lang: "en",
+      reasoningEffort: "high",
+    }),
+  );
+  assert.equal(res.status, 200);
+  const body = await res.json();
+  assert.equal(body.reply, "deep json reply");
+  assert.equal(body.provider, "cloudflare");
+  assert.equal(body.model, "@cf/google/gemma-4-26b-a4b-it");
+  assert.equal(body.reasoningEffort, "high");
+  assert.equal(shared.llmCalls.length, 1);
+  assert.equal(shared.llmCalls[0][1].reasoningEffort, "high");
+  assert.equal(shared.llmCalls[0][1].timeoutMs, 90_000);
+
+  const invalid = await fusionRoute.POST(
+    apiRequest("/api/workspace/fusion-chat", {
+      message: "What are the latest Thai market trends today?",
+      workspaceId: WS_A,
+      reasoningEffort: "medium",
+    }),
+  );
+  assert.equal(invalid.status, 400);
+});
+
+test("fusion-chat SSE Deep Analysis (high) uses 90s and includes effort + metadata in done", async () => {
+  resetShared();
+  shared.centralImpl = async () => [centralResult()];
+  shared.llmStreamImpl = async (_messages, options) => {
+    assert.equal(options.reasoningEffort, "high");
+    assert.equal(options.timeoutMs, 90_000);
+    options.onDelta?.("deep streamed answer");
+    return {
+      ok: true,
+      text: "deep streamed answer",
+      provider: "sensenova",
+      model: "sensenova-6.8-flash",
+    };
+  };
+  const res = await fusionRoute.POST(
+    apiRequest(
+      "/api/workspace/fusion-chat",
+      {
+        message: "What are the latest Thai market trends today?",
+        workspaceId: WS_A,
+        lang: "en",
+        reasoningEffort: "high",
+      },
+      { Accept: "text/event-stream" },
+    ),
+  );
+  assert.equal(res.status, 200);
+  const frames = parseSseFrames(await res.text());
+  const done = frames.at(-1);
+  assert.equal(done.event, "done");
+  assert.equal(done.data.reply, "deep streamed answer");
+  assert.equal(done.data.provider, "sensenova");
+  assert.equal(done.data.model, "sensenova-6.8-flash");
+  assert.equal(done.data.reasoningEffort, "high");
+});
+
+test("knowledge-hub Deep Analysis segmented control sends reasoningEffort and shows honest waiting copy", () => {
+  const hub = fs.readFileSync(
+    path.join(ROOT, "apps/web/components/workspace/knowledge-hub.tsx"),
+    "utf8",
+  );
+  assert.match(
+    hub,
+    /const \[reasoningEffort, setReasoningEffort\] = useState<"low" \| "high">\("low"\)/,
+    "reasoningEffort defaults to low",
+  );
+  assert.ok(hub.includes("ตอบไว"), "fast mode label");
+  assert.ok(hub.includes("วิเคราะห์ลึก (~45–60 วิ)"), "deep mode label with honest duration");
+  assert.ok(hub.includes("aria-pressed={reasoningEffort === \"low\"}"), "low segment pressed state");
+  assert.ok(hub.includes("aria-pressed={reasoningEffort === \"high\"}"), "high segment pressed state");
+  assert.ok((hub.match(/<fieldset/g) ?? []).length >= 2, "peer fieldset beside the register control");
+  assert.ok(hub.includes("reasoningEffort"), "reasoningEffort is sent to fusion-chat");
+  assert.match(
+    hub,
+    /กำลังค้นหาแหล่งตลาดและเอกสารของคุณ\$\{registerParticle\}…/,
+    "low waiting copy matches register",
+  );
+  assert.match(
+    hub,
+    /กำลังวิเคราะห์เชิงลึก \(อาจใช้เวลา ~45–60 วินาที\)\$\{registerParticle\}…/,
+    "high waiting copy matches register + duration",
+  );
+  // Deep-mode buttons are shadcn Buttons with explicit type, pressed state, 48px targets.
+  for (const label of ["ตอบไว", "วิเคราะห์ลึก (~45–60 วิ)"]) {
+    const buttonIndex = hub.indexOf(`>\n                    ${label}`) >= 0 ? hub.indexOf(label) : hub.indexOf(label);
+    const tagStart = hub.lastIndexOf("<Button", buttonIndex);
+    const tag = hub.slice(tagStart, hub.indexOf(">", tagStart));
+    assert.ok(tag.includes('type="button"'), `${label} button needs explicit type`);
+    assert.ok(tag.includes("aria-pressed"), `${label} button needs aria-pressed`);
+    assert.ok(tag.includes("min-h-12 px-4"), `${label} button needs 48px touch target`);
+  }
 });
 
 test("fusion-chat SSE pre-stream failures stay plain JSON (403 workspace mismatch, 400 validation)", async () => {
@@ -1200,7 +1374,8 @@ test("fusion LLM prompt dedupes Central by primary verified URL and caps Central
       searchPrivateFn: async () => [1, 2, 3, 4, 5, 6].map(privateRow),
       callLlmFn: async (prompt, options) => {
         seenPrompt = prompt;
-        assert.equal(options.timeoutMs, 45_000);
+        assert.equal(options.reasoningEffort, "low");
+        assert.equal(options.timeoutMs, 55_000);
         return { ok: true, text: "ok", provider: "sensenova", model: "x" };
       },
     },

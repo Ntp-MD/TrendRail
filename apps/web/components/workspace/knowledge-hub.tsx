@@ -350,6 +350,7 @@ export function KnowledgeHub({
   const [failure, setFailure] = useState<string | null>(null);
   const [register, setRegister] = useState<ThaiRegister>("khrap");
   const registerParticle = register === "khrap" ? "ครับ" : "ค่ะ";
+  const [reasoningEffort, setReasoningEffort] = useState<"low" | "high">("low");
   const [sourceName, setSourceName] = useState("");
   const [sourceUrl, setSourceUrl] = useState("");
   const [noteText, setNoteText] = useState("");
@@ -439,7 +440,12 @@ export function KnowledgeHub({
       const response = await fetch("/api/workspace/fusion-chat", {
         method: "POST",
         headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
-        body: JSON.stringify({ message: trimmed.slice(0, 1000), lang: "th", register }),
+        body: JSON.stringify({
+          message: trimmed.slice(0, 1000),
+          lang: "th",
+          register,
+          reasoningEffort,
+        }),
         signal: controller.signal,
       });
       if (!response.ok) {
@@ -682,7 +688,9 @@ export function KnowledgeHub({
                           {turn.streaming && !turn.content ? (
                             <div className="flex flex-col gap-3" aria-busy="true">
                               <p role="status" className="text-sm text-muted-foreground">
-                                กำลังค้นหาแหล่งตลาดและเอกสารของคุณค่ะ…
+                                {reasoningEffort === "high"
+                                  ? `กำลังวิเคราะห์เชิงลึก (อาจใช้เวลา ~45–60 วินาที)${registerParticle}…`
+                                  : `กำลังค้นหาแหล่งตลาดและเอกสารของคุณ${registerParticle}…`}
                               </p>
                               <Skeleton className="h-4 w-3/4" aria-hidden="true" />
                               <Skeleton className="h-4 w-full" aria-hidden="true" />
@@ -805,6 +813,30 @@ export function KnowledgeHub({
                     onClick={() => setRegister("ka")}
                   >
                     ค่ะ
+                  </Button>
+                </div>
+              </fieldset>
+
+              <fieldset className="flex flex-col gap-2 border-0 p-0">
+                <legend className="text-sm font-medium text-foreground">โหมดการวิเคราะห์คำตอบ</legend>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    type="button"
+                    variant={reasoningEffort === "low" ? "default" : "outline"}
+                    aria-pressed={reasoningEffort === "low"}
+                    className="min-h-12 px-4"
+                    onClick={() => setReasoningEffort("low")}
+                  >
+                    ตอบไว
+                  </Button>
+                  <Button
+                    type="button"
+                    variant={reasoningEffort === "high" ? "default" : "outline"}
+                    aria-pressed={reasoningEffort === "high"}
+                    className="min-h-12 px-4"
+                    onClick={() => setReasoningEffort("high")}
+                  >
+                    วิเคราะห์ลึก (~45–60 วิ)
                   </Button>
                 </div>
               </fieldset>

@@ -28,11 +28,14 @@ import {
 
 export type FusionRoute = "central" | "private" | "fusion";
 
+export type FusionReasoningEffort = "low" | "high";
+
 export type FusionChatPayload = {
   message: string;
   workspaceId?: string;
   lang?: "th" | "en";
   register?: ThaiRegister;
+  reasoningEffort?: FusionReasoningEffort;
 };
 
 export type FusionChatValidation =
@@ -138,7 +141,7 @@ export function classifyQueryRoute(query: string, hasWorkspaceContext: boolean):
   return "central";
 }
 
-/** Validate `{ message (1..1000), workspaceId?, lang?, register? }` for `POST /api/workspace/fusion-chat`. */
+/** Validate `{ message (1..1000), workspaceId?, lang?, register?, reasoningEffort? }` for `POST /api/workspace/fusion-chat`. */
 export function validateFusionChatPayload(payload: unknown): FusionChatValidation {
   const fail = (message: string): FusionChatValidation => ({
     ok: false,
@@ -164,11 +167,16 @@ export function validateFusionChatPayload(payload: unknown): FusionChatValidatio
   if (registerRaw && registerRaw !== "ka" && registerRaw !== "khrap") {
     return fail('register must be "ka" or "khrap".');
   }
+  const reasoningRaw = cleanString(record.reasoningEffort).toLowerCase();
+  if (reasoningRaw && reasoningRaw !== "low" && reasoningRaw !== "high") {
+    return fail('reasoningEffort must be "low" or "high".');
+  }
   const value: FusionChatPayload = { message };
   if (workspaceId) value.workspaceId = workspaceId;
   if (langRaw.startsWith("th")) value.lang = "th";
   else if (langRaw.startsWith("en")) value.lang = "en";
   if (registerRaw === "ka" || registerRaw === "khrap") value.register = registerRaw;
+  if (reasoningRaw === "low" || reasoningRaw === "high") value.reasoningEffort = reasoningRaw;
   return { ok: true, value };
 }
 
@@ -190,6 +198,12 @@ export type FusionQueryResult = {
   centralReceipt: ConsensusReceipt;
   privateSources: PrivateSourceCitation[];
   latencyMs: number;
+  /** Server-reported model, present only when the LLM produced the reply. */
+  model?: string;
+  /** Provider that produced the reply, present only on LLM success. */
+  provider?: string;
+  /** Effective reasoning effort, present only on LLM success. */
+  reasoningEffort?: FusionReasoningEffort;
 };
 
 export type RunFusionQueryOptions = WorkspaceRagOptions & {
@@ -198,6 +212,7 @@ export type RunFusionQueryOptions = WorkspaceRagOptions & {
   hasWorkspaceContext?: boolean;
   lang?: "th" | "en";
   register?: ThaiRegister;
+  reasoningEffort?: FusionReasoningEffort;
   searchCentralFn?: typeof searchCentralKnowledge;
   centralSearchFn?: typeof searchCentralKnowledge;
   searchPrivateFn?: typeof searchWorkspaceKnowledge;
@@ -234,6 +249,28 @@ function truncateText(text: string, maxChars: number): string {
 function resolveLang(query: string, requested?: "th" | "en"): "th" | "en" {
   if (requested === "th" || requested === "en") return requested;
   return /[\u0E00-\u0E7F]/u.test(query) ? "th" : "en";
+}
+
+/** Effective reasoning effort: only an explicit `"high"` opts into Deep Analysis. */
+function resolveReasoningEffort(requested?: string): FusionReasoningEffort {
+  return requested === "high" ? "high" : "low";
+}
+
+function fusionTimeoutMs(reasoningEffort: FusionReasoningEffort): number {
+  return reasoningEffort === "high" ? 90_000 : 55_000;
+}
+
+/** Optional server-reported model/provider metadata from a successful LLM call. */
+function llmMetaFrom(result: { model?: unknown; provider?: unknown }): {
+  model?: string;
+  provider?: string;
+} {
+  const meta: { model?: string; provider?: string } = {};
+  if (typeof result.model === "string" && result.model.trim()) meta.model = result.model;
+  if (typeof result.provider === "string" && result.provider.trim()) {
+    meta.provider = result.provider;
+  }
+  return meta;
 }
 
 const EMPTY_RECEIPT_TH_LABEL = "ไม่มีข้อมูลที่ยืนยันได้";
@@ -450,6 +487,7 @@ export type PreparedFusionQuery = {
   route: FusionRoute;
   lang: "th" | "en";
   register: ThaiRegister;
+  reasoningEffort: FusionReasoningEffort;
   centralResults: CentralSearchResult[];
   privateResults: WorkspaceKnowledgeSearchResult[];
   centralReceipt: ConsensusReceipt;
@@ -468,6 +506,7 @@ export type FusionStreamMeta = {
 export type FusionStreamHandlers = {
   onMeta?: (meta: FusionStreamMeta) => void;
   onDelta?: (text: string) => void;
+  reasoningEffort?: FusionReasoningEffort;
   signal?: AbortSignal;
   callLlmStreamFn?: typeof callServerLlmStream;
   callServerLlmStream?: typeof callServerLlmStream;
@@ -500,6 +539,7 @@ export async function prepareFusionQuery(
   const route = classifyQueryRoute(query, hasWorkspaceContext);
   const lang = resolveLang(query, options.lang);
   const register = resolveThaiRegister(options.register);
+  const reasoningEffort = resolveReasoningEffort(options.reasoningEffort);
 
   const searchCentralFn =
     options.searchCentralFn ?? options.centralSearchFn ?? searchCentralKnowledge;
@@ -575,6 +615,7 @@ export async function prepareFusionQuery(
     route,
     lang,
     register,
+    reasoningEffort,
     centralResults,
     privateResults,
     centralReceipt,
@@ -585,7 +626,11 @@ export async function prepareFusionQuery(
   };
 }
 
-function toFusionQueryResult(prepared: PreparedFusionQuery, reply: string): FusionQueryResult {
+function toFusionQueryResult(
+  prepared: PreparedFusionQuery,
+  reply: string,
+  meta?: { model?: string; provider?: string; reasoningEffort?: FusionReasoningEffort },
+): FusionQueryResult {
   return {
     ok: true,
     route: prepared.route,
@@ -593,6 +638,9 @@ function toFusionQueryResult(prepared: PreparedFusionQuery, reply: string): Fusi
     centralReceipt: prepared.centralReceipt,
     privateSources: prepared.privateSources,
     latencyMs: Math.max(0, Date.now() - prepared.startedAt),
+    ...(meta?.model ? { model: meta.model } : {}),
+    ...(meta?.provider ? { provider: meta.provider } : {}),
+    ...(meta?.reasoningEffort ? { reasoningEffort: meta.reasoningEffort } : {}),
   };
 }
 
@@ -617,6 +665,7 @@ export async function runFusionQuery(
 ): Promise<FusionQueryResult> {
   const prepared = await prepareFusionQuery(queryOrInput, options);
   let reply = prepared.deterministicReply;
+  let llmMeta: { model?: string; provider?: string; reasoningEffort?: FusionReasoningEffort } = {};
   if (prepared.hasEvidence && prepared.query) {
     const callLlmFn = options.callLlmFn ?? options.llmFn ?? callServerLlm;
     try {
@@ -633,18 +682,19 @@ export async function runFusionQuery(
           temperature: 0.3,
           maxOutputTokens: 700,
           responseMimeType: null,
-          reasoningEffort: "low",
-          timeoutMs: 45_000,
+          reasoningEffort: prepared.reasoningEffort,
+          timeoutMs: fusionTimeoutMs(prepared.reasoningEffort),
         },
       );
       if (llm?.ok && typeof llm.text === "string" && llm.text.trim()) {
         reply = llm.text.trim();
+        llmMeta = { ...llmMetaFrom(llm), reasoningEffort: prepared.reasoningEffort };
       }
     } catch {
       reply = prepared.deterministicReply;
     }
   }
-  return toFusionQueryResult(prepared, reply);
+  return toFusionQueryResult(prepared, reply, llmMeta);
 }
 
 /**
@@ -664,6 +714,14 @@ export async function completeFusionQueryStream(
     centralReceipt: prepared.centralReceipt,
     privateSources: prepared.privateSources,
   });
+
+  const reasoningEffort: FusionReasoningEffort =
+    handlers.reasoningEffort === "low" || handlers.reasoningEffort === "high"
+      ? handlers.reasoningEffort
+      : options.reasoningEffort === "low" || options.reasoningEffort === "high"
+        ? options.reasoningEffort
+        : resolveReasoningEffort(prepared.reasoningEffort);
+  let llmMeta: { model?: string; provider?: string; reasoningEffort?: FusionReasoningEffort } = {};
 
   let reply = prepared.deterministicReply;
   let emittedDelta = false;
@@ -698,8 +756,8 @@ export async function completeFusionQueryStream(
         const llm = await callLlmStreamFn([{ role: "user", content: prompt }], {
           temperature: 0.3,
           maxOutputTokens: 700,
-          reasoningEffort: "low",
-          timeoutMs: 45_000,
+          reasoningEffort,
+          timeoutMs: fusionTimeoutMs(reasoningEffort),
           signal: handlers.signal ?? options.signal,
           onDelta: (text: string) => {
             if (!text) return;
@@ -709,6 +767,7 @@ export async function completeFusionQueryStream(
         });
         const resultText = llm?.ok && typeof llm.text === "string" ? llm.text.trim() : "";
         if (llm?.ok && (resultText || streamedText.trim())) {
+          llmMeta = { ...llmMetaFrom(llm), reasoningEffort };
           reply = resultText || streamedText.trim();
           if (!streamedText.trim() && resultText) emitDelta(resultText);
         } else if (!emittedDelta) {
@@ -725,7 +784,7 @@ export async function completeFusionQueryStream(
     emitDelta(reply);
   }
 
-  return toFusionQueryResult(prepared, reply);
+  return toFusionQueryResult(prepared, reply, llmMeta);
 }
 
 /** Prepare a fusion query, then complete it with streamed tokens. */

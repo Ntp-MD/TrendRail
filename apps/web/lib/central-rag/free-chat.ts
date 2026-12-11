@@ -721,6 +721,19 @@ export type FreeChatDeps = {
   nowFn?: () => Date;
 };
 
+/** Optional server-reported model/provider metadata from a successful LLM call. */
+function llmMetaFrom(result: { model?: unknown; provider?: unknown }): {
+  model?: string;
+  provider?: string;
+} {
+  const meta: { model?: string; provider?: string } = {};
+  if (typeof result.model === "string" && result.model.trim()) meta.model = result.model;
+  if (typeof result.provider === "string" && result.provider.trim()) {
+    meta.provider = result.provider;
+  }
+  return meta;
+}
+
 function jsonError(status: number, body: Record<string, unknown>): Response {
   return Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
 }
@@ -827,6 +840,8 @@ export async function handleFreeChatRequest(
   const signInHandoffUrl = `${FREE_CHAT_SIGN_IN_URL}&prompt=${encodeURIComponent(value.message)}`;
   const wantsEventStream = (request.headers.get("accept") ?? "").includes("text/event-stream");
 
+  let llmMeta: { model?: string; provider?: string } = {};
+
   const buildReply = async (): Promise<string> => {
     if (receipt.confidenceTier === "no_data") {
       return abstentionReply(lang);
@@ -841,12 +856,15 @@ export async function handleFreeChatRequest(
           maxOutputTokens: 700,
           responseMimeType: null,
           reasoningEffort: "low",
-          timeoutMs: 45_000,
+          timeoutMs: 55_000,
         },
       );
       if (llm?.ok) {
         const text = typeof llm.text === "string" ? llm.text.trim() : "";
-        if (text) answered = text;
+        if (text) {
+          answered = text;
+          llmMeta = llmMetaFrom(llm);
+        }
       }
     } catch {
       answered = null;
@@ -867,6 +885,7 @@ export async function handleFreeChatRequest(
         calendarHints,
         latencyMs: Math.max(0, Date.now() - startedAt),
         signInHandoffUrl,
+        ...llmMeta,
       },
       { headers: { "Cache-Control": "no-store" } },
     );
@@ -919,7 +938,7 @@ export async function handleFreeChatRequest(
               temperature: 0.2,
               maxOutputTokens: 700,
               reasoningEffort: "low",
-              timeoutMs: 45_000,
+              timeoutMs: 55_000,
               signal: request.signal,
               onDelta: (text: string) => {
                 if (!text) return;
@@ -930,6 +949,7 @@ export async function handleFreeChatRequest(
             });
             const resultText = llm?.ok && typeof llm.text === "string" ? llm.text.trim() : "";
             if (llm?.ok && (resultText || streamedText.trim())) {
+              llmMeta = llmMetaFrom(llm);
               reply = resultText || streamedText.trim();
               if (!streamedText.trim() && resultText) {
                 emittedDelta = true;
@@ -953,6 +973,7 @@ export async function handleFreeChatRequest(
         calendarHints,
         latencyMs: Math.max(0, Date.now() - startedAt),
         signInHandoffUrl,
+        ...llmMeta,
       });
       try {
         controller.close();

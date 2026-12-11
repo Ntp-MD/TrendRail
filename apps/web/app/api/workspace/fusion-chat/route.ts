@@ -9,7 +9,7 @@ import { activeWorkspaceId } from "@/lib/workspaces/scoped";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-export const maxDuration = 60;
+export const maxDuration = 120;
 
 const NO_STORE_HEADERS = { "Cache-Control": "no-store" };
 
@@ -21,7 +21,7 @@ function cleanString(value: unknown): string {
  * `POST /api/workspace/fusion-chat` — unified Raily chat over Central RAG,
  * this workspace's private documents, or both (Fusion Router).
  *
- * Body: `{ message (1..1000), workspaceId?, lang?: "th"|"en", register?: "ka"|"khrap" }`.
+ * Body: `{ message (1..1000), workspaceId?, lang?: "th"|"en", register?: "ka"|"khrap", reasoningEffort?: "low"|"high" }`.
  * The caller's active workspace (from membership) is the only workspace ever
  * queried privately; an explicit `workspaceId` must match it or the request
  * is rejected with 403. With no active workspace the router falls back to
@@ -81,6 +81,7 @@ export async function POST(request: Request): Promise<Response> {
         hasWorkspaceContext: Boolean(workspaceId),
         ...(value.lang ? { lang: value.lang } : {}),
         ...(value.register ? { register: value.register } : {}),
+        ...(value.reasoningEffort ? { reasoningEffort: value.reasoningEffort } : {}),
       });
     } catch {
       return Response.json(
@@ -109,6 +110,7 @@ export async function POST(request: Request): Promise<Response> {
               hasWorkspaceContext: Boolean(workspaceId),
               ...(value.lang ? { lang: value.lang } : {}),
               ...(value.register ? { register: value.register } : {}),
+              ...(value.reasoningEffort ? { reasoningEffort: value.reasoningEffort } : {}),
             },
             {
               signal: request.signal,
@@ -123,6 +125,9 @@ export async function POST(request: Request): Promise<Response> {
             centralReceipt: result.centralReceipt,
             privateSources: result.privateSources,
             latencyMs: result.latencyMs,
+            ...(result.model ? { model: result.model } : {}),
+            ...(result.provider ? { provider: result.provider } : {}),
+            ...(result.reasoningEffort ? { reasoningEffort: result.reasoningEffort } : {}),
           });
         } catch {
           send("done", {
@@ -156,6 +161,7 @@ export async function POST(request: Request): Promise<Response> {
       hasWorkspaceContext: Boolean(workspaceId),
       ...(value.lang ? { lang: value.lang } : {}),
       ...(value.register ? { register: value.register } : {}),
+      ...(value.reasoningEffort ? { reasoningEffort: value.reasoningEffort } : {}),
     });
     return Response.json(
       {
@@ -165,6 +171,9 @@ export async function POST(request: Request): Promise<Response> {
         centralReceipt: result.centralReceipt,
         privateSources: result.privateSources,
         latencyMs: result.latencyMs,
+        ...(result.model ? { model: result.model } : {}),
+        ...(result.provider ? { provider: result.provider } : {}),
+        ...(result.reasoningEffort ? { reasoningEffort: result.reasoningEffort } : {}),
       },
       { headers: NO_STORE_HEADERS },
     );
