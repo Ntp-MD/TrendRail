@@ -127,11 +127,21 @@ export async function callServerSenseNova(
     timeoutMs?: number;
     model?: string;
     baseUrl?: string;
+    responseMimeType?: string | null;
+    reasoningEffort?: "low" | "medium" | "high";
   } = {},
 ): Promise<SenseNovaCallResult> {
   return callServerSenseNovaMessages([{ role: "user", content: prompt }], {
-    ...options,
-    responseFormat: { type: "json_object" },
+    temperature: options.temperature,
+    maxOutputTokens: options.maxOutputTokens,
+    timeoutMs: options.timeoutMs,
+    model: options.model,
+    baseUrl: options.baseUrl,
+    reasoningEffort: options.reasoningEffort,
+    responseFormat:
+      options.responseMimeType !== null && options.responseMimeType !== "text/plain"
+        ? { type: "json_object" }
+        : undefined,
   });
 }
 
@@ -149,6 +159,7 @@ async function callServerSenseNovaMessages(
     model?: string;
     baseUrl?: string;
     responseFormat?: { type: "json_object" };
+    reasoningEffort?: "low" | "medium" | "high";
   } = {},
 ): Promise<SenseNovaCallResult> {
   const model = options.model?.trim() || serverSenseNovaModel();
@@ -167,6 +178,7 @@ async function callServerSenseNovaMessages(
     model,
     messages,
     ...(options.responseFormat ? { response_format: { type: "json_object" } } : {}),
+    ...(options.reasoningEffort ? { reasoning_effort: options.reasoningEffort } : {}),
     temperature: options.temperature ?? 0.4,
     max_tokens: resolveMaxTokens(options.maxOutputTokens),
   };

@@ -723,6 +723,30 @@ test("fusion single-source routes call only their own knowledge source", async (
   assert.equal(privateOnly.centralReceipt.confidenceTier, "no_data");
 });
 
+test("fusion router passes plain-text options (responseMimeType null, low effort, 25s) to callLlmFn", async () => {
+  resetShared();
+  let seenOptions = null;
+  const result = await fusion.runFusionQuery("What are the latest Thai market trends today?", {
+    workspaceId: WS_A,
+    searchCentralFn: async () => [centralResult()],
+    searchPrivateFn: async () => [],
+    callLlmFn: async (_prompt, options) => {
+      seenOptions = options;
+      return {
+        ok: true,
+        text: "Grounded answer from verified sources",
+        provider: "sensenova",
+        model: "sensenova-6.8-flash",
+      };
+    },
+  });
+  assert.equal(result.route, "central");
+  assert.equal(result.reply, "Grounded answer from verified sources");
+  assert.equal(seenOptions.responseMimeType, null);
+  assert.equal(seenOptions.reasoningEffort, "low");
+  assert.equal(seenOptions.timeoutMs, 25_000);
+});
+
 // ------------------------------------------------- (c) persona false positive
 
 test("(c) 'huawei watch d3' never triggers high priority for a non-wearable persona", () => {

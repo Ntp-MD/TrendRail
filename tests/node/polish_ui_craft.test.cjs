@@ -335,6 +335,22 @@ test("scroll surfaces contain overscroll and metrics keep tabular numerals", () 
   }
 });
 
+test("lead-studio pending copy names checking relevant information, not running tools", () => {
+  const leadStudio = readWeb("components/live/lead-studio.tsx");
+  assert.ok(
+    leadStudio.includes("Raily กำลังตรวจข้อมูลที่เกี่ยวข้อง…"),
+    "Thai pending copy must say Raily is checking relevant information",
+  );
+  assert.ok(
+    leadStudio.includes("Raily is checking relevant information…"),
+    "English pending copy must say Raily is checking relevant information",
+  );
+  assert.doesNotMatch(leadStudio, /กำลังคิดและเรียกเครื่องมือ/);
+  assert.doesNotMatch(leadStudio, /เรียกเครื่องมือ/);
+  assert.doesNotMatch(leadStudio, /thinking and running tools/);
+  assert.doesNotMatch(leadStudio, /running tools/);
+});
+
 test("every img element declares alt text", () => {
   for (const { file, source } of tsxFiles()) {
     for (const tag of jsxTags(source, "img")) {

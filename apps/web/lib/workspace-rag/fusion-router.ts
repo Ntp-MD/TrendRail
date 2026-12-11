@@ -543,7 +543,13 @@ export async function runFusionQuery(
     try {
       const llm = await callLlmFn(
         buildFusionLlmPrompt({ query, lang, route, centralResults, receipt, privateResults }),
-        { temperature: 0.3, maxOutputTokens: 700, timeoutMs: 20_000 },
+        {
+          temperature: 0.3,
+          maxOutputTokens: 700,
+          responseMimeType: null,
+          reasoningEffort: "low",
+          timeoutMs: 25_000,
+        },
       );
       if (llm?.ok && typeof llm.text === "string" && llm.text.trim()) {
         reply = llm.text.trim();

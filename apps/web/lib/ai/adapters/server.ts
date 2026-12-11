@@ -73,6 +73,7 @@ export async function callServerLlm(
     timeoutMs?: number;
     model?: string;
     responseMimeType?: string | null;
+    reasoningEffort?: "low" | "medium" | "high";
     signal?: AbortSignal;
   } = {},
 ): Promise<ServerLlmCallResult> {
@@ -81,7 +82,14 @@ export async function callServerLlm(
     const res = await callServerGemini(prompt, options);
     return { ...res, provider: "gemini" };
   }
-  const res = await callServerSenseNova(prompt, options);
+  const res = await callServerSenseNova(prompt, {
+    temperature: options.temperature,
+    maxOutputTokens: options.maxOutputTokens,
+    timeoutMs: options.timeoutMs,
+    model: options.model,
+    responseMimeType: options.responseMimeType,
+    reasoningEffort: options.reasoningEffort,
+  });
   return { ...res, provider: "sensenova" };
 }
 

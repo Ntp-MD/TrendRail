@@ -512,6 +512,10 @@ test("free chat answers from verified evidence with receipt and calendar hints",
   assert.equal(mockState.llmCalls.length, 1);
   assert.match(mockState.llmCalls[0][0], /https:\/\/brandbuffet\.in\.th\/short-video-budgets/);
   assert.match(mockState.llmCalls[0][0], /Thai brands shift budgets to short video ads/);
+  // Plain-text chat: no forced JSON mode, low reasoning effort, 25s budget.
+  assert.equal(mockState.llmCalls[0][1].responseMimeType, null);
+  assert.equal(mockState.llmCalls[0][1].reasoningEffort, "low");
+  assert.equal(mockState.llmCalls[0][1].timeoutMs, 25_000);
 
   // Default quota: 20/day, hashed IP, fixed quota day from the mock.
   assert.deepEqual(mockState.reserveCalls, [["hashed:203.0.113.9", "2026-12-10", 20]]);

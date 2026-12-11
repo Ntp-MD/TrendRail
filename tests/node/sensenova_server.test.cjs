@@ -115,6 +115,96 @@ test("callServerSenseNova sends OpenAI-compatible request with reasoning budget 
     },
   ));
 
+test("callServerSenseNova omits response_format for plain-text chat and forwards reasoning_effort", () =>
+  withEnv(
+    {
+      SENSENOVA_API_KEY: "sk-test-sensenova-key-0123456789abcdef",
+      SENSENOVA_MAX_TOKENS: undefined,
+    },
+    async () => {
+      const bodies = [];
+      globalThis.fetch = async (_url, init) => {
+        bodies.push(JSON.parse(init.body));
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            choices: [{ message: { content: "คำตอบภาษาไทยล้วน ๆ" } }],
+          }),
+        };
+      };
+
+      const plain = await sensenova.callServerSenseNova("ตอบเป็นข้อความธรรมดา", {
+        responseMimeType: null,
+        reasoningEffort: "low",
+        timeoutMs: 25_000,
+      });
+      assert.equal(plain.ok, true);
+      assert.equal(plain.text, "คำตอบภาษาไทยล้วน ๆ");
+      assert.ok(!("response_format" in bodies[0]), "plain-text chat must omit response_format");
+      assert.equal(bodies[0].reasoning_effort, "low");
+
+      const textPlain = await sensenova.callServerSenseNova("plain text please", {
+        responseMimeType: "text/plain",
+      });
+      assert.equal(textPlain.ok, true);
+      assert.ok(!("response_format" in bodies[1]));
+      assert.ok(!("reasoning_effort" in bodies[1]), "reasoning_effort omitted when not provided");
+    },
+  ));
+
+test("callServerSenseNova preserves default JSON mode when responseMimeType is omitted", () =>
+  withEnv(
+    {
+      SENSENOVA_API_KEY: "sk-test-sensenova-key-0123456789abcdef",
+      SENSENOVA_MAX_TOKENS: undefined,
+    },
+    async () => {
+      let seenBody = null;
+      globalThis.fetch = async (_url, init) => {
+        seenBody = JSON.parse(init.body);
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ choices: [{ message: { content: '{"ok":true}' } }] }),
+        };
+      };
+      const res = await sensenova.callServerSenseNova("hello");
+      assert.equal(res.ok, true);
+      assert.deepEqual(seenBody.response_format, { type: "json_object" });
+      assert.ok(!("reasoning_effort" in seenBody));
+    },
+  ));
+
+test("callServerLlm forwards responseMimeType and reasoningEffort to SenseNova plain-text chat", () =>
+  withEnv(
+    {
+      AI_PROVIDER: "sensenova",
+      SENSENOVA_API_KEY: "sk-test-sensenova-key-0123456789abcdef",
+      SENSENOVA_MAX_TOKENS: undefined,
+    },
+    async () => {
+      let seenBody = null;
+      globalThis.fetch = async (_url, init) => {
+        seenBody = JSON.parse(init.body);
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ choices: [{ message: { content: "natural answer" } }] }),
+        };
+      };
+      const res = await serverRouter.callServerLlm("hi", {
+        responseMimeType: null,
+        reasoningEffort: "low",
+        timeoutMs: 25_000,
+      });
+      assert.equal(res.ok, true);
+      assert.equal(res.provider, "sensenova");
+      assert.ok(!("response_format" in seenBody));
+      assert.equal(seenBody.reasoning_effort, "low");
+    },
+  ));
+
 test("callServerSenseNova extracts multipart content, rejects empty length cutoffs, and retries cleanly", () =>
   withEnv({ SENSENOVA_API_KEY: "sk-test-secret-abcdef0123456789abcdef" }, async () => {
     // Array content parts supported

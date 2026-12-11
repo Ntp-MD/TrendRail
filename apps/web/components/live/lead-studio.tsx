@@ -1446,7 +1446,7 @@ export function LeadStudio({
             ))}
             {busy ? (
               <div role="status" className="lead-msg lead-msg-ai lead-msg-pending">
-                <p>{th ? "Raily กำลังคิดและเรียกเครื่องมือ…" : "Raily is thinking and running tools…"}</p>
+                <p>{th ? "Raily กำลังตรวจข้อมูลที่เกี่ยวข้อง…" : "Raily is checking relevant information…"}</p>
               </div>
             ) : null}
           </div>

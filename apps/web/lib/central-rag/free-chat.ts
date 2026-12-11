@@ -825,7 +825,13 @@ export async function handleFreeChatRequest(
     try {
       const llm = await callLlmFn(
         buildLlmPrompt({ payload: value, lang, results: strongResults, receipt, calendarHints }),
-        { temperature: 0.2, maxOutputTokens: 700, timeoutMs: 20_000 },
+        {
+          temperature: 0.2,
+          maxOutputTokens: 700,
+          responseMimeType: null,
+          reasoningEffort: "low",
+          timeoutMs: 25_000,
+        },
       );
       if (llm?.ok) {
         const text = typeof llm.text === "string" ? llm.text.trim() : "";
