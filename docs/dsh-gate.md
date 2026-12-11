@@ -29,6 +29,8 @@ It sets `core.hooksPath` to this repository's `.githooks` directory and stores t
 
 Protected paths are `apps/`, `backend/`, `scripts/`, `supabase/`, `tests/`, `tools/`, `e2e/`, `packaging/`, `.githooks/`, and the root build files (`package.json`, `package-lock.json`, `biome.json`, `pyproject.toml`, requirements, tsconfig, Next config). Documentation and `.dsh-worker/` state are not protected.
 
+UX/UI files under `apps/web/` are exempt, so they can be committed and pushed directly without `dsh_promote_task`. The exemption covers CSS files anywhere under `apps/web/`, `.tsx`, `.jsx`, and `.css` files under `apps/web/components/`, `.tsx`, `.jsx`, and `.css` files under `apps/web/app/` outside `apps/web/app/api/`, and everything under `apps/web/public/`. Backend, API, lib, worker, scripts, tests, tools, schemas, configs, and `.githooks/` paths remain gated, including `apps/web/app/api/`, `apps/web/lib/`, and `apps/worker/`.
+
 ## Limits
 
 - Hooks are local. `git commit --no-verify` and `git push --no-verify` bypass them; using either is a rules violation, not a shortcut.

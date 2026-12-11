@@ -23,6 +23,12 @@ const PROTECTED = [
   /^next\.config\.[cm]?[jt]s$/,
   /^\.githooks\//
 ];
+const UX_UI_EXEMPT = [
+  /^apps\/web\/.+\.css$/,
+  /^apps\/web\/components\/.+\.(tsx|jsx|css)$/,
+  /^apps\/web\/app\/(?!api\/).+\.(tsx|jsx|css)$/,
+  /^apps\/web\/public\//
+];
 
 function assert(ok, message) {
   if (!ok) throw Error(message);
@@ -72,6 +78,7 @@ export function saveJob(job, file) {
 
 export function isProtectedPath(file) {
   const normal = String(file).replace(/\\/g, '/').replace(/^\.\//, '');
+  if (UX_UI_EXEMPT.some((pattern) => pattern.test(normal))) return false;
   return PROTECTED.some((pattern) => pattern.test(normal));
 }
 
