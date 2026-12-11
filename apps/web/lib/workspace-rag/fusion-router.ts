@@ -17,6 +17,7 @@ import {
   buildConsensusReceipt,
   type ConsensusReceipt,
   filterWeakCentralResults,
+  stripUrlsFromReply as stripCentralUrlsFromReply,
 } from "@/lib/central-rag/free-chat";
 import { type CentralSearchResult, searchCentralKnowledge } from "@/lib/central-rag/search";
 import { normalizeThaiRegister, resolveThaiRegister, type ThaiRegister } from "./register";
@@ -257,7 +258,12 @@ function resolveReasoningEffort(requested?: string): FusionReasoningEffort {
 }
 
 function fusionTimeoutMs(reasoningEffort: FusionReasoningEffort): number {
-  return reasoningEffort === "high" ? 90_000 : 55_000;
+  return reasoningEffort === "high" ? 90_000 : 25_000;
+}
+
+/** Strip model-written URLs from a fusion reply (receipt sources unchanged). */
+export function stripUrlsFromReply(text: string): string {
+  return stripCentralUrlsFromReply(text);
 }
 
 /** Optional server-reported model/provider metadata from a successful LLM call. */
@@ -447,35 +453,46 @@ function buildFusionLlmPrompt(args: {
   const th = args.lang === "th";
   const lines: string[] = [
     th
-      ? "คุณคือ Raily ผู้ช่วยการตลาดใน Workspace ตอบเป็นภาษาไทย ใช้เฉพาะหลักฐานด้านล่างเท่านั้น อ้างอิงแหล่งตลาดด้วย URL HTTPS ที่ให้มา และอ้างอิงเอกสารส่วนตัวด้วยชื่อไฟล์ตรงตัวในวงเล็บเหลี่ยม เช่น [ชื่อไฟล์] ห้ามแต่งข้อเท็จจริงหรือลิงก์"
-      : "You are Raily, the workspace marketing assistant. Reply in English using ONLY the evidence below. Cite market sources with the exact HTTPS URLs given, and cite private documents by their exact file name in square brackets, e.g. [file name]. Never invent facts or links.",
+      ? "คุณคือ Raily ผู้ช่วยการตลาดใน Workspace ตอบเป็นภาษาไทย ในย่อหน้าสั้น ๆ หรือ bullet สั้น ๆ ใช้เฉพาะหลักฐานด้านล่างเท่านั้น อ้างอิงหลักฐานตลาดด้วยเลขในวงเล็บเหลี่ยมเท่านั้น เช่น [1] [2] และอ้างอิงเอกสารส่วนตัวด้วยชื่อไฟล์ตรงตัวในวงเล็บเหลี่ยม เช่น [ชื่อไฟล์] ห้ามเขียน URL หรือลิงก์ใด ๆ รวมถึงลิงก์ที่เดาจากชื่อโดเมน ห้ามแต่งข้อเท็จจริงหรือลิงก์ ห้ามพูดถึงการทำงานภายในหรือป้ายกำกับของหลักฐาน หากหลักฐานไม่พอให้บอกตรง ๆ ว่าไม่มีข้อมูลที่เพียงพอ"
+      : "You are Raily, the workspace marketing assistant. Reply in English in plain short paragraphs or short bullets, using ONLY the evidence below. Cite market evidence only as [1], [2], and so on, and cite private documents by their exact file name in square brackets, e.g. [file name]. Never write any URL or any link, including links guessed from a domain name. Never invent facts or links. Never refer to internal workings or evidence labels. If the evidence is not enough, say so plainly.",
     "",
     `${th ? "คำถาม" : "Question"}: ${args.query}`,
-    "",
-    `${th ? "เส้นทางคำตอบ" : "Route"}: ${args.route}`,
   ];
   const verifiedUrls = new Set(args.receipt.sources.map((source) => source.url));
+  const domainByUrl = new Map(
+    args.receipt.sources.map((source) => [source.url, cleanString(source.source_domain)]),
+  );
   if (args.centralResults.length > 0) {
     lines.push("", th ? "หลักฐานตลาด:" : "Market evidence:");
     const evidenceResults = dedupeResultsByPrimaryVerifiedUrl(
       args.centralResults,
       verifiedUrls,
     ).slice(0, 4);
-    for (const result of evidenceResults) {
-      const urls = result.sources
-        .map((source) =>
-          source && typeof source === "object" ? (source as { url?: unknown }).url : undefined,
-        )
-        .filter((url): url is string => typeof url === "string" && verifiedUrls.has(url));
-      lines.push(
-        `- ${truncateText(result.title, 120)} — ${truncateText(result.summary, 220)} (${urls.join(", ")})`,
-      );
-    }
+    evidenceResults.forEach((result, index) => {
+      const primaryUrl = primaryVerifiedUrl(result, verifiedUrls);
+      let domain = primaryUrl ? cleanString(domainByUrl.get(primaryUrl)) : "";
+      if (!domain && primaryUrl) {
+        try {
+          domain = new URL(primaryUrl).hostname;
+        } catch {
+          domain = "";
+        }
+      }
+      const title = stripUrlsFromReply(truncateText(result.title, 120));
+      const summary = stripUrlsFromReply(truncateText(result.summary, 220));
+      const parts = [`[${index + 1}]`];
+      if (title) parts.push(title);
+      if (summary) parts.push(summary);
+      const body = parts.join(" — ").replace(`[${index + 1}] —`, `[${index + 1}]`);
+      lines.push(`- ${body}${domain ? ` (${domain})` : ""}`);
+    });
   }
   if (args.privateResults.length > 0) {
     lines.push("", th ? "หลักฐานเอกสาร Workspace:" : "Workspace document evidence:");
     for (const result of args.privateResults.slice(0, 4)) {
-      lines.push(`- [${result.source_name}] ${truncateText(result.content, 220)}`);
+      lines.push(
+        `- [${result.source_name}] ${stripUrlsFromReply(truncateText(result.content, 220))}`,
+      );
     }
   }
   return lines.join("\n");
@@ -687,8 +704,11 @@ export async function runFusionQuery(
         },
       );
       if (llm?.ok && typeof llm.text === "string" && llm.text.trim()) {
-        reply = llm.text.trim();
-        llmMeta = { ...llmMetaFrom(llm), reasoningEffort: prepared.reasoningEffort };
+        const cleaned = stripUrlsFromReply(llm.text.trim()).trim();
+        if (cleaned) {
+          reply = cleaned;
+          llmMeta = { ...llmMetaFrom(llm), reasoningEffort: prepared.reasoningEffort };
+        }
       }
     } catch {
       reply = prepared.deterministicReply;
@@ -762,14 +782,22 @@ export async function completeFusionQueryStream(
           onDelta: (text: string) => {
             if (!text) return;
             streamedText += text;
-            emitDelta(text);
+            emitDelta(stripUrlsFromReply(text));
           },
         });
-        const resultText = llm?.ok && typeof llm.text === "string" ? llm.text.trim() : "";
+        const resultText =
+          llm?.ok && typeof llm.text === "string"
+            ? stripUrlsFromReply(llm.text.trim()).trim()
+            : "";
         if (llm?.ok && (resultText || streamedText.trim())) {
-          llmMeta = { ...llmMetaFrom(llm), reasoningEffort };
-          reply = resultText || streamedText.trim();
-          if (!streamedText.trim() && resultText) emitDelta(resultText);
+          reply = resultText || stripUrlsFromReply(streamedText.trim()).trim();
+          if (reply) llmMeta = { ...llmMetaFrom(llm), reasoningEffort };
+          if (!reply) {
+            reply = prepared.deterministicReply;
+            if (!emittedDelta) emitDelta(reply);
+          } else if (!streamedText.trim() && resultText) {
+            emitDelta(resultText);
+          }
         } else if (!emittedDelta) {
           emitDelta(reply);
         }

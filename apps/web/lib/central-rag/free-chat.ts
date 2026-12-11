@@ -431,6 +431,25 @@ function truncateText(text: string, maxChars: number): string {
   return collapsed.length > maxChars ? `${collapsed.slice(0, maxChars).trim()}…` : collapsed;
 }
 
+/**
+ * Strip any `http://`/`https://` URL from model reply text and collapse
+ * leftover empty parentheses (e.g. `(https://…)`) and stray spacing.
+ * Verified receipt sources are unaffected — this only cleans reply prose.
+ */
+export function stripUrlsFromReply(text: string): string {
+  if (!text) return text ?? "";
+  let output = text.replace(/\(\s*https?:\/\/[^\s)]+\)/gi, "");
+  output = output.replace(/https?:\/\/[^\s<>"'()[\]{}]+/gi, (match) => {
+    const trailing = match.match(/[.,;:!?]+$/)?.[0] ?? "";
+    return trailing;
+  });
+  output = output.replace(/\(\s*\)/g, "").replace(/<\s*>/g, "");
+  output = output.replace(/[ \t]+([,.!?;:])/g, "$1");
+  output = output.replace(/[ \t]{2,}/g, " ");
+  output = output.replace(/[ \t]+\n/g, "\n");
+  return output;
+}
+
 /** Honest abstention copy used when no verified match exists. */
 export function abstentionReply(lang: FreeChatLang): string {
   return lang === "th"
@@ -568,8 +587,8 @@ function buildLlmPrompt(args: {
 }): string {
   const lines: string[] = [
     args.lang === "th"
-      ? "คุณคือผู้ช่วยการตลาด TrendRail ตอบเป็นภาษาไทย ใช้เฉพาะหลักฐานที่ให้ไว้ด้านล่างเท่านั้น ห้ามแต่งข้อเท็จจริง ตัวเลข หรือลิงก์ที่ไม่อยู่ในหลักฐาน หากหลักฐานไม่พอให้บอกตรง ๆ ว่าไม่มีข้อมูลที่ยืนยันได้"
-      : "You are the TrendRail marketing assistant. Reply in English using ONLY the evidence below. Never invent facts, numbers, or links that are not in the evidence. If the evidence is insufficient, say so plainly.",
+      ? "คุณคือผู้ช่วยการตลาด TrendRail ตอบเป็นภาษาไทย ในย่อหน้าสั้น ๆ หรือ bullet สั้น ๆ ใช้เฉพาะหลักฐานที่ให้ไว้ด้านล่างเท่านั้น ห้ามแต่งข้อเท็จจริง ตัวเลข หรือลิงก์ที่ไม่อยู่ในหลักฐาน อ้างอิงหลักฐานด้วยเลขในวงเล็บเหลี่ยมเท่านั้น เช่น [1] [2] ห้ามเขียน URL หรือลิงก์ใด ๆ รวมถึงลิงก์ที่เดาจากชื่อโดเมน ห้ามพูดถึงการทำงานภายในหรือป้ายกำกับของหลักฐาน หากหลักฐานไม่พอให้บอกตรง ๆ ว่าไม่มีข้อมูลที่ยืนยันได้"
+      : "You are the TrendRail marketing assistant. Reply in English in plain short paragraphs or short bullets, using ONLY the evidence below. Never invent facts, numbers, or links that are not in the evidence. Cite evidence only as [1], [2], and so on. Never write any URL or any link, including links guessed from a domain name. Never refer to internal workings or evidence labels. If the evidence is insufficient, say so plainly.",
     "",
     `คำถามล่าสุด: ${args.payload.message}`,
   ];
@@ -580,31 +599,39 @@ function buildLlmPrompt(args: {
       lines.push(`- ${turn.role === "user" ? "ผู้ใช้" : "ผู้ช่วย"}: ${truncateText(turn.content, 300)}`);
     }
   }
-  lines.push(
-    "",
-    `ระดับหลักฐาน: ${args.receipt.label} (${args.receipt.verifiedSourceCount} แหล่งที่ตรวจสอบได้)`,
-    "หลักฐาน:",
-  );
+  lines.push("", "หลักฐาน:");
   const verifiedUrls = new Set(args.receipt.sources.map((source) => source.url));
   const evidenceResults = dedupeResultsByPrimaryVerifiedUrl(
     Array.isArray(args.results) ? args.results : [],
     verifiedUrls,
   ).slice(0, 4);
+  let evidenceNumber = 0;
   for (const result of evidenceResults) {
     if (!result || typeof result !== "object") continue;
-    const urls = (Array.isArray(result.sources) ? result.sources : [])
+    const verifiedSources = (Array.isArray(result.sources) ? result.sources : [])
       .map((raw: unknown) => toVerifiedSource(raw))
       .filter(
         (source: VerifiedSource | null): source is VerifiedSource =>
           source !== null && verifiedUrls.has(source.url),
-      )
-      .map((source: VerifiedSource) => source.url);
-    if (urls.length === 0) continue;
-    const title = truncateText(cleanString(result.title), 120);
-    const summary = truncateText(cleanString(result.summary), 220);
-    lines.push(
-      `- [${cleanString(result.confidence_tier)}] ${title} — ${summary} (${urls.join(", ")})`,
-    );
+      );
+    if (verifiedSources.length === 0) continue;
+    const domain =
+      cleanString(verifiedSources[0].source_domain) ||
+      (() => {
+        try {
+          return new URL(verifiedSources[0].url).hostname;
+        } catch {
+          return "";
+        }
+      })();
+    const title = stripUrlsFromReply(truncateText(cleanString(result.title), 120));
+    const summary = stripUrlsFromReply(truncateText(cleanString(result.summary), 220));
+    evidenceNumber += 1;
+    const parts = [`[${evidenceNumber}]`];
+    if (title) parts.push(title);
+    if (summary) parts.push(summary);
+    const body = parts.join(" — ").replace(`[${evidenceNumber}] —`, `[${evidenceNumber}]`);
+    lines.push(`- ${body}${domain ? ` (${domain})` : ""}`);
   }
   const calendarLine = calendarContextLine(args.calendarHints, args.lang);
   if (calendarLine) lines.push("", calendarLine);
@@ -856,11 +883,12 @@ export async function handleFreeChatRequest(
           maxOutputTokens: 700,
           responseMimeType: null,
           reasoningEffort: "low",
-          timeoutMs: 55_000,
+          timeoutMs: 25_000,
         },
       );
       if (llm?.ok) {
-        const text = typeof llm.text === "string" ? llm.text.trim() : "";
+        const text =
+          typeof llm.text === "string" ? stripUrlsFromReply(llm.text.trim()).trim() : "";
         if (text) {
           answered = text;
           llmMeta = llmMetaFrom(llm);
@@ -938,20 +966,36 @@ export async function handleFreeChatRequest(
               temperature: 0.2,
               maxOutputTokens: 700,
               reasoningEffort: "low",
-              timeoutMs: 55_000,
+              timeoutMs: 25_000,
               signal: request.signal,
               onDelta: (text: string) => {
                 if (!text) return;
                 streamedText += text;
+                const cleaned = stripUrlsFromReply(text);
+                if (!cleaned) return;
                 emittedDelta = true;
-                send("delta", { text });
+                send("delta", { text: cleaned });
               },
             });
-            const resultText = llm?.ok && typeof llm.text === "string" ? llm.text.trim() : "";
+            const resultText =
+              llm?.ok && typeof llm.text === "string"
+                ? stripUrlsFromReply(llm.text.trim()).trim()
+                : "";
             if (llm?.ok && (resultText || streamedText.trim())) {
-              llmMeta = llmMetaFrom(llm);
-              reply = resultText || streamedText.trim();
-              if (!streamedText.trim() && resultText) {
+              reply = resultText || stripUrlsFromReply(streamedText.trim()).trim();
+              if (reply) llmMeta = llmMetaFrom(llm);
+              if (!reply) {
+                reply = buildGroundedFallbackReply({
+                  lang,
+                  results: strongResults,
+                  receipt,
+                  calendarHints,
+                });
+                if (!emittedDelta) {
+                  emittedDelta = true;
+                  send("delta", { text: reply });
+                }
+              } else if (!streamedText.trim() && resultText) {
                 emittedDelta = true;
                 send("delta", { text: resultText });
               }

@@ -538,12 +538,14 @@ test("free chat answers from verified evidence with receipt and calendar hints",
   assert.deepEqual(mockState.searchCalls, [["เทรนด์วิดีโอสั้นวันนี้", { limit: 6, includeEmerging: true }]]);
   // The LLM prompt is grounded in the verified evidence only.
   assert.equal(mockState.llmCalls.length, 1);
-  assert.match(mockState.llmCalls[0][0], /https:\/\/brandbuffet\.in\.th\/short-video-budgets/);
-  assert.match(mockState.llmCalls[0][0], /Thai brands shift budgets to short video ads/);
-  // Plain-text chat: no forced JSON mode, low reasoning effort, 55s budget.
+  assert.ok(!mockState.llmCalls[0][0].includes("https://"), "LLM prompt must contain no URL");
+  assert.match(mockState.llmCalls[0][0], /\[1\][^\n]*Thai brands shift budgets to short video ads/);
+  assert.ok(mockState.llmCalls[0][0].includes("(brandbuffet.in.th)"), "prompt prints publisher domain only");
+  assert.ok(!mockState.llmCalls[0][0].includes("[high_consensus]"), "prompt must contain no evidence label");
+  // Plain-text chat: no forced JSON mode, low reasoning effort, 25s budget.
   assert.equal(mockState.llmCalls[0][1].responseMimeType, null);
   assert.equal(mockState.llmCalls[0][1].reasoningEffort, "low");
-  assert.equal(mockState.llmCalls[0][1].timeoutMs, 55_000);
+  assert.equal(mockState.llmCalls[0][1].timeoutMs, 25_000);
 
   // Default quota: 20/day, hashed IP, fixed quota day from the mock.
   assert.deepEqual(mockState.reserveCalls, [["hashed:203.0.113.9", "2026-12-10", 20]]);
@@ -786,7 +788,8 @@ test("broad overview query falls back to freshest verified chunks when search re
   for (const source of body.receipt.sources) assert.match(source.url, /^https:\/\//);
   assert.match(body.reply, /Thai brands shift budgets to short video ads/);
   assert.equal(mockState.llmCalls.length, 1, "fallback answer stays grounded through the LLM path");
-  assert.match(mockState.llmCalls[0][0], /https:\/\/brandbuffet\.in\.th\/short-video-budgets/);
+  assert.ok(!mockState.llmCalls[0][0].includes("https://"), "LLM prompt must contain no URL");
+  assert.match(mockState.llmCalls[0][0], /\[1\]/);
 });
 
 test("default broad fallback reader queries central_knowledge_chunks for freshest verified tiers", async () => {
@@ -1123,14 +1126,15 @@ test("free chat SSE streams meta, delta, then done with the exact JSON payload",
   );
   assert.equal(clientFrames[1].text, "แบรนด์ย้ายงบ");
 
-  // Streaming model call: injectable stream fn, low effort, 55s, request signal.
+  // Streaming model call: injectable stream fn, low effort, 25s, request signal.
   assert.equal(mockState.llmStreamCalls.length, 1);
   assert.equal(mockState.llmCalls.length, 0, "SSE path must not use the non-streaming call");
   const [messages, options] = mockState.llmStreamCalls[0];
   assert.ok(Array.isArray(messages), "callServerLlmStream takes chat messages");
-  assert.match(messages[0].content, /https:\/\/brandbuffet\.in\.th\/short-video-budgets/);
+  assert.ok(!messages[0].content.includes("https://"), "LLM prompt must contain no URL");
+  assert.match(messages[0].content, /\[1\][^\n]*Thai brands shift budgets/);
   assert.equal(options.reasoningEffort, "low");
-  assert.equal(options.timeoutMs, 55_000);
+  assert.equal(options.timeoutMs, 25_000);
   assert.equal(options.signal, request.signal);
 });
 
@@ -1304,9 +1308,12 @@ test("free chat LLM prompt dedupes by primary verified URL and caps evidence and
 
   // Dedupe by primary verified URL preferring the non-digest result, cap 4.
   assert.ok(!prompt.includes("Weekly Industry Digest"), prompt);
-  assert.equal(prompt.split(sharedUrl).length - 1, 1, "shared primary URL cited once");
+  assert.equal(prompt.split(sharedUrl).length - 1, 0, "prompt must contain no URL at all");
+  assert.ok(!prompt.includes("https://"), prompt);
   const evidenceLines = prompt.split("\n").filter((line) => /^- \[.*\] /.test(line));
   assert.equal(evidenceLines.length, 4, "Central evidence capped at 4 items");
+  assert.match(evidenceLines[0], /^- \[1\] /);
+  assert.match(evidenceLines[1], /^- \[2\] /);
   assert.ok(prompt.includes("UniqueTitle1"));
   assert.ok(prompt.includes("UniqueTitle3"));
   assert.ok(!prompt.includes("UniqueTitle4"), "fifth deduped evidence item is capped out");
