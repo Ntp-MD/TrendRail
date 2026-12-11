@@ -1,6 +1,10 @@
 import { timingSafeEqual } from "node:crypto";
 
 import { morningBriefUnsubscribeSecret, runMorningBriefCron } from "@/lib/phase4/morning-brief";
+import {
+  createMorningBriefDeliverer,
+  getMorningBriefTransportStatus,
+} from "@/lib/phase4/morning-brief-delivery";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -60,8 +64,17 @@ export async function GET(request: Request): Promise<Response> {
   if (denied) return denied;
 
   try {
+    const transport = getMorningBriefTransportStatus();
+    const deliverer =
+      transport.emailConfigured || transport.lineConfigured ? createMorningBriefDeliverer() : null;
     const result = await runMorningBriefCron({
       secret: morningBriefUnsubscribeSecret(),
+      deliver: deliverer
+        ? async (brief, setting) => {
+            const outcome = await deliverer(brief, setting);
+            if (!outcome.delivered) throw new Error(outcome.reason ?? "unconfigured");
+          }
+        : undefined,
     });
     return Response.json(result, {
       headers: { "Cache-Control": "no-store" },
