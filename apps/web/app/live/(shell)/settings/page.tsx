@@ -4,7 +4,6 @@ import { redirect } from "next/navigation";
 import { T } from "@/components/i18n/language-provider";
 import { AgentDevices } from "@/components/live/agent-devices";
 import { BrainSettings } from "@/components/live/brain-settings";
-import { BriefPlanSettings } from "@/components/live/brief-plan-settings";
 import { BusinessProfileForm } from "@/components/live/business-profile-form";
 import { ConfirmForm } from "@/components/live/confirm-form";
 import { ProcessForm } from "@/components/live/process-form";
@@ -132,7 +131,6 @@ export default async function SettingsPage({
     section === "jobs" ||
     section === "business" ||
     section === "brain" ||
-    section === "brief" ||
     section === "devices"
       ? await getWorkspaceContext()
       : null;
@@ -392,10 +390,6 @@ export default async function SettingsPage({
               </section>
             ) : null}
           </>
-        ) : null}
-
-        {isFallback || section === "brief" ? (
-          <BriefPlanSettings canManageItems={canManageItems} isSystemOwner={systemOwner} />
         ) : null}
 
         {section === "share" && !caps.manageShares ? (

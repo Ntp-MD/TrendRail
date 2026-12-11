@@ -21,7 +21,6 @@ const LINKS: SettingsLinkItem[] = [
   { href: settingsSectionHref("account"), label: "บัญชี", section: "account" },
   { href: settingsSectionHref("workspace"), label: "พื้นที่ทำงาน", section: "workspace" },
   { href: settingsSectionHref("data"), label: "ข้อมูล", section: "data" },
-  { href: settingsSectionHref("brief"), label: "Morning Brief และแพ็กเกจ", section: "brief" },
 ];
 
 export function SettingsLinks({
