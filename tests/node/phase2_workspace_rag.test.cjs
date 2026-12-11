@@ -731,7 +731,7 @@ test("fusion single-source routes call only their own knowledge source", async (
   assert.equal(privateOnly.centralReceipt.confidenceTier, "no_data");
 });
 
-test("fusion router passes plain-text options (responseMimeType null, low effort, 55s) to callLlmFn", async () => {
+test("fusion router passes plain-text options (responseMimeType null, low effort, 25s) to callLlmFn", async () => {
   resetShared();
   let seenOptions = null;
   const result = await fusion.runFusionQuery("What are the latest Thai market trends today?", {
@@ -755,7 +755,7 @@ test("fusion router passes plain-text options (responseMimeType null, low effort
   assert.equal(result.reasoningEffort, "low");
   assert.equal(seenOptions.responseMimeType, null);
   assert.equal(seenOptions.reasoningEffort, "low");
-  assert.equal(seenOptions.timeoutMs, 55_000);
+  assert.equal(seenOptions.timeoutMs, 25_000);
 });
 
 test("fusion payload accepts reasoningEffort high/low and rejects other values", () => {
@@ -1059,9 +1059,12 @@ test("fusion-chat SSE streams meta, delta, then done with the exact JSON payload
   assert.equal(shared.llmCalls.length, 0, "SSE path must not use the non-streaming call");
   const [messages, options] = shared.llmStreamCalls[0];
   assert.ok(Array.isArray(messages), "callServerLlmStream takes chat messages");
-  assert.match(messages[0].content, /https:\/\/brandbuffet\.in\.th\/short-video-budgets/);
+  assert.ok(!messages[0].content.includes("https://"), "LLM prompt must contain no URL");
+  assert.ok(!/(^|\n)\s*(Route|เส้นทางคำตอบ)\s*:/.test(messages[0].content), "prompt must contain no route line");
+  assert.match(messages[0].content, /\[1\][^\n]*Thai brands shift budgets/);
+  assert.ok(messages[0].content.includes("brandbuffet.in.th"), "prompt prints publisher domain only");
   assert.equal(options.reasoningEffort, "low");
-  assert.equal(options.timeoutMs, 55_000);
+  assert.equal(options.timeoutMs, 25_000);
   assert.equal(options.signal, request.signal);
 });
 
@@ -1375,7 +1378,7 @@ test("fusion LLM prompt dedupes Central by primary verified URL and caps Central
       callLlmFn: async (prompt, options) => {
         seenPrompt = prompt;
         assert.equal(options.reasoningEffort, "low");
-        assert.equal(options.timeoutMs, 55_000);
+        assert.equal(options.timeoutMs, 25_000);
         return { ok: true, text: "ok", provider: "sensenova", model: "x" };
       },
     },
@@ -1385,9 +1388,14 @@ test("fusion LLM prompt dedupes Central by primary verified URL and caps Central
 
   // Central: deduped by primary verified URL, capped at 4, title<=120, summary<=220.
   assert.ok(!seenPrompt.includes("Weekly Industry Digest"), seenPrompt);
-  assert.equal(seenPrompt.split(sharedUrl).length - 1, 1, "shared primary URL cited once in prompt");
-  const marketLines = seenPrompt.split("\n").filter((line) => line.startsWith("- ") && line.includes("https://"));
+  assert.equal(seenPrompt.split(sharedUrl).length - 1, 0, "prompt must contain no URL at all");
+  assert.ok(!seenPrompt.includes("https://"), seenPrompt);
+  assert.ok(!/(^|\n)\s*(Route|เส้นทางคำตอบ)\s*:/.test(seenPrompt), "no route line in prompt");
+  const marketLines = seenPrompt.split("\n").filter((line) => /^- \[\d+\] /.test(line));
   assert.equal(marketLines.length, 4, "Central evidence capped at 4 items");
+  assert.match(marketLines[0], /^- \[1\] /);
+  assert.match(marketLines[1], /^- \[2\] /);
+  assert.match(marketLines[3], /^- \[4\] .*\((example\.com|brandbuffet\.in\.th)\)$/);
   assert.ok(seenPrompt.includes("UniqueTitle1"));
   assert.ok(!seenPrompt.includes("UniqueTitle4"), "fifth deduped Central item is capped out");
   assert.ok(!seenPrompt.includes("R".repeat(121)), "Central title truncated at 120 chars");
@@ -1398,6 +1406,89 @@ test("fusion LLM prompt dedupes Central by primary verified URL and caps Central
   assert.ok(seenPrompt.includes("[PrivateDoc4]"));
   assert.ok(!seenPrompt.includes("[PrivateDoc5]"), "fifth private item is capped out");
   assert.ok(!seenPrompt.includes("P".repeat(221)), "private content truncated at 220 chars");
+});
+
+test("fusion LLM prompt (th+en) has no route line and no https://, evidence numbered [1] with domain only", async () => {
+  resetShared();
+  const prompts = {};
+  for (const [lang, query] of [
+    ["th", "เทรนด์การตลาดไทยวันนี้มีอะไรน่าสนใจบ้าง?"],
+    ["en", "What are the latest Thai market trends today?"],
+  ]) {
+    await fusion.runFusionQuery(query, {
+      workspaceId: WS_A,
+      lang,
+      searchCentralFn: async () => [centralResult()],
+      searchPrivateFn: async () => [],
+      callLlmFn: async (prompt, options) => {
+        prompts[lang] = prompt;
+        assert.equal(options.timeoutMs, 25_000, "low timeout is 25_000");
+        return { ok: true, text: "ok", provider: "sensenova", model: "x" };
+      },
+    });
+  }
+  for (const lang of ["th", "en"]) {
+    const prompt = prompts[lang];
+    assert.ok(prompt, `prompt captured for ${lang}`);
+    assert.ok(!prompt.includes("https://"), `${lang} prompt must contain no https://\n${prompt}`);
+    assert.ok(!prompt.includes("เส้นทางคำตอบ"), `${lang} prompt must not mention the route label`);
+    assert.ok(!/(^|\n)\s*Route\s*:/.test(prompt), `${lang} prompt must contain no Route: line`);
+    assert.match(prompt, /\[1\][^\n]*Thai brands shift budgets/);
+    assert.ok(prompt.includes("(brandbuffet.in.th)"), `${lang} prompt prints publisher domain only`);
+    assert.ok(prompt.includes("[1]"), "citation instruction uses [n]");
+  }
+});
+
+test("stripUrlsFromReply removes http/https URLs and collapses leftover empty parentheses", () => {
+  assert.equal(typeof fusion.stripUrlsFromReply, "function");
+  assert.equal(fusion.stripUrlsFromReply("See https://example.com/a now."), "See now.");
+  assert.equal(fusion.stripUrlsFromReply("See http://example.com/a now"), "See now");
+  assert.equal(fusion.stripUrlsFromReply("See (https://example.com/a) now"), "See now");
+  assert.equal(fusion.stripUrlsFromReply("See (https://example.com/a)."), "See.");
+  assert.equal(fusion.stripUrlsFromReply("Text [1] stays intact"), "Text [1] stays intact");
+  assert.equal(freeChat.stripUrlsFromReply("Go to https://example.com/x"), "Go to ");
+});
+
+test("fusion LLM replies strip URLs in non-streamed and streamed paths; receipt sources unchanged", async () => {
+  resetShared();
+  const withUrl = "Answer [1] — see https://brandbuffet.in.th/short-video-budgets (https://example.com/other) now";
+  const plain = await fusion.runFusionQuery("What are the latest Thai market trends today?", {
+    workspaceId: WS_A,
+    lang: "en",
+    searchCentralFn: async () => [centralResult()],
+    searchPrivateFn: async () => [],
+    callLlmFn: async () => ({ ok: true, text: withUrl, provider: "sensenova", model: "x" }),
+  });
+  assert.ok(!plain.reply.includes("https://"), plain.reply);
+  assert.ok(!plain.reply.includes("()"), plain.reply);
+  assert.deepEqual(plain.centralReceipt.sources.map((s) => s.url), [
+    "https://brandbuffet.in.th/short-video-budgets",
+  ]);
+
+  const deltas = [];
+  const streamed = await fusion.runFusionQueryStream(
+    "What are the latest Thai market trends today?",
+    {
+      workspaceId: WS_A,
+      lang: "en",
+      searchCentralFn: async () => [centralResult()],
+      searchPrivateFn: async () => [],
+    },
+    {
+      onDelta: (text) => deltas.push(text),
+      callLlmStreamFn: async (_messages, options) => {
+        assert.equal(options.timeoutMs, 25_000, "streamed low timeout is 25_000");
+        options.onDelta?.(withUrl);
+        return { ok: true, text: withUrl, provider: "sensenova", model: "x" };
+      },
+    },
+  );
+  assert.ok(!streamed.reply.includes("https://"), streamed.reply);
+  assert.ok(!streamed.reply.includes("()"), streamed.reply);
+  assert.ok(!deltas.join("").includes("https://"), deltas.join(""));
+  assert.deepEqual(streamed.centralReceipt.sources.map((s) => s.url), [
+    "https://brandbuffet.in.th/short-video-budgets",
+  ]);
 });
 
 // ------------------------------------------------- migration & UI wiring
