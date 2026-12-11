@@ -89,7 +89,7 @@ import { writeScope } from "@/lib/workspaces/scoped";
 const MAX_BODY_BYTES = 100_000;
 
 const STATUS_COPY = {
-  running_tool: { textTh: "กำลังรันเครื่องมือ", textEn: "Running a tool" },
+  running_tool: { textTh: "กำลังตรวจข้อมูลที่เกี่ยวข้อง…", textEn: "Checking relevant information…" },
   searching_web: { textTh: "กำลังค้นหาเว็บ", textEn: "Searching the web" },
   thinking: { textTh: "กำลังเรียบเรียงคำตอบ", textEn: "Composing the answer" },
   writing: { textTh: "กำลังร่างข้อความ", textEn: "Drafting the copy" },

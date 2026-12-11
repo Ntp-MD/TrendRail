@@ -1762,16 +1762,6 @@ export function RailChat({ variant }: { variant: "prod" | "live" }) {
                       </ol>
                     </details>
                   ) : null}
-                  {message.tools?.length ? (
-                    <ul className="rail-tools" aria-label={t("การอ่านข้อมูลแบบไม่แก้ไข")}>
-                      {message.tools.map((tool) => (
-                        <li key={`${tool.tool}-${tool.evidenceIds.join(",")}`} data-ok={tool.ok}>
-                          <span>{tool.ok ? t("อ่านได้") : t("อ่านไม่ได้")}</span>
-                          <code>{tool.tool.replaceAll("_", " ")}</code>
-                        </li>
-                      ))}
-                    </ul>
-                  ) : null}
                   {message.platformTools?.length ? (
                     <ul className="rail-platform-tools" aria-label={t("งานที่ Raily ทำบนแดชบอร์ด")}>
                       {message.platformTools.map((run) => (

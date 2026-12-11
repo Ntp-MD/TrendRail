@@ -12,6 +12,11 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
+import {
+  buildBriefPayloadFromReply,
+  buildTaskPayloadFromReply,
+  extractShareKeywordsFromReply,
+} from "@/lib/workspace-rag/chat-actions";
 import { buildPersonaDraftFromPrompt } from "@/lib/workspace-rag/handoff";
 import { normalizeThaiRegister, type ThaiRegister } from "@/lib/workspace-rag/register";
 
@@ -58,6 +63,7 @@ type ChatTurn = {
   id: string;
   role: "user" | "assistant";
   content: string;
+  prompt?: string;
   fusion?: FusionReply;
 };
 
@@ -87,6 +93,225 @@ async function fileToBase64(file: File): Promise<string> {
     binary += String.fromCharCode(...bytes.subarray(offset, offset + step));
   }
   return btoa(binary);
+}
+
+type ReplyActionPhase = "idle" | "busy" | "done";
+
+const PERMISSION_NOTICE =
+  "ไม่มีสิทธิ์ดำเนินการนี้ใน Workspace ปัจจุบันค่ะ ตรวจสิทธิ์กับเจ้าของ Workspace แล้วลองใหม่อีกครั้ง";
+const RETRY_NOTICE = "ดำเนินการไม่สำเร็จค่ะ ตรวจการเชื่อมต่อแล้วลองใหม่อีกครั้ง";
+
+/**
+ * 1-click actions for one assistant reply: create a to-do, save a Brief, or
+ * mint a share link. Each action disables while busy, locks after success,
+ * and reports failures with a calm inline Thai notice (never raw codes).
+ */
+function ReplyActions({ prompt, reply }: { prompt: string; reply: string }) {
+  const [taskPhase, setTaskPhase] = useState<ReplyActionPhase>("idle");
+  const [briefPhase, setBriefPhase] = useState<ReplyActionPhase>("idle");
+  const [sharePhase, setSharePhase] = useState<ReplyActionPhase>("idle");
+  const [shareUrl, setShareUrl] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const noticeForStatus = (status: number): string =>
+    status === 401 || status === 403 ? PERMISSION_NOTICE : RETRY_NOTICE;
+
+  const postJson = async (
+    url: string,
+    body: unknown,
+  ): Promise<{ status: number; data: { ok?: boolean; url?: string } | null }> => {
+    const response = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const data = (await response.json().catch(() => null)) as {
+      ok?: boolean;
+      url?: string;
+    } | null;
+    return { status: response.status, data };
+  };
+
+  const createTask = async () => {
+    if (taskPhase !== "idle") return;
+    setTaskPhase("busy");
+    setNotice(null);
+    try {
+      const { status, data } = await postJson(
+        "/api/lead/todos",
+        buildTaskPayloadFromReply(prompt, reply),
+      );
+      if (status === 200 && data?.ok) {
+        setTaskPhase("done");
+        return;
+      }
+      setTaskPhase("idle");
+      setNotice(noticeForStatus(status));
+    } catch {
+      setTaskPhase("idle");
+      setNotice(RETRY_NOTICE);
+    }
+  };
+
+  const saveBrief = async () => {
+    if (briefPhase !== "idle") return;
+    setBriefPhase("busy");
+    setNotice(null);
+    try {
+      const { status, data } = await postJson(
+        "/api/workspace/knowledge",
+        buildBriefPayloadFromReply(prompt, reply),
+      );
+      if (status === 200 && data?.ok) {
+        setBriefPhase("done");
+        return;
+      }
+      setBriefPhase("idle");
+      setNotice(noticeForStatus(status));
+    } catch {
+      setBriefPhase("idle");
+      setNotice(RETRY_NOTICE);
+    }
+  };
+
+  const createShare = async () => {
+    if (sharePhase !== "idle") return;
+    setSharePhase("busy");
+    setNotice(null);
+    try {
+      const { status, data } = await postJson("/api/workspace/share", {
+        keywords: extractShareKeywordsFromReply(prompt, reply),
+      });
+      if (status === 200 && data?.ok && typeof data.url === "string") {
+        setShareUrl(data.url);
+        setSharePhase("done");
+        return;
+      }
+      setSharePhase("idle");
+      setNotice(noticeForStatus(status));
+    } catch {
+      setSharePhase("idle");
+      setNotice(RETRY_NOTICE);
+    }
+  };
+
+  const copyShareLink = async () => {
+    if (!shareUrl) return;
+    const absolute =
+      typeof window !== "undefined" ? `${window.location.origin}${shareUrl}` : shareUrl;
+    try {
+      await navigator.clipboard.writeText(absolute);
+    } catch {
+      const area = document.createElement("textarea");
+      area.value = absolute;
+      document.body.appendChild(area);
+      area.select();
+      try {
+        document.execCommand("copy");
+      } finally {
+        document.body.removeChild(area);
+      }
+    }
+    setCopied(true);
+  };
+
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex flex-wrap gap-2">
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="min-h-11 px-4"
+          disabled={taskPhase !== "idle"}
+          aria-busy={taskPhase === "busy"}
+          onClick={() => void createTask()}
+        >
+          {taskPhase === "busy" ? "กำลังสร้างงาน…" : "สร้างงาน"}
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="min-h-11 px-4"
+          disabled={briefPhase !== "idle"}
+          aria-busy={briefPhase === "busy"}
+          onClick={() => void saveBrief()}
+        >
+          {briefPhase === "busy" ? "กำลังบันทึก Brief…" : "บันทึกเป็น Brief"}
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="min-h-11 px-4"
+          disabled={sharePhase !== "idle"}
+          aria-busy={sharePhase === "busy"}
+          onClick={() => void createShare()}
+        >
+          {sharePhase === "busy" ? "กำลังสร้างลิงก์…" : "สร้างลิงก์แชร์"}
+        </Button>
+      </div>
+      {taskPhase === "done" ? (
+        <p
+          role="status"
+          className="flex flex-wrap items-center gap-2 text-sm leading-relaxed text-muted-foreground"
+        >
+          <span>สร้างงานแล้วค่ะ</span>
+          <Link
+            href="/live"
+            className="text-primary underline-offset-4 hover:underline [overflow-wrap:anywhere]"
+          >
+            ดูงานที่ /live
+          </Link>
+        </p>
+      ) : null}
+      {briefPhase === "done" ? (
+        <p
+          role="status"
+          className="flex flex-wrap items-center gap-2 text-sm leading-relaxed text-muted-foreground"
+        >
+          <span>บันทึก Brief แล้วค่ะ</span>
+          <Link
+            href="/live/knowledge"
+            className="text-primary underline-offset-4 hover:underline [overflow-wrap:anywhere]"
+          >
+            เปิด Brief ที่ /live/knowledge
+          </Link>
+        </p>
+      ) : null}
+      {sharePhase === "done" && shareUrl ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href={shareUrl}
+            className="min-w-0 text-sm text-primary underline-offset-4 hover:underline [overflow-wrap:anywhere]"
+          >
+            {shareUrl}
+          </Link>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="min-h-11 px-4"
+            onClick={() => void copyShareLink()}
+          >
+            {copied ? "คัดลอกแล้ว" : "คัดลอกลิงก์"}
+          </Button>
+          {copied ? (
+            <span role="status" className="text-sm text-muted-foreground">
+              คัดลอกแล้ว
+            </span>
+          ) : null}
+        </div>
+      ) : null}
+      {notice ? (
+        <p role="status" className="text-sm leading-relaxed text-muted-foreground">
+          {notice}
+        </p>
+      ) : null}
+    </div>
+  );
 }
 
 export function KnowledgeHub({
@@ -198,6 +423,7 @@ export function KnowledgeHub({
           id: nextId("assistant"),
           role: "assistant",
           content: normalizeThaiRegister(data.reply, register),
+          prompt: trimmed,
           fusion: data,
         },
       ]);
@@ -422,6 +648,7 @@ export function KnowledgeHub({
                               </div>
                             </div>
                           ) : null}
+                          <ReplyActions prompt={turn.prompt ?? ""} reply={turn.content} />
                         </CardContent>
                       </Card>
                     </div>
