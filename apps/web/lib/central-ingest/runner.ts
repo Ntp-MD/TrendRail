@@ -15,6 +15,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabaseAdmin } from "@/lib/supabase/server";
 
 import { computeSourceHealthUpdate } from "./health";
+import { isOffTopicNoiseSignal } from "./hygiene";
 import { parseFeed } from "./parsers";
 import type {
   CentralIngestResult,
@@ -193,6 +194,16 @@ export async function ingestSource(
       const rows: RawSignalInsert[] = [];
       for (const signal of parsed) {
         if (!signal.canonical_url || seen.has(signal.canonical_url)) continue;
+        if (
+          isOffTopicNoiseSignal({
+            title: signal.title,
+            summary: signal.summary,
+            lane: source.lane,
+            sourceKey: source.source_key,
+          })
+        ) {
+          continue;
+        }
         seen.add(signal.canonical_url);
         rows.push({
           ...signal,

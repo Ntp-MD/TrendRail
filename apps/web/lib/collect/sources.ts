@@ -8,6 +8,7 @@
  * they keep running on the external worker.
  */
 
+import { isOffTopicNoiseSignal } from "../central-ingest/hygiene";
 import { canonicalUrl } from "./dedup";
 import { cutoffIso, isoDaysAgo, olderThan, parseAgeDays, parseViews } from "./window";
 
@@ -477,6 +478,17 @@ export async function collectGoogleTrends(q: string): Promise<CollectResult> {
         /<(?:[a-z0-9_-]+:)?approx_traffic>([\s\S]*?)<\/(?:[a-z0-9_-]+:)?approx_traffic>/i,
       )?.[1] ?? "",
     ).trim();
+    if (
+      term === "*" &&
+      isOffTopicNoiseSignal({
+        title,
+        summary: traffic ? `Approx. traffic: ${traffic}` : "",
+        lane: "fast",
+        sourceKey: "google_trends_th",
+      })
+    ) {
+      continue;
+    }
     const params = new URLSearchParams({ geo: "TH", q: title });
     items.push({
       url: `https://trends.google.com/trends/explore?${params.toString()}`,

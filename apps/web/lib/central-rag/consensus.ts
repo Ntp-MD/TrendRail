@@ -20,6 +20,7 @@
 
 import { createHash } from "node:crypto";
 
+import { isOffTopicNoiseSignal } from "@/lib/central-ingest/hygiene";
 import type { Lane } from "@/lib/central-ingest/types";
 import {
   classifyClaimEvidence,
@@ -666,6 +667,15 @@ export async function runConsensusClustering(
     options.now instanceof Date ? options.now : options.now ? new Date(options.now) : new Date();
 
   const usable = (Array.isArray(signals) ? signals : [])
+    .filter(
+      (signal) =>
+        !isOffTopicNoiseSignal({
+          title: signal?.title ?? "",
+          summary: signal?.summary,
+          lane: signal?.lane,
+          sourceKey: signal?.source_key,
+        }),
+    )
     .map((signal, index) => normalizeSignal(signal, index))
     .filter((signal): signal is ConsensusSignal => signal !== null);
   if (usable.length === 0) return { clusters: [], chunks: [] };

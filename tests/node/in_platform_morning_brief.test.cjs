@@ -499,7 +499,7 @@ test("morning-brief-card.tsx is a shadcn client card with fallback, signals, and
   assert.ok(card.includes("Morning Brief ประจำวัน"), "Thai title");
   assert.ok(card.includes("Daily Morning Brief"), "English title");
   assert.ok(card.includes("/live/chat?handoffPrompt="), "chat handoff links");
-  assert.ok(card.includes("/live/settings?section=brief"), "brief settings shortcut");
+  assert.ok(!card.includes("/live/settings?section=brief"), "brief settings shortcut removed");
   assert.ok(card.includes("ถาม Raily ต่อ"), "ask-Raily action per signal");
   assert.ok(card.includes("signal.confidenceTier"), "confidence badge bound to the tier");
   assert.ok(card.includes("signal.verifiedSourceCount"), "verified source count displayed");
