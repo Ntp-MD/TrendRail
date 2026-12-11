@@ -571,7 +571,7 @@ test("migration creates source_registry and raw_signals with the seeded zero-aut
   assert.match(sql, /grant execute on function public\.prune_expired_raw_signals\(\) to service_role/);
 });
 
-test("cron route and vercel.json wire the 4-hourly central-ingest schedule", () => {
+test("cron route and vercel.json wire the daily central-ingest schedule", () => {
   const route = fs.readFileSync(
     path.join(ROOT, "apps/web/app/api/cron/central-ingest/route.ts"),
     "utf8",
@@ -589,7 +589,7 @@ test("cron route and vercel.json wire the 4-hourly central-ingest schedule", () 
 
   const vercel = JSON.parse(fs.readFileSync(path.join(ROOT, "apps/web/vercel.json"), "utf8"));
   assert.ok(
-    vercel.crons.some((c) => c.path === "/api/cron/central-ingest" && c.schedule === "0 */4 * * *"),
+    vercel.crons.some((c) => c.path === "/api/cron/central-ingest" && c.schedule === "0 21 * * *"),
   );
 });
 

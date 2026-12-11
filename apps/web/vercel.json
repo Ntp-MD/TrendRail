@@ -26,11 +26,11 @@
     },
     {
       "path": "/api/cron/central-ingest",
-      "schedule": "0 */4 * * *"
+      "schedule": "0 21 * * *"
     },
     {
       "path": "/api/cron/central-consensus",
-      "schedule": "30 */4 * * *"
+      "schedule": "30 21 * * *"
     },
     {
       "path": "/api/cron/authority-ingest",
@@ -38,7 +38,7 @@
     },
     {
       "path": "/api/cron/pain-points",
-      "schedule": "15 */4 * * *"
+      "schedule": "15 21 * * *"
     },
     {
       "path": "/api/cron/weekly-digest",

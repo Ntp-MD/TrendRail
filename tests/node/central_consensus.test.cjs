@@ -573,7 +573,7 @@ test("(f) migration creates central_knowledge_chunks with pgvector, hybrid index
 
 // ------------------------------------------------------------- cron route
 
-test("(f) cron route and vercel.json wire the 4-hourly central-consensus schedule", () => {
+test("(f) cron route and vercel.json wire the daily central-consensus schedule", () => {
   const route = fs.readFileSync(
     path.join(ROOT, "apps/web/app/api/cron/central-consensus/route.ts"),
     "utf8",
@@ -591,7 +591,7 @@ test("(f) cron route and vercel.json wire the 4-hourly central-consensus schedul
   const vercel = JSON.parse(fs.readFileSync(path.join(ROOT, "apps/web/vercel.json"), "utf8"));
   assert.ok(
     vercel.crons.some(
-      (c) => c.path === "/api/cron/central-consensus" && c.schedule === "30 */4 * * *",
+      (c) => c.path === "/api/cron/central-consensus" && c.schedule === "30 21 * * *",
     ),
   );
 });
