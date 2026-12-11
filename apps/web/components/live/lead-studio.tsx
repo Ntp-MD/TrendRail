@@ -80,6 +80,7 @@ export type LeadStudioProps = {
   cronQuotaLabel: string;
   headerSlot?: ReactNode;
   pulseBarSlot?: ReactNode;
+  morningBriefSlot?: ReactNode;
   brainTriggerSlot?: ReactNode;
   actionableSlot?: ReactNode;
   signalsKpiSlot?: ReactNode;
@@ -371,6 +372,7 @@ export function LeadStudio({
   cronQuotaLabel,
   headerSlot,
   pulseBarSlot,
+  morningBriefSlot,
   brainTriggerSlot,
   actionableSlot,
   signalsKpiSlot,
@@ -1509,6 +1511,7 @@ export function LeadStudio({
       <div className="lead-brief-pane bento-shell" id="lead-brief-pane">
         {headerSlot}
         {pulseBarSlot}
+        {morningBriefSlot}
         {renderProactiveSlot ? renderProactiveSlot({ sendChat }) : null}
         {actionableSlot}
 

@@ -455,6 +455,7 @@ export function OverviewBento({
   itemsHref,
   totalItems,
   weeklyForecastSlot,
+  morningBriefSlot,
   ...studioProps
 }: OverviewBentoProps) {
   const [mounted, setMounted] = useState(false);
@@ -468,6 +469,7 @@ export function OverviewBento({
     <LeadStudio
       {...studioProps}
       weeklyForecastSlot={weeklyForecastSlot}
+      morningBriefSlot={morningBriefSlot}
       brainTriggerSlot={
         <RailyBrainDrawer
           lang={studioProps.lang}

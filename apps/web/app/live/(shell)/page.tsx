@@ -8,6 +8,7 @@ import { ContextBar } from "@/components/live/context-bar";
 import { FetchStrip } from "@/components/live/fetch-strip";
 import { GetStartedCard } from "@/components/live/get-started";
 import { MarketCheck } from "@/components/live/market-check";
+import { MorningBriefCard, MorningBriefCardFallback } from "@/components/live/morning-brief-card";
 import { OverviewBento } from "@/components/live/overview-bento";
 import {
   BentoSignalsKpi,
@@ -58,10 +59,12 @@ import {
   readRailConversationHistory,
   touchWorkspaceActivity,
 } from "@/lib/lead/store";
+import { loadInPlatformMorningBrief } from "@/lib/phase4/in-platform-brief";
 import { buildProactiveTriggers } from "@/lib/rail/brain-core";
 import { readJarvisBrain } from "@/lib/rail/brain-store";
 import type { Item, Profile } from "@/lib/types";
 import { dailyCompetitorChecksAvailable, isWritable } from "@/lib/variant";
+import type { PersonaLike } from "@/lib/workspace-rag/persona-matcher";
 import { workspaceCapabilities } from "@/lib/workspaces/capabilities";
 import { getWorkspaceContext } from "@/lib/workspaces/context";
 import { can } from "@/lib/workspaces/permissions";
@@ -286,6 +289,37 @@ function buildNewsRows(
   }
 
   return rows;
+}
+
+/**
+ * Server wrapper for the in-platform Morning Brief: loads the freshest
+ * verified Central chunks for this workspace's persona (no LLM call on page
+ * load) and renders the client card. Mounted in a Suspense boundary so a
+ * slow read never blocks the rest of Overview.
+ */
+async function MorningBriefServerCard({
+  workspaceId,
+  persona,
+  lang,
+}: {
+  workspaceId: string | null;
+  persona: PersonaLike | null;
+  lang: Lang;
+}) {
+  const brief = await loadInPlatformMorningBrief({
+    workspaceId,
+    persona,
+    now: new Date(),
+  });
+  return (
+    <MorningBriefCard
+      lang={lang}
+      generatedDate={brief.generatedDate}
+      signals={brief.signals}
+      calendarMoments={brief.calendarMoments}
+      unavailable={brief.unavailable}
+    />
+  );
 }
 
 export default async function OverviewPage({
@@ -794,6 +828,15 @@ export default async function OverviewPage({
         cronQuotaLabel={cronQuotaLabel}
         headerSlot={headerSlot}
         pulseBarSlot={pulseBarSlot}
+        morningBriefSlot={
+          <Suspense fallback={<MorningBriefCardFallback lang={lang} />}>
+            <MorningBriefServerCard
+              workspaceId={workspaceId}
+              persona={businessProfile}
+              lang={lang}
+            />
+          </Suspense>
+        }
         actionableSlot={actionableSlot}
         signalsKpiSlot={signalsKpiSlot}
         activityDays={activityDays}
