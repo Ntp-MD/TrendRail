@@ -412,10 +412,18 @@ test("chat components send Accept text/event-stream and stream into the assistan
   }
   // ReplyActions appear only after streaming completes on /live/chat.
   assert.ok(
-    knowledgeHubSource.includes("{!turn.streaming ? ("),
+    knowledgeHubSource.includes("!turn.streaming"),
     "knowledge-hub must gate ReplyActions on streaming completion",
   );
-  assert.match(knowledgeHubSource, /<ReplyActions prompt=\{turn\.prompt \?\? ""\} reply=\{turn\.content\} \/>/);
+  assert.ok(
+    knowledgeHubSource.includes("isNoEvidenceAnswer"),
+    "knowledge-hub must gate ReplyActions on no-evidence answers",
+  );
+  assert.match(
+    knowledgeHubSource,
+    /<ReplyActions[\s\S]*?prompt=\{turn\.prompt \?\? ""\}[\s\S]*?reply=\{turn\.content\}[\s\S]*?sources=\{turn\.fusion\?\.centralReceipt\?\.sources \?\? \[\]\}/,
+    "knowledge-hub must pass prompt, reply, and sources to ReplyActions",
+  );
 });
 
 // --- Shared SSE client -------------------------------------------------------
