@@ -103,7 +103,10 @@ const PUBLISHER_LABELS: Record<string, string> = {
 };
 
 function publisherLabel(domain: string): string {
-  const clean = domain.trim().toLowerCase().replace(/^www\./, "");
+  const clean = domain
+    .trim()
+    .toLowerCase()
+    .replace(/^www\./, "");
   return PUBLISHER_LABELS[clean] ?? domain;
 }
 
@@ -155,17 +158,27 @@ function formatExecutiveSummary(summary: string | null, lang: Lang): string | nu
     /^World Bank indicator\s+([A-Z0-9._-]+)\s+[—–-]\s+(.+?):\s*(-?\d+(?:\.\d+)?)\s*%\s*\(year\s+(\d{4})\)/i,
   );
   if (wbMatch) {
-    const [, code, label, pct, year] = wbMatch;
+    const [, , label, pct, year] = wbMatch;
     return lang === "th"
-      ? `ข้อมูลทางการจาก World Bank (${code}) ปี ${year}: ${formatDecimalPercent(pct)} — ใช้เป็นฐานอ้างอิงด้านกำลังซื้อและพฤติกรรมตลาดไทย`
-      : `Official World Bank data (${code}, ${year}): ${label} at ${formatDecimalPercent(pct)}.`;
+      ? `ข้อมูลทางการจาก World Bank ปี ${year}: ${formatDecimalPercent(pct)} ใช้เป็นฐานอ้างอิงด้านกำลังซื้อและพฤติกรรมตลาดไทย`
+      : `Official World Bank data (${year}): ${label} at ${formatDecimalPercent(pct)}.`;
   }
   return summary;
 }
 
 type CreateState = "idle" | "busy" | "done";
 
-function CreateSignalTaskButton({ signal, lang }: { signal: InPlatformBriefSignal; lang: Lang }) {
+function CreateSignalTaskButton({
+  signal,
+  title,
+  summary,
+  lang,
+}: {
+  signal: InPlatformBriefSignal;
+  title: string;
+  summary: string | null;
+  lang: Lang;
+}) {
   const [state, setState] = useState<CreateState>("idle");
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -174,15 +187,12 @@ function CreateSignalTaskButton({ signal, lang }: { signal: InPlatformBriefSigna
     setNotice(null);
     setState("busy");
     try {
-      const rationale = [signal.summary, signal.sourceUrl]
-        .filter(Boolean)
-        .join("\n")
-        .slice(0, 1000);
+      const rationale = [summary, signal.sourceUrl].filter(Boolean).join("\n").slice(0, 1000);
       const res = await fetch("/api/lead/todos", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          title: signal.title.slice(0, 300),
+          title: title.slice(0, 300),
           rationale,
           priority: signal.confidenceTier === "high_consensus" ? "high" : "medium",
         }),
@@ -253,11 +263,34 @@ function CreateSignalTaskButton({ signal, lang }: { signal: InPlatformBriefSigna
   );
 }
 
+/** Follow-up question in the same executive wording the card shows, never raw indicator codes. */
+function signalHandoffPrompt(
+  title: string,
+  summary: string | null,
+  source: string,
+  lang: Lang,
+): string {
+  const lines = [
+    copy(
+      lang,
+      `ช่วยสรุปสัญญาณตลาดนี้และเสนอสิ่งที่ธุรกิจของฉันควรทำต่อ: ${title}`,
+      `Summarize this market signal and suggest what my business should do next: ${title}`,
+    ),
+  ];
+  if (summary && summary !== title) lines.push(summary);
+  lines.push(copy(lang, `แหล่งที่มา: ${source}`, `Source: ${source}`));
+  return lines.join("\n").slice(0, 500);
+}
+
 function SignalItem({ signal, lang }: { signal: InPlatformBriefSignal; lang: Lang }) {
   const publishedLabel = formatPublishedAt(signal.publishedAt, lang);
   const displayTitle = formatExecutiveTitle(signal.title, lang);
   const displaySummary = formatExecutiveSummary(signal.summary, lang);
   const sourceName = publisherLabel(signal.sourceDomain);
+  const handoffPrompt =
+    displayTitle !== signal.title
+      ? signalHandoffPrompt(displayTitle, displaySummary, sourceName, lang)
+      : signal.chatPrompt;
   return (
     <li className="tr-surface-lift flex min-w-0 flex-col gap-2 rounded-xl border bg-card p-4">
       <div className="flex min-w-0 flex-wrap items-center gap-2">
@@ -312,12 +345,20 @@ function SignalItem({ signal, lang }: { signal: InPlatformBriefSignal; lang: Lan
 
       <div className="flex min-w-0 flex-wrap items-center gap-2">
         <Link
-          href={chatHref(signal.chatPrompt)}
-          className={cn(buttonVariants({ variant: "outline", size: "sm" }), "tr-pressable min-h-11")}
+          href={chatHref(handoffPrompt)}
+          className={cn(
+            buttonVariants({ variant: "outline", size: "sm" }),
+            "tr-pressable min-h-11",
+          )}
         >
           {copy(lang, "ถาม Raily ต่อ", "Ask Raily")}
         </Link>
-        <CreateSignalTaskButton signal={signal} lang={lang} />
+        <CreateSignalTaskButton
+          signal={signal}
+          title={displayTitle}
+          summary={displaySummary}
+          lang={lang}
+        />
       </div>
     </li>
   );

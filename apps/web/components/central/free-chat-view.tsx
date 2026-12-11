@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
 import { BrandLogo } from "@/components/brand-logo";
+import { AnswerMarkdown } from "@/components/chat/answer-markdown";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -368,11 +369,7 @@ export function FreeChatView() {
                             <Skeleton className="h-4 w-2/3" aria-hidden="true" />
                           </div>
                         ) : null}
-                        {turn.content ? (
-                          <p className="m-0 text-sm leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]">
-                            {turn.content}
-                          </p>
-                        ) : null}
+                        {turn.content ? <AnswerMarkdown text={turn.content} /> : null}
                         {turn.receipt ? (
                           <div className="flex flex-col gap-3">
                             <div className="flex flex-wrap items-center gap-2">

@@ -4,6 +4,11 @@ import { cn } from "cn";
 import Link from "next/link";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import {
+  AnswerMarkdown,
+  formatAnswerSeconds,
+  isNoEvidenceAnswer,
+} from "@/components/chat/answer-markdown";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -116,7 +121,15 @@ const CHAT_STARTER_PROMPTS: readonly string[] = [
  * mint a share link. Each action disables while busy, locks after success,
  * and reports failures with a calm inline Thai notice (never raw codes).
  */
-function ReplyActions({ prompt, reply }: { prompt: string; reply: string }) {
+function ReplyActions({
+  prompt,
+  reply,
+  sources,
+}: {
+  prompt: string;
+  reply: string;
+  sources: CentralReceiptSource[];
+}) {
   const [taskPhase, setTaskPhase] = useState<ReplyActionPhase>("idle");
   const [briefPhase, setBriefPhase] = useState<ReplyActionPhase>("idle");
   const [sharePhase, setSharePhase] = useState<ReplyActionPhase>("idle");
@@ -192,6 +205,17 @@ function ReplyActions({ prompt, reply }: { prompt: string; reply: string }) {
     try {
       const { status, data } = await postJson("/api/workspace/share", {
         keywords: extractShareKeywordsFromReply(prompt, reply),
+        answer: {
+          question: prompt,
+          reply,
+          sources: sources
+            .filter((source) => source.url.startsWith("https://"))
+            .map((source) => ({
+              title: source.title,
+              url: source.url,
+              sourceDomain: source.source_domain ?? null,
+            })),
+        },
       });
       if (status === 200 && data?.ok && typeof data.url === "string") {
         setShareUrl(data.url);
@@ -343,9 +367,7 @@ export function KnowledgeHub({
   const [documents, setDocuments] = useState<KnowledgeDocument[]>([]);
   const [documentsState, setDocumentsState] = useState<"loading" | "ready" | "error">("loading");
   const [messages, setMessages] = useState<ChatTurn[]>([]);
-  const [draft, setDraft] = useState(() =>
-    mode === "chat" ? initialHandoffPrompt.trim() : "",
-  );
+  const [draft, setDraft] = useState(() => (mode === "chat" ? initialHandoffPrompt.trim() : ""));
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const [register, setRegister] = useState<ThaiRegister>("khrap");
@@ -637,8 +659,8 @@ export function KnowledgeHub({
                 {messages.length === 0 && !pending ? (
                   <div className="flex flex-col gap-3">
                     <p className="text-sm leading-relaxed text-muted-foreground">
-                      ยังไม่มีบทสนทนา{registerParticle}{" "}
-                      พิมพ์คำถามด้านล่างเพื่อเริ่มถามจากแหล่งที่ตรวจสอบได้ หรือลองเริ่มจากคำถามเหล่านี้
+                      ยังไม่มีบทสนทนา{registerParticle} พิมพ์คำถามด้านล่างเพื่อเริ่มถามจากแหล่งที่ตรวจสอบได้
+                      หรือลองเริ่มจากคำถามเหล่านี้
                     </p>
                     <div className="flex flex-wrap gap-2">
                       {CHAT_STARTER_PROMPTS.map((prompt) => (
@@ -681,7 +703,7 @@ export function KnowledgeHub({
                             ) : null}
                             {typeof turn.fusion?.latencyMs === "number" ? (
                               <span className="text-xs text-muted-foreground tabular-nums">
-                                {turn.fusion.latencyMs} ms
+                                {formatAnswerSeconds(turn.fusion.latencyMs)}
                               </span>
                             ) : null}
                           </div>
@@ -710,11 +732,7 @@ export function KnowledgeHub({
                               <Skeleton className="h-4 w-full" aria-hidden="true" />
                             </div>
                           ) : null}
-                          {turn.content ? (
-                            <p className="text-sm leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]">
-                              {turn.content}
-                            </p>
-                          ) : null}
+                          {turn.content ? <AnswerMarkdown text={turn.content} /> : null}
                           {turn.fusion?.centralReceipt?.sources &&
                           turn.fusion.centralReceipt.sources.length > 0 ? (
                             <div className="flex flex-col gap-2">
@@ -764,8 +782,17 @@ export function KnowledgeHub({
                               </div>
                             </div>
                           ) : null}
-                          {!turn.streaming ? (
-                            <ReplyActions prompt={turn.prompt ?? ""} reply={turn.content} />
+                          {!turn.streaming &&
+                          !isNoEvidenceAnswer(
+                            turn.content,
+                            (turn.fusion?.centralReceipt?.verifiedSourceCount ?? 0) +
+                              (turn.fusion?.privateSources?.length ?? 0),
+                          ) ? (
+                            <ReplyActions
+                              prompt={turn.prompt ?? ""}
+                              reply={turn.content}
+                              sources={turn.fusion?.centralReceipt?.sources ?? []}
+                            />
                           ) : null}
                         </CardContent>
                       </Card>
