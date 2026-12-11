@@ -19,6 +19,7 @@ import { supabaseAdmin } from "@/lib/supabase/server";
 
 import type { CentralChunkSource } from "./consensus";
 import { cosineSimilarity, embedTexts, toPgVectorLiteral } from "./embeddings";
+import { expandCentralQuery } from "./query-expansion";
 
 export const DEFAULT_SEARCH_LIMIT = 8;
 export const DEFAULT_HALF_LIFE_DAYS = 14;
@@ -459,20 +460,25 @@ export async function searchCentralKnowledge(
   const now = Number.isFinite(nowMs) ? new Date(nowMs) : new Date();
   const db = options.client ?? options.db ?? supabaseAdmin();
 
+  // Expanded (Thai <-> English glossary) query drives embedding and the
+  // RPC lexical matching (`p_query`); the original `cleanQuery` is kept
+  // for emerging-signal matching and any returned/logged field.
+  const expandedQuery = expandCentralQuery(cleanQuery);
+
   let queryEmbedding: number[] = [];
   if (options.embedder) {
-    const embedded = await options.embedder([cleanQuery]);
+    const embedded = await options.embedder([expandedQuery]);
     queryEmbedding = Array.isArray(embedded?.[0]) ? embedded[0] : [];
   } else if (options.preferRemote) {
-    const embedded = await embedTexts([query], { preferRemote: true });
+    const embedded = await embedTexts([expandedQuery], { preferRemote: true });
     queryEmbedding = embedded[0] ?? [];
   } else {
-    const embedded = await embedTexts([query]);
+    const embedded = await embedTexts([expandedQuery]);
     queryEmbedding = embedded[0] ?? [];
   }
 
   const { data, error } = await db.rpc("search_central_knowledge", {
-    p_query: cleanQuery,
+    p_query: expandedQuery,
     p_embedding: toPgVectorLiteral(queryEmbedding),
     p_limit: limit,
     p_half_life_days: halfLifeDays,
