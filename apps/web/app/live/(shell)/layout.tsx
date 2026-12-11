@@ -18,6 +18,7 @@ import { UsageBar } from "@/components/live/usage-bar";
 import { UserMenu } from "@/components/live/user-menu";
 import { WorkspaceSearch } from "@/components/live/workspace-search";
 import { WorkspaceSwitcher } from "@/components/live/workspace-switcher";
+import { getStrictOwnerSession } from "@/lib/auth/admin-session";
 import { getVerifiedUser } from "@/lib/auth/verified-user";
 import { readCountsResult } from "@/lib/data/counts";
 import { latestItemAt } from "@/lib/data/freshness";
@@ -46,20 +47,34 @@ export default async function LiveLayout({ children }: { children: ReactNode }) 
   // Counts keep their read status so a failed or unavailable read never renders as zero
   // badges; navigation and onboarding still render during those states.
   const countsPromise = readCountsResult();
-  const [toast, workspaceContext, counts, latestAt, usage, startProgress, lang, user, cookieStore] =
-    await Promise.all([
-      readToast(),
-      getWorkspaceContext(),
-      countsPromise,
-      latestItemAt().catch(() => null),
-      getWorkspaceUsage().catch(() => null),
-      countsPromise.then((result) =>
-        getStartProgress(result.status === "ok" && result.value.items > 0),
-      ),
-      getLang(),
-      variant === "prod" ? getVerifiedUser() : Promise.resolve(null),
-      cookies(),
-    ]);
+  const [
+    toast,
+    workspaceContext,
+    counts,
+    latestAt,
+    usage,
+    startProgress,
+    lang,
+    user,
+    cookieStore,
+    strictOwnerSession,
+  ] = await Promise.all([
+    readToast(),
+    getWorkspaceContext(),
+    countsPromise,
+    latestItemAt().catch(() => null),
+    getWorkspaceUsage().catch(() => null),
+    countsPromise.then((result) =>
+      getStartProgress(result.status === "ok" && result.value.items > 0),
+    ),
+    getLang(),
+    variant === "prod" ? getVerifiedUser() : Promise.resolve(null),
+    cookies(),
+    // Strict gate: only a real owner session shows /admin nav. Open Access
+    // (synthetic owner in getVerifiedUser) never counts here.
+    getStrictOwnerSession(),
+  ]);
+  const strictOwner = strictOwnerSession.status === "owner";
 
   let accountName = "";
   let accountEmail = "";
@@ -102,7 +117,12 @@ export default async function LiveLayout({ children }: { children: ReactNode }) 
         {lang === "th" ? "ข้ามไปยังเนื้อหา" : "Skip to content"}
       </a>
       <div className="app">
-        <Sidebar counts={counts} writable={showManagementLinks} canViewQueue={canViewQueue} />
+        <Sidebar
+          counts={counts}
+          writable={showManagementLinks}
+          canViewQueue={canViewQueue}
+          showAdmin={strictOwner}
+        />
         <main className="main" id="top">
           <header className="topbar">
             <div className="topbar-left">
@@ -112,6 +132,7 @@ export default async function LiveLayout({ children }: { children: ReactNode }) 
                 canViewQueue={canViewQueue}
                 workspaceSwitcher={workspaceSwitcher}
                 counts={counts}
+                showAdmin={strictOwner}
               />
               <Suspense fallback={<span className="topbar-crumb">TrendRail</span>}>
                 <TopbarBreadcrumb />

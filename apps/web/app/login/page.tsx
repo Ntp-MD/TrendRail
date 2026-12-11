@@ -7,6 +7,7 @@ import { PasswordInput } from "@/components/login/password-input";
 import { SubmitButton } from "@/components/submit-button";
 import { canAppAccess } from "@/lib/auth/app-access";
 import { DEFAULT_NEXT, isWorkspaceInvitePath, loginPath, safeNext } from "@/lib/auth/next";
+import { isOwner } from "@/lib/auth/owner";
 import { tr } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n-server";
 import { RELEASE_VERSION } from "@/lib/release";
@@ -31,11 +32,15 @@ export default async function LoginPage({
   searchParams: Promise<{ error?: string; next?: string; reset?: string; preview?: string }>;
 }) {
   const { error, next, reset, preview } = await searchParams;
-  const openAccess = isOpenAccess();
-  const uiPreview = (appVariant() !== "prod" || openAccess) && preview === "1";
-  if ((appVariant() !== "prod" || openAccess) && !uiPreview) redirect("/live");
-
   const target = safeNext(next);
+  // Strict owner gate: /admin targets ALWAYS render the real login form, even
+  // in Open Access (where every other target redirects straight to /live and
+  // the login UI is only a preview). Open Access never unlocks /admin.
+  const isAdminTarget = target.startsWith("/admin");
+  const openAccess = isOpenAccess();
+  const uiPreview = !isAdminTarget && (appVariant() !== "prod" || openAccess) && preview === "1";
+  if (!isAdminTarget && (appVariant() !== "prod" || openAccess) && !uiPreview) redirect("/live");
+
   const googleEnabled = process.env.GOOGLE_LOGIN_ENABLED === "1";
 
   // Old bookmarks such as /login?next=%2Flive should land on the clean /login.
@@ -48,7 +53,12 @@ export default async function LoginPage({
     const supabase = await createSupabaseServerClient();
     const { data } = await supabase.auth.getUser();
     user = data.user;
-    if ((user && isWorkspaceInvitePath(target)) || (await canAppAccess(user?.id))) redirect(target);
+    if (isAdminTarget) {
+      // Redirect to /admin only after a real Supabase sign-in as the owner.
+      if (user && isOwner(user.id)) redirect(target);
+    } else if ((user && isWorkspaceInvitePath(target)) || (await canAppAccess(user?.id))) {
+      redirect(target);
+    }
   }
 
   return (
