@@ -97,6 +97,10 @@
   }
   .nav a.active .badge-n { color: var(--brand-ink); font-weight: 600; }
   .settings-links { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .settings-links .nav-sub-link { display: flex; align-items: center; gap: var(--space-2h); }
+  .settings-links .badge-n { margin-inline-start: auto; padding: 0 var(--space-1); color: var(--sub); font-size: var(--fs-xs); font-weight: 500; font-variant-numeric: tabular-nums; }
+  .settings-links .nav-sub-link.active .badge-n { color: var(--brand-ink); font-weight: 600; }
+  .mobile-nav-drawer .badge-n { margin-inline-start: auto; padding: 0 var(--space-1); color: var(--sub); font-size: var(--fs-xs); font-weight: 500; font-variant-numeric: tabular-nums; }
   .nav-settings-toggle {
     display: flex;
     align-items: center;

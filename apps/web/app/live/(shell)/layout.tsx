@@ -82,15 +82,7 @@ export default async function LiveLayout({ children }: { children: ReactNode }) 
           summary: workspaceSlots.summary,
         }
       : undefined;
-  // Collection starts at Profiles for accounts that can manage sources or run collects.
   const collectionPermissions = workspaceContext.workspace?.permissions ?? [];
-  const collectionEntry: "profiles" | "sources" =
-    writable &&
-    (workspaceContext.workspace?.isOwner === true ||
-      collectionPermissions.includes("sources.manage") ||
-      collectionPermissions.includes("collect.run"))
-      ? "profiles"
-      : "sources";
 
   const allowCancel =
     !workspaceContext.enabled ||
@@ -117,9 +109,9 @@ export default async function LiveLayout({ children }: { children: ReactNode }) 
               <SidebarToggle lang={lang} />
               <MobileNav
                 writable={showManagementLinks}
-                collectionEntry={collectionEntry}
                 canViewQueue={canViewQueue}
                 workspaceSwitcher={workspaceSwitcher}
+                counts={counts}
               />
               <Suspense fallback={<span className="topbar-crumb">TrendRail</span>}>
                 <TopbarBreadcrumb />

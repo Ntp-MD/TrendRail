@@ -1363,6 +1363,8 @@ export function RailChat({ variant }: { variant: "prod" | "live" }) {
     hidden ||
     pathname === "/chat" ||
     pathname?.startsWith("/chat/") ||
+    pathname === "/live/chat" ||
+    pathname?.startsWith("/live/chat/") ||
     (variant === "live" && !overview)
   )
     return null;

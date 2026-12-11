@@ -4,8 +4,9 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { type ComponentProps, type MouseEvent, useEffect, useRef, useState } from "react";
 import { useLang, useT } from "@/components/i18n/language-provider";
+import type { CountsRead } from "@/lib/data/counts";
 import { resolveSettingsSection } from "@/lib/settings-section";
-import { QueueBadge, useShowMonitor } from "./queue-activity";
+import { useShowMonitor } from "./queue-activity";
 import { SettingsLinks } from "./settings-links";
 import { useDashboardPath } from "./use-dashboard-path";
 import { WorkspaceSwitcher } from "./workspace-switcher";
@@ -13,20 +14,14 @@ import { WorkspaceSwitcher } from "./workspace-switcher";
 type NavItem = { href: string; label: string };
 type WorkspaceSwitcherProps = ComponentProps<typeof WorkspaceSwitcher>;
 
-const OVERVIEW: NavItem = { href: "/live", label: "ภาพรวม" };
-const RESEARCH: NavItem[] = [
-  { href: "/live/items", label: "รายการทั้งหมด" },
-  { href: "/live/terms", label: "คำยอดนิยม" },
-];
+const OVERVIEW: NavItem = { href: "/live", label: "ภาพรวมวันนี้" };
+const CHAT: NavItem = { href: "/live/chat", label: "คุยกับ Raily" };
+const MARKET: NavItem = { href: "/live/items", label: "ตลาดและคู่แข่ง" };
+const MARKET_ITEMS: NavItem = { href: "/live/items", label: "สัญญาณและคำยอดนิยม" };
 const MONITOR: NavItem = { href: "/live/monitor", label: "ติดตามราคา" };
 const ADS: NavItem = { href: "/live/ads", label: "โฆษณา" };
-const KNOWLEDGE: NavItem = { href: "/live/knowledge", label: "ความรู้ Workspace" };
-const ARCHIVE: NavItem = { href: "/live/archive", label: "คลังเก็บ" };
-const TRASH: NavItem = { href: "/live/trash", label: "ถังขยะ" };
+const KNOWLEDGE: NavItem = { href: "/live/knowledge", label: "สมองแบรนด์" };
 const SETTINGS: NavItem = { href: "/live/settings", label: "ตั้งค่า" };
-const PROFILES: NavItem = { href: "/live/settings?section=profiles", label: "โปรไฟล์คำค้น" };
-const SOURCES: NavItem = { href: "/live/sources", label: "การเชื่อมต่อข้อมูล" };
-const JOBS: NavItem = { href: "/live/settings?section=jobs", label: "คิวงาน" };
 
 const DRAWER_ID = "mobile-nav-drawer";
 const FOCUSABLE_SELECTOR =
@@ -48,33 +43,40 @@ function focusableElementsIn(container: HTMLElement | null): HTMLElement[] {
 
 export function MobileNav({
   writable = true,
-  collectionEntry = "sources",
   showMonitor: showMonitorProp = false,
   canViewQueue,
   workspaceSwitcher,
+  showAdmin = false,
+  counts,
 }: {
   writable?: boolean;
-  collectionEntry?: "profiles" | "sources";
   showMonitor?: boolean;
   canViewQueue?: boolean;
   workspaceSwitcher?: WorkspaceSwitcherProps;
+  showAdmin?: boolean;
+  counts?: CountsRead | null;
 }) {
   const contextShowMonitor = useShowMonitor();
   const showMonitor = showMonitorProp || contextShowMonitor;
   const showQueue = canViewQueue ?? writable;
+  const countsValue = counts?.status === "ok" ? counts.value : null;
   const t = useT();
   const lang = useLang();
   const path = useDashboardPath();
   const search = useSearchParams();
   const [open, setOpen] = useState(false);
+  const [marketOpen, setMarketOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(path === "/live/settings");
   const navRef = useRef<HTMLElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const drawerRef = useRef<HTMLDivElement>(null);
   const backRef = useRef<HTMLButtonElement>(null);
+  const marketBackRef = useRef<HTMLButtonElement>(null);
   const settingsToggleRef = useRef<HTMLButtonElement>(null);
+  const marketToggleRef = useRef<HTMLButtonElement>(null);
   const restoreFocusRef = useRef(false);
   const restoreSettingsFocusRef = useRef(false);
+  const restoreMarketFocusRef = useRef(false);
   const route = `${path}?${search.toString()}`;
 
   const scopeParams = new URLSearchParams();
@@ -88,12 +90,18 @@ export function MobileNav({
   const close = (returnFocus: boolean) => {
     restoreFocusRef.current = returnFocus;
     restoreSettingsFocusRef.current = false;
+    restoreMarketFocusRef.current = false;
     setOpen(false);
   };
 
   const closeSettings = () => {
     restoreSettingsFocusRef.current = true;
     setSettingsOpen(false);
+  };
+
+  const closeMarket = () => {
+    restoreMarketFocusRef.current = true;
+    setMarketOpen(false);
   };
 
   // Only an exact current destination closes here with opener focus restored
@@ -122,6 +130,7 @@ export function MobileNav({
   // biome-ignore lint/correctness/useExhaustiveDependencies: intentionally closes on every route change
   useEffect(() => {
     setOpen(false);
+    setMarketOpen(false);
   }, [route]);
 
   useEffect(() => {
@@ -133,7 +142,6 @@ export function MobileNav({
     return () => document.removeEventListener("pointerdown", onPointerDown);
   }, [open]);
 
-  const researchItems = showMonitor ? [...RESEARCH, MONITOR] : RESEARCH;
   const resolvedSection =
     path === "/live/settings"
       ? resolveSettingsSection(search.get("section"), {
@@ -154,14 +162,23 @@ export function MobileNav({
     setSettingsOpen(path === "/live/settings");
   }, [path]);
   useEffect(() => {
-    if (!open || !settingsOpen || !writable) return;
+    if (!open || !settingsOpen) return;
     backRef.current?.focus({ preventScroll: true });
-  }, [open, settingsOpen, writable]);
+  }, [open, settingsOpen]);
+  useEffect(() => {
+    if (!open || !marketOpen) return;
+    marketBackRef.current?.focus({ preventScroll: true });
+  }, [open, marketOpen]);
   useEffect(() => {
     if (!open || settingsOpen || !restoreSettingsFocusRef.current) return;
     restoreSettingsFocusRef.current = false;
     settingsToggleRef.current?.focus({ preventScroll: true });
   }, [open, settingsOpen]);
+  useEffect(() => {
+    if (!open || marketOpen || !restoreMarketFocusRef.current) return;
+    restoreMarketFocusRef.current = false;
+    marketToggleRef.current?.focus({ preventScroll: true });
+  }, [open, marketOpen]);
   useEffect(() => {
     if (open || !restoreFocusRef.current) return;
     restoreFocusRef.current = false;
@@ -201,9 +218,12 @@ export function MobileNav({
       );
       if (otherDialogOpen) return;
       event.preventDefault();
-      if (settingsOpen && writable) {
+      if (settingsOpen) {
         restoreSettingsFocusRef.current = true;
         setSettingsOpen(false);
+      } else if (marketOpen) {
+        restoreMarketFocusRef.current = true;
+        setMarketOpen(false);
       } else {
         restoreFocusRef.current = true;
         setOpen(false);
@@ -211,18 +231,7 @@ export function MobileNav({
     };
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
-  }, [open, settingsOpen, writable]);
-
-  const collectionItems = writable
-    ? (collectionEntry === "profiles"
-        ? [PROFILES, SOURCES, JOBS]
-        : [SOURCES, PROFILES, JOBS]
-      ).filter((item) => item !== JOBS || showQueue)
-    : [SOURCES];
-  const collectionCurrent = (href: string): boolean =>
-    href === SOURCES.href
-      ? active(path, SOURCES.href)
-      : path === "/live/settings" && resolvedSection === href.split("section=")[1];
+  }, [open, settingsOpen, marketOpen]);
 
   return (
     <nav
@@ -235,8 +244,10 @@ export function MobileNav({
           if (drawerRef.current?.querySelector("details[open]")) return;
           event.preventDefault();
           event.stopPropagation();
-          if (settingsOpen && writable) {
+          if (settingsOpen) {
             closeSettings();
+          } else if (marketOpen) {
+            closeMarket();
           } else {
             close(true);
           }
@@ -313,7 +324,7 @@ export function MobileNav({
             aria-modal="true"
             aria-label={t("เมนูหลัก")}
           >
-            {settingsOpen && writable ? (
+            {settingsOpen ? (
               <div className="mobile-nav-subview" id="mobile-settings-links">
                 <div className="mobile-nav-subview-head">
                   <button
@@ -339,7 +350,70 @@ export function MobileNav({
                   activeSection={resolvedSection}
                   lang={lang}
                   onNavigate={handleNavLinkClick}
+                  showQueue={showQueue}
+                  sourcesBadge={countsValue?.sources}
+                  archiveBadge={countsValue?.archive}
+                  currentPath={path}
                 />
+              </div>
+            ) : marketOpen ? (
+              <div className="mobile-nav-subview" id="mobile-market-links">
+                <div className="mobile-nav-subview-head">
+                  <button
+                    type="button"
+                    ref={marketBackRef}
+                    className="mobile-nav-back"
+                    onClick={closeMarket}
+                  >
+                    <svg
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      aria-hidden="true"
+                    >
+                      <path d="m15 18-6-6 6-6" />
+                    </svg>
+                    {lang === "th" ? "เมนู" : "Menu"}
+                  </button>
+                  <span className="mobile-nav-subview-title">{t(MARKET.label)}</span>
+                </div>
+                <Link
+                  href={withScope(MARKET_ITEMS.href)}
+                  className={
+                    active(path, MARKET_ITEMS.href) || path === "/live/terms" ? "active" : undefined
+                  }
+                  aria-current={
+                    active(path, MARKET_ITEMS.href) || path === "/live/terms" ? "page" : undefined
+                  }
+                  onClick={handleNavLinkClick}
+                >
+                  {t(MARKET_ITEMS.label)}
+                  {countsValue?.items === undefined ? null : (
+                    <span className="badge-n">{countsValue.items}</span>
+                  )}
+                </Link>
+                {showMonitor || writable ? (
+                  <Link
+                    href={MONITOR.href}
+                    className={active(path, MONITOR.href) ? "active" : undefined}
+                    aria-current={active(path, MONITOR.href) ? "page" : undefined}
+                    onClick={handleNavLinkClick}
+                  >
+                    {t(MONITOR.label)}
+                  </Link>
+                ) : null}
+                <Link
+                  href={ADS.href}
+                  className={active(path, ADS.href) ? "active" : undefined}
+                  aria-current={active(path, ADS.href) ? "page" : undefined}
+                  onClick={handleNavLinkClick}
+                >
+                  {t(ADS.label)}
+                  {countsValue?.ads === undefined ? null : (
+                    <span className="badge-n">{countsValue.ads}</span>
+                  )}
+                </Link>
               </div>
             ) : (
               <>
@@ -353,97 +427,78 @@ export function MobileNav({
                   >
                     {t(OVERVIEW.label)}
                   </Link>
-                  {writable ? (
-                    <>
-                      <div className="mobile-nav-group">
-                        <span className="nav-label">{t("ค้นคว้า")}</span>
-                        {researchItems.map((item) => (
-                          <Link
-                            key={item.href}
-                            href={item.href === MONITOR.href ? item.href : withScope(item.href)}
-                            className={active(path, item.href) ? "active" : undefined}
-                            aria-current={active(path, item.href) ? "page" : undefined}
-                            onClick={handleNavLinkClick}
-                          >
-                            {t(item.label)}
-                          </Link>
-                        ))}
-                      </div>
-                      <div className="mobile-nav-group">
-                        <span className="nav-label">{t("คอลเลกชัน")}</span>
-                        {collectionItems.map((item) => (
-                          <Link
-                            key={item.href}
-                            href={item.href}
-                            className={collectionCurrent(item.href) ? "active" : undefined}
-                            aria-current={collectionCurrent(item.href) ? "page" : undefined}
-                            onClick={handleNavLinkClick}
-                          >
-                            {t(item.label)}
-                            {item === JOBS && <QueueBadge />}
-                          </Link>
-                        ))}
-                      </div>
-                      <Link
-                        href={ADS.href}
-                        className={active(path, ADS.href) ? "active" : undefined}
-                        aria-current={active(path, ADS.href) ? "page" : undefined}
-                        onClick={handleNavLinkClick}
-                      >
-                        {t(ADS.label)}
-                      </Link>
-                      <Link
-                        href={KNOWLEDGE.href}
-                        className={active(path, KNOWLEDGE.href) ? "active" : undefined}
-                        aria-current={active(path, KNOWLEDGE.href) ? "page" : undefined}
-                        onClick={handleNavLinkClick}
-                      >
-                        {t(KNOWLEDGE.label)}
-                      </Link>
-                      <div className="mobile-nav-group">
-                        <span className="nav-label">{t("คลัง")}</span>
-                        {[ARCHIVE, TRASH].map((item) => (
-                          <Link
-                            key={item.href}
-                            href={item.href}
-                            className={active(path, item.href) ? "active" : undefined}
-                            aria-current={active(path, item.href) ? "page" : undefined}
-                            onClick={handleNavLinkClick}
-                          >
-                            {t(item.label)}
-                          </Link>
-                        ))}
-                      </div>
-                    </>
-                  ) : null}
+                  <Link
+                    href={CHAT.href}
+                    className={active(path, CHAT.href) ? "active" : undefined}
+                    aria-current={active(path, CHAT.href) ? "page" : undefined}
+                    onClick={handleNavLinkClick}
+                  >
+                    {t(CHAT.label)}
+                  </Link>
+                  <button
+                    type="button"
+                    ref={marketToggleRef}
+                    className={`mobile-nav-settings-toggle${isMarketPath(path) ? " active" : ""}`}
+                    aria-expanded={marketOpen}
+                    aria-controls="mobile-market-links"
+                    aria-current={isMarketPath(path) ? "page" : undefined}
+                    onClick={() => setMarketOpen(true)}
+                  >
+                    <span>{t(MARKET.label)}</span>
+                    <svg
+                      className="nav-chevron"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      aria-hidden="true"
+                    >
+                      <path d="m9 18 6-6-6-6" />
+                    </svg>
+                  </button>
+                  <Link
+                    href={KNOWLEDGE.href}
+                    className={active(path, KNOWLEDGE.href) ? "active" : undefined}
+                    aria-current={active(path, KNOWLEDGE.href) ? "page" : undefined}
+                    onClick={handleNavLinkClick}
+                  >
+                    {t(KNOWLEDGE.label)}
+                  </Link>
                   <Link href="/privacy" onClick={handleNavLinkClick}>
                     {lang === "th" ? "ความเป็นส่วนตัว" : "Privacy"}
                   </Link>
-                </div>
-                {writable ? (
-                  <div className="mobile-nav-settings-footer">
-                    <button
-                      type="button"
-                      ref={settingsToggleRef}
-                      className={`mobile-nav-settings-toggle${path === "/live/settings" ? " active" : ""}`}
-                      aria-current={path === "/live/settings" ? "page" : undefined}
-                      aria-controls="mobile-settings-links"
-                      onClick={() => setSettingsOpen(true)}
+                  {showAdmin === true ? (
+                    <Link
+                      href="/admin"
+                      onClick={handleNavLinkClick}
+                      aria-label={lang === "th" ? "คอนโซลเจ้าของ" : "Owner Console"}
                     >
-                      <span>{t(SETTINGS.label)}</span>
-                      <svg
-                        className="nav-chevron"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                        aria-hidden="true"
-                      >
-                        <path d="m9 18 6-6-6-6" />
-                      </svg>
-                    </button>
-                  </div>
-                ) : null}
+                      {lang === "th" ? "คอนโซลเจ้าของ" : "Owner Console"}
+                    </Link>
+                  ) : null}
+                </div>
+                <div className="mobile-nav-settings-footer">
+                  <button
+                    type="button"
+                    ref={settingsToggleRef}
+                    className={`mobile-nav-settings-toggle${path === "/live/settings" ? " active" : ""}`}
+                    aria-current={path === "/live/settings" ? "page" : undefined}
+                    aria-controls="mobile-settings-links"
+                    onClick={() => setSettingsOpen(true)}
+                  >
+                    <span>{t(SETTINGS.label)}</span>
+                    <svg
+                      className="nav-chevron"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      aria-hidden="true"
+                    >
+                      <path d="m9 18 6-6-6-6" />
+                    </svg>
+                  </button>
+                </div>
               </>
             )}
           </div>
@@ -451,4 +506,10 @@ export function MobileNav({
       ) : null}
     </nav>
   );
+}
+
+const MARKET_PATHS = ["/live/items", "/live/terms", "/live/monitor", "/live/ads"];
+
+function isMarketPath(path: string): boolean {
+  return MARKET_PATHS.some((href) => path === href || path.startsWith(`${href}/`));
 }

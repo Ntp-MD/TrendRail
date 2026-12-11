@@ -118,6 +118,7 @@ function fixture({ open = true, ids = ["first", "middle", "last"] } = {}) {
   const handler = new Function(
     "open",
     "settingsOpen",
+    "marketOpen",
     "writable",
     "drawerRef",
     "triggerRef",
@@ -125,15 +126,18 @@ function fixture({ open = true, ids = ["first", "middle", "last"] } = {}) {
     "document",
     "close",
     "closeSettings",
+    "closeMarket",
     `return (${handlerText});`,
   )(
     open,
+    false,
     false,
     true,
     { current: drawer },
     { current: trigger },
     focusableElementsIn,
     doc,
+    () => {},
     () => {},
     () => {},
   );
@@ -262,9 +266,11 @@ test("modified, non-primary, already-prevented, and non-self activations are ign
 test("one shared handler wires every drawer link and the settings callback forwards the event", () => {
   assert.equal(
     (SOURCE.match(/onClick=\{handleNavLinkClick\}/g) ?? []).length,
-    7,
-    "all main drawer links must share handleNavLinkClick",
+    8,
+    "all main drawer and market-panel links must share handleNavLinkClick",
   );
+  assert.match(SOURCE, /mobile-market-links/, "market destinations live in a nested mobile panel");
+  assert.match(handlerText, /closeMarket\(\)/, "Escape in the market panel must close the market panel first");
   assert.match(SOURCE, /onNavigate=\{handleNavLinkClick\}/, "settings subview must reuse the same handler");
   assert.doesNotMatch(SOURCE, /onClick=\{\(\) => close\(false\)\}/, "no drawer link may bypass the shared handler");
 

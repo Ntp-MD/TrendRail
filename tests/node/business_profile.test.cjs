@@ -386,12 +386,19 @@ test("settings page wires the business section, form, and empty-state nudge", ()
     resolveApp("app/live/(shell)/settings/page.tsx"),
     "utf8",
   );
+  // The form itself lives in the shared BusinessProfileForm (also reused by
+  // the Brand Brain Hub persona tab); the page wires it into the section.
+  const form = fs.readFileSync(
+    resolveApp("components/live/business-profile-form.tsx"),
+    "utf8",
+  );
   assert.ok(page.includes('section === "business"'));
   assert.ok(page.includes("saveBusinessProfileAction"));
-  assert.ok(page.includes('name="business_name"'));
-  assert.ok(page.includes('name="tone"'));
-  assert.ok(page.includes("AI จะเก่งขึ้นมากถ้าบอกมันว่าคุณขายอะไร"));
-  assert.ok(page.includes("อัปเดตล่าสุด"));
+  assert.ok(page.includes("<BusinessProfileForm"));
+  assert.ok(form.includes('name="business_name"'));
+  assert.ok(form.includes('name="tone"'));
+  assert.ok(form.includes("AI จะเก่งขึ้นมากถ้าบอกมันว่าคุณขายอะไร"));
+  assert.ok(form.includes("อัปเดตล่าสุด"));
 });
 
 test("business-profile copy states external AI processing in both languages", () => {
@@ -399,7 +406,11 @@ test("business-profile copy states external AI processing in both languages", ()
   // The false claim that profile data is never sent anywhere is gone.
   assert.ok(!page.includes("ไม่ถูกส่งออกไปไหน"));
   const i18n = loadTs(resolveApp("lib/i18n.ts"), {});
-  const sources = [...page.matchAll(/<T th="([^"]+)"/g)].map((match) => match[1]);
+  const form = fs.readFileSync(resolveApp("components/live/business-profile-form.tsx"), "utf8");
+  const sources = [
+    ...page.matchAll(/<T th="([^"]+)"/g),
+    ...form.matchAll(/<T th="([^"]+)"/g),
+  ].map((match) => match[1]);
   assert.ok(sources.length > 0);
   for (const source of sources) {
     assert.match(source, /\p{Script=Thai}/u);

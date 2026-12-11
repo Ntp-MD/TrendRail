@@ -8,8 +8,10 @@ import { FilterDisclosure } from "@/components/live/filter-disclosure";
 import { ItemReturnFocus } from "@/components/live/item-return-focus";
 import { ItemRows } from "@/components/live/item-rows";
 import { ItemSelectionBar } from "@/components/live/item-selection-bar";
+import { MarketViewSwitcher } from "@/components/live/market-view-switcher";
 import { ProcessForm } from "@/components/live/process-form";
 import { SourceMix, sourcesOnPage } from "@/components/live/source-mix";
+import { loadTopTermsData, TopTermsPanel } from "@/components/live/top-terms-panel";
 import { SubmitButton } from "@/components/submit-button";
 import { REFRESH_VIEW_LIMIT } from "@/lib/collect/refresh-views";
 import {
@@ -80,6 +82,31 @@ export default async function ItemsPage({
   ]);
   const keyword = scope.keyword;
   const days = scope.days;
+
+  // Unified market hub: ?view=terms renders the shared Top Terms panel on
+  // this route instead of the signal table, preserving the scope params.
+  if (sp.view === "terms") {
+    const loaded = await loadTopTermsData({
+      q: sp.q,
+      keyword: sp.keyword,
+      profile: sp.profile,
+      days: sp.days,
+      term: sp.term,
+    });
+    return (
+      <section className="page active" id="page-items">
+        <MarketViewSwitcher
+          lang={lang}
+          current="terms"
+          keyword={keyword}
+          profile={scope.profile ? String(scope.profile.id ?? scope.profile.name) : ""}
+          days={days}
+          term={sp.term ?? ""}
+        />
+        <TopTermsPanel {...loaded} action="/live/items" hidden={{ view: "terms" }} />
+      </section>
+    );
+  }
   const today = isoDate("Asia/Bangkok");
   const savedSince = sp.savedSince ?? "";
   const from = sp.from ?? (days && !savedSince ? shiftDate(today, -days + 1) : "");
@@ -214,6 +241,14 @@ export default async function ItemsPage({
       <h2 className="visually-hidden">
         <T th="รายการทั้งหมด" />
       </h2>
+      <MarketViewSwitcher
+        lang={lang}
+        current="items"
+        keyword={keyword}
+        profile={profileValue}
+        days={days}
+        term={sp.term ?? ""}
+      />
       {sp.error === "jobs_table" ? (
         <div className="status err">Jobs table missing — run the jobs migration in Supabase.</div>
       ) : null}

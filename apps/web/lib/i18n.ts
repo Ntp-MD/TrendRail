@@ -61,6 +61,14 @@ export const EN: Record<string, string> = {
     "Live market signals, next actions, and Raily workspace chat.",
   "ค้นหา กรอง และจัดการรายการที่เก็บจากทุกแหล่งข้อมูล":
     "Search, filter, and organize collected items across sources.",
+  สัญญาณตลาดล่าสุดและคำที่ถูกกล่าวถึงบ่อยในขอบเขตเดียวกัน:
+    "Latest market signals and the most-mentioned terms in the same scope.",
+  "ถามจากตลาดกลางและเอกสารของแบรนด์ในคำตอบเดียว พร้อมแหล่งอ้างอิงที่ตรวจสอบได้":
+    "Ask across the central market and your brand documents in one answer, with verifiable sources.",
+  "เอกสารส่วนตัวและการตอบแบบ Fusion จากแหล่งที่ตรวจสอบได้":
+    "Private documents and Fusion answers from verifiable sources.",
+  "โปรไฟล์ธุรกิจ ไฟล์ของแบรนด์ และความจำ Raily ที่ช่วยให้คำตอบตรงแบรนด์มากขึ้น":
+    "Business profile, brand files, and Raily memories that make answers more on-brand.",
   คำและหัวข้อที่ถูกกล่าวถึงบ่อยที่สุดในช่วงเวลาที่เลือก: "Most-mentioned terms and recurring keywords in scope.",
   ติดตามความเปลี่ยนแปลงของราคาเมนูและหลักฐานล่าสุด:
     "Track competitor menu prices and dated evidence snapshots.",
@@ -120,6 +128,21 @@ export const EN: Record<string, string> = {
   ซ่อนแถบข้าง: "Collapse sidebar",
   แสดงแถบข้าง: "Expand sidebar",
   ภาพรวม: "Overview",
+  ภาพรวมวันนี้: "Today's overview",
+  "คุยกับ Raily": "Chat with Raily",
+  ตลาดและคู่แข่ง: "Market & competitors",
+  สัญญาณและคำยอดนิยม: "Signals & top terms",
+  รายการสัญญาณ: "Signal list",
+  สมองแบรนด์: "Brand Brain",
+  จัดการสมองแบรนด์: "Manage Brand Brain",
+  มุมมองตลาด: "Market view",
+  เช็กลิสต์เปิดใช้งานสมองแบรนด์: "Brand Brain activation checklist",
+  ความคืบหน้าเช็กลิสต์สมองแบรนด์: "Brand Brain checklist progress",
+  ครบแล้ว: "Complete",
+  ทำต่อ: "Continue",
+  "โควตา AI เดือนนี้ ใช้ไป {used} จาก {limit} ครั้ง": "AI quota this month: {used} of {limit}",
+  "ไฟล์/ลิงก์แบรนด์": "Brand files/links",
+  "ความจำ Raily": "Raily memories",
   รายการทั้งหมด: "All items",
   รายการ: "Items",
   ไอเดีย: "Ideas",

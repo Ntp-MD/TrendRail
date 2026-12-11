@@ -290,6 +290,7 @@ export async function saveBusinessProfileAction(form: FormData): Promise<void> {
   await saveBusinessProfile(validation.profile);
   await flashToast("บันทึกข้อมูลธุรกิจแล้ว");
   revalidatePath("/live/settings");
+  revalidatePath("/live/knowledge");
 }
 
 /**
