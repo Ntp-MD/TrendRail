@@ -120,9 +120,12 @@ export default async function WorkspaceSharePage({
 
   return (
     <main className="client-shell share-document" lang={lang}>
-      <header className="client-header">
+      <header className="client-header tr-fade-rise">
         <div className="client-brand">
           <BrandLogo />
+          <Badge variant="outline">
+            {lang === "th" ? "รายงานสรุปผู้บริหาร · อ่านอย่างเดียว" : "Executive Brief · Read-only"}
+          </Badge>
           <h1 className="client-for">
             {tr(lang, "สรุปสำหรับ")} {share.workspaceName}
           </h1>
@@ -166,30 +169,35 @@ export default async function WorkspaceSharePage({
         ) : null}
       </dl>
 
-      <dl className="client-stats">
+      <dl className="client-stats tr-stagger-list">
         {[
           { value: data.total, label: tr(lang, "รายการที่เก็บไว้"), lead: true },
           { value: data.keywords, label: tr(lang, "คีย์เวิร์ด") },
           { value: sourceCount, label: tr(lang, "แหล่งข่าว") },
           { value: data.metrics.views, label: tr(lang, "ยอดวิวรวม") },
         ].map(({ value, label, lead }) => (
-          <div className={lead ? "client-stat share-stat-lead" : "client-stat"} key={label}>
+          <div
+            className={
+              lead ? "client-stat share-stat-lead tr-surface-lift" : "client-stat tr-surface-lift"
+            }
+            key={label}
+          >
             <dt>{label}</dt>
-            <dd>{value.toLocaleString("en-US")}</dd>
+            <dd className="tabular-nums">{value.toLocaleString("en-US")}</dd>
           </div>
         ))}
       </dl>
 
       <div className="client-report">
-        <section className="share-reading" aria-labelledby="share-highlights-title">
+        <section className="share-reading tr-fade-rise" aria-labelledby="share-highlights-title">
           <div className="client-card-head">
             <h2 id="share-highlights-title">{tr(lang, "ไฮไลต์ที่ควรรู้")}</h2>
-            <span>
+            <span className="tabular-nums">
               {featured.length} / {data.total.toLocaleString("en-US")}
             </span>
           </div>
           {featured.length ? (
-            <ol className="client-list">
+            <ol className="client-list tr-stagger-list">
               {featured.map((item) => (
                 <li key={item.id ?? item.url}>
                   {isHttpUrl(item.url) ? (

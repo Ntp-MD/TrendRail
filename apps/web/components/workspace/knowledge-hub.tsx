@@ -660,7 +660,7 @@ export function KnowledgeHub({
                 {messages.map((turn) =>
                   turn.role === "user" ? (
                     <div key={turn.id} className="flex justify-end">
-                      <div className="max-w-[88%] rounded-2xl bg-primary px-4 py-3 text-primary-foreground">
+                      <div className="tr-fade-rise max-w-[88%] rounded-2xl bg-primary px-4 py-3 text-primary-foreground">
                         <p className="text-sm leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]">
                           {turn.content}
                         </p>
@@ -668,7 +668,7 @@ export function KnowledgeHub({
                     </div>
                   ) : (
                     <div key={turn.id} className="flex justify-start">
-                      <Card className="min-w-0 max-w-full">
+                      <Card className="tr-fade-rise min-w-0 max-w-full">
                         <CardContent className="flex flex-col gap-3">
                           <div className="flex flex-wrap items-center gap-2">
                             {turn.fusion ? (
@@ -680,17 +680,31 @@ export function KnowledgeHub({
                               </span>
                             ) : null}
                             {typeof turn.fusion?.latencyMs === "number" ? (
-                              <span className="text-xs text-muted-foreground">
+                              <span className="text-xs text-muted-foreground tabular-nums">
                                 {turn.fusion.latencyMs} ms
                               </span>
                             ) : null}
                           </div>
                           {turn.streaming && !turn.content ? (
                             <div className="flex flex-col gap-3" aria-busy="true">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <Badge variant={turn.fusion ? "secondary" : "default"}>
+                                  {turn.fusion ? "1. พบแหล่งอ้างอิงแล้ว" : "1. กำลังสแกนสัญญาณและเอกสาร"}
+                                </Badge>
+                                <Badge variant={turn.fusion ? "default" : "outline"}>
+                                  {reasoningEffort === "high"
+                                    ? "2. วิเคราะห์เชิงลึก (~45–60 วิ)"
+                                    : "2. เรียบเรียงคำตอบ"}
+                                </Badge>
+                              </div>
                               <p role="status" className="text-sm text-muted-foreground">
-                                {reasoningEffort === "high"
-                                  ? `กำลังวิเคราะห์เชิงลึก (อาจใช้เวลา ~45–60 วินาที)${registerParticle}…`
-                                  : `กำลังค้นหาแหล่งตลาดและเอกสารของคุณ${registerParticle}…`}
+                                {turn.fusion
+                                  ? reasoningEffort === "high"
+                                    ? `พบแหล่งอ้างอิงแล้ว กำลังวิเคราะห์เชิงลึก (อาจใช้เวลา ~45–60 วินาที)${registerParticle}…`
+                                    : `พบแหล่งอ้างอิงแล้ว กำลังเรียบเรียงคำตอบ${registerParticle}…`
+                                  : reasoningEffort === "high"
+                                    ? `กำลังวิเคราะห์เชิงลึก (อาจใช้เวลา ~45–60 วินาที)${registerParticle}…`
+                                    : `กำลังค้นหาแหล่งตลาดและเอกสารของคุณ${registerParticle}…`}
                               </p>
                               <Skeleton className="h-4 w-3/4" aria-hidden="true" />
                               <Skeleton className="h-4 w-full" aria-hidden="true" />
@@ -716,7 +730,7 @@ export function KnowledgeHub({
                                         href={source.url}
                                         target="_blank"
                                         rel="noopener noreferrer"
-                                        className="flex min-h-12 items-center gap-2 rounded-lg border border-border bg-background px-3 py-3 text-sm text-foreground transition-colors hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+                                        className="tr-surface-lift flex min-h-12 items-center gap-2 rounded-lg border border-border bg-background px-3 py-3 text-sm text-foreground transition-colors hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
                                       >
                                         <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
                                           {source.title}
@@ -800,7 +814,7 @@ export function KnowledgeHub({
                     type="button"
                     variant={register === "khrap" ? "default" : "outline"}
                     aria-pressed={register === "khrap"}
-                    className="min-h-12 px-4"
+                    className="tr-pressable min-h-12 px-4"
                     onClick={() => setRegister("khrap")}
                   >
                     ครับ
@@ -809,7 +823,7 @@ export function KnowledgeHub({
                     type="button"
                     variant={register === "ka" ? "default" : "outline"}
                     aria-pressed={register === "ka"}
-                    className="min-h-12 px-4"
+                    className="tr-pressable min-h-12 px-4"
                     onClick={() => setRegister("ka")}
                   >
                     ค่ะ
@@ -824,7 +838,7 @@ export function KnowledgeHub({
                     type="button"
                     variant={reasoningEffort === "low" ? "default" : "outline"}
                     aria-pressed={reasoningEffort === "low"}
-                    className="min-h-12 px-4"
+                    className="tr-pressable min-h-12 px-4"
                     onClick={() => setReasoningEffort("low")}
                   >
                     ตอบไว
@@ -833,7 +847,7 @@ export function KnowledgeHub({
                     type="button"
                     variant={reasoningEffort === "high" ? "default" : "outline"}
                     aria-pressed={reasoningEffort === "high"}
-                    className="min-h-12 px-4"
+                    className="tr-pressable min-h-12 px-4"
                     onClick={() => setReasoningEffort("high")}
                   >
                     วิเคราะห์ลึก (~45–60 วิ)

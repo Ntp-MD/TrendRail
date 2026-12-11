@@ -1,7 +1,7 @@
 "use client";
 
 import { cn } from "cn";
-import { ExternalLink } from "lucide-react";
+import { Check, ExternalLink } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
@@ -90,6 +90,79 @@ function chatHref(prompt: string): string {
   return `/live/chat?handoffPrompt=${encodeURIComponent(prompt)}`;
 }
 
+const PUBLISHER_LABELS: Record<string, string> = {
+  "api.worldbank.org": "World Bank",
+  "data.worldbank.org": "World Bank",
+  "api.frankfurter.dev": "Frankfurter FX",
+  "marketingoops.com": "Marketing Oops!",
+  "brandbuffet.in.th": "Brand Buffet",
+  "brandinside.asia": "Brand Inside",
+  "techsauce.co": "TechSauce",
+  "thumbsup.in.th": "Thumbs Up",
+  "thestandard.co": "The Standard",
+};
+
+function publisherLabel(domain: string): string {
+  const clean = domain.trim().toLowerCase().replace(/^www\./, "");
+  return PUBLISHER_LABELS[clean] ?? domain;
+}
+
+function formatDecimalPercent(raw: string): string {
+  const value = Number.parseFloat(raw);
+  if (!Number.isFinite(value)) return raw;
+  return `${value.toFixed(2)}%`;
+}
+
+/** Humanizes raw statistical indicator titles (e.g., World Bank) into executive copy without altering verified values. */
+function formatExecutiveTitle(title: string, lang: Lang): string {
+  const inflation = title.match(
+    /^Thailand Inflation, consumer prices \(annual %\):\s*(-?\d+(?:\.\d+)?)%\s+in\s+(\d{4})\s+\(World Bank\)$/i,
+  );
+  if (inflation) {
+    const [, pct, year] = inflation;
+    return lang === "th"
+      ? `อัตราเงินเฟ้อไทย ${formatDecimalPercent(pct)} ในปี ${year} (World Bank)`
+      : `Thailand annual inflation at ${formatDecimalPercent(pct)} in ${year} (World Bank)`;
+  }
+
+  const internet = title.match(
+    /^Thailand Individuals using the Internet \(% of population\):\s*(-?\d+(?:\.\d+)?)%\s+in\s+(\d{4})\s+\(World Bank\)$/i,
+  );
+  if (internet) {
+    const [, pct, year] = internet;
+    return lang === "th"
+      ? `คนไทยใช้งานอินเทอร์เน็ต ${formatDecimalPercent(pct)} ของประชากร ในปี ${year} (World Bank)`
+      : `Thailand internet usage reached ${formatDecimalPercent(pct)} of population in ${year} (World Bank)`;
+  }
+
+  const gdp = title.match(
+    /^Thailand GDP growth \(annual %\):\s*(-?\d+(?:\.\d+)?)%\s+in\s+(\d{4})\s+\(World Bank\)$/i,
+  );
+  if (gdp) {
+    const [, pct, year] = gdp;
+    return lang === "th"
+      ? `การเติบโต GDP ไทย ${formatDecimalPercent(pct)} ในปี ${year} (World Bank)`
+      : `Thailand annual GDP growth at ${formatDecimalPercent(pct)} in ${year} (World Bank)`;
+  }
+
+  return title;
+}
+
+/** Trims repetitive machine-formatted World Bank indicator metadata while keeping verified source context. */
+function formatExecutiveSummary(summary: string | null, lang: Lang): string | null {
+  if (!summary) return null;
+  const wbMatch = summary.match(
+    /^World Bank indicator\s+([A-Z0-9._-]+)\s+[—–-]\s+(.+?):\s*(-?\d+(?:\.\d+)?)\s*%\s*\(year\s+(\d{4})\)/i,
+  );
+  if (wbMatch) {
+    const [, code, label, pct, year] = wbMatch;
+    return lang === "th"
+      ? `ข้อมูลทางการจาก World Bank (${code}) ปี ${year}: ${formatDecimalPercent(pct)} — ใช้เป็นฐานอ้างอิงด้านกำลังซื้อและพฤติกรรมตลาดไทย`
+      : `Official World Bank data (${code}, ${year}): ${label} at ${formatDecimalPercent(pct)}.`;
+  }
+  return summary;
+}
+
 type CreateState = "idle" | "busy" | "done";
 
 function CreateSignalTaskButton({ signal, lang }: { signal: InPlatformBriefSignal; lang: Lang }) {
@@ -163,11 +236,12 @@ function CreateSignalTaskButton({ signal, lang }: { signal: InPlatformBriefSigna
     <span className="flex min-w-0 flex-wrap items-center gap-2">
       <Button
         type="button"
-        className="min-h-11"
+        className={cn("tr-pressable min-h-11", state === "done" && "tr-confirm-settle")}
         disabled={state !== "idle"}
         aria-busy={state === "busy"}
         onClick={() => void createTask()}
       >
+        {state === "done" ? <Check className="size-4 shrink-0" aria-hidden="true" /> : null}
         {label}
       </Button>
       {notice ? (
@@ -181,8 +255,11 @@ function CreateSignalTaskButton({ signal, lang }: { signal: InPlatformBriefSigna
 
 function SignalItem({ signal, lang }: { signal: InPlatformBriefSignal; lang: Lang }) {
   const publishedLabel = formatPublishedAt(signal.publishedAt, lang);
+  const displayTitle = formatExecutiveTitle(signal.title, lang);
+  const displaySummary = formatExecutiveSummary(signal.summary, lang);
+  const sourceName = publisherLabel(signal.sourceDomain);
   return (
-    <li className="flex min-w-0 flex-col gap-2 rounded-xl border p-4">
+    <li className="tr-surface-lift flex min-w-0 flex-col gap-2 rounded-xl border bg-card p-4">
       <div className="flex min-w-0 flex-wrap items-center gap-2">
         <Badge variant={signal.confidenceTier === "high_consensus" ? "default" : "secondary"}>
           {tierLabel(signal.confidenceTier, lang)}
@@ -205,12 +282,12 @@ function SignalItem({ signal, lang }: { signal: InPlatformBriefSignal; lang: Lan
       </div>
 
       <h4 className="min-w-0 text-base leading-snug font-medium [overflow-wrap:anywhere]">
-        {signal.title}
+        {displayTitle}
       </h4>
 
-      {signal.summary ? (
+      {displaySummary ? (
         <p className="min-w-0 text-sm leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">
-          {signal.summary}
+          {displaySummary}
         </p>
       ) : null}
 
@@ -229,14 +306,14 @@ function SignalItem({ signal, lang }: { signal: InPlatformBriefSignal; lang: Lan
           className="inline-flex min-h-11 min-w-0 items-center gap-2 text-sm font-medium underline-offset-4 hover:underline"
         >
           <ExternalLink className="size-3.5 shrink-0" aria-hidden="true" />
-          <span className="min-w-0 [overflow-wrap:anywhere]">{signal.sourceDomain}</span>
+          <span className="min-w-0 [overflow-wrap:anywhere]">{sourceName}</span>
         </a>
       </div>
 
       <div className="flex min-w-0 flex-wrap items-center gap-2">
         <Link
           href={chatHref(signal.chatPrompt)}
-          className={cn(buttonVariants({ variant: "outline", size: "sm" }), "min-h-11")}
+          className={cn(buttonVariants({ variant: "outline", size: "sm" }), "tr-pressable min-h-11")}
         >
           {copy(lang, "ถาม Raily ต่อ", "Ask Raily")}
         </Link>
@@ -273,7 +350,7 @@ export function MorningBriefCard({
   const title = copy(lang, "Morning Brief ประจำวัน", "Daily Morning Brief");
 
   return (
-    <section aria-labelledby={TITLE_ID} className="min-w-0">
+    <section aria-labelledby={TITLE_ID} className="tr-fade-rise min-w-0">
       <Card>
         <CardHeader>
           <div className="flex min-w-0 flex-wrap items-start justify-between gap-2">
@@ -342,7 +419,10 @@ export function MorningBriefCard({
                   )}
                 />
               ) : (
-                <ol className="flex min-w-0 flex-col gap-4" aria-labelledby={SIGNALS_TITLE_ID}>
+                <ol
+                  className="tr-stagger-list flex min-w-0 flex-col gap-4"
+                  aria-labelledby={SIGNALS_TITLE_ID}
+                >
                   {signals.map((signal) => (
                     <SignalItem key={signal.id} signal={signal} lang={lang} />
                   ))}
@@ -359,14 +439,17 @@ export function MorningBriefCard({
                     "Upcoming Thai marketing calendar (14 days)",
                   )}
                 </h3>
-                <ul className="flex min-w-0 flex-wrap gap-2" aria-labelledby={CALENDAR_TITLE_ID}>
+                <ul
+                  className="tr-stagger-list flex min-w-0 flex-wrap gap-2"
+                  aria-labelledby={CALENDAR_TITLE_ID}
+                >
                   {calendarMoments.map((moment) => (
                     <li key={`${moment.date}-${moment.kind}`} className="min-w-0">
                       <Link
                         href={chatHref(moment.chatPrompt)}
                         className={cn(
                           buttonVariants({ variant: "outline", size: "sm" }),
-                          "min-h-11 h-auto flex-wrap px-3 py-2 whitespace-normal",
+                          "tr-surface-lift tr-pressable min-h-11 h-auto flex-wrap px-3 py-2 whitespace-normal",
                         )}
                       >
                         <span className="flex min-w-0 flex-col gap-1">
