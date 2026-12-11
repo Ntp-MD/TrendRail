@@ -377,12 +377,6 @@ export function MorningBriefCard({
               >
                 {copy(lang, "คุยกับ Raily", "Chat with Raily")}
               </Link>
-              <Link
-                href="/live/settings?section=brief"
-                className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "min-h-11")}
-              >
-                {copy(lang, "ตั้งค่า Brief", "Brief settings")}
-              </Link>
             </nav>
           </div>
         </CardHeader>
