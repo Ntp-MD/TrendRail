@@ -44,7 +44,6 @@ const SETTINGS_SECTION_TITLES: Record<SettingsSection, string> = {
   jobs: "คิวงาน",
   business: "ข้อมูลธุรกิจ",
   brain: "สมอง AI",
-  brief: "Morning Brief และแพ็กเกจ",
   devices: "อุปกรณ์ที่จับคู่แล้ว",
 };
 

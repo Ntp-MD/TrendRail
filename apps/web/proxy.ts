@@ -37,19 +37,10 @@ const CENTRAL_PUBLIC_PATHS = new Map<string, string>([
   ["/api/cron/authority-ingest", "GET"],
   ["/api/cron/pain-points", "GET"],
   ["/api/cron/weekly-digest", "GET"],
-  ["/api/cron/morning-brief", "GET"],
-  ["/api/cron/crowd-index", "GET"],
   ["/api/central/search", "GET"],
   ["/api/central/chat", "POST"],
   ["/chat", "GET"],
 ]);
-
-/**
- * Phase 4.1 one-click unsubscribe: Email/LINE clients carry only the
- * HMAC-signed `?token=` link (GET) or POST it back (RFC 8058), never a
- * session. The handler verifies the token before touching any row.
- */
-const BRIEF_UNSUBSCRIBE_PATH = "/api/brief/unsubscribe";
 
 function agentMachineResponse(status: number, code: string): Response {
   return new Response(JSON.stringify({ error: code }), {
@@ -193,13 +184,6 @@ async function handleRequest(request: NextRequest, requestId: string) {
   const centralPublicMethod = CENTRAL_PUBLIC_PATHS.get(pathname);
   if (centralPublicMethod) {
     if (request.method !== centralPublicMethod) {
-      return new NextResponse("Method not allowed", { status: 405 });
-    }
-    return NextResponse.next();
-  }
-
-  if (pathname === BRIEF_UNSUBSCRIBE_PATH) {
-    if (request.method !== "GET" && request.method !== "POST") {
       return new NextResponse("Method not allowed", { status: 405 });
     }
     return NextResponse.next();

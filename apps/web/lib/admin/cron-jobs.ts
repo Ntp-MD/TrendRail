@@ -9,8 +9,6 @@ export const ADMIN_CRON_JOBS = [
   "authority-ingest",
   "pain-points",
   "weekly-digest",
-  "morning-brief",
-  "crowd-index",
 ] as const;
 
 export type AdminCronJob = (typeof ADMIN_CRON_JOBS)[number];
@@ -21,8 +19,6 @@ export const ADMIN_CRON_JOB_LABELS: Record<AdminCronJob, string> = {
   "authority-ingest": "Authority Ingest",
   "pain-points": "Pain Points",
   "weekly-digest": "Weekly Digest",
-  "morning-brief": "Morning Brief",
-  "crowd-index": "Crowd Index",
 };
 
 export function isAdminCronJob(value: unknown): value is AdminCronJob {

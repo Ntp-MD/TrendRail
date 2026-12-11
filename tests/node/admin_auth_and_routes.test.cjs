@@ -247,19 +247,6 @@ const cronRoute = load("apps/web/app/api/admin/cron/route.ts", {
       return { chunks: 4 };
     },
   },
-  "@/lib/phase4/morning-brief": {
-    morningBriefUnsubscribeSecret: () => "test-unsubscribe-secret",
-    runMorningBriefCron: async (options) => {
-      cronCalls.push(["morning-brief", options]);
-      return { briefs: 1 };
-    },
-  },
-  "@/lib/phase4/crowd-index": {
-    runCrowdTrendIndex: async () => {
-      cronCalls.push(["crowd-index"]);
-      return { cards: 5 };
-    },
-  },
 });
 
 function cronRequest(job) {
@@ -283,14 +270,17 @@ test("cron route: owner triggers a runner and gets { ok, job, durationMs, result
   assert.deepEqual(cronCalls, [["central-ingest", { lane: "all" }]]);
 });
 
-test("cron route: morning-brief passes the server secret to the runner, never to the client", async () => {
-  gateState.status = "owner";
-  cronCalls.length = 0;
-  const response = await cronRoute.POST(cronRequest("morning-brief"));
-  assert.equal(response.status, 200);
-  const text = await response.text();
-  assert.doesNotMatch(text, /test-unsubscribe-secret/);
-  assert.deepEqual(cronCalls, [["morning-brief", { secret: "test-unsubscribe-secret" }]]);
+test("ADMIN_CRON_JOBS lists only the five remaining central jobs", () => {
+  const cronJobs = load("apps/web/lib/admin/cron-jobs.ts", {});
+  assert.deepEqual([...cronJobs.ADMIN_CRON_JOBS], [
+    "central-ingest",
+    "central-consensus",
+    "authority-ingest",
+    "pain-points",
+    "weekly-digest",
+  ]);
+  assert.equal(cronJobs.isAdminCronJob("morning-brief"), false);
+  assert.equal(cronJobs.isAdminCronJob("crowd-index"), false);
 });
 
 test("cron route: invalid job is 400 and gated callers never reach a runner", async () => {

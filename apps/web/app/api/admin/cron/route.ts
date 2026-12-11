@@ -5,8 +5,6 @@ import { runAuthorityIngest } from "@/lib/central-rag/authority-ingest";
 import { runPainPointIngest } from "@/lib/central-rag/pain-points";
 import { runCentralConsensusPipeline } from "@/lib/central-rag/pipeline";
 import { runWeeklyDigest } from "@/lib/central-rag/weekly-digest";
-import { runCrowdTrendIndex } from "@/lib/phase4/crowd-index";
-import { morningBriefUnsubscribeSecret, runMorningBriefCron } from "@/lib/phase4/morning-brief";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -31,10 +29,6 @@ async function runAdminCron(job: AdminCronJob): Promise<unknown> {
       return runPainPointIngest();
     case "weekly-digest":
       return runWeeklyDigest();
-    case "morning-brief":
-      return runMorningBriefCron({ secret: morningBriefUnsubscribeSecret() });
-    case "crowd-index":
-      return runCrowdTrendIndex();
   }
 }
 
