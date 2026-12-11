@@ -46,6 +46,28 @@ const search = load("apps/web/lib/central-rag/search.ts", {
     },
   },
 });
+const freeChat = load("apps/web/lib/central-rag/free-chat.ts", {
+  "@/lib/supabase/server": {
+    supabaseAdmin: () => {
+      throw new Error("supabaseAdmin must not be called in filterWeakCentralResults tests");
+    },
+  },
+  "@/lib/central-rag/search": {
+    searchCentralKnowledge: async () => [],
+  },
+  "@/lib/ai/adapters/server": {
+    callServerLlm: async () => ({ ok: false }),
+    callServerLlmStream: async () => ({ ok: false }),
+  },
+  "@/lib/rail/guest-quota": {
+    hashGuestIp: (ip) => `hashed:${ip}`,
+    guestQuotaDay: () => "2026-12-10",
+    reserveGuestQuota: async () => true,
+  },
+  "@/lib/rail/rate-limit": {
+    clientIpKey: (headers) => headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown",
+  },
+});
 
 const embed = (text) => embeddings.embedTextLocal(text);
 const expandCentralQuery = expansion.expandCentralQuery;
@@ -199,4 +221,57 @@ test("searchCentralKnowledge embeds and sends the expanded query to the RPC", as
   // The embedding sent to the RPC is the embedding of the expanded query.
   const expectedLiteral = `[${embed(embeddedTexts[0]).map((v) => String(Number(v.toFixed(6)))).join(",")}]`;
   assert.equal(args.p_embedding, expectedLiteral);
+});
+
+test("filterWeakCentralResults keeps expanded-match Thai query at 0.169 and drops unrelated weak hit", () => {
+  const englishInflationChunk = {
+    id: uuid(7002),
+    cluster_key: "thailand-inflation-outlook",
+    title: "Thailand inflation and consumer spending outlook",
+    summary:
+      "World Bank Thailand inflation consumer prices purchasing power consumer spending " +
+      "GDP growth economy Thailand market marketing outlook for this year",
+    lane: "media",
+    confidence_tier: "high_consensus",
+    source_count: 3,
+    has_tier1_authority: true,
+    is_evergreen: false,
+    sources: [
+      {
+        title: "World Bank: Thailand inflation outlook",
+        url: "https://example.com/thailand-inflation",
+        source_domain: "example.com",
+        source_tier: 1,
+        published_at: "2026-12-09T09:00:00.000Z",
+      },
+    ],
+    published_at: daysAgoIso(1),
+    semantic_score: 0.169,
+    freshness_weight: 1,
+    final_score: 0.169,
+    kind: "promoted",
+    label: "Verified Market Consensus",
+    is_emerging: false,
+  };
+  const englishInflationChunkWithScore0169 = { ...englishInflationChunk, semantic_score: 0.169 };
+  const englishInflationChunkWithScore005 = { ...englishInflationChunk, semantic_score: 0.05 };
+
+  // 0.169 < CENTRAL_MIN_SEMANTIC_SCORE (0.18), but the expanded query's
+  // English synonyms (inflation, consumer spending, purchasing power,
+  // Thailand) match the English chunk directly, so it must be kept.
+  assert.deepEqual(
+    freeChat.filterWeakCentralResults("สรุปสัญญาณตลาดไทยและกำลังซื้อปีนี้", [
+      englishInflationChunkWithScore0169,
+    ]),
+    [englishInflationChunkWithScore0169],
+  );
+
+  // Unrelated query with no direct (expanded) match at 0.05 must be dropped,
+  // so the reply abstains honestly instead of citing noise.
+  assert.deepEqual(
+    freeChat.filterWeakCentralResults("ยอดขายรายไตรมาสของแบรนด์คู่แข่ง X", [
+      englishInflationChunkWithScore005,
+    ]),
+    [],
+  );
 });

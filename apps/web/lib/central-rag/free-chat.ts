@@ -19,6 +19,8 @@ import { guestQuotaDay, hashGuestIp, reserveGuestQuota } from "@/lib/rail/guest-
 import { clientIpKey } from "@/lib/rail/rate-limit";
 import { supabaseAdmin } from "@/lib/supabase/server";
 
+import { expandCentralQuery } from "./query-expansion";
+
 export type FreeChatLang = "th" | "en";
 export type FreeChatTurnRole = "user" | "assistant";
 export type FreeChatTurn = { role: FreeChatTurnRole; content: string };
@@ -303,7 +305,10 @@ function queryTokens(query: string): string[] {
  * True when the query matches a result directly: the trimmed query appears
  * verbatim in the title/summary, or a distinctive query token (3+ characters,
  * or a 2-letter acronym) appears in the title/summary as a token or as a
- * Thai-style concatenated substring.
+ * Thai-style concatenated substring. Tokens from the glossary-expanded
+ * query (`expandCentralQuery`, the same expansion `searchCentralKnowledge`
+ * matched on) count too, so a broad Thai question whose English synonyms
+ * hit an English chunk is not dropped as weak.
  */
 export function hasDirectQueryMatch(query: string, result: CentralSearchResult): boolean {
   const needle = typeof query === "string" ? query.trim().toLowerCase() : "";
@@ -311,8 +316,11 @@ export function hasDirectQueryMatch(query: string, result: CentralSearchResult):
   const document = `${cleanString(result.title)} ${cleanString(result.summary)}`.toLowerCase();
   if (!document) return false;
   if ([...needle].length >= 2 && document.includes(needle)) return true;
+  const expanded = expandCentralQuery(needle).toLowerCase();
   const documentTokens = new Set(document.match(/[\p{L}\p{M}\p{N}]+/gu) ?? []);
-  return queryTokens(needle).some((token) => documentTokens.has(token) || document.includes(token));
+  return [...queryTokens(needle), ...queryTokens(expanded)].some(
+    (token) => documentTokens.has(token) || document.includes(token),
+  );
 }
 
 /** True when a hit is strong enough to cite: semantic score >= 0.18, or a direct query match. */
