@@ -12,7 +12,7 @@
  * offline tests can drive the router with fakes and no network.
  */
 
-import { callServerLlm } from "@/lib/ai/adapters/server";
+import { callServerLlm, callServerLlmStream } from "@/lib/ai/adapters/server";
 import {
   buildConsensusReceipt,
   type ConsensusReceipt,
@@ -205,6 +205,11 @@ export type RunFusionQueryOptions = WorkspaceRagOptions & {
   searchWorkspaceFn?: typeof searchWorkspaceKnowledge;
   callLlmFn?: typeof callServerLlm;
   llmFn?: typeof callServerLlm;
+  callLlmStreamFn?: typeof callServerLlmStream;
+  callServerLlmStream?: typeof callServerLlmStream;
+  callModelStreamFn?: typeof callServerLlmStream;
+  llmStreamFn?: typeof callServerLlmStream;
+  signal?: AbortSignal;
   nowFn?: () => Date;
 };
 
@@ -415,45 +420,72 @@ function buildFusionLlmPrompt(args: {
   const verifiedUrls = new Set(args.receipt.sources.map((source) => source.url));
   if (args.centralResults.length > 0) {
     lines.push("", th ? "หลักฐานตลาด:" : "Market evidence:");
-    for (const result of args.centralResults.slice(0, 4)) {
+    const evidenceResults = dedupeResultsByPrimaryVerifiedUrl(
+      args.centralResults,
+      verifiedUrls,
+    ).slice(0, 4);
+    for (const result of evidenceResults) {
       const urls = result.sources
         .map((source) =>
           source && typeof source === "object" ? (source as { url?: unknown }).url : undefined,
         )
         .filter((url): url is string => typeof url === "string" && verifiedUrls.has(url));
       lines.push(
-        `- ${truncateText(result.title, 120)} — ${truncateText(result.summary, 240)} (${urls.join(", ")})`,
+        `- ${truncateText(result.title, 120)} — ${truncateText(result.summary, 220)} (${urls.join(", ")})`,
       );
     }
   }
   if (args.privateResults.length > 0) {
     lines.push("", th ? "หลักฐานเอกสาร Workspace:" : "Workspace document evidence:");
     for (const result of args.privateResults.slice(0, 4)) {
-      lines.push(`- [${result.source_name}] ${truncateText(result.content, 240)}`);
+      lines.push(`- [${result.source_name}] ${truncateText(result.content, 220)}`);
     }
   }
   return lines.join("\n");
 }
 
+/** Retrieval-only phase of a fusion query: route, evidence, receipt, fallback. */
+export type PreparedFusionQuery = {
+  query: string;
+  route: FusionRoute;
+  lang: "th" | "en";
+  register: ThaiRegister;
+  centralResults: CentralSearchResult[];
+  privateResults: WorkspaceKnowledgeSearchResult[];
+  centralReceipt: ConsensusReceipt;
+  privateSources: PrivateSourceCitation[];
+  deterministicReply: string;
+  hasEvidence: boolean;
+  startedAt: number;
+};
+
+export type FusionStreamMeta = {
+  route: FusionRoute;
+  centralReceipt: ConsensusReceipt;
+  privateSources: PrivateSourceCitation[];
+};
+
+export type FusionStreamHandlers = {
+  onMeta?: (meta: FusionStreamMeta) => void;
+  onDelta?: (text: string) => void;
+  signal?: AbortSignal;
+  callLlmStreamFn?: typeof callServerLlmStream;
+  callServerLlmStream?: typeof callServerLlmStream;
+  callModelStreamFn?: typeof callServerLlmStream;
+  llmStreamFn?: typeof callServerLlmStream;
+};
+
 /**
- * Run one fusion chat query. Central and private searches run in parallel on
- * the `fusion` route; single-source routes call only their own source. The
- * reply is LLM-grounded when a model is available and always falls back to a
- * deterministic summary citing the same evidence. Thai replies are normalized
- * to one politeness register (`khrap` by default).
+ * Run only the retrieval phase of one fusion query. Central and private
+ * searches run in parallel on the `fusion` route; single-source routes call
+ * only their own source. Streaming callers await this first so the SSE
+ * `meta` frame (route, receipt, private sources) can be emitted before any
+ * model tokens, and retrieval failures can still become plain JSON errors.
  */
-export async function runFusionQuery(
-  query: string,
-  options?: RunFusionQueryOptions,
-): Promise<FusionQueryResult>;
-export async function runFusionQuery(
-  input: { query: string; message?: string },
-  options?: RunFusionQueryOptions,
-): Promise<FusionQueryResult>;
-export async function runFusionQuery(
+export async function prepareFusionQuery(
   queryOrInput: string | { query: string; message?: string },
   options: RunFusionQueryOptions = {},
-): Promise<FusionQueryResult> {
+): Promise<PreparedFusionQuery> {
   const startedAt = Date.now();
   const query =
     typeof queryOrInput === "string"
@@ -519,7 +551,7 @@ export async function runFusionQuery(
     privateResults = priv;
   }
 
-  const receipt =
+  const centralReceipt =
     route === "private"
       ? emptyReceipt(lang)
       : centralResults.length > 0
@@ -527,46 +559,183 @@ export async function runFusionQuery(
         : emptyReceipt(lang);
   const privateSources = privateResults.map(toPrivateCitation);
 
-  const deterministic = buildDeterministicReply({
+  const deterministicReply = buildDeterministicReply({
     route,
     lang,
     centralResults,
-    receipt,
+    receipt: centralReceipt,
     privateResults,
   });
 
-  let reply = deterministic;
   const hasEvidence =
-    (route !== "private" && receipt.verifiedSourceCount > 0) || privateResults.length > 0;
-  if (hasEvidence && query) {
+    (route !== "private" && centralReceipt.verifiedSourceCount > 0) || privateResults.length > 0;
+
+  return {
+    query,
+    route,
+    lang,
+    register,
+    centralResults,
+    privateResults,
+    centralReceipt,
+    privateSources,
+    deterministicReply,
+    hasEvidence,
+    startedAt,
+  };
+}
+
+function toFusionQueryResult(prepared: PreparedFusionQuery, reply: string): FusionQueryResult {
+  return {
+    ok: true,
+    route: prepared.route,
+    reply: prepared.lang === "th" ? normalizeThaiRegister(reply, prepared.register) : reply,
+    centralReceipt: prepared.centralReceipt,
+    privateSources: prepared.privateSources,
+    latencyMs: Math.max(0, Date.now() - prepared.startedAt),
+  };
+}
+
+/**
+ * Run one fusion chat query. Central and private searches run in parallel on
+ * the `fusion` route; single-source routes call only their own source. The
+ * reply is LLM-grounded when a model is available and always falls back to a
+ * deterministic summary citing the same evidence. Thai replies are normalized
+ * to one politeness register (`khrap` by default).
+ */
+export async function runFusionQuery(
+  query: string,
+  options?: RunFusionQueryOptions,
+): Promise<FusionQueryResult>;
+export async function runFusionQuery(
+  input: { query: string; message?: string },
+  options?: RunFusionQueryOptions,
+): Promise<FusionQueryResult>;
+export async function runFusionQuery(
+  queryOrInput: string | { query: string; message?: string },
+  options: RunFusionQueryOptions = {},
+): Promise<FusionQueryResult> {
+  const prepared = await prepareFusionQuery(queryOrInput, options);
+  let reply = prepared.deterministicReply;
+  if (prepared.hasEvidence && prepared.query) {
     const callLlmFn = options.callLlmFn ?? options.llmFn ?? callServerLlm;
     try {
       const llm = await callLlmFn(
-        buildFusionLlmPrompt({ query, lang, route, centralResults, receipt, privateResults }),
+        buildFusionLlmPrompt({
+          query: prepared.query,
+          lang: prepared.lang,
+          route: prepared.route,
+          centralResults: prepared.centralResults,
+          receipt: prepared.centralReceipt,
+          privateResults: prepared.privateResults,
+        }),
         {
           temperature: 0.3,
           maxOutputTokens: 700,
           responseMimeType: null,
           reasoningEffort: "low",
-          timeoutMs: 25_000,
+          timeoutMs: 45_000,
         },
       );
       if (llm?.ok && typeof llm.text === "string" && llm.text.trim()) {
         reply = llm.text.trim();
       }
     } catch {
-      reply = deterministic;
+      reply = prepared.deterministicReply;
     }
   }
+  return toFusionQueryResult(prepared, reply);
+}
 
-  return {
-    ok: true,
-    route,
-    reply: lang === "th" ? normalizeThaiRegister(reply, register) : reply,
-    centralReceipt: receipt,
-    privateSources,
-    latencyMs: Math.max(0, Date.now() - startedAt),
+/**
+ * Complete a prepared fusion query with streamed model tokens. Emits the
+ * retrieval meta first, forwards each delta, and falls back to the
+ * deterministic grounded reply when streaming fails, returns empty, or
+ * there is no evidence. The returned result is the final `done` payload
+ * (Thai replies normalized to one register).
+ */
+export async function completeFusionQueryStream(
+  prepared: PreparedFusionQuery,
+  options: RunFusionQueryOptions = {},
+  handlers: FusionStreamHandlers = {},
+): Promise<FusionQueryResult> {
+  handlers.onMeta?.({
+    route: prepared.route,
+    centralReceipt: prepared.centralReceipt,
+    privateSources: prepared.privateSources,
+  });
+
+  let reply = prepared.deterministicReply;
+  let emittedDelta = false;
+  const emitDelta = (text: string): void => {
+    if (!text) return;
+    emittedDelta = true;
+    handlers.onDelta?.(text);
   };
+
+  if (prepared.hasEvidence && prepared.query) {
+    const callLlmStreamFn =
+      handlers.callLlmStreamFn ??
+      handlers.callServerLlmStream ??
+      handlers.callModelStreamFn ??
+      handlers.llmStreamFn ??
+      options.callLlmStreamFn ??
+      options.callServerLlmStream ??
+      options.callModelStreamFn ??
+      options.llmStreamFn ??
+      callServerLlmStream;
+    if (typeof callLlmStreamFn === "function") {
+      let streamedText = "";
+      try {
+        const prompt = buildFusionLlmPrompt({
+          query: prepared.query,
+          lang: prepared.lang,
+          route: prepared.route,
+          centralResults: prepared.centralResults,
+          receipt: prepared.centralReceipt,
+          privateResults: prepared.privateResults,
+        });
+        const llm = await callLlmStreamFn([{ role: "user", content: prompt }], {
+          temperature: 0.3,
+          maxOutputTokens: 700,
+          reasoningEffort: "low",
+          timeoutMs: 45_000,
+          signal: handlers.signal ?? options.signal,
+          onDelta: (text: string) => {
+            if (!text) return;
+            streamedText += text;
+            emitDelta(text);
+          },
+        });
+        const resultText = llm?.ok && typeof llm.text === "string" ? llm.text.trim() : "";
+        if (llm?.ok && (resultText || streamedText.trim())) {
+          reply = resultText || streamedText.trim();
+          if (!streamedText.trim() && resultText) emitDelta(resultText);
+        } else if (!emittedDelta) {
+          emitDelta(reply);
+        }
+      } catch {
+        reply = prepared.deterministicReply;
+        if (!emittedDelta) emitDelta(reply);
+      }
+    } else if (!emittedDelta) {
+      emitDelta(reply);
+    }
+  } else {
+    emitDelta(reply);
+  }
+
+  return toFusionQueryResult(prepared, reply);
+}
+
+/** Prepare a fusion query, then complete it with streamed tokens. */
+export async function runFusionQueryStream(
+  queryOrInput: string | { query: string; message?: string },
+  options: RunFusionQueryOptions = {},
+  handlers: FusionStreamHandlers = {},
+): Promise<FusionQueryResult> {
+  const prepared = await prepareFusionQuery(queryOrInput, options);
+  return completeFusionQueryStream(prepared, options, handlers);
 }
 
 export const runFusionChat = runFusionQuery;

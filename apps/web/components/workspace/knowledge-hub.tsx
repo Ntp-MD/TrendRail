@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
+import { consumeChatSseStream } from "@/lib/chat/sse-client";
 import {
   buildBriefPayloadFromReply,
   buildTaskPayloadFromReply,
@@ -65,6 +66,7 @@ type ChatTurn = {
   content: string;
   prompt?: string;
   fusion?: FusionReply;
+  streaming?: boolean;
 };
 
 const ROUTE_LABELS: Record<FusionReply["route"], string> = {
@@ -409,40 +411,92 @@ export function KnowledgeHub({
     const trimmed = text.trim();
     if (!trimmed || pending) return;
     const userId = nextId("user");
-    setMessages((previous) => [...previous, { id: userId, role: "user", content: trimmed }]);
+    const assistantId = nextId("assistant");
+    // Echo the prompt immediately and open the assistant bubble in the same
+    // frame, so meta/delta updates land in a geometrically stable card.
+    setMessages((previous) => [
+      ...previous,
+      { id: userId, role: "user", content: trimmed },
+      { id: assistantId, role: "assistant", content: "", streaming: true },
+    ]);
     setPending(true);
     setFailure(null);
     const controller = new AbortController();
     abortRef.current = controller;
+    const patchAssistant = (patch: Partial<ChatTurn> | ((turn: ChatTurn) => Partial<ChatTurn>)) => {
+      setMessages((previous) =>
+        previous.map((turn) =>
+          turn.id === assistantId
+            ? { ...turn, ...(typeof patch === "function" ? patch(turn) : patch) }
+            : turn,
+        ),
+      );
+    };
+    const removeAssistant = () => {
+      setMessages((previous) => previous.filter((turn) => turn.id !== assistantId));
+    };
     try {
       const response = await fetch("/api/workspace/fusion-chat", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
         body: JSON.stringify({ message: trimmed.slice(0, 1000), lang: "th", register }),
         signal: controller.signal,
       });
-      const data = (await response.json().catch(() => null)) as
-        | (FusionReply & { ok?: boolean })
-        | null;
-      if (!response.ok || !data?.ok || typeof data.reply !== "string") {
+      if (!response.ok) {
+        // Pre-stream failures (400/403/503) arrive as plain JSON.
+        removeAssistant();
         setFailure(trimmed);
         return;
       }
-      setMessages((previous) => [
-        ...previous,
-        {
-          id: nextId("assistant"),
-          role: "assistant",
-          content: normalizeThaiRegister(data.reply, register),
-          prompt: trimmed,
-          fusion: data,
+      const doneHolder: { data: (FusionReply & { ok?: boolean }) | null } = { data: null };
+      let streamedText = "";
+      await consumeChatSseStream(response, {
+        onMeta: (meta) => {
+          const data = meta as {
+            route?: FusionReply["route"];
+            centralReceipt?: FusionReply["centralReceipt"];
+            privateSources?: FusionReply["privateSources"];
+          };
+          if (!data.route) return;
+          patchAssistant((turn) => ({
+            fusion: {
+              route: data.route as FusionReply["route"],
+              reply: turn.content,
+              centralReceipt: data.centralReceipt,
+              privateSources: data.privateSources,
+            },
+          }));
         },
-      ]);
+        onDelta: (text) => {
+          streamedText += text;
+          patchAssistant((turn) => ({ content: `${turn.content}${text}` }));
+        },
+        onDone: (data) => {
+          doneHolder.data = data as FusionReply & { ok?: boolean };
+        },
+      });
+      const finalData = doneHolder.data as (FusionReply & { ok?: boolean }) | null;
+      if (finalData?.ok && typeof finalData.reply === "string") {
+        patchAssistant({
+          content: normalizeThaiRegister(finalData.reply, register),
+          prompt: trimmed,
+          fusion: finalData,
+          streaming: false,
+        });
+      } else if (streamedText) {
+        patchAssistant({ prompt: trimmed, streaming: false });
+      } else {
+        removeAssistant();
+        setFailure(trimmed);
+      }
     } catch (error) {
       if (isAbortError(error)) {
-        setMessages((previous) => previous.filter((turn) => turn.id !== userId));
+        setMessages((previous) =>
+          previous.filter((turn) => turn.id !== userId && turn.id !== assistantId),
+        );
         setDraft(trimmed);
       } else {
+        removeAssistant();
         setFailure(trimmed);
       }
     } finally {
@@ -625,9 +679,20 @@ export function KnowledgeHub({
                               </span>
                             ) : null}
                           </div>
-                          <p className="text-sm leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]">
-                            {turn.content}
-                          </p>
+                          {turn.streaming && !turn.content ? (
+                            <div className="flex flex-col gap-3" aria-busy="true">
+                              <p role="status" className="text-sm text-muted-foreground">
+                                กำลังค้นหาแหล่งตลาดและเอกสารของคุณค่ะ…
+                              </p>
+                              <Skeleton className="h-4 w-3/4" aria-hidden="true" />
+                              <Skeleton className="h-4 w-full" aria-hidden="true" />
+                            </div>
+                          ) : null}
+                          {turn.content ? (
+                            <p className="text-sm leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]">
+                              {turn.content}
+                            </p>
+                          ) : null}
                           {turn.fusion?.centralReceipt?.sources &&
                           turn.fusion.centralReceipt.sources.length > 0 ? (
                             <div className="flex flex-col gap-2">
@@ -677,25 +742,14 @@ export function KnowledgeHub({
                               </div>
                             </div>
                           ) : null}
-                          <ReplyActions prompt={turn.prompt ?? ""} reply={turn.content} />
+                          {!turn.streaming ? (
+                            <ReplyActions prompt={turn.prompt ?? ""} reply={turn.content} />
+                          ) : null}
                         </CardContent>
                       </Card>
                     </div>
                   ),
                 )}
-                {pending ? (
-                  <div className="flex justify-start" aria-busy="true">
-                    <Card className="min-w-0 max-w-full">
-                      <CardContent className="flex flex-col gap-3">
-                        <p role="status" className="text-sm text-muted-foreground">
-                          กำลังค้นหาแหล่งตลาดและเอกสารของคุณค่ะ…
-                        </p>
-                        <Skeleton className="h-4 w-3/4" aria-hidden="true" />
-                        <Skeleton className="h-4 w-full" aria-hidden="true" />
-                      </CardContent>
-                    </Card>
-                  </div>
-                ) : null}
               </div>
 
               {failure !== null ? (

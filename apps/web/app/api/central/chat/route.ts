@@ -2,7 +2,7 @@ import { handleFreeChatRequest } from "@/lib/central-rag/free-chat";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-export const maxDuration = 30;
+export const maxDuration = 60;
 
 /**
  * Phase 1.4 free no-login chat: `POST /api/central/chat` with

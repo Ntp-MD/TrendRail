@@ -333,3 +333,157 @@ test("knowledge-hub stores prompt and renders the 1-click action bar with calm n
   assert.doesNotMatch(knowledgeHubSource, /!important/);
   assert.doesNotMatch(knowledgeHubSource, /style=\{/);
 });
+
+// --- Floating Raily fusion routing + full-chat handoff (Option B) -----------
+
+test("floating Raily sends /live turns to fusion-chat SSE and keeps support-chat elsewhere", () => {
+  assert.match(railChatSource, /pathname\.startsWith\("\/live"\)/);
+  assert.ok(
+    railChatSource.includes('fetch("/api/workspace/fusion-chat"'),
+    "live turns must post to /api/workspace/fusion-chat",
+  );
+  assert.ok(
+    railChatSource.includes('Accept: "text/event-stream"'),
+    "fusion turns must request SSE",
+  );
+  assert.ok(
+    railChatSource.includes('fetch("/api/support-chat"'),
+    "non-live turns must keep /api/support-chat",
+  );
+  assert.ok(railChatSource.includes("runLiveFusionTurn"), "fusion turn runner must exist");
+  assert.ok(
+    railChatSource.includes("กำลังตรวจข้อมูลที่เกี่ยวข้อง…"),
+    "checking status (Thai) must show until the first delta",
+  );
+  assert.ok(
+    railChatSource.includes("Checking relevant information…"),
+    "checking status (English) must show until the first delta",
+  );
+  assert.ok(
+    railChatSource.includes("centralReceipt"),
+    "verified centralReceipt sources must be attached to the reply",
+  );
+  assert.ok(
+    railChatSource.includes("privateSources"),
+    "private document citations must be attached to the reply",
+  );
+});
+
+test("floating Raily header links to the full /live/chat with the latest question handoff", () => {
+  assert.ok(railChatSource.includes("เปิดต่อเต็มจอ"), "Thai full-chat label must exist");
+  assert.ok(railChatSource.includes("Open full chat"), "English full-chat label must exist");
+  assert.ok(
+    railChatSource.includes("/live/chat?handoffPrompt="),
+    "handoff link must point at /live/chat?handoffPrompt=",
+  );
+  assert.ok(
+    railChatSource.includes("encodeURIComponent(fullChatHandoffPrompt)"),
+    "handoff prompt must be URI-encoded",
+  );
+  assert.ok(
+    railChatSource.includes("latestUserQuestion"),
+    "handoff must prefer the latest user question",
+  );
+  assert.match(
+    railChatSource,
+    /href=\{fullChatHref\}[\s\S]{0,240}onClick=\{closePanel\}/,
+    "full-chat link must close the floating panel on click",
+  );
+  assert.match(
+    railChatSource,
+    /aria-label=\{pick\(lang, "เปิดต่อเต็มจอ", "Open full chat"\)\}/,
+    "full-chat link must carry an accessible localized label",
+  );
+});
+
+test("chat components send Accept text/event-stream and stream into the assistant bubble", () => {
+  const freeChatView = fs.readFileSync(
+    path.join(web, "components/central/free-chat-view.tsx"),
+    "utf8",
+  );
+  for (const [name, source] of [
+    ["free-chat-view", freeChatView],
+    ["knowledge-hub", knowledgeHubSource],
+  ]) {
+    assert.ok(source.includes('Accept: "text/event-stream"'), `${name} must request SSE`);
+    assert.ok(source.includes("@/lib/chat/sse-client"), `${name} must use the shared SSE client`);
+    assert.ok(source.includes("AbortController"), `${name} must keep Stop via AbortController`);
+    assert.ok(source.includes("consumeChatSseStream"), `${name} must consume meta/delta/done`);
+  }
+  // ReplyActions appear only after streaming completes on /live/chat.
+  assert.ok(
+    knowledgeHubSource.includes("{!turn.streaming ? ("),
+    "knowledge-hub must gate ReplyActions on streaming completion",
+  );
+  assert.match(knowledgeHubSource, /<ReplyActions prompt=\{turn\.prompt \?\? ""\} reply=\{turn\.content\} \/>/);
+});
+
+// --- Shared SSE client -------------------------------------------------------
+
+const sseClient = loadTs(path.join(web, "lib/chat/sse-client.ts"));
+
+test("sse-client parses meta, delta, and done frames and buffers partial chunks", () => {
+  const body = [
+    'event: meta\ndata: {"route":"fusion","centralReceipt":{"sources":[]}}\n',
+    'event: delta\ndata: {"text":"Hel"}\n',
+    'event: delta\ndata: {"text":"lo"}\n',
+    'event: done\ndata: {"ok":true,"reply":"Hello"}\n',
+  ].join("\n");
+
+  const frames = sseClient.parseChatSseText(body);
+  assert.deepEqual(
+    frames.map((frame) => frame.event),
+    ["meta", "delta", "delta", "done"],
+  );
+  assert.equal(frames[0].data.route, "fusion");
+  assert.equal(frames[1].text, "Hel");
+  assert.equal(frames[2].text, "lo");
+  assert.equal(frames[3].data.reply, "Hello");
+
+  // A chunk boundary inside a frame keeps the tail buffered.
+  const first = sseClient.parseChatSseBuffer(body.slice(0, 40));
+  assert.equal(first.frames.length, 0);
+  assert.ok(first.rest.length > 0);
+  const second = sseClient.parseChatSseBuffer(`${first.rest}${body.slice(40)}\n`);
+  assert.deepEqual(
+    second.frames.map((frame) => frame.event),
+    ["meta", "delta", "delta", "done"],
+  );
+});
+
+test("sse-client consumeChatSseStream streams SSE frames and falls back to JSON", async () => {
+  const seen = { meta: [], deltas: [], done: null };
+  const sseResponse = new Response(
+    [
+      'event: meta\ndata: {"route":"central"}\n',
+      'event: delta\ndata: {"text":"โหล"}\n',
+      'event: delta\ndata: {"text":"ด"}\n',
+      'event: done\ndata: {"ok":true,"reply":"โหลด"}\n',
+    ].join("\n"),
+    { headers: { "Content-Type": "text/event-stream; charset=utf-8" } },
+  );
+  const done = await sseClient.consumeChatSseStream(sseResponse, {
+    onMeta: (meta) => seen.meta.push(meta),
+    onDelta: (text) => seen.deltas.push(text),
+    onDone: (data) => {
+      seen.done = data;
+    },
+  });
+  assert.deepEqual(seen.meta, [{ route: "central" }]);
+  assert.deepEqual(seen.deltas, ["โหล", "ด"]);
+  assert.deepEqual(seen.done, { ok: true, reply: "โหลด" });
+  assert.deepEqual(done, { ok: true, reply: "โหลด" });
+
+  // JSON fallback: a non-SSE response is delivered as the done payload.
+  let jsonDone = null;
+  const jsonResponse = new Response(JSON.stringify({ ok: true, reply: "plain json" }), {
+    headers: { "Content-Type": "application/json" },
+  });
+  const jsonResult = await sseClient.consumeChatSseStream(jsonResponse, {
+    onDone: (data) => {
+      jsonDone = data;
+    },
+  });
+  assert.deepEqual(jsonDone, { ok: true, reply: "plain json" });
+  assert.deepEqual(jsonResult, { ok: true, reply: "plain json" });
+});

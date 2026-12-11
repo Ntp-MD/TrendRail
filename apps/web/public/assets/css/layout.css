@@ -908,6 +908,7 @@
   .rail-head-meta { display: flex; flex-wrap: wrap; gap: 0 var(--space-2); overflow-wrap: anywhere; }
   .rail-head-title span { font-size: var(--fs-xs); color: var(--sub); }
   .rail-head-actions { display: flex; align-items: center; gap: var(--space-2); }
+  .rail-head-actions .rail-chip { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
   .rail-icon-btn {
     width: 34px;
     height: 34px;

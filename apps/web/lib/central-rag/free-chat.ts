@@ -12,7 +12,7 @@
  * summary compiled from the same evidence is returned instead.
  */
 
-import { callServerLlm } from "@/lib/ai/adapters/server";
+import { callServerLlm, callServerLlmStream } from "@/lib/ai/adapters/server";
 import { type CentralSearchResult, searchCentralKnowledge } from "@/lib/central-rag/search";
 import { thaiMarketingWeek } from "@/lib/forecast/thai-calendar";
 import { guestQuotaDay, hashGuestIp, reserveGuestQuota } from "@/lib/rail/guest-quota";
@@ -573,11 +573,11 @@ function buildLlmPrompt(args: {
     "",
     `คำถามล่าสุด: ${args.payload.message}`,
   ];
-  const history = args.payload.history.slice(-FREE_CHAT_MAX_HISTORY_TURNS);
+  const history = args.payload.history.slice(-4);
   if (history.length > 0) {
     lines.push("", "บทสนทนาก่อนหน้า:");
     for (const turn of history) {
-      lines.push(`- ${turn.role === "user" ? "ผู้ใช้" : "ผู้ช่วย"}: ${truncateText(turn.content, 500)}`);
+      lines.push(`- ${turn.role === "user" ? "ผู้ใช้" : "ผู้ช่วย"}: ${truncateText(turn.content, 300)}`);
     }
   }
   lines.push(
@@ -586,7 +586,11 @@ function buildLlmPrompt(args: {
     "หลักฐาน:",
   );
   const verifiedUrls = new Set(args.receipt.sources.map((source) => source.url));
-  for (const result of Array.isArray(args.results) ? args.results : []) {
+  const evidenceResults = dedupeResultsByPrimaryVerifiedUrl(
+    Array.isArray(args.results) ? args.results : [],
+    verifiedUrls,
+  ).slice(0, 4);
+  for (const result of evidenceResults) {
     if (!result || typeof result !== "object") continue;
     const urls = (Array.isArray(result.sources) ? result.sources : [])
       .map((raw: unknown) => toVerifiedSource(raw))
@@ -596,8 +600,8 @@ function buildLlmPrompt(args: {
       )
       .map((source: VerifiedSource) => source.url);
     if (urls.length === 0) continue;
-    const title = truncateText(cleanString(result.title), 160);
-    const summary = truncateText(cleanString(result.summary), 320);
+    const title = truncateText(cleanString(result.title), 120);
+    const summary = truncateText(cleanString(result.summary), 220);
     lines.push(
       `- [${cleanString(result.confidence_tier)}] ${title} — ${summary} (${urls.join(", ")})`,
     );
@@ -704,6 +708,10 @@ export type FreeChatDeps = {
   /** Alias for `fetchBroadOverviewFallbackFn`. */
   fallbackReaderFn?: BroadOverviewFallbackReader;
   callLlmFn?: typeof callServerLlm;
+  callLlmStreamFn?: typeof callServerLlmStream;
+  callServerLlmStream?: typeof callServerLlmStream;
+  callModelStreamFn?: typeof callServerLlmStream;
+  llmStreamFn?: typeof callServerLlmStream;
   reserveQuotaFn?: typeof reserveGuestQuota;
   hashIpFn?: typeof hashGuestIp;
   quotaDayFn?: (date?: Date) => string;
@@ -816,10 +824,13 @@ export async function handleFreeChatRequest(
     calendarHints = [];
   }
 
-  let reply: string;
-  if (receipt.confidenceTier === "no_data") {
-    reply = abstentionReply(lang);
-  } else {
+  const signInHandoffUrl = `${FREE_CHAT_SIGN_IN_URL}&prompt=${encodeURIComponent(value.message)}`;
+  const wantsEventStream = (request.headers.get("accept") ?? "").includes("text/event-stream");
+
+  const buildReply = async (): Promise<string> => {
+    if (receipt.confidenceTier === "no_data") {
+      return abstentionReply(lang);
+    }
     const callLlmFn = deps.callLlmFn ?? callServerLlm;
     let answered: string | null = null;
     try {
@@ -830,7 +841,7 @@ export async function handleFreeChatRequest(
           maxOutputTokens: 700,
           responseMimeType: null,
           reasoningEffort: "low",
-          timeoutMs: 25_000,
+          timeoutMs: 45_000,
         },
       );
       if (llm?.ok) {
@@ -840,20 +851,121 @@ export async function handleFreeChatRequest(
     } catch {
       answered = null;
     }
-    reply =
+    return (
       answered ??
-      buildGroundedFallbackReply({ lang, results: strongResults, receipt, calendarHints });
+      buildGroundedFallbackReply({ lang, results: strongResults, receipt, calendarHints })
+    );
+  };
+
+  if (!wantsEventStream) {
+    const reply = await buildReply();
+    return Response.json(
+      {
+        ok: true,
+        reply,
+        receipt,
+        calendarHints,
+        latencyMs: Math.max(0, Date.now() - startedAt),
+        signInHandoffUrl,
+      },
+      { headers: { "Cache-Control": "no-store" } },
+    );
   }
 
-  return Response.json(
-    {
-      ok: true,
-      reply,
-      receipt,
-      calendarHints,
-      latencyMs: Math.max(0, Date.now() - startedAt),
-      signInHandoffUrl: `${FREE_CHAT_SIGN_IN_URL}&prompt=${encodeURIComponent(value.message)}`,
+  // SSE path: validation, quota, and retrieval have already passed above, so
+  // failures there returned normal JSON. Emit meta first, then streamed
+  // deltas, then done with the exact JSON payload as its body.
+  const encoder = new TextEncoder();
+  const stream = new ReadableStream<Uint8Array>({
+    async start(controller) {
+      const send = (event: string, data: unknown): void => {
+        try {
+          controller.enqueue(encoder.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`));
+        } catch {
+          // Client disconnected (Stop) — the stream is already closed.
+        }
+      };
+      send("meta", { receipt, calendarHints, signInHandoffUrl });
+
+      let reply: string;
+      if (receipt.confidenceTier === "no_data") {
+        reply = abstentionReply(lang);
+        send("delta", { text: reply });
+      } else {
+        reply = buildGroundedFallbackReply({
+          lang,
+          results: strongResults,
+          receipt,
+          calendarHints,
+        });
+        const callLlmStreamFn =
+          deps.callLlmStreamFn ??
+          deps.callServerLlmStream ??
+          deps.callModelStreamFn ??
+          deps.llmStreamFn ??
+          callServerLlmStream;
+        let streamedText = "";
+        let emittedDelta = false;
+        if (typeof callLlmStreamFn === "function") {
+          try {
+            const prompt = buildLlmPrompt({
+              payload: value,
+              lang,
+              results: strongResults,
+              receipt,
+              calendarHints,
+            });
+            const llm = await callLlmStreamFn([{ role: "user", content: prompt }], {
+              temperature: 0.2,
+              maxOutputTokens: 700,
+              reasoningEffort: "low",
+              timeoutMs: 45_000,
+              signal: request.signal,
+              onDelta: (text: string) => {
+                if (!text) return;
+                streamedText += text;
+                emittedDelta = true;
+                send("delta", { text });
+              },
+            });
+            const resultText = llm?.ok && typeof llm.text === "string" ? llm.text.trim() : "";
+            if (llm?.ok && (resultText || streamedText.trim())) {
+              reply = resultText || streamedText.trim();
+              if (!streamedText.trim() && resultText) {
+                emittedDelta = true;
+                send("delta", { text: resultText });
+              }
+            } else if (!emittedDelta) {
+              send("delta", { text: reply });
+            }
+          } catch {
+            if (!emittedDelta) send("delta", { text: reply });
+          }
+        } else if (!emittedDelta) {
+          send("delta", { text: reply });
+        }
+      }
+
+      send("done", {
+        ok: true,
+        reply,
+        receipt,
+        calendarHints,
+        latencyMs: Math.max(0, Date.now() - startedAt),
+        signInHandoffUrl,
+      });
+      try {
+        controller.close();
+      } catch {
+        // Already closed by a disconnect.
+      }
     },
-    { headers: { "Cache-Control": "no-store" } },
-  );
+  });
+
+  return new Response(stream, {
+    headers: {
+      "Content-Type": "text/event-stream; charset=utf-8",
+      "Cache-Control": "no-store",
+    },
+  });
 }

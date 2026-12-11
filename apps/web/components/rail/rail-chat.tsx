@@ -11,6 +11,7 @@ import {
   PublicEvidenceBadge,
   PublicEvidenceReceipt,
 } from "@/components/rail/public-evidence-receipt";
+import { consumeChatSseStream } from "@/lib/chat/sse-client";
 import {
   buildClientPageContext,
   conversationStorageKey,
@@ -126,6 +127,69 @@ function evidenceHref(item: RailEvidenceView): string | undefined {
     return `/live/items/${item.sourceId}/edit`;
   }
   return sanitizeSafeUrl(item.url);
+}
+
+type FusionSourcesPayload = {
+  centralReceipt?: {
+    sources?: Array<{
+      title: string;
+      url: string;
+      source_domain?: string;
+      published_at?: string | null;
+    }>;
+  };
+  privateSources?: Array<{
+    source_name: string;
+    source_url?: string | null;
+    chunk_index?: number;
+    content_preview?: string;
+  }>;
+};
+
+type FusionDonePayload = FusionSourcesPayload & {
+  ok?: boolean;
+  reply?: string;
+};
+
+/** Verified Central receipt sources become the rail web-source list. */
+function fusionWebSources(
+  payload: FusionSourcesPayload | null | undefined,
+): RailWebSource[] | undefined {
+  const sources = payload?.centralReceipt?.sources;
+  if (!Array.isArray(sources) || sources.length === 0) return undefined;
+  const verified = sources
+    .filter(
+      (source) => source && typeof source.url === "string" && source.url.startsWith("https://"),
+    )
+    .map((source) => ({
+      title: source.title,
+      url: source.url,
+      domain: source.source_domain ?? "",
+      published: source.published_at ?? undefined,
+      checkedAt: source.published_at ?? "",
+    }));
+  return verified.length > 0 ? verified : undefined;
+}
+
+/** Private workspace citations become evidence entries with the exact file name. */
+function fusionEvidenceItems(
+  payload: FusionSourcesPayload | null | undefined,
+): RailEvidenceView[] | undefined {
+  const sources = payload?.privateSources;
+  if (!Array.isArray(sources) || sources.length === 0) return undefined;
+  const checkedAt = new Date().toISOString();
+  const items = sources
+    .filter((source) => source && typeof source.source_name === "string" && source.source_name)
+    .map((source) => ({
+      id: `${source.source_name}-${source.chunk_index ?? 0}`,
+      sourceId: source.source_name,
+      kind: "workspace" as const,
+      title: source.source_name,
+      url: source.source_url ?? undefined,
+      checkedAt,
+      excerpt: source.content_preview,
+    }));
+  return items.length > 0 ? items : undefined;
 }
 
 function iconForCard(kind: RailWorkspaceCard["kind"]) {
@@ -1049,6 +1113,136 @@ export function RailChat({ variant }: { variant: "prod" | "live" }) {
     [applyEvent, expireSession, updateMessage],
   );
 
+  /**
+   * Live-path turns (`/live/*`) go to the Fusion router instead of support
+   * chat: Central verified sources plus this workspace's private documents,
+   * streamed as meta/delta/done SSE frames. The "checking" status stays up
+   * until the first delta token arrives.
+   */
+  const runLiveFusionTurn = useCallback(
+    async (text: string, assistantId: string) => {
+      const runId = ++runIdRef.current;
+      const controller = new AbortController();
+      abortRef.current = controller;
+      lastQuestionRef.current = text;
+      setBusy(true);
+      setBanner(null);
+      setRetryIn(0);
+      setStatus({
+        textTh: "กำลังตรวจข้อมูลที่เกี่ยวข้อง…",
+        textEn: "Checking relevant information…",
+      });
+      let sawDone = false;
+      let sawDelta = false;
+      const restoreDraft = () => {
+        if (restoreDraftRef.current) {
+          const saved = restoreDraftRef.current;
+          setDraft((current) => (current.trim() ? current : saved));
+        }
+      };
+      const attachSources = (payload: FusionSourcesPayload) => {
+        const sources = fusionWebSources(payload);
+        const evidence = fusionEvidenceItems(payload);
+        if (sources || evidence) {
+          updateMessage(assistantId, {
+            ...(sources ? { sources } : {}),
+            ...(evidence ? { evidence } : {}),
+          });
+        }
+      };
+      try {
+        const response = await fetch("/api/workspace/fusion-chat", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Accept: "text/event-stream",
+          },
+          body: JSON.stringify({
+            message: text.slice(0, 1000),
+            lang: langRef.current,
+          }),
+          signal: controller.signal,
+        });
+
+        if (response.status === 401 || response.status === 403) {
+          expireSession();
+          return;
+        }
+        if (!response.ok || !response.body) {
+          restoreDraft();
+          updateMessage(assistantId, {
+            pending: false,
+            error: {
+              code: "provider_outage",
+              detailTh: "ระบบแชตไม่พร้อมใช้งานชั่วคราว — ลองใหม่ได้เลย",
+              detailEn: "Chat is temporarily unavailable — retry anytime.",
+            },
+          });
+          return;
+        }
+
+        await consumeChatSseStream(response, {
+          onMeta: (meta) => {
+            attachSources(meta as FusionSourcesPayload);
+          },
+          onDelta: (deltaText) => {
+            if (!sawDelta) {
+              sawDelta = true;
+              setStatus(null);
+            }
+            updateMessage(assistantId, (message) => ({ text: `${message.text}${deltaText}` }));
+            if (!atBottomRef.current) setNewReply(true);
+          },
+          onDone: (data) => {
+            sawDone = true;
+            const done = data as FusionDonePayload;
+            attachSources(done);
+            updateMessage(assistantId, (message) => ({
+              text: typeof done.reply === "string" && done.reply ? done.reply : message.text,
+              pending: false,
+            }));
+            setStatus(null);
+            setAnnouncement(pick(langRef.current, "ตอบกลับเสร็จแล้ว", "Reply complete"));
+          },
+        });
+
+        if (!sawDone && !controller.signal.aborted && runId === runIdRef.current) {
+          restoreDraft();
+          updateMessage(assistantId, {
+            pending: false,
+            error: {
+              code: "timeout",
+              detailTh: "การเชื่อมต่อจบก่อนคำตอบจะเสร็จ — กดลองใหม่ได้",
+              detailEn: "The connection ended before the reply finished — retry anytime.",
+            },
+          });
+        }
+      } catch {
+        if (controller.signal.aborted) {
+          updateMessage(assistantId, { pending: false, stopped: true });
+        } else {
+          restoreDraft();
+          updateMessage(assistantId, {
+            pending: false,
+            error: {
+              code: "provider_outage",
+              detailTh: "เชื่อมต่อไม่สำเร็จ — คำถามของคุณยังอยู่ กดลองใหม่ได้",
+              detailEn: "Connection failed — your question is kept, retry anytime.",
+            },
+          });
+        }
+      } finally {
+        if (runId === runIdRef.current) {
+          setBusy(false);
+          setStatus(null);
+          if (!atBottomRef.current) setNewReply(true);
+          if (!openRef.current) setUnread(true);
+        }
+      }
+    },
+    [expireSession, updateMessage],
+  );
+
   const submitPrompt = useCallback(
     async (
       text: string,
@@ -1213,11 +1407,15 @@ export function RailChat({ variant }: { variant: "prod" | "live" }) {
 
       const searchMode = options?.mode ?? (focusMode ? "workspace" : "global");
       try {
-        await runProdTurn(trimmed, assistantId, history, searchMode, {
-          webDecision: options?.webDecision,
-          approvalFor: options?.approvalFor,
-          approvalTicket: options?.approvalTicket,
-        });
+        if (typeof pathname === "string" && pathname.startsWith("/live")) {
+          await runLiveFusionTurn(trimmed, assistantId);
+        } else {
+          await runProdTurn(trimmed, assistantId, history, searchMode, {
+            webDecision: options?.webDecision,
+            approvalFor: options?.approvalFor,
+            approvalTicket: options?.approvalTicket,
+          });
+        }
       } finally {
         sendingRef.current = false;
       }
@@ -1228,6 +1426,8 @@ export function RailChat({ variant }: { variant: "prod" | "live" }) {
       focusMode,
       messages,
       online,
+      pathname,
+      runLiveFusionTurn,
       session.mode,
       refreshSession,
       retryIn,
@@ -1369,6 +1569,15 @@ export function RailChat({ variant }: { variant: "prod" | "live" }) {
   )
     return null;
   const opensBusinessChat = overview && !open;
+  const latestUserQuestion =
+    [...messages]
+      .reverse()
+      .find((message) => message.role === "user")
+      ?.text.trim() ?? "";
+  const fullChatHandoffPrompt = latestUserQuestion || draft.trim();
+  const fullChatHref = fullChatHandoffPrompt
+    ? `/live/chat?handoffPrompt=${encodeURIComponent(fullChatHandoffPrompt)}`
+    : "/live/chat";
 
   const sessionLabel =
     session.mode === "member" ? (session.workspaceName ?? t("สมาชิก")) : t("ผู้เยี่ยมชม");
@@ -1439,6 +1648,16 @@ export function RailChat({ variant }: { variant: "prod" | "live" }) {
             </div>
           </div>
           <div className="rail-head-actions">
+            {typeof pathname === "string" && pathname.startsWith("/live") ? (
+              <Link
+                href={fullChatHref}
+                className="rail-chip"
+                onClick={closePanel}
+                aria-label={pick(lang, "เปิดต่อเต็มจอ", "Open full chat")}
+              >
+                {pick(lang, "เปิดต่อเต็มจอ", "Open full chat")}
+              </Link>
+            ) : null}
             <button
               type="button"
               className="rail-icon-btn"

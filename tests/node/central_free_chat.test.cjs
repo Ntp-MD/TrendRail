@@ -322,18 +322,28 @@ const fakeSupabaseClient = {
 const mockState = {
   searchCalls: [],
   llmCalls: [],
+  llmStreamCalls: [],
   reserveCalls: [],
   searchImpl: async () => [],
   llmImpl: async () => ({ ok: false, code: "provider_error", provider: "gemini", model: "x", message: "no key" }),
+  llmStreamImpl: async () => ({ ok: false, code: "provider_error", provider: "gemini", model: "x", message: "no key" }),
   reserveImpl: async () => true,
 };
 
 function resetMocks() {
   mockState.searchCalls = [];
   mockState.llmCalls = [];
+  mockState.llmStreamCalls = [];
   mockState.reserveCalls = [];
   mockState.searchImpl = async () => [];
   mockState.llmImpl = async () => ({
+    ok: false,
+    code: "provider_error",
+    provider: "gemini",
+    model: "x",
+    message: "no key",
+  });
+  mockState.llmStreamImpl = async () => ({
     ok: false,
     code: "provider_error",
     provider: "gemini",
@@ -360,6 +370,10 @@ const freeChatMocks = {
       mockState.llmCalls.push([prompt, options]);
       return mockState.llmImpl(prompt, options);
     },
+    callServerLlmStream: async (messages, options) => {
+      mockState.llmStreamCalls.push([messages, options]);
+      return mockState.llmStreamImpl(messages, options);
+    },
   },
   "@/lib/rail/guest-quota": {
     hashGuestIp: (ip) => `hashed:${ip}`,
@@ -377,6 +391,18 @@ const freeChatMocks = {
 
 const freeChat = load("apps/web/lib/central-rag/free-chat.ts", freeChatMocks);
 const chatRoute = load("apps/web/app/api/central/chat/route.ts", freeChatMocks);
+const sseClient = load("apps/web/lib/chat/sse-client.ts");
+
+function parseSseFrames(text) {
+  return text
+    .split("\n\n")
+    .filter(Boolean)
+    .map((block) => {
+      const event = (block.match(/^event: (.+)$/m) || [])[1];
+      const dataLine = (block.match(/^data: (.+)$/m) || [])[1];
+      return { event, data: dataLine ? JSON.parse(dataLine) : null };
+    });
+}
 
 function chatRequest(body, headers = {}) {
   return new Request("http://localhost:3000/api/central/chat", {
@@ -512,10 +538,10 @@ test("free chat answers from verified evidence with receipt and calendar hints",
   assert.equal(mockState.llmCalls.length, 1);
   assert.match(mockState.llmCalls[0][0], /https:\/\/brandbuffet\.in\.th\/short-video-budgets/);
   assert.match(mockState.llmCalls[0][0], /Thai brands shift budgets to short video ads/);
-  // Plain-text chat: no forced JSON mode, low reasoning effort, 25s budget.
+  // Plain-text chat: no forced JSON mode, low reasoning effort, 45s budget.
   assert.equal(mockState.llmCalls[0][1].responseMimeType, null);
   assert.equal(mockState.llmCalls[0][1].reasoningEffort, "low");
-  assert.equal(mockState.llmCalls[0][1].timeoutMs, 25_000);
+  assert.equal(mockState.llmCalls[0][1].timeoutMs, 45_000);
 
   // Default quota: 20/day, hashed IP, fixed quota day from the mock.
   assert.deepEqual(mockState.reserveCalls, [["hashed:203.0.113.9", "2026-12-10", 20]]);
@@ -1030,4 +1056,258 @@ test("rail chat hides the floating launcher on the full-screen /chat page", () =
     guardIndex > lastHookIndex,
     "all hooks must be called before the /chat early return",
   );
+});
+
+// ------------------------------------------------------------- SSE streaming
+
+test("central chat route declares maxDuration 60 for the 45s LLM budget", () => {
+  const route = fs.readFileSync(path.join(ROOT, "apps/web/app/api/central/chat/route.ts"), "utf8");
+  assert.match(route, /export const maxDuration = 60;/);
+});
+
+test("free chat SSE streams meta, delta, then done with the exact JSON payload", async () => {
+  resetMocks();
+  mockState.searchImpl = async () => [promotedResult()];
+  mockState.llmStreamImpl = async (_messages, options) => {
+    options.onDelta?.("แบรนด์ย้ายงบ");
+    options.onDelta?.("ไปวิดีโอสั้น");
+    return { ok: true, text: "แบรนด์ย้ายงบไปวิดีโอสั้น", provider: "sensenova", model: "x" };
+  };
+
+  const request = chatRequest(
+    { message: "เทรนด์วิดีโอสั้นวันนี้", lang: "th" },
+    { Accept: "text/event-stream" },
+  );
+  const res = await freeChat.handleFreeChatRequest(request, { nowFn: () => CHAT_NOW });
+  assert.equal(res.status, 200);
+  assert.equal(res.headers.get("content-type"), "text/event-stream; charset=utf-8");
+  assert.equal(res.headers.get("cache-control"), "no-store");
+
+  const text = await res.text();
+  const frames = parseSseFrames(text);
+  assert.ok(text.indexOf("event: meta") < text.indexOf("event: delta"), "meta precedes deltas");
+  assert.ok(text.indexOf("event: delta") < text.indexOf("event: done"), "deltas precede done");
+  assert.equal(frames[0].event, "meta");
+  assert.equal(frames[0].data.receipt.confidenceTier, "high_consensus");
+  assert.equal(frames[0].data.receipt.verifiedSourceCount, 2);
+  assert.ok(Array.isArray(frames[0].data.calendarHints));
+  assert.match(frames[0].data.signInHandoffUrl, /^\/login\?from=free-chat&prompt=/);
+
+  const deltas = frames.filter((frame) => frame.event === "delta").map((frame) => frame.data.text);
+  assert.deepEqual(deltas, ["แบรนด์ย้ายงบ", "ไปวิดีโอสั้น"]);
+
+  const done = frames.at(-1);
+  assert.equal(done.event, "done");
+  assert.deepEqual(Object.keys(done.data).sort(), [
+    "calendarHints",
+    "latencyMs",
+    "ok",
+    "receipt",
+    "reply",
+    "signInHandoffUrl",
+  ]);
+  assert.equal(done.data.reply, "แบรนด์ย้ายงบไปวิดีโอสั้น");
+  assert.equal(done.data.receipt.confidenceTier, "high_consensus");
+
+  // The shared client parser reads the same frames back.
+  const clientFrames = sseClient.parseChatSseText(text);
+  assert.deepEqual(
+    clientFrames.map((frame) => frame.event),
+    frames.map((frame) => frame.event),
+  );
+  assert.equal(clientFrames[1].text, "แบรนด์ย้ายงบ");
+
+  // Streaming model call: injectable stream fn, low effort, 45s, request signal.
+  assert.equal(mockState.llmStreamCalls.length, 1);
+  assert.equal(mockState.llmCalls.length, 0, "SSE path must not use the non-streaming call");
+  const [messages, options] = mockState.llmStreamCalls[0];
+  assert.ok(Array.isArray(messages), "callServerLlmStream takes chat messages");
+  assert.match(messages[0].content, /https:\/\/brandbuffet\.in\.th\/short-video-budgets/);
+  assert.equal(options.reasoningEffort, "low");
+  assert.equal(options.timeoutMs, 45_000);
+  assert.equal(options.signal, request.signal);
+});
+
+test("free chat SSE falls back to the deterministic grounded reply when streaming fails or throws", async () => {
+  resetMocks();
+  mockState.searchImpl = async () => [promotedResult()];
+  mockState.llmStreamImpl = async () => ({
+    ok: false,
+    code: "provider_error",
+    provider: "sensenova",
+    model: "x",
+    message: "down",
+  });
+
+  const request = chatRequest(
+    { message: "แบรนด์ไทยทำวิดีโอสั้นอย่างไร?", lang: "th" },
+    { Accept: "text/event-stream" },
+  );
+  let res = await freeChat.handleFreeChatRequest(request, { nowFn: () => CHAT_NOW });
+  assert.equal(res.status, 200);
+  let frames = parseSseFrames(await res.text());
+  let done = frames.at(-1);
+  assert.equal(done.event, "done");
+  assert.match(done.data.reply, /Thai brands shift budgets to short video ads/);
+  assert.match(done.data.reply, /shoppable short video/);
+  const fallbackDeltas = frames
+    .filter((frame) => frame.event === "delta")
+    .map((frame) => frame.data.text)
+    .join("");
+  assert.equal(fallbackDeltas, done.data.reply, "fallback reply is emitted as a delta");
+
+  // Throwing stream implementation falls back the same way.
+  mockState.llmStreamImpl = async () => {
+    throw new Error("stream exploded");
+  };
+  res = await freeChat.handleFreeChatRequest(
+    chatRequest(
+      { message: "แบรนด์ไทยทำวิดีโอสั้นอย่างไร?", lang: "th" },
+      { Accept: "text/event-stream" },
+    ),
+    { nowFn: () => CHAT_NOW },
+  );
+  frames = parseSseFrames(await res.text());
+  done = frames.at(-1);
+  assert.equal(done.event, "done");
+  assert.match(done.data.reply, /Thai brands shift budgets to short video ads/);
+});
+
+test("free chat SSE with no evidence abstains in done and never calls the streaming model", async () => {
+  resetMocks();
+  const res = await freeChat.handleFreeChatRequest(
+    chatRequest({ message: "เรื่องที่ไม่มีข้อมูลเลย xyz", lang: "th" }, { Accept: "text/event-stream" }),
+    { nowFn: () => CHAT_NOW },
+  );
+  assert.equal(res.status, 200);
+  const frames = parseSseFrames(await res.text());
+  assert.equal(frames[0].event, "meta");
+  assert.equal(frames[0].data.receipt.confidenceTier, "no_data");
+  const done = frames.at(-1);
+  assert.equal(done.event, "done");
+  assert.equal(done.data.receipt.confidenceTier, "no_data");
+  assert.match(done.data.reply, /ไม่มีข้อมูลที่ยืนยันได้/);
+  assert.equal(mockState.llmStreamCalls.length, 0);
+  assert.equal(mockState.llmCalls.length, 0);
+});
+
+test("free chat keeps the exact JSON response when Accept is not text/event-stream", async () => {
+  resetMocks();
+  mockState.searchImpl = async () => [promotedResult()];
+  mockState.llmImpl = async () => ({ ok: true, text: "plain json reply", provider: "gemini", model: "x" });
+
+  const res = await freeChat.handleFreeChatRequest(
+    chatRequest({ message: "เทรนด์วิดีโอสั้นวันนี้", lang: "th" }),
+    { nowFn: () => CHAT_NOW },
+  );
+  assert.equal(res.status, 200);
+  assert.match(res.headers.get("content-type") ?? "", /application\/json/);
+  const body = await res.json();
+  assert.deepEqual(Object.keys(body).sort(), [
+    "calendarHints",
+    "latencyMs",
+    "ok",
+    "receipt",
+    "reply",
+    "signInHandoffUrl",
+  ]);
+  assert.equal(body.reply, "plain json reply");
+  assert.equal(mockState.llmCalls.length, 1);
+  assert.equal(mockState.llmStreamCalls.length, 0, "JSON path must not call the streaming model");
+});
+
+test("free chat SSE pre-stream failures stay plain JSON (429 quota and 400 validation)", async () => {
+  resetMocks();
+  mockState.reserveImpl = async () => false;
+  const quotaRes = await freeChat.handleFreeChatRequest(
+    chatRequest({ message: "เทรนด์วันนี้", lang: "th" }, { Accept: "text/event-stream" }),
+    { nowFn: () => CHAT_NOW },
+  );
+  assert.equal(quotaRes.status, 429);
+  assert.match(quotaRes.headers.get("content-type") ?? "", /application\/json/);
+  const quotaText = await quotaRes.text();
+  assert.ok(!quotaText.includes("event:"), "quota failure must not open an SSE stream");
+  assert.equal(JSON.parse(quotaText).code, "quota_exceeded");
+  assert.equal(mockState.searchCalls.length, 0);
+
+  resetMocks();
+  const badRes = await freeChat.handleFreeChatRequest(
+    chatRequest({ message: "   " }, { Accept: "text/event-stream" }),
+    { nowFn: () => CHAT_NOW },
+  );
+  assert.equal(badRes.status, 400);
+  const badBody = await badRes.json();
+  assert.equal(badBody.ok, false);
+  assert.equal(badBody.code, "invalid_request");
+  assert.equal(mockState.reserveCalls.length, 0);
+});
+
+test("free chat LLM prompt dedupes by primary verified URL and caps evidence and history", async () => {
+  resetMocks();
+  const sharedUrl = "https://example.com/shared-evidence";
+  const digest = promotedResult({
+    id: uuid(611),
+    cluster_key: "digest-2026-W50-media",
+    title: "Weekly Industry Digest — media (2026-W50)",
+    summary: "Digest copy that should yield to the real result",
+    sources: [{ title: "Example: shared", url: sharedUrl, source_domain: "example.com", source_tier: 1, published_at: null }],
+  });
+  const real = promotedResult({
+    id: uuid(612),
+    cluster_key: "shared-evidence-cluster",
+    title: "R".repeat(200),
+    summary: "S".repeat(300),
+    sources: [{ title: "Example: shared", url: sharedUrl, source_domain: "example.com", source_tier: 1, published_at: null }],
+  });
+  const unique = (n) =>
+    promotedResult({
+      id: uuid(620 + n),
+      cluster_key: `unique-evidence-${n}`,
+      title: `UniqueTitle${n} evidence`,
+      summary: `Unique summary ${n} about short video budgets`,
+      sources: [
+        {
+          title: `Example: unique ${n}`,
+          url: `https://example.com/unique-${n}`,
+          source_domain: "example.com",
+          source_tier: 2,
+          published_at: null,
+        },
+      ],
+    });
+  mockState.searchImpl = async () => [digest, real, unique(1), unique(2), unique(3), unique(4)];
+  mockState.llmImpl = async () => ({ ok: true, text: "ok", provider: "gemini", model: "x" });
+
+  const history = Array.from({ length: 8 }, (_, index) => ({
+    role: index % 2 === 0 ? "user" : "assistant",
+    content: `turn${index}-` + "h".repeat(400),
+  }));
+  const res = await freeChat.handleFreeChatRequest(
+    chatRequest({ message: "ถามเรื่องวิดีโอสั้น", history, lang: "th" }),
+    { nowFn: () => CHAT_NOW },
+  );
+  assert.equal(res.status, 200);
+  assert.equal(mockState.llmCalls.length, 1);
+  const prompt = mockState.llmCalls[0][0];
+
+  // Dedupe by primary verified URL preferring the non-digest result, cap 4.
+  assert.ok(!prompt.includes("Weekly Industry Digest"), prompt);
+  assert.equal(prompt.split(sharedUrl).length - 1, 1, "shared primary URL cited once");
+  const evidenceLines = prompt.split("\n").filter((line) => /^- \[.*\] /.test(line));
+  assert.equal(evidenceLines.length, 4, "Central evidence capped at 4 items");
+  assert.ok(prompt.includes("UniqueTitle1"));
+  assert.ok(prompt.includes("UniqueTitle3"));
+  assert.ok(!prompt.includes("UniqueTitle4"), "fifth deduped evidence item is capped out");
+
+  // Title <= 120 chars, summary <= 220 chars (plus the ellipsis marker).
+  assert.ok(!prompt.includes("R".repeat(121)), "title must be truncated at 120 chars");
+  assert.ok(prompt.includes("R".repeat(120)));
+  assert.ok(!prompt.includes("S".repeat(221)), "summary must be truncated at 220 chars");
+  assert.ok(prompt.includes("S".repeat(220)));
+
+  // History capped at the last 4 turns, each <= 300 chars.
+  assert.ok(!prompt.includes("turn0-"), "oldest history turns are dropped");
+  assert.ok(!prompt.includes("turn3-"), "only the last 4 history turns reach the prompt");
+  assert.ok(prompt.includes("turn7-"));
+  assert.ok(!prompt.includes("h".repeat(301)), "history turns truncated at 300 chars");
 });

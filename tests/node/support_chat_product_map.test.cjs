@@ -162,3 +162,14 @@ test("Rail stays absent from public-share, retired, and print surfaces", () => {
   assert.equal(map.railIsHiddenPath("/live"), false);
   assert.equal(map.railIsHiddenPath("/login"), false);
 });
+
+test("railIsHiddenPath hides the full-screen chat pages but keeps /live visible", () => {
+  assert.equal(map.railIsHiddenPath("/chat"), true);
+  assert.equal(map.railIsHiddenPath("/live/chat"), true);
+  assert.equal(map.railIsHiddenPath("/chat/anything"), true);
+  assert.equal(map.railIsHiddenPath("/live/chat/anything"), true);
+  assert.equal(map.railIsHiddenPath("/live"), false);
+  assert.equal(map.railIsHiddenPath("/live/items"), false);
+  assert.equal(map.railIsHiddenPath("/chatroom"), false);
+  assert.equal(map.railIsHiddenPath("/live/chatroom"), false);
+});

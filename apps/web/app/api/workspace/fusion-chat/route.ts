@@ -1,9 +1,15 @@
-import { runFusionQuery, validateFusionChatPayload } from "@/lib/workspace-rag/fusion-router";
+import {
+  completeFusionQueryStream,
+  type PreparedFusionQuery,
+  prepareFusionQuery,
+  runFusionQuery,
+  validateFusionChatPayload,
+} from "@/lib/workspace-rag/fusion-router";
 import { activeWorkspaceId } from "@/lib/workspaces/scoped";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-export const maxDuration = 30;
+export const maxDuration = 60;
 
 const NO_STORE_HEADERS = { "Cache-Control": "no-store" };
 
@@ -61,6 +67,87 @@ export async function POST(request: Request): Promise<Response> {
       { ok: false, code: "workspace_scope_mismatch" },
       { status: 403, headers: NO_STORE_HEADERS },
     );
+  }
+
+  const wantsEventStream = (request.headers.get("accept") ?? "").includes("text/event-stream");
+  if (wantsEventStream) {
+    // Retrieval runs before the SSE response is created, so a retrieval
+    // failure can still be reported as plain JSON 503. Validation and
+    // workspace-scope failures above already returned JSON 400/403.
+    let prepared: PreparedFusionQuery;
+    try {
+      prepared = await prepareFusionQuery(value.message, {
+        workspaceId: workspaceId ?? undefined,
+        hasWorkspaceContext: Boolean(workspaceId),
+        ...(value.lang ? { lang: value.lang } : {}),
+        ...(value.register ? { register: value.register } : {}),
+      });
+    } catch {
+      return Response.json(
+        { ok: false, code: "fusion_unavailable" },
+        { status: 503, headers: NO_STORE_HEADERS },
+      );
+    }
+
+    const encoder = new TextEncoder();
+    const stream = new ReadableStream<Uint8Array>({
+      async start(controller) {
+        const send = (event: string, data: unknown): void => {
+          try {
+            controller.enqueue(
+              encoder.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`),
+            );
+          } catch {
+            // Client disconnected (Stop) — the stream is already closed.
+          }
+        };
+        try {
+          const result = await completeFusionQueryStream(
+            prepared,
+            {
+              workspaceId: workspaceId ?? undefined,
+              hasWorkspaceContext: Boolean(workspaceId),
+              ...(value.lang ? { lang: value.lang } : {}),
+              ...(value.register ? { register: value.register } : {}),
+            },
+            {
+              signal: request.signal,
+              onMeta: (meta) => send("meta", meta),
+              onDelta: (text) => send("delta", { text }),
+            },
+          );
+          send("done", {
+            ok: result.ok,
+            route: result.route,
+            reply: result.reply,
+            centralReceipt: result.centralReceipt,
+            privateSources: result.privateSources,
+            latencyMs: result.latencyMs,
+          });
+        } catch {
+          send("done", {
+            ok: true,
+            route: prepared.route,
+            reply: prepared.deterministicReply,
+            centralReceipt: prepared.centralReceipt,
+            privateSources: prepared.privateSources,
+            latencyMs: Math.max(0, Date.now() - prepared.startedAt),
+          });
+        }
+        try {
+          controller.close();
+        } catch {
+          // Already closed by a disconnect.
+        }
+      },
+    });
+
+    return new Response(stream, {
+      headers: {
+        "Content-Type": "text/event-stream; charset=utf-8",
+        "Cache-Control": "no-store",
+      },
+    });
   }
 
   try {

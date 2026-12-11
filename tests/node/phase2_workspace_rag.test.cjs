@@ -165,6 +165,8 @@ const shared = {
   centralCalls: [],
   llmImpl: async () => ({ ok: false, code: "provider_error", provider: "gemini", model: "x", message: "no key" }),
   llmCalls: [],
+  llmStreamImpl: async () => ({ ok: false, code: "provider_error", provider: "gemini", model: "x", message: "no key" }),
+  llmStreamCalls: [],
   reserveCalls: [],
   activeWs: WS_A,
   denyPermission: false,
@@ -182,6 +184,10 @@ const sharedMocks = {
     callServerLlm: async (prompt, options) => {
       shared.llmCalls.push([prompt, options]);
       return shared.llmImpl(prompt, options);
+    },
+    callServerLlmStream: async (messages, options) => {
+      shared.llmStreamCalls.push([messages, options]);
+      return shared.llmStreamImpl(messages, options);
     },
   },
   "@/lib/rail/guest-quota": {
@@ -217,6 +223,8 @@ function resetShared() {
   shared.centralCalls = [];
   shared.llmImpl = async () => ({ ok: false, code: "provider_error", provider: "gemini", model: "x", message: "no key" });
   shared.llmCalls = [];
+  shared.llmStreamImpl = async () => ({ ok: false, code: "provider_error", provider: "gemini", model: "x", message: "no key" });
+  shared.llmStreamCalls = [];
   shared.reserveCalls = [];
   shared.activeWs = WS_A;
   shared.denyPermission = false;
@@ -723,7 +731,7 @@ test("fusion single-source routes call only their own knowledge source", async (
   assert.equal(privateOnly.centralReceipt.confidenceTier, "no_data");
 });
 
-test("fusion router passes plain-text options (responseMimeType null, low effort, 25s) to callLlmFn", async () => {
+test("fusion router passes plain-text options (responseMimeType null, low effort, 45s) to callLlmFn", async () => {
   resetShared();
   let seenOptions = null;
   const result = await fusion.runFusionQuery("What are the latest Thai market trends today?", {
@@ -744,7 +752,7 @@ test("fusion router passes plain-text options (responseMimeType null, low effort
   assert.equal(result.reply, "Grounded answer from verified sources");
   assert.equal(seenOptions.responseMimeType, null);
   assert.equal(seenOptions.reasoningEffort, "low");
-  assert.equal(seenOptions.timeoutMs, 25_000);
+  assert.equal(seenOptions.timeoutMs, 45_000);
 });
 
 // ------------------------------------------------- (c) persona false positive
@@ -841,12 +849,23 @@ test("(e) guest-to-onboarding handoff pre-drafts a Business Persona from the fre
 
 // --------------------------------------------------------- route handlers
 
-function apiRequest(pathName, body) {
+function apiRequest(pathName, body, extraHeaders = {}) {
   return new Request(`http://localhost:3000${pathName}`, {
     method: body === undefined ? "GET" : "POST",
-    headers: { "content-type": "application/json" },
+    headers: { "content-type": "application/json", ...extraHeaders },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
+}
+
+function parseSseFrames(text) {
+  return text
+    .split("\n\n")
+    .filter(Boolean)
+    .map((block) => {
+      const event = (block.match(/^event: (.+)$/m) || [])[1];
+      const dataLine = (block.match(/^data: (.+)$/m) || [])[1];
+      return { event, data: dataLine ? JSON.parse(dataLine) : null };
+    });
 }
 
 test("knowledge route enforces workspace scope on list, search, and ingest", async () => {
@@ -922,6 +941,288 @@ test("fusion-chat route returns the documented shape and rejects workspace misma
 
   const invalid = await fusionRoute.POST(apiRequest("/api/workspace/fusion-chat", { message: "   " }));
   assert.equal(invalid.status, 400);
+});
+
+test("fusion-chat route declares maxDuration 60 for the 45s LLM budget", () => {
+  const route = fs.readFileSync(
+    path.join(ROOT, "apps/web/app/api/workspace/fusion-chat/route.ts"),
+    "utf8",
+  );
+  assert.match(route, /export const maxDuration = 60;/);
+});
+
+test("fusion-chat SSE streams meta, delta, then done with the exact JSON payload", async () => {
+  resetShared();
+  shared.centralImpl = async () => [centralResult()];
+  shared.llmStreamImpl = async (_messages, options) => {
+    options.onDelta?.("Grounded ");
+    options.onDelta?.("streamed answer");
+    return { ok: true, text: "Grounded streamed answer", provider: "sensenova", model: "x" };
+  };
+
+  const request = apiRequest(
+    "/api/workspace/fusion-chat",
+    { message: "What are the latest Thai market trends today?", workspaceId: WS_A, lang: "en" },
+    { Accept: "text/event-stream" },
+  );
+  const res = await fusionRoute.POST(request);
+  assert.equal(res.status, 200);
+  assert.equal(res.headers.get("content-type"), "text/event-stream; charset=utf-8");
+  assert.equal(res.headers.get("cache-control"), "no-store");
+
+  const text = await res.text();
+  const frames = parseSseFrames(text);
+  assert.ok(text.indexOf("event: meta") < text.indexOf("event: delta"), "meta precedes deltas");
+  assert.ok(text.indexOf("event: delta") < text.indexOf("event: done"), "deltas precede done");
+  assert.equal(frames[0].event, "meta");
+  assert.equal(frames[0].data.route, "central");
+  assert.deepEqual(
+    frames[0].data.centralReceipt.sources.map((s) => s.url),
+    ["https://brandbuffet.in.th/short-video-budgets"],
+  );
+  assert.deepEqual(frames[0].data.privateSources, []);
+
+  const deltas = frames.filter((frame) => frame.event === "delta").map((frame) => frame.data.text);
+  assert.deepEqual(deltas, ["Grounded ", "streamed answer"]);
+
+  const done = frames.at(-1);
+  assert.equal(done.event, "done");
+  assert.deepEqual(Object.keys(done.data).sort(), [
+    "centralReceipt",
+    "latencyMs",
+    "ok",
+    "privateSources",
+    "reply",
+    "route",
+  ]);
+  assert.equal(done.data.route, "central");
+  assert.equal(done.data.reply, "Grounded streamed answer");
+  assert.deepEqual(
+    done.data.centralReceipt.sources.map((s) => s.url),
+    ["https://brandbuffet.in.th/short-video-budgets"],
+  );
+
+  assert.equal(shared.llmStreamCalls.length, 1);
+  assert.equal(shared.llmCalls.length, 0, "SSE path must not use the non-streaming call");
+  const [messages, options] = shared.llmStreamCalls[0];
+  assert.ok(Array.isArray(messages), "callServerLlmStream takes chat messages");
+  assert.match(messages[0].content, /https:\/\/brandbuffet\.in\.th\/short-video-budgets/);
+  assert.equal(options.reasoningEffort, "low");
+  assert.equal(options.timeoutMs, 45_000);
+  assert.equal(options.signal, request.signal);
+});
+
+test("fusion-chat SSE falls back to the deterministic reply when streaming fails, and normalizes Thai done replies", async () => {
+  resetShared();
+  shared.centralImpl = async () => [centralResult()];
+  shared.llmStreamImpl = async () => ({
+    ok: false,
+    code: "provider_error",
+    provider: "sensenova",
+    model: "x",
+    message: "down",
+  });
+
+  const res = await fusionRoute.POST(
+    apiRequest(
+      "/api/workspace/fusion-chat",
+      { message: "What are the latest Thai market trends today?", workspaceId: WS_A, lang: "en" },
+      { Accept: "text/event-stream" },
+    ),
+  );
+  assert.equal(res.status, 200);
+  const frames = parseSseFrames(await res.text());
+  assert.equal(frames[0].event, "meta");
+  const done = frames.at(-1);
+  assert.equal(done.event, "done");
+  assert.match(done.data.reply, /https:\/\/brandbuffet\.in\.th\/short-video-budgets/);
+  const fallbackDeltas = frames
+    .filter((frame) => frame.event === "delta")
+    .map((frame) => frame.data.text)
+    .join("");
+  assert.equal(fallbackDeltas, done.data.reply, "fallback reply is emitted as a delta");
+
+  // Thai streamed replies are normalized to one register in the done payload.
+  resetShared();
+  shared.centralImpl = async () => [centralResult()];
+  shared.llmStreamImpl = async (_messages, options) => {
+    options.onDelta?.("สรุปเสร็จแล้วค่ะ ครับผม");
+    return { ok: true, text: "สรุปเสร็จแล้วค่ะ ครับผม", provider: "sensenova", model: "x" };
+  };
+  const thaiRes = await fusionRoute.POST(
+    apiRequest(
+      "/api/workspace/fusion-chat",
+      { message: "เทรนด์การตลาดไทยวันนี้มีอะไรน่าสนใจบ้าง?", workspaceId: WS_A, lang: "th" },
+      { Accept: "text/event-stream" },
+    ),
+  );
+  const thaiFrames = parseSseFrames(await thaiRes.text());
+  const thaiDone = thaiFrames.at(-1);
+  assert.equal(thaiDone.event, "done");
+  assert.equal(register.hasMixedThaiRegister(thaiDone.data.reply), false, thaiDone.data.reply);
+  assert.ok(!thaiDone.data.reply.includes("ค่ะ"), thaiDone.data.reply);
+});
+
+test("fusion-chat keeps exact JSON when Accept is not text/event-stream", async () => {
+  resetShared();
+  shared.centralImpl = async () => [centralResult()];
+  shared.llmImpl = async () => ({
+    ok: true,
+    text: "json fusion reply",
+    provider: "sensenova",
+    model: "x",
+  });
+  const res = await fusionRoute.POST(
+    apiRequest("/api/workspace/fusion-chat", {
+      message: "What are the latest Thai market trends today?",
+      workspaceId: WS_A,
+      lang: "en",
+    }),
+  );
+  assert.equal(res.status, 200);
+  assert.match(res.headers.get("content-type") ?? "", /application\/json/);
+  const body = await res.json();
+  assert.deepEqual(Object.keys(body).sort(), [
+    "centralReceipt",
+    "latencyMs",
+    "ok",
+    "privateSources",
+    "reply",
+    "route",
+  ]);
+  assert.equal(body.reply, "json fusion reply");
+  assert.equal(shared.llmCalls.length, 1);
+  assert.equal(shared.llmStreamCalls.length, 0, "JSON path must not call the streaming model");
+});
+
+test("fusion-chat SSE pre-stream failures stay plain JSON (403 workspace mismatch, 400 validation)", async () => {
+  resetShared();
+  shared.centralImpl = async () => [centralResult()];
+
+  const mismatch = await fusionRoute.POST(
+    apiRequest(
+      "/api/workspace/fusion-chat",
+      { message: "What are the latest Thai market trends today?", workspaceId: WS_B },
+      { Accept: "text/event-stream" },
+    ),
+  );
+  assert.equal(mismatch.status, 403);
+  assert.match(mismatch.headers.get("content-type") ?? "", /application\/json/);
+  const mismatchText = await mismatch.text();
+  assert.ok(!mismatchText.includes("event:"), "workspace mismatch must not open an SSE stream");
+  assert.equal(JSON.parse(mismatchText).code, "workspace_scope_mismatch");
+  assert.equal(shared.llmStreamCalls.length, 0);
+
+  const invalid = await fusionRoute.POST(
+    apiRequest(
+      "/api/workspace/fusion-chat",
+      { message: "   " },
+      { Accept: "text/event-stream" },
+    ),
+  );
+  assert.equal(invalid.status, 400);
+  const invalidBody = await invalid.json();
+  assert.equal(invalidBody.code, "invalid_request");
+});
+
+test("fusion LLM prompt dedupes Central by primary verified URL and caps Central and private evidence", async () => {
+  resetShared();
+  const sharedUrl = "https://brandbuffet.in.th/short-video-budgets";
+  const digest = centralResult({
+    id: "77777777-7777-4777-8777-777777777777",
+    cluster_key: "digest-2026-W50-media",
+    title: "Weekly Industry Digest — media (2026-W50)",
+    summary: "Digest copy that should yield to the real result",
+    sources: [
+      {
+        title: "BrandBuffet: short video budgets",
+        url: sharedUrl,
+        source_domain: "brandbuffet.in.th",
+        source_tier: 1,
+        published_at: null,
+      },
+    ],
+  });
+  const real = centralResult({
+    id: "88888888-8888-4888-8888-888888888888",
+    cluster_key: "shared-evidence-cluster",
+    title: "R".repeat(200),
+    summary: "S".repeat(300),
+    sources: [
+      {
+        title: "BrandBuffet: short video budgets",
+        url: sharedUrl,
+        source_domain: "brandbuffet.in.th",
+        source_tier: 1,
+        published_at: null,
+      },
+    ],
+  });
+  const unique = (n) =>
+    centralResult({
+      id: `99999999-9999-4999-8999-${String(n).padStart(12, "0")}`,
+      cluster_key: `unique-evidence-${n}`,
+      title: `UniqueTitle${n} evidence`,
+      summary: `Unique summary ${n} about short video budgets`,
+      sources: [
+        {
+          title: `Example: unique ${n}`,
+          url: `https://example.com/unique-${n}`,
+          source_domain: "example.com",
+          source_tier: 2,
+          published_at: null,
+        },
+      ],
+    });
+  const privateRow = (n) => ({
+    id: `priv-${n}`,
+    workspace_id: WS_A,
+    source_type: "note",
+    source_name: `PrivateDoc${n}`,
+    source_url: null,
+    chunk_index: 0,
+    content: `doc${n}-` + "P".repeat(300),
+    metadata: {},
+    created_at: null,
+    semantic_score: 0.9,
+    vector_score: 0.9,
+    lexical_score: 0.9,
+    score: 0.9,
+  });
+
+  let seenPrompt = null;
+  const result = await fusion.runFusionQuery(
+    "Compare our Q4 pricing deck with current Thai market trends",
+    {
+      workspaceId: WS_A,
+      lang: "en",
+      searchCentralFn: async () => [digest, real, unique(1), unique(2), unique(3), unique(4)],
+      searchPrivateFn: async () => [1, 2, 3, 4, 5, 6].map(privateRow),
+      callLlmFn: async (prompt, options) => {
+        seenPrompt = prompt;
+        assert.equal(options.timeoutMs, 45_000);
+        return { ok: true, text: "ok", provider: "sensenova", model: "x" };
+      },
+    },
+  );
+  assert.equal(result.route, "fusion");
+  assert.ok(seenPrompt, "LLM must be called with the fusion prompt");
+
+  // Central: deduped by primary verified URL, capped at 4, title<=120, summary<=220.
+  assert.ok(!seenPrompt.includes("Weekly Industry Digest"), seenPrompt);
+  assert.equal(seenPrompt.split(sharedUrl).length - 1, 1, "shared primary URL cited once in prompt");
+  const marketLines = seenPrompt.split("\n").filter((line) => line.startsWith("- ") && line.includes("https://"));
+  assert.equal(marketLines.length, 4, "Central evidence capped at 4 items");
+  assert.ok(seenPrompt.includes("UniqueTitle1"));
+  assert.ok(!seenPrompt.includes("UniqueTitle4"), "fifth deduped Central item is capped out");
+  assert.ok(!seenPrompt.includes("R".repeat(121)), "Central title truncated at 120 chars");
+  assert.ok(!seenPrompt.includes("S".repeat(221)), "Central summary truncated at 220 chars");
+
+  // Private: capped at 4 items, content <= 220 chars.
+  assert.ok(seenPrompt.includes("[PrivateDoc1]"));
+  assert.ok(seenPrompt.includes("[PrivateDoc4]"));
+  assert.ok(!seenPrompt.includes("[PrivateDoc5]"), "fifth private item is capped out");
+  assert.ok(!seenPrompt.includes("P".repeat(221)), "private content truncated at 220 chars");
 });
 
 // ------------------------------------------------- migration & UI wiring
