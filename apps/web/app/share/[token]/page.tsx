@@ -2,6 +2,7 @@ import Link from "next/link";
 import { after } from "next/server";
 
 import { BrandLogo } from "@/components/brand-logo";
+import { AnswerMarkdown } from "@/components/chat/answer-markdown";
 import { ClientActions } from "@/components/summary/client-actions";
 import { Badge } from "@/components/ui/badge";
 import { getSummary, sourceLabel } from "@/lib/data/live";
@@ -103,6 +104,110 @@ export default async function WorkspaceSharePage({
   }
 
   after(() => recordShareView(share.id).catch(() => {}));
+
+  if (share.answer) {
+    const { question, reply, sources, createdAt } = share.answer;
+    return (
+      <main className="client-shell share-document" lang={lang}>
+        <header className="client-header tr-fade-rise">
+          <div className="client-brand">
+            <BrandLogo />
+            <Badge variant="outline">
+              {lang === "th" ? "รายงานสรุปจาก Raily · อ่านอย่างเดียว" : "Raily Brief · Read-only"}
+            </Badge>
+            <h1 className="client-for">
+              {tr(lang, "สรุปสำหรับ")} {share.workspaceName}
+            </h1>
+          </div>
+          <ClientActions />
+        </header>
+
+        <dl className="share-scope">
+          <div>
+            <dt>{lang === "th" ? "สร้างรายงานเมื่อ" : "Created"}</dt>
+            <dd className="tabular-nums">{thaiDate(createdAt, lang) || "—"}</dd>
+          </div>
+          <div>
+            <dt>{lang === "th" ? "แหล่งอ้างอิงที่ยืนยันแล้ว" : "Verified sources"}</dt>
+            <dd className="tabular-nums">
+              {lang === "th"
+                ? `${sources.length.toLocaleString("en-US")} แหล่ง`
+                : `${sources.length.toLocaleString("en-US")} sources`}
+            </dd>
+          </div>
+          <div>
+            <dt>{tr(lang, "ลิงก์หมดอายุ")}</dt>
+            <dd className="tabular-nums">{thaiDate(share.expiresAt, lang)}</dd>
+          </div>
+        </dl>
+
+        <div className="client-report">
+          <section className="share-reading tr-fade-rise" aria-labelledby="share-answer-question">
+            <div className="client-card-head">
+              <h2 id="share-answer-question" className="min-w-0 [overflow-wrap:anywhere]">
+                {question}
+              </h2>
+            </div>
+            <AnswerMarkdown text={reply} />
+          </section>
+
+          {sources.length > 0 ? (
+            <section className="share-reading tr-fade-rise" aria-labelledby="share-sources-title">
+              <div className="client-card-head">
+                <h2 id="share-sources-title">
+                  {lang === "th" ? "แหล่งอ้างอิงที่ตรวจสอบแล้ว" : "Verified sources"}
+                </h2>
+                <span className="tabular-nums">{sources.length.toLocaleString("en-US")}</span>
+              </div>
+              <ol className="client-list tr-stagger-list">
+                {sources.map((source) => (
+                  <li key={source.url}>
+                    {isHttpUrl(source.url) ? (
+                      <a href={source.url} target="_blank" rel="noopener noreferrer">
+                        {source.title}
+                      </a>
+                    ) : (
+                      <span>{source.title}</span>
+                    )}
+                    {source.sourceDomain ? (
+                      <span className="share-item-meta">
+                        <span>{source.sourceDomain}</span>
+                      </span>
+                    ) : null}
+                  </li>
+                ))}
+              </ol>
+            </section>
+          ) : null}
+
+          <section
+            className="share-reading share-consensus"
+            aria-label={tr(lang, "สัญญาณตลาดสาธารณะที่ตรวจสอบแล้ว")}
+          >
+            <div className="share-consensus-actions">
+              <Badge variant="secondary">{tr(lang, "สัญญาณตลาดสาธารณะที่ตรวจสอบแล้ว")}</Badge>
+            </div>
+            <p className="share-consensus-copy">
+              {lang === "th"
+                ? "บทวิเคราะห์นี้สร้างจากแหล่งข่าวที่ตรวจสอบได้และแชร์จาก workspace ของเจ้าของลิงก์"
+                : "This brief was generated from verified sources and shared from the link owner's workspace."}
+            </p>
+            <div className="share-consensus-actions">
+              <Link className="btn btn-primary" href="/chat?from=share">
+                {tr(lang, "ลองถาม Raily ฟรี ไม่ต้องสมัคร")}
+              </Link>
+            </div>
+          </section>
+
+          <footer className="client-footer">
+            <span>{tr(lang, "ข้อมูลจากการเก็บแบบ manual · read-only share link")}</span>
+            <a href="/privacy">{tr(lang, "ความเป็นส่วนตัวและคุกกี้")}</a>
+          </footer>
+        </div>
+      </main>
+    );
+  }
+
   const data = await getSummary({
     workspaceId: share.workspaceId,
     keywords: share.keywords.length ? share.keywords : undefined,
