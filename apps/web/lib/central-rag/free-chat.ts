@@ -89,6 +89,12 @@ const BROAD_OVERVIEW_THAI_PATTERNS = [
   "วันสำคัญ",
   "ภาพรวมตลาด",
   "ภาพรวมการตลาด",
+  "เทรนด์ตอนนี้",
+  "เทรนด์วันนี้",
+  "เทรนด์ล่าสุด",
+  "กระแสตอนนี้",
+  "กระแสวันนี้",
+  "เทรนด์ไทย",
 ] as const;
 
 const BROAD_OVERVIEW_ENGLISH_PATTERNS = [
@@ -282,6 +288,29 @@ const QUERY_MATCH_STOPWORDS = new Set([
   "บน",
   "ถึง",
   "จาก",
+  // Generic filler / geo-only tokens: a query must not match a chunk
+  // solely on these (e.g. an unrelated TEN Bangkok article via "ไทย").
+  // Distinctive tokens (market, marketing, inflation, consumer,
+  // purchasing, ...) still carry macro queries through direct match.
+  "ไทย",
+  "thailand",
+  "thai",
+  "ตอนนี้",
+  "ปีนี้",
+  "ช่วงนี้",
+  "วันนี้",
+  "ยังไง",
+  "อย่างไร",
+  "แบบไหน",
+  "อะไร",
+  "ควร",
+  "ช่วย",
+  "สรุป",
+  "วิเคราะห์",
+  "บ้าง",
+  "หน่อย",
+  "ครับ",
+  "ค่ะ",
 ]);
 
 function queryTokens(query: string): string[] {
@@ -315,7 +344,11 @@ export function hasDirectQueryMatch(query: string, result: CentralSearchResult):
   if (!needle || !result || typeof result !== "object") return false;
   const document = `${cleanString(result.title)} ${cleanString(result.summary)}`.toLowerCase();
   if (!document) return false;
-  if ([...needle].length >= 2 && document.includes(needle)) return true;
+  // A stopword-only query (e.g. just "ไทย") must not pass verbatim either;
+  // generic filler tokens are filtered from token matching above for the
+  // same reason, so unrelated chunks cannot match solely on them.
+  if (!QUERY_MATCH_STOPWORDS.has(needle) && [...needle].length >= 2 && document.includes(needle))
+    return true;
   const expanded = expandCentralQuery(needle).toLowerCase();
   const documentTokens = new Set(document.match(/[\p{L}\p{M}\p{N}]+/gu) ?? []);
   return [...queryTokens(needle), ...queryTokens(expanded)].some(
@@ -394,6 +427,26 @@ export function buildConsensusReceipt(
       : hasEmerging
         ? "emerging"
         : "no_data";
+  const uniqueDomains = new Set(sources.map((source) => source.source_domain));
+  if (confidenceTier === "high_consensus" && uniqueDomains.size === 1) {
+    // A single domain cannot claim multiple independent sources, even at
+    // the high_consensus tier; label it as an official authority instead.
+    // The confidenceTier itself is unchanged.
+    return {
+      confidenceTier,
+      verifiedSourceCount: sources.length,
+      label:
+        lang === "th"
+          ? "ข้อมูลอ้างอิงทางการ — แหล่งข้อมูลระดับสถาบัน"
+          : "Official authority source — institutional data",
+      sources,
+    };
+  }
+  if (confidenceTier === "high_consensus" && uniqueDomains.size >= 2) {
+    // Keep "ฉันทามติสูง — ยืนยันโดยหลายแหล่งอิสระ" for genuinely independent
+    // sources spanning at least two domains.
+    return receiptFor(confidenceTier, sources.length, sources, lang);
+  }
   return receiptFor(confidenceTier, sources.length, sources, lang);
 }
 
@@ -593,10 +646,11 @@ function buildLlmPrompt(args: {
   receipt: ConsensusReceipt;
   calendarHints: readonly CalendarHint[];
 }): string {
+  const hasHistory = args.payload.history.length > 0;
   const lines: string[] = [
     args.lang === "th"
-      ? "คุณคือผู้ช่วยการตลาด TrendRail ตอบเป็นภาษาไทย ในย่อหน้าสั้น ๆ หรือ bullet สั้น ๆ ใช้เฉพาะหลักฐานที่ให้ไว้ด้านล่างเท่านั้น ห้ามแต่งข้อเท็จจริง ตัวเลข หรือลิงก์ที่ไม่อยู่ในหลักฐาน อ้างอิงหลักฐานด้วยเลขในวงเล็บเหลี่ยมเท่านั้น เช่น [1] [2] ห้ามเขียน URL หรือลิงก์ใด ๆ รวมถึงลิงก์ที่เดาจากชื่อโดเมน ห้ามพูดถึงการทำงานภายในหรือป้ายกำกับของหลักฐาน หากหลักฐานไม่พอให้บอกตรง ๆ ว่าไม่มีข้อมูลที่ยืนยันได้"
-      : "You are the TrendRail marketing assistant. Reply in English in plain short paragraphs or short bullets, using ONLY the evidence below. Never invent facts, numbers, or links that are not in the evidence. Cite evidence only as [1], [2], and so on. Never write any URL or any link, including links guessed from a domain name. Never refer to internal workings or evidence labels. If the evidence is insufficient, say so plainly.",
+      ? `คุณคือผู้ช่วยการตลาด TrendRail ตอบเป็นภาษาไทย ในย่อหน้าสั้น ๆ หรือ bullet สั้น ๆ ใช้เฉพาะหลักฐานที่ให้ไว้ด้านล่างเท่านั้น ห้ามแต่งข้อเท็จจริง ตัวเลข หรือลิงก์ที่ไม่อยู่ในหลักฐาน อ้างอิงหลักฐานด้วยเลขในวงเล็บเหลี่ยมที่แสดงข้างรายการแต่ละข้อเท่านั้น เช่น [1] [2] หรือ [1][2] ให้ใช้เลขในวงเล็บเหลี่ยมที่แสดงข้างรายการนั้นเป๊ะ ๆ ห้ามเปลี่ยนเลข ห้ามเรียงลำดับใหม่ และ never renumber เลขเหล่านั้น ห้ามเขียน URL หรือลิงก์ใด ๆ รวมถึงลิงก์ที่เดาจากชื่อโดเมน ห้ามพูดถึงการทำงานภายในหรือป้ายกำกับของหลักฐาน ห้ามใช้วลี meta อย่าง "ในหลักฐานที่ให้มา" ให้ตอบเนื้อหาโดยตรงโดยไม่ต้องอธิบายที่มาของหลักฐาน หากหลักฐานไม่พอให้บอกตรง ๆ ว่าไม่มีข้อมูลที่ยืนยันได้${hasHistory ? ` ห้ามทักทายซ้ำว่า "สวัสดี" เพราะบทสนทนาเริ่มแล้ว ให้ตอบเนื้อหาต่อทันทีโดยไม่ต้องกล่าวทักทายอีก` : ""}`
+      : `You are the TrendRail marketing assistant. Reply in English in plain short paragraphs or short bullets, using ONLY the evidence below. Never invent facts, numbers, or links that are not in the evidence. Cite evidence only with the exact bracketed number(s) shown next to each item, such as [1], [2], or [1][2], and never renumber them (ห้ามเปลี่ยนเลขหรือเรียงลำดับใหม่). Never write any URL or any link, including links guessed from a domain name. Never refer to internal workings or evidence labels. Avoid raw meta phrasing such as "in the evidence provided" or "ในหลักฐานที่ให้มา"; answer directly without describing where the evidence came from. If the evidence is insufficient, say so plainly.${hasHistory ? ` Do not repeat a greeting such as "สวัสดี" because the conversation has already started; continue with the answer directly.` : ""}`,
     "",
     `คำถามล่าสุด: ${args.payload.message}`,
   ];
@@ -609,11 +663,16 @@ function buildLlmPrompt(args: {
   }
   lines.push("", "หลักฐาน:");
   const verifiedUrls = new Set(args.receipt.sources.map((source) => source.url));
+  // Receipt indices are the citation numbers: map each verified URL to its
+  // 1-based position in receipt.sources so inline [n] citations align with
+  // the receipt list the UI renders, instead of a per-prompt cluster counter.
+  const indexByUrl = new Map<string, number>(
+    args.receipt.sources.map((source, index): [string, number] => [source.url, index + 1]),
+  );
   const evidenceResults = dedupeResultsByPrimaryVerifiedUrl(
     Array.isArray(args.results) ? args.results : [],
     verifiedUrls,
   ).slice(0, 4);
-  let evidenceNumber = 0;
   for (const result of evidenceResults) {
     if (!result || typeof result !== "object") continue;
     const verifiedSources = (Array.isArray(result.sources) ? result.sources : [])
@@ -623,6 +682,15 @@ function buildLlmPrompt(args: {
           source !== null && verifiedUrls.has(source.url),
       );
     if (verifiedSources.length === 0) continue;
+    const citationIndices = [
+      ...new Set(
+        verifiedSources
+          .map((source) => indexByUrl.get(source.url))
+          .filter((index): index is number => typeof index === "number"),
+      ),
+    ].sort((a, b) => a - b);
+    if (citationIndices.length === 0) continue;
+    const citationTag = citationIndices.map((index) => `[${index}]`).join("");
     const domain =
       cleanString(verifiedSources[0].source_domain) ||
       (() => {
@@ -634,11 +702,10 @@ function buildLlmPrompt(args: {
       })();
     const title = stripUrlsFromReply(truncateText(cleanString(result.title), 120));
     const summary = stripUrlsFromReply(truncateText(cleanString(result.summary), 220));
-    evidenceNumber += 1;
-    const parts = [`[${evidenceNumber}]`];
+    const parts = [citationTag];
     if (title) parts.push(title);
     if (summary) parts.push(summary);
-    const body = parts.join(" — ").replace(`[${evidenceNumber}] —`, `[${evidenceNumber}]`);
+    const body = parts.join(" — ").replace(`${citationTag} —`, citationTag);
     lines.push(`- ${body}${domain ? ` (${domain})` : ""}`);
   }
   const calendarLine = calendarContextLine(args.calendarHints, args.lang);
