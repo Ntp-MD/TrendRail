@@ -1,6 +1,7 @@
 import "server-only";
 
 export const DEFAULT_CLOUDFLARE_AI_MODEL = "@cf/google/gemma-4-26b-a4b-it";
+export const DEFAULT_CLOUDFLARE_FAST_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
 const DEFAULT_TIMEOUT_MS = 35_000;
 
 export type CloudflareCallErrorCode =
@@ -41,6 +42,10 @@ type CloudflareStreamOptions = CloudflareCallOptions & {
 
 export function serverCloudflareModel(): string {
   return process.env.CLOUDFLARE_AI_MODEL?.trim() || DEFAULT_CLOUDFLARE_AI_MODEL;
+}
+
+export function serverCloudflareFastModel(): string {
+  return process.env.CLOUDFLARE_FAST_AI_MODEL?.trim() || DEFAULT_CLOUDFLARE_FAST_MODEL;
 }
 
 export function hasServerCloudflareKey(): boolean {
@@ -153,7 +158,7 @@ export async function callServerCloudflare(
   prompt: string | readonly CloudflareChatMessage[],
   options: CloudflareCallOptions = {},
 ): Promise<CloudflareCallResult> {
-  const model = options.model?.trim() || serverCloudflareModel();
+  const model = options.model?.trim() || (options.reasoningEffort === "low" ? serverCloudflareFastModel() : serverCloudflareModel());
   const credentials = serverCloudflareCredentials();
   if (!credentials) return missingKeyResult(model);
   if (options.signal?.aborted) {
@@ -244,7 +249,7 @@ export async function callServerCloudflareStream(
   messages: readonly CloudflareChatMessage[] | string,
   options: CloudflareStreamOptions = {},
 ): Promise<CloudflareStreamResult> {
-  const model = options.model?.trim() || serverCloudflareModel();
+  const model = options.model?.trim() || (options.reasoningEffort === "low" ? serverCloudflareFastModel() : serverCloudflareModel());
   const credentials = serverCloudflareCredentials();
   if (!credentials) return missingKeyResult(model);
 

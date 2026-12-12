@@ -115,6 +115,33 @@ export async function callServerLlm(
   const hasCloudflareFallback = hasServerCloudflareKey();
   const startedAt = Date.now();
   const budgetMs = options.timeoutMs ?? 55_000;
+  // Fast mode: try Cloudflare's non-thinking fast model first for a genuinely
+  // fast answer, then fall back to SenseNova within the shared budget.
+  if (options.reasoningEffort === "low" && hasCloudflareFallback) {
+    const cloudflareRes = await callServerCloudflare(prompt, {
+      temperature: options.temperature,
+      maxOutputTokens: options.maxOutputTokens,
+      reasoningEffort: "low",
+      timeoutMs: Math.min(budgetMs, 15_000),
+      signal: options.signal,
+    });
+    if (cloudflareRes.ok) {
+      return { ok: true, text: cloudflareRes.text, provider: "cloudflare", model: cloudflareRes.model };
+    }
+    if (options.signal?.aborted) {
+      return { ...cloudflareRes, provider: "cloudflare" };
+    }
+    const elapsed = Date.now() - startedAt;
+    const fallback = await callServerSenseNova(prompt, {
+      temperature: options.temperature,
+      maxOutputTokens: options.maxOutputTokens,
+      timeoutMs: Math.max(10_000, budgetMs - elapsed),
+      model: options.model,
+      responseMimeType: options.responseMimeType,
+      reasoningEffort: options.reasoningEffort,
+    });
+    return { ...fallback, provider: "sensenova" };
+  }
   const primaryTimeoutMs =
     hasCloudflareFallback && options.reasoningEffort === "low"
       ? Math.min(budgetMs, Math.max(10_000, Math.floor(budgetMs * 0.4)))
@@ -202,6 +229,39 @@ export async function callServerLlmStream(
   const hasCloudflareFallback = hasServerCloudflareKey();
   const startedAt = Date.now();
   const budgetMs = options.timeoutMs ?? 55_000;
+  // Fast mode: try Cloudflare's non-thinking fast model first; fall back to
+  // SenseNova only before any delta has been emitted and without an abort.
+  if (options.reasoningEffort === "low" && hasCloudflareFallback) {
+    let emittedDeltas = 0;
+    const cloudflareRes = await callServerCloudflareStream(messages, {
+      temperature: options.temperature,
+      maxOutputTokens: options.maxOutputTokens,
+      reasoningEffort: "low",
+      timeoutMs: Math.min(budgetMs, 15_000),
+      signal: options.signal,
+      onDelta: (text) => {
+        emittedDeltas += 1;
+        options.onDelta?.(text);
+      },
+    });
+    if (cloudflareRes.ok) {
+      return { ok: true, text: cloudflareRes.text, provider: "cloudflare", model: cloudflareRes.model };
+    }
+    if (options.signal?.aborted || emittedDeltas > 0) {
+      return { ...cloudflareRes, provider: "cloudflare" };
+    }
+    const elapsed = Date.now() - startedAt;
+    const fallback = await callServerSenseNovaStream(messages, {
+      temperature: options.temperature,
+      maxOutputTokens: options.maxOutputTokens,
+      timeoutMs: Math.max(10_000, budgetMs - elapsed),
+      model: options.model,
+      reasoningEffort: options.reasoningEffort,
+      signal: options.signal,
+      onDelta: options.onDelta,
+    });
+    return { ...fallback, provider: "sensenova" };
+  }
   const primaryTimeoutMs =
     hasCloudflareFallback && options.reasoningEffort === "low"
       ? Math.min(budgetMs, Math.max(10_000, Math.floor(budgetMs * 0.4)))
