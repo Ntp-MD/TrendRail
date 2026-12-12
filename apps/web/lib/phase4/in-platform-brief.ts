@@ -232,11 +232,46 @@ function cleanedTitleSummary(chunk: InPlatformBriefChunk): { title: string; summ
   return { title, summary };
 }
 
+/** Trim `text` to `maxLength` at the last whitespace boundary (no mid-word cut). */
+function truncateAtWordBoundary(text: string, maxLength: number): string {
+  if (text.length <= maxLength) return text;
+  const capped = text.slice(0, maxLength);
+  let boundary = -1;
+  for (let index = capped.length - 1; index >= 0; index -= 1) {
+    if (/\s/.test(capped.charAt(index))) {
+      boundary = index;
+      break;
+    }
+  }
+  return (boundary > 0 ? capped.slice(0, boundary) : capped).trimEnd();
+}
+
 function signalChatPrompt(title: string, summary: string, sourceUrl: string): string {
-  const parts = [`ช่วยสรุปสัญญาณตลาดนี้และเสนอสิ่งที่ธุรกิจของฉันควรทำต่อ: ${title}`];
-  if (summary && summary !== title) parts.push(summary);
-  parts.push(`แหล่งที่มา: ${sourceUrl}`);
-  return parts.join("\n").slice(0, 500);
+  const sourceLine = `แหล่งที่มา: ${sourceUrl}`;
+  let intro = `ช่วยสรุปสัญญาณตลาดนี้และเสนอสิ่งที่ธุรกิจของฉันควรทำต่อ: ${title}`;
+  let summaryText = summary && summary !== title ? summary : "";
+  if (summaryText.length > 220) {
+    summaryText = `${truncateAtWordBoundary(summaryText, 220)}…`;
+  }
+  const build = () => [intro, ...(summaryText ? [summaryText] : []), sourceLine].join("\n");
+  let prompt = build();
+  if (prompt.length <= 500) return prompt;
+
+  // Still over budget (long title/URL): shrink the summary first, keeping "…".
+  if (summaryText) {
+    const budget = 500 - intro.length - sourceLine.length - 2 - 1;
+    summaryText = budget > 0 ? `${truncateAtWordBoundary(summaryText, budget)}…` : "";
+    prompt = build();
+    if (prompt.length <= 500) return prompt;
+  }
+
+  // Last resort: cap the intro at a word boundary so the source line survives.
+  const introBudget = 500 - sourceLine.length - 1 - (summaryText ? summaryText.length + 1 : 0);
+  if (introBudget > 0 && intro.length > introBudget) {
+    intro = truncateAtWordBoundary(intro, introBudget);
+    prompt = build();
+  }
+  return prompt.length <= 500 ? prompt : prompt.slice(0, 500);
 }
 
 function tierRank(tier: string): number {
