@@ -21,7 +21,7 @@ function cleanString(value: unknown): string {
  * `POST /api/workspace/fusion-chat` — unified Raily chat over Central RAG,
  * this workspace's private documents, or both (Fusion Router).
  *
- * Body: `{ message (1..1000), workspaceId?, lang?: "th"|"en", register?: "ka"|"khrap", reasoningEffort?: "low"|"high" }`.
+ * Body: `{ message (1..1000), workspaceId?, lang?: "th"|"en", register?: "ka"|"khrap", reasoningEffort?: "low"|"high", history?: Array<{ role: "user" | "assistant"; content: string }> }`.
  * The caller's active workspace (from membership) is the only workspace ever
  * queried privately; an explicit `workspaceId` must match it or the request
  * is rejected with 403. With no active workspace the router falls back to
@@ -82,6 +82,7 @@ export async function POST(request: Request): Promise<Response> {
         ...(value.lang ? { lang: value.lang } : {}),
         ...(value.register ? { register: value.register } : {}),
         ...(value.reasoningEffort ? { reasoningEffort: value.reasoningEffort } : {}),
+        ...(value.history !== undefined ? { history: value.history } : {}),
       });
     } catch {
       return Response.json(
@@ -111,6 +112,7 @@ export async function POST(request: Request): Promise<Response> {
               ...(value.lang ? { lang: value.lang } : {}),
               ...(value.register ? { register: value.register } : {}),
               ...(value.reasoningEffort ? { reasoningEffort: value.reasoningEffort } : {}),
+              ...(value.history !== undefined ? { history: value.history } : {}),
             },
             {
               signal: request.signal,
@@ -162,6 +164,7 @@ export async function POST(request: Request): Promise<Response> {
       ...(value.lang ? { lang: value.lang } : {}),
       ...(value.register ? { register: value.register } : {}),
       ...(value.reasoningEffort ? { reasoningEffort: value.reasoningEffort } : {}),
+      ...(value.history !== undefined ? { history: value.history } : {}),
     });
     return Response.json(
       {
