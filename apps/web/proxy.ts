@@ -175,7 +175,13 @@ async function handleRequest(request: NextRequest, requestId: string) {
 
   if (app === "prod" && RAIL_PUBLIC_PATHS.has(pathname)) {
     const expected = pathname === "/api/support-chat" ? "POST" : "GET";
-    if (request.method !== expected) {
+    // Server Actions (e.g. the cookie notice) POST to a GET page URL with a
+    // next-action header; plain POSTs and other methods stay 405.
+    const isNextActionPost =
+      expected === "GET" &&
+      request.method === "POST" &&
+      Boolean(request.headers.get("next-action")?.trim());
+    if (request.method !== expected && !isNextActionPost) {
       return new NextResponse("Method not allowed", { status: 405 });
     }
     return NextResponse.next();
@@ -183,7 +189,11 @@ async function handleRequest(request: NextRequest, requestId: string) {
 
   const centralPublicMethod = CENTRAL_PUBLIC_PATHS.get(pathname);
   if (centralPublicMethod) {
-    if (request.method !== centralPublicMethod) {
+    const isNextActionPost =
+      centralPublicMethod === "GET" &&
+      request.method === "POST" &&
+      Boolean(request.headers.get("next-action")?.trim());
+    if (request.method !== centralPublicMethod && !isNextActionPost) {
       return new NextResponse("Method not allowed", { status: 405 });
     }
     return NextResponse.next();
