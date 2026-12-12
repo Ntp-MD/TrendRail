@@ -73,8 +73,11 @@ function formatPublishedAt(value: string | null, lang: Lang): string | null {
   }).format(new Date(ms));
 }
 
-function tierLabel(tier: string, lang: Lang): string {
+function tierLabel(tier: string, verifiedSourceCount: number, lang: Lang): string {
   if (tier === "high_consensus") {
+    if (verifiedSourceCount <= 1) {
+      return copy(lang, "แหล่งข้อมูลทางการ (ยืนยันแล้ว)", "Official authority (verified)");
+    }
     return copy(lang, "ฉันทามติสูง (ยืนยันแล้ว)", "High consensus (verified)");
   }
   return copy(lang, "ยืนยันโดยหลายแหล่ง", "Corroborated");
@@ -295,7 +298,7 @@ function SignalItem({ signal, lang }: { signal: InPlatformBriefSignal; lang: Lan
     <li className="tr-surface-lift flex min-w-0 flex-col gap-2 rounded-xl border bg-card p-4">
       <div className="flex min-w-0 flex-wrap items-center gap-2">
         <Badge variant={signal.confidenceTier === "high_consensus" ? "default" : "secondary"}>
-          {tierLabel(signal.confidenceTier, lang)}
+          {tierLabel(signal.confidenceTier, signal.verifiedSourceCount, lang)}
         </Badge>
         <Badge variant="outline">
           {copy(

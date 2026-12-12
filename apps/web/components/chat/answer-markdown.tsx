@@ -216,11 +216,24 @@ export function formatAnswerSeconds(ms: number, lang: "th" | "en" = "th"): strin
 
 const NO_EVIDENCE_PATTERNS = [
   /ไม่มีข้อมูลที่ยืนยันได้/,
+  /ไม่มีข้อมูลที่เพียงพอ/,
   /ยังไม่มีข้อมูล/,
   /ไม่พบข้อมูล/,
+  /ไม่สามารถ(?:สรุป|ตอบ|วิเคราะห์|ยืนยัน)[^.\n]{0,40}ได้/,
   /no verified (data|information|evidence)/i,
   /not enough (verified )?evidence/i,
 ];
+
+/**
+ * True when reply prose explicitly states that verified data is missing or
+ * insufficient (even if background sources were attached), so consensus badges
+ * do not contradict an honest refusal.
+ */
+export function isAbstentionProse(reply: string): boolean {
+  const text = reply.trim();
+  if (!text) return false;
+  return text.length < 700 && NO_EVIDENCE_PATTERNS.some((pattern) => pattern.test(text));
+}
 
 /**
  * True when an answer is an honest "no verified data" reply with no market

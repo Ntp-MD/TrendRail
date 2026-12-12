@@ -200,7 +200,11 @@ export default async function WorkspaceSharePage({
           </section>
 
           <footer className="client-footer">
-            <span>{tr(lang, "ข้อมูลจากการเก็บแบบ manual · read-only share link")}</span>
+            <span>
+              {lang === "th"
+                ? "รายงานสรุปจากแหล่งที่ตรวจสอบได้ · ลิงก์สำหรับอ่านอย่างเดียว"
+                : "Verified source report · read-only share link"}
+            </span>
             <a href="/privacy">{tr(lang, "ความเป็นส่วนตัวและคุกกี้")}</a>
           </footer>
         </div>

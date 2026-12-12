@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
 import { BrandLogo } from "@/components/brand-logo";
-import { AnswerMarkdown } from "@/components/chat/answer-markdown";
+import { AnswerMarkdown, isAbstentionProse } from "@/components/chat/answer-markdown";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -88,6 +88,20 @@ function receiptLabelWithoutDuplicateTierPrefix(label: string, tier: ReceiptTier
   if (!trimmed.startsWith(shortLabel)) return trimmed;
   const remainder = trimmed.slice(shortLabel.length).replace(/^\s*[—–\-:·•]\s*/, "");
   return remainder && remainder !== trimmed.slice(shortLabel.length) ? remainder : trimmed;
+}
+
+function hasSingleDomain(sources: readonly ReceiptSource[]): boolean {
+  const domains = new Set(
+    sources.map((s) => (s.source_domain ?? "").trim().toLowerCase()).filter(Boolean),
+  );
+  return domains.size === 1;
+}
+
+function displayShortTierLabel(receipt: ConsensusReceipt): string {
+  if (receipt.confidenceTier === "high_consensus" && hasSingleDomain(receipt.sources)) {
+    return "ข้อมูลอ้างอิงทางการ";
+  }
+  return SHORT_TIER_LABELS[receipt.confidenceTier];
 }
 
 function isAbortError(error: unknown): boolean {
@@ -372,25 +386,36 @@ export function FreeChatView() {
                         {turn.content ? <AnswerMarkdown text={turn.content} /> : null}
                         {turn.receipt ? (
                           <div className="flex flex-col gap-3">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <Badge variant={badgeVariantFor(turn.receipt.confidenceTier)}>
-                                {SHORT_TIER_LABELS[turn.receipt.confidenceTier]}
-                              </Badge>
-                              <span className="min-w-0 text-xs text-muted-foreground [overflow-wrap:anywhere]">
-                                {receiptLabelWithoutDuplicateTierPrefix(
-                                  turn.receipt.label,
-                                  turn.receipt.confidenceTier,
-                                )}{" "}
-                                · {turn.receipt.verifiedSourceCount} แหล่งที่ตรวจสอบได้
-                              </span>
-                            </div>
+                            {!turn.streaming && isAbstentionProse(turn.content) ? (
+                              <div className="flex flex-wrap items-center gap-2">
+                                <Badge variant="outline">ยังไม่พบข้อมูลที่ตรงคำถาม</Badge>
+                                {turn.receipt.verifiedSourceCount > 0 ? (
+                                  <span className="min-w-0 text-xs text-muted-foreground [overflow-wrap:anywhere]">
+                                    แหล่งข้อมูลใกล้เคียง {turn.receipt.verifiedSourceCount} แหล่ง
+                                  </span>
+                                ) : null}
+                              </div>
+                            ) : (
+                              <div className="flex flex-wrap items-center gap-2">
+                                <Badge variant={badgeVariantFor(turn.receipt.confidenceTier)}>
+                                  {displayShortTierLabel(turn.receipt)}
+                                </Badge>
+                                <span className="min-w-0 text-xs text-muted-foreground [overflow-wrap:anywhere]">
+                                  {receiptLabelWithoutDuplicateTierPrefix(
+                                    turn.receipt.label,
+                                    turn.receipt.confidenceTier,
+                                  )}{" "}
+                                  · {turn.receipt.verifiedSourceCount} แหล่งที่ตรวจสอบได้
+                                </span>
+                              </div>
+                            )}
                             {turn.receipt.sources.length > 0 ? (
                               <div className="flex flex-col gap-2">
                                 <h3 className="m-0 text-sm leading-snug font-medium">
                                   แหล่งอ้างอิงที่ตรวจสอบได้
                                 </h3>
                                 <ul className="m-0 flex list-none flex-col gap-2 p-0">
-                                  {turn.receipt.sources.map((source) => (
+                                  {turn.receipt.sources.map((source, sourceIndex) => (
                                     <li key={source.url} className="min-w-0">
                                       <a
                                         href={source.url}
@@ -398,6 +423,9 @@ export function FreeChatView() {
                                         rel="noopener noreferrer"
                                         className="flex min-h-12 items-center gap-2 rounded-lg border border-border bg-background px-3 py-3 text-sm text-foreground transition-colors hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
                                       >
+                                        <span className="shrink-0 text-xs font-medium text-muted-foreground tabular-nums">
+                                          [{sourceIndex + 1}]
+                                        </span>
                                         <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
                                           {source.title}
                                         </span>

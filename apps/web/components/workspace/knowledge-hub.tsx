@@ -7,6 +7,7 @@ import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } fro
 import {
   AnswerMarkdown,
   formatAnswerSeconds,
+  isAbstentionProse,
   isNoEvidenceAnswer,
 } from "@/components/chat/answer-markdown";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -459,11 +460,16 @@ export function KnowledgeHub({
       setMessages((previous) => previous.filter((turn) => turn.id !== assistantId));
     };
     try {
+      const historyPayload = messages
+        .filter((turn) => !turn.streaming && turn.content.trim().length > 0)
+        .slice(-8)
+        .map((turn) => ({ role: turn.role, content: turn.content.slice(0, 2000) }));
       const response = await fetch("/api/workspace/fusion-chat", {
         method: "POST",
         headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
         body: JSON.stringify({
           message: trimmed.slice(0, 1000),
+          history: historyPayload,
           lang: "th",
           register,
           reasoningEffort,
@@ -698,7 +704,9 @@ export function KnowledgeHub({
                             ) : null}
                             {turn.fusion?.centralReceipt?.label ? (
                               <span className="text-xs text-muted-foreground">
-                                {turn.fusion.centralReceipt.label}
+                                {!turn.streaming && isAbstentionProse(turn.content)
+                                  ? "ยังไม่พบข้อมูลที่ตรงคำถาม"
+                                  : turn.fusion.centralReceipt.label}
                               </span>
                             ) : null}
                             {typeof turn.fusion?.latencyMs === "number" ? (
@@ -742,7 +750,7 @@ export function KnowledgeHub({
                               <ul className="flex flex-col gap-2">
                                 {turn.fusion.centralReceipt.sources
                                   .filter((source) => source.url.startsWith("https://"))
-                                  .map((source) => (
+                                  .map((source, sourceIndex) => (
                                     <li key={source.url} className="min-w-0">
                                       <a
                                         href={source.url}
@@ -750,6 +758,9 @@ export function KnowledgeHub({
                                         rel="noopener noreferrer"
                                         className="tr-surface-lift flex min-h-12 items-center gap-2 rounded-lg border border-border bg-background px-3 py-3 text-sm text-foreground transition-colors hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
                                       >
+                                        <span className="shrink-0 text-xs font-medium text-muted-foreground tabular-nums">
+                                          [{sourceIndex + 1}]
+                                        </span>
                                         <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
                                           {source.title}
                                         </span>

@@ -18,13 +18,21 @@ export function CookieNotice({ initialVisible = false }: { initialVisible?: bool
   if (!visible) return null;
 
   function acknowledge() {
-    void acknowledgeCookieNotice();
     setVisible(false);
+    try {
+      const secure = window.location.protocol === "https:" ? "; secure" : "";
+      document.cookie = `${COOKIE_NOTICE_COOKIE}=${COOKIE_NOTICE_VALUE}; path=/; max-age=${60 * 60 * 24 * 365}; samesite=lax${secure}`;
+    } catch {
+      // Fall back to server action and localStorage below if document.cookie is unavailable.
+    }
     try {
       localStorage.setItem(COOKIE_NOTICE_COOKIE, COOKIE_NOTICE_VALUE);
     } catch {
-      // The server cookie persists acknowledgement if browser storage is unavailable.
+      // The cookie persists acknowledgement if browser storage is unavailable.
     }
+    void acknowledgeCookieNotice().catch(() => {
+      // Client cookie already persisted dismissal; ignore server-action network errors.
+    });
   }
 
   return (
