@@ -112,10 +112,17 @@ export async function callServerLlm(
     });
     return { ...res, provider: "cloudflare" };
   }
+  const hasCloudflareFallback = hasServerCloudflareKey();
+  const startedAt = Date.now();
+  const budgetMs = options.timeoutMs ?? 55_000;
+  const primaryTimeoutMs =
+    hasCloudflareFallback && options.reasoningEffort === "low"
+      ? Math.min(budgetMs, Math.max(10_000, Math.floor(budgetMs * 0.4)))
+      : options.timeoutMs;
   const res = await callServerSenseNova(prompt, {
     temperature: options.temperature,
     maxOutputTokens: options.maxOutputTokens,
-    timeoutMs: options.timeoutMs,
+    timeoutMs: primaryTimeoutMs,
     model: options.model,
     responseMimeType: options.responseMimeType,
     reasoningEffort: options.reasoningEffort,
@@ -123,11 +130,13 @@ export async function callServerLlm(
   if (res.ok) return { ...res, provider: "sensenova" };
   // SenseNova is the primary provider: fall back to Cloudflare Workers AI
   // (Gemma) when configured, but never after the caller aborts.
-  if (!options.signal?.aborted && hasServerCloudflareKey()) {
+  if (!options.signal?.aborted && hasCloudflareFallback) {
+    const elapsed = Date.now() - startedAt;
     const fallback = await callServerCloudflare(prompt, {
       temperature: options.temperature,
       maxOutputTokens: options.maxOutputTokens,
-      timeoutMs: Math.min(options.timeoutMs ?? 35_000, 35_000),
+      reasoningEffort: options.reasoningEffort,
+      timeoutMs: Math.min(35_000, Math.max(15_000, budgetMs - elapsed)),
       signal: options.signal,
     });
     if (fallback.ok) {
@@ -190,15 +199,33 @@ export async function callServerLlmStream(
     const res = await callServerCloudflareStream(messages, options);
     return { ...res, provider: "cloudflare" };
   }
-  const res = await callServerSenseNovaStream(messages, options);
+  const hasCloudflareFallback = hasServerCloudflareKey();
+  const startedAt = Date.now();
+  const budgetMs = options.timeoutMs ?? 55_000;
+  const primaryTimeoutMs =
+    hasCloudflareFallback && options.reasoningEffort === "low"
+      ? Math.min(budgetMs, Math.max(10_000, Math.floor(budgetMs * 0.4)))
+      : options.timeoutMs;
+  let emittedDeltas = 0;
+  const res = await callServerSenseNovaStream(messages, {
+    ...options,
+    timeoutMs: primaryTimeoutMs,
+    onDelta: (text) => {
+      emittedDeltas += 1;
+      options.onDelta?.(text);
+    },
+  });
   if (res.ok) return { ...res, provider: "sensenova" };
   // SenseNova is the primary provider: fall back to Cloudflare Workers AI
-  // (Gemma) when configured, but never after the caller aborts.
-  if (!options.signal?.aborted && hasServerCloudflareKey()) {
+  // (Gemma) when configured, but never after the caller aborts, and in
+  // streaming only before any delta has been emitted.
+  if (!options.signal?.aborted && hasCloudflareFallback && emittedDeltas === 0) {
+    const elapsed = Date.now() - startedAt;
     const fallback = await callServerCloudflareStream(messages, {
       temperature: options.temperature,
       maxOutputTokens: options.maxOutputTokens,
-      timeoutMs: Math.min(options.timeoutMs ?? 35_000, 35_000),
+      reasoningEffort: options.reasoningEffort,
+      timeoutMs: Math.min(35_000, Math.max(15_000, budgetMs - elapsed)),
       signal: options.signal,
       onDelta: options.onDelta,
     });
