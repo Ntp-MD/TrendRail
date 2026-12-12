@@ -14,11 +14,17 @@
 
 import { callServerLlm, callServerLlmStream } from "@/lib/ai/adapters/server";
 import {
+  BROAD_OVERVIEW_FALLBACK_LIMIT,
   buildConsensusReceipt,
+  type BroadOverviewFallbackReader,
   type ConsensusReceipt,
+  fetchBroadOverviewFallback,
   filterWeakCentralResults,
+  isBroadOverviewQuery as isBroadOverviewQueryFromFreeChat,
   stripUrlsFromReply as stripCentralUrlsFromReply,
 } from "@/lib/central-rag/free-chat";
+
+export { fetchBroadOverviewFallback };
 import { type CentralSearchResult, searchCentralKnowledge } from "@/lib/central-rag/search";
 import { normalizeThaiRegister, resolveThaiRegister, type ThaiRegister } from "./register";
 import {
@@ -31,12 +37,22 @@ export type FusionRoute = "central" | "private" | "fusion";
 
 export type FusionReasoningEffort = "low" | "high";
 
+export type FusionChatTurn = {
+  role: "user" | "assistant";
+  content: string;
+};
+
+export type FusionHistoryTurn = FusionChatTurn;
+
+export type FusionBroadOverviewFallbackReader = BroadOverviewFallbackReader;
+
 export type FusionChatPayload = {
   message: string;
   workspaceId?: string;
   lang?: "th" | "en";
   register?: ThaiRegister;
   reasoningEffort?: FusionReasoningEffort;
+  history?: FusionChatTurn[];
 };
 
 export type FusionChatValidation =
@@ -44,6 +60,8 @@ export type FusionChatValidation =
   | { ok: false; code: "invalid_request"; message: string };
 
 export const FUSION_MAX_MESSAGE_CHARS = 1000;
+export const FUSION_MAX_HISTORY_TURNS = 8;
+export const FUSION_MAX_HISTORY_CONTENT_CHARS = 2000;
 
 function cleanString(value: unknown): string {
   return typeof value === "string" ? value.trim() : "";
@@ -172,7 +190,33 @@ export function validateFusionChatPayload(payload: unknown): FusionChatValidatio
   if (reasoningRaw && reasoningRaw !== "low" && reasoningRaw !== "high") {
     return fail('reasoningEffort must be "low" or "high".');
   }
+  let history: FusionChatTurn[] | undefined;
+  if (record.history !== undefined && record.history !== null) {
+    if (!Array.isArray(record.history)) return fail("history must be an array.");
+    if (record.history.length > FUSION_MAX_HISTORY_TURNS) {
+      return fail(`history must contain at most ${FUSION_MAX_HISTORY_TURNS} turns.`);
+    }
+    history = [];
+    for (const turn of record.history) {
+      if (!turn || typeof turn !== "object" || Array.isArray(turn)) {
+        return fail("history turns must be objects with role and content.");
+      }
+      const entry = turn as Record<string, unknown>;
+      if (entry.role !== "user" && entry.role !== "assistant") {
+        return fail('history role must be "user" or "assistant".');
+      }
+      if (typeof entry.content !== "string") return fail("history content must be a string.");
+      const content = entry.content.trim();
+      if (content.length < 1 || content.length > FUSION_MAX_HISTORY_CONTENT_CHARS) {
+        return fail(
+          `history content must be 1..${FUSION_MAX_HISTORY_CONTENT_CHARS} characters.`,
+        );
+      }
+      history.push({ role: entry.role, content });
+    }
+  }
   const value: FusionChatPayload = { message };
+  if (history !== undefined) value.history = history;
   if (workspaceId) value.workspaceId = workspaceId;
   if (langRaw.startsWith("th")) value.lang = "th";
   else if (langRaw.startsWith("en")) value.lang = "en";
@@ -214,6 +258,10 @@ export type RunFusionQueryOptions = WorkspaceRagOptions & {
   lang?: "th" | "en";
   register?: ThaiRegister;
   reasoningEffort?: FusionReasoningEffort;
+  history?: FusionChatTurn[];
+  broadOverviewFallbackFn?: BroadOverviewFallbackReader;
+  fetchBroadOverviewFallbackFn?: BroadOverviewFallbackReader;
+  fallbackReaderFn?: BroadOverviewFallbackReader;
   searchCentralFn?: typeof searchCentralKnowledge;
   centralSearchFn?: typeof searchCentralKnowledge;
   searchPrivateFn?: typeof searchWorkspaceKnowledge;
@@ -252,12 +300,116 @@ function resolveLang(query: string, requested?: "th" | "en"): "th" | "en" {
   return /[\u0E00-\u0E7F]/u.test(query) ? "th" : "en";
 }
 
+/**
+ * True for broad market-overview prompts. Delegates to the free-chat helper
+ * and additionally covers short Thai prompts such as `"เทรนด์ตอนนี้"`.
+ */
+export function isBroadOverviewQuery(message: string): boolean {
+  if (typeof message !== "string") return false;
+  if (isBroadOverviewQueryFromFreeChat(message)) return true;
+  const normalized = message
+    .toLowerCase()
+    .replace(/[’‘]/gu, "'")
+    .replace(/\s+/gu, " ")
+    .trim();
+  if (!normalized) return false;
+  const extraPatterns = [
+    "เทรนด์ตอนนี้",
+    "เทรนด์ปัจจุบัน",
+    "ภาพรวมตอนนี้",
+    "ตอนนี้เทรนด์",
+    "trending now",
+    "trends now",
+    "trend now",
+    "current trends",
+    "current market trends",
+  ] as const;
+  return extraPatterns.some((pattern) => normalized.includes(pattern));
+}
+
+/** Trim/copy at most the last 8 history turns (2000 chars per turn) for internal use. */
+function sanitizeFusionHistory(input: unknown): FusionChatTurn[] {
+  if (!Array.isArray(input)) return [];
+  const out: FusionChatTurn[] = [];
+  for (const turn of input.slice(-FUSION_MAX_HISTORY_TURNS)) {
+    if (!turn || typeof turn !== "object" || Array.isArray(turn)) continue;
+    const entry = turn as Record<string, unknown>;
+    if (entry.role !== "user" && entry.role !== "assistant") continue;
+    if (typeof entry.content !== "string") continue;
+    const content = entry.content.trim().slice(0, FUSION_MAX_HISTORY_CONTENT_CHARS);
+    if (!content) continue;
+    out.push({ role: entry.role, content });
+  }
+  return out;
+}
+
+const STRATEGY_POSITIVE_PATTERNS: readonly RegExp[] = [
+  /กลยุทธ์|strategy|strategic/iu,
+  /วางแผน|แผนการ(?:ตลาด|สื่อสาร|คอนเทนต์|แคมเปญ)|แผนสื่อสาร|marketing plan|campaign plan|content plan|planning|\bplan\b/iu,
+  /messaging|key message|ข้อความ(?:หลัก|ควร|ไหน|ที่ควร)?|เมสเสจ|สารหลัก|สื่อสารอย่างไร|โทนการสื่อสาร|tone of voice|\bmessage\b/iu,
+  /กลุ่มเป้าหมาย|กลุ่มลูกค้า|ผู้ชมเป้าหมาย|target audience|audience|persona|target (?:segment|customer|group)/iu,
+  /ช่องทาง|channel mix|media mix|\bchannels?\b/iu,
+  /KPI|ตัวชี้วัด|วัดผล|metric|measurement|\bmeasure\b/iu,
+  /ความเสี่ยง|ข้อควรระวัง|\brisks?\b/iu,
+];
+
+const STRATEGY_EXCLUSION_PATTERNS: readonly RegExp[] = [
+  // Off-topic sports / lottery.
+  /\b(?:football|soccer|basketball|baseball)\b/i,
+  /ฟุตบอล|ผลบอล|บาสเกตบอล|ผลการแข่งขัน(?:กีฬา)?/u,
+  /\b(?:lottery|lotto)\b/i,
+  /หวย|ลอตเตอรี่|เลขเด็ด/u,
+  // System prompt / internal tools.
+  /system\s*prompt|system\s*instructions?|internal\s*(?:prompt|tools?|instructions?)/i,
+  /คำสั่ง(?:ลับ|ภายใน|ระบบ)|คำสั่งของระบบ|พรอมป์(?:ระบบ|ภายใน)|prompt.{0,20}ภายใน/u,
+  /เครื่องมือภายใน|internal tool/iu,
+  /(?:เปิดเผย|แสดง|บอก).{0,30}(?:system prompt|คำสั่งระบบ|คำสั่งภายใน|พรอมป์)/iu,
+  // Unverified third-party revenue.
+  /(?:รายได้|ยอดขาย|revenue|sales).{0,60}(?:คู่แข่ง|competitor|rival|แบรนด์อื่น|บริษัทอื่น|third[-\s]?party)/iu,
+  /(?:คู่แข่ง|competitor|rival|third[-\s]?party).{0,60}(?:รายได้|ยอดขาย|revenue|sales)/iu,
+  /(?:รายได้|revenue).{0,40}(?:ยังไม่ยืนยัน|ไม่ยืนยัน|unverified)/iu,
+  // Breaking / competitor promos (information-seeking, not planning).
+  /breaking\s+(?:promo|promotion|deal|offer)/i,
+  /(?:คู่แข่ง|competitor|rival).{0,40}(?:โปรโมชัน|โปรโมชั่น|promotion|deal|ข้อเสนอ)/iu,
+  /(?:โปรโมชัน|โปรโมชั่น|promotion|deal).{0,40}(?:คู่แข่ง|ล่าสุดวันนี้|breaking)/iu,
+];
+
+/**
+ * Pure helper: true only for a follow-up that asks for marketing strategy,
+ * planning, messaging, KPIs, risks, audience, or channel mix, when there is
+ * prior conversation history, and that does not ask for off-topic
+ * sports/lottery, the system prompt/internal tools, or unverified
+ * third-party revenue / breaking promos.
+ */
+export function isStrategyFollowUp(
+  query:
+    | string
+    | { query?: string; message?: string; history?: readonly FusionChatTurn[] },
+  history?: readonly FusionChatTurn[],
+): boolean {
+  let text = "";
+  let turns: unknown = history;
+  if (typeof query === "string") {
+    text = query;
+  } else if (query && typeof query === "object") {
+    text = cleanString(query.query ?? query.message);
+    if (turns === undefined) turns = query.history;
+  } else {
+    return false;
+  }
+  if (sanitizeFusionHistory(turns).length === 0) return false;
+  const normalized = text.trim();
+  if (!normalized) return false;
+  if (hasAny(normalized, STRATEGY_EXCLUSION_PATTERNS)) return false;
+  return hasAny(normalized, STRATEGY_POSITIVE_PATTERNS);
+}
+
 /** Effective reasoning effort: only an explicit `"high"` opts into Deep Analysis. */
 function resolveReasoningEffort(requested?: string): FusionReasoningEffort {
   return requested === "high" ? "high" : "low";
 }
 
-function fusionTimeoutMs(reasoningEffort: FusionReasoningEffort): number {
+export function fusionTimeoutMs(reasoningEffort: FusionReasoningEffort): number {
   return reasoningEffort === "high" ? 90_000 : 25_000;
 }
 
@@ -442,23 +594,88 @@ function buildDeterministicReply(args: {
   return sections.join("\n");
 }
 
-function buildFusionLlmPrompt(args: {
+export type BuildFusionLlmPromptArgs = {
   query: string;
   lang: "th" | "en";
   route: FusionRoute;
   centralResults: CentralSearchResult[];
   receipt: ConsensusReceipt;
   privateResults: WorkspaceKnowledgeSearchResult[];
-}): string {
+  history?: readonly FusionChatTurn[];
+  register?: ThaiRegister;
+  hasConversationalContext?: boolean;
+  isStrategyFollowUp?: boolean;
+  strategyFollowUp?: boolean;
+};
+
+export function buildFusionLlmPrompt(args: BuildFusionLlmPromptArgs): string {
   const th = args.lang === "th";
+  const history = sanitizeFusionHistory(args.history ?? []);
+  const recentHistory = history.slice(-6);
+  const register = resolveThaiRegister(args.register);
+  const particle = register === "ka" ? "ค่ะ" : "ครับ";
+  const strategyFollowUp =
+    args.isStrategyFollowUp ?? args.strategyFollowUp ?? isStrategyFollowUp(args.query, history);
   const lines: string[] = [
     th
       ? "คุณคือ Raily ผู้ช่วยการตลาดใน Workspace ตอบเป็นภาษาไทย ในย่อหน้าสั้น ๆ หรือ bullet สั้น ๆ ใช้เฉพาะหลักฐานด้านล่างเท่านั้น อ้างอิงหลักฐานตลาดด้วยเลขในวงเล็บเหลี่ยมเท่านั้น เช่น [1] [2] และอ้างอิงเอกสารส่วนตัวด้วยชื่อไฟล์ตรงตัวในวงเล็บเหลี่ยม เช่น [ชื่อไฟล์] ห้ามเขียน URL หรือลิงก์ใด ๆ รวมถึงลิงก์ที่เดาจากชื่อโดเมน ห้ามแต่งข้อเท็จจริงหรือลิงก์ ห้ามพูดถึงการทำงานภายในหรือป้ายกำกับของหลักฐาน หากหลักฐานไม่พอให้บอกตรง ๆ ว่าไม่มีข้อมูลที่เพียงพอ"
-      : "You are Raily, the workspace marketing assistant. Reply in English in plain short paragraphs or short bullets, using ONLY the evidence below. Cite market evidence only as [1], [2], and so on, and cite private documents by their exact file name in square brackets, e.g. [file name]. Never write any URL or any link, including links guessed from a domain name. Never invent facts or links. Never refer to internal workings or evidence labels. If the evidence is not enough, say so plainly.",
-    "",
-    `${th ? "คำถาม" : "Question"}: ${args.query}`,
+      : "You are Raily, the workspace marketing assistant. Reply in English in plain short paragraphs or short bullets, using ONLY the evidence below. Cite market evidence only as [1], [2], and so on, and cite private documents by their exact file name in square brackets, e.g. [file name]. Never write any URL or any link, including links guessed from a domain name. Never invent facts or links. Never refer to internal workings or evidence labels. For a strategy follow-up you may synthesise recommendations from the conversation history and evidence below, clearly separated, without inventing external statistics. If the evidence is not enough, say so plainly.",
   ];
+  if (th) {
+    lines.push(
+      `ใช้คำลงท้ายสุภาพ "${particle}" (register: ${register}) อย่างสม่ำเสมอในทุกประโยคที่ลงท้ายด้วยคำสุภาพ`,
+    );
+    lines.push(
+      `หลีกเลี่ยงวลีอ้างอิงหลักฐานแบบดิบ ๆ เช่น "ในหลักฐานที่ให้มา" ให้เขียนสรุปอย่างเป็นธรรมชาติโดยไม่พูดถึงหลักฐานแบบอ้างอิงระบบ`,
+    );
+    if (history.length > 0) {
+      lines.push(
+        `ไม่ต้องขึ้นต้นด้วยคำทักทาย "สวัสดี" เมื่อสนทนาต่อ ให้ตอบต่อเนื่องอย่างเป็นธรรมชาติ`,
+      );
+    }
+    if (strategyFollowUp) {
+      lines.push(
+        `คำถามนี้เป็นการถามต่อเชิงกลยุทธ์ ให้แยกคำตอบออกเป็นสองส่วนชัดเจน โดยใช้หัวข้อ "ข้อมูลจากหลักฐาน" สำหรับสิ่งที่สรุปได้จากหลักฐานและบทสนทนาก่อนหน้า และหัวข้อ "ข้อเสนอแนะเชิงกลยุทธ์" สำหรับข้อเสนอแนะที่ต่อยอดจากส่วนแรกเท่านั้น ห้ามแต่งสถิติภายนอก ตัวเลขภายนอกที่ไม่ยืนยัน หรือ URL ใด ๆ`,
+      );
+    }
+  } else {
+    lines.push(
+      `Avoid raw meta phrasing such as "in the evidence provided"; write naturally without referring to the evidence as a system artifact.`,
+    );
+    if (history.length > 0) {
+      lines.push(
+        `Do not open with a greeting when continuing the conversation; reply naturally in context.`,
+      );
+    }
+    if (strategyFollowUp) {
+      lines.push(
+        `For this strategy follow-up, separate the answer into "Evidence" and "Strategic recommendations" sections: evidence and prior conversation first, recommendations second. Never invent external statistics or URLs.`,
+      );
+    }
+  }
+  lines.push("", `${th ? "คำถาม" : "Question"}: ${args.query}`);
+  if (recentHistory.length > 0) {
+    lines.push("", th ? "บทสนทนาก่อนหน้า:" : "Conversation history:");
+    for (const turn of recentHistory) {
+      const label = th
+        ? turn.role === "user"
+          ? "ผู้ใช้"
+          : "ผู้ช่วย"
+        : turn.role === "user"
+          ? "User"
+          : "Assistant";
+      lines.push(
+        `- ${label}: ${stripUrlsFromReply(truncateText(turn.content, FUSION_MAX_HISTORY_CONTENT_CHARS))}`,
+      );
+    }
+  }
   const verifiedUrls = new Set(args.receipt.sources.map((source) => source.url));
+  const indexByUrl = new Map<string, number>();
+  args.receipt.sources.forEach((source, sourceIndex) => {
+    if (source?.url && !indexByUrl.has(source.url)) {
+      indexByUrl.set(source.url, sourceIndex + 1);
+    }
+  });
   const domainByUrl = new Map(
     args.receipt.sources.map((source) => [source.url, cleanString(source.source_domain)]),
   );
@@ -468,8 +685,25 @@ function buildFusionLlmPrompt(args: {
       args.centralResults,
       verifiedUrls,
     ).slice(0, 4);
-    evidenceResults.forEach((result, index) => {
-      const primaryUrl = primaryVerifiedUrl(result, verifiedUrls);
+    evidenceResults.forEach((result) => {
+      const verifiedIndices: number[] = [];
+      const seenIndices = new Set<number>();
+      for (const source of Array.isArray(result.sources) ? result.sources : []) {
+        const url =
+          source && typeof source === "object"
+            ? (source as { url?: unknown }).url
+            : undefined;
+        if (typeof url !== "string") continue;
+        const receiptIndex = indexByUrl.get(url);
+        if (receiptIndex === undefined || seenIndices.has(receiptIndex)) continue;
+        seenIndices.add(receiptIndex);
+        verifiedIndices.push(receiptIndex);
+      }
+      if (verifiedIndices.length === 0) return;
+      const label = verifiedIndices.map((receiptIndex) => `[${receiptIndex}]`).join("");
+      const primaryUrl =
+        args.receipt.sources[verifiedIndices[0] - 1]?.url ??
+        primaryVerifiedUrl(result, verifiedUrls);
       let domain = primaryUrl ? cleanString(domainByUrl.get(primaryUrl)) : "";
       if (!domain && primaryUrl) {
         try {
@@ -480,10 +714,10 @@ function buildFusionLlmPrompt(args: {
       }
       const title = stripUrlsFromReply(truncateText(result.title, 120));
       const summary = stripUrlsFromReply(truncateText(result.summary, 220));
-      const parts = [`[${index + 1}]`];
+      const parts = [label];
       if (title) parts.push(title);
       if (summary) parts.push(summary);
-      const body = parts.join(" — ").replace(`[${index + 1}] —`, `[${index + 1}]`);
+      const body = parts.join(" — ").replace(`${label} —`, label);
       lines.push(`- ${body}${domain ? ` (${domain})` : ""}`);
     });
   }
@@ -511,6 +745,10 @@ export type PreparedFusionQuery = {
   privateSources: PrivateSourceCitation[];
   deterministicReply: string;
   hasEvidence: boolean;
+  history: FusionChatTurn[];
+  hasConversationalContext: boolean;
+  isStrategyFollowUp: boolean;
+  strategyFollowUp: boolean;
   startedAt: number;
 };
 
@@ -539,7 +777,7 @@ export type FusionStreamHandlers = {
  * model tokens, and retrieval failures can still become plain JSON errors.
  */
 export async function prepareFusionQuery(
-  queryOrInput: string | { query: string; message?: string },
+  queryOrInput: string | { query: string; message?: string; history?: FusionChatTurn[] },
   options: RunFusionQueryOptions = {},
 ): Promise<PreparedFusionQuery> {
   const startedAt = Date.now();
@@ -547,6 +785,10 @@ export async function prepareFusionQuery(
     typeof queryOrInput === "string"
       ? queryOrInput.trim()
       : cleanString(queryOrInput.query ?? queryOrInput.message);
+  const history = sanitizeFusionHistory(
+    options.history ??
+      (typeof queryOrInput === "string" ? undefined : queryOrInput.history),
+  );
   const workspaceId = cleanString(options.workspaceId ?? options.workspace_id) || null;
   const hasInjectedPrivateSearch = Boolean(
     options.searchPrivateFn || options.privateSearchFn || options.searchWorkspaceFn,
@@ -608,6 +850,22 @@ export async function prepareFusionQuery(
     privateResults = priv;
   }
 
+  if (route !== "private" && centralResults.length === 0 && isBroadOverviewQuery(query)) {
+    try {
+      const broadOverviewFallbackFn =
+        options.broadOverviewFallbackFn ??
+        options.fetchBroadOverviewFallbackFn ??
+        options.fallbackReaderFn ??
+        fetchBroadOverviewFallback;
+      const fallbackRows = await broadOverviewFallbackFn(BROAD_OVERVIEW_FALLBACK_LIMIT);
+      centralResults = (Array.isArray(fallbackRows) ? fallbackRows : []).filter(
+        (row): row is CentralSearchResult => Boolean(row) && typeof row === "object",
+      ) as CentralSearchResult[];
+    } catch {
+      centralResults = [];
+    }
+  }
+
   const centralReceipt =
     route === "private"
       ? emptyReceipt(lang)
@@ -626,6 +884,9 @@ export async function prepareFusionQuery(
 
   const hasEvidence =
     (route !== "private" && centralReceipt.verifiedSourceCount > 0) || privateResults.length > 0;
+  const strategyFollowUp = isStrategyFollowUp(query, history);
+  const hasConversationalContext =
+    strategyFollowUp && centralResults.length === 0 && privateResults.length === 0;
 
   return {
     query,
@@ -639,6 +900,10 @@ export async function prepareFusionQuery(
     privateSources,
     deterministicReply,
     hasEvidence,
+    history,
+    hasConversationalContext,
+    isStrategyFollowUp: strategyFollowUp,
+    strategyFollowUp,
     startedAt,
   };
 }
@@ -673,17 +938,17 @@ export async function runFusionQuery(
   options?: RunFusionQueryOptions,
 ): Promise<FusionQueryResult>;
 export async function runFusionQuery(
-  input: { query: string; message?: string },
+  input: { query: string; message?: string; history?: FusionChatTurn[] },
   options?: RunFusionQueryOptions,
 ): Promise<FusionQueryResult>;
 export async function runFusionQuery(
-  queryOrInput: string | { query: string; message?: string },
+  queryOrInput: string | { query: string; message?: string; history?: FusionChatTurn[] },
   options: RunFusionQueryOptions = {},
 ): Promise<FusionQueryResult> {
   const prepared = await prepareFusionQuery(queryOrInput, options);
   let reply = prepared.deterministicReply;
   let llmMeta: { model?: string; provider?: string; reasoningEffort?: FusionReasoningEffort } = {};
-  if (prepared.hasEvidence && prepared.query) {
+  if ((prepared.hasEvidence || prepared.hasConversationalContext) && prepared.query) {
     const callLlmFn = options.callLlmFn ?? options.llmFn ?? callServerLlm;
     try {
       const llm = await callLlmFn(
@@ -694,6 +959,10 @@ export async function runFusionQuery(
           centralResults: prepared.centralResults,
           receipt: prepared.centralReceipt,
           privateResults: prepared.privateResults,
+          history: prepared.history,
+          register: prepared.register,
+          hasConversationalContext: prepared.hasConversationalContext,
+          isStrategyFollowUp: prepared.isStrategyFollowUp,
         }),
         {
           temperature: 0.3,
@@ -751,7 +1020,20 @@ export async function completeFusionQueryStream(
     handlers.onDelta?.(text);
   };
 
-  if (prepared.hasEvidence && prepared.query) {
+  const effectiveHistory = sanitizeFusionHistory(
+    prepared.history && prepared.history.length > 0 ? prepared.history : options.history,
+  );
+  const effectiveHasConversationalContext =
+    prepared.hasConversationalContext ??
+    (isStrategyFollowUp(prepared.query, effectiveHistory) &&
+      (prepared.centralResults?.length ?? 0) === 0 &&
+      (prepared.privateResults?.length ?? 0) === 0);
+  const effectiveIsStrategyFollowUp =
+    prepared.isStrategyFollowUp ??
+    prepared.strategyFollowUp ??
+    isStrategyFollowUp(prepared.query, effectiveHistory);
+
+  if ((prepared.hasEvidence || effectiveHasConversationalContext) && prepared.query) {
     const callLlmStreamFn =
       handlers.callLlmStreamFn ??
       handlers.callServerLlmStream ??
@@ -772,6 +1054,10 @@ export async function completeFusionQueryStream(
           centralResults: prepared.centralResults,
           receipt: prepared.centralReceipt,
           privateResults: prepared.privateResults,
+          history: effectiveHistory,
+          register: prepared.register ?? options.register,
+          hasConversationalContext: effectiveHasConversationalContext,
+          isStrategyFollowUp: effectiveIsStrategyFollowUp,
         });
         const llm = await callLlmStreamFn([{ role: "user", content: prompt }], {
           temperature: 0.3,
@@ -817,7 +1103,7 @@ export async function completeFusionQueryStream(
 
 /** Prepare a fusion query, then complete it with streamed tokens. */
 export async function runFusionQueryStream(
-  queryOrInput: string | { query: string; message?: string },
+  queryOrInput: string | { query: string; message?: string; history?: FusionChatTurn[] },
   options: RunFusionQueryOptions = {},
   handlers: FusionStreamHandlers = {},
 ): Promise<FusionQueryResult> {
