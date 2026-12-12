@@ -20,10 +20,37 @@ export function CookieNotice({ initialVisible = false }: { initialVisible?: bool
   function acknowledge() {
     setVisible(false);
     try {
-      const secure = window.location.protocol === "https:" ? "; secure" : "";
-      document.cookie = `${COOKIE_NOTICE_COOKIE}=${COOKIE_NOTICE_VALUE}; path=/; max-age=${60 * 60 * 24 * 365}; samesite=lax${secure}`;
+      const expires = Date.now() + 1000 * 60 * 60 * 24 * 365;
+      const cookieStore = (
+        window as Window & {
+          cookieStore?: {
+            set: (options: {
+              name: string;
+              value: string;
+              path: string;
+              expires: number;
+              sameSite: "lax";
+            }) => Promise<void>;
+          };
+        }
+      ).cookieStore;
+      if (cookieStore?.set) {
+        void cookieStore
+          .set({
+            name: COOKIE_NOTICE_COOKIE,
+            value: COOKIE_NOTICE_VALUE,
+            path: "/",
+            expires,
+            sameSite: "lax",
+          })
+          .catch(() => {});
+      } else {
+        const secure = window.location.protocol === "https:" ? "; secure" : "";
+        // biome-ignore lint/suspicious/noDocumentCookie: fallback for browsers without Cookie Store API
+        document.cookie = `${COOKIE_NOTICE_COOKIE}=${COOKIE_NOTICE_VALUE}; path=/; max-age=${60 * 60 * 24 * 365}; samesite=lax${secure}`;
+      }
     } catch {
-      // Fall back to server action and localStorage below if document.cookie is unavailable.
+      // Fall back to server action and localStorage below if client cookies are unavailable.
     }
     try {
       localStorage.setItem(COOKIE_NOTICE_COOKIE, COOKIE_NOTICE_VALUE);
