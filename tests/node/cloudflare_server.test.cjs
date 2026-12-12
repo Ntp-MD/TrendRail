@@ -467,8 +467,8 @@ test("server router caps the Cloudflare fallback timeout at 35s and supports exp
   withEnv(CLOUDFLARE_ENV, async () => {
     const source = fs.readFileSync(path.join(WEB, "lib/ai/adapters/server.ts"), "utf8");
     assert.ok(
-      source.includes("Math.min(options.timeoutMs ?? 35_000, 35_000)"),
-      "fallback timeout is capped at 35s",
+      source.includes("Math.min(35_000, Math.max(15_000, budgetMs - elapsed))"),
+      "fallback timeout is capped at 35s and floored at 15s of the shared budget",
     );
     assert.ok(source.includes('provider: "cloudflare"'), "fallback reports the cloudflare provider");
 
@@ -487,4 +487,204 @@ test("server router caps the Cloudflare fallback timeout at 35s and supports exp
     assert.equal(res.ok, true);
     assert.equal(res.provider, "cloudflare");
     assert.equal(res.model, "@cf/google/gemma-4-26b-a4b-it");
+  }));
+
+test("fast mode (low) caps the SenseNova primary and shares the remaining budget with the Cloudflare fallback", () =>
+  withEnv(
+    {
+      AI_PROVIDER: "sensenova",
+      SENSENOVA_API_KEY: "sk-test-sensenova-0123456789abcdef0123",
+      SENSENOVA_BACKUP_API_KEY: undefined,
+      ...CLOUDFLARE_ENV,
+    },
+    async () => {
+      const originalTimeout = AbortSignal.timeout;
+      const timeouts = [];
+      const calls = [];
+      try {
+        AbortSignal.timeout = (ms) => {
+          timeouts.push(ms);
+          return originalTimeout(ms);
+        };
+        globalThis.fetch = async (url, init) => {
+          calls.push({ url, body: init?.body ? JSON.parse(init.body) : null });
+          if (url.startsWith("https://token.sensenova.ai/")) return { ok: false, status: 500 };
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+              model: "gemma-4-server-reported",
+              choices: [{ message: { content: "fast fallback" } }],
+            }),
+          };
+        };
+        const res = await serverRouter.callServerLlm("hi", {
+          reasoningEffort: "low",
+          timeoutMs: 25_000,
+          maxOutputTokens: 700,
+        });
+        assert.equal(res.ok, true);
+        assert.equal(res.provider, "cloudflare");
+        assert.equal(res.text, "fast fallback");
+        assert.equal(timeouts[0], 10_000, "low mode primary fails over around 10s, not 25s");
+        assert.ok(
+          timeouts[1] >= 15_000 && timeouts[1] <= 25_000,
+          `fallback timeout ${timeouts[1]} shares the 25s budget instead of a fresh 35s`,
+        );
+        assert.ok(timeouts[1] > 20_000, "an immediate primary failure leaves most of the budget");
+        const cfBody = calls.find((c) => c.url === CLOUDFLARE_URL).body;
+        assert.equal(cfBody.max_tokens, 1400, "low effort is forwarded to Cloudflare (700*2)");
+        timeouts.length = 0;
+        const res2 = await serverRouter.callServerLlm("hi", {
+          reasoningEffort: "low",
+          timeoutMs: 55_000,
+          maxOutputTokens: 700,
+        });
+        assert.equal(res2.ok, true);
+        assert.equal(timeouts[0], 22_000);
+        assert.equal(timeouts[1], 35_000);
+        timeouts.length = 0;
+        const res3 = await serverRouter.callServerLlm("hi", { timeoutMs: 25_000 });
+        assert.equal(res3.ok, true);
+        assert.equal(timeouts[0], 25_000, "non-low primary timeout is unchanged");
+      } finally {
+        AbortSignal.timeout = originalTimeout;
+      }
+      const source = fs.readFileSync(path.join(WEB, "lib/ai/adapters/server.ts"), "utf8");
+      assert.ok(source.includes("const startedAt = Date.now();"));
+      assert.ok(source.includes("const budgetMs = options.timeoutMs ?? 55_000;"));
+      assert.ok(
+        source.includes("Math.min(budgetMs, Math.max(10_000, Math.floor(budgetMs * 0.4)))"),
+        "low mode caps the primary to 40% of the shared budget (floored at 10s)",
+      );
+      assert.ok(
+        source.includes("Math.min(35_000, Math.max(15_000, budgetMs - elapsed))"),
+        "fallback gets min(35s, max(15s, budgetMs - elapsed))",
+      );
+      assert.ok(source.includes("reasoningEffort: options.reasoningEffort"));
+    },
+  ));
+
+test("callServerLlmStream never falls back after SenseNova already emitted a delta, but still falls back at zero deltas", () =>
+  withEnv(
+    {
+      AI_PROVIDER: "sensenova",
+      SENSENOVA_API_KEY: "sk-test-sensenova-0123456789abcdef0123",
+      SENSENOVA_BACKUP_API_KEY: undefined,
+      ...CLOUDFLARE_ENV,
+    },
+    async () => {
+      const encoder = new TextEncoder();
+      const urls = [];
+      globalThis.fetch = async (url) => {
+        urls.push(url);
+        if (url.startsWith("https://token.sensenova.ai/")) {
+          let pulled = 0;
+          const body = new ReadableStream({
+            pull(controller) {
+              pulled += 1;
+              if (pulled === 1) {
+                controller.enqueue(
+                  encoder.encode('data: {"choices":[{"delta":{"content":"partial "}}]}\n\n'),
+                );
+              } else {
+                controller.error(new Error("stream boom"));
+              }
+            },
+          });
+          return { ok: true, status: 200, body };
+        }
+        return {
+          ok: true,
+          status: 200,
+          body: sseBody(['data: {"choices":[{"delta":{"content":"must not be used"}}]}\n\n']),
+        };
+      };
+      const deltas = [];
+      const res = await serverRouter.callServerLlmStream([{ role: "user", content: "hi" }], {
+        reasoningEffort: "low",
+        timeoutMs: 25_000,
+        onDelta: (d) => deltas.push(d),
+      });
+      assert.equal(res.ok, false);
+      assert.equal(res.provider, "sensenova");
+      assert.deepEqual(deltas, ["partial "]);
+      assert.equal(urls.length, 1, "no Cloudflare fetch once a delta was emitted");
+      assert.ok(urls[0].startsWith("https://token.sensenova.ai/"));
+
+      const calls = [];
+      globalThis.fetch = async (url, init) => {
+        calls.push({ url, body: init?.body ? JSON.parse(init.body) : null });
+        if (url.startsWith("https://token.sensenova.ai/")) return { ok: false, status: 500 };
+        return {
+          ok: true,
+          status: 200,
+          body: sseBody([
+            'data: {"model":"gemma-stream-reported","choices":[{"delta":{"content":"stream "}}]}\n\n',
+            'data: {"choices":[{"delta":{"content":"fallback"}}]}\n\ndata: [DONE]\n\n',
+          ]),
+        };
+      };
+      const fallbackDeltas = [];
+      const fallbackRes = await serverRouter.callServerLlmStream([{ role: "user", content: "hi" }], {
+        reasoningEffort: "low",
+        timeoutMs: 25_000,
+        maxOutputTokens: 700,
+        onDelta: (d) => fallbackDeltas.push(d),
+      });
+      assert.equal(fallbackRes.ok, true);
+      assert.equal(fallbackRes.provider, "cloudflare");
+      assert.deepEqual(fallbackDeltas, ["stream ", "fallback"]);
+      assert.equal(calls.length, 2);
+      assert.equal(
+        calls.find((c) => c.url === CLOUDFLARE_URL).body.max_tokens,
+        1400,
+        "streaming fallback forwards low effort to Cloudflare",
+      );
+    },
+  ));
+
+test("Cloudflare low reasoningEffort caps max_tokens while omitted/medium keeps the 2048-floor budget", () =>
+  withEnv(CLOUDFLARE_ENV, async () => {
+    const seen = [];
+    globalThis.fetch = async (url, init) => {
+      seen.push(JSON.parse(init.body));
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ choices: [{ message: { content: "ok" } }] }),
+      };
+    };
+    await cloudflare.callServerCloudflare("hi", { reasoningEffort: "low", maxOutputTokens: 700 });
+    assert.equal(seen.at(-1).max_tokens, 1400, "low: max(1024, min(1500, 700*2))");
+    await cloudflare.callServerCloudflare("hi", { reasoningEffort: "low" });
+    assert.equal(seen.at(-1).max_tokens, 1400, "low default: max(1024, min(1500, 700*2))");
+    await cloudflare.callServerCloudflare("hi", { reasoningEffort: "low", maxOutputTokens: 100 });
+    assert.equal(seen.at(-1).max_tokens, 1024, "low floor is 1024");
+    await cloudflare.callServerCloudflare("hi", { reasoningEffort: "low", maxOutputTokens: 5000 });
+    assert.equal(seen.at(-1).max_tokens, 1500, "low cap is 1500");
+    await cloudflare.callServerCloudflare("hi", { reasoningEffort: "medium", maxOutputTokens: 700 });
+    assert.equal(seen.at(-1).max_tokens, 2800, "medium unchanged: max(2048, 700*4)");
+    await cloudflare.callServerCloudflare("hi", { maxOutputTokens: 700 });
+    assert.equal(seen.at(-1).max_tokens, 2800, "omitted effort unchanged");
+    await cloudflare.callServerCloudflare("hi");
+    assert.equal(seen.at(-1).max_tokens, 4096, "omitted effort keeps the 1024*4 default");
+    seen.length = 0;
+    globalThis.fetch = async (url, init) => {
+      seen.push(JSON.parse(init.body));
+      return {
+        ok: true,
+        status: 200,
+        body: sseBody(['data: {"choices":[{"delta":{"content":"ok"}}]}\n\ndata: [DONE]\n\n']),
+      };
+    };
+    const streamRes = await cloudflare.callServerCloudflareStream(
+      [{ role: "user", content: "hi" }],
+      { reasoningEffort: "low", maxOutputTokens: 700, onDelta: () => {} },
+    );
+    assert.equal(streamRes.ok, true);
+    assert.equal(seen[0].max_tokens, 1400, "stream low cap matches the non-stream cap");
+    const source = fs.readFileSync(path.join(WEB, "lib/ai/adapters/cloudflare-server.ts"), "utf8");
+    assert.ok(source.includes("Math.max(1024, Math.min(1500, Math.round((requested ?? 700) * 2)))"));
+    assert.ok(source.includes("Math.max(2048, Math.round((requested ?? 1024) * 4))"));
   }));

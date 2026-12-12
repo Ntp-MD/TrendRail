@@ -62,8 +62,14 @@ function redactSecrets(message: string, secrets: readonly string[]): string {
   return out;
 }
 
-function resolveMaxTokens(requestedOutputTokens?: number): number {
-  return Math.max(2048, Math.round((requestedOutputTokens ?? 1024) * 4));
+function resolveMaxTokens(
+  requested?: number,
+  reasoningEffort?: "low" | "medium" | "high",
+): number {
+  if (reasoningEffort === "low") {
+    return Math.max(1024, Math.min(1500, Math.round((requested ?? 700) * 2)));
+  }
+  return Math.max(2048, Math.round((requested ?? 1024) * 4));
 }
 
 function toMessages(input: string | readonly CloudflareChatMessage[]): CloudflareChatMessage[] {
@@ -168,7 +174,10 @@ export async function callServerCloudflare(
         model,
         messages: toMessages(prompt),
         temperature: options.temperature ?? 0.4,
-        max_tokens: resolveMaxTokens(options.maxOutputTokens ?? options.requestedOutputTokens),
+        max_tokens: resolveMaxTokens(
+          options.maxOutputTokens ?? options.requestedOutputTokens,
+          options.reasoningEffort,
+        ),
       }),
       signal: options.signal ? AbortSignal.any([options.signal, timeoutSignal]) : timeoutSignal,
     });
@@ -262,7 +271,10 @@ export async function callServerCloudflareStream(
           messages: toMessages(messages),
           stream: true,
           temperature: options.temperature ?? 0.5,
-          max_tokens: resolveMaxTokens(options.maxOutputTokens ?? options.requestedOutputTokens),
+          max_tokens: resolveMaxTokens(
+            options.maxOutputTokens ?? options.requestedOutputTokens,
+            options.reasoningEffort,
+          ),
         }),
         signal: controller.signal,
       });
